@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 
-/// Python's `\w` for a `str` pattern: `str.isalnum()` or `_`.
+/// A word character: alphanumeric or `_`.
 fn is_word(character: char) -> bool {
     character == '_' || text::is_alnum(character)
 }
@@ -28,7 +28,6 @@ fn same_ignoring_case(a: char, b: char) -> bool {
     a == b || variants(a).any(|x| variants(b).any(|y| x == y))
 }
 
-/// `re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", text, flags=re.IGNORECASE) is not None`.
 fn mentions(text: &str, alias: &str) -> bool {
     let (text, alias): (Vec<char>, Vec<char>) = (text.chars().collect(), alias.chars().collect());
     (0..=text.len().saturating_sub(alias.len())).filter(|_| alias.len() <= text.len()).any(|start| {
@@ -38,7 +37,7 @@ fn mentions(text: &str, alias: &str) -> bool {
     })
 }
 
-/// `name.strip().split(maxsplit=1)[0]`; an empty result is Python's `IndexError`.
+/// The first word of `name`; an empty name is an internal fault.
 fn given_name(name: &str) -> CodedResult<&str> {
     text::strip(name).split(text::is_space).find(|part| !part.is_empty()).ok_or_else(|| {
         CodedError::new("internal_error", "list index out of range").with_error_type("IndexError")
@@ -54,7 +53,6 @@ fn invalid() -> CodedError {
 }
 
 impl ProviderSessionAdapter {
-    /// `_relevant_character_files_message(provider_input, current_player_text=...)`.
     pub(crate) async fn relevant_character_files_message(
         &self,
         input: &SessionProviderInput,

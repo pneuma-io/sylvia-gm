@@ -1,7 +1,6 @@
-//! `agent/_provider_session.py`, a mechanic call's arguments before it is submitted: the
-//! package-declared derivations from participant authority (`_derive_mechanics_parameters`),
-//! exact state references filled in (`_normalize_state_references`), and the required inputs
-//! still missing (`_missing_required_arguments`).
+//! A mechanic call's arguments before it is submitted: the package-declared derivations from
+//! participant authority, exact state references filled in, and the required inputs still
+//! missing.
 
 use crate::argument_contracts::{python_text, type_name};
 use crate::native_continuation::python_equal;
@@ -11,9 +10,8 @@ use std::collections::{BTreeSet, HashMap};
 use sylvia_base::{text, CodedError, JsonMap};
 use sylvia_domain::authority::Participant;
 
-/// Why a derivation refused the call: Python's `CommandRejected` (or, with `field_paths`, its
-/// `MechanicsRejected`), which the batch turns into the call's result; any other exception
-/// (`fault`) is not caught there.
+/// Why a derivation refused the call: a refusal (with `field_paths`, a mechanics refusal), which
+/// the batch turns into the call's result; any other failure (`fault`) is not caught there.
 #[derive(Debug, Clone, PartialEq)]
 pub enum DerivationError {
     /// `CommandRejected(message, code=...)`, or `MechanicsRejected` when `field_paths` is set.
@@ -26,7 +24,7 @@ fn rejected(code: &str, message: impl Into<String>) -> DerivationError {
     DerivationError::Rejected { code: code.to_owned(), message: message.into(), field_paths: None }
 }
 
-/// `str(value)`, as an f-string writes it.
+/// `value` as text, as a control writes it.
 fn formatted(value: Option<&Json>) -> String {
     value.map_or_else(|| "None".to_owned(), python_text)
 }
@@ -67,8 +65,7 @@ fn contains(container: &Json, value: &Json) -> Result<bool, CodedError> {
     })
 }
 
-/// `_derive_mechanics_parameters(parameters, derivations, participants)`: resolve the
-/// package-declared non-choice arguments from current participant authority.
+/// Resolve the package-declared non-choice arguments from current participant authority.
 pub fn derive_mechanics_parameters(
     parameters: &JsonMap,
     derivations: &JsonMap,
@@ -172,8 +169,7 @@ fn spell_key(value: &str) -> String {
     key.trim_matches('_').to_owned()
 }
 
-/// `_normalize_state_references(parameters, schema, state)`: fill exact entity and
-/// participant siblings, and normalize a declared spell identifier.
+/// Fill exact entity and participant siblings, and normalize a declared spell identifier.
 pub fn normalize_state_references(
     parameters: &JsonMap,
     schema: &JsonMap,
@@ -196,7 +192,7 @@ pub fn normalize_state_references(
     if let (false, Some(caster_schema @ Json::Object(_)), Some(Json::String(caster_state))) =
         (normalized.contains_key("caster"), properties.get("caster"), normalized.get("caster_state").cloned())
     {
-        // Python's `and` reads the enum only once the earlier conditions hold.
+        // The enum is read only once the earlier conditions hold.
         if participant_reference(Some(caster_schema))
             && entity_ids.contains(caster_state.as_str())
             && match caster_schema.get("enum") {
@@ -271,7 +267,7 @@ pub fn normalize_state_references(
     Ok(normalized)
 }
 
-/// `_missing_required_arguments(parameters, schema)`: each required input the call lacks.
+/// Each required input the call lacks.
 pub fn missing_required_arguments(parameters: &JsonMap, schema: &JsonMap) -> Vec<String> {
     match schema.get("required") {
         Some(Json::Array(required)) => {

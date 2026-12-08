@@ -1,5 +1,4 @@
-//! `agent/_provider_turn_phases.py`'s narration phases (T4): what a round that ends in prose
-//! does with it.
+//! What a round that ends in prose does with it.
 //!
 //! - **Corrections:** an empty completion recorded (`record_empty_completion`); a repeated
 //!   response, a missing required tool call, private deliberation or a missing Campaign File
@@ -10,9 +9,9 @@
 //! - **The response:** the final narration recorded and spoken (`record_held_narration`,
 //!   `record_final_narration`).
 //!
-//! The controls are read from the Python source into `narration_texts.json` by
-//! `generate_narration_texts.py`; each count is filled where Python's f-string has it.
+//! The control texts are data in `narration_texts.json`, their counts filled here.
 
+use super::mistakes::CORRECTIONS;
 use super::state::ProviderTurnState;
 use super::{TurnEvents, TurnResult};
 use crate::provider_session::tagged::Tagged;
@@ -28,7 +27,7 @@ fn texts() -> &'static Json {
     })
 }
 
-/// One exported control, its `{expression}` fields filled with Python's values.
+/// One control text, its `{field}` placeholders filled.
 fn control_text(key: &str, values: &[(&str, i64)]) -> String {
     let mut text = texts()[key].as_str().expect("an exported control").to_owned();
     for (expression, value) in values {
@@ -42,17 +41,16 @@ fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
     pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
-/// `{"role": "system", "content": text}`.
 fn system(text: String) -> JsonMap {
     object(vec![("role", json!("system")), ("content", json!(text))])
 }
 
-/// `_assistant_draft_message(narration)`: one private assistant draft.
+/// One private assistant draft.
 fn assistant_draft(narration: &str) -> JsonMap {
     object(vec![("role", json!("assistant")), ("content", json!(narration))])
 }
 
-/// `{"kind": kind, **state.context_fields, ...}`: an evidence payload's opening.
+/// An evidence payload's opening.
 fn with_context(state: &ProviderTurnState, kind: &str) -> CodedResult<JsonMap> {
     let mut payload = object(vec![("kind", json!(kind))]);
     for (key, value) in &state.locals.context_fields {
@@ -73,7 +71,6 @@ async fn evidence(events: &mut dyn TurnEvents, message_id: String, payload: Json
     events.emit(ProviderEvent::Evidence { message_id, payload }).await
 }
 
-/// `record_empty_completion(...)`.
 pub async fn record_empty_completion(
     state: &mut ProviderTurnState,
     turn_id: &str,
@@ -87,26 +84,24 @@ pub async fn record_empty_completion(
         .filter(|reason| !reason.is_empty())
         .unwrap_or_else(|| "stream_ended_without_finish_reason".into());
     state.locals.finish_reason = finish_reason.clone();
-    let next_correction = state.locals.empty_completion_corrections_used + 1;
+    let next_correction = state.mistakes.in_a_row() + 1;
     let inference_id = state.locals.inference_id.clone();
     let mut payload = object(vec![("kind", json!("provider_empty_completion"))]);
     identity(&mut payload, state, turn_id)?;
     payload.insert("finish_reason".into(), json!(finish_reason));
     payload.insert("tool_call_required".into(), json!(state.locals.provider_tool_call_required));
     payload.insert("correction_attempt".into(), json!(next_correction));
-    payload.insert("max_corrections".into(), json!(state.locals.max_empty_completion_corrections));
+    payload.insert("max_corrections".into(), json!(CORRECTIONS));
     evidence(events, format!("{inference_id}-empty-completion"), payload).await
 }
 
-/// `retry_repeated_response(...)`.
 pub async fn retry_repeated_response(
     state: &mut ProviderTurnState,
+    used: i64,
     turn_id: &str,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    let used = state.locals.repeated_response_corrections_used + 1;
-    state.locals.repeated_response_corrections_used = used;
-    let maximum = state.locals.max_repeated_response_corrections;
+    let maximum = CORRECTIONS;
     let narration = state.locals.narration.clone();
     let inference_id = state.locals.inference_id.clone();
     let mut payload = object(vec![("kind", json!("provider_repeated_player_facing_response"))]);
@@ -120,13 +115,7 @@ pub async fn retry_repeated_response(
         .locals
         .messages
         .push(Tagged::plain(object(vec![("role", json!("assistant")), ("content", json!(narration))])));
-    let text = control_text(
-        "repeated_response",
-        &[
-            ("state.repeated_response_corrections_used", used),
-            ("state.max_repeated_response_corrections", maximum),
-        ],
-    );
+    let text = control_text("repeated_response", &[("attempt", used), ("corrections", maximum)]);
     state.locals.current_application_controls.push(system(text));
     Ok(())
 }
@@ -134,12 +123,11 @@ pub async fn retry_repeated_response(
 /// The `provider_forced_tool_call_missing` evidence, after counting the correction.
 async fn forced_tool_call_missing(
     state: &mut ProviderTurnState,
+    used: i64,
     turn_id: &str,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<(i64, i64)> {
-    let used = state.locals.missing_required_tool_corrections_used + 1;
-    state.locals.missing_required_tool_corrections_used = used;
-    let maximum = state.locals.max_missing_required_tool_corrections;
+    let maximum = CORRECTIONS;
     let inference_id = state.locals.inference_id.clone();
     let mut payload = object(vec![("kind", json!("provider_forced_tool_call_missing"))]);
     identity(&mut payload, state, turn_id)?;
@@ -149,47 +137,31 @@ async fn forced_tool_call_missing(
     Ok((used, maximum))
 }
 
-/// `retry_missing_tool_call(...)`.
 pub async fn retry_missing_tool_call(
     state: &mut ProviderTurnState,
+    attempt: i64,
     turn_id: &str,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    let (used, maximum) = forced_tool_call_missing(state, turn_id, events).await?;
-    let text = control_text(
-        "required_tool_call",
-        &[
-            ("state.missing_required_tool_corrections_used", used),
-            ("state.max_missing_required_tool_corrections", maximum),
-        ],
-    );
+    let (used, maximum) = forced_tool_call_missing(state, attempt, turn_id, events).await?;
+    let text = control_text("required_tool_call", &[("attempt", used), ("corrections", maximum)]);
     state.locals.required_tool_call_correction_message = Some(system(text));
     Ok(())
 }
 
-/// `retry_private_deliberation(...)`: no events.
-pub fn retry_private_deliberation(state: &mut ProviderTurnState) -> CodedResult<()> {
-    let used = state.locals.private_deliberation_corrections_used + 1;
-    state.locals.private_deliberation_corrections_used = used;
+/// No events.
+pub fn retry_private_deliberation(state: &mut ProviderTurnState, used: i64) -> CodedResult<()> {
     let narration = state.locals.narration.clone();
     state
         .locals
         .messages
         .push(Tagged::plain(object(vec![("role", json!("assistant")), ("content", json!(narration))])));
-    let maximum = state.locals.max_private_deliberation_corrections;
-    let text = control_text(
-        "private_deliberation",
-        &[
-            ("state.private_deliberation_corrections_used", used),
-            ("state.max_private_deliberation_corrections", maximum),
-        ],
-    );
+    let text = control_text("private_deliberation", &[("attempt", used), ("corrections", CORRECTIONS)]);
     state.locals.private_deliberation_correction_message = Some(system(text));
     Ok(())
 }
 
-/// `record_held_narration(...)` and `record_final_narration(...)`: the final response's
-/// reference, then the narration spoken.
+/// The final response's reference, then the narration spoken.
 pub async fn record_final_narration(
     state: &mut ProviderTurnState,
     input: &SessionProviderInput,
@@ -213,7 +185,7 @@ pub async fn record_final_narration(
     events.emit(ProviderEvent::Talk { text, response_blocks: None, response_id: None }).await
 }
 
-/// `record_held_narration(...)`: the same as [`record_final_narration`].
+/// The same as [`record_final_narration`].
 pub async fn record_held_narration(
     state: &mut ProviderTurnState,
     input: &SessionProviderInput,
@@ -222,25 +194,19 @@ pub async fn record_held_narration(
     record_final_narration(state, input, events).await
 }
 
-/// `retry_missing_campaign_file_update(...)`.
 pub async fn retry_missing_campaign_file_update(
     state: &mut ProviderTurnState,
+    attempt: i64,
     turn_id: &str,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    let (used, maximum) = forced_tool_call_missing(state, turn_id, events).await?;
+    let (used, maximum) = forced_tool_call_missing(state, attempt, turn_id, events).await?;
     let held =
         state.locals.buffered_narration.is_some() || state.locals.buffered_raw_response_blocks.is_some();
     let opening = texts()[if held { "campaign_file_held" } else { "campaign_file_rejected" }]
         .as_str()
         .expect("an exported control");
-    let count = control_text(
-        "campaign_file_count",
-        &[
-            ("state.missing_required_tool_corrections_used", used),
-            ("state.max_missing_required_tool_corrections", maximum),
-        ],
-    );
+    let count = control_text("campaign_file_count", &[("attempt", used), ("corrections", maximum)]);
     state.locals.current_application_controls.push(system(format!("{opening}{count}")));
     Ok(())
 }
@@ -262,8 +228,7 @@ async fn held_draft(
     evidence(events, format!("{inference_id}-{suffix}"), payload).await
 }
 
-/// `preserve_boundary_narration(...)`: prose held while a GM-controlled Ruleset decision is
-/// still active.
+/// Prose held while a GM-controlled Ruleset decision is still active.
 pub async fn preserve_boundary_narration(
     state: &mut ProviderTurnState,
     turn_id: &str,
@@ -275,8 +240,7 @@ pub async fn preserve_boundary_narration(
     Ok(())
 }
 
-/// `preserve_player_intent_narration(...)`: prose held while the player's declared action is
-/// still unresolved.
+/// Prose held while the player's declared action is still unresolved.
 pub async fn preserve_player_intent_narration(
     state: &mut ProviderTurnState,
     turn_id: &str,
@@ -289,7 +253,7 @@ pub async fn preserve_player_intent_narration(
     Ok(())
 }
 
-/// `retain_campaign_file_narration(...)`: prose held until the Campaign File disposition.
+/// Prose held until the Campaign File disposition.
 pub async fn retain_campaign_file_narration(
     state: &mut ProviderTurnState,
     turn_id: &str,

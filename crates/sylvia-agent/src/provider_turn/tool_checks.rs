@@ -1,9 +1,6 @@
-//! `agent/_provider_turn_phases.py`, the tool batch's checks, refusals and settled results
-//! (T3a): what a call's arguments, the held response and the Campaign File disposition are
-//! checked against, the rejection each check leaves for the model, and the turn locals they set.
-//! The batch that runs them (`prepare_tool_batch`, `execute_tool_batch`,
-//! `reconcile_tool_batch`) and the calls that execute (`submit_mechanics_call`,
-//! `execute_action_sequence_call`) are T3b.
+//! The tool batch's checks, refusals and settled results: what a call's arguments, the held
+//! response and the Campaign File disposition are checked against, the rejection each check
+//! leaves for the model, and the turn state they set.
 //!
 //! In context-ledger mode the fixed and one-list settings change the refusals: the one-list
 //! wording, the fixed list's refusal record ([`record_fixed_tool_refusal`]), and on Sylvia's
@@ -35,7 +32,7 @@ fn texts() -> &'static Json {
     })
 }
 
-/// One exported instruction (`generate_tool_batch_texts.py`).
+/// One instruction text from `tool_batch_texts.json`.
 pub(crate) fn instruction(key: &str) -> &'static str {
     texts()["instructions"][key].as_str().unwrap_or_else(|| panic!("no exported instruction {key}"))
 }
@@ -44,8 +41,7 @@ fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
     pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
-/// `record_fixed_tool_refusal(...)`: count each refused call once; the same category also stays
-/// in the saved tool evidence.
+/// Count each refused call once; the same category also stays in the saved tool evidence.
 pub fn record_fixed_tool_refusal(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -69,7 +65,7 @@ pub fn record_fixed_tool_refusal(
     ]))
 }
 
-/// `_tool_name_of(tool)`: a provider tool's name, from its `function` object when it has one.
+/// A provider tool's name, from its `function` object when it has one.
 pub fn tool_name_of(tool: &JsonMap) -> String {
     let source = match tool.get("function") {
         Some(Json::Object(function)) => function,
@@ -92,8 +88,7 @@ fn leave_result(state: &mut ProviderTurnState, result: JsonMap, failed: bool) ->
     Ok(())
 }
 
-/// `reject_unavailable_tool(...)`: refuse a call to a tool the request does not offer, listing
-/// those it does.
+/// Refuse a call to a tool the request does not offer, listing those it does.
 pub fn reject_unavailable_tool(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -138,8 +133,8 @@ pub fn reject_unavailable_tool(
     Ok(())
 }
 
-/// `_contract_tools(state)`: this round's tools that keep a selected value's inputs behind an
-/// argument contract, in alias order.
+/// This round's tools that keep a selected value's inputs behind an argument contract, in alias
+/// order.
 pub fn contract_tools(state: &ProviderTurnState) -> CodedResult<Vec<ContractTool>> {
     let mut tools = Vec::new();
     for (alias, tool) in &state.locals.aliases {
@@ -154,7 +149,7 @@ pub fn contract_tools(state: &ProviderTurnState) -> CodedResult<Vec<ContractTool
     Ok(tools)
 }
 
-/// `json.loads(state.assembly.arguments or "{}")`: the value, or the `JSONDecodeError`.
+/// The value, or the `JSONDecodeError`.
 pub fn load_arguments(arguments: &str) -> CodedResult<Result<Json, JsonDecodeError>> {
     let text = if arguments.is_empty() { "{}" } else { arguments };
     match loads_hooked(text, HookPolicy::default()) {
@@ -165,8 +160,7 @@ pub fn load_arguments(arguments: &str) -> CodedResult<Result<Json, JsonDecodeErr
     }
 }
 
-/// `read_selected_arguments(...)`: answer a read of one selected value's inputs locally,
-/// without touching game state.
+/// Answer a read of one selected value's inputs locally, without touching game state.
 pub fn read_selected_arguments(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -187,9 +181,9 @@ pub fn read_selected_arguments(
     leave_result(state, result, failed)
 }
 
-/// `unwrap_selected_arguments(self, state)`: flatten a contract tool's call after checking it
-/// against the selected value's inputs. `false` when the call is refused; the refusal carries
-/// the selected contract, so the model can correct it in one round without a separate read.
+/// Flatten a contract tool's call after checking it against the selected value's inputs. `false`
+/// when the call is refused; the refusal carries the selected contract, so the model can correct it
+/// in one round without a separate read.
 pub fn unwrap_selected_arguments(state: &mut ProviderTurnState) -> CodedResult<bool> {
     let tool = chosen(&state.locals.catalog_tool, "tool")?;
     if !tool.input_schema.contains_key(CONTRACT_KEY) {
@@ -221,7 +215,7 @@ pub fn unwrap_selected_arguments(state: &mut ProviderTurnState) -> CodedResult<b
     Ok(false)
 }
 
-/// `reject_invalid_tool_json(...)`: refuse streamed arguments that were not one JSON object.
+/// Refuse streamed arguments that were not one JSON object.
 pub fn reject_invalid_tool_json(state: &mut ProviderTurnState, error: &JsonDecodeError) -> CodedResult<()> {
     let finish = state
         .locals
@@ -245,8 +239,8 @@ pub fn reject_invalid_tool_json(state: &mut ProviderTurnState, error: &JsonDecod
     leave_result(state, result, true)
 }
 
-/// `record_missing_tool_fields(...)`: refuse a call missing required arguments, recording a
-/// metadata-only diagnostic for a narrative-state tool.
+/// Refuse a call missing required arguments, recording a metadata-only diagnostic for a
+/// narrative-state tool.
 pub fn record_missing_tool_fields(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -278,7 +272,7 @@ pub fn record_missing_tool_fields(
     leave_result(state, result, true)
 }
 
-/// `reject_invalid_revision(...)`: refuse a revised response that is not one complete block list.
+/// Refuse a revised response that is not one complete block list.
 pub fn reject_invalid_revision(state: &mut ProviderTurnState) -> CodedResult<()> {
     let result = object(vec![
         ("status", json!("rejected")),
@@ -290,8 +284,8 @@ pub fn reject_invalid_revision(state: &mut ProviderTurnState) -> CodedResult<()>
     leave_result(state, result, true)
 }
 
-/// `reject_ruleless_mechanics(...)`: hold back a No Ruleset response that resolves or requests
-/// game mechanics. `true` when it refused.
+/// Hold back a No Ruleset response that resolves or requests game mechanics. `true` when it
+/// refused.
 pub async fn reject_ruleless_mechanics(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -318,8 +312,7 @@ pub async fn reject_ruleless_mechanics(
     Ok(true)
 }
 
-/// `record_campaign_file_rejection(..., error)`: the Campaign File authority's refusal, with a
-/// mechanics refusal's field paths and issues.
+/// The Campaign File authority's refusal, with a mechanics refusal's field paths and issues.
 pub fn record_campaign_file_rejection(
     state: &mut ProviderTurnState,
     error: AuthorityRefusal<'_>,
@@ -350,8 +343,7 @@ pub fn record_campaign_file_rejection(
     leave_result(state, rejection, true)
 }
 
-/// `restore_unchanged_narration(...)`: every supplied collection was already current; the
-/// call's attempt is undone and it is refused.
+/// Every supplied collection was already current; the call's attempt is undone and it is refused.
 pub fn restore_unchanged_narration(state: &mut ProviderTurnState) -> CodedResult<()> {
     let attempted = state.locals.mutation_attempted_before_call;
     state.locals.campaign_file_mutation_attempted = attempted;
@@ -403,7 +395,7 @@ fn settle_obligations(state: &mut ProviderTurnState) -> CodedResult<()> {
     Ok(())
 }
 
-/// `record_unchanged_campaign_file(...)`: the review is settled without a database write.
+/// The review is settled without a database write.
 pub fn record_unchanged_campaign_file(state: &mut ProviderTurnState) -> CodedResult<()> {
     let result = settled_result(state, "campaign_file_unchanged", "unchanged")?;
     leave_result(state, result, false)?;
@@ -411,7 +403,7 @@ pub fn record_unchanged_campaign_file(state: &mut ProviderTurnState) -> CodedRes
     settle_obligations(state)
 }
 
-/// `record_updated_campaign_file(...)`: the update is settled at its admitted revision.
+/// The update is settled at its admitted revision.
 pub fn record_updated_campaign_file(state: &mut ProviderTurnState) -> CodedResult<()> {
     let result = settled_result(state, "campaign_file_updated", "updated")?;
     leave_result(state, result, false)?;
@@ -421,8 +413,8 @@ pub fn record_updated_campaign_file(state: &mut ProviderTurnState) -> CodedResul
     settle_obligations(state)
 }
 
-/// `prepare_campaign_file_revision(...)`: take the revised response out of the call's
-/// arguments, filter private deliberation from it, and read the pending preparation boundary.
+/// Take the revised response out of the call's arguments, filter private deliberation from it, and
+/// read the pending preparation boundary.
 pub async fn prepare_campaign_file_revision(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -492,8 +484,8 @@ fn retained_blocks(adapter: &ProviderSessionAdapter, revised: &Json) -> CodedRes
     Ok(retained)
 }
 
-/// `validate_revision_speakers(...)`: whether a required OOC acknowledgement is missing, and
-/// whether the selected blocks name a speaker the disposition cannot establish.
+/// Whether a required OOC acknowledgement is missing, and whether the selected blocks name a
+/// speaker the disposition cannot establish.
 pub async fn validate_revision_speakers(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -524,8 +516,8 @@ pub async fn validate_revision_speakers(
     Ok(())
 }
 
-/// `settle_campaign_file_narration(...)`: select the response this disposition settles, and
-/// keep it held while a malformed state payload is corrected; then classify the arguments.
+/// Select the response this disposition settles, and keep it held while a malformed state payload
+/// is corrected; then classify the arguments.
 pub fn settle_campaign_file_narration(state: &mut ProviderTurnState) -> CodedResult<()> {
     let mut settled = state.locals.buffered_narration.clone();
     let revised_blocks = state.locals.revised_raw_blocks.clone();
@@ -556,22 +548,24 @@ pub fn settle_campaign_file_narration(state: &mut ProviderTurnState) -> CodedRes
     Ok(())
 }
 
-/// `retry_rejected_tool_call(...)`: count one correction and tell the model what to correct.
-pub fn retry_rejected_tool_call(state: &mut ProviderTurnState) -> CodedResult<()> {
-    let used = state.locals.rejected_tool_corrections_used + 1;
-    state.locals.rejected_tool_corrections_used = used;
+/// Count one correction and tell the model what to correct. `attempt` is the correction's place in
+/// the run of mistakes, or none when the refusals only delivered mechanic definitions.
+pub fn retry_rejected_tool_call(state: &mut ProviderTurnState, attempt: Option<i64>) -> CodedResult<()> {
     let held =
         state.locals.buffered_narration.is_some() || state.locals.buffered_raw_response_blocks.is_some();
-    let maximum = state.locals.max_rejected_tool_corrections;
+    let maximum = super::mistakes::CORRECTIONS;
     let mut content = instruction("tool_correction").to_owned();
     if held {
         content.push_str(instruction("tool_correction_held"));
     }
-    content.push_str(
-        &instruction("tool_correction_count")
-            .replace("{state.rejected_tool_corrections_used}", &used.to_string())
-            .replace("{state.max_rejected_tool_corrections}", &maximum.to_string()),
-    );
+    match attempt {
+        Some(used) => content.push_str(
+            &instruction("tool_correction_count")
+                .replace("{attempt}", &used.to_string())
+                .replace("{corrections}", &maximum.to_string()),
+        ),
+        None => content.truncate(content.trim_end().len()),
+    }
     state
         .locals
         .current_application_controls

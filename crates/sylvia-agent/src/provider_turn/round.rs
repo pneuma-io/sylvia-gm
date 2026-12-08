@@ -1,9 +1,5 @@
-//! One provider round's preparation, from `agent/_provider_turn_phases.py`:
-//! `prepare_round_catalog` and `prepare_provider_round`, with the `_provider_session.py` helpers
-//! they call (`_require_checked_campaign_file_narration`, `_current_combat_state`).
-//!
-//! The round's request itself (`stream_provider_round`, `_stream_round` and the context-ledger
-//! seam) is T2c.
+//! One provider round's preparation: the round's catalog (`prepare_round_catalog`) and the tools,
+//! controls and messages of its request (`prepare_provider_round`).
 
 use super::decisions as d;
 use super::state::{ProviderTurnState, ToolCallAssembly};
@@ -25,8 +21,7 @@ fn cancelled() -> CodedError {
     CodedError::rejected("Agent session provider work was cancelled").with_error_type("CommandRejected")
 }
 
-/// `_current_combat_state(state)`: the one Ruleset-owned combat projection of an authority
-/// snapshot's state, else empty.
+/// The one Ruleset-owned combat projection of an authority snapshot's state, else empty.
 pub(crate) fn current_combat_state(state: &JsonMap) -> JsonMap {
     state
         .iter()
@@ -34,8 +29,7 @@ pub(crate) fn current_combat_state(state: &JsonMap) -> JsonMap {
         .unwrap_or_default()
 }
 
-/// `_require_checked_campaign_file_narration(tools, aliases, narration_held=...)`: the GM's one
-/// settled response becomes part of its final Campaign File decision.
+/// The GM's one settled response becomes part of its final Campaign File decision.
 pub(crate) fn require_checked_campaign_file_narration(
     tools: &mut [Json],
     aliases: &ToolAliases,
@@ -65,7 +59,7 @@ fn is_campaign_file_update(tool: &ModelMechanicsTool) -> bool {
     tool.category == "narrative_state" && tool.capability == "narrative_state.update_campaign_file"
 }
 
-/// Python truthiness of a JSON value.
+/// Whether a JSON value counts as set: not null, false, zero or empty.
 fn truthy(value: Option<&Json>) -> bool {
     match value {
         None | Some(Json::Null) => false,
@@ -77,8 +71,8 @@ fn truthy(value: Option<&Json>) -> bool {
     }
 }
 
-/// `prepare_round_catalog(self, state, provider_input, turn_id=...)`: the round's identities and
-/// current catalog, and whether an engine transition must be reviewed first.
+/// The round's identities and current catalog, and whether an engine transition must be reviewed
+/// first.
 pub async fn prepare_round_catalog(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -166,8 +160,8 @@ fn assign_tools(state: &mut ProviderTurnState, catalog: &[ModelMechanicsTool]) -
     Ok(())
 }
 
-/// `prepare_provider_round(self, state, provider_input, turn_id=...)`: the round's tool list and
-/// decision scope, the refreshed campaign state, the reset round locals and the audit context.
+/// The round's tool list and decision scope, the refreshed campaign state, the reset round locals
+/// and the audit context.
 pub async fn prepare_provider_round(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -278,8 +272,12 @@ pub async fn prepare_provider_round(
                     .locals
                     .current_catalog
                     .iter()
+                    // The Campaign File update stays offered, so the GM can stop for the
+                    // player when the Ruleset refuses the action or its next step needs the
+                    // player's decision or Reaction.
                     .filter(|tool| {
                         tool.category == "reference"
+                            || is_campaign_file_update(tool)
                             || matches!(
                                 tool.model_behavior,
                                 ModelToolBehavior::ResolvesPlayerIntent
@@ -356,7 +354,7 @@ pub async fn prepare_provider_round(
     state.locals.native_assistant_content = None;
     state.locals.native_chat_metadata = None;
     state.locals.round_finish_reason = None;
-    *&mut state.locals.provider_round += 1;
+    state.locals.provider_round += 1;
     let mut audit = JsonMap::new();
     audit.insert("inference_id".into(), state.locals.inference_id.clone().into());
     audit.insert("mcp_discovery_id".into(), state.locals.discovery_id.clone().into());
@@ -393,9 +391,9 @@ fn replace_fresh_state(messages: &mut [Tagged], refreshed: Tagged) {
     }
 }
 
-/// `stream_provider_round(self, state, provider_input, turn_id=...)`: the round's controls,
-/// its request through the session's working context, and what the stream assembled; private
-/// reasoning, the native continuation and a normalized forced call are emitted as events.
+/// The round's controls, its request through the session's working context, and what the stream
+/// assembled; private reasoning, the native continuation and a normalized forced call are emitted
+/// as events.
 pub async fn stream_provider_round(
     adapter: &std::sync::Arc<ProviderSessionAdapter>,
     state: &mut ProviderTurnState,
@@ -630,11 +628,6 @@ pub async fn stream_provider_round(
                     .await?;
             }
         }
-    }
-    if !state.locals.assemblies.is_empty() {
-        // Even a rejected assembly is substantive progress, so a later empty round starts a
-        // fresh empty sequence.
-        state.locals.empty_completion_corrections_used = 0;
     }
     Ok(())
 }

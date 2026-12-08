@@ -1,19 +1,17 @@
-//! `ProviderSessionAdapter._turn_events` and `_events` (T5a-1): one GM turn's provider work, and
-//! the turn's setup phases from `agent/_provider_turn_phases.py`.
+//! One GM turn's provider work.
 //!
 //! - **Setup**, every turn: `prepare_turn_recovery` (the turn's messages, context fields and
 //!   basis; a redirected or post-mechanics continuation's control; the saved queue results and
-//!   narration facts), `restore_saved_turn_progress` (committed actions' intent effects, the
-//!   correction budgets, the resumed suffix of the exchange) and `resume_exchange_results` (a
-//!   held draft or settled Campaign File result in that suffix).
+//!   narration facts), `restore_saved_turn_progress` (committed actions' intent effects and the
+//!   resumed suffix of the exchange) and `resume_exchange_results` (a held draft or settled
+//!   Campaign File result in that suffix).
 //! - **The loop:** each round's catalog and request, the stream, then either the prose phases
-//!   (T4) or the tool batch (T3b), with the bounded corrections, until the narration is spoken.
+//!   or the tool batch, until the narration is spoken. Each mistake is corrected until the
+//!   third in a row, which asks the player ([`super::mistakes`]).
 //! - **Ending:** any ending but a spoken narration (an error, Stop, the events dropped) asks the
 //!   provider once to release what it keeps between requests.
 //!
-//! A required engine transition and a required actor decision are T6: a turn that reaches one
-//! answers `rust_port_pending`. The controls are read from the Python source into
-//! `turn_texts.json` by `generate_turn_texts.py`.
+//! The control texts are data in `turn_texts.json`.
 
 use super::actor::{execute_required_transition, run_required_actor_decision};
 use super::decisions::{
@@ -25,6 +23,7 @@ use super::decisions::{
     settled_disposition_still_owes_ooc_acknowledgement, tool_round_can_release_narration,
     tool_round_needs_correction,
 };
+use super::mistakes::{ask_player, AfterMistake, Mistake, CORRECTIONS};
 use super::narration;
 use super::round::{prepare_provider_round, prepare_round_catalog, stream_provider_round};
 use super::state::ProviderTurnState;
@@ -83,26 +82,20 @@ fn evidence_of(message: &SessionMessage, kind: &str) -> bool {
     message.kind() == SessionMessageKind::Evidence && message.content().get("kind") == Some(&json!(kind))
 }
 
-/// `retry_empty_completion(...)`: no events.
-pub fn retry_empty_completion(state: &mut ProviderTurnState) -> CodedResult<()> {
-    let used = state.locals.empty_completion_corrections_used + 1;
-    state.locals.empty_completion_corrections_used = used;
+/// No events.
+pub fn retry_empty_completion(state: &mut ProviderTurnState, used: i64) -> CodedResult<()> {
     let required_output =
         text(if state.locals.provider_tool_call_required { "empty_required_tool" } else { "empty_response" });
     let content = text("empty_completion")
         .replace("{state.finish_reason}", &state.locals.finish_reason)
         .replace("{required_output}", required_output)
-        .replace("{state.empty_completion_corrections_used}", &used.to_string())
-        .replace(
-            "{state.max_empty_completion_corrections}",
-            &state.locals.max_empty_completion_corrections.to_string(),
-        );
+        .replace("{attempt}", &used.to_string())
+        .replace("{corrections}", &CORRECTIONS.to_string());
     state.locals.current_application_controls.push(system(content).message);
     Ok(())
 }
 
-/// `_saved_round_narration_facts(provider_input, basis_message_id)`: the exact facts this saved
-/// GM input's live rounds committed, kept beside their tool results.
+/// The exact facts this saved GM input's live rounds committed, kept beside their tool results.
 fn saved_round_narration_facts(input: &SessionProviderInput, basis_message_id: Option<&str>) -> Vec<JsonMap> {
     let Some(basis) = basis_message_id.filter(|_| input.session.role() == WriterRole::Dm) else {
         return Vec::new();
@@ -122,7 +115,6 @@ fn saved_round_narration_facts(input: &SessionProviderInput, basis_message_id: O
     facts
 }
 
-/// `{action.get("action_id") for fact in facts for action in fact.get("committed_actions", ())}`.
 fn narrated_action_ids(facts: &[JsonMap]) -> CodedResult<Vec<Json>> {
     let mut narrated = Vec::new();
     for fact in facts {
@@ -171,7 +163,7 @@ fn damaged(message: String) -> CodedError {
     CodedError::new("internal_error", message).with_error_type("TypeError")
 }
 
-/// `prepare_turn_recovery(...)`: the turn's messages, context and basis.
+/// The turn's messages, context and basis.
 pub async fn prepare_turn_recovery(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -327,8 +319,7 @@ pub async fn prepare_turn_recovery(
     Ok(())
 }
 
-/// `_persisted_campaign_file_mutation_attempted(messages)`: whether same-turn evidence holds a
-/// Campaign File call that records a change.
+/// Whether same-turn evidence holds a Campaign File call that records a change.
 fn persisted_campaign_file_mutation_attempted(messages: &[Tagged]) -> bool {
     messages.iter().any(|message| {
         let Some(Json::Array(calls)) = message.message.get("tool_calls") else { return false };
@@ -343,13 +334,12 @@ fn persisted_campaign_file_mutation_attempted(messages: &[Tagged]) -> bool {
     })
 }
 
-/// `name == "update_campaign_file" or name.endswith("_update_campaign_file")`.
 fn is_campaign_file_tool(name: &str) -> bool {
     name == "update_campaign_file" || name.ends_with("_update_campaign_file")
 }
 
-/// `restore_saved_turn_progress(...)`: committed actions' intent effects, the correction
-/// budgets and the resumed suffix of the exchange.
+/// Committed actions' intent effects, the correction budgets and the resumed suffix of the
+/// exchange.
 pub fn restore_saved_turn_progress(
     state: &mut ProviderTurnState,
     input: &SessionProviderInput,
@@ -418,19 +408,9 @@ pub fn restore_saved_turn_progress(
     state.progress.campaign_file_commit_in_exchange = false;
     state.progress.campaign_file_disposition_in_exchange = false;
     state.obligations.campaign_file_narration_pending = false;
-    state.locals.missing_required_tool_corrections_used = 0;
-    state.locals.max_missing_required_tool_corrections = 3;
-    state.locals.rejected_tool_corrections_used = 0;
-    state.locals.max_rejected_tool_corrections = 5;
-    state.locals.empty_completion_corrections_used = 0;
-    state.locals.max_empty_completion_corrections = 2;
-    state.locals.private_deliberation_corrections_used = 0;
-    state.locals.max_private_deliberation_corrections = 2;
     state.locals.private_deliberation_correction_message = None;
     state.locals.required_tool_call_correction_message = None;
     state.locals.current_application_controls = Vec::new();
-    state.locals.repeated_response_corrections_used = 0;
-    state.locals.max_repeated_response_corrections = 2;
     state.obligations.pending_failed_tool_call = false;
     state.obligations.force_campaign_file_update = false;
     // Native history before the current task is completed dialogue; only the persisted
@@ -452,8 +432,7 @@ pub fn restore_saved_turn_progress(
         message.message.get("role") == Some(&json!("system"))
             && message.message.get("content").map_or_else(String::new, python_text).starts_with(prefix)
     };
-    // `next(...)` with no match raises `StopIteration` inside the `_events` generator, which
-    // Python turns into this `RuntimeError` (PEP 479).
+    // No match is an internal fault: the turn cannot go on without it.
     let stop = || {
         CodedError::new("internal_error", "generator raised StopIteration").with_error_type("RuntimeError")
     };
@@ -501,8 +480,7 @@ pub fn restore_saved_turn_progress(
     Ok(())
 }
 
-/// `resume_exchange_results(...)`: a held draft or a settled Campaign File result in the
-/// resumed suffix of the exchange.
+/// A held draft or a settled Campaign File result in the resumed suffix of the exchange.
 pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()> {
     let invalid = |message: &str| rejected(message, "provider_tool_evidence_invalid");
     let resumed = state.locals.resumed_messages.clone();
@@ -626,6 +604,25 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
     Ok(())
 }
 
+/// Count one mistake: the correction attempt it gets, or the question for the player at the limit.
+fn count_mistake(state: &mut ProviderTurnState, mistake: Mistake) -> TurnResult<i64> {
+    match state.mistakes.record() {
+        AfterMistake::Correct { attempt } => Ok(attempt),
+        AfterMistake::AskPlayer => Err(ask_player(mistake).into()),
+    }
+}
+
+/// Whether every refused call in the batch was refused only to give the model the definition of a
+/// mechanic it had not read.
+fn only_definitions_delivered(state: &ProviderTurnState) -> bool {
+    let results = &state.locals.local_tool_results;
+    !state.locals.local_tool_failures.is_empty()
+        && state.locals.local_tool_failures.iter().all(|call_id| {
+            results.get(call_id).and_then(|result| result.get("code")).and_then(Json::as_str)
+                == Some(crate::tool_loader::UNREAD_CODE)
+        })
+}
+
 /// Asks the provider to release its between-request state unless the turn ended narrated.
 struct ReleaseUnlessNarrated(Option<Arc<dyn Provider>>);
 
@@ -637,8 +634,8 @@ impl Drop for ReleaseUnlessNarrated {
     }
 }
 
-/// `_turn_events(provider_input, turn_id=...)`: one turn's provider work; any ending but a
-/// returned turn (an error, Stop, the events dropped) releases the provider once.
+/// One turn's provider work; any ending but a returned turn (an error, Stop, the events dropped)
+/// releases the provider once.
 pub async fn turn_events(
     adapter: &Arc<ProviderSessionAdapter>,
     input: &SessionProviderInput,
@@ -658,7 +655,6 @@ fn stopped_status(status: Option<&Json>) -> CodedResult<bool> {
     Ok(matches!(status.and_then(Json::as_str), Some("paused" | "failed" | "stale")))
 }
 
-/// `_events(provider_input, turn_id=...)`.
 async fn provider_events(
     adapter: &Arc<ProviderSessionAdapter>,
     input: &SessionProviderInput,
@@ -726,93 +722,56 @@ async fn provider_events(
             }
             let narration = state.locals.narration.clone();
             if contains_serialized_tool_call(&narration) {
-                return Err(rejected(
-                    "Provider returned serialized tool syntax as narration",
-                    "provider_serialized_tool_call",
-                )
-                .into());
+                let attempt = count_mistake(state, Mistake::ToolSyntaxAsText)?;
+                let control = text("tool_syntax_as_text")
+                    .replace("{attempt}", &attempt.to_string())
+                    .replace("{corrections}", &CORRECTIONS.to_string());
+                state.locals.current_application_controls.push(system(control).message);
+                continue;
             }
             if narration.is_empty() {
                 narration::record_empty_completion(state, turn_id, events).await?;
-                if state.locals.empty_completion_corrections_used
-                    < state.locals.max_empty_completion_corrections
-                {
-                    retry_empty_completion(state)?;
-                    continue;
-                }
-                return Err(rejected(
-                    "Provider completed without player-visible narration or a tool call",
-                    "provider_empty_completion",
-                )
-                .into());
+                let attempt = count_mistake(state, Mistake::EmptyReply)?;
+                retry_empty_completion(state, attempt)?;
+                continue;
             }
-            state.locals.empty_completion_corrections_used = 0;
             if narration_repeats_previous_player_response(state) {
-                if state.locals.repeated_response_corrections_used
-                    < state.locals.max_repeated_response_corrections
-                {
-                    narration::retry_repeated_response(state, turn_id, events).await?;
-                    continue;
-                }
-                return Err(rejected(
-                    "Provider repeatedly returned the previous player-facing response",
-                    "provider_repeated_player_facing_response",
-                )
-                .into());
+                let attempt = count_mistake(state, Mistake::RepeatedResponse)?;
+                narration::retry_repeated_response(state, attempt, turn_id, events).await?;
+                continue;
             }
             if required_tool_call_is_missing(state) {
-                if state.locals.missing_required_tool_corrections_used
-                    < state.locals.max_missing_required_tool_corrections
-                {
-                    narration::retry_missing_tool_call(state, turn_id, events).await?;
-                    continue;
-                }
-                return Err(rejected(
-                    "Provider repeatedly returned prose where a tool call was required",
-                    "provider_required_tool_call_missing",
-                )
-                .into());
+                let attempt = count_mistake(state, Mistake::ProseInsteadOfToolCall)?;
+                narration::retry_missing_tool_call(state, attempt, turn_id, events).await?;
+                continue;
             }
             if narration_needs_private_correction(state) {
-                if state.locals.private_deliberation_corrections_used
-                    < state.locals.max_private_deliberation_corrections
-                {
-                    narration::retry_private_deliberation(state)?;
+                // At the limit the planning is filtered out rather than asked about: what is left
+                // is the scene.
+                if let AfterMistake::Correct { attempt } = state.mistakes.record() {
+                    narration::retry_private_deliberation(state, attempt)?;
                     continue;
                 }
                 let filtered = adapter.filter_private_deliberation(&state.locals.narration);
                 state.locals.narration = filtered.clone();
                 if filtered.is_empty() {
-                    return Err(rejected(
-                        "Provider completed without player-visible narration",
-                        "provider_empty_completion",
-                    )
-                    .into());
+                    return Err(ask_player(Mistake::PrivatePlanning).into());
                 }
             }
             if campaign_file_needs_narration(state) {
                 return narration::record_held_narration(state, input, events).await;
             }
             if campaign_file_must_be_settled(state) {
-                if state.locals.missing_required_tool_corrections_used
-                    < state.locals.max_missing_required_tool_corrections
-                {
-                    narration::retry_missing_campaign_file_update(state, turn_id, events).await?;
-                    continue;
-                }
-                return Err(rejected(
-                    "Provider completed without settling the Campaign File",
-                    "campaign_file_disposition_required",
-                )
-                .into());
+                let attempt = count_mistake(state, Mistake::CampaignFileUnsettled)?;
+                narration::retry_missing_campaign_file_update(state, attempt, turn_id, events).await?;
+                continue;
             }
             if required_tool_correction_was_abandoned(state) {
-                return Err(rejected(
-                    "Provider abandoned a required tool-call correction",
-                    "provider_tool_correction_abandoned",
-                )
-                .into());
+                let attempt = count_mistake(state, Mistake::AbandonedCorrection)?;
+                retry_rejected_tool_call(state, Some(attempt))?;
+                continue;
             }
+            state.mistakes.clear();
             if round_needs_gm_decision(state) {
                 narration::preserve_boundary_narration(state, turn_id, events).await?;
                 continue;
@@ -842,6 +801,13 @@ async fn provider_events(
             {
                 state.obligations.force_campaign_file_update = true;
             }
+            // A loader refusal that hands the model an unread mechanic's definition is how the
+            // definition loads, as a deferred tool's schema does, so it is not a mistake.
+            let attempt = if only_definitions_delivered(state) {
+                None
+            } else {
+                Some(count_mistake(state, Mistake::RejectedCall)?)
+            };
             if state.locals.required_tool_failures.is_empty() {
                 state.obligations.pending_failed_tool_call = false;
                 let control = system(text("optional_reference_recovery").to_owned()).message;
@@ -849,25 +815,10 @@ async fn provider_events(
                 continue;
             }
             state.obligations.pending_failed_tool_call = true;
-            if state.locals.rejected_tool_corrections_used < state.locals.max_rejected_tool_corrections {
-                retry_rejected_tool_call(state)?;
-                continue;
-            }
-            let failures = &state.locals.local_tool_failures;
-            let results = &state.locals.local_tool_results;
-            let failed = state
-                .locals
-                .ordered
-                .iter()
-                .find(|assembly| failures.contains(&assembly.call_id))
-                .and_then(|assembly| results.get(&assembly.call_id));
-            let code = failed
-                .and_then(|result| result.get("code"))
-                .map_or_else(|| "mechanics_rejected".to_owned(), python_text);
-            return Err(
-                rejected("The provider tool call remained invalid after bounded correction", &code).into()
-            );
+            retry_rejected_tool_call(state, attempt)?;
+            continue;
         }
+        state.mistakes.clear();
         if tool_round_can_release_narration(state) {
             let text = state.locals.buffered_narration.clone().unwrap_or_default();
             let response_blocks = state.locals.buffered_response_blocks.clone();

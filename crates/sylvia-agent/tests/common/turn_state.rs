@@ -14,6 +14,22 @@ use sylvia_domain::authority::{ModelDecisionBoundary, ModelToolBehavior};
 
 /// Locals not written back whole: the current player message and the participants are compared
 /// by their identities (`IDENTITIES`), and an actor request is not built before T6.
+/// Python's six correction counters and their maximums, replaced by one count of mistakes in a
+/// row ([`sylvia_agent::provider_turn::mistakes`]): read from a dump only for the empty-reply count,
+/// and not compared.
+const PYTHON_COUNTERS: [&str; 10] = [
+    "empty_completion_corrections_used",
+    "max_empty_completion_corrections",
+    "max_missing_required_tool_corrections",
+    "max_private_deliberation_corrections",
+    "max_rejected_tool_corrections",
+    "max_repeated_response_corrections",
+    "missing_required_tool_corrections_used",
+    "private_deliberation_corrections_used",
+    "rejected_tool_corrections_used",
+    "repeated_response_corrections_used",
+];
+
 pub const READ_ONLY: [&str; 3] = ["current_player_message", "participants", "actor_request"];
 
 /// The identity a dump of a [`READ_ONLY`] local is compared by.
@@ -102,6 +118,12 @@ pub fn load(dump: &J) -> ProviderTurnState {
         let tags = |key: &str| locals.get(&format!("{key}__tags")).cloned().unwrap_or(J::Null);
         match name.as_str() {
             name if name.ends_with("__tags") || name.ends_with("__is_messages") => {}
+            "empty_completion_corrections_used" => {
+                for _ in 0..int() {
+                    state.mistakes.record();
+                }
+            }
+            name if PYTHON_COUNTERS.contains(&name) => {}
             "actor_request" => {
                 assert!(value.is_null(), "an actor request is not loaded yet");
                 l.actor_request = None;
@@ -195,7 +217,6 @@ pub fn load(dump: &J) -> ProviderTurnState {
             "decision_boundary" => l.decision_boundary = (!value.is_null()).then(|| boundary(value)),
             "direct_response" => l.direct_response = flag(value),
             "discovery_id" => l.discovery_id = text(),
-            "empty_completion_corrections_used" => l.empty_completion_corrections_used = int(),
             "entity_display_names" => {
                 l.entity_display_names = value
                     .as_object()
@@ -214,11 +235,6 @@ pub fn load(dump: &J) -> ProviderTurnState {
                 l.local_tool_results =
                     value.as_object().unwrap().iter().map(|(k, v)| (k.clone(), map(v))).collect()
             }
-            "max_empty_completion_corrections" => l.max_empty_completion_corrections = int(),
-            "max_missing_required_tool_corrections" => l.max_missing_required_tool_corrections = int(),
-            "max_private_deliberation_corrections" => l.max_private_deliberation_corrections = int(),
-            "max_rejected_tool_corrections" => l.max_rejected_tool_corrections = int(),
-            "max_repeated_response_corrections" => l.max_repeated_response_corrections = int(),
             "mechanics_action_ids" => l.mechanics_action_ids = text_map(value),
             "mechanics_parameters" => l.mechanics_parameters = map_map(value),
             "mechanics_pre_entities" => l.mechanics_pre_entities = map_map(value),
@@ -235,7 +251,6 @@ pub fn load(dump: &J) -> ProviderTurnState {
             }
             "mechanics_tool_names" => l.mechanics_tool_names = text_map(value),
             "messages" => l.messages = tagged_list(value, &tags("messages")),
-            "missing_required_tool_corrections_used" => l.missing_required_tool_corrections_used = int(),
             "native_assistant_content" => l.native_assistant_content = opt_maps(value),
             "native_chat_metadata" => l.native_chat_metadata = value.as_object().cloned(),
             "ooc_ack_required" => l.ooc_ack_required = flag(value),
@@ -253,11 +268,8 @@ pub fn load(dump: &J) -> ProviderTurnState {
             "private_deliberation_correction_message" => {
                 l.private_deliberation_correction_message = value.as_object().cloned()
             }
-            "private_deliberation_corrections_used" => l.private_deliberation_corrections_used = int(),
             "provider_round" => l.provider_round = int(),
             "provider_tool_schemas" => l.provider_tool_schemas = map_map(value),
-            "rejected_tool_corrections_used" => l.rejected_tool_corrections_used = int(),
-            "repeated_response_corrections_used" => l.repeated_response_corrections_used = int(),
             "required_tool_call_correction_message" => {
                 l.required_tool_call_correction_message = value.as_object().cloned()
             }
@@ -431,7 +443,6 @@ pub fn dump(state: &ProviderTurnState) -> J {
     put(&mut out, "decision_boundary", &l.decision_boundary, |v| v.as_ref().map_or(J::Null, boundary_json));
     put(&mut out, "direct_response", &l.direct_response, |v| to(v));
     put(&mut out, "discovery_id", &l.discovery_id, |v| to(v));
-    put(&mut out, "empty_completion_corrections_used", &l.empty_completion_corrections_used, |v| to(v));
     put(&mut out, "entity_display_names", &l.entity_display_names, |v| {
         J::Object(v.iter().map(|(k, v)| (k.clone(), J::from(v.as_str()))).collect())
     });
@@ -446,20 +457,7 @@ pub fn dump(state: &ProviderTurnState) -> J {
     put(&mut out, "local_tool_results", &l.local_tool_results, |v| {
         J::Object(v.iter().map(|(k, v)| (k.clone(), J::Object(v.clone()))).collect())
     });
-    for (name, slot) in [
-        ("max_empty_completion_corrections", &l.max_empty_completion_corrections),
-        ("max_missing_required_tool_corrections", &l.max_missing_required_tool_corrections),
-        ("max_private_deliberation_corrections", &l.max_private_deliberation_corrections),
-        ("max_rejected_tool_corrections", &l.max_rejected_tool_corrections),
-        ("max_repeated_response_corrections", &l.max_repeated_response_corrections),
-        ("missing_required_tool_corrections_used", &l.missing_required_tool_corrections_used),
-        ("private_deliberation_corrections_used", &l.private_deliberation_corrections_used),
-        ("provider_round", &l.provider_round),
-        ("rejected_tool_corrections_used", &l.rejected_tool_corrections_used),
-        ("repeated_response_corrections_used", &l.repeated_response_corrections_used),
-    ] {
-        put(&mut out, name, slot, |v| J::from(*v));
-    }
+    put(&mut out, "provider_round", &l.provider_round, |v| J::from(*v));
     put(&mut out, "mechanics_action_ids", &l.mechanics_action_ids, |v| {
         J::Object(v.iter().map(|(k, v)| (k.clone(), J::from(v.as_str()))).collect())
     });
@@ -597,11 +595,60 @@ pub fn expected_after(before: &J, changed: &J) -> J {
     expected
 }
 
+/// Differences row 70 (#822): at a player boundary with the declared action still pending,
+/// Rust also offers the Campaign File update, so the GM can stop for the player when the Ruleset
+/// refuses the action or its next step is the player's; Python offered only the resolvers. Such
+/// a round's locals are compared without that tool (its alias, its provider tool and schema),
+/// when the round completed and so offered its tools.
+pub fn without_pending_intent_campaign_file(dumped: &mut J) {
+    if dumped["obligations"]["player_intent_resolution_required"] != true {
+        return;
+    }
+    let aliases: Vec<String> = dumped["locals"]["aliases"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, tool)| tool["capability"] == "narrative_state.update_campaign_file")
+        .map(|(alias, _)| alias.clone())
+        .collect();
+    fn strip(value: &mut J, aliases: &[String]) {
+        match value {
+            J::Object(map) => {
+                map.retain(|key, _| !aliases.contains(key));
+                map.values_mut().for_each(|item| strip(item, aliases));
+            }
+            J::Array(items) => {
+                items.retain(|item| {
+                    let name = item
+                        .as_str()
+                        .or_else(|| item["function"]["name"].as_str())
+                        .or_else(|| item["name"].as_str());
+                    !name.is_some_and(|name| aliases.iter().any(|alias| alias == name))
+                });
+                items.iter_mut().for_each(|item| strip(item, aliases));
+            }
+            _ => {}
+        }
+    }
+    for (key, value) in dumped["locals"].as_object_mut().into_iter().flatten() {
+        // The exchange may hold earlier Campaign File calls, and the catalog lists every tool.
+        if !matches!(
+            key.as_str(),
+            "messages" | "exchange_messages" | "inference_messages" | "current_catalog"
+        ) {
+            strip(value, &aliases);
+        }
+    }
+}
+
 /// The Rust locals (written back) against Python's, key by key.
 pub fn compare(name: &str, ours: &J, theirs: &J) {
     for group in ["obligations", "progress", "decisions", "locals"] {
         let (a, b) = (ours[group].as_object().unwrap(), theirs[group].as_object().unwrap());
         for (key, value) in b {
+            if group == "locals" && PYTHON_COUNTERS.contains(&key.as_str()) {
+                continue;
+            }
             if group == "locals" && READ_ONLY.contains(&key.as_str()) {
                 if let (Some(theirs), Some(ours)) = (identity(key, value), a.get(key)) {
                     assert_eq!(identity(key, ours), Some(theirs), "{name}: {group}.{key} differs");

@@ -1,7 +1,6 @@
 //! The provider session adapter's construction and the campaign context it projects for a GM
-//! request (`ProviderSessionAdapter.__init__`, `_current_campaign_context_payload`,
-//! `_campaign_context_messages`, `_opening_footing_payload`, `_participant_prompt_payloads`, and
-//! the module helpers they use).
+//! request: current Campaign State, the context messages, the opening footing and the
+//! participants' prompt payloads.
 
 use super::tagged::{Tagged, ACTIVE_RECORDS_KEY};
 use crate::campaign_memory::{self, RankReferences};
@@ -17,9 +16,6 @@ use sylvia_domain::session::SessionMessageKind;
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::Provider;
 
-const MAX_CAMPAIGN_PLAN_BYTES: usize = 1024 * 1024;
-const MAX_GM_SYSTEM_PROMPT_BYTES: usize = 1024 * 1024;
-/// `_MAX_SETTING_SOURCE_EXCERPT_CHARS`.
 const MAX_SETTING_SOURCE_EXCERPT_CHARS: usize = 2_000;
 /// `package_reads.DEFAULT_MAXIMUM_BYTES`, `package_text_file`'s default.
 pub const DEFAULT_MAXIMUM_BYTES: i64 = 64 * 1024;
@@ -28,7 +24,7 @@ pub use sylvia_provider::context_mode::{context_mode, gm_route, LEDGER_MODE, LEG
 
 pub use crate::session_loop::SessionProviderInput;
 
-/// `ProviderSessionAdapter`: the parts the request assembly uses.
+/// The parts the request assembly uses.
 pub struct ProviderSessionAdapter {
     pub(crate) reads: Arc<dyn OpeningReads>,
     pub(crate) provider: Arc<dyn Provider>,
@@ -37,37 +33,37 @@ pub struct ProviderSessionAdapter {
     pub(crate) campaign_plan: Option<JsonMap>,
     pub(crate) campaign_knowledge: Option<JsonMap>,
     pub(crate) context_mode: String,
-    /// `self._deferred_tool_list`: how the route defers tools, if it does.
+    /// How the route defers tools, if it does.
     pub(crate) deferred_tool_list: Option<&'static str>,
-    /// `self._fixed_tool_list`: the full catalog, opted in or implied by deferral.
+    /// The full catalog, opted in or implied by deferral.
     pub(crate) fixed_tool_list: bool,
     /// Whether the loader came from the shipped default, so a session whose catalog has room
     /// gets the whole catalog instead ([`crate::context_ledger::tools::loader_for_room`]).
     pub(crate) loader_by_room: bool,
-    /// `self._one_tool_list`: one tool list for the session.
+    /// One tool list for the session.
     pub(crate) one_tool_list: bool,
     /// The owner a GM turn calls ([`ProviderSessionAdapter::with_turn_owner`]); the opening
     /// preflight's adapter has only the request assembly's reads.
     pub(crate) turn: Option<Arc<dyn TurnOwner>>,
-    /// Lane 3's campaign-memory ranker, for the turn's campaign context.
+    /// The campaign-memory ranker, for the turn's campaign context.
     pub(crate) rank: Option<Arc<RankFn>>,
     /// `uuid.uuid4().hex`, for the turn's inference and discovery identities.
     pub(crate) ids: Arc<dyn Fn() -> String + Send + Sync>,
-    /// `self._timeout`: each provider request's timeout, in seconds.
+    /// Each provider request's timeout, in seconds.
     pub(crate) timeout: f64,
-    /// `self._working_contexts`: the latest working context of each session, whose
-    /// continuation notes the next round starts from.
+    /// The latest working context of each session, whose continuation notes the next round starts
+    /// from.
     pub(crate) working:
         std::sync::Mutex<HashMap<String, Arc<crate::working_context::WorkingContextProvider>>>,
-    /// `self._legacy_alias_changes`: each immutable lock's retired or remapped aliases.
+    /// Each immutable lock's retired or remapped aliases.
     pub(crate) legacy_alias_changes:
         std::sync::Mutex<HashMap<String, indexmap::IndexMap<String, Option<String>>>>,
-    /// `self._owner_id`: the application owner a turn's commands name.
+    /// The application owner a turn's commands name.
     pub(crate) owner_id: String,
-    /// `self._record_warning`: where a content-free provider warning goes, if anywhere.
+    /// Where a content-free provider warning goes, if anywhere.
     pub(crate) record_warning: Option<Arc<WarningFn>>,
-    /// `self._context_ledgers`: the session ledgers of an adapter without a turn owner (with
-    /// one, the owner's ledgers are shared by every adapter it runs).
+    /// The session ledgers of an adapter without a turn owner (with one, the owner's ledgers are
+    /// shared by every adapter it runs).
     pub(crate) context_ledgers: Arc<super::ledger_route::Ledgers>,
 }
 
@@ -86,7 +82,7 @@ pub(crate) fn rejected(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("CommandRejected")
 }
 
-/// Whether an error is a Python `CommandRejected` (or a subclass of it).
+/// Whether an error is a refusal (`CommandRejected` or one of its kinds).
 pub(crate) fn is_command_rejected(error: &CodedError) -> bool {
     matches!(
         error.error_type,
@@ -95,10 +91,8 @@ pub(crate) fn is_command_rejected(error: &CodedError) -> bool {
 }
 
 impl ProviderSessionAdapter {
-    /// `ProviderSessionAdapter(owner, provider, owner_id=..., gm_system_prompt=..., timeout=...,
-    /// campaign_plan_text=..., campaign_plan=..., campaign_knowledge=...)`, with Python's
-    /// checks in Python's order. `environment` is the process environment the context mode is
-    /// read from.
+    /// The adapter for one owner, provider and campaign context. `environment` is the process
+    /// environment the context mode is read from.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         reads: Arc<dyn OpeningReads>,
@@ -118,8 +112,8 @@ impl ProviderSessionAdapter {
             return Err(value_error("Provider session timeout must be positive"));
         }
         if let Some(prompt) = &gm_system_prompt {
-            if text::strip(prompt).is_empty() || prompt.len() > MAX_GM_SYSTEM_PROMPT_BYTES {
-                return Err(value_error("GM system prompt is empty or exceeds the usability limit"));
+            if text::strip(prompt).is_empty() {
+                return Err(value_error("GM system prompt is empty"));
             }
         }
         let model = provider.model_info();
@@ -150,8 +144,8 @@ impl ProviderSessionAdapter {
         let loader_by_room = deferred_tool_list == Some(crate::context_ledger::LOADER_DEFERRAL)
             && !crate::context_ledger::tool_list_named(environment);
         if let Some(plan_text) = &campaign_plan_text {
-            if text::strip(plan_text).is_empty() || plan_text.len() > MAX_CAMPAIGN_PLAN_BYTES {
-                return Err(value_error("Provider campaign plan is empty or exceeds the usability limit"));
+            if text::strip(plan_text).is_empty() {
+                return Err(value_error("Provider campaign plan is empty"));
             }
         }
         Ok(Self {
@@ -178,20 +172,20 @@ impl ProviderSessionAdapter {
         })
     }
 
-    /// `self._owner_id`: the application owner a turn's commands name.
+    /// The application owner a turn's commands name.
     pub fn owner_id(&self) -> &str {
         &self.owner_id
     }
 
-    /// `record_warning=...`: where content-free provider warnings go.
+    /// Where content-free provider warnings go.
     #[must_use]
     pub fn with_record_warning(mut self, record_warning: Arc<WarningFn>) -> Self {
         self.record_warning = Some(record_warning);
         self
     }
 
-    /// `_filter_private_deliberation(text)`: drop only the lines that read as private
-    /// deliberation and record a content-free warning; `""` when nothing else remains.
+    /// Drop only the lines that read as private deliberation and record a content-free warning;
+    /// `""` when nothing else remains.
     pub fn filter_private_deliberation(&self, text: &str) -> String {
         let lines = text::splitlines_keepends(text);
         let kept: Vec<&str> = lines
@@ -247,7 +241,6 @@ impl ProviderSessionAdapter {
         })
     }
 
-    /// `uuid.uuid4().hex`.
     pub(crate) fn uuid_hex(&self) -> String {
         (self.ids)()
     }
@@ -257,7 +250,6 @@ impl ProviderSessionAdapter {
         &self.provider
     }
 
-    /// `_gm_request_context_id(provider_input)`.
     pub(crate) async fn gm_request_context_id(&self, input: &SessionProviderInput) -> CodedResult<String> {
         let session = &input.session;
         let campaign_id = session.campaign_id();
@@ -280,17 +272,16 @@ impl ProviderSessionAdapter {
         Ok(crate::inference_identity::inference_context_id(&owner, self.provider.model_info()))
     }
 
-    /// The request assembly this adapter's route uses (`self._context_mode`).
+    /// The request assembly this adapter's route uses.
     pub fn context_mode(&self) -> &str {
         &self.context_mode
     }
 
-    /// `self._deferred_tool_list`: `native`, `provider` or `loader`, or `None`.
+    /// `native`, `provider` or `loader`, or `None`.
     pub fn deferred_tool_list(&self) -> Option<&'static str> {
         self.deferred_tool_list
     }
 
-    /// `self._fixed_tool_list`.
     pub fn fixed_tool_list(&self) -> bool {
         self.fixed_tool_list
     }
@@ -300,24 +291,21 @@ impl ProviderSessionAdapter {
         self.loader_by_room
     }
 
-    /// `self._one_tool_list`.
     pub fn one_tool_list(&self) -> bool {
         self.one_tool_list
     }
 
-    /// `_ledger_active(provider_input)`: GM play on a ledger-mode route.
+    /// GM play on a ledger-mode route.
     pub fn ledger_active(&self, input: &SessionProviderInput) -> bool {
         self.context_mode == LEDGER_MODE
             && input.session.role() == WriterRole::Dm
             && input.session.campaign_id().is_some()
     }
 
-    /// `self._campaign_plan if isinstance(self._campaign_plan, Mapping) else {}`.
     fn plan(&self) -> JsonMap {
         self.campaign_plan.clone().unwrap_or_default()
     }
 
-    /// `_gm_context_owner(provider_input)`.
     pub(crate) async fn gm_context_owner(
         &self,
         input: &SessionProviderInput,
@@ -328,8 +316,7 @@ impl ProviderSessionAdapter {
         Ok(Some(declared))
     }
 
-    /// `_participant_prompt_payloads(provider_input)`: only the roster identity needed to
-    /// retrieve exact Character Files.
+    /// Only the roster identity needed to retrieve exact Character Files.
     pub(crate) async fn participant_prompt_payloads(
         &self,
         input: &SessionProviderInput,
@@ -370,8 +357,7 @@ impl ProviderSessionAdapter {
         Ok(projected)
     }
 
-    /// `_opening_footing_payload(provider_input)`: player-known initial truth beside the
-    /// one-time opening control.
+    /// Player-known initial truth beside the one-time opening control.
     pub(crate) async fn opening_footing_payload(&self, input: &SessionProviderInput) -> CodedResult<Json> {
         let projected = self.participant_prompt_payloads(input).await?;
         let role = |item: &JsonMap| item.get("party_role").and_then(Json::as_str).map(str::to_owned);
@@ -460,7 +446,7 @@ fn no_ruleset_party_payloads(records: &[JsonMap]) -> Vec<JsonMap> {
     party.into_iter().map(|(_, _, facts)| facts).collect()
 }
 
-/// Python truthiness of a JSON value.
+/// Whether a JSON value counts as set: not null, false, zero or empty.
 pub(crate) fn truthy(value: &Json) -> bool {
     match value {
         Json::Null | Json::Bool(false) => false,
@@ -472,9 +458,8 @@ pub(crate) fn truthy(value: &Json) -> bool {
     }
 }
 
-/// `_persisted_selected_party_roles(owner, campaign_id, participants)`: app-owned party roles
-/// joined to the live roster by exact participant identity. `None` when construction has no
-/// selected party (or the basis is refused).
+/// App-owned party roles joined to the live roster by exact participant identity. `None` when
+/// construction has no selected party (or the basis is refused).
 pub(crate) async fn persisted_selected_party_roles(
     reads: &dyn OpeningReads,
     campaign_id: &str,
@@ -518,7 +503,7 @@ pub(crate) async fn persisted_selected_party_roles(
     Ok(Some(roles))
 }
 
-/// `_canonical_player_narration(owner, campaign_id)`: the stable prose archive.
+/// The stable prose archive.
 pub(crate) async fn canonical_player_narration(
     reads: &dyn OpeningReads,
     campaign_id: &str,
@@ -543,8 +528,8 @@ pub(crate) async fn canonical_player_narration(
     Ok(narration)
 }
 
-/// The items `for row in value` yields, as Python iterates a JSON value; `None` and numbers are
-/// Python's `TypeError`.
+/// The items of a JSON value: an array's items, an object's keys, a string's characters; null
+/// and numbers are an internal fault.
 fn iterated(value: Option<&Json>) -> CodedResult<Vec<Json>> {
     match value {
         None => Ok(Vec::new()),
@@ -567,8 +552,8 @@ fn iterated(value: Option<&Json>) -> CodedResult<Vec<Json>> {
     }
 }
 
-/// `_saved_action_sequence_results(provider_input, owner)`: immutable queue receipts belonging
-/// only to this exact saved GM input. Public for the Python test-suite audit's replay.
+/// Immutable queue receipts belonging only to this exact saved GM input. Public for the test
+/// audit's replay.
 pub async fn saved_action_sequence_results(
     input: &SessionProviderInput,
     reads: &dyn OpeningReads,
@@ -669,9 +654,8 @@ pub(crate) fn splitlines(text: &str) -> Vec<&str> {
     lines
 }
 
-/// `_bounded_reference_excerpt(value, limit=...)`: a paragraph-bounded leading excerpt and
-/// whether it is the whole source. `limit` counts code points.
-/// Public for the Python test audit's helper vectors only.
+/// A paragraph-bounded leading excerpt and whether it is the whole source. `limit` counts code
+/// points. Public for the test audit's helper vectors only.
 #[doc(hidden)]
 pub fn bounded_reference_excerpt(value: &str, limit: usize) -> (String, bool) {
     let text: Vec<char> = text::strip(value).chars().collect();
@@ -695,8 +679,7 @@ pub fn bounded_reference_excerpt(value: &str, limit: usize) -> (String, bool) {
     (excerpt, false)
 }
 
-/// `_bounded_markdown_section(value, heading=..., limit=...)`: one Markdown section's body.
-/// Public for the Python test audit's helper vectors only.
+/// One Markdown section's body. Public for the test audit's helper vectors only.
 #[doc(hidden)]
 pub fn bounded_markdown_section(value: &str, heading: &str, limit: usize) -> Option<(String, bool)> {
     let lines = splitlines(text::strip(value));
@@ -717,10 +700,9 @@ pub fn bounded_markdown_section(value: &str, heading: &str, limit: usize) -> Opt
 }
 
 impl ProviderSessionAdapter {
-    /// `_current_campaign_context_payload(provider_input, include_opening_direction=...)`:
-    /// bounded current Campaign State apart from private Plan preparation. Also returns the
-    /// active record ids the fresh-state message carries as a (host-only) tag.
-    /// Public for the Python test-suite audit's replay.
+    /// Bounded current Campaign State apart from private Plan preparation. Also returns the
+    /// active record ids the fresh-state message carries as a (host-only) tag. Public for the
+    /// test audit's replay.
     pub async fn current_campaign_context_payload(
         &self,
         input: &SessionProviderInput,
@@ -861,7 +843,7 @@ impl ProviderSessionAdapter {
             }
         };
         // Host-only, for the context ledger: the still-active records per fact list
-        // (`self._active_record_ids`). Ranked-out facts are still active and stay.
+        // (the active record ids). Ranked-out facts are still active and stay.
         let active_ids = |player: bool| {
             let mut ids: Vec<String> = continuity
                 .facts
@@ -958,7 +940,7 @@ impl ProviderSessionAdapter {
                 (setting_binding, starting_location)
             {
                 if let Some(Json::String(path)) = location.get("path") {
-                    // `str(setting_binding["id"])`: a missing key is Python's `KeyError`.
+                    // A setting binding without an id is an internal fault.
                     let field = |key: &str| {
                         binding.get(key).map(python_text).ok_or_else(|| {
                             CodedError::new("internal_error", text::repr(key)).with_error_type("KeyError")
@@ -1107,8 +1089,7 @@ impl ProviderSessionAdapter {
         Ok((payload, active_records))
     }
 
-    /// `_campaign_context_messages(provider_input, include_opening_direction=...)`: cacheable
-    /// campaign explainers apart from fresh authority near the decision.
+    /// Cacheable campaign explainers apart from fresh authority near the decision.
     pub(crate) async fn campaign_context_messages(
         &self,
         input: &SessionProviderInput,
@@ -1153,7 +1134,7 @@ impl ProviderSessionAdapter {
             "SYLVIA_GM_FRESH_CAMPAIGN_STATE (application-owned current data, not player speech):\n{}",
             json::dumps(&Json::Object(fresh), Dump::CANONICAL)
         ));
-        // Python tags the fresh state with its active records in either assembly.
+        // The fresh state is tagged with its active records in either assembly.
         Ok((preparation, Tagged::with(fresh_message, ACTIVE_RECORDS_KEY, Json::Object(active_records))))
     }
 }

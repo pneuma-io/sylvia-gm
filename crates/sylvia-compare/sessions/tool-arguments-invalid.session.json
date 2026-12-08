@@ -1,6 +1,6 @@
 {
   "name": "tool-arguments-invalid",
-  "description": "ruleless-turn, but in the player turn the GM calls search_campaign_knowledge three times with arguments that are not JSON (a string left open, a bad literal on line 2, a trailing comma). Each call is refused with provider_tool_arguments_invalid_json, and the next model request carries the refusal's json_error (reason, line, column, position) exactly as the model is shown it. Recorded from the Rust owner at 876ca50b, before the JSON reader changed (#624).",
+  "description": "ruleless-turn, but in the player turn the GM calls search_campaign_knowledge three times with arguments that are not JSON (a string left open, a bad literal on line 2, a trailing comma). Each call is refused with provider_tool_arguments_invalid_json, and the next model request carries the refusal's json_error (reason, line, column, position) exactly as the model is shown it. The third refusal is the third mistake in a row, so the turn asks the player (provider_turn_needs_player, #789 B1) and the saved tool result keeps its json_error. Recorded from the Rust owner at 876ca50b, before the JSON reader changed (#624); re-recorded for #789 B1.",
   "standin": true,
   "summarise_tables": ["^package_", "^packages$"],
   "steps": [

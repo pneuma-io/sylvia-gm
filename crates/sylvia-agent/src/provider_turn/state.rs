@@ -1,5 +1,6 @@
 //! The state shared by the GM turn's phases.
 
+use super::mistakes::Mistakes;
 use crate::provider_session::tagged::Tagged;
 use crate::stateless_mcp::ModelMechanicsTool;
 use indexmap::{IndexMap, IndexSet};
@@ -8,7 +9,7 @@ use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{CampaignSnapshot, ModelDecisionBoundary, ModelToolBehavior, Participant};
 use sylvia_domain::session::SessionMessage;
 
-/// `TurnObligations`: independent obligations kept at their exchange or round boundary.
+/// Independent obligations kept at their exchange or round boundary.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TurnObligations {
     /// Held narration still needs a Campaign File disposition.
@@ -29,7 +30,6 @@ pub struct TurnObligations {
     pub provisional_tool_prose_pending: bool,
 }
 
-/// `TurnProgress`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TurnProgress {
     /// The current disposition is settled; new work can invalidate it.
@@ -46,7 +46,6 @@ pub struct TurnProgress {
     pub sequence_execution_stopped: bool,
 }
 
-/// `TurnDecisions`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TurnDecisions {
     /// This round must finish a Ruleset decision owned by the GM.
@@ -55,7 +54,7 @@ pub struct TurnDecisions {
     pub player_boundary_narration: bool,
 }
 
-/// `_ToolCallAssembly`: one streamed tool call as it is assembled.
+/// One streamed tool call as it is assembled.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ToolCallAssembly {
     pub call_id: String,
@@ -63,7 +62,7 @@ pub struct ToolCallAssembly {
     pub arguments: String,
 }
 
-/// `ProviderTurnState`: the turn's shared locals. Its three groups are always assigned.
+/// The turn's shared locals. Its three groups are always assigned.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TurnLocals {
     pub actor_request: Option<ActorDecisionRequest>,
@@ -94,7 +93,6 @@ pub struct TurnLocals {
     pub direct_response: bool,
     pub discovery_id: String,
     pub empty_collection_paths: Vec<String>,
-    pub empty_completion_corrections_used: i64,
     pub entity_display_names: IndexMap<String, String>,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,
@@ -102,11 +100,6 @@ pub struct TurnLocals {
     pub inference_messages: Vec<Tagged>,
     pub local_tool_failures: IndexSet<String>,
     pub local_tool_results: IndexMap<String, JsonMap>,
-    pub max_empty_completion_corrections: i64,
-    pub max_missing_required_tool_corrections: i64,
-    pub max_private_deliberation_corrections: i64,
-    pub max_rejected_tool_corrections: i64,
-    pub max_repeated_response_corrections: i64,
     pub mechanics_action_ids: IndexMap<String, String>,
     pub mechanics_parameters: IndexMap<String, JsonMap>,
     pub mechanics_pre_entities: IndexMap<String, JsonMap>,
@@ -115,7 +108,6 @@ pub struct TurnLocals {
     pub mechanics_tool_names: IndexMap<String, String>,
     pub messages: Vec<Tagged>,
     pub missing: Vec<String>,
-    pub missing_required_tool_corrections_used: i64,
     pub mutation_attempted_before_call: bool,
     pub narration: String,
     pub native_assistant_content: Option<Vec<JsonMap>>,
@@ -136,17 +128,14 @@ pub struct TurnLocals {
     pub previous_player_action: Option<String>,
     pub previous_player_facing_response: Option<String>,
     pub private_deliberation_correction_message: Option<JsonMap>,
-    pub private_deliberation_corrections_used: i64,
     pub provider_round: i64,
     pub provider_tool_call_required: bool,
     pub provider_tool_schemas: IndexMap<String, JsonMap>,
-    pub rejected_tool_corrections_used: i64,
-    pub repeated_response_corrections_used: i64,
     pub required_tool_call_correction_message: Option<JsonMap>,
     pub required_tool_failures: IndexSet<String>,
     pub required_transitions: Vec<ModelMechanicsTool>,
     pub resumed_messages: Vec<Tagged>,
-    /// `object`: the revised narration argument as the model sent it.
+    /// The revised narration argument as the model sent it.
     pub revised_narration: Json,
     pub revised_narration_supplied: bool,
     pub revised_raw_blocks: Option<Vec<JsonMap>>,
@@ -162,13 +151,14 @@ pub struct TurnLocals {
     pub update: JsonMap,
 }
 
-/// `ProviderTurnState`: the three obligation groups (always assigned) and the turn locals.
+/// The three obligation groups (always assigned) and the turn locals.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ProviderTurnState {
     pub obligations: TurnObligations,
     pub progress: TurnProgress,
     pub decisions: TurnDecisions,
     pub locals: TurnLocals,
+    pub mistakes: Mistakes,
 }
 
 /// A value an earlier step of the tool call chose; its absence is the owner's internal fault.

@@ -105,6 +105,7 @@ async fn replay(text: &str) {
         before["locals"].as_object_mut().unwrap().shift_remove("snapshot");
         let mut state = turn_state::load(&before);
         let turn_id = case["turn_id"].as_str().unwrap();
+        let attempt = |counter: &str| before["locals"][counter].as_i64().unwrap() + 1;
         let outcome = match phase {
             "prepare_tool_batch" => {
                 prepare_tool_batch(&adapter, &mut state, &provider_input, turn_id, &mut sink).await
@@ -116,19 +117,39 @@ async fn replay(text: &str) {
                 narration::record_empty_completion(&mut state, turn_id, &mut sink).await
             }
             "retry_repeated_response" => {
-                narration::retry_repeated_response(&mut state, turn_id, &mut sink).await
+                narration::retry_repeated_response(
+                    &mut state,
+                    attempt("repeated_response_corrections_used"),
+                    turn_id,
+                    &mut sink,
+                )
+                .await
             }
             "retry_missing_tool_call" => {
-                narration::retry_missing_tool_call(&mut state, turn_id, &mut sink).await
+                narration::retry_missing_tool_call(
+                    &mut state,
+                    attempt("missing_required_tool_corrections_used"),
+                    turn_id,
+                    &mut sink,
+                )
+                .await
             }
-            "retry_private_deliberation" => {
-                narration::retry_private_deliberation(&mut state).map_err(TurnFailure::Coded)
-            }
+            "retry_private_deliberation" => narration::retry_private_deliberation(
+                &mut state,
+                attempt("private_deliberation_corrections_used"),
+            )
+            .map_err(TurnFailure::Coded),
             "record_held_narration" => {
                 narration::record_held_narration(&mut state, &provider_input, &mut sink).await
             }
             "retry_missing_campaign_file_update" => {
-                narration::retry_missing_campaign_file_update(&mut state, turn_id, &mut sink).await
+                narration::retry_missing_campaign_file_update(
+                    &mut state,
+                    attempt("missing_required_tool_corrections_used"),
+                    turn_id,
+                    &mut sink,
+                )
+                .await
             }
             "preserve_boundary_narration" => {
                 narration::preserve_boundary_narration(&mut state, turn_id, &mut sink).await

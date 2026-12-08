@@ -1,12 +1,8 @@
-//! `agent/_provider_turn_phases.py`, one round's tool batch (T3b-1): its calls admitted and
-//! recorded (`prepare_tool_batch`), then each one checked and run (`execute_tool_batch`): a
-//! history or argument read, a reference read or knowledge search, an action-sequence operation
-//! (`execute_action_sequence_call`), the Campaign File disposition, or a mechanic, which is
-//! handed to the session loop as an action (`submit_mechanics_call`). Reconciling the batch's
-//! results is T3b-2.
-//!
-//! Legacy routes only, as [`super::tool_checks`]: the fixed tool list and the tool loader act
-//! only in context-ledger mode.
+//! One round's tool batch: its calls admitted and recorded (`prepare_tool_batch`), then each one
+//! checked and run (`execute_tool_batch`): a history or argument read, a reference read or
+//! knowledge search, an action-sequence operation (`execute_action_sequence_call`), the Campaign
+//! File disposition, or a mechanic, which is handed to the session loop as an action
+//! (`submit_mechanics_call`); then the batch's results reconciled (`reconcile_tool_batch`).
 
 use super::loader::{
     loader_mechanic_names, read_loader_mechanic, refuse_unread_mechanic, unwrap_loader_call,
@@ -65,6 +61,17 @@ fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
     pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
+/// Whether the Ruleset refused a call for a game reason no argument can fix: a precondition that
+/// names no field to correct, such as a target out of range. `code` and `validation` are the
+/// call result's.
+fn refused_by_the_rules(code: Option<&Json>, validation: Option<&Json>) -> bool {
+    code.and_then(Json::as_str) == Some("ruleset_precondition_failed")
+        && validation
+            .and_then(|validation| validation.get("field_paths"))
+            .and_then(Json::as_array)
+            .is_none_or(Vec::is_empty)
+}
+
 /// Record the current call's result and, for a refusal, its failure.
 fn leave(state: &mut ProviderTurnState, result: JsonMap, failed: bool) -> CodedResult<()> {
     let call_id = state.locals.assembly.call_id.clone();
@@ -81,7 +88,7 @@ fn reject_code(state: &mut ProviderTurnState, code: &str) -> CodedResult<()> {
 }
 
 /// `state.assembly = assembly`, with the same assembly kept in `assemblies` (under `key`) and in
-/// `ordered` (at `position`), as Python's one object is.
+/// `ordered` (at `position`), kept as one value.
 fn set_assembly(
     state: &mut ProviderTurnState,
     key: i64,
@@ -94,8 +101,8 @@ fn set_assembly(
     Ok(())
 }
 
-/// `prepare_tool_batch(...)`: order the round's calls, give each an identity and its resolved
-/// name, record the assistant's tool-call message in the exchange and emit it as evidence.
+/// Order the round's calls, give each an identity and its resolved name, record the assistant's
+/// tool-call message in the exchange and emit it as evidence.
 pub async fn prepare_tool_batch(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -127,7 +134,7 @@ pub async fn prepare_tool_batch(
         sent_calls = Some(state.locals.ordered.clone());
         for (position, key) in keys.iter().enumerate() {
             let assembly = &state.locals.ordered[position].clone();
-            let unwrapped = unwrap_loader_call(&names, state, &assembly)?;
+            let unwrapped = unwrap_loader_call(&names, state, assembly)?;
             set_assembly(state, *key, position, unwrapped)?;
         }
     }
@@ -259,7 +266,7 @@ fn read_session_history(
     }
 }
 
-/// Python integer arguments: a JSON integer, never a bool or a float.
+/// Integer arguments: a JSON integer, never a bool or a float.
 fn integer(value: &Json) -> Option<i64> {
     match value {
         Json::Number(number) if !number.is_f64() => number.as_i64(),
@@ -438,7 +445,7 @@ async fn run_campaign_file_tool(
     record_updated_campaign_file(state)
 }
 
-/// `execute_tool_batch(...)`: check and run each of the round's calls in order.
+/// Check and run each of the round's calls in order.
 pub async fn execute_tool_batch(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -487,8 +494,7 @@ pub async fn execute_tool_batch(
         let parameters = match load_arguments(&assembly.arguments)? {
             Ok(Json::Object(parameters)) => parameters,
             Ok(_) => {
-                // Python assigns the non-object value to `state.parameters` first; the Rust
-                // local is an object, so it is left as it was. Nothing reads it for this call.
+                // The parameters stay as they were: nothing reads them for this call.
                 let result = object(vec![
                     ("status", json!("rejected")),
                     ("code", json!("provider_tool_arguments_not_object")),
@@ -639,8 +645,8 @@ pub async fn execute_tool_batch(
     Ok(())
 }
 
-/// `submit_mechanics_call(...)`: hand one mechanic to the session loop as an action, after its
-/// contract evidence; a rejection the loop writes back becomes the call's result.
+/// Hand one mechanic to the session loop as an action, after its contract evidence; a rejection the
+/// loop writes back becomes the call's result.
 pub async fn submit_mechanics_call(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -701,9 +707,9 @@ pub async fn submit_mechanics_call(
     Ok(())
 }
 
-/// `execute_action_sequence_call(...)`: an action-sequence operation through the shared queue
-/// service, with its saved outcomes as narration facts; when execution's reply fails, the saved
-/// queue is recovered by reading, never by executing again.
+/// An action-sequence operation through the shared queue service, with its saved outcomes as
+/// narration facts; when execution's reply fails, the saved queue is recovered by reading, never by
+/// executing again.
 pub async fn execute_action_sequence_call(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -805,14 +811,13 @@ fn push_stop(state: &mut ProviderTurnState, key: &str) -> CodedResult<()> {
     Ok(())
 }
 
-/// `mapping[key]` on a turn local without it: Python's `KeyError`, an internal fault.
+/// A turn value without `key`: an internal fault.
 fn entry<'a, T>(map: &'a indexmap::IndexMap<String, T>, key: &str) -> CodedResult<&'a T> {
     map.get(key).ok_or_else(|| {
         CodedError::new("internal_error", text::repr_json(&Json::from(key))).with_error_type("KeyError")
     })
 }
 
-/// `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
 fn canonical_text(value: &Json) -> String {
     sylvia_base::json::dumps(value, sylvia_base::json::Dump::CANONICAL)
 }
@@ -827,10 +832,10 @@ fn tool_message(assembly: &ToolCallAssembly, content: &Json) -> Tagged {
     ]))
 }
 
-/// `reconcile_tool_batch(...)`: the round's results back into the exchange, in call order. A
-/// failed optional reference read is marked correctable; each mechanic's canonical result is
-/// read back from the owner (its terminal event and tool result), with its narration facts and
-/// what it settles about the player's intent; the results are emitted as one evidence message.
+/// The round's results back into the exchange, in call order. A failed optional reference read is
+/// marked correctable; each mechanic's canonical result is read back from the owner (its terminal
+/// event and tool result), with its narration facts and what it settles about the player's intent;
+/// the results are emitted as one evidence message.
 pub async fn reconcile_tool_batch(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -867,6 +872,7 @@ pub async fn reconcile_tool_batch(
     let mut round_has_any_commit = !sequence_facts.is_empty();
     let mut round_leaves_player_intent_pending = false;
     let mut round_resolves_player_intent = false;
+    let mut round_refuses_player_intent = false;
     let mut round_narration_facts: Vec<JsonMap> = sequence_facts;
     let tool_messages_start = state.locals.messages.len();
     for assembly in &ordered {
@@ -875,6 +881,12 @@ pub async fn reconcile_tool_batch(
         if let Some(local_result) = local_result {
             if state.locals.local_tool_failures.contains(&assembly.call_id) {
                 state.progress.round_failed = true;
+                let behavior = state.locals.mechanics_tool_behaviors.get(&assembly.call_id);
+                if behavior == Some(&ModelToolBehavior::ResolvesPlayerIntent)
+                    && refused_by_the_rules(local_result.get("code"), local_result.get("validation"))
+                {
+                    round_refuses_player_intent = true;
+                }
             }
             state.locals.messages.push(tool_message(assembly, &Json::Object(local_result)));
             continue;
@@ -1007,6 +1019,11 @@ pub async fn reconcile_tool_batch(
             .await?;
     }
     input.control.progress.update("working", None)?;
+    // The rules refused the player's action itself: the declared intent cannot resolve as
+    // stated, so it stops holding the turn open, and the GM can narrate why and settle it.
+    if round_refuses_player_intent && !round_resolves_player_intent {
+        state.obligations.player_intent_pending = false;
+    }
     if round_has_any_commit {
         state.progress.any_commit_in_exchange = true;
         if round_leaves_player_intent_pending {

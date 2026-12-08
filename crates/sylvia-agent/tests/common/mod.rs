@@ -418,6 +418,9 @@ pub struct Recorded {
     /// Sessions whose Claude Code journal moved its thinking floor where Python's did not
     /// (differences row 72).
     pub claude_floors: Mutex<Vec<J>>,
+    /// Sessions whose wire journal holds a correction control whose count differs from
+    /// Python's (differences row 85).
+    pub count_journals: Mutex<Vec<J>>,
 }
 
 impl Recorded {
@@ -440,6 +443,7 @@ impl Recorded {
             session_answers: Mutex::default(),
             lacks: Vec::new(),
             claude_floors: Mutex::default(),
+            count_journals: Mutex::default(),
         }
     }
 
@@ -558,10 +562,15 @@ impl Recorded {
         recorded.extend(read["kwargs"].as_object().into_iter().flat_map(|kwargs| kwargs.values().cloned()));
         if name == "append_agent_message" {
             self.claude_floor_departure(&args, &mut recorded);
+            self.mistake_count_departure(&args, &mut recorded);
         }
         // The tracer's `__class__` markers are its own metadata; the values are compared.
         if read["name"].as_str() != Some(name)
-            || json_difference(&unmarked(&args), &unmarked(&J::Array(recorded.clone()))).is_some()
+            || json_difference(
+                &without_mistake_counts(&unmarked(&args)),
+                &without_mistake_counts(&unmarked(&J::Array(recorded.clone()))),
+            )
+            .is_some()
         {
             self.failures.lock().unwrap().push(format!(
                 "call differs: Python {}({}), Rust {name}({args})",
@@ -642,6 +651,42 @@ impl Recorded {
         }
     }
 
+    /// Differences row 85 (#789 G12): once a session's wire journal holds a correction control
+    /// whose count differs from Python's, that entry's hash, the record's byte totals and the
+    /// chain of heads from it on follow from Rust's text, so they are taken into Python's
+    /// record; the text itself is compared without the count ([`without_mistake_counts`]).
+    fn mistake_count_departure(&self, args: &J, recorded: &mut [J]) {
+        let (ours, theirs) = (&args[3], recorded.get(3).cloned().unwrap_or(J::Null));
+        if ours["kind"] != "gm_wire_journal" || theirs["kind"] != "gm_wire_journal" {
+            return;
+        }
+        let session = args[0].clone();
+        let mut flagged = self.count_journals.lock().unwrap();
+        let (our_entries, their_entries) = (
+            ours["entries"].as_array().cloned().unwrap_or_default(),
+            theirs["entries"].as_array().cloned().unwrap_or_default(),
+        );
+        for (at, (our, their)) in our_entries.iter().zip(&their_entries).enumerate() {
+            let correction = their["l"].as_str().is_some_and(|label| label.contains("CORRECTION"));
+            if correction
+                && our["m"] != their["m"]
+                && without_mistake_counts(&our["m"]) == without_mistake_counts(&their["m"])
+            {
+                recorded[3]["entries"][at]["h"] = our["h"].clone();
+                if !flagged.contains(&session) {
+                    flagged.push(session.clone());
+                }
+            }
+        }
+        if flagged.contains(&session) {
+            for key in ["head", "previous_head", "keyframe_bytes", "update_bytes"] {
+                if let Some(value) = ours.get(key) {
+                    recorded[3][key] = value.clone();
+                }
+            }
+        }
+    }
+
     /// The next call's answer, or the refusal Python's owner raised, rebuilt in its class.
     pub fn outcome(&self, name: &str, args: J) -> Result<J, AuthorityFailure> {
         let read = self.next_read(name, args);
@@ -682,6 +727,61 @@ pub fn unmarked(value: &J) -> J {
         J::Array(items) => J::Array(items.iter().map(unmarked).collect()),
         other => other.clone(),
     }
+}
+
+/// Differences row 85 (#789 G12): Python counted each kind of correction on its own, up to 3 or
+/// 5 of each, where Rust counts one run of mistakes, corrects it twice and then asks the player,
+/// and a refusal that only delivered a mechanic's definition is no mistake. So recordings are
+/// compared without the count: a control's "This is correction N of M." sentence, an evidence
+/// payload's `correction_attempt` and `max_corrections` (a wire journal's hashes and byte totals
+/// are taken from Rust's record by `mistake_count_departure`). The counts Rust
+/// gives are pinned by `narration_vectors`, `tool_batch_vectors` and `turn_mistakes`; a recorded
+/// turn the one count ends sooner or lets run on is listed as superseded where it is replayed.
+pub fn without_mistake_counts(value: &J) -> J {
+    match value {
+        J::String(text) => J::String(without_count_sentences(text)),
+        J::Array(items) => J::Array(items.iter().map(without_mistake_counts).collect()),
+        J::Object(map) => J::Object(
+            map.iter()
+                .filter(|(key, _)| !matches!(key.as_str(), "correction_attempt" | "max_corrections"))
+                .map(|(key, item)| (key.clone(), without_mistake_counts(item)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// `text` without its "This is (empty-completion )correction N of M." sentences.
+fn without_count_sentences(text: &str) -> String {
+    let mut rest = text;
+    let mut kept = String::with_capacity(text.len());
+    while let Some(at) = rest.find("This is ") {
+        let tail = &rest[at + "This is ".len()..];
+        let tail = tail.strip_prefix("empty-completion ").unwrap_or(tail);
+        let sentence = tail.strip_prefix("correction ").and_then(|tail| {
+            let (_, tail) = digits(tail)?;
+            let (_, tail) = digits(tail.strip_prefix(" of ")?)?;
+            tail.strip_prefix('.')
+        });
+        match sentence {
+            Some(after) => {
+                kept.push_str(rest[..at].strip_suffix(' ').unwrap_or(&rest[..at]));
+                rest = after;
+            }
+            None => {
+                kept.push_str(&rest[..at + "This is ".len()]);
+                rest = &rest[at + "This is ".len()..];
+            }
+        }
+    }
+    kept.push_str(rest);
+    kept
+}
+
+/// The leading digits of `text`, and what follows them.
+fn digits(text: &str) -> Option<(&str, &str)> {
+    let end = text.find(|c: char| !c.is_ascii_digit()).unwrap_or(text.len());
+    (end > 0).then(|| text.split_at(end))
 }
 
 /// `elapsed_ms` and `quiet_ms` set to 0 in every `activity_timing` inside `value`.

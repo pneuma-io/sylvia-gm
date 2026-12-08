@@ -209,7 +209,10 @@ async fn helpers_match_python() {
             "record_unchanged_campaign_file" => record_unchanged_campaign_file(&mut state).map(|()| J::Null),
             "record_updated_campaign_file" => record_updated_campaign_file(&mut state).map(|()| J::Null),
             "settle_campaign_file_narration" => settle_campaign_file_narration(&mut state).map(|()| J::Null),
-            "retry_rejected_tool_call" => retry_rejected_tool_call(&mut state).map(|()| J::Null),
+            "retry_rejected_tool_call" => {
+                let attempt = case["state"]["locals"]["rejected_tool_corrections_used"].as_i64().unwrap() + 1;
+                retry_rejected_tool_call(&mut state, Some(attempt)).map(|()| J::Null)
+            }
             "prepare_campaign_file_revision" => {
                 prepare_campaign_file_revision(&adapter, &mut state).await.map(|()| J::Null)
             }

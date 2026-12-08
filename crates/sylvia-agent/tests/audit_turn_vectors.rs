@@ -16,6 +16,36 @@ use common::replay;
 use std::io::Read;
 use std::path::Path;
 
+/// Differences row 85 (#789 G12): the Python tests whose turns the one count of mistakes ends
+/// at a different round. Python ended a turn at once when the model abandoned a correction, and
+/// counted each kind of correction to its own limit of 3 or 5; Rust corrects any run of
+/// mistakes twice and the third asks the player (`provider_turn_needs_player`). So these turns
+/// run on where Python's stopped, or ask the player where Python's corrected again or failed
+/// with the last mistake's own code. `turn_mistakes` pins the count, and the comparison sessions
+/// `gm-prose-instead-of-call` and `fc-campaign-progress-*` pin the turn asking the player.
+const ENDED_BY_THE_ONE_COUNT: &[&str] = &[
+    "test_alpha_f4_provider_session_adapter.py::test_parameterless_tool_preserves_invented_arguments_for_ordinary_rejection",
+    "test_alpha_f4_provider_session_adapter.py::test_invalid_provider_tool_json_has_a_safe_specific_failure_code",
+    "test_alpha_f4_provider_session_adapter.py::test_repeated_empty_completion_is_bounded_and_never_gets_host_fallback_prose",
+    "test_alpha_f4_provider_session_adapter.py::test_empty_completion_retry_budget_resets_after_substantive_tool_attempt",
+    "test_alpha_f4_provider_session_adapter.py::test_unavailable_tool_is_rejected_without_hidden_correction_inference",
+    "test_alpha_f4_provider_session_adapter.py::test_bare_unavailable_tool_is_rejected_without_alias_repair",
+    "test_alpha_f4_provider_session_adapter.py::test_arbitrary_unavailable_tool_is_rejected_without_semantic_repair",
+    "test_alpha_f4_provider_session_adapter.py::test_later_mechanic_failure_never_denies_an_earlier_commit",
+    "test_alpha_f4_provider_session_adapter.py::test_missing_mechanic_arguments_are_rejected_without_correction_inference",
+    "test_alpha_f4_provider_session_adapter.py::test_authority_rejection_is_returned_without_correction_inference",
+    "test_alpha_f4_provider_session_adapter.py::test_failed_mechanic_is_explicitly_rejected_without_replacement_narration",
+    "test_alpha_f4_provider_session_adapter.py::test_dm_cannot_rewrite_admitted_campaign_plan",
+    "test_alpha_f4_provider_session_adapter.py::test_rejected_campaign_file_change_cannot_be_retracted_as_unchanged",
+    "test_alpha_f4_provider_session_adapter.py::test_campaign_file_update_allows_a_fourth_model_correction_after_retractions",
+    "test_alpha_f4_provider_session_adapter.py::test_forced_campaign_file_review_reports_an_empty_required_tool_response_exactly",
+    "test_alpha_f4_provider_session_adapter.py::test_missing_required_calls_do_not_consume_rejected_call_corrections",
+    "test_alpha_f4_provider_session_adapter.py::test_campaign_start_never_releases_text_when_required_update_is_ignored",
+    "test_claude_native_route.py::test_exports_stub_cli_records_and_the_wire_journal",
+    "test_player_boundary_prose.py::test_prose_that_never_settles_the_campaign_file_still_ends_the_turn",
+    "test_player_boundary_prose.py::test_prose_at_a_gm_owned_actor_decision_is_still_discarded",
+];
+
 /// Every recorded file's turns, replayed in order.
 #[test]
 fn python_test_turns_match_python() {
@@ -51,6 +81,10 @@ fn python_test_turns_match_python() {
                 skipped.push(format!("{seam} (control {})", case["control_class"]));
                 continue;
             }
+            if let Some(test) = ENDED_BY_THE_ONE_COUNT.iter().find(|test| name.contains(*test)) {
+                skipped.push(format!("{test} (differences row 85: the one count of mistakes)"));
+                continue;
+            }
             // A test that replaced the adapter's `_events` ran its own events, not the turn.
             if let Some((seam, _)) = group.iter().find(|(_, case)| case["events_replaced"] == true) {
                 skipped.push(format!("{seam} (the test's own `_events`)"));
@@ -80,7 +114,7 @@ fn python_test_turns_match_python() {
     }
     if !skipped.is_empty() {
         eprintln!(
-            "not replayable (a test's own control subclass, or the test replaced the turn's events or one of the agent's functions):\n  {}",
+            "not replayable (a test's own control subclass, the test replaced the turn's events or one of the agent's functions, or the one count of mistakes ends the turn elsewhere):\n  {}",
             skipped.join("\n  ")
         );
     }

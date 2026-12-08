@@ -1,11 +1,10 @@
-//! `ProviderSessionAdapter._messages`: the GM request's messages in their legacy assembly.
+//! The GM request's messages in their legacy assembly.
 //!
-//! The context ledger's tags (`stable`, `identity`, `tagged`) are attributes on Python's
-//! message dicts, never items, so they reach no provider and no measurement. Here each message
-//! is a [`Tagged`]: the message as Python builds it, with its tags kept apart. In legacy mode
-//! only the fresh-state message carries a tag (its active records), as in Python. Keys that
-//! are items (`_context_owner`, `_native_reference`, `_application_data`) are kept, as Python
-//! measures and later strips them.
+//! The context ledger's tags (`stable`, `identity`, `tagged`) never reach a provider or a
+//! measurement: each message is a [`Tagged`], the message with its tags kept apart. In legacy
+//! mode only the fresh-state message carries a tag (its active records). Keys that are items
+//! (`_context_owner`, `_native_reference`, `_application_data`) are kept: they are measured and
+//! stripped later.
 
 use super::context::{
     canonical_player_narration as canonical_player_narration_of, rejected, saved_action_sequence_results,
@@ -39,7 +38,7 @@ fn is_dialogue(message: &SessionMessage) -> bool {
     matches!(message.kind(), SessionMessageKind::User | SessionMessageKind::Talk)
 }
 
-/// `value != 97` for a saved contract version, as Python compares numbers.
+/// Whether a saved contract version differs from 97, comparing numbers by value.
 fn version_differs(value: Option<&Json>, version: i64) -> bool {
     match value {
         None => version != 0,
@@ -49,7 +48,6 @@ fn version_differs(value: Option<&Json>, version: i64) -> bool {
     }
 }
 
-/// `_participant_result_message(result)`.
 fn participant_result_message(result: &JsonMap) -> JsonMap {
     let mut message = JsonMap::new();
     message.insert("role".into(), "user".into());
@@ -91,7 +89,7 @@ fn assistant_of(content: &JsonMap) -> Option<&JsonMap> {
     content.get("assistant").and_then(Json::as_object)
 }
 
-/// A held assistant message's narration, or the refusal Python raises for a malformed one.
+/// A held assistant message's narration, or the refusal for a malformed one.
 fn held_narration<'a>(content: &'a JsonMap, refusal: &str) -> CodedResult<(&'a JsonMap, &'a str)> {
     let assistant = assistant_of(content);
     let narration = assistant.and_then(|assistant| assistant.get("content")).and_then(Json::as_str);
@@ -106,8 +104,7 @@ fn held_narration<'a>(content: &'a JsonMap, refusal: &str) -> CodedResult<(&'a J
 }
 
 impl ProviderSessionAdapter {
-    /// `_messages(provider_input, campaign_has_mechanics=..., tools_available=...,
-    /// canonical_player_narration=...)` with the defaults the opening preflight uses.
+    /// The GM request's messages, with the defaults the opening preflight uses.
     pub async fn messages(
         &self,
         input: &SessionProviderInput,
@@ -116,10 +113,8 @@ impl ProviderSessionAdapter {
         self.messages_with(input, rank, None).await
     }
 
-    /// `_messages(provider_input, ..., canonical_player_narration=...)`: with the campaign's
-    /// canonical narration already read (the turn reads it once), or `None` to read it here.
-    /// `campaign_has_mechanics` and `tools_available` change nothing (`_dm_system_prompt`
-    /// discards them), so they are not taken.
+    /// With the campaign's canonical narration already read (the turn reads it once), or `None` to
+    /// read it here.
     pub async fn messages_with(
         &self,
         input: &SessionProviderInput,
@@ -805,7 +800,7 @@ impl ProviderSessionAdapter {
     }
 }
 
-/// Saved tool messages, which Python appends untagged.
+/// Saved tool messages, appended untagged.
 fn plain_all(messages: Option<&Vec<JsonMap>>) -> impl Iterator<Item = Tagged> + '_ {
     messages.into_iter().flatten().cloned().map(Tagged::plain)
 }

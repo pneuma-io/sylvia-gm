@@ -1,19 +1,20 @@
 //! The GM provider turn's shared state, its decision points and its phases.
 //!
-//! - [`state`]: `agent/_provider_turn_state.py`, the turn locals.
-//! - [`decisions`]: `agent/_provider_turn_decisions.py`, the pure questions the phases ask.
+//! - [`state`]: the turn state.
+//! - [`decisions`]: the questions the phases ask of it.
+//! - [`mistakes`]: the count of the model's mistakes in a row, and the question at the limit.
 //! - [`round`]: one provider round (`prepare_round_catalog`, `prepare_provider_round`,
 //!   `stream_provider_round`).
-//! - [`tool_checks`]: the tool batch's checks, refusals and settled results (T3a).
-//! - [`tool_batch`]: one round's tool batch, admitted and run (T3b-1).
+//! - [`tool_checks`]: the tool batch's checks, refusals and settled results.
+//! - [`tool_batch`]: one round's tool batch, admitted and run.
 //!
-//! Python's phases are generators the session loop consumes: each event is handled before the
-//! phase resumes. Here a phase is given a [`TurnEvents`] sink and awaits it where Python yields,
-//! so the handling happens at the same point.
+//! A phase is given a [`TurnEvents`] sink and awaits each event it emits, so the session loop
+//! handles the event before the phase goes on.
 
 pub mod actor;
 pub mod decisions;
 pub mod loader;
+pub mod mistakes;
 pub mod narration;
 pub mod round;
 pub mod state;
@@ -26,8 +27,8 @@ use sylvia_base::CodedError;
 use sylvia_provider::error::ProviderError;
 use sylvia_provider::BoxFuture;
 
-/// How a turn phase fails: an owner refusal or fault (`CommandRejected` and the rest, as the
-/// owner reports them), or a provider error that reaches the provider-error reply.
+/// How a turn phase fails: an owner refusal or fault (`CommandRejected` and the rest, as the owner
+/// reports them), or a provider error that reaches the provider-error reply.
 #[derive(Debug, Clone)]
 pub enum TurnFailure {
     Coded(CodedError),
@@ -50,7 +51,7 @@ impl From<ProviderError> for TurnFailure {
 pub type TurnResult<T> = Result<T, TurnFailure>;
 
 /// Where a phase's events go: the session loop handles each one before the phase continues
-/// (Python's generator and its consumer).
+/// (a phase and the loop that consumes its events).
 pub trait TurnEvents: Send {
     /// Handle one event; an error stops the phase there.
     fn emit(&mut self, event: ProviderEvent) -> BoxFuture<'_, TurnResult<()>>;
