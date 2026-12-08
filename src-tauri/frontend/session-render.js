@@ -147,7 +147,7 @@
         if (state.displayHistory !== history) return;
         history.context = nextContext;
         history.cursor = page.next_before_sequence;
-      } catch (error) {
+      } catch {
         history.error = true;
       } finally {
         history.loadingOlder = false;
@@ -171,10 +171,10 @@
   async function renderBuilderSession(sessionId = state.activeSessionId) {
     if (!state.bridge || !state.bridge.session_context || !sessionId || state.activeSessionId !== sessionId) return;
     const activity = ensureSessionActivity({ sessionId, sessionRole: 'builder' });
-    let context = null;
+    let context;
     try {
       context = await readDisplayHistory(sessionId);
-    } catch (e) {
+    } catch {
       context = null;
     }
     if (!selectedActivityMatches(activity) || state.activeSessionRole !== 'builder') return;
@@ -320,7 +320,7 @@
           let recorded = {};
           try {
             recorded = JSON.parse(result.content || '{}') || {};
-          } catch (_error) {
+          } catch {
             /* Older opaque receipt. */
           }
           const key = `${attempt}:${content.inference_id || ''}:${result.tool_call_id}`;
@@ -492,7 +492,7 @@
           if (state.activeSessionId !== sessionId || !element.isConnected) return;
           body.textContent = typeof response?.text === 'string' ? response.text : 'Thinking unavailable.';
           body.dataset.loaded = 'true';
-        } catch (_error) {
+        } catch {
           if (state.activeSessionId === sessionId && element.isConnected) {
             body.textContent = 'Could not load thinking. Close and reopen to retry.';
           }
@@ -1259,10 +1259,10 @@
       return;
     }
     if (!state.bridge || !state.bridge.player_projection) return;
-    let projections = [];
+    let projections;
     try {
       projections = (await state.bridge.player_projection(campaignId)) || [];
-    } catch (e) {
+    } catch {
       projections = [];
     }
     if (state.activeSessionId !== sessionId || state.activeCampaignId !== campaignId) return;
@@ -1354,7 +1354,7 @@
     if (!state.bridge?.action_sequence) return;
     try {
       await state.bridge.action_sequence({ session_id: sessionId });
-    } catch (_) {
+    } catch {
       /* Story still repaints saved history; the panels read the queue on their next refresh. */
     }
   }

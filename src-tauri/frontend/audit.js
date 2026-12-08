@@ -1,3 +1,4 @@
+// @ts-check
 (() => {
   'use strict';
 
@@ -6,13 +7,14 @@
   const invoke = tauriInvoke && window.SylviaHost.using(tauriInvoke);
   const listen = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
   const records = [];
-  let enabled = false;
   let paused = false;
   let polling = false;
   let nextIndex = 0;
   let pageEnd = null;
   let totalCount = 0;
 
+  // An element by id; each caller knows which kind it asked for.
+  /** @type {(id: string) => any} */
   const $ = (id) => document.getElementById(id);
   const text = (value) => (value == null ? '' : String(value));
   const lowerJson = (value) => text(JSON.stringify(value)).toLowerCase();
@@ -121,13 +123,11 @@
       const traceCount = Number.isSafeInteger(status.trace_count) && status.trace_count >= 0 ? status.trace_count : 0;
       totalCount = traceCount;
       if (!nextEnabled) {
-        enabled = false;
         if (records.length) clearRecords();
         $('audit-status').textContent = 'Full Audit is disabled. Enable it in Settings → Admin.';
         $('audit-status').classList.add('disabled');
         return;
       }
-      enabled = true;
       $('audit-status').classList.remove('disabled');
       if (traceCount < nextIndex) clearRecords();
       if (paused && !force) {
@@ -157,7 +157,7 @@
       }
       $('audit-status').textContent =
         `Records ${records.length ? start + 1 : 0}–${end} of ${traceCount} · Export all from Settings → Admin`;
-    } catch (error) {
+    } catch {
       $('audit-status').textContent = 'Full Audit is temporarily unavailable.';
       $('audit-status').classList.add('disabled');
     } finally {
@@ -191,7 +191,6 @@
   if (listen) {
     void listen('admin-full-audit-changed', (event) => {
       if (!event.payload || event.payload.enabled !== true) {
-        enabled = false;
         clearRecords();
         $('audit-status').textContent = 'Full Audit is disabled. Enable it in Settings → Admin.';
         $('audit-status').classList.add('disabled');

@@ -51,7 +51,7 @@
           typeof choice.model_id === 'string' &&
           choice.model_id,
       );
-    } catch (e) {
+    } catch {
       state.modelChoices = [];
     }
     deterministicCampaignButtons.forEach((button) => {
@@ -163,7 +163,7 @@
         await refreshProviderSettings();
         await refreshModelChoices();
       }
-    } catch (_) {
+    } catch {
       /* Speed stays unavailable until the ChatGPT account page is opened. */
     }
   }
@@ -341,7 +341,7 @@
         (choice) => choice.provider_id === selection?.provider_id && choice.model_id === selection?.model_id,
       );
     const currentChoice = choiceFor(saved.modelState?.current);
-    const options = (choice, mode, selected) => {
+    const options = (choice, selected) => {
       const native = Array.isArray(choice?.supported_reasoning_efforts) ? choice.supported_reasoning_efforts : [];
       const mapped = reasoningLabel(choice?.reasoning_mode_defaults?.[state.activeSessionRole]);
       const values = [
@@ -355,7 +355,7 @@
         .map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`)
         .join('');
     };
-    $('chat-reasoning-current').innerHTML = options(currentChoice, 'current', reasoning.current);
+    $('chat-reasoning-current').innerHTML = options(currentChoice, reasoning.current);
     $('chat-reasoning-current').value = reasoning.current || 'mode_default';
     const scope =
       reasoning.scope === 'once' ? 'next reply' : reasoning.scope === 'session' ? 'this chat' : 'mode default';
@@ -425,7 +425,7 @@
       const result = await state.bridge.switch_session_speed({ session_id: sessionId, speed });
       if (state.sessionReasoning?.sessionId === sessionId && state.activeSessionId === sessionId)
         state.sessionReasoning.speed = result.speed_state;
-    } catch (_) {
+    } catch {
       failed = true;
     } finally {
       state.reasoningPending = null;
@@ -457,7 +457,7 @@
       const result = await state.bridge.switch_session_reasoning({ session_id: sessionId, mode, effort });
       if (state.sessionReasoning?.sessionId === sessionId && state.activeSessionId === sessionId)
         state.sessionReasoning.value = result.reasoning_state;
-    } catch (_) {
+    } catch {
       failed = true;
     } finally {
       state.reasoningPending = null;
@@ -538,7 +538,7 @@
       closeChatModelPicker();
       renderChatModelPicker();
       return result;
-    } catch (e) {
+    } catch {
       if (!selectedActivityMatches(activity)) return null;
       const current = state.sessionReasoning?.modelState?.current;
       const index = state.modelChoices.findIndex(

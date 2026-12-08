@@ -1,7 +1,12 @@
+// @ts-check
 /* Unsent input durability. This module stores text only and never submits model or game work. */
 (() => {
   'use strict';
 
+  /**
+   * @param {any} bridge
+   * @param {{ sessionDrafts: any, builderQuestionDrafts: any, failed?: (error: unknown) => void, saved?: () => void }} options
+   */
   function mount(bridge, { sessionDrafts, builderQuestionDrafts, failed = () => {}, saved = () => {} }) {
     let ready = false,
       dirty = false,

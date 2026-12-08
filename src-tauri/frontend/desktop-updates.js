@@ -1,3 +1,4 @@
+// @ts-check
 /* Explicit update consent and authoritative status; never starts a check on opening Settings. */
 (function () {
   'use strict';
@@ -146,7 +147,7 @@
       try {
         const value = await method(...(['state', 'check'].includes(action) ? [] : [identity]));
         if (started === epoch) render(value);
-      } catch (_error) {
+      } catch {
         if (started === epoch) {
           snapshot = {
             ...(snapshot || {}),
@@ -192,7 +193,7 @@
       node('confirm-install').disabled = true;
       try {
         await install(identity);
-      } catch (_error) {
+      } catch {
         node('status').textContent = 'Restart preparation failed. Keep this app open and retry when work has finished.';
       } finally {
         pending = false;

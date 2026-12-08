@@ -1,3 +1,4 @@
+// @ts-check
 /* Saved game-panel arrangements and native window presentation. Game actions stay with main. */
 (() => {
   'use strict';
@@ -10,6 +11,10 @@
       .trim();
   }
 
+  /**
+   * @param {{ state: any, renderPanel: any, render: any, dispatch: any, selection: any, busy: any,
+   *   status: any, visible?: (surface: any) => boolean }} options
+   */
   function create({ state, renderPanel, render, dispatch, selection, busy, status, visible = () => true }) {
     const store = window.SylviaPanelWorkspace.createStore(localStorage);
     const effects = window.SylviaShotPlayback.create({ storage: localStorage });
@@ -132,13 +137,15 @@
     // window still reaches the control under the pointer.
     function applyStack() {
       syncStack();
-      document.querySelectorAll('[data-floating-window]').forEach((element) => {
-        const id = element.dataset.floatingWindow,
-          current = windowState(id);
-        element.style.zIndex = String(FLOATING_BASE_Z + Math.max(0, stack.indexOf(id)));
-        element.dataset.windowState = current;
-        element.inert = current === 'covered';
-      });
+      /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-floating-window]')).forEach(
+        (element) => {
+          const id = element.dataset.floatingWindow,
+            current = windowState(id);
+          element.style.zIndex = String(FLOATING_BASE_Z + Math.max(0, stack.indexOf(id)));
+          element.dataset.windowState = current;
+          element.inert = current === 'covered';
+        },
+      );
       document.querySelectorAll('[data-floating-dock-view]').forEach((button) => {
         const current = windowState(button.dataset.floatingDockView);
         button.dataset.windowState = current;
@@ -341,7 +348,9 @@
     function leave() {
       if (child || !context) return;
       cancelDrag();
-      document.querySelectorAll?.('dialog.player-action-dialog').forEach((dialog) => {
+      /** @type {NodeListOf<HTMLDialogElement> | undefined} */ (
+        document.querySelectorAll?.('dialog.player-action-dialog')
+      )?.forEach((dialog) => {
         if (dialog.open) dialog.close('cancel');
       });
       context = null;
@@ -1154,7 +1163,7 @@
 
     function cancelDrag() {
       clearDropPreview();
-      if (activeDrag) void finishDrag(activeDrag, true);
+      if (activeDrag) void finishDrag(activeDrag);
     }
 
     // Preview and commit share one destination; corners follow the closest relative edge.
@@ -1162,6 +1171,7 @@
       const rect = target.getBoundingClientRect();
       const x = (event.clientX - rect.left) / rect.width;
       const y = (event.clientY - rect.top) / rect.height;
+      /** @type {Array<[string, number]>} */
       const edges = [
         ['above', y],
         ['below', 1 - y],
@@ -1217,7 +1227,7 @@
     }
 
     // Finish an in-workspace panel drag without starting a native window operation.
-    async function finishDrag(drag, cancelled) {
+    async function finishDrag(drag) {
       if (drag.ended) return;
       drag.ended = true;
       if (activeDrag === drag) activeDrag = null;
@@ -1262,7 +1272,9 @@
         top: event.clientY - frameDrag.dy,
       });
       frameDrag.frame = { ...frameDrag.frame, left: next.left, top: next.top };
-      const element = document.querySelector(`[data-floating-window="${CSS.escape(frameDrag.windowId)}"]`);
+      const element = /** @type {HTMLElement | null} */ (
+        document.querySelector(`[data-floating-window="${CSS.escape(frameDrag.windowId)}"]`)
+      );
       if (element) Object.assign(element.style, { left: `${next.left}px`, top: `${next.top}px` });
     }
 
@@ -1288,7 +1300,7 @@
       document.addEventListener(
         'pointerdown',
         (event) => {
-          const element = event.target.closest?.('[data-floating-window]');
+          const element = /** @type {HTMLElement} */ (event.target).closest?.('[data-floating-window]');
           if (element && floatingShown() && windowState(element.dataset.floatingWindow) !== 'front')
             raise(element.dataset.floatingWindow);
         },
@@ -1297,7 +1309,7 @@
       document.addEventListener(
         'click',
         (event) => {
-          const target = event.target;
+          const target = /** @type {HTMLElement} */ (event.target);
           if (
             !floatingShown() ||
             !layout?.windows.length ||
@@ -1312,7 +1324,7 @@
       );
       // Keyboard focus entering a window behind another brings it forward, like a press does.
       document.addEventListener('focusin', (event) => {
-        const element = event.target.closest?.('[data-floating-window]');
+        const element = /** @type {HTMLElement} */ (event.target).closest?.('[data-floating-window]');
         if (element && floatingShown() && windowState(element.dataset.floatingWindow) === 'open')
           raise(element.dataset.floatingWindow);
       });
@@ -1335,19 +1347,21 @@
         return;
       }
       if (frameDrag) return;
-      document.querySelectorAll('[data-floating-window]').forEach((element) => {
-        const index = layout.windows.findIndex((item) => item.id === element.dataset.floatingWindow);
-        if (index < 0) return;
-        const frame = clampFrame(layout.windows[index].frame || defaultFrame(index));
-        element.dataset.frameWidth = frame.width;
-        element.dataset.frameHeight = frame.height;
-        Object.assign(element.style, {
-          left: `${frame.left}px`,
-          top: `${frame.top}px`,
-          width: `${frame.width}px`,
-          height: `${frame.height}px`,
-        });
-      });
+      /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-floating-window]')).forEach(
+        (element) => {
+          const index = layout.windows.findIndex((item) => item.id === element.dataset.floatingWindow);
+          if (index < 0) return;
+          const frame = clampFrame(layout.windows[index].frame || defaultFrame(index));
+          element.dataset.frameWidth = frame.width;
+          element.dataset.frameHeight = frame.height;
+          Object.assign(element.style, {
+            left: `${frame.left}px`,
+            top: `${frame.top}px`,
+            width: `${frame.width}px`,
+            height: `${frame.height}px`,
+          });
+        },
+      );
     }
 
     // Window controls re-render; keep keyboard focus on the control that now represents the window.
@@ -1396,7 +1410,8 @@
       // Save a user resize (the native corner grip); renders that merely clamp to the viewport are not saved.
       if (!window.ResizeObserver) return;
       frameObserver = new ResizeObserver((entries) =>
-        entries.forEach(({ target }) => {
+        entries.forEach((entry) => {
+          const target = /** @type {HTMLElement} */ (entry.target);
           const width = Math.round(target.offsetWidth),
             height = Math.round(target.offsetHeight);
           if (
@@ -1406,8 +1421,8 @@
               Math.abs(height - Number(target.dataset.frameHeight)) < 2)
           )
             return;
-          target.dataset.frameWidth = width;
-          target.dataset.frameHeight = height;
+          target.dataset.frameWidth = String(width);
+          target.dataset.frameHeight = String(height);
           setFrame(target.dataset.floatingWindow, { width, height }, false);
         }),
       );
@@ -1477,12 +1492,8 @@
           );
           event.dataTransfer.effectAllowed = 'move';
         });
-        button.addEventListener('dragend', (event) => {
-          if (activeDrag?.panelId === button.dataset.workspacePanel)
-            void finishDrag(
-              activeDrag,
-              Boolean(event.dataTransfer?.dropEffect && event.dataTransfer.dropEffect !== 'none'),
-            );
+        button.addEventListener('dragend', () => {
+          if (activeDrag?.panelId === button.dataset.workspacePanel) void finishDrag(activeDrag);
           else container.classList.remove('panel-workspace-dragging');
         });
       });
@@ -1510,7 +1521,7 @@
           let value;
           try {
             value = JSON.parse(event.dataTransfer.getData('application/x-sylvia-panel'));
-          } catch (_) {
+          } catch {
             return;
           }
           if (
@@ -1546,7 +1557,7 @@
           let value;
           try {
             value = JSON.parse(event.dataTransfer.getData('application/x-sylvia-panel'));
-          } catch (_) {
+          } catch {
             return;
           }
           if (!sameContext(value?.context) || !layout.known.includes(value?.panelId)) return;

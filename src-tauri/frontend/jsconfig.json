@@ -4,6 +4,8 @@
     "checkJs": false,
     "noEmit": true,
     "strict": false,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "target": "ES2022",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": [],

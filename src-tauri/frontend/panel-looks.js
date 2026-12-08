@@ -1,3 +1,4 @@
+// @ts-check
 // PanelSystem looks (architecture contract §10.5.1). A Ruleset's look is data: a PanelTheme (a named base plus a closed
 // set of colour and type values) and, per renderer, the name of the built-in PanelWidget style that draws its Panels.
 // Sylvia ships every style; nothing a Ruleset declares is run or injected. First step: the declarations live here,

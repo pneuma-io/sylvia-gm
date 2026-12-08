@@ -150,13 +150,6 @@
           `Open ${escapeHtml(detailSurface.title || 'Character')} actions</button>`
         : '';
       const inspection = characterInspection();
-      const classLevel = [
-        details.class_id || details.class || entity.class_id,
-        Number.isFinite(details.level ?? entity.level) ? `Level ${details.level ?? entity.level}` : '',
-      ]
-        .filter(Boolean)
-        .map((value) => panelIdentifierLabel(value))
-        .join(' · ');
       // Suite card: the whole card face is the inspect control; vitals, AP and weapon read at a glance.
       const shortClass = [
         details.class_id || details.class || entity.class_id
@@ -710,7 +703,7 @@
             .join('')}</div>`
         : '') +
       '</div></section>';
-    let weaponSection = '';
+    let weaponSection;
     if (weapon) {
       const chamber = typeof weapon.chamber === 'string' ? weapon.chamber.toLowerCase() : '';
       const rounds = weapon.magazine?.rounds;

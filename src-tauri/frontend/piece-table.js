@@ -1,3 +1,4 @@
+// @ts-check
 /* Ruleset-neutral presentation of owner-projected pieces and grouped table areas. */
 (function (root) {
   'use strict';

@@ -52,7 +52,7 @@
   function persistShellLayout() {
     try {
       localStorage.setItem(SHELL_LAYOUT_KEY, JSON.stringify(state.sidebarCollapsed));
-    } catch (_) {
+    } catch {
       /* Keep the controls usable when local preferences cannot be saved. */
     }
   }
@@ -336,7 +336,7 @@
         right: saved?.right === true,
         story: saved?.story === true,
       };
-    } catch (_) {
+    } catch {
       state.sidebarCollapsed = { left: true, right: false, story: false };
     }
     renderSidebarState();

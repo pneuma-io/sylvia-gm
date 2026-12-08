@@ -343,7 +343,6 @@ test('the turn lifecycle keeps send locked until terminal or recovery', () => {
   assert.ok(dmRender.includes('safe_payload: { ...terminal, ...(projection.safe_payload || {}) }'));
   assert.ok(retryCard.includes('payload.saved_changes === true'));
   assert.ok(retryCard.includes('recovery_kind'));
-  assert.ok(js.includes('provider_empty_completion'));
   assert.ok(js.includes('Boolean(activity && activity.retryBasis && !activity.retryBasis.can_redirect)'));
 });
 

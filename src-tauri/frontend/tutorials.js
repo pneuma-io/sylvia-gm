@@ -1,3 +1,4 @@
+// @ts-check
 /* Optional guidance owns UI preferences only. Application commands remain with the player. */
 (function (root) {
   'use strict';
@@ -543,13 +544,13 @@
     let storage;
     try {
       storage = options.storage || win.localStorage;
-    } catch (_) {
+    } catch {
       /* Memory-only preferences still work. */
     }
     const read = (key) => {
       try {
         return JSON.parse(storage?.getItem(key) || 'null');
-      } catch (_) {
+      } catch {
         return null;
       }
     };
@@ -580,7 +581,7 @@
     const persist = () => {
       try {
         storage?.setItem(STORAGE_KEY, JSON.stringify({ welcomeSeen, journey, resumeId, lessons: progress }));
-      } catch (_) {
+      } catch {
         /* No campaign data depends on tutorial persistence. */
       }
     };
@@ -609,7 +610,7 @@
       if (!route) return;
       try {
         await options.navigate(route);
-      } catch (_) {
+      } catch {
         node('tutorial-waiting').textContent = 'That page could not open. Open it yourself or pause and try again.';
       }
       schedule();

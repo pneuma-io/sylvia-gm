@@ -1,14 +1,14 @@
+// @ts-check
 (function (root, factory) {
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.SylviaShotPlayback = api;
-})(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+})(typeof window !== 'undefined' ? window : globalThis, function (root) {
   'use strict';
 
   const STORAGE_KEY = 'sylvia-gm-shot-effects-v1';
   const CONTACT_KINDS = new Set(['character', 'cover', 'stop', 'penetration']);
   const WAVEFORMS = new Set(['noise', 'sine', 'triangle']);
-  const DEFAULT_COLOR = '#f5cc55';
 
   function finite(value, minimum, maximum) {
     if (value === null || value === undefined || typeof value === 'boolean' || value === '') return null;
@@ -96,7 +96,7 @@
     let saved = null;
     try {
       saved = JSON.parse(storage && storage.getItem(STORAGE_KEY));
-    } catch (_) {
+    } catch {
       /* use defaults */
     }
     const visual =
@@ -113,6 +113,10 @@
     return JSON.parse(JSON.stringify(value));
   }
 
+  /**
+   * @param {{ storage?: any, now?: () => number, schedule?: (handler: () => void, delay?: number) => any,
+   *   cancel?: (id: any) => void, audio?: any }} [options]
+   */
   function create({ storage, now = Date.now, schedule = setTimeout, cancel = clearTimeout, audio } = {}) {
     let scope = null;
     let revision = 0;
@@ -129,7 +133,7 @@
       sounds.forEach((handle) => {
         try {
           handle.stop();
-        } catch (_) {
+        } catch {
           /* already stopped */
         }
       });
@@ -186,7 +190,7 @@
         stop() {
           try {
             source.stop();
-          } catch (_) {
+          } catch {
             /* already stopped */
           }
         },
@@ -198,7 +202,7 @@
       let handle;
       try {
         handle = synthesize(spec, preferences.volume, delay, audioAnchor);
-      } catch (_) {
+      } catch {
         return;
       }
       if (!handle) return;
@@ -372,7 +376,7 @@
       if (!child) {
         try {
           storage && storage.setItem(STORAGE_KEY, JSON.stringify(preferences));
-        } catch (_) {
+        } catch {
           /* preference remains in memory */
         }
       }
@@ -383,7 +387,7 @@
       let result;
       try {
         result = projectPoint(value.slice());
-      } catch (_) {
+      } catch {
         return null;
       }
       if (!Array.isArray(result) || result.length < 2) return null;
@@ -611,7 +615,7 @@
         if (context.state === 'suspended') await context.resume();
         unlocked = true;
         return true;
-      } catch (_) {
+      } catch {
         unlocked = false;
         return false;
       }

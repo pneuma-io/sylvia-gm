@@ -1,3 +1,4 @@
+// @ts-check
 /* Four-sided layout of a safe owner projection. Selection is local; only explicit actions commit. */
 (function (root) {
   'use strict';

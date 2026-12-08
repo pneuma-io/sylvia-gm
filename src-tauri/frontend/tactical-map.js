@@ -754,7 +754,6 @@
           .join('') +
         `</select></label>`
       : '';
-    const scope = state.panelProjection && state.panelProjection.player_control;
     const selectedGeometry =
       Array.isArray(data.geometry) &&
       data.geometry.find(
