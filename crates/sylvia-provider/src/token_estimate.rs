@@ -29,12 +29,12 @@ pub struct TokenEstimateHook {
     bytes_per_token: Mutex<HashMap<(String, String), f64>>,
     /// The size, in the planner's own measure, of the request a planner is about to send.
     planned: Mutex<HashMap<(String, String), usize>>,
-    /// Measured over estimated tokens for the last planned request the server reported (#788).
+    /// Measured over estimated tokens for the last planned request the server reported.
     calibration: Mutex<HashMap<(String, String), f64>>,
 }
 
 /// The least and most a measured calibration may scale an estimate: a server's count outside
-/// this range of Sylvia's estimate is not a real count of the same request (#788).
+/// this range of Sylvia's estimate is not a real count of the same request.
 pub const CALIBRATION_RANGE: (f64, f64) = (0.5, 1.5);
 
 /// A reported prompt token count as the number Python divides by, or the `TypeError` its
@@ -127,7 +127,7 @@ impl TokenEstimateHook {
             ratios.insert(key.clone(), if kept < ratio { kept } else { ratio });
         }
         // The planner's request this report counts: how far its estimate, at the ratio just
-        // learned, was from the server's count (#788).
+        // learned, was from the server's count.
         let planned = self.planned.lock().expect("planned lock").remove(&key);
         if let Some(bytes) = planned {
             let estimated = self.estimate_for_key(bytes, &key);
@@ -149,7 +149,7 @@ impl TokenEstimateHook {
     }
 
     /// A planner is about to send a request whose estimate, in its own measure, came from
-    /// `bytes`: the server's report of it calibrates the planner's later estimates (#788).
+    /// `bytes`: the server's report of it calibrates the planner's later estimates.
     pub fn record_planned(&self, bytes: usize, model: &ModelInfo) {
         let key = (model.provider_key.clone(), model.id.clone());
         self.planned.lock().expect("planned lock").insert(key, bytes);

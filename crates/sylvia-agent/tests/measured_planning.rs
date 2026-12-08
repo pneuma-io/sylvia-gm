@@ -1,4 +1,4 @@
-//! #788: compaction is planned from the server's measured usage, not only from the byte estimate.
+//! Compaction is planned from the server's measured usage, not only from the byte estimate.
 //!
 //! The working context records the size of each request it sends; when the server reports that
 //! request's prompt tokens, the estimate learns how far off it was, and later plans scale by that
@@ -115,7 +115,7 @@ async fn compaction_is_planned_from_measured_usage() {
     assert!(before.history_tokens >= before.threshold, "{} < {}", before.history_tokens, before.threshold);
     // The server counts this request at six bytes a token, where the estimate counts three. The
     // estimate learns the ratio, the planner learns how far its estimate was from the count, and
-    // plans come to the measured count with 5% headroom: this history no longer needs compacting.
+    // plans come to the measured count with 5% headroom: this history does not need compacting.
     let tokens = (size(&messages) / 6) as i64;
     token_estimator(server.as_ref()).hook().record_planned(size(&messages), &server.model);
     report(&server, &messages, tokens).await;

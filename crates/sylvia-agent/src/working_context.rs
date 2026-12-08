@@ -456,7 +456,7 @@ fn token_limit(message: impl Into<String>) -> ProviderError {
 }
 
 /// Planning keeps this much headroom over the server's measured count, as Codex compacts at 95%
-/// of the window on reported usage (#788).
+/// of the window on reported usage.
 pub const PLANNING_HEADROOM: f64 = 1.05;
 
 const CANNOT_SHORTEN: &str =
@@ -583,7 +583,7 @@ impl WorkingContextProvider {
     }
 
     /// The planner's estimate: the shared estimate, scaled by how the server's count of the
-    /// last planned request compared with it, with [`PLANNING_HEADROOM`] (#788). Before the
+    /// last planned request compared with it, with [`PLANNING_HEADROOM`]. Before the
     /// first report, the estimate itself.
     fn estimate(&self, value: &Json) -> i64 {
         let raw = self.token_estimator.estimate(value, self.model());
@@ -761,6 +761,10 @@ impl WorkingContextProvider {
         tools.map_or(Json::Null, |tools| Json::Array(tools.to_vec()))
     }
 
+    fn messages_json(messages: &[JsonMap]) -> Json {
+        Json::Array(messages.iter().cloned().map(Json::Object).collect())
+    }
+
     /// `budget_terms(projected, tools, options)`: the sizes behind the compaction and rebase
     /// decisions, each counted once.
     pub fn budget_terms(
@@ -773,13 +777,11 @@ impl WorkingContextProvider {
         let fixed = self.fixed_messages(projected)?;
         let request_tools = self.sent_tools(tools);
         let request_tools_json = Self::tools_json(request_tools.as_deref());
-        let messages_json =
-            |messages: Vec<JsonMap>| Json::Array(messages.into_iter().map(Json::Object).collect());
         let fixed_tokens =
-            self.estimate(&Json::Array(vec![messages_json(fixed.clone()), request_tools_json.clone()]));
+            self.estimate(&Json::Array(vec![Self::messages_json(&fixed), request_tools_json.clone()]));
         let history: Vec<JsonMap> =
             projected.iter().filter(|message| !fixed.contains(message)).cloned().collect();
-        let history_tokens = self.estimate(&messages_json(history));
+        let history_tokens = self.estimate(&Self::messages_json(&history));
         let remaining = 256.max(input_budget - fixed_tokens);
         let mut terms = BudgetTerms {
             capacity,
@@ -792,7 +794,8 @@ impl WorkingContextProvider {
         };
         if let (Some(measure), true) = (&self.ledger.measure_wire, self.model().is_some()) {
             let wire = measure(projected, tools)?;
-            let wire_tokens = self.estimate(&Json::Array(vec![messages_json(wire), request_tools_json]));
+            let wire_tokens =
+                self.estimate(&Json::Array(vec![Self::messages_json(&wire), request_tools_json]));
             terms.wire = Some((
                 wire_tokens,
                 0.max(wire_tokens - fixed_tokens),
@@ -1166,12 +1169,9 @@ impl WorkingContextProvider {
         options: &JsonMap,
     ) -> ProviderResult<ProviderRequest> {
         let wire = self.wire(projected, tools).await?;
-        // The server's count of this request calibrates the next plans (#788).
+        // The server's count of this request calibrates the next plans.
         if let Some(model) = self.model() {
-            let planned = Json::Array(vec![
-                Json::Array(projected.iter().cloned().map(Json::Object).collect()),
-                Self::tools_json(tools),
-            ]);
+            let planned = Json::Array(vec![Self::messages_json(projected), Self::tools_json(tools)]);
             let bytes = sylvia_base::json::dump_bytes(&planned, sylvia_base::json::Dump::CANONICAL).len();
             self.token_estimator.hook().record_planned(bytes, model);
         }
