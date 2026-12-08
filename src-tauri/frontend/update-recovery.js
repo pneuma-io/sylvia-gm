@@ -1,3 +1,4 @@
+// @ts-check
 /* Recovery has a separate fixed bridge and never initializes campaign or model controls. */
 (function () {
   'use strict';
@@ -65,7 +66,7 @@
         node('restore-option').hidden = value.restart_nonce !== null;
         node('choices').hidden = value.can_recover !== true;
         node('review').hidden = value.can_recover !== true;
-      } catch (_error) {
+      } catch {
         node('status').setAttribute('role', 'alert');
         node('status').textContent =
           'Recovery status could not be verified. Your data stays closed. Close any other Sylvia copy using this data, then check again. Retained recovery files must be preserved.';
@@ -119,7 +120,7 @@
           result.status === 'closing'
             ? 'Closing Sylvia for the recovery helper. Your selected data remains protected.'
             : 'Contact with the recovery server was lost, and handoff did not finish. Close this window and reopen recovery. No further action will be retried automatically.';
-      } catch (_error) {
+      } catch {
         snapshot = null;
         node('choices').hidden = true;
         node('review').hidden = true;

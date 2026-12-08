@@ -1,8 +1,10 @@
+// @ts-check
 /* Two saturating counters, one timer and one IPC in flight. No event objects are retained. */
 (() => {
   'use strict';
   let initialized = false;
   window.SylviaLocalDiagnostics = {
+    /** @param {{ record_local_fault: (category: string, delta: number) => unknown }} bridge */
     init(bridge) {
       if (initialized || typeof bridge.record_local_fault !== 'function') return;
       initialized = true;
@@ -20,6 +22,7 @@
         window.setTimeout(drain, delay);
       }
 
+      /** @param {boolean} success */
       function settled(success) {
         inFlight = false;
         // Failed/uncertain batches are dropped, never replayed into possibly committed counts.
@@ -41,11 +44,12 @@
             () => settled(true),
             () => settled(false),
           );
-        } catch (_) {
+        } catch {
           settled(false);
         }
       }
 
+      /** @param {0 | 1} category */
       const record = (category) => {
         counts[category] = Math.min(maximumDelta, counts[category] + 1);
         schedule();

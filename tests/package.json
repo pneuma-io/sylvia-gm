@@ -1,8 +1,10 @@
 {
   "name": "sylvia-gm-browser-tests",
   "private": true,
-  "description": "Locked dependencies of the frontend checks: the browser (Playwright), the type check of the page scripts (TypeScript, tsc --checkJs) and the page files' formatting (Prettier).",
+  "description": "Locked dependencies of the frontend checks: the browser (Playwright), the type check of the page scripts (TypeScript, tsc --checkJs), their lint (ESLint) and the page files' formatting (Prettier).",
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.15.0",
     "playwright": "1.62.1",
     "prettier": "3.10.1",
     "typescript": "5.9.3"

@@ -432,7 +432,7 @@
         animations.forEach((animation) => {
           try {
             animation.cancel();
-          } catch (_) {
+          } catch {
             /* detached */
           }
         });

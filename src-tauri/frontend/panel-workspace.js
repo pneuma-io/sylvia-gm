@@ -1,8 +1,9 @@
+// @ts-check
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.SylviaPanelWorkspace = api;
-})(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
 
   const VERSION = 1;
@@ -18,7 +19,7 @@
     try {
       const raw = storage && storage.getItem(key);
       return raw ? JSON.parse(raw) : null;
-    } catch (_) {
+    } catch {
       return null;
     }
   }

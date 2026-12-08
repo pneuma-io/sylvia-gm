@@ -1,3 +1,4 @@
+// @ts-check
 /* Deliberate local report preview. Exact preview bytes are frozen by the owner. */
 (() => {
   'use strict';
@@ -83,7 +84,7 @@
           get('local-report-content').textContent = result.content;
           preview.hidden = false;
           status.textContent = `${result.bytes.toLocaleString()} bytes. Review the exact file below.`;
-        } catch (_) {
+        } catch {
           if (current === revision) status.textContent = 'Could not prepare the report. Try again.';
         } finally {
           setBusy(false);
@@ -106,7 +107,7 @@
           saveUncertain = false;
           status.textContent =
             result.status === 'saved' ? 'Report saved to your chosen file.' : 'Cancelled. No report was saved.';
-        } catch (_) {
+        } catch {
           if (current === revision) {
             saveUncertain = true;
             status.textContent =

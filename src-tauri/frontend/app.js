@@ -174,13 +174,11 @@ const SylviaGMFrontend = (() => {
     submitInput,
   } = window.SylviaPlayLoop;
   const {
-    applySidebarWidth,
     initComposerResize,
     initSidebarResize,
     narrowShell,
     openBuilderMode,
     playLatestCampaign,
-    renderSidebarState,
     revealQueuedActions,
     selectViewMode,
     setSidebarCollapsed,
@@ -248,7 +246,7 @@ const SylviaGMFrontend = (() => {
         )
           throw new Error('Invalid startup state');
       }
-    } catch (_error) {
+    } catch {
       $('connecting-overlay').classList.remove('hidden');
       $('connecting-overlay').querySelector('.connecting-text').textContent =
         'Update startup status is unavailable. Close Sylvia and use update recovery.';
@@ -334,7 +332,7 @@ const SylviaGMFrontend = (() => {
         }
         try {
           await restoreUpdateView(updateStartup.operation_id);
-        } catch (_error) {
+        } catch {
           showHome();
           setInlineStatus(
             'The application updated, but the previous view could not load. Open it from Home; saved history is retained.',

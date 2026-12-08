@@ -25,10 +25,10 @@
 #                        the Rust owner and the scripted owner of src-tauri/examples
 #   sessions             the Rust owner against every recorded comparison session
 #   browser              the browser sessions (tests/*.cjs that drive the Rust host and owner)
-#   frontend             Prettier's check of the page files, the type check of the page scripts
-#                        marked // @ts-check (tsc --checkJs, src-tauri/frontend/jsconfig.json)
-#                        and the frontend tests
-#                        (tests/frontend_*.cjs, node --test)
+#   frontend             Prettier's check of the page files, ESLint's recommended rules
+#                        (tests/eslint.config.mjs), the type check of the page scripts, each
+#                        marked // @ts-check (src-tauri/frontend/jsconfig.json), and the
+#                        frontend tests (tests/frontend_*.cjs, node --test)
 #
 # Every part's failure fails the script, a session that differs from its recording included.
 # The last line is "PASS" or "FAIL: <parts>".
@@ -247,8 +247,9 @@ part_browser() {
   return "$status"
 }
 
-# The frontend: the page files must match Prettier (.prettierrc.json), the page scripts that opt in
-# with // @ts-check are type-checked from their JSDoc (any error fails), then the tests run the
+# The frontend: the page files must match Prettier (.prettierrc.json), the page scripts must pass
+# ESLint's recommended rules and are type-checked from their JSDoc (any error fails; the scripts
+# that are clean under full strict mode are held there by frontend_strict_types), then the tests run the
 # shipped frontend in Node and in a headless browser, no owner. Three tests need a running host and
 # are skipped here; the browser sessions above run them.
 part_frontend() {
@@ -258,6 +259,7 @@ part_frontend() {
     return 1
   fi
   node tests/node_modules/prettier/bin/prettier.cjs --check --log-level warn "src-tauri/frontend/*.{js,css,html}" || return 1
+  node tests/node_modules/eslint/bin/eslint.js -c tests/eslint.config.mjs "src-tauri/frontend/*.js" || return 1
   node tests/node_modules/typescript/bin/tsc -p src-tauri/frontend/jsconfig.json || return 1
   node --test --test-concurrency=2 tests/frontend_*.cjs
 }

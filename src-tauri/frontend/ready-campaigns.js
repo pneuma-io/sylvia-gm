@@ -1,3 +1,4 @@
+// @ts-check
 /* Prepared scenarios use owner-validated copies; opening narration is a separate step. */
 (function (root) {
   'use strict';
@@ -15,7 +16,7 @@
       try {
         if (value) options.storage?.setItem(storageKey, JSON.stringify(value));
         else options.storage?.removeItem(storageKey);
-      } catch (_) {
+      } catch {
         /* The in-memory request still permits an exact retry. */
       }
     };
@@ -49,7 +50,7 @@
           model_id,
           ...chosen,
         };
-      } catch (_) {
+      } catch {
         return null;
       }
     };
@@ -164,7 +165,7 @@
         let pending;
         try {
           pending = JSON.parse(options.storage?.getItem(storageKey) || 'null');
-        } catch (_) {
+        } catch {
           pending = null;
         }
         const startRequest = pendingCommand(pending) ? pending : rememberedStart;

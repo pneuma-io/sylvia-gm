@@ -97,7 +97,7 @@
       );
       if (!stillViewingSetup()) return;
       updateConstructionPlans();
-    } catch (e) {
+    } catch {
       if (!stillViewingSetup()) return;
       setInlineStatus(
         result?.deleted
@@ -131,7 +131,7 @@
           'construction',
         );
       }
-    } catch (error) {
+    } catch {
       if (stillSelected()) setInlineStatus('Campaign Plan export failed', 'construction');
     } finally {
       $('export-campaign-plan-btn').disabled = false;
@@ -183,7 +183,7 @@
       return saved && saved.version === 1 && saved.interviews && typeof saved.interviews === 'object'
         ? saved.interviews
         : {};
-    } catch (_error) {
+    } catch {
       return {};
     }
   }
@@ -199,7 +199,7 @@
     };
     try {
       storage.setItem(PENDING_PARTY_SELECTION_KEY, JSON.stringify({ version: 1, interviews }));
-    } catch (_error) {
+    } catch {
       /* best-effort UI draft persistence */
     }
   }
@@ -214,7 +214,7 @@
     delete interviews[pendingPartyStorageId(campaignId, sessionId)];
     try {
       storage.setItem(PENDING_PARTY_SELECTION_KEY, JSON.stringify({ version: 1, interviews }));
-    } catch (_error) {
+    } catch {
       /* best-effort UI draft persistence */
     }
   }
@@ -614,13 +614,6 @@
             )),
     );
     return { rulesetChoice, ruleset, settings, setting, plans };
-  }
-  function selectedRulesetBinding() {
-    return resolveCampaignCreationOptions(
-      state.campaignCreationCatalog,
-      $('construction-package').value,
-      $('construction-setting').value,
-    ).ruleset;
   }
   function selectedCandidateSettingBindings() {
     return resolveCampaignCreationOptions(
@@ -1817,7 +1810,7 @@
         $('construction-template').value = requestedPlan.id;
         updateConstructionMode();
       }
-    } catch (e) {
+    } catch {
       setInlineStatus('Package library unavailable', 'construction');
     }
     if (stillSelected() && !state.constructionRestoreInProgress) {

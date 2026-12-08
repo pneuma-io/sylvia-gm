@@ -141,7 +141,7 @@
             ? 'Publisher signature: unsigned'
             : 'Windows publisher signature: unsigned';
       applyPlatformCopy(info.platform);
-    } catch (error) {
+    } catch {
       state.applicationInfo = null;
       version.textContent = 'Version unavailable';
       channel.textContent = 'Release information unavailable';
@@ -155,7 +155,7 @@
     document.body.setAttribute('data-theme', theme);
     try {
       localStorage.setItem('sylvia-gm-theme', theme);
-    } catch (e) {
+    } catch {
       /* ignore */
     }
     document.querySelectorAll('.theme-btn').forEach((btn) => {
@@ -168,7 +168,7 @@
     let saved = 'slate';
     try {
       saved = localStorage.getItem('sylvia-gm-theme') || 'slate';
-    } catch (e) {
+    } catch {
       /* ignore */
     }
     setTheme(saved);
@@ -661,7 +661,7 @@
       $('provider-settings-status').textContent = result.opened
         ? 'Service setup opened in your browser. Return here when ready.'
         : `Could not open your browser. Visit ${result.url}`;
-    } catch (error) {
+    } catch {
       if (editor === state.modelEditor)
         $('provider-settings-status').textContent = 'Could not open the service setup page.';
     }
@@ -1045,7 +1045,7 @@
         $('claude-model-id').focus();
         return;
       }
-      if (!/^[A-Za-z0-9][A-Za-z0-9._:@/\[\]-]*$/.test(id)) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:@/[\]-]*$/.test(id)) {
         status.textContent = 'A model ID has no spaces. Use an alias such as sonnet or the exact ID from Anthropic.';
         $('claude-model-id').focus();
         return;
@@ -1128,7 +1128,7 @@
       status.textContent = result.opened
         ? 'Anthropic’s terms for Claude Code opened in your browser.'
         : `Could not open your browser. Visit ${result.url}`;
-    } catch (error) {
+    } catch {
       status.textContent = 'Could not open your browser. Visit https://code.claude.com/docs/en/legal-and-compliance';
     }
   }
@@ -1138,7 +1138,7 @@
     try {
       state.providerSettings = await state.bridge.provider_settings();
       renderConfiguredProviders();
-    } catch (e) {
+    } catch {
       state.providerSettings = null;
       status.textContent = 'Provider settings are unavailable.';
     }
@@ -1176,7 +1176,7 @@
     if (count > maximum) throw new Error(label + ' allows ' + maximum + ' characters; you entered ' + count + '.');
     return value;
   }
-  function providerEditorCommand({ requireOutputLimit = true } = {}) {
+  function providerEditorCommand() {
     const presetId = $('provider-preset').value;
     const capacity = state.providerCapacity || normalizeProviderCapacity();
     const configuredContext = positiveIntegerOrNull($('provider-context-window').value);
@@ -1240,7 +1240,7 @@
     const editor = state.modelEditor;
     let command;
     try {
-      command = providerEditorCommand({ requireOutputLimit: false });
+      command = providerEditorCommand();
     } catch (e) {
       status.textContent = e.message;
       return;
@@ -1451,7 +1451,7 @@
         $('provider-preset').value = detected[0].provider_id;
         renderSelectedProviderPreset();
       }
-    } catch (e) {
+    } catch {
       if (editor !== state.modelEditor) return;
       status.textContent = 'Local detection was unavailable. Enter the server address manually.';
     }
@@ -1537,7 +1537,7 @@
     }
     let command;
     try {
-      command = providerEditorCommand({ requireOutputLimit: false });
+      command = providerEditorCommand();
     } catch (e) {
       status.textContent = e.message;
       return;
@@ -1551,7 +1551,7 @@
         report && report.agent_ready
           ? 'Model test complete.'
           : 'Model test complete. Review the warning above before using it for a chat.';
-    } catch (e) {
+    } catch {
       if (editor !== state.modelEditor) return;
       status.textContent = 'The model test could not run. Check that the service is available.';
     }
@@ -1573,7 +1573,7 @@
       await refreshProviderSettings();
       await refreshModelChoices();
       status.textContent = 'Connection removed.';
-    } catch (e) {
+    } catch {
       status.textContent = 'Connection could not be removed.';
     }
   }
@@ -1614,7 +1614,7 @@
               bytes: Number(record.bytes) || null,
             });
           }
-        } catch (error) {
+        } catch {
           exportOnlyCount += 1;
           traces.push({ kind: 'audit_record_export_only', index, reason: 'live_view_unavailable' });
         }
@@ -1628,7 +1628,7 @@
       state.adminAuditTraces = [...safeDiagnostics.slice(-50), ...traces];
       $('admin-audit-output').hidden = state.adminAuditTraces.length === 0;
       renderAdminAuditTraces();
-    } catch (error) {
+    } catch {
       status.textContent = 'Full Audit status is unavailable.';
     } finally {
       adminAuditRefreshing = false;
@@ -1685,7 +1685,7 @@
     try {
       await navigator.clipboard.writeText(JSON.stringify(traces, null, 2));
       $('admin-audit-status').textContent = `Copied ${traces.length} visible audit record(s).`;
-    } catch (error) {
+    } catch {
       $('admin-audit-status').textContent = 'Audit entries could not be copied.';
     }
   }
@@ -1714,7 +1714,7 @@
       await state.bridge.set_admin_full_audit(!state.adminAuditEnabled);
       if (state.adminAuditEnabled) state.adminAuditTraces = [];
       await refreshAdminAudit();
-    } catch (error) {
+    } catch {
       $('admin-audit-status').textContent = 'Full Audit could not be changed.';
     }
   }

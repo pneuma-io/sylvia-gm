@@ -1,3 +1,4 @@
+// @ts-check
 /* Public Plan browsing; the Interview owns selection, persistence and Continue. */
 (() => {
   'use strict';

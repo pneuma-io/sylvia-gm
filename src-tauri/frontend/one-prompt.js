@@ -53,7 +53,7 @@
     try {
       const saved = JSON.parse(localStorage.getItem(STEPWISE_KEY) || '{}');
       return saved && typeof saved === 'object' ? saved : {};
-    } catch (_) {
+    } catch {
       return {};
     }
   }
@@ -61,7 +61,7 @@
   function rememberStepwise(campaignId) {
     try {
       localStorage.setItem(STEPWISE_KEY, JSON.stringify({ ...stepwiseDrafts(), [campaignId]: true }));
-    } catch (_) {
+    } catch {
       /* the Draft then reopens on its build screen, which offers the same choice */
     }
   }
@@ -535,7 +535,7 @@
     let status;
     try {
       status = await state.bridge.one_prompt_build_status(campaignId, interviewId);
-    } catch (_) {
+    } catch {
       return false;
     }
     if (!status?.one_prompt || state.activeSessionId !== interviewId) return false;

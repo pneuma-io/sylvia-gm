@@ -1,3 +1,4 @@
+// @ts-check
 /* Campaign-scoped review. The owner decides eligibility and compatibility. */
 (function (root, factory) {
   const api = factory();
@@ -168,7 +169,7 @@
             status(
               `Rules updated. Campaign revision ${receipt.resulting_revision}. Previous versions remain retained.`,
             );
-        } catch (_) {
+        } catch {
           if (campaign() === preview.campaign_id)
             status('Rules updated. Reopen this campaign to refresh its display. Previous versions remain retained.');
         }

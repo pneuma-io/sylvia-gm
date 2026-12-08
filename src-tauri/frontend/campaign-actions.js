@@ -96,7 +96,7 @@
       }
       setInlineStatus('');
       $('player-input').focus();
-    } catch (e) {
+    } catch {
       setInlineStatus('Builder chat could not start');
     }
   }
@@ -142,7 +142,7 @@
       if (activity && selectedActivityMatches(activity)) {
         try {
           await renderPlayerProjection(activity.campaignId, activity.sessionId, { loadPanels: false });
-        } catch (_) {
+        } catch {
           /* The saved opening failure still reports if history is unavailable. */
         }
       }
@@ -400,7 +400,7 @@
         if (handoffCommitted && selectedActivityMatches(openingActivity)) {
           try {
             await refreshSelectedCampaign();
-          } catch (refreshError) {
+          } catch {
             /* preserve start failure */
           }
         }
@@ -568,20 +568,6 @@
     document.addEventListener('focusin', trackPlayFocus);
     document.addEventListener('focusout', trackPlayFocus);
   }
-  function failureCategoryCopy(category) {
-    const messages = {
-      provider_empty_completion: 'The provider returned an empty completion. Retry this exact turn.',
-      provider_unavailable: 'The provider was unavailable. Retry this exact turn when it is ready.',
-      transient: 'The provider failed temporarily. Retry this exact turn.',
-      rate_limit: 'The provider rate limit interrupted this turn. Retry it later.',
-      auth_failure: 'The provider rejected its credentials. Fix the model connection, then retry.',
-      context_overflow: 'The model context was too large for this turn.',
-      invalid_request: 'The provider rejected this model request.',
-      user_cancelled: 'This turn was stopped.',
-      local_adapter_error: 'The local model adapter interrupted this turn.',
-    };
-    return messages[category] || 'This turn was interrupted.';
-  }
   async function refreshSelectedCampaign() {
     if (window.__sylviaPanelContext) return gamePanels().request('refresh', {});
     const campaignId = state.activeCampaignId;
@@ -613,7 +599,7 @@
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign renamed', 'campaign-management');
-    } catch (e) {
+    } catch {
       setInlineStatus('Rename rejected', 'campaign-management');
     }
   }
@@ -627,7 +613,7 @@
       await state.bridge.stop_agent_session(sessionId);
       if (state.activeSessionId === sessionId) await refreshSelectedCampaign();
       selectedStatus(activity, 'DM stopped · Builder remains available', 'campaign-management');
-    } catch (e) {
+    } catch {
       selectedStatus(activity, 'Stop Session rejected', 'campaign-management');
     }
   }
@@ -638,7 +624,7 @@
       await state.bridge.resume_agent_session(state.activeSessionId);
       await refreshSelectedCampaign();
       setInlineStatus('Session resumed', 'campaign-management');
-    } catch (e) {
+    } catch {
       setInlineStatus('Resume Session rejected', 'campaign-management');
     }
   }
@@ -658,7 +644,7 @@
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign archived', 'campaign-management');
-    } catch (e) {
+    } catch {
       setInlineStatus('Archive rejected', 'campaign-management');
     }
   }
@@ -684,7 +670,7 @@
       }
       await refreshSelectedCampaign();
       setInlineStatus('Campaign restored', 'campaign-management');
-    } catch (e) {
+    } catch {
       setInlineStatus('Restore rejected', 'campaign-management');
     }
   }
@@ -699,7 +685,7 @@
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign moved to Trash', 'campaign-management');
-    } catch (e) {
+    } catch {
       setInlineStatus('Trash rejected', 'campaign-management');
     }
   }
@@ -740,7 +726,7 @@
       $('chronology').innerHTML =
         '<div class="empty-state"><div class="empty-icon">◆</div><div>Campaign permanently deleted.</div></div>';
       setInlineStatus('Campaign permanently deleted', 'campaign-deletion');
-    } catch (e) {
+    } catch {
       setInlineStatus('Permanent deletion could not be completed', 'campaign-deletion');
     }
   }
@@ -1006,7 +992,7 @@
           );
         });
       }
-    } catch (_) {
+    } catch {
       /* The export still runs; only the in-progress line is unavailable. */
     }
     try {

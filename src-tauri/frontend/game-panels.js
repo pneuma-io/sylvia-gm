@@ -622,7 +622,7 @@
     try {
       const value = JSON.parse(localStorage.getItem(PANEL_LAYOUT_KEY) || '{}');
       return value && typeof value === 'object' ? value : {};
-    } catch (e) {
+    } catch {
       return {};
     }
   }
@@ -714,7 +714,7 @@
         typeof value.operation_id === 'string'
         ? value
         : null;
-    } catch (_) {
+    } catch {
       return null;
     }
   }
@@ -951,7 +951,7 @@
           map_preview: response.results[index].map_preview || null,
         });
       });
-    } catch (_) {
+    } catch {
       if (!projectionIsCurrent()) {
         releasePending();
         return;
@@ -2130,7 +2130,7 @@
           if (selectedActivityMatches(activity)) {
             try {
               await refreshSelectedCampaign();
-            } catch (error) {
+            } catch {
               selectedStatus(activity, 'Action saved; refresh the campaign display', 'panels');
             }
           }
@@ -2147,7 +2147,7 @@
     });
     container.querySelectorAll('[data-weapon-reload]').forEach((button) => {
       button.addEventListener('click', () => {
-        void queueWeaponReload(button, projection);
+        void queueWeaponReload(button);
       });
     });
     wireTacticalGrid(container, projection, savedPreviewHeights);
@@ -2227,7 +2227,7 @@
       state.panelProjectionKey = key;
       renderRulesetPanelProjection(projection);
       return true;
-    } catch (e) {
+    } catch {
       if (
         requestId !== state.panelProjectionRequestId ||
         state.activeCampaignId !== campaignId ||

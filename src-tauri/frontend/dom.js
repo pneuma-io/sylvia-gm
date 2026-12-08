@@ -193,6 +193,8 @@
       protectedValues.push(html);
       return marker;
     };
+    // NUL marks the protected spans below, so the text may not hold one of its own.
+    // eslint-disable-next-line no-control-regex
     let text = String(value || '').replace(/\u0000/g, '');
     text = text.replace(/`([^`\n]+)`/g, (_match, code) => protect(`<code>${escapeHtml(code)}</code>`));
     text = text.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_match, label, target) => {
@@ -214,6 +216,7 @@
       .replace(/__([^_\n]+)__/g, '<strong>$1</strong>')
       .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
       .replace(/(^|[^\w])_([^_\n]+)_($|[^\w])/g, '$1<em>$2</em>$3');
+    // eslint-disable-next-line no-control-regex
     return text.replace(/\u0000(\d+)\u0000/g, (_match, index) => protectedValues[Number(index)] || '');
   }
 
@@ -223,7 +226,7 @@
     try {
       const parsed = new URL(target);
       return ['http:', 'https:', 'mailto:'].includes(parsed.protocol) ? target : '';
-    } catch (_error) {
+    } catch {
       return '';
     }
   }
