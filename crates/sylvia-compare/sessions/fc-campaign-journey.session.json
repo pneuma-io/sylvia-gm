@@ -250,7 +250,7 @@
         "turn_id": "${turn_id}",
         "attempt_id": "journey-combat",
         "message_id": "journey-combat",
-        "user_text": "I accept Dera's friendly bout. Bring her to the practice ring. [call:prepare_srd_creature {\"creature_id\": \"dera-flint\", \"name\": \"Dera Flint\", \"source\": \"The Sparring Debt: Dera Flint's authored sparring statistics.\", \"armor_class\": 13, \"hit_points\": 10, \"speed\": 30, \"initiative_modifier\": 1, \"size_rank\": 2}] [call:update_campaign_file {\"state_change\": \"unchanged\", \"state_change_summary\": \"No narrative state changes.\", \"revised_player_facing_response\": [{\"kind\": \"narration\", \"text\": \"Dera Flint steps into the practice ring.\"}]}]",
+        "user_text": "I accept Dera's friendly bout. Bring her to the practice ring. [call:prepare_srd_creature {\"creature_id\": \"dera-flint\", \"name\": \"Dera Flint\", \"source\": \"The Sparring Debt: Dera Flint's authored sparring statistics.\", \"armor_class\": 13, \"hit_points\": 10, \"speed\": 30, \"initiative_modifier\": 1, \"size_rank\": 2, \"strength_score\": 13, \"dexterity_score\": 12, \"constitution_score\": 12, \"intelligence_score\": 10, \"wisdom_score\": 10, \"charisma_score\": 11}] [call:update_campaign_file {\"state_change\": \"unchanged\", \"state_change_summary\": \"No narrative state changes.\", \"revised_player_facing_response\": [{\"kind\": \"narration\", \"text\": \"Dera Flint steps into the practice ring.\"}]}]",
         "ooc_text": null,
         "allow_public_web": false,
         "builder_start": false,
