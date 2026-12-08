@@ -17,7 +17,7 @@
   function savedDictationChoice(name) {
     try {
       return localStorage.getItem(`sylvia-dictation-${name}`) || '';
-    } catch (_) {
+    } catch {
       return '';
     }
   }
@@ -58,7 +58,7 @@
         selectedDevice = same[0].id;
         try {
           localStorage.setItem('sylvia-dictation-device', selectedDevice);
-        } catch (_) {
+        } catch {
           /* Input works without storage. */
         }
       }
@@ -151,7 +151,7 @@
             cancelled = true;
             try {
               void Promise.resolve(bridge.dictation_cancel(id)).catch(() => {});
-            } catch (_) {
+            } catch {
               /* Best-effort cleanup. */
             }
           };
@@ -206,7 +206,7 @@
       $('dictation-' + name).addEventListener('change', () => {
         try {
           localStorage.setItem(`sylvia-dictation-${name}`, $('dictation-' + name).value);
-        } catch (_) {
+        } catch {
           /* Input works without storage. */
         }
       });

@@ -1,3 +1,4 @@
+// @ts-check
 /* Model, effort and speed for a new chat: shared option lists and the choice shown before
    a chat whose first model call would otherwise start on its own. Opening, changing or
    cancelling this choice never sends anything to a model. */

@@ -2,6 +2,7 @@
 //! (`.cargo/config.toml` defines the alias). Nothing here ships. See `xtask/README.md` for the
 //! whole release flow.
 
+mod audit;
 mod build;
 mod bundled;
 mod bzip2;
@@ -68,6 +69,10 @@ Checks
                               missing from docs/architecture/harness-limits.md
   owner-features              fail when the shipped owner enables test-only features or crates
 
+Reports
+  audit                       the RustSec advisories for both lockfiles (cargo-audit 0.22.2);
+                              findings never fail it, and check.sh doesn't run it
+
 Qualification
   linux-installed-check --appimage FILE --output DIR [--work-dir DIR] [--display N] [--port N]
                               [--keep-work]
@@ -89,6 +94,7 @@ fn main() {
         "dictation-natives" => natives::main(&root, rest),
         "build-release" => build::main(&root, rest),
         "check-release" => check::main(&root, rest),
+        "audit" => audit::main(&root, rest),
         "cycles" => cycles::main(&root, rest),
         "ratchet" => ratchet::main(&root, rest),
         "owner-features" => owner_features::main(&root, rest),

@@ -1,3 +1,4 @@
+// @ts-check
 /* Original vector tile artwork. Face identities come only from admitted presentation data. */
 (function (root) {
   'use strict';

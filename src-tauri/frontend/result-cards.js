@@ -831,7 +831,7 @@
           if (selectedActivityMatches(activity)) {
             try {
               await refreshSelectedCampaign();
-            } catch (_error) {
+            } catch {
               selectedStatus(activity, 'Action saved; refresh the campaign display');
             }
           }

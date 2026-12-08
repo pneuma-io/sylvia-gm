@@ -1,3 +1,4 @@
+// @ts-check
 /* Character chat: talk one-to-one with a saved Universal character card, outside any campaign. */
 (function (root) {
   'use strict';
@@ -276,7 +277,7 @@
           pendingStart = null;
           try {
             await refresh();
-          } catch (_) {
+          } catch {
             /* The message below still says what to do. */
           }
           status(
@@ -338,7 +339,7 @@
           try {
             chat = await bridge().character_chat({ action: 'open', chat_id: chat.chat_id });
             renderChat();
-          } catch (_) {
+          } catch {
             /* The message below still says what to do. */
           }
           status(

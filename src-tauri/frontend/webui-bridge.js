@@ -1,3 +1,4 @@
+// @ts-check
 /* Browser transport. The existing frontend owns presentation and owner commands own play. */
 (() => {
   'use strict';
@@ -20,7 +21,7 @@
     let envelope;
     try {
       envelope = await response.json();
-    } catch (_) {
+    } catch {
       throw unconfirmed(
         'The local WebUI response could not be read. Reload to reconnect and check saved work; this request was not repeated.',
       );
@@ -159,7 +160,7 @@
       '</button>';
     document.body.prepend(bar);
     const status = bar.querySelector('output');
-    const stopButton = bar.querySelector('[data-webui-stop]');
+    const stopButton = /** @type {HTMLButtonElement} */ (bar.querySelector('[data-webui-stop]'));
     let recoveryDialog = null;
     let frameWasInert = false;
 
@@ -274,7 +275,7 @@
 
     if (remote) {
       status.textContent = 'Private WebUI · Connecting…';
-      const logoutButton = bar.querySelector('[data-webui-logout]');
+      const logoutButton = /** @type {HTMLButtonElement} */ (bar.querySelector('[data-webui-logout]'));
       logoutButton.onclick = async () => {
         logoutButton.disabled = true;
         recoverAuthentication('signing_out');
@@ -282,7 +283,7 @@
           // Failed persistence cannot prevent revocation. Retain unsaved text in the locked tab.
           try {
             await window.SylviaGMFrontend.flushBrowserDrafts();
-          } catch (_) {
+          } catch {
             /* Keep in memory. */
           }
           try {
@@ -292,14 +293,14 @@
             // A 401 confirms this session already has no application authority.
           }
           recoverAuthentication('signed_out');
-        } catch (_) {
+        } catch {
           recoverAuthentication('logout_unconfirmed');
         } finally {
           logoutButton.disabled = false;
         }
       };
     }
-    bar.querySelector('[data-webui-reconnect]').onclick = async () => {
+    /** @type {HTMLButtonElement} */ (bar.querySelector('[data-webui-reconnect]')).onclick = async () => {
       try {
         await window.SylviaGMFrontend.flushBrowserDrafts();
         location.reload();

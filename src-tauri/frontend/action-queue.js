@@ -178,7 +178,7 @@
   }
   // Reload click: one request in flight per session and actor; the owner queue decides what is already queued.
   const weaponReloadsInFlight = new Set();
-  async function queueWeaponReload(button, projection) {
+  async function queueWeaponReload(button) {
     if (button.disabled || !sequenceModeActive() || !state.activeCampaignId || selectedSessionIsWorking()) return;
     const panel = button.closest('[data-panel-id]');
     const surfaceId = panel?.dataset.panelId,

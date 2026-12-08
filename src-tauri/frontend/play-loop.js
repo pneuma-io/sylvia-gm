@@ -243,7 +243,7 @@
         }
         selectedStatus(activity, 'Steering accepted…');
         if (selectedActivityMatches(activity)) await renderBuilderSession(sessionId);
-      } catch (e) {
+      } catch {
         selectedStatus(activity, 'Steering rejected');
       }
       return;
@@ -360,7 +360,7 @@
           if (selectedActivityMatches(activity)) await renderPlayerProjection(campaignId, sessionId);
           if (sessionRole === 'builder' && !campaignId) await refreshBuilderChats();
           else await refreshCampaignIndex();
-        } catch (e) {
+        } catch {
           /* A failed final paint does not change the request result. */
         }
         refreshActivityControls(activity);
@@ -438,7 +438,7 @@
           await renderPlayerProjection(activity.campaignId, activity.sessionId);
           refreshActivityControls(activity);
         }
-      } catch (e) {
+      } catch {
         // Failed observation leaves the attempt attached; the next poll can recover.
       } finally {
         activity.projectionPollBusy = false;
@@ -487,7 +487,7 @@
           activity.attachmentGeneration = lease.attachment_generation;
           persistDisconnectedActivities();
         }
-      } catch (e) {
+      } catch {
         // Initial attachment may still be pending. Reclaim an established connection
         // during its disconnect grace so a delayed heartbeat does not stop live work.
         if (
@@ -540,7 +540,7 @@
         await renderPlayerProjection(activity.campaignId, activity.sessionId);
         refreshActivityControls(activity);
       }
-    } catch (e) {
+    } catch {
       activity.stopRequestedAttemptId = null;
       selectedStatus(activity, 'Stop failed');
       refreshActivityControls(activity);
@@ -561,7 +561,7 @@
     if ((!interruption || !interruption.interruption_id) && activity.interruptedAttemptId) {
       try {
         interruption = await state.bridge.retryable_interruption(campaignId, activity.interruptedAttemptId);
-      } catch (e) {
+      } catch {
         interruption = null;
       }
       if (!currentActivity(activity) || activityIsWorking(activity)) return;
@@ -586,11 +586,11 @@
       activity.retryBasis = null;
       activity.interruptedAttemptId = null;
       finishSessionActivity(activity, 'completed', 'Completed');
-    } catch (e) {
+    } catch {
       let nextBasis = null;
       try {
         nextBasis = await state.bridge.retryable_interruption(campaignId, retryId);
-      } catch (basisError) {
+      } catch {
         /* Keep the last known basis until the next projection. */
       }
       if (!currentActivity(activity)) return;
@@ -627,7 +627,7 @@
     try {
       if (streams.length) sessionStorage.setItem(DISCONNECTED_STREAM_KEY, JSON.stringify({ version: 2, streams }));
       else sessionStorage.removeItem(DISCONNECTED_STREAM_KEY);
-    } catch (e) {
+    } catch {
       /* Best-effort transport metadata; saved conversations belong to the owner. */
     }
   }
@@ -687,7 +687,7 @@
     let saved;
     try {
       saved = JSON.parse(sessionStorage.getItem(DISCONNECTED_STREAM_KEY) || 'null');
-    } catch (e) {
+    } catch {
       sessionStorage.removeItem(DISCONNECTED_STREAM_KEY);
       return;
     }
@@ -761,7 +761,7 @@
       persistDisconnectedActivities();
       selectedStatus(activity, 'Reconnected');
       return replay;
-    } catch (e) {
+    } catch {
       // A transient reconnect failure is not evidence that generation ended.
       if (!currentActivity(activity) || !activityIsWorking(activity)) return null;
       selectedStatus(activity, 'Reconnecting…');

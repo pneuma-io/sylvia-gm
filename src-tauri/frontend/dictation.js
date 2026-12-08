@@ -1,3 +1,4 @@
+// @ts-check
 /* Dictation owns temporary capture and draft edits, never message submission. */
 (function (root, factory) {
   const api = factory();
@@ -56,7 +57,7 @@
       attempt.abort.abort();
       try {
         attempt.capture?.cancel();
-      } catch (_) {
+      } catch {
         /* Capture cleanup must not erase the draft. */
       }
     };

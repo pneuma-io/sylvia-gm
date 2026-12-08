@@ -471,10 +471,10 @@ test('character limits count emoji like the owner and preserve oversized input f
       const status = document.getElementById('construction-status').textContent;
       const connection = document.getElementById('provider-display-name');
       connection.value = '🦊'.repeat(120);
-      const command = api.providerEditorCommand({ requireOutputLimit: false });
+      const command = api.providerEditorCommand();
       connection.value += 'x';
       let error;
-      try { api.providerEditorCommand({ requireOutputLimit: false }); } catch (e) { error = e.message; }
+      try { api.providerEditorCommand(); } catch (e) { error = e.message; }
       return { accepted, rejected, status, saved: command.display_name, error,
         retained: connection.value, maximum: connection.getAttribute('maxlength') };
     });

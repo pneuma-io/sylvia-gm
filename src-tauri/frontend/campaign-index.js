@@ -311,7 +311,7 @@
         const selected = state.builderChats.find((chat) => chat.session?.session_id === state.activeSessionId);
         if (selected) $('session-title').textContent = selected.display_name || 'Builder Chat';
       }
-    } catch (e) {
+    } catch {
       state.builderChats = [];
     }
     renderBuilderChatRail();
@@ -498,7 +498,7 @@
       state.builderChats = state.builderChats.map((entry) => (entry.session?.session_id === sessionId ? saved : entry));
       if (archived && state.activeSessionId === sessionId) showHome();
       archiveStatus(statusId, `“${chat.display_name}” ${archived ? 'archived' : 'restored'}.`);
-    } catch (_) {
+    } catch {
       archiveStatus(
         statusId,
         `${archived ? 'Archive' : 'Restore'} failed. Finish or stop any work in this chat, then try again. Your saved chat is kept.`,
@@ -539,7 +539,7 @@
       }
       await refreshCampaignIndex();
       archiveStatus('archive-action-status', `“${campaign.display_name}” ${archived ? 'archived' : 'restored'}.`);
-    } catch (_) {
+    } catch {
       archiveStatus(
         'archive-action-status',
         `${archived ? 'Archive' : 'Restore'} failed. Finish any outstanding campaign turn or Interview work, then try again. Your campaign is kept.`,

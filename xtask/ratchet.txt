@@ -78,4 +78,4 @@ lint-allows xtask 1
 lint-allows src-tauri/src 3
 
 # unchecked-scripts: page scripts without // @ts-check
-unchecked-scripts src-tauri/frontend 22
+unchecked-scripts src-tauri/frontend 0

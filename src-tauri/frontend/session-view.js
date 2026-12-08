@@ -172,7 +172,7 @@
         $('session-title').textContent = displayName || 'Campaign';
         updateLifecycleControls(indexEntry, snap);
         updateCampaignOpening(opening, 'snapshot', 'ready');
-      } catch (e) {
+      } catch {
         if (!stillSelected()) return;
         updateCampaignOpening(opening, 'snapshot', 'error');
         if (!opening) setInlineStatus('Snapshot unavailable');
@@ -218,7 +218,7 @@
     ) {
       try {
         await resumeGuidedCampaignDraft(campaignId, state.activeSessionId);
-      } catch (e) {
+      } catch {
         if (!stillSelected()) return;
         setInlineStatus('Campaign Draft could not be resumed');
       }
@@ -577,7 +577,7 @@
   function builderQuestionDraft(sessionId, questionKey) {
     return state.builderQuestionDrafts.get(sessionId)?.get(questionKey) || {};
   }
-  function builderQuestionCardMarkup(question, key, { sessionId, groupId, active, busy }) {
+  function builderQuestionCardMarkup(question, key, { groupId, active, busy }) {
     if (question.answer) {
       return (
         `<fieldset class="story-card builder-question-card"${key}>` +
@@ -599,7 +599,7 @@
       ` data-builder-question-order="${question.index}"` +
       `${formAttribute} aria-labelledby="${escapeHtml(labelId)}"` +
       (disabled ? ' disabled' : '');
-    let controls = '';
+    let controls;
     if (question.type === 'text') {
       controls =
         `<textarea id="${escapeHtml(controlId)}" rows="3"` +
