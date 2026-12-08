@@ -9100,7 +9100,7 @@
    ]
   },
   {
-   "name": "prepare too large to fit",
+   "name": "prepare too large is sent",
    "op": "prepare",
    "model": {
     "id": "tiny",
@@ -9149,10 +9149,38 @@
     }
    ],
    "outcome": {
-    "error": {
-     "class": "TokenLimitError",
-     "message": "Context cannot be shortened further: instructions, tools or the latest exchange are too large. Saved work is intact; use a larger context model or a bounded source read."
-    }
+    "result": [
+     {
+      "role": "system",
+      "content": "SYSTEM ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+     },
+     {
+      "role": "user",
+      "content": "Player turn 0 uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+     },
+     {
+      "role": "assistant",
+      "content": "GM answer 0 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reasoning_details": [
+       {
+        "signed": "x"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": "Player turn 1 uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+     },
+     {
+      "role": "assistant",
+      "content": "GM answer 1 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reasoning_details": [
+       {
+        "signed": "x"
+       }
+      ]
+     }
+    ]
    },
    "calls": [],
    "saved": [],
@@ -9209,10 +9237,38 @@
     }
    ],
    "outcome": {
-    "error": {
-     "class": "TokenLimitError",
-     "message": "Sylvia does not know this model's context limit, so it planned for 65,536 tokens and this request does not fit. Saved work is intact. To continue, enter the model's context limit as the Optional Sylvia cap (Settings, Models, Model settings, Advanced model settings), then use Retry."
-    }
+    "result": [
+     {
+      "role": "system",
+      "content": "SYSTEM ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+     },
+     {
+      "role": "user",
+      "content": "Player turn 0 uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+     },
+     {
+      "role": "assistant",
+      "content": "GM answer 0 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reasoning_details": [
+       {
+        "signed": "x"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": "Player turn 1 uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+     },
+     {
+      "role": "assistant",
+      "content": "GM answer 1 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reasoning_details": [
+       {
+        "signed": "x"
+       }
+      ]
+     }
+    ]
    },
    "calls": [],
    "saved": [],

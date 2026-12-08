@@ -72,6 +72,19 @@ pub fn build_catalog() -> Vec<ModelInfo> {
 /// `DEFAULT_OUTPUT_ALLOWANCE`.
 pub const DEFAULT_OUTPUT_ALLOWANCE: i64 = 4096;
 
+/// Whether the model reports that it thinks before it answers: it offers reasoning efforts,
+/// from its documented facts or from what its server reports (an Ollama `thinking` model).
+pub fn model_thinks(model: &ModelInfo) -> bool {
+    model.supported_reasoning_efforts.as_ref().is_some_and(|efforts| !efforts.is_empty())
+}
+
+/// Whether a reply that spent its whole allowance thinking may be asked once for twice that
+/// allowance: the model thinks, or its allowance is Sylvia's default because no limit was set
+/// or documented. A limit the player or the model's documentation set is kept.
+pub fn reply_room_can_grow(model: &ModelInfo) -> bool {
+    model_thinks(model) || model.output_limit_defaulted
+}
+
 /// `output_allowance(model, builder=...)`: an enforceable allowance, or `None` for
 /// runtime-managed output.
 pub fn output_allowance(model: &ModelInfo, builder: bool) -> Option<i64> {
@@ -80,6 +93,11 @@ pub fn output_allowance(model: &ModelInfo, builder: bool) -> Option<i64> {
     }
     let value = model.max_output_tokens;
     let mut allowance = value.filter(|&value| value > 0).unwrap_or(DEFAULT_OUTPUT_ALLOWANCE);
+    // Without a configured or documented output limit, a model that thinks gets room for its
+    // thinking on top of the answer, as model registries size a thinking model's output.
+    if (value.is_none() || model.output_limit_defaulted) && model_thinks(model) {
+        allowance += DEFAULT_OUTPUT_ALLOWANCE;
+    }
     if value.is_none() {
         if let Some(context) = model.context_window.filter(|&context| context > 0) {
             allowance = allowance.min((context.div_euclid(4)).max(1));

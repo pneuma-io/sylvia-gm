@@ -363,6 +363,9 @@ pub struct ModelInfo {
     /// Sylvia's completion allowance; `None` for runtime-managed output.
     pub max_output_tokens: Option<i64>,
     pub builder_output_tokens: i64,
+    /// No output limit was configured or documented, so `max_output_tokens` is Sylvia's default;
+    /// a thinking model then gets room to think on top of it. Not compared or shown.
+    pub output_limit_defaulted: bool,
     pub cost_per_1k_tokens: f64,
     pub transport: String,
     /// Exact model identifier sent to the provider.
@@ -418,6 +421,7 @@ impl ModelInfo {
             configured_declared_mismatch: false,
             max_output_tokens: Some(4096),
             builder_output_tokens: 32_000,
+            output_limit_defaulted: false,
             cost_per_1k_tokens: 0.0,
             transport: transport::CHAT_COMPLETIONS.into(),
             provider_model_id: String::new(),
@@ -560,6 +564,7 @@ impl PartialEq for ModelInfo {
             configured_declared_mismatch,
             max_output_tokens,
             builder_output_tokens,
+            output_limit_defaulted: _,
             cost_per_1k_tokens,
             transport,
             provider_model_id,
@@ -642,6 +647,7 @@ impl std::fmt::Debug for ModelInfo {
             configured_declared_mismatch,
             max_output_tokens,
             builder_output_tokens,
+            output_limit_defaulted: _,
             cost_per_1k_tokens,
             transport,
             provider_model_id,

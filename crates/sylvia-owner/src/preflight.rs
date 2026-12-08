@@ -174,7 +174,7 @@ pub async fn preflight_guided_start(
         None,
         None,
     )?;
-    let preflight_provider = Arc::new(context_fitted_provider(Arc::new(bound), true));
+    let preflight_provider = Arc::new(context_fitted_provider(Arc::new(bound)));
     let knowledge = match request.structured_plan {
         Some(plan) => Some(reads.campaign_knowledge_catalog_for_plan(campaign_id, plan).await?),
         None => None,

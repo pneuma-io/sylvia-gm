@@ -603,11 +603,17 @@ async fn merge_ollama_capacity(
             Some(value) => super::typed::data_text(value),
         };
         let body = serde_json::to_vec(&serde_json::json!({"model": model_id})).expect("a small body");
+        // What the server says the model can do (`capabilities`: "tools", "thinking", ...), when
+        // it says: the GM needs tool calls, and a thinking model needs room to think.
+        let mut capabilities: Option<Vec<String>> = None;
         if let Ok(reply) =
             fetch(client, "POST", native_endpoint(endpoint, "/api/show"), headers, Some(body)).await
         {
-            if let Some(info) = response_document(&reply).and_then(|show| show.get_str("model_info").cloned())
-            {
+            let show = response_document(&reply);
+            if let Some(Data::List(listed)) = show.as_ref().and_then(|show| show.get_str("capabilities")) {
+                capabilities = Some(listed.iter().filter_map(Data::as_str).map(str::to_owned).collect());
+            }
+            if let Some(info) = show.and_then(|show| show.get_str("model_info").cloned()) {
                 if let Some(pairs) = info.as_dict() {
                     let candidates: Vec<i64> = pairs
                         .iter()
@@ -633,6 +639,10 @@ async fn merge_ollama_capacity(
         });
         let mut row = model;
         merge(&mut row, capacity_pairs(&capacity));
+        if let Some(capabilities) = capabilities {
+            let has = |name: &str| Data::Bool(capabilities.iter().any(|listed| listed == name));
+            merge(&mut row, vec![("supports_tools", has("tools")), ("supports_thinking", has("thinking"))]);
+        }
         result.push(row);
     }
     result

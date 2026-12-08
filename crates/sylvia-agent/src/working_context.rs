@@ -445,23 +445,6 @@ fn int_option(value: &Json) -> ProviderResult<i64> {
     }
 }
 
-/// `f"{value:,}"`.
-fn grouped(value: i64) -> String {
-    let digits = value.unsigned_abs().to_string();
-    let mut out = String::new();
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    if value < 0 {
-        format!("-{out}")
-    } else {
-        out
-    }
-}
-
 fn token_limit(message: impl Into<String>) -> ProviderError {
     ProviderError::new(ErrorKind::TokenLimit, message)
 }
@@ -816,17 +799,13 @@ impl WorkingContextProvider {
         let fixed = self.fixed_messages(&projected)?;
         let terms = self.budget_terms(&projected, tools, options)?;
         // Fixed instructions and schemas consume space, but cannot be improved by summarising.
+        // Their estimate never refuses a request: it is sent, and the server says if it is too
+        // large. After the server has refused one, nothing smaller can be made.
         if self.model().is_some() && terms.fixed_tokens >= input_budget {
-            if self.context_window().is_none_or(|window| window == 0) {
-                // The model may be large enough: what is missing is its limit (issue 92).
-                return Err(token_limit(format!(
-                    "Sylvia does not know this model's context limit, so it planned for {} tokens and this request \
-                     does not fit. Saved work is intact. To continue, enter the model's context limit as the Optional \
-                     Sylvia cap (Settings, Models, Model settings, Advanced model settings), then use Retry.",
-                    grouped(capacity)
-                )));
+            if force {
+                return Err(token_limit(CANNOT_SHORTEN));
             }
-            return Err(token_limit(CANNOT_SHORTEN));
+            return Ok(projected);
         }
         if !force && (self.model().is_none() || terms.history_tokens < terms.threshold) {
             // Legacy's rule says send. In ledger mode the wire decides only whether superseded

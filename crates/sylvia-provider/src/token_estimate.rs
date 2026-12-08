@@ -18,6 +18,11 @@ fn size(value: &Json) -> usize {
     json::dump_bytes(value, Dump::CANONICAL).len()
 }
 
+/// The most bytes per token a reported usage may teach the estimate. Real tokenizers average
+/// about four bytes per token on English and JSON and stay well under this, so a higher ratio
+/// means the server's count is wrong, not that the text is cheap.
+pub const MAX_BYTES_PER_TOKEN: f64 = 8.0;
+
 /// `TokenEstimateHook`.
 #[derive(Debug, Default)]
 pub struct TokenEstimateHook {
@@ -43,6 +48,11 @@ impl TokenEstimateHook {
     /// `estimate(value, model)`: reserve 25% above measured usage; without a measurement, the
     /// offline estimate of three bytes per token. Both add 32.
     pub fn estimate(&self, value: &Json, model: Option<&ModelInfo>) -> i64 {
+        self.estimate_size(size(value), model)
+    }
+
+    /// [`estimate`](Self::estimate) of a value whose canonical JSON is `bytes` long.
+    pub fn estimate_size(&self, bytes: usize, model: Option<&ModelInfo>) -> i64 {
         let key = model
             .map_or((String::new(), String::new()), |model| (model.provider_key.clone(), model.id.clone()));
         let ratio = self.bytes_per_token.lock().expect("estimate lock").get(&key).copied();
@@ -51,7 +61,20 @@ impl TokenEstimateHook {
             _ => 3.0,
         };
         // `math.ceil` of a float quotient; sizes are far below 2^53.
-        ((size(value) as f64) / divisor).ceil() as i64 + 32
+        ((bytes as f64) / divisor).ceil() as i64 + 32
+    }
+
+    /// A request the server reported as filling `window`: its true size is at least the window,
+    /// so its bytes per token are at most `bytes / window`, kept if more conservative.
+    pub fn record_filled_window(&self, request: &Json, window: i64, model: &ModelInfo) {
+        if window <= 0 {
+            return;
+        }
+        let ratio = size(request) as f64 / window as f64;
+        let key = (model.provider_key.clone(), model.id.clone());
+        let mut ratios = self.bytes_per_token.lock().expect("estimate lock");
+        let kept = ratios.get(&key).copied().unwrap_or(ratio);
+        ratios.insert(key, if kept < ratio { kept } else { ratio });
     }
 
     fn observe(&self, context: &HookContext) -> Result<(), String> {
@@ -66,7 +89,19 @@ impl TokenEstimateHook {
         if tokens <= 0.0 {
             return Ok(());
         }
-        let ratio = size(&Json::Object(request_json.clone())) as f64 / tokens;
+        let bytes = size(&Json::Object(request_json.clone()));
+        let mut ratio = bytes as f64 / tokens;
+        if ratio > MAX_BYTES_PER_TOKEN {
+            // Usage this small for this much text is not a real count: a server that reports it
+            // must not switch the fit check off.
+            crate::log::warning(&format!(
+                "Reported usage of {tokens} prompt tokens for {} request bytes is implausible; counting at most \
+                 {MAX_BYTES_PER_TOKEN} bytes per token for {}",
+                bytes,
+                context.model_id
+            ));
+            ratio = MAX_BYTES_PER_TOKEN;
+        }
         let key = (context.provider_key.clone(), context.model_id.clone());
         let mut ratios = self.bytes_per_token.lock().expect("estimate lock");
         let kept = ratios.get(&key).copied().unwrap_or(ratio);
@@ -98,6 +133,11 @@ impl TokenEstimator {
     /// [`TokenEstimateHook::estimate`].
     pub fn estimate(&self, value: &Json, model: Option<&ModelInfo>) -> i64 {
         self.hook().estimate(value, model)
+    }
+
+    /// [`TokenEstimateHook::estimate_size`].
+    pub fn estimate_size(&self, bytes: usize, model: Option<&ModelInfo>) -> i64 {
+        self.hook().estimate_size(bytes, model)
     }
 
     /// The hook itself.

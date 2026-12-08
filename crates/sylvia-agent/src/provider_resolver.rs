@@ -373,6 +373,13 @@ pub fn configured_provider_models(
         });
         let context_window = capacity.effective_context_window;
         let mut selected_output = field(row, "max_output_tokens").cloned();
+        // Sylvia's own default: no limit in the row, or the one Settings wrote for want of a
+        // configured or documented limit (`output_allowance_source: application_default`).
+        let application_default =
+            field(row, "output_allowance_source").and_then(Data::as_str) == Some("application_default");
+        let output_limit_defaulted = (is_none(selected_output.as_ref()) || application_default)
+            && not_runtime_managed(row)
+            && known_model.is_none();
         if is_none(selected_output.as_ref()) && not_runtime_managed(row) {
             selected_output = Some(match known_model {
                 Some(model) => model.max_output_tokens.map_or(Data::None, Data::Int),
@@ -452,6 +459,7 @@ pub fn configured_provider_models(
         model.configured_runtime_mismatch = capacity.configured_runtime_mismatch;
         model.configured_declared_mismatch = capacity.configured_declared_mismatch;
         model.max_output_tokens = max_output_tokens;
+        model.output_limit_defaulted = output_limit_defaulted;
         model.builder_output_tokens = builder_output_tokens;
         model.transport = wire;
         model.provider_model_id = upstream_id;
@@ -709,6 +717,22 @@ impl ConfiguredProviderResolver {
         entry.configured_context_observed_at = capacity.configured_observed_at;
         entry.configured_runtime_mismatch = capacity.configured_runtime_mismatch;
         entry.configured_declared_mismatch = capacity.configured_declared_mismatch;
+        // What the server reports the model can do: tool calls (the GM needs them), and thinking,
+        // which takes an on/off reasoning effort (Ollama maps "none" to off) and room to think
+        // in the reply allowance. Documented efforts are kept.
+        let reported = |name: &str| match discovered.as_ref().and_then(|row| row.get_str(name)) {
+            Some(Data::Bool(value)) => Some(*value),
+            _ => None,
+        };
+        if let Some(tools) = reported("supports_tools") {
+            entry.supports_tools = Some(tools);
+        }
+        if reported("supports_thinking") == Some(true) && entry.supported_reasoning_efforts.is_none() {
+            entry.supported_reasoning_efforts = Some(vec!["none".into(), "high".into()]);
+            entry.default_reasoning_effort = Some("high".into());
+            entry.reasoning_control = Some("openai".into());
+            entry.reasoning_source = "server_reported".into();
+        }
         Ok(())
     }
 
@@ -833,8 +857,26 @@ impl ConfiguredProviderResolver {
             return Err(rejected("Agent session provider/model identity mismatch"));
         }
         let definition = self.definition(&model.provider_key);
+        let mut provider = provider;
         if session.role().as_str() == "dm" && LOCAL_PROVIDER_MODES.contains(&model.provider_mode.as_str()) {
             self.refresh_local_runtime_capacity(&model, definition).await?;
+            // The provider is cached from its model's first resolve, built from the entry as it
+            // was then; what the server reports it can do (tool calls, thinking) reaches the
+            // session only through a provider built from the refreshed entry.
+            let mut state = self.lock();
+            let refreshed = state
+                .registry
+                .model_mut(&model.id)
+                .map(|entry| (entry.supports_tools, entry.supported_reasoning_efforts.clone()));
+            let built = provider
+                .model_info()
+                .map(|built| (built.supports_tools, built.supported_reasoning_efforts.clone()));
+            if refreshed.is_some() && built.is_some() && refreshed != built {
+                state.registry.forget_provider(&model.id);
+                if let Ok((fresh, _)) = state.registry.resolve(&fields.model_id) {
+                    provider = fresh;
+                }
+            }
         }
         let preset =
             if definition.preset_id.is_empty() { model.provider_key.as_str() } else { &definition.preset_id };
