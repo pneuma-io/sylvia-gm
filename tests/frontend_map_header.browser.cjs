@@ -2,10 +2,11 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {chromium}=require('playwright');
+const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend=path.resolve(__dirname,'../src-tauri/frontend');
 for(const renderer of ['coordinate_map','tactical_grid'])for(const [width,height,sidebar]of [[1400,900,700],[960,640,400],[960,480,400]]){
- test(`${renderer}: readiness and toolbar remain separate at ${width}x${height}`,{timeout:30000},async()=>{
+ test(`${renderer}: readiness and toolbar remain separate at ${width}x${height}`,{ timeout: TEST_TIMEOUT_MS },async()=>{
   const browser=await chromium.launch({headless:true,channel:process.platform==='win32'?'msedge':undefined,args:['--disable-gpu']});
   try{
    const page=await browser.newPage({viewport:{width,height}});const errors=[];page.on('pageerror',e=>errors.push(e.message));

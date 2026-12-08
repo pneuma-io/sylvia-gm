@@ -10,6 +10,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant } = require('../browser_timeouts.cjs');
 
 const FRONTEND = path.resolve(__dirname, '../../src-tauri/frontend');
 const ORIGIN = 'https://sylvia-journey.test';
@@ -62,7 +63,8 @@ async function hostContext(browser, owner, { theme = null, ...options } = {}) {
 // Start Sylvia normally in a new window of `context` and wait until Home is ready.
 async function openSylvia(context) {
   const page = await context.newPage();
-  page.setDefaultTimeout(Number(process.env.SYLVIA_JOURNEY_TIMEOUT_MS) || 10000);
+  loadTolerant(page);
+  if (process.env.SYLVIA_JOURNEY_TIMEOUT_MS) page.setDefaultTimeout(Number(process.env.SYLVIA_JOURNEY_TIMEOUT_MS));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(`${ORIGIN}/app.html`);

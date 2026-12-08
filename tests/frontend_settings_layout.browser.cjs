@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = process.env.SYLVIA_SETTINGS_FRONTEND || path.resolve(__dirname, '../src-tauri/frontend');
 const TABS = ['models', 'accounts', 'appearance', 'dictation', 'packages', 'campaign-data', 'about', 'admin'];
@@ -26,7 +27,7 @@ function actualHostReceipts() {
 
 async function openShell(browser, viewport, { browserInvoke = false } = {}) {
   const page = await browser.newPage({ viewport });
-  page.setDefaultTimeout(4000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('https://sylvia-settings-layout.test/**', async route => {

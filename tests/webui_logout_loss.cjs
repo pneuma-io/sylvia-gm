@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant } = require('./browser_timeouts.cjs');
 
 const backend = process.env.SYLVIA_TEST_WEBUI_BACKEND;
 const origin = 'https://sylvia.example.ts.net';
@@ -21,7 +22,7 @@ test('lost logout responses lock private drafts with honest revocation uncertain
       let releaseLogout;
       try {
         const page = await context.newPage();
-        page.setDefaultTimeout(10000);
+        loadTolerant(page);
         const commands = [], loginBodies = [], errors = [];
         page.on('pageerror', error => errors.push(error.message));
         let backendLogoutStatus, previousCookie, logoutRequests = 0, observeLogout;

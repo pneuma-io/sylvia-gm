@@ -2,14 +2,15 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const {chromium} = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const {fixture} = require('./fixtures/tile-table.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend=path.resolve(__dirname,'../src-tauri/frontend');
-test('tile selection is inert; current exact choice commits once; stale preview and rejection preserve state', {timeout:30000}, async()=>{
+test('tile selection is inert; current exact choice commits once; stale preview and rejection preserve state', { timeout: TEST_TIMEOUT_MS }, async()=>{
   const browser=await chromium.launch({headless:true,channel:process.platform==='win32'?'msedge':undefined});
   try {
     const page=await browser.newPage({viewport:{width:1400,height:950}}), errors=[];
-    page.setDefaultTimeout(5000);
+    loadTolerant(page);
     page.on('pageerror',error=>errors.push(error.message));
     await page.route('https://tiles.test/**',async route=>{
       const name=new URL(route.request().url()).pathname.slice(1)||'app.html',file=path.join(frontend,name);

@@ -3,15 +3,16 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
-test('composer and sidebar controls remain usable in the shipped shell', { timeout: 30000 }, async () => {
+test('composer and sidebar controls remain usable in the shipped shell', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
-    page.setDefaultTimeout(3000);
+    loadTolerant(page);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://sylvia-shell.test/**', async route => {

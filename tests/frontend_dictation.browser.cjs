@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
@@ -10,7 +11,7 @@ async function withComposer(check) {
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-    page.setDefaultTimeout(4000);
+    loadTolerant(page);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://dictation.test/**', async route => {
@@ -63,7 +64,7 @@ async function openDictationSettings(page) {
 }
 
 test('dictation preferences live in Settings and opening them preserves saved choices without capture or download',
-  { timeout: 30000 }, async () => {
+  { timeout: TEST_TIMEOUT_MS }, async () => {
   await withComposer(async page => {
     assert.equal(await page.locator('#settings-overlay #dictation-options').count(), 1);
     assert.equal(await page.locator('.input-composer #dictation-options').count(), 0);
@@ -103,7 +104,7 @@ test('dictation preferences live in Settings and opening them preserves saved ch
   });
 });
 
-test('keyboard dictation reviews text and ordinary Send submits exactly once', { timeout: 30000 }, async () => {
+test('keyboard dictation reviews text and ordinary Send submits exactly once', { timeout: TEST_TIMEOUT_MS }, async () => {
   await withComposer(async page => {
     const input = page.locator('#player-input'), mic = page.getByRole('button', { name: 'Start dictation', exact: true });
     assert.equal(await page.locator('#dictation-status').isVisible(), false);
@@ -249,7 +250,7 @@ test('keyboard dictation reviews text and ordinary Send submits exactly once', {
 });
 
 test('dictation during piece confirmation stays in the draft and ordinary Send cancels capture before owner work',
-  { timeout: 30000 }, async () => {
+  { timeout: TEST_TIMEOUT_MS }, async () => {
   await withComposer(async page => {
     await page.evaluate(() => {
       const api = window.dictationTest;

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 // Use the shipped host, reducer and CSS; only native IPC and synthetic panel contents are replaced.
@@ -66,7 +67,7 @@ async function createScene(browser, width = 350) {
 const launch = () => chromium.launch({ headless: true,
   channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
 
-test('showing panel drop targets does not cancel a real browser drag before release', { timeout: 20000 }, async () => {
+test('showing panel drop targets does not cancel a real browser drag before release', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors, events } = await createScene(browser);
@@ -97,7 +98,7 @@ test('showing panel drop targets does not cancel a real browser drag before rele
   } finally { await browser.close(); }
 });
 
-test('panel placement preview matches vertical stacking, side splits and tab grouping before release', { timeout: 30000 }, async () => {
+test('panel placement preview matches vertical stacking, side splits and tab grouping before release', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     for (const [position, x, y, axis, incomingFirst] of [
@@ -145,7 +146,7 @@ test('panel placement preview matches vertical stacking, side splits and tab gro
   } finally { await browser.close(); }
 });
 
-test('hover changes and Escape clear the preview without moving panels', { timeout: 20000 }, async () => {
+test('hover changes and Escape clear the preview without moving panels', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await createScene(browser);
@@ -170,7 +171,7 @@ test('hover changes and Escape clear the preview without moving panels', { timeo
   } finally { await browser.close(); }
 });
 
-test('separate windows stay disabled and transferred drops reject stale campaigns before stacking', { timeout: 20000 }, async () => {
+test('separate windows stay disabled and transferred drops reject stale campaigns before stacking', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await createScene(browser, 220);

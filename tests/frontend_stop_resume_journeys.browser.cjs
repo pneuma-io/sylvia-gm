@@ -6,6 +6,7 @@
 'use strict';
 
 const { test } = require('node:test');
+const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const assert = require('node:assert/strict');
 const { ScriptedOwner } = require('./stop_resume/scripted-owner.cjs');
 const path = require('node:path');
@@ -51,7 +52,7 @@ async function send(ui, text) {
 }
 
 test('Stop: a held reply stops, keeps the message without a reply, and the next message redirects it',
-  { timeout: 60000 }, async () => {
+  { timeout: TEST_TIMEOUT_MS }, async () => {
     await journey(async ({ owner, page, ui }) => {
       await openCampaign(page, ui, 'Greyhook');
       await send(ui, '[hold] I listen at the door.');
@@ -80,7 +81,7 @@ const delivered = page => page.evaluate(() => new Promise(resolve =>
 const count = (owner, command) => owner.calls.filter(call => call.command === command).length;
 
 test('manual Retry: a failed reply offers Retry, keeps new input closed, and answers once without resending',
-  { timeout: 60000 }, async () => {
+  { timeout: TEST_TIMEOUT_MS }, async () => {
     await journey(async ({ owner, page, ui }) => {
       await openCampaign(page, ui, 'Greyhook');
       await send(ui, '[fail] I open the door.');
@@ -104,7 +105,7 @@ test('manual Retry: a failed reply offers Retry, keeps new input closed, and ans
   });
 
 test('switching away: a late reply and a late history read from the other campaign stay with it',
-  { timeout: 60000 }, async () => {
+  { timeout: TEST_TIMEOUT_MS }, async () => {
     await journey(async ({ owner, page, ui }) => {
       await openCampaign(page, ui, 'Greyhook');
       await send(ui, '[late] I wait for the tide.');
@@ -144,7 +145,7 @@ test('switching away: a late reply and a late history read from the other campai
   });
 
 test('reopen: an interrupted turn keeps its message and Retry after the window is reopened',
-  { timeout: 60000 }, async () => {
+  { timeout: TEST_TIMEOUT_MS }, async () => {
     await journey(async ({ owner, context, page, ui }) => {
       await openCampaign(page, ui, 'Greyhook');
       await send(ui, '[fail] I climb the stair.');
@@ -195,7 +196,7 @@ const focusMovesTo = (page, locator, label) => locator.evaluate(element => new P
 })).catch(error => assert.fail(`${label}: ${error.message}`));
 
 test('keyboard: focus moves to a useful control after opening, Send, Stop and Manual Retry (#221)',
-  { timeout: 60000 }, async () => {
+  { timeout: TEST_TIMEOUT_MS }, async () => {
     await journey(async ({ page, ui }) => {
       await ui.campaign('Greyhook').focus();
       await page.keyboard.press('Enter');
@@ -233,7 +234,7 @@ test('keyboard: focus moves to a useful control after opening, Send, Stop and Ma
   });
 
 test('narrow layout: Stop and Retry fit a phone-width window through the Story pane',
-  { timeout: 60000 }, async () => {
+  { timeout: TEST_TIMEOUT_MS }, async () => {
     await journey(async ({ page, ui }) => {
       await ui.campaign('Greyhook').click();
       await ui.title.filter({ hasText: 'Greyhook' }).waitFor();
@@ -265,7 +266,7 @@ test('narrow layout: Stop and Retry fit a phone-width window through the Story p
   });
 
 test('reduced motion: the working indicator animates only when motion is allowed',
-  { timeout: 60000 }, async () => {
+  { timeout: TEST_TIMEOUT_MS }, async () => {
     const working = {};
     for (const reducedMotion of ['no-preference', 'reduce']) {
       await journey(async ({ owner, page, ui }) => {
