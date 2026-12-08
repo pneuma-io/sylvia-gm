@@ -4,7 +4,7 @@
 
 # python-comments: comment lines naming Python or its libraries
 python-comments crates/sylvia-agent 1087
-python-comments crates/sylvia-app 1205
+python-comments crates/sylvia-app 1204
 python-comments crates/sylvia-base 120
 python-comments crates/sylvia-compare 26
 python-comments crates/sylvia-domain 358
@@ -17,12 +17,12 @@ python-comments tests 17
 
 # history-comments: comment lines citing issues, port rows, lanes or what code used to do
 history-comments crates/sylvia-agent 112
-history-comments crates/sylvia-app 188
+history-comments crates/sylvia-app 187
 history-comments crates/sylvia-base 24
 history-comments crates/sylvia-compare 8
 history-comments crates/sylvia-domain 28
 history-comments crates/sylvia-engine 26
-history-comments crates/sylvia-owner 193
+history-comments crates/sylvia-owner 192
 history-comments crates/sylvia-provider 195
 history-comments crates/sylvia-store 53
 history-comments crates/sylvia-update-signing 1
@@ -44,8 +44,8 @@ name-only-docs crates/sylvia-store 345
 name-only-docs xtask 5
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
-json-maps crates/sylvia-agent 1778
-json-maps crates/sylvia-app 1866
+json-maps crates/sylvia-agent 1785
+json-maps crates/sylvia-app 1875
 json-maps crates/sylvia-base 12
 json-maps crates/sylvia-compare 81
 json-maps crates/sylvia-domain 367

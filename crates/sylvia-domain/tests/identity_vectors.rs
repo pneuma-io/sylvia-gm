@@ -135,8 +135,10 @@ fn shipped_closures_hash_like_python_and_the_recording() {
 
 #[test]
 fn shipped_manifest_records_hash_like_python_and_the_recording() {
-    let path =
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../sylvia-compare/recordings/windows/startup.recording.json");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/shipped-0.4.1/recordings/windows/startup.recording.json"
+    );
     let recording = json::loads(&std::fs::read_to_string(path).expect("startup recording")).unwrap();
     let rows = recording["database"]["tables"]["package_manifests"]["rows"].as_array().unwrap();
     let vectors = vectors();

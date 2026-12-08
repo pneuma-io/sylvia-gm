@@ -4,51 +4,51 @@
   "standin": true,
   "seed_files": [
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/plan.json",
-      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/plan.json"
+      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-a39c0a45c22e153d/plan.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-a39c0a45c22e153d/plan.json"
     },
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/plan.md",
-      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/plan.md"
+      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-a39c0a45c22e153d/plan.md",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-a39c0a45c22e153d/plan.md"
     },
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/record.json",
-      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/record.json"
+      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-a39c0a45c22e153d/record.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-a39c0a45c22e153d/record.json"
     },
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/setting.sylvia-gm-package",
+      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-a39c0a45c22e153d/setting.sylvia-gm-package",
       "copy_from": "campaign-plans/a-debt-in-iron/setting.sylvia-gm-package"
     },
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/plan.json",
-      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/plan.json"
+      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-0ae09f4c267f8f93/plan.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-91dbb258cdfe1335a5957afe-0ae09f4c267f8f93/plan.json"
     },
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/plan.md",
-      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/plan.md"
+      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-0ae09f4c267f8f93/plan.md",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-91dbb258cdfe1335a5957afe-0ae09f4c267f8f93/plan.md"
     },
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/record.json",
-      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/record.json"
+      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-0ae09f4c267f8f93/record.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-91dbb258cdfe1335a5957afe-0ae09f4c267f8f93/record.json"
     },
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/setting.sylvia-gm-package",
+      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-0ae09f4c267f8f93/setting.sylvia-gm-package",
       "copy_from": "campaign-plans/a-debt-in-iron/setting.sylvia-gm-package"
     },
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/plan.json",
-      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/plan.json"
+      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954/plan.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954/plan.json"
     },
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/plan.md",
-      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/plan.md"
+      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954/plan.md",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954/plan.md"
     },
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/record.json",
-      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/record.json"
+      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954/record.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954/record.json"
     },
     {
-      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/setting.sylvia-gm-package",
+      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954/setting.sylvia-gm-package",
       "copy_from": "campaign-plans/a-debt-in-iron/setting.sylvia-gm-package"
     }
   ],
@@ -465,7 +465,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "review": {
           "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
           "timeline": "after",
@@ -479,7 +479,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": -1,
         "review": {
           "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
@@ -494,7 +494,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": true,
         "review": {
           "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
@@ -509,7 +509,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": 4,
         "review": {
           "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
@@ -524,7 +524,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": 4,
         "preview_sha256": "not-a-hash",
         "review": null
@@ -536,7 +536,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": 4,
         "preview_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
         "review": null
@@ -548,7 +548,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": 4,
         "preview_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
         "review": {
@@ -562,7 +562,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": 4,
         "preview_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
         "review": {
@@ -632,7 +632,7 @@
       "params": {
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
-        "source_id": "campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d"
+        "source_id": "campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-a39c0a45c22e153d"
       }
     },
     {
@@ -640,7 +640,7 @@
       "params": {
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
-        "source_id": "campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85"
+        "source_id": "campaign-plan-reusable-91dbb258cdfe1335a5957afe-0ae09f4c267f8f93"
       }
     },
     {
@@ -656,7 +656,7 @@
       "params": {
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f"
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954"
       },
       "save": {
         "sequel_revision": "/result/basis/expected_revision",
@@ -669,7 +669,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": "${sequel_revision}",
         "preview_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
         "review": {
@@ -685,7 +685,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": 999,
         "preview_sha256": "${preview_sha256}",
         "review": {
@@ -701,7 +701,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": "${sequel_revision}",
         "preview_sha256": "${preview_sha256}",
         "review": null
@@ -713,7 +713,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": "${sequel_revision}",
         "preview_sha256": "${preview_sha256}",
         "review": {
@@ -729,7 +729,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": "${sequel_revision}",
         "preview_sha256": "${preview_sha256}",
         "review": {
@@ -745,7 +745,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": "${sequel_revision}",
         "preview_sha256": "${preview_sha256}",
         "review": {
@@ -761,7 +761,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": "${sequel_revision}",
         "preview_sha256": "${preview_sha256}",
         "review": {
@@ -777,7 +777,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": "${sequel_revision}",
         "preview_sha256": "${preview_sha256}",
         "review": {
@@ -793,7 +793,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": "${sequel_revision}",
         "preview_sha256": "${preview_sha256}",
         "review": {
@@ -809,7 +809,7 @@
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
         "operation_id": "append-iron-again",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954",
         "expected_revision": "${sequel_revision}",
         "preview_sha256": "${preview_sha256}",
         "review": {
@@ -824,7 +824,7 @@
       "params": {
         "campaign_id": "${campaign_id}",
         "session_id": "${session_id}",
-        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f"
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-a4896a57054ea954"
       }
     },
     {

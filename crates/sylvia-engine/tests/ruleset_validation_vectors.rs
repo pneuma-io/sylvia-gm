@@ -28,7 +28,12 @@ use sylvia_engine::ruleset::{
 };
 use sylvia_engine::EngineError;
 
-const SRD_LITE: &str = include_str!("../../../rulesets/srd-lite/runtime/ruleset.yaml");
+/// The SRD Lite runtime 0.4.1 shipped, which the record describes (parity on 0.4.1's inputs:
+/// docs/rust-port/comparison-tool.md, "Re-recording a behaviour vector").
+const SRD_LITE: &str =
+    include_str!("../../../tests/fixtures/shipped-0.4.1/rulesets/srd-lite/runtime/ruleset.yaml");
+/// The SRD Lite runtime that ships now.
+const SHIPPED_SRD_LITE: &str = include_str!("../../../rulesets/srd-lite/runtime/ruleset.yaml");
 const FIXTURE: &str = include_str!("../../../tests/fixtures/rulesets/signal-and-static/runtime/ruleset.yaml");
 
 fn vectors() -> Json {
@@ -163,6 +168,14 @@ fn shipped_rulesets_validate_as_python() {
             panic!("{}: {failure}", case.get("source").and_then(Json::as_str).unwrap_or("riichi"));
         }
     }
+}
+
+/// The SRD Lite that ships now validates with no errors, its action guarantees included. The
+/// record above is about 0.4.1's runtime; this is the check on the current one.
+#[test]
+fn the_shipped_srd_lite_validates_cleanly() {
+    let errors = validate_ruleset(SHIPPED_SRD_LITE).expect("the shipped runtime loads");
+    assert!(errors.is_empty(), "{errors:#?}");
 }
 
 #[test]

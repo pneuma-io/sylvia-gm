@@ -614,7 +614,8 @@ fn compare_structured(
 
 /// `_tool_input_change(prior, incoming)`: the reviewed changes to a tool's inputs, or `None` when
 /// anything else changed. Reviewed: model guidance (descriptions and Sylvia's annotations,
-/// `x-sylvia-gm-fact` and `x-sylvia-gm-role` among them), narrowed or widened string choices, and
+/// `x-sylvia-gm-fact` and `x-sylvia-gm-role` among them, and an optional or defaulted input hidden
+/// from the model, `x-sylvia-gm-model-hidden`), narrowed or widened string choices, and
 /// three changes for #291: an input that is no longer required and a new optional input, which
 /// every earlier call still satisfies, and a bare object (or a list of them) given its typed
 /// shape, which may refuse an earlier call. No saved data holds such a call: the preview already
@@ -678,7 +679,20 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
         else {
             return None;
         };
+        // An input now hidden from the model is guidance, as long as an earlier call that left it
+        // out is still complete: it is optional, or it has a default the host fills.
+        let hidden = |child: &JsonMap| child.get("x-sylvia-gm-model-hidden") == Some(&Json::Bool(true));
+        if hidden(&right) && !hidden(&left) && now_required.contains(name) && !right.contains_key("default") {
+            return None;
+        }
         for child in [&mut left, &mut right] {
+            if let Some(flag) =
+                child.shift_remove("x-sylvia-gm-model-hidden").filter(|value| !value.is_null())
+            {
+                if !flag.is_boolean() {
+                    return None;
+                }
+            }
             if let Some(description) = child.shift_remove("description") {
                 if !description.is_string() {
                     return None;
@@ -839,6 +853,53 @@ fn surface_presentation_equal(a: &SurfaceDeclaration, b: &SurfaceDeclaration) ->
         && same_value(&actions(a), &actions(b))
 }
 
+/// The same panel whose actions now leave out fixed inputs their tool measures: each
+/// action unchanged but for its `params`, which keep every value they still give, and every input
+/// left out is a measured fact (`x-sylvia-gm-fact`) of the action's tool in the new package. A
+/// saved button, pin or queued step names the action and re-resolves its inputs from the current
+/// panel, and the measured value replaces any fixed one, so nothing saved depends on the value.
+fn actions_leave_out_measured_inputs(
+    a: &SurfaceDeclaration,
+    b: &SurfaceDeclaration,
+    tools: &[ToolDeclaration],
+) -> bool {
+    if (&a.title, &a.renderer, &a.capability) != (&b.title, &b.renderer, &b.capability)
+        || a.actions.len() != b.actions.len()
+    {
+        return false;
+    }
+    a.actions.iter().zip(&b.actions).all(|(old, new)| {
+        let rest = |action: &JsonMap| {
+            let mut rest = action.clone();
+            rest.shift_remove("params");
+            Json::Object(rest)
+        };
+        if !same_value(&rest(old), &rest(new)) {
+            return false;
+        }
+        let (Some(Json::Object(before)), Some(Json::Object(after))) = (old.get("params"), new.get("params"))
+        else {
+            return same_value(
+                old.get("params").unwrap_or(&Json::Null),
+                new.get("params").unwrap_or(&Json::Null),
+            );
+        };
+        let intent = old.get("intent").and_then(Json::as_str).unwrap_or_default();
+        let measured = |input: &str| {
+            tools.iter().any(|tool| {
+                tool.name == intent
+                    && tool
+                        .input_schema
+                        .get("properties")
+                        .and_then(|properties| properties.get(input))
+                        .is_some_and(|property| property.get("x-sylvia-gm-fact").is_some_and(Json::is_object))
+            })
+        };
+        after.iter().all(|(key, value)| before.get(key).is_some_and(|old| same_value(old, value)))
+            && before.keys().filter(|key| !after.contains_key(*key)).all(|key| measured(key))
+    })
+}
+
 fn source_equal(a: &Option<JsonMap>, b: &Option<JsonMap>) -> bool {
     match (a, b) {
         (None, None) => true,
@@ -915,7 +976,12 @@ fn compare(
     for surface in &old.ui_surfaces {
         let other = new.ui_surfaces.iter().rev().find(|item| item.identity == surface.identity);
         if let Some(other) = other {
-            if surface_presentation_equal(surface, other)
+            let measured = !surface_presentation_equal(surface, other)
+                && actions_leave_out_measured_inputs(surface, other, &new.tools);
+            if measured {
+                reviewed.push("panel_inputs_measured");
+            }
+            if (measured || surface_presentation_equal(surface, other))
                 && surface
                     .allowed_placements
                     .iter()
@@ -1238,6 +1304,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if flag("added_panel_data") {
         notice.push_str("Panels show additional information. ");
     }
+    if flag("panel_inputs_measured") {
+        notice.push_str("Panel actions leave inputs that Sylvia now measures for itself. ");
+    }
     let compatible = report.0.is_empty();
     let mut result = JsonMap::new();
     result.insert("campaign_id".into(), campaign_id.into());
@@ -1338,7 +1407,7 @@ pub async fn adopt_campaign_rules_update(
 
 #[cfg(test)]
 mod tests {
-    use super::{tool_input_change, ToolDeclaration};
+    use super::{actions_leave_out_measured_inputs, tool_input_change, SurfaceDeclaration, ToolDeclaration};
     use serde_json::json;
 
     fn tool(schema: serde_json::Value) -> ToolDeclaration {
@@ -1404,5 +1473,70 @@ mod tests {
         let retyped =
             schema(json!({"spot": {"type": "object", "properties": {"y": {"type": "number"}}}}), &[]);
         assert!(tool_input_change(&typed, &retyped).is_none());
+    }
+
+    /// An optional or defaulted input hidden from the model is guidance; a required one with no
+    /// default is not, since an earlier call could have needed to give it.
+    #[test]
+    fn hiding_an_optional_input_from_the_model_is_guidance() {
+        let shown = schema(json!({"target": {"type": "string"}, "state": {"type": "string"}}), &["target"]);
+        let hidden = schema(
+            json!({"target": {"type": "string"}, "state": {"type": "string", "x-sylvia-gm-model-hidden": true}}),
+            &["target"],
+        );
+        assert_eq!(tool_input_change(&shown, &hidden).unwrap(), ["changed_model_guidance"]);
+        let required =
+            schema(json!({"target": {"type": "string"}, "state": {"type": "string"}}), &["target", "state"]);
+        let required_hidden = schema(
+            json!({"target": {"type": "string"}, "state": {"type": "string", "x-sylvia-gm-model-hidden": true}}),
+            &["target", "state"],
+        );
+        assert!(tool_input_change(&required, &required_hidden).is_none());
+        let defaulted = schema(
+            json!({"target": {"type": "string"},
+                   "state": {"type": "string", "default": "state", "x-sylvia-gm-model-hidden": true}}),
+            &["target", "state"],
+        );
+        let defaulted_shown = schema(
+            json!({"target": {"type": "string"}, "state": {"type": "string", "default": "state"}}),
+            &["target", "state"],
+        );
+        assert_eq!(tool_input_change(&defaulted_shown, &defaulted).unwrap(), ["changed_model_guidance"]);
+    }
+
+    fn panel(params: serde_json::Value) -> SurfaceDeclaration {
+        SurfaceDeclaration {
+            identity: "map".into(),
+            capability: "test.cap".into(),
+            title: Some("Map".into()),
+            icon: None,
+            renderer: Some("coordinate_map".into()),
+            source: None,
+            group: None,
+            order: 0,
+            default_size: 1,
+            minimum_size: 1,
+            default_placement: "main".into(),
+            allowed_placements: vec!["main".into()],
+            actions: vec![json!({"id": "attack", "intent": "cast", "label": "Attack", "params": params})
+                .as_object()
+                .unwrap()
+                .clone()],
+        }
+    }
+
+    /// A panel action may leave out fixed inputs its tool now measures; leaving out any
+    /// other input, or changing a value it still gives, is not reviewed.
+    #[test]
+    fn a_panel_may_leave_out_inputs_its_tool_measures() {
+        let tools = [schema(
+            json!({"target": {"type": "string"}, "distance": {"type": "number", "x-sylvia-gm-fact": {"fact": "distance"}},
+                   "mode": {"type": "string"}}),
+            &["target", "distance", "mode"],
+        )];
+        let before = panel(json!({"distance": 0, "mode": "melee"}));
+        assert!(actions_leave_out_measured_inputs(&before, &panel(json!({"mode": "melee"})), &tools));
+        assert!(!actions_leave_out_measured_inputs(&before, &panel(json!({"distance": 0})), &tools));
+        assert!(!actions_leave_out_measured_inputs(&before, &panel(json!({"mode": "ranged"})), &tools));
     }
 }

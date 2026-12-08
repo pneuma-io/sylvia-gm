@@ -17,8 +17,10 @@ fn vectors() -> Json {
 
 /// The generator's `shipped_schemas()` followed by its synthetic list.
 fn sources(vectors: &Json) -> Vec<Json> {
-    let path =
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../sylvia-compare/recordings/windows/startup.recording.json");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/shipped-0.4.1/recordings/windows/startup.recording.json"
+    );
     let recording = json::loads(&std::fs::read_to_string(path).unwrap()).unwrap();
     let tables = &recording["database"]["tables"];
     let mut schemas: Vec<Json> = tables["package_tools"]["rows"]

@@ -1,8 +1,8 @@
 //! Compare sylvia_app::package_runtime::validate_package_runtime with the frozen Python.
 //!
 //! Regenerate with `tests/vectors/generate_package_runtime_vectors.py` (needs the snapshot's
-//! Python). The shipped SRD Lite runtime and the signal-and-static fixture are read from the
-//! repository itself.
+//! Python). The SRD Lite runtime is 0.4.1's, as recorded (the frozen copy in
+//! `tests/fixtures/shipped-0.4.1`); the signal-and-static fixture is read from the repository.
 
 mod intended;
 
@@ -20,7 +20,8 @@ use sylvia_engine::ruleset::model::{
 use sylvia_engine::ruleset::parameter_declarations::resolve_parameter_declarations;
 use sylvia_engine::ruleset::runtime_tables::load_runtime_tables;
 
-const SRD_LITE: &[u8] = include_bytes!("../../../rulesets/srd-lite/runtime/ruleset.yaml");
+const SRD_LITE: &[u8] =
+    include_bytes!("../../../tests/fixtures/shipped-0.4.1/rulesets/srd-lite/runtime/ruleset.yaml");
 const FIXTURE: &[u8] =
     include_bytes!("../../../tests/fixtures/rulesets/signal-and-static/runtime/ruleset.yaml");
 

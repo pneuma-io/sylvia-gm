@@ -226,8 +226,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
             let (snapshot, source, selection) = (snapshot.clone(), source.clone(), selection.clone());
             self.store
                 .call(move |store| {
-                    Ok(direct_actions::resolve_panel_control(store, &snapshot, &source, &selection, false)
-                        .and_then(|control| direct_actions::with_measured_facts(control, &snapshot.state)))
+                    Ok(direct_actions::resolve_panel_control(store, &snapshot, &source, &selection, false))
                 })
                 .await?
                 .map_err(failure)
@@ -244,8 +243,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
             let (snapshot, source, selection) = (snapshot.clone(), source.clone(), selection.clone());
             self.store
                 .call(move |store| {
-                    Ok(direct_actions::resolve_card_control(store, &snapshot, &source, &selection)
-                        .and_then(|control| direct_actions::with_measured_facts(control, &snapshot.state)))
+                    Ok(direct_actions::resolve_card_control(store, &snapshot, &source, &selection))
                 })
                 .await?
                 .map_err(failure)
@@ -258,8 +256,13 @@ impl SequenceOwner for AuthoritySequences<'_> {
         parameters: &'a JsonMap,
         snapshot: &'a CampaignSnapshot,
     ) -> SequenceFuture<'a, ()> {
+        // The checks see the facts the step will measure when it runs; the queue's preview doesn't.
         Box::pin(async move {
-            direct_actions::check_player_action(tool, parameters, &snapshot.state, false).map_err(failure)
+            direct_actions::measured_parameters(tool, parameters, &snapshot.state)
+                .and_then(|measured| {
+                    direct_actions::check_player_action(tool, &measured, &snapshot.state, false)
+                })
+                .map_err(failure)
         })
     }
 

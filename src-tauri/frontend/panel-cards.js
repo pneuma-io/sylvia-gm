@@ -43,6 +43,16 @@
   const { sequenceModeActive } = lateBound('SylviaActionQueue', ['sequenceModeActive']);
   // ---- End of imports ----
 
+  // The resources a character has: a resource whose recorded maximum is 0 belongs to a feature the
+  // character doesn't have (Second Wind on a bard), so it isn't shown, as the party step's summary
+  // already doesn't.
+  function heldResources(entity) {
+    const resources = entity && entity.resources && typeof entity.resources === 'object' ? entity.resources : {};
+    const maxima =
+      entity && entity.resource_maxima && typeof entity.resource_maxima === 'object' ? entity.resource_maxima : {};
+    return Object.entries(resources).filter(([name]) => maxima[name] !== 0);
+  }
+
   function renderPartyPanel(data, surface) {
     const recorded = data && Array.isArray(data.participants) ? data.participants : [];
     const participants = [
@@ -87,12 +97,9 @@
         details.party_role ||
         (typeof participant.kind === 'string' && !participant.kind.includes('.') ? participant.kind : '');
       const entity = detailSurface?.data?.entities?.[participant.id] || entities[participant.id] || {};
-      const resources =
-        entity.resources && typeof entity.resources === 'object'
-          ? Object.entries(entity.resources)
-              .map(([name, value]) => `${panelIdentifierLabel(name)}: ${value}`)
-              .join(' · ')
-          : '';
+      const resources = heldResources(entity)
+        .map(([name, value]) => `${panelIdentifierLabel(name)}: ${value}`)
+        .join(' · ');
       const playerControlled = controlledActorIds && controlledActorIds.has(participant.id);
       const combat = state.panelProjection?.surfaces.find((item) => item.renderer === 'encounter')?.data?.combat;
       const currentActor = combat?.encounter_active && (combat.current_actor || combat.active_actor) === participant.id;
@@ -443,7 +450,7 @@
           (entity?.weapon?.id ? `<h4>${escapeHtml(panelIdentifierLabel(entity.weapon.id))}</h4>` : '')) +
       weaponSetMarkup(entity?.weapon_sets) +
       (!compact && entity?.resources
-        ? `<div class="character-resources">${Object.entries(entity.resources)
+        ? `<div class="character-resources">${heldResources(entity)
             .map(([key, value]) => `<span>${escapeHtml(panelIdentifierLabel(key))}<b>${escapeHtml(value)}</b></span>`)
             .join('')}</div>`
         : '') +
@@ -533,7 +540,7 @@
       : '';
     // Numbered resource families (key_1 … key_n) read as one ribbon labelled from their shared projected key.
     const families = new Map();
-    for (const [key, value] of Object.entries(entity.resources || {})) {
+    for (const [key, value] of heldResources(entity)) {
       const match = /^(.+?)_(\d+)$/.exec(key);
       if (!match || !Number.isInteger(value)) continue;
       if (!families.has(match[1])) families.set(match[1], []);

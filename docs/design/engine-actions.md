@@ -170,7 +170,7 @@ GM didn't give is refused naming it.
 
 ### 4.3 The rules for each kind of scene
 
-| Fact | Mapped scene (combat or exploration) | Theatre of the mind |
+| Fact | During a fight, on its map | Outside a fight, or theatre of the mind |
 |---|---|---|
 | distance (and max over targets) | `resolve_srd_scene_relation_node`'s distance between the two saved bodies or points | GM gives it |
 | line of effect, clear path | saved geometry: a blocking object or wall between them | GM gives it |
@@ -181,13 +181,73 @@ GM didn't give is refused naming it.
 | in area | the area's shape at the chosen origin, queried against the saved bodies | GM gives it |
 | same plane, space free, light at a point, support, fall height | the saved scene | GM gives it |
 | witnesses | the scene bodies that can see the event, by the sight rule above | GM gives it |
-| willing, ally | recorded: the party and its companions are willing allies of each other, and a creature prepared as hostile is unwilling. A recorded attitude (`record_srd_creature_relationship`) decides the rest. Unrecorded: GM gives it | same |
-| creature type | recorded: a prepared creature's type; a character is their species' type (every SRD 5.2.1 species is Humanoid) | same |
-| attack profile | recorded: the prepared creature's saved attack of that name gives its modifier, damage, type and ranges. A GM-adapted attack with no saved entry: GM gives it | same |
-| components, hands, equipment | recorded on the character or creature | same |
+| charmed by (`target_is_charmer`) | recorded (part E3): not Charmed, false; Charmed by a recorded effect from that creature (`timed_charm_caster_ids`), true; Charmed with no recorded charmer: GM gives it | same |
+| mounted | recorded (part E3): the rider of a summoned steed (`otherworldly_steed_mount`, `phantom_steed_mount`), true. Any other mount isn't recorded: GM gives it | same |
+| Medicine modifier | recorded (part E3): a prepared creature's saved `skill_check_modifiers`. A character's isn't saved: GM gives it | same |
+| willing, whom to help, a chosen creature type | not facts: the call of whoever controls the creature (the player for a player character, otherwise the GM), or the caster's choice. `x-sylvia-gm-role: choice` | same |
+| allies, hostility, attack profile, components, hands | not recorded completely enough to measure in 0.4.2; GM gives it (#747, below) | same |
 
 A scene with some bodies placed and some not is handled one fact at a time. A fact that
 involves an unplaced body is a theatre-of-the-mind fact.
+
+**Only during a fight (part E2b4).** The map is the fight's: `start_combat_encounter_entities`
+admits it and nothing keeps it current afterwards (`end_combat_encounter` leaves it saved). So the
+measuring tool measures only while `combat.encounter_active` is true. Outside a fight it answers
+"Outside a fight the map is not kept current; give it from the fiction", and the GM's value
+stands, as the package's own out-of-combat rules already ask ("current fictional facts, never
+... a cached map position"). The Combat map panel shows only during a fight too.
+
+**Measure each input exactly as the package's own check of it measures (part E2).** Some tools
+already check a GM's value against the map and refuse when it differs. For example, a created
+creature's attack refuses an `attack_distance` that isn't its own measure of the gap between the
+two spaces (`qualify_srd_created_actor_attack_geometry`), while `resolve_srd_scene_relation_node`
+measures centre to centre. If the measuring tool used a different rule from the check, "the
+measured value wins" would trip the package's own refusal. So before an input gets its
+`x-sylvia-gm-fact`, every place the package checks or reads it is surveyed. The measuring tool
+answers that fact the same way, and scenarios cover the hits and ranges a measured value
+decides.
+
+**Distances on a grid count squares; areas are shapes (part E2b, #736).** SRD 5.2.1 counts a
+diagonal square on a grid as 5 ft. So every creature-to-creature distance on a battle map (reach,
+touch, "within N ft", spell range, a sense's range) is the largest per-axis gap between the two
+spaces, in whole grid squares (`measure_srd_grid_distance`): a diagonal neighbour is 5 ft, two
+diagonal squares are 10 ft. An area's radius (a sphere, a cylinder, a barrier) is not a
+distance between two creatures but a shape at a point, so it stays a straight-line measure from
+the area's origin. The package's own checks and the measuring tool use the same rule for each,
+so a measured fact still matches every check of it.
+
+**Inputs that stay rulings in 0.4.2 (part E2b3), and why.** Each still asks the GM; issue #747
+(milestone 0.5) measures them after a per-family survey.
+
+| Inputs | Why the GM still gives it |
+| --- | --- |
+| `origin_distance`, `origin_has_clear_path`, `caster_can_see_origin` | A shared input whose point is each spell's own origin input (`environment_origin`, `sunburst_origin`, ...). In combat each spell family measures its own origin and overrides the GM's value (Mass Cure Wounds: footprint distance, `srd_information_barriers`, `resolve_srd_illumination_point_sight`). Point sight aborts on a point with no lit zone, so measuring it needs a safe pre-check first. |
+| `summon_distance`, `summon_space_unoccupied`, `caster_can_see_summon_space`, `created_actor_distance`, `created_actor_clear_path`, `created_actor_space_unoccupied`, `created_actor_space_visible` | In no spell's argument contract; the summoning families check the space themselves when they place the creature. |
+| `created_actor_lighting`, `hound_lighting`, `illusion_lighting`, `information_lighting`, `mansion_lighting`, `phantom_steed_lighting`, `rope_trick_lighting` | Light at a point, which needs the same zone-lighting pre-check as point sight. |
+| `all_targets_in_area` | Membership of the spell's own area, whose shape and size depend on the spell, which the facts tool isn't given. |
+| `mage_hand_*`, `minor_same_plane` | Mage Hand and the minor-utility cantrips; Light's and Mending's contracts allow 15 origin inputs each, which part F narrows first. |
+| `cast_srd_reaction_spell`'s facts | Its caster isn't the active creature, so "a missing side is the active creature" would be wrong. A later step could measure from its named caster. |
+| `resolve_srd_sight`'s `distance`, `lighting`, `obstruction` | A query tool whose inputs are the GM's description of what is being looked at. |
+
+**Facts from records (part E3).** The measuring tool also reads saved state, with
+`"source": "record"`, during a fight or not, since records stay current. A record fact gives a
+value only where the saved state settles it; otherwise the GM's value stands. Of the 173 inputs
+the classifier called "record", 16 are measured (`target_is_charmer` on nine attack tools,
+`mounted` on five, `medicine_modifier` on two). 44 are the caller's choice: the five willingness
+inputs, `ally_state`, `mask_creature_type`, `created_creature_type`, and `unbound_d20_test`'s
+`ability_modifier` and `proficiency_bonus`. The rest stay rulings in 0.4.2 and are on #747:
+
+| Inputs | Why the GM still gives it |
+| --- | --- |
+| A creature's stat-block attack: `attack_modifier`, `damage_expression`, `damage_modifier`, `damage_dice_count`, `damage_die_size`, `normal_range`, `long_range`, `attack_uses_weapon` | `prepare_srd_creature` doesn't save attack profiles; saving them is a 0.5 design. |
+| `verbal_component_available`, `somatic_component_available`, `material_component_available`, `spellbook_readable` | Gagging, room to gesture and reaching a component aren't modelled; magical Silence is a map fact for later. |
+| `attack_ability`, `other_wielded_weapons`, `wielding_two_handed`, `hand_free` | An active weapon set already decides them; without one, the finesse choice is the attacker's. |
+| `calm_allies`, `caster_allies`, `fighting_caster_targets`, `enemy_states`, `close_enemy_incapacitated` | Allegiance isn't recorded, and recorded hostility (`fighting_actor_ids`) covers only creatures that have already fought each other, not "you or your allies". |
+| `sleepless_targets` | Sleep immunity comes from traits that aren't saved uniformly. |
+| `source_save_dc` | Condition sources don't store their DC. |
+| `npc_modifier` | `resolve_srd_sight` uses it for a Perception check or an illusion's saving throw, depending on `test`; a fact can't see which. |
+| `base_passive_perception` | `read_srd_passive_perception` re-derives and uses the saved base itself; a fact measured before the call could only report an older copy. |
+| `target_is_charmer` on `resolve_opportunity_attack` and `resolve_unarmed_opportunity_attack` | The reacting creature comes from the pending reaction, not an input, so a fact has no side to read. |
 
 ## 5. No accept-then-fail
 
@@ -268,6 +328,7 @@ Abandoning is still the GM's explicit choice, through the release tools.
 | Teleport journey (`teleport_resolution`, held inside the cast) | a paid Teleport cast | each step resolves through the cast's continuation (destination facts, then the mishap table) until arrival | none: the slot is paid and the travellers are in transit | spans steps, not turns: in the rules it's instantaneous. Each step needs the GM's destination facts, so turn end leaves it open and blocks nothing else | left open; the travellers are gone from the fight | continues the same way |
 | saved movement (`pending_srd_movement`) | `move_srd_scene_creature` | `complete_srd_coordinate_movement(continue_movement: true)` | `continue_movement: false`: movement so far stands | turn-bound: at turn end it stops where it is | stops where it is | the exploration round's budget applies |
 | Opportunity Attack trigger (`pending_reaction`) | `trigger_opportunity_attack`, movement | `resolve_opportunity_attack`, `resolve_unarmed_opportunity_attack` | `take_reaction: false` | turn-bound: cleared at turn advance, as today | cleared | not opened |
+| forced Reaction retreat (`reaction_retreat`, #326) | a failed Dissonant Whispers save on the map in combat | `begin_srd_reaction_retreat`, the move, then `finish_srd_reaction_retreat` | none: the spell compels it; with no route away, `route_ended: true` | turn-bound: resolves first, the move ending where it is | released | not opened: the card tells the GM to narrate it |
 | controlled steed phase | `begin_srd_controlled_steed_phase` | `pause_srd_controlled_steed_phase` | the same | turn-bound: paused at turn end, as today | paused | not opened |
 | rest | `begin_srd_rest` | `complete_srd_rest` | interrupted rest (existing rules) | spans turns: no combat turns pass during a rest; starting a fight interrupts it | not reachable: a rest can't run during a fight | completes or is interrupted |
 | mechanics choice for a player | any tool that asks | the player's answer | `cancel` where the choice allows it | turn-bound: the answer comes before the turn can end; turn end asks it first | asked first | asked first |
@@ -309,13 +370,17 @@ runtime, and the build-time check then keeps it complete.
 - **Typed schemas.** Every input that is a bare object today gets a full schema:
   - `combat_scenes[]` describes the scene: `map`, `geometry`, `entities`, `zones` and `terrain`,
     with each shape's required keys (`crates/sylvia-engine/src/spatial/scene.rs`'s closed sets).
-    The two keys GMs leave out, `occupies_cells` (default `false`) and `metadata` (default
-    `{}`), become optional, and the package fills them before the scene reaches `spatial_query`.
+    The two keys GMs leave out, `occupies_cells` (default `true`, the spatial engine's own
+    default, since a wall fills its cells) and `metadata` (default `{}`, for geometry and
+    zones), become optional, and the package fills them before the scene reaches
+    `spatial_query`.
   - The Guards and Wards, Plant Growth and True Polymorph shapes get the same treatment.
   - `validate_parameters` then refuses a malformed scene before initiative, with the path and
-    the missing or extra keys.
-- **The spatial closed-schema message names the keys:** "Spatial object at
-  `$.geometry[0]` is missing `occupies_cells`, `metadata`" instead of "uses a closed schema".
+    the missing or extra keys (`mechanics_validation_failed`, `validation.field_paths`, for
+    example `combat_scenes[0].geometry[0].volume`). Part A's scenario covers it.
+- **The spatial closed-schema message stays as it is.** With typed scenes the host refuses a
+  malformed scene first, so `spatial_query` meets one only through a Ruleset defect. Changing
+  the engine's message would also change the frozen-Python parity vectors.
 - **Field paths for engine-side input errors.** When a spatial or other effect fails on a value
   that came straight from an input, the host maps it to that input's `field_paths`. This is done case by case in PR 7, where the guarantee test finds
   such a failure; typed inputs (part A) already give most refusals their path.
@@ -345,6 +410,9 @@ package install, Builder publish, and `cargo xtask srd-lite check`. It fails the
   `resolves_first`, `expires` or `left_open`) and `out_of_combat` (`continues`,
   `resolves_at_once` or `not_opened`).
 
+`cargo xtask srd-lite check` also fails when SRD Lite's runtime has no `action_guarantees` section
+at all (part E), so a later edit can't silently switch the host's guarantees off.
+
 The section is optional. A Ruleset that declares it opts in to the host's guarantees.
 
 **The package half** belongs with package admission (PR 4), because tool input schemas live in
@@ -357,6 +425,14 @@ the package record, which the engine never sees. It fails a package whose Rulese
    `filter` (PR 3j).
 3. an exit tool of a pending kind isn't a public tool.
 4. a model-visible input is a bare `{"type": "object"}` or an array of them.
+
+**`package_problems` is the gate for package tool schemas** (`crates/sylvia-app/src/action_guarantees.rs`,
+run at package admission and by `cargo xtask srd-lite record`). The domain's
+`validate_json_schema`, with its `x-sylvia-gm-fact` shape check, validates participant and
+state schemas only; package admission never runs it on tool input schemas. So a rule for a
+tool's facts or roles belongs in `package_problems`, and a test of it goes through
+`package_problems`, never only through the domain check. (Part E2b2's `filter` aggregate passed
+admission while the domain check still refused it; PR 3i aligned the two.)
 
 **Undeclared openers are caught at runtime, not statically.** The first plan was a static walk:
 a public tool whose call closure writes a declared pending collection must be a declared opener.
@@ -416,16 +492,37 @@ calls against the real owner and SQLite, and compares them with a small model of
   also skips bodies outside the area before checking type, and its refusal names the real
   shape.
 - **#326 (Dissonant Whispers):** on a failed save, the target spends its Reaction, if it has
-  one, and moves as far from the caster as its Speed allows by the safest route. This reuses
-  the flee movement Fear already has (`resolve_srd_fear_turn`), including Opportunity Attack
-  triggers. In theatre of the mind the card says the target must use its Reaction to move away,
-  and the GM narrates it.
+  one, and moves as far from the caster as its Speed allows by the safest route.
+  - **Owed:** on a map in combat the failed save records `state.reaction_retreat` (stage
+    `owed`). A target with no Reaction, an Incapacitated one, or one with Speed 0 owes none; the
+    card says why, and the damage still applies.
+  - **Run by the GM:** `begin_srd_reaction_retreat` lends the interrupted turn to the target,
+    saving its budget the way the Otherworldly Steed phase does. The target gets its own Speed,
+    no action, and `combat.phase` `reaction_retreat` (so the automatic monster-turn finish and
+    the action tools don't apply). The GM moves it with the ordinary `move_srd_scene_creature`,
+    so Opportunity Attacks follow the usual coordinate movement windows.
+    `finish_srd_reaction_retreat` checks that the target used its whole Speed (or the safest
+    route ended, `route_ended`) and ended farther from the caster, unless it dropped, then
+    restores the interrupted turn.
+  - **Comes first:** while a retreat is owed, ordinary actions are refused through the
+    pending-window guard, and `end_combat_turn` is refused. `end_combat_encounter` releases it.
+    Section 6 declares it turn-bound; its resolve-first fallback ends the move where it is.
+  - **Without a map**, or outside combat, the card says the target must use its Reaction to move
+    away, and the GM narrates it.
+  - **Found on the way, #695:** no character ever had the Opportunity Attack Reaction (only
+    `prepare_srd_creature` granted it). A character now counts as having it.
 - **#281 (Bardic Inspiration):** a new public tool, `use_srd_bardic_inspiration`. The bard spends
-  a Bonus Action and a use, and picks an ally within 60 ft who can see or hear them (facts
-  derived as in section 4). The ally gets the die (d6, rising with level) for one hour. When the
-  holder fails a D20 Test, a player is asked through the existing mechanics choice whether to
-  add the die, and for an NPC the GM passes `use_bardic_inspiration`. The Character panel stops
-  showing **Second Wind** to characters without it.
+  a use (and a Bonus Action in combat) and picks another creature within 60 ft who can see or
+  hear them (facts given as inputs until part E annotates them). It gets the die (d6; d8, d10,
+  d12 from bard level 5, 10, 15, the level read from the bard's classes) for one hour (600
+  rounds), one die at a time.
+  - When the holder fails a D20 Test (`d20_test`, so ability checks, attack rolls and saves alike),
+    a character is asked through the existing mechanics choice whether to roll it. Any other
+    creature rolls it by itself when the die could turn the failure into a success: a GM input
+    would have to reach every tool that makes a D20 Test, and none needs one for this. A natural
+    1 on an attack roll can't be saved.
+  - The Character panel stops showing a resource whose maximum is 0, such as **Second Wind** on
+    a bard.
 - **#607 (the party's own spells):** the SRD Lite combat surface replaces its three fixed cast
   actions with one templated cast action. The owner (`authority/direct_actions.rs`) binds `spell`
   and `slot_resource` from the selection. It accepts only spells the acting character can cast

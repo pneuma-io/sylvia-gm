@@ -33061,6 +33061,210 @@ definitions:
       - mass_cure_wounds
       - mass_healing_word
 narrative: {}
+action_guarantees:
+  format: 1
+  facts:
+    tool: measure_srd_action_facts
+    supports: [distance, space_distance, touch, within_5_feet, sight, seen_by, seen_or_heard_by, unseen, unseen_by,
+      hearing, same_plane, witnesses,
+      clear_path, cover, half_cover, three_quarters_cover,
+      charmed_by, mounted, medicine_modifier]
+  boundaries:
+    turn_end:
+    - end_combat_turn
+    - finish_srd_monster_turn
+    fight_end:
+    - end_combat_encounter
+  pending:
+  - kind: spell_cast
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - begin_srd_after_hit_smite
+    - begin_srd_spell_action
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: {tool: release_srd_unresolved_spell_cast, id_parameter: pending_action_id}
+    lifetime: turn_bound
+  - kind: chromatic_orb
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - begin_srd_spell_action
+    - cast_spell
+    - cast_spell_outside_combat
+    - cast_srd_reaction_spell
+    - choose_srd_chromatic_orb_leap
+    - complete_srd_pending_action
+    - release_srd_unresolved_spell_cast
+    - resolve_srd_otherworldly_mount_balance
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: null
+    no_abandon_reason: The spell's slot is spent and its attack is committed; the attack resolves.
+    lifetime: turn_bound
+  - kind: character_attack
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - begin_srd_character_attack
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: null
+    no_abandon_reason: A declared attack resolves; it is not withdrawn.
+    lifetime: turn_bound
+  - kind: creature_attack
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - begin_srd_creature_attack
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: null
+    no_abandon_reason: A declared attack resolves; it is not withdrawn.
+    lifetime: turn_bound
+  - kind: unarmed_strike
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - resolve_monk_bonus_strike
+    - resolve_srd_unarmed_effect
+    - resolve_unarmed_opportunity_attack
+    - resolve_unarmed_strike
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: null
+    no_abandon_reason: A declared attack resolves; it is not withdrawn.
+    lifetime: turn_bound
+  - kind: scene_fall
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - ability_check
+    - advance_combat_encounter_turn
+    - advance_group_combat_encounter_turn
+    - advance_srd_lasting_time
+    - advance_stable_recovery
+    - apply_srd_condition
+    - attack_srd_altered_natural_weapon
+    - attack_srd_transformed_form
+    - begin_combat_turn
+    - begin_srd_after_hit_smite
+    - begin_srd_character_attack
+    - begin_srd_controlled_steed_phase
+    - begin_srd_creature_attack
+    - begin_srd_extended_spell_action
+    - begin_srd_rest
+    - begin_srd_spell_action
+    - begin_srd_spell_cast
+    - cast_spell
+    - cast_spell_outside_combat
+    - cast_srd_reaction_spell
+    - change_srd_character_shield
+    - change_srd_equipment
+    - change_srd_transformation
+    - check_srd_native_wight_ability
+    - choose_srd_chromatic_orb_leap
+    - collect_srd_irresistible_dance
+    - communicate_srd_spell
+    - complete_srd_coordinate_movement
+    - complete_srd_pending_action
+    - complete_srd_rest
+    - continue_srd_extended_spell_action
+    - continue_srd_spell_cast
+    - death_saving_throw
+    - dismiss_srd_divination_spell
+    - dismiss_srd_etherealness
+    - dismiss_srd_information_spell
+    - dismiss_srd_senses_spell
+    - dismiss_srd_spell
+    - dismount_srd_otherworldly_steed
+    - disperse_srd_fog
+    - end_combat_encounter
+    - end_combat_turn
+    - end_concentration
+    - end_hidden_state
+    - escape_srd_grapple_action
+    - escape_srd_web
+    - finish_srd_monster_turn
+    - gain_srd_exhaustion
+    - help_srd_ability_check_action
+    - help_srd_attack_action
+    - hide_srd_action
+    - influence_srd_action
+    - mount_srd_otherworldly_steed
+    - move_srd_scene_creature
+    - observe_srd_information_proxy
+    - prepare_srd_coordinate_opportunity
+    - query_srd_information_spell
+    - query_srd_thunderwave_sound
+    - record_srd_contingency_world_fact
+    - record_srd_secret_chest_components
+    - release_srd_unresolved_spell_cast
+    - remove_srd_condition
+    - resolve_adjudicated_creature_attack
+    - resolve_combat_attack
+    - resolve_combat_attack_followup
+    - resolve_monk_bonus_strike
+    - resolve_opportunity_attack
+    - resolve_srd_condition_saving_throw
+    - resolve_srd_control_activity
+    - resolve_srd_control_order
+    - resolve_srd_fall
+    - resolve_srd_fear_turn
+    - resolve_srd_otherworldly_mount_balance
+    - resolve_srd_scene_relation
+    - resolve_srd_sight
+    - resolve_srd_summon_breath
+    - resolve_srd_unarmed_effect
+    - resolve_unarmed_opportunity_attack
+    - resolve_unarmed_strike
+    - search_srd_action
+    - set_srd_illumination_cover
+    - set_srd_respiration
+    - set_srd_rest_activity
+    - shake_srd_sleeping_creature
+    - spend_combat_movement
+    - start_combat_encounter
+    - start_combat_encounter_entities
+    - start_group_combat_encounter
+    - study_srd_action
+    - take_disengage_action
+    - take_dodge_action
+    - take_srd_otherworldly_steed_action
+    - transfer_srd_attack_mark
+    - traverse_srd_tree_stride
+    - trigger_opportunity_attack
+    - unbound_d20_test
+    - use_srd_dragon_breath
+    - use_srd_native_mummy_glare
+    - use_srd_native_wight_life_drain
+    - use_srd_steed_fell_glare
+    - use_srd_steed_fey_step
+    - violate_srd_geas
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: null
+    no_abandon_reason: A fall always lands.
+    lifetime: turn_bound
+  - kind: dissonant_whispers
+    collection: state.reaction_retreat
+    kind_field: spell
+    id_field: target
+    opened_by:
+    - begin_srd_spell_action
+    - cast_spell
+    - cast_spell_outside_combat
+    - cast_srd_reaction_spell
+    - choose_srd_chromatic_orb_leap
+    - complete_srd_pending_action
+    - release_srd_unresolved_spell_cast
+    - resolve_srd_otherworldly_mount_balance
+    complete: {tool: begin_srd_reaction_retreat, id_parameter: target_state}
+    resolve: {tool: end_srd_reaction_retreat, id_parameter: target_state}
+    abandon: null
+    no_abandon_reason: Dissonant Whispers compels the retreat; at a boundary it ends where the creature is.
+    lifetime: turn_bound
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -38984,6 +39188,26 @@ tools:
         == 'sylvia.srd-lite.bg3')
       error: Rest recovery needs this creature's own validated Character File.
     effects:
+    - set:
+        field: _rest_bard_level
+        value: 0
+    - set:
+        field: _rest_bard_level
+        value: target_state.bard_level
+      condition: target_state.bard_level != null
+    - condition: target_character != null
+      on_true:
+      - set:
+          field: _rest_bard_classes
+          value: target_character.data.classes
+      - for_each:
+          collection: _rest_bard_classes
+          as: _rest_bard_class
+          do:
+          - set:
+              field: _rest_bard_level
+              value: _rest_bard_class.level
+            condition: _rest_bard_class.id == 'bard'
     - call: check_srd_dream_rest_benefit
       params:
         target_state: '{_target_state_id}'
@@ -39100,8 +39324,8 @@ tools:
                 field: _restore_amount
                 value: max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource])
               condition: kind == 'long' or _resource == 'action_surge' or _resource == 'focus_point' or
-                (_resource == 'bardic_inspiration' and target_state.bard_level != null and target_state.bard_level
-                >= 5) or (kind == 'short' and _resource == _rest_pact_resource)
+                (_resource == 'bardic_inspiration' and _rest_bard_level >= 5) or (kind == 'short' and _resource
+                == _rest_pact_resource)
             - set:
                 field: _restore_amount
                 value: min(1, max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource]))
@@ -40413,6 +40637,30 @@ tools:
           charisma: charisma_score
       condition: strength_score != null
     - set:
+        field: creature_id.saving_throw_modifiers.strength
+        value: (strength_score - 10) // 2
+      condition: strength_save == null and strength_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.dexterity
+        value: (dexterity_score - 10) // 2
+      condition: dexterity_save == null and dexterity_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.constitution
+        value: (constitution_score - 10) // 2
+      condition: constitution_save == null and constitution_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.intelligence
+        value: (intelligence_score - 10) // 2
+      condition: intelligence_save == null and intelligence_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.wisdom
+        value: (wisdom_score - 10) // 2
+      condition: wisdom_save == null and wisdom_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.charisma
+        value: (charisma_score - 10) // 2
+      condition: charisma_save == null and charisma_score != null
+    - set:
         field: creature_id.skill_proficiencies
         value: skill_proficiencies
       condition: skill_proficiencies != null
@@ -40458,9 +40706,6 @@ tools:
         - label: Creature
           value:
             path: parameters.name
-        - label: Creature ID
-          value:
-            path: parameters.creature_id
         - label: Hit Points
           value:
             path: parameters.hit_points
@@ -42150,6 +42395,32 @@ tools:
             params:
               actor_state: '{_actor_state_id}'
               event: attack_roll
+      - set:
+          field: _bardic_inspiration_roll
+          value: 0
+      - set:
+          field: _bardic_natural_one_attack
+          value: kind == 'attack_roll' and _d20_test.total == 1
+      - condition: actor_state != null and actor_state.bardic_inspiration_die != null and _outcome == 'failure'
+          and _bardic_natural_one_attack != true
+        on_true:
+        - set:
+            field: _bardic_shortfall
+            value: target_number - _adjusted_total
+        - call: resolve_srd_bardic_inspiration_die
+          params:
+            holder_state: '{_actor_state_id}'
+            shortfall: '{_bardic_shortfall}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _bardic_inspiration_roll: _bardic_inspiration_roll
+        - set:
+            field: _adjusted_total
+            value: _adjusted_total + _bardic_inspiration_roll
+        - set:
+            field: _outcome
+            value: success
+          condition: _adjusted_total >= target_number
     - call: clear_srd_help
       params:
         helper_state: '{actor_state.help_source}'
@@ -42399,6 +42670,11 @@ tools:
           value:
             path: context._guidance_bonus
           omit_zero: true
+        - label: Bardic Inspiration
+          value:
+            path: context._bardic_inspiration_roll
+          omit_zero: true
+          optional: true
         - label: Other lasting modifier
           value:
             path: context._lasting_d20_modifier
@@ -46551,6 +46827,9 @@ tools:
       error: Complete or cancel the saved movement before another player action.
     effects:
     - set:
+        field: lasting_state.reaction_retreat
+        value: null
+    - set:
         field: _lite_ending_group_order
         value: combat.order
     - condition: end_reason == 'one_side_defeated'
@@ -47850,7 +48129,8 @@ tools:
     pre_conditions:
     - condition: actor.validation_status == 'validated'
       error: A quarantined Player Character cannot take a Reaction.
-    - condition: reaction in actor_state.available_reactions
+    - condition: (reaction == 'opportunity_attack' and actor_state.creature_kind == 'character') or (actor_state.available_reactions
+        != null and reaction in actor_state.available_reactions)
       error: The creature's canonical artifact does not grant that Reaction.
     - condition: reaction != 'opportunity_attack' or actor_state.opportunity_attacks_blocked != true
       error: The creature cannot make Opportunity Attacks until its next turn.
@@ -48094,7 +48374,8 @@ tools:
       error: Both creatures must be alive when the trigger occurs.
     - condition: _reactor_state_id != _provoking_state_id
       error: A creature cannot make an Opportunity Attack against itself.
-    - condition: reactor_state.reaction_available == true and 'opportunity_attack' in reactor_state.available_reactions
+    - condition: reactor_state.reaction_available == true and (reactor_state.creature_kind == 'character' or (reactor_state.available_reactions
+        != null and 'opportunity_attack' in reactor_state.available_reactions))
       error: The reacting creature has no available Opportunity Attack Reaction.
     - condition: reactor_state.opportunity_attacks_blocked != true
       error: The creature cannot make Opportunity Attacks until its next turn.
@@ -48306,7 +48587,8 @@ tools:
       error: The provoking creature must be alive.
     - condition: actor_state.reaction_available == true
       error: The creature has already spent its Reaction before the start of its next turn.
-    - condition: '''opportunity_attack'' in actor_state.available_reactions'
+    - condition: actor_state.creature_kind == 'character' or (actor_state.available_reactions != null and 'opportunity_attack'
+        in actor_state.available_reactions)
       error: The creature does not have the Opportunity Attack Reaction available.
     - condition: target_is_leaving_reach == true
       error: The target is not leaving the attacker's reach.
@@ -50535,8 +50817,8 @@ tools:
     - condition: combat.opportunity_attack_pending == true and combat.pending_reaction.kind == 'opportunity_attack'
         and combat.pending_reaction.unarmed == true
       error: No matching Unarmed Opportunity Attack is pending.
-    - condition: actor_state.is_alive == true and actor_state.reaction_available == true and 'opportunity_attack'
-        in actor_state.available_reactions
+    - condition: actor_state.is_alive == true and actor_state.reaction_available == true and (actor_state.creature_kind
+        == 'character' or (actor_state.available_reactions != null and 'opportunity_attack' in actor_state.available_reactions))
       error: The creature has no available Opportunity Attack Reaction.
     - condition: actor_state.opportunity_attacks_blocked != true and actor_can_see_target == true and
         combat.disengaged_actor != _target_state_id
@@ -57569,6 +57851,9 @@ tools:
       error: Finish the Simulacrum subphase before ending the creator's turn.
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
+    - condition: lasting_state.reaction_retreat == null
+      error: Finish the forced Dissonant Whispers retreat (begin_srd_reaction_retreat, then finish_srd_reaction_retreat)
+        before ending the turn.
     effects:
     - require:
         condition: combat.otherworldly_steed_phase_steed == null
@@ -57883,6 +58168,223 @@ tools:
     - param_actor_5e96106fc5a7ed88
     - param_actor_state_b3140a3f561ff573
     - param_time_stop_state_ffde41c75687f2dd
+  use_srd_bardic_inspiration:
+    description: A bard spends one use of Bardic Inspiration, as a Bonus Action in combat, to give one other
+      creature within 60 feet who can see or hear them a Bardic Inspiration die (d6; d8 from bard level
+      5, d10 from 10, d12 from 15) for one hour. Once in that hour, when that creature fails a D20 Test
+      (an ability check, attack roll or saving throw), it can roll the die and add the number, possibly
+      turning the failure into a success. A player's character is asked; any other creature uses it
+      when the die could make it succeed. A creature holds one die at a time.
+    pre_conditions:
+    - condition: actor.validation_status == 'validated'
+      error: A quarantined Player Character cannot use Bardic Inspiration.
+    - condition: actor_state.is_alive == true and actor_state.hp >= 1
+      error: A dead or dying bard cannot use Bardic Inspiration.
+    - condition: actor_state.resources != null and actor_state.resources.bardic_inspiration >= 1
+      error: The bard has no Bardic Inspiration use left; uses return on a Long Rest.
+    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
+        in actor_state.conditions)
+      error: A creature unable to take actions also cannot use Bardic Inspiration.
+    - condition: _actor_state_id != _ally_state_id
+      error: Bardic Inspiration goes to another creature, not the bard.
+    - condition: ally_state.is_alive == true and ally_state.hp >= 1
+      error: The creature receiving Bardic Inspiration must be conscious.
+    - condition: ally_distance <= 60
+      error: The creature must be within 60 feet of the bard.
+    - condition: ally_can_see_or_hear_bard == true
+      error: The creature must be able to see or hear the bard.
+    effects:
+    - set:
+        field: _bard_level
+        value: 0
+    - set:
+        field: _bi_classes
+        value: actor.data.classes
+    - for_each:
+        collection: _bi_classes
+        as: _bi_class
+        do:
+        - set:
+            field: _bard_level
+            value: _bi_class.level
+          condition: _bi_class.id == 'bard'
+    - require:
+        condition: _bard_level >= 1
+        error: Only a bard has Bardic Inspiration.
+    - call: read_srd_rest_clock
+      params:
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _rest_now: _rest_now
+    - set:
+        field: _bi_held
+        value: ally_state.bardic_inspiration_die
+    - require:
+        condition: _bi_held == null or _rest_now >= _bi_held.expires_tick
+        error: That creature already holds a Bardic Inspiration die.
+    - set:
+        field: _bi_sides
+        value: 6
+    - set:
+        field: _bi_sides
+        value: 8
+      condition: _bard_level >= 5
+    - set:
+        field: _bi_sides
+        value: 10
+      condition: _bard_level >= 10
+    - set:
+        field: _bi_sides
+        value: 12
+      condition: _bard_level >= 15
+    - call: consume_srd_bonus_action
+      params:
+        actor_state: '{_actor_state_id}'
+        bonus_action: bardic_inspiration
+      condition: combat.encounter_active == true
+    - decrement:
+        field: '{_actor_state_id}.resources.bardic_inspiration'
+        amount: 1
+    - set:
+        field: ally_state.bardic_inspiration_die
+        value:
+          sides: _bi_sides
+          source: _actor_state_id
+          expires_tick: _rest_now + 600
+    - set:
+        field: _bi_die_label
+        value: '''d'' + text(_bi_sides)'
+    - set:
+        field: _bi_ally_name
+        value: _ally_state_id
+    - set:
+        field: _bi_ally_name
+        value: ally_state.name
+      condition: ally_state.name != null
+    - set:
+        field: _resource_after
+        value: actor_state.resources.bardic_inspiration
+    - set:
+        field: time_stop_state.time_stop_source.spell_action_active
+        value: false
+      condition: time_stop_state.time_stop_source != null
+    - call: finalize_srd_time_stop
+      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
+        == true
+    narrative:
+      on_success: The ally holds a Bardic Inspiration die.
+      on_failure: Bardic Inspiration cannot be given.
+    metadata:
+      category: combat
+      model_behavior: resolves_player_intent
+      result_card:
+        version: 1
+        footprint: compact
+        title: Bardic Inspiration
+        summary:
+        - label: Bard
+          value:
+            path: context.actor.data.name
+        - label: Inspired
+          value:
+            path: context._bi_ally_name
+          emphasis: true
+        - label: Die
+          value:
+            path: context._bi_die_label
+        - label: Uses remaining
+          value:
+            path: context._resource_after
+        details_label: Rules
+        details:
+        - label: Lasts
+          value: One hour, or until used on a failed D20 Test
+    parameters:
+    - param_actor_5e96106fc5a7ed88
+    - param_actor_state_b3140a3f561ff573
+    - name: ally_state
+      resolve: entity
+      description: The creature that receives the die.
+    - name: ally_distance
+      type: number
+      minimum: 0
+      description: The distance in feet between the bard and that creature.
+    - name: ally_can_see_or_hear_bard
+      type: boolean
+      description: Whether that creature can see or hear the bard.
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+    - param_time_stop_state_ffde41c75687f2dd
+  resolve_srd_bardic_inspiration_die:
+    description: A creature holding a Bardic Inspiration die failed a D20 Test by `shortfall`. An expired
+      die is dropped. A player's character is asked whether to roll it; any other creature rolls it when
+      the die could close the gap. The rolled number is added; the die is spent.
+    effects:
+    - set:
+        field: _bardic_inspiration_roll
+        value: 0
+    - call: read_srd_rest_clock
+      params:
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _rest_now: _rest_now
+    - set:
+        field: _bi_die
+        value: holder_state.bardic_inspiration_die
+    - condition: _rest_now >= _bi_die.expires_tick
+      on_true:
+      - set:
+          field: holder_state.bardic_inspiration_die
+          value: null
+      on_false:
+      - set:
+          field: _bi_sides
+          value: _bi_die.sides
+      - set:
+          field: _bi_use
+          value: _bi_sides >= shortfall
+      - condition: holder_state.creature_kind == 'character'
+        on_true:
+        - request_choice:
+            choice_id: srd-bardic-inspiration
+            prompt: The roll missed by {shortfall}. Roll your Bardic Inspiration die (d{_bi_sides}) and add it?
+            options:
+            - id: use
+              label: Roll it
+            - id: keep
+              label: Keep it for later
+          store_as: _bi_choice
+        - set:
+            field: _bi_use
+            value: _bi_choice == 'use'
+      - condition: _bi_use == true
+        on_true:
+        - dice:
+            expression: d{_bi_sides}
+          store_as: _bi_roll
+        - set:
+            field: _bardic_inspiration_roll
+            value: _bi_roll.total
+        - set:
+            field: holder_state.bardic_inspiration_die
+            value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: holder_state
+      resolve: entity
+    - name: shortfall
+      type: integer
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
   use_srd_second_wind:
     description: Use one Second Wind charge for a living Fighter and restore Hit Points equal to 1d10
       plus Fighter level. In combat this atomically spends the active creature's granted Second Wind Bonus
@@ -62356,6 +62858,41 @@ tools:
         == true)
       error: Finish Time Stop turns before ordinary initiative or time advances.
     effects:
+    - set:
+        field: _time_passed_seconds
+        value: elapsed_rounds * 6
+    - set:
+        field: _time_passed_hours
+        value: _time_passed_seconds // 3600
+    - set:
+        field: _time_passed_minutes
+        value: _time_passed_seconds % 3600 // 60
+    - set:
+        field: _time_passed_rest
+        value: _time_passed_seconds % 60
+    - set:
+        field: _time_passed
+        value: ''''''
+    - set:
+        field: _time_passed
+        value: text(_time_passed_hours) + ' h'
+      condition: _time_passed_hours > 0
+    - set:
+        field: _time_passed
+        value: _time_passed + ' '
+      condition: _time_passed != '' and _time_passed_minutes > 0
+    - set:
+        field: _time_passed
+        value: _time_passed + text(_time_passed_minutes) + ' min'
+      condition: _time_passed_minutes > 0
+    - set:
+        field: _time_passed
+        value: _time_passed + ' '
+      condition: _time_passed != '' and _time_passed_rest > 0
+    - set:
+        field: _time_passed
+        value: _time_passed + text(_time_passed_rest) + ' s'
+      condition: _time_passed_rest > 0 or _time_passed == ''
     - call: initialize_srd_lite_constants_de6de29def47
       export_context: '*'
     - require:
@@ -62518,9 +63055,9 @@ tools:
         footprint: inline
         title: Time passed
         summary:
-        - label: Elapsed rounds
+        - label: Duration
           value:
-            path: parameters.elapsed_rounds
+            path: context._time_passed
         - label: Delayed spell effects
           value:
             path: context._turn_effect_count
@@ -73051,6 +73588,7 @@ tools:
                   label: _ignition_object
                   value: '''Ordinary flame ignited.'''
     metadata:
+      model_behavior: resolves_player_intent
       player_controls:
         confirmation: required
         response: on_request
@@ -82036,6 +82574,23 @@ tools:
           - set:
               field: _save_damage_note
               value: _befuddlement_note
+        - condition: spell == 'dissonant_whispers' and _spell_save_outcome == 'failure'
+          on_true:
+          - call: owe_srd_dissonant_whispers_retreat
+            params:
+              target_state: '{_target_id}'
+              caster_state: '{_caster_state_id}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _dw_retreat_note: _dw_retreat_note
+          - set:
+              field: _save_damage_note
+              value: _save_damage_note + ' ' + _dw_retreat_note
+            condition: _save_damage_note != null and _save_damage_note != '' and _dw_retreat_note != ''
+          - set:
+              field: _save_damage_note
+              value: _dw_retreat_note
+            condition: _save_damage_note == null or _save_damage_note == ''
       - set:
           field: _card_hp_lost
           value: max(0, _card_hp_before - target.hp)
@@ -87831,6 +88386,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     metadata:
+      model_behavior: resolves_player_intent
       category: spells
       costs_action: true
       result_card:
@@ -91523,12 +92079,18 @@ tools:
           rule: solid
         export_context:
           _information_blocked: _information_blocked
+      - call: measure_srd_grid_distance
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+        export_context:
+          _grid_distance: _grid_distance
       - require:
-          condition: _scene_same_plane == true and _scene_distance <= 5 and _information_blocked != true
+          condition: _scene_same_plane == true and _grid_distance <= 5 and _information_blocked != true
           error: Awakening needs actual same-plane contact within five feet.
       - set:
           field: _symbol_shake_distance
-          value: ceil(_scene_distance)
+          value: _grid_distance
     - set:
         field: _control_sleep_found
         value: false
@@ -94453,6 +95015,7 @@ tools:
       on_success: The attack action is spent and the attack roll is resolved.
       on_failure: The attack is rejected.
     metadata:
+      model_behavior: resolves_player_intent
       category: combat
       costs_action: true
       activity_label: Prepare character attack
@@ -103526,6 +104089,7 @@ tools:
     - call: refresh_srd_lite_pending_area_preview
       params: {}
     metadata:
+      model_behavior: resolves_player_intent
       category: spells
       costs_action: true
       result_card:
@@ -104439,6 +105003,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - spatial_query:
         scene: state.spatial_scene
         operation: exposure
@@ -104556,6 +105130,668 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
+  measure_srd_grid_distance:
+    description: The distance between two creatures' spaces by the SRD's grid rule (SRD 5.2.1; issue 736).
+    effects:
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_actor_state_id}'
+      export_context:
+        _info_scene_entity: _info_scene_entity
+    - set:
+        field: _grid_first
+        value: _info_scene_entity
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_target_state_id}'
+      export_context:
+        _info_scene_entity: _info_scene_entity
+    - set:
+        field: _grid_bodies
+        value:
+        - _grid_first
+        - _info_scene_entity
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
+  measure_srd_body_grid_distance:
+    description: The distance between two scene bodies' spaces by the SRD's grid rule (SRD 5.2.1; issue
+      736). A diagonal square counts as 5 ft, so it is the largest per-axis gap between the two spaces, in
+      whole grid squares. A box footprint's half-extents and a circle footprint's radius bound each space.
+    effects:
+    - set:
+        field: _grid_first
+        value: bodies[0]
+    - set:
+        field: _grid_second
+        value: bodies[1]
+    - set:
+        field: _grid_cell
+        value: lasting_state.spatial_scene.map.grid.cell_size
+    - set:
+        field: _grid_cell
+        value: 5
+      condition: _grid_cell == null or _grid_cell <= 0
+    - set:
+        field: _grid_half_first
+        value:
+        - 0
+        - 0
+    - set:
+        field: _grid_half_first
+        value: _grid_first.footprint.half_extents
+      condition: _grid_first.footprint.kind == 'box'
+    - set:
+        field: _grid_half_first
+        value:
+        - _grid_first.footprint.radius
+        - _grid_first.footprint.radius
+      condition: _grid_first.footprint.kind == 'circle'
+    - set:
+        field: _grid_half_second
+        value:
+        - 0
+        - 0
+    - set:
+        field: _grid_half_second
+        value: _grid_second.footprint.half_extents
+      condition: _grid_second.footprint.kind == 'box'
+    - set:
+        field: _grid_half_second
+        value:
+        - _grid_second.footprint.radius
+        - _grid_second.footprint.radius
+      condition: _grid_second.footprint.kind == 'circle'
+    - set:
+        field: _grid_gap_0
+        value: max(0, abs(_grid_first.position[0] - _grid_second.position[0]) - _grid_half_first[0] - _grid_half_second[0])
+    - set:
+        field: _grid_gap_1
+        value: max(0, abs(_grid_first.position[1] - _grid_second.position[1]) - _grid_half_first[1] - _grid_half_second[1])
+    - set:
+        field: _grid_gap_2
+        value: max(0, _grid_first.position[2] - (_grid_second.position[2] + _grid_second.height), _grid_second.position[2]
+          - (_grid_first.position[2] + _grid_first.height))
+    - set:
+        field: _grid_distance
+        value: _grid_cell * max(0, ceil(max(_grid_gap_0, _grid_gap_1, _grid_gap_2) * _grid_cell ** -1 - 0.000001))
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: bodies
+      type: array
+      min_items: 2
+      max_items: 2
+      items:
+        type: object
+      description: The two scene bodies, each with a position, a height and a footprint.
+    - param_lasting_state_f791c68f01bb49c8
+  measure_srd_point_grid_distance:
+    description: The distance from a scene body, or the point `start`, to the point `point` by the
+      SRD's grid rule (SRD 5.2.1; issue 736). A point is a body with no size, so a body's space
+      counts and a point counts as its own square.
+    effects:
+    - set:
+        field: _grid_ends
+        value:
+        - position: start
+          footprint:
+            kind: '''box'''
+            half_extents:
+            - 0
+            - 0
+          height: 0
+        - position: point
+          footprint:
+            kind: '''box'''
+            half_extents:
+            - 0
+            - 0
+          height: 0
+    - set:
+        field: _grid_ends
+        value:
+        - bodies[0]
+        - _grid_ends[1]
+      condition: len(bodies) == 1
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_ends}'
+      export_context:
+        _grid_distance: _grid_distance
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: bodies
+      type: array
+      required: false
+      default: []
+      max_items: 1
+      items:
+        type: object
+      description: The scene body measured from; without it, the point start.
+    - name: start
+      type: array
+      required: false
+      default: []
+      max_items: 3
+      items:
+        type: number
+    - name: point
+      type: array
+      min_items: 3
+      max_items: 3
+      items:
+        type: number
+    - param_lasting_state_f791c68f01bb49c8
+  measure_srd_action_record_fact:
+    description: One fact from a creature's saved state. Exports _mf_value, or null with _mf_reason
+      when the saved state does not settle it.
+    effects:
+    - set:
+        field: _mf_value
+        value: null
+    - condition: record_fact == 'charmed_by'
+      on_true:
+      - set:
+          field: _mf_reason
+          value: '''This creature is Charmed, but not by a recorded effect from that creature; give it from the fiction.'''
+      - set:
+          field: _mf_value
+          value: false
+        condition: '''charmed'' not in subject_state.conditions'
+      - set:
+          field: _mf_value
+          value: true
+        condition: '''charmed'' in subject_state.conditions and subject_state.timed_charm_caster_ids != null and other
+          in subject_state.timed_charm_caster_ids'
+    - condition: record_fact == 'mounted'
+      on_true:
+      - set:
+          field: _mf_reason
+          value: '''Only a rider of a summoned steed is recorded as mounted; give it from the fiction.'''
+      - set:
+          field: _mf_value
+          value: true
+        condition: subject_state.otherworldly_steed_mount != null or subject_state.phantom_steed_mount != null
+    - condition: record_fact == 'medicine_modifier'
+      on_true:
+      - set:
+          field: _mf_reason
+          value: '''This creature has no recorded Medicine modifier; give it from its stat block or character.'''
+      - set:
+          field: _mf_value
+          value: subject_state.skill_check_modifiers.medicine
+        condition: subject_state.skill_check_modifiers != null
+    - set:
+        field: _mf_reason
+        value: null
+      condition: _mf_value != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: record_fact
+      type: string
+    - name: subject_state
+      resolve: entity
+    - name: other
+      type: string
+      required: false
+      default: ''
+  measure_srd_action_fact_pair:
+    description: One fact between two creatures on the map, measured as the package's own checks measure
+      it. Exports _mf_value, or null with _mf_reason.
+    effects:
+    - set:
+        field: _mf_value
+        value: null
+    - set:
+        field: _mf_reason
+        value: '''This scene has no map; give it from the fiction.'''
+    - set:
+        field: _mf_from
+        value: null
+    - set:
+        field: _mf_from
+        value: pair_from
+      condition: pair_from != ''
+    - set:
+        field: _mf_to
+        value: null
+    - set:
+        field: _mf_to
+        value: pair_to
+      condition: pair_to != ''
+    - condition: pair_fact == 'unseen_by' or pair_fact == 'seen_by' or pair_fact == 'seen_or_heard_by'
+      on_true:
+      - set:
+          field: _mf_swap
+          value: _mf_from
+      - set:
+          field: _mf_from
+          value: _mf_to
+      - set:
+          field: _mf_to
+          value: _mf_swap
+    - set:
+        field: _mf_from_body
+        value: null
+    - set:
+        field: _mf_to_body
+        value: null
+    - set:
+        field: _mf_from_count
+        value: 0
+    - set:
+        field: _mf_to_count
+        value: 0
+    - set:
+        field: _mf_reason
+        value: '''Outside a fight the map is not kept current; give it from the fiction.'''
+      condition: lasting_state.spatial_scene != null and combat.encounter_active != true
+    - condition: lasting_state.spatial_scene != null and lasting_state.has_magic_jar_sources != true and combat.encounter_active
+        == true
+      on_true:
+      - set:
+          field: _mf_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _mf_bodies
+          as: _mf_body
+          do:
+          - condition: _mf_body.active == true and _mf_from != null and (_mf_body.id == _mf_from or _mf_body.metadata.participant_ref
+              == _mf_from)
+            on_true:
+            - set:
+                field: _mf_from_body
+                value: _mf_body
+            - set:
+                field: _mf_from_count
+                value: _mf_from_count + 1
+          - condition: _mf_body.active == true and _mf_to != null and (_mf_body.id == _mf_to or _mf_body.metadata.participant_ref
+              == _mf_to)
+            on_true:
+            - set:
+                field: _mf_to_body
+                value: _mf_body
+            - set:
+                field: _mf_to_count
+                value: _mf_to_count + 1
+      - set:
+          field: _mf_reason
+          value: '''A creature it involves has no single place on the map; give it from the fiction.'''
+    - set:
+        field: _mf_placed
+        value: _mf_from_count == 1 and _mf_to_count == 1
+    - condition: _mf_placed == true
+      on_true:
+      - set:
+          field: _mf_placed
+          value: lasting_state.spatial_scene.map.grid.unit == 'ft' and _mf_from_body.metadata.plane != null
+            and _mf_to_body.metadata.plane != null and _mf_to_body.metadata.lighting != null
+      - set:
+          field: _mf_reason
+          value: '''A creature it involves has no plane or light recorded on the map; give it from the fiction.'''
+    - condition: _mf_placed == true
+      on_true:
+      - call: resolve_srd_scene_relation_node
+        params:
+          actor_state: '{_mf_from}'
+          target_state: '{_mf_to}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _scene_distance: _scene_distance
+          _scene_same_plane: _scene_same_plane
+          _scene_line_of_sight: _scene_line_of_sight
+          _scene_can_see: _scene_can_see
+          _scene_can_hear: _scene_can_hear
+          _scene_exposure: _scene_exposure
+      - call: measure_srd_grid_distance
+        params:
+          actor_state: '{_mf_from}'
+          target_state: '{_mf_to}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _mf_reason
+          value: null
+      - set:
+          field: _mf_cover
+          value: '''none'''
+      - set:
+          field: _mf_cover
+          value: '''half'''
+        condition: _scene_exposure.exposure <= 0.5
+      - set:
+          field: _mf_cover
+          value: '''three_quarters'''
+        condition: _scene_exposure.exposure <= 0.25
+      - set:
+          field: _mf_value
+          value: _grid_distance
+        condition: pair_fact == 'distance' or pair_fact == 'space_distance'
+      - set:
+          field: _mf_value
+          value: _grid_distance <= 5
+        condition: pair_fact == 'touch' or pair_fact == 'within_5_feet'
+      - set:
+          field: _mf_value
+          value: _scene_can_see
+        condition: pair_fact == 'sight' or pair_fact == 'seen_by'
+      - set:
+          field: _mf_value
+          value: _scene_can_see != true
+        condition: pair_fact == 'unseen' or pair_fact == 'unseen_by'
+      - set:
+          field: _mf_value
+          value: _scene_can_hear
+        condition: pair_fact == 'hearing'
+      - set:
+          field: _mf_value
+          value: _scene_can_see == true or _scene_can_hear == true
+        condition: pair_fact == 'seen_or_heard_by'
+      - set:
+          field: _mf_value
+          value: _scene_same_plane
+        condition: pair_fact == 'same_plane'
+      - set:
+          field: _mf_value
+          value: _scene_same_plane == true and _scene_line_of_sight == true
+        condition: pair_fact == 'clear_path'
+      - set:
+          field: _mf_value
+          value: _mf_cover
+        condition: pair_fact == 'cover'
+      - set:
+          field: _mf_value
+          value: _mf_cover == 'half'
+        condition: pair_fact == 'half_cover'
+      - set:
+          field: _mf_value
+          value: _mf_cover == 'three_quarters'
+        condition: pair_fact == 'three_quarters_cover'
+      - condition: pair_fact == 'space_distance' and ((_mf_from_body.footprint.kind != 'box' and _mf_from_body.footprint.kind
+          != 'circle') or (_mf_to_body.footprint.kind != 'box' and _mf_to_body.footprint.kind != 'circle') or
+          _scene_same_plane != true)
+        on_true:
+        - set:
+            field: _mf_value
+            value: null
+        - set:
+            field: _mf_reason
+            value: '''The two bodies are not on the same plane; give it from the fiction.'''
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: pair_fact
+      type: string
+    - name: pair_from
+      type: string
+      required: false
+      default: ''
+    - name: pair_to
+      type: string
+      required: false
+      default: ''
+    - param_lasting_state_f791c68f01bb49c8
+  measure_srd_action_facts:
+    effects:
+    - set:
+        field: _mf_facts
+        value: []
+    - set:
+        field: _mf_requests
+        value: requests
+    - for_each:
+        collection: _mf_requests
+        as: _mf_request
+        do:
+        - set:
+            field: _mf_input
+            value: _mf_request['input']
+        - set:
+            field: _mf_fact
+            value: _mf_request['fact']
+        - set:
+            field: _mf_aggregate
+            value: _mf_request['aggregate']
+        - set:
+            field: _mf_side_from
+            value: _mf_request['from']
+        - set:
+            field: _mf_side_from
+            value: combat.active_actor
+          condition: _mf_side_from == null and combat.encounter_active == true
+        - set:
+            field: _mf_side_from
+            value: ''''''
+          condition: _mf_side_from == null
+        - set:
+            field: _mf_source
+            value: '''map'''
+        - condition: _mf_fact == 'charmed_by' or _mf_fact == 'mounted' or _mf_fact == 'medicine_modifier'
+          on_true:
+          - set:
+              field: _mf_source
+              value: '''record'''
+          - set:
+              field: _mf_value
+              value: null
+          - set:
+              field: _mf_reason
+              value: '''No creature is named for it; give it from the fiction.'''
+          - set:
+              field: _mf_record_to
+              value: _mf_request['to']
+          - set:
+              field: _mf_record_to
+              value: ''''''
+            condition: _mf_record_to == null
+          - call: measure_srd_action_record_fact
+            params:
+              record_fact: '{_mf_fact}'
+              subject_state: '{_mf_side_from}'
+              other: '{_mf_record_to}'
+            export_context:
+              _mf_value: _mf_value
+              _mf_reason: _mf_reason
+            condition: _mf_side_from != ''
+          on_false:
+            - condition: _mf_fact == 'witnesses'
+              on_true:
+              - set:
+                  field: _mf_value
+                  value: null
+              - set:
+                  field: _mf_reason
+                  value: '''No creature is named for it; give it from the fiction.'''
+              - set:
+                  field: _mf_target
+                  value: _mf_request['to']
+              - condition: _mf_target != null and lasting_state.spatial_scene != null
+                on_true:
+                - set:
+                    field: _mf_known
+                    value: true
+                - set:
+                    field: _mf_kept
+                    value: []
+                - set:
+                    field: _mf_watchers
+                    value: lasting_state.spatial_scene.entities
+                - for_each:
+                    collection: _mf_watchers
+                    as: _mf_watcher
+                    do:
+                    - set:
+                        field: _mf_watcher_id
+                        value: _mf_watcher.id
+                    - set:
+                        field: _mf_watcher_id
+                        value: _mf_watcher.metadata.participant_ref
+                      condition: _mf_watcher.metadata.participant_ref != null
+                    - condition: _mf_watcher.active == true and _mf_watcher_id != _mf_target and _mf_watcher.metadata.participant_ref
+                        != null
+                      on_true:
+                      - call: measure_srd_action_fact_pair
+                        params:
+                          pair_fact: sight
+                          pair_from: '{_mf_watcher_id}'
+                          pair_to: '{_mf_target}'
+                          lasting_state: '{_lasting_state_id}'
+                        export_context:
+                          _mf_item_value: _mf_value
+                          _mf_item_reason: _mf_reason
+                      - condition: _mf_item_value == null
+                        on_true:
+                        - set:
+                            field: _mf_known
+                            value: false
+                        - set:
+                            field: _mf_reason
+                            value: _mf_item_reason
+                        on_false:
+                        - list_push:
+                            list: _mf_kept
+                            value: _mf_watcher_id
+                          condition: _mf_item_value == true
+                - condition: _mf_known == true
+                  on_true:
+                  - set:
+                      field: _mf_value
+                      value: _mf_kept
+                  - set:
+                      field: _mf_reason
+                      value: null
+              on_false:
+                - condition: _mf_aggregate == null
+                  on_true:
+                  - set:
+                      field: _mf_side_to
+                      value: _mf_request['to']
+                  - set:
+                      field: _mf_side_to
+                      value: ''''''
+                    condition: _mf_side_to == null
+                  - call: measure_srd_action_fact_pair
+                    params:
+                      pair_fact: '{_mf_fact}'
+                      pair_from: '{_mf_side_from}'
+                      pair_to: '{_mf_side_to}'
+                      lasting_state: '{_lasting_state_id}'
+                    export_context:
+                      _mf_value: _mf_value
+                      _mf_reason: _mf_reason
+                  on_false:
+                  - set:
+                      field: _mf_list
+                      value: _mf_request['to']
+                  - set:
+                      field: _mf_value
+                      value: null
+                  - set:
+                      field: _mf_reason
+                      value: '''No creatures are listed for it; give it from the fiction.'''
+                  - condition: _mf_list != null and len(_mf_list) > 0
+                    on_true:
+                    - set:
+                        field: _mf_known
+                        value: true
+                    - set:
+                        field: _mf_values
+                        value: []
+                    - set:
+                        field: _mf_kept
+                        value: []
+                    - for_each:
+                        collection: _mf_list
+                        as: _mf_member
+                        do:
+                        - call: measure_srd_action_fact_pair
+                          params:
+                            pair_fact: '{_mf_fact}'
+                            pair_from: '{_mf_side_from}'
+                            pair_to: '{_mf_member}'
+                            lasting_state: '{_lasting_state_id}'
+                          export_context:
+                            _mf_item_value: _mf_value
+                            _mf_item_reason: _mf_reason
+                        - condition: _mf_item_value == null
+                          on_true:
+                          - set:
+                              field: _mf_known
+                              value: false
+                          - set:
+                              field: _mf_reason
+                              value: _mf_item_reason
+                          on_false:
+                          - list_push:
+                              list: _mf_values
+                              value: _mf_item_value
+                          - condition: _mf_aggregate == 'all' or _mf_aggregate == 'any' or _mf_aggregate == 'filter'
+                            on_true:
+                            - list_push:
+                                list: _mf_kept
+                                value: _mf_member
+                              condition: _mf_item_value == true
+                    - condition: _mf_known == true
+                      on_true:
+                      - set:
+                          field: _mf_reason
+                          value: null
+                      - set:
+                          field: _mf_value
+                          value: max(_mf_values)
+                        condition: _mf_aggregate == 'max'
+                      - set:
+                          field: _mf_value
+                          value: min(_mf_values)
+                        condition: _mf_aggregate == 'min'
+                      - set:
+                          field: _mf_value
+                          value: len(_mf_kept) == len(_mf_list)
+                        condition: _mf_aggregate == 'all'
+                      - set:
+                          field: _mf_value
+                          value: len(_mf_kept) > 0
+                        condition: _mf_aggregate == 'any'
+                      - set:
+                          field: _mf_value
+                          value: _mf_kept
+                        condition: _mf_aggregate == 'filter'
+        - list_push:
+            list: _mf_facts
+            value:
+              input: _mf_input
+              value: _mf_value
+              reason: _mf_reason
+              source: _mf_source
+    - publish:
+        fields:
+          facts: _mf_facts
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: requests
+      type: array
+      items:
+        type: object
     - param_lasting_state_f791c68f01bb49c8
   validate_srd_reaction_spell_trigger:
     effects:
@@ -106575,6 +107811,12 @@ tools:
   record_srd_creature_relationship:
     description: Record the scene's creature relationship used by hostility and witnessed-ally consequences.
     effects:
+    - set:
+        field: _card_creature_name
+        value: actor_state.name
+    - set:
+        field: _card_toward_name
+        value: toward_state.name
     - require:
         condition: _actor_state_id != _toward_state_id
         error: Record a relationship toward another creature.
@@ -106631,12 +107873,12 @@ tools:
           value:
             path: parameters.is_ally
         details:
-        - label: Creature ID
+        - label: Creature
           value:
-            path: parameters.actor_state
-        - label: Toward creature ID
+            path: context._card_creature_name
+        - label: Toward
           value:
-            path: parameters.toward_state
+            path: context._card_toward_name
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_toward_state_0a12ca7c909a8762
@@ -106666,6 +107908,12 @@ tools:
     description: Read effective attitude, preserving the underlying relationship during Calm Emotions.
     effects:
     - set:
+        field: _card_creature_name
+        value: actor_state.name
+    - set:
+        field: _card_toward_name
+        value: toward_state.name
+    - set:
         field: _creature_attitude
         value: '''indifferent'''
     - set:
@@ -106694,12 +107942,12 @@ tools:
           value:
             path: context._creature_attitude
         details:
-        - label: Creature ID
+        - label: Creature
           value:
-            path: parameters.actor_state
-        - label: Toward creature ID
+            path: context._card_creature_name
+        - label: Toward
           value:
-            path: parameters.toward_state
+            path: context._card_toward_name
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_toward_state_0a12ca7c909a8762
@@ -108012,6 +109260,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - spatial_query:
         scene: state.spatial_scene
         operation: exposure
@@ -109619,6 +110877,9 @@ tools:
         field: _information_origin
         value: null
     - set:
+        field: _information_origin_body
+        value: null
+    - set:
         field: _information_plane
         value: null
     - condition: lasting_state.spatial_scene != null and _install_profile.information_mode != 'language'
@@ -109632,6 +110893,9 @@ tools:
       - set:
           field: _information_origin
           value: _info_position
+      - set:
+          field: _information_origin_body
+          value: _info_scene_entity
       - require:
           condition: _info_scene_entity.metadata.plane != null
           error: The caster needs its actual plane.
@@ -109707,6 +110971,16 @@ tools:
         export_context:
           _scene_distance: _scene_distance
           _scene_direction: _scene_direction
+      - set:
+          field: _grid_bodies
+          value:
+          - _information_origin_body
+      - call: measure_srd_point_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+          point: '{information_position}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= _install_profile.range_feet
           error: The sensor origin is outside the spell's range.
@@ -110564,6 +111838,9 @@ tools:
         field: _remote_origin
         value: _info_position
     - set:
+        field: _remote_origin_body
+        value: _info_scene_entity
+    - set:
         field: _remote_plane
         value: _info_scene_entity.metadata.plane
     - set:
@@ -110644,6 +111921,16 @@ tools:
               export_context:
                 _scene_distance: _scene_distance
                 _scene_direction: _scene_direction
+            - set:
+                field: _grid_bodies
+                value:
+                - _remote_origin_body
+                - _remote_entity
+            - call: measure_srd_body_grid_distance
+              params:
+                bodies: '{_grid_bodies}'
+              export_context:
+                _scene_distance: _grid_distance
             - require:
                 condition: _remote_entity.metadata.lighting != null
                 error: Remote sight needs actual light at its subject.
@@ -111035,6 +112322,16 @@ tools:
             export_context:
               _scene_distance: _scene_distance
               _scene_direction: _scene_direction
+          - set:
+              field: _grid_bodies
+              value:
+              - _info_scene_entity
+          - call: measure_srd_point_grid_distance
+            params:
+              bodies: '{_grid_bodies}'
+              point: '{_language_plant_record.origin}'
+            export_context:
+              _scene_distance: _grid_distance
           - condition: _scene_distance <= 30 and _info_scene_entity.metadata.plane == _language_plant_record.plane
             on_true:
             - call: initialize_srd_lite_constants_80b5a7267a58
@@ -112330,10 +113627,10 @@ tools:
           value:
             path: context._scene_movement_actor_name
           optional: true
-        - label: Distance
+        - label: Distance (feet)
           value:
             path: context._scene_movement_distance
-        - label: Movement spent
+        - label: Movement spent (feet)
           value:
             path: context._scene_movement_cost
         - label: Position
@@ -112842,6 +114139,12 @@ tools:
         export_context:
           _scene_distance: _scene_distance
           _scene_direction: _scene_direction
+      - call: measure_srd_point_grid_distance
+        params:
+          start: '{_info_position}'
+          point: '{destination}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 30
           error: An Arcane Eye Bonus Action moves at most 30 feet.
@@ -114869,18 +116172,24 @@ tools:
               target_state: '{_control_move_source.caster_state_id}'
             export_context:
               _scene_distance: _scene_distance
+              _scene_actor_position: _scene_actor_position
               _scene_target_position: _scene_target_position
           - set:
               field: _control_destination_distance
               value: ((destination[0] - _scene_target_position[0]) ** 2 + (destination[1] - _scene_target_position[1])
                 ** 2 + (destination[2] - _scene_target_position[2]) ** 2) ** 0.5
+          - set:
+              field: _control_current_distance
+              value: ((_scene_actor_position[0] - _scene_target_position[0]) ** 2 + (_scene_actor_position[1]
+                - _scene_target_position[1]) ** 2 + (_scene_actor_position[2] - _scene_target_position[2]) ** 2)
+                ** 0.5
           - require:
               condition: _control_move_source.condition != 'frightened' or _control_destination_distance
-                >= _scene_distance
+                >= _control_current_distance
               error: A Frightened creature cannot willingly move closer to its actual fear source.
           - require:
               condition: _control_move_source.control_profile != 'affinity_sympathy' or _scene_distance
-                > 5 or _control_destination_distance <= _scene_distance
+                > 5 or _control_destination_distance <= _control_current_distance
               error: Sympathy prevents willing movement away while within5feet of the actual anchor.
     metadata:
       category: internal
@@ -115840,6 +117149,412 @@ tools:
     - param_flee_distance_89625c29da69fbfc
     - param_visible_fear_casters_eb3e99b052b8cd7b
     - param_known_spell_effect_c456f907323fe8b9
+  owe_srd_dissonant_whispers_retreat:
+    description: A failed Dissonant Whispers save. The target immediately uses its Reaction, if available,
+      to move as far from the caster as it can by the safest route. On a map in combat the move is owed
+      to begin_srd_reaction_retreat; otherwise the result says so for the GM to narrate.
+    effects:
+    - set:
+        field: _dw_retreat_note
+        value: ''''''
+    - set:
+        field: _dw_incapacitated
+        value: '''incapacitated'' in target_state.conditions or ''paralyzed'' in target_state.conditions
+          or ''petrified'' in target_state.conditions or ''stunned'' in target_state.conditions or ''unconscious''
+          in target_state.conditions'
+    - set:
+        field: _dw_can_react
+        value: target_state.is_alive == true and target_state.hp > 0 and _dw_incapacitated != true and target_state.control_confusion_active
+          != true and target_state.spell_slow != true
+    - set:
+        field: _dw_can_react
+        value: false
+      condition: target_state.magic_jar_role != null and target_state.magic_jar_role != 'possessed'
+    - set:
+        field: _dw_can_react
+        value: false
+      condition: combat.encounter_active == true and target_state.reaction_available != true
+    - set:
+        field: _dw_cannot_move
+        value: 'target_state.speed == 0 or ''grappled'' in target_state.conditions or ''restrained'' in target_state.conditions
+          or target_state.timed_control_speed_zero == true'
+    - set:
+        field: _dw_retreat_note
+        value: '''It cannot move, so it stays where it is.'''
+      condition: _dw_can_react == true and _dw_cannot_move == true
+    - set:
+        field: _dw_retreat_note
+        value: '''It has no Reaction to use, so it does not move away.'''
+      condition: _dw_can_react != true and target_state.is_alive == true and target_state.hp > 0
+    - set:
+        field: _dw_retreat_note
+        value: '''It must use its Reaction to move as far from the caster as it can by the safest route.'''
+      condition: _dw_can_react == true and _dw_cannot_move != true and combat.encounter_active != true
+    - condition: _dw_can_react == true and _dw_cannot_move != true and combat.encounter_active == true
+      on_true:
+      - call: consume_srd_reaction
+        params:
+          actor_state: '{_target_state_id}'
+          reaction: dissonant_whispers_retreat
+          lasting_state: '{_lasting_state_id}'
+      - set:
+          field: _dw_retreat_note
+          value: '''It must use its Reaction to move as far from the caster as it can by the safest route.'''
+      - condition: lasting_state.spatial_scene != null and combat.turn_active == true
+        on_true:
+        - set:
+            field: _dw_target_body
+            value: null
+        - set:
+            field: _dw_scene_rows
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _dw_scene_rows
+            as: _dw_scene_row
+            do:
+            - set:
+                field: _dw_target_body
+                value: _dw_scene_row
+              condition: _dw_scene_row.active == true and _dw_scene_row.metadata.participant_ref == _target_state_id
+        - set:
+            field: _dw_caster_body
+            value: null
+        - set:
+            field: _dw_scene_rows
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _dw_scene_rows
+            as: _dw_scene_row
+            do:
+            - set:
+                field: _dw_caster_body
+                value: _dw_scene_row
+              condition: _dw_scene_row.active == true and _dw_scene_row.metadata.participant_ref == _caster_state_id
+        - condition: _dw_target_body != null and _dw_caster_body != null
+          on_true:
+          - call: resolve_srd_scene_geometry_relation
+            params:
+              actor_state: '{_target_state_id}'
+              target_state: '{_caster_state_id}'
+            export_context:
+              _scene_distance: _scene_distance
+          - set:
+              field: lasting_state.reaction_retreat
+              value:
+                spell: '''dissonant_whispers'''
+                target: _target_state_id
+                caster: _caster_state_id
+                start_distance: _scene_distance
+                stage: '''owed'''
+          - set:
+              field: _dw_retreat_note
+              value: '''It uses its Reaction to flee from the caster.'''
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: target_state
+      resolve: entity
+      description: The creature that failed its save.
+    - name: caster_state
+      resolve: entity
+      description: The caster of Dissonant Whispers.
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+  begin_srd_reaction_retreat:
+    description: After a failed Dissonant Whispers save on the map, start the target's forced Reaction
+      move. The target becomes the moving creature with its own Speed and no action. Move it with move_srd_scene_creature
+      as far from the caster as it can by the safest route (Opportunity Attacks apply as usual), then
+      call finish_srd_reaction_retreat. The interrupted turn resumes afterwards.
+    effects:
+    - require:
+        condition: lasting_state.reaction_retreat != null and lasting_state.reaction_retreat.stage == 'owed'
+          and lasting_state.reaction_retreat.target == _target_state_id
+        error: This creature owes no forced retreat.
+    - require:
+        condition: combat.encounter_active == true and combat.turn_active == true and combat.active_actor
+          != null
+        error: A forced retreat interrupts an active combat turn.
+    - require:
+        condition: lasting_state.pending_srd_movement == null
+        error: Finish the saved coordinate movement first.
+    - set:
+        field: _retreat_owner
+        value: combat.active_actor
+    - call: save_srd_otherworldly_turn_budget
+      params:
+        actor_state: '{_retreat_owner}'
+    - set:
+        field: combat.active_actor
+        value: _target_state_id
+    - set:
+        field: combat.phase
+        value: '''reaction_retreat'''
+    - set:
+        field: combat.active_actor_kind
+        value: target_state.creature_kind
+    - set:
+        field: combat.active_actor_at_zero_hp
+        value: false
+    - set:
+        field: combat.active_actor_stable
+        value: false
+    - set:
+        field: combat.active_actor_can_act
+        value: true
+    - set:
+        field: combat.active_actor_prepared_spells
+        value: []
+    - set:
+        field: combat.active_actor_available_bonus_actions
+        value: []
+    - set:
+        field: combat.movement_mode
+        value: '''walk'''
+    - set:
+        field: combat.dashes_taken
+        value: 0
+    - set:
+        field: combat.movement_spent
+        value: 0
+    - set:
+        field: combat.movement_remaining
+        value: target_state.speed
+    - set:
+        field: combat.action_available
+        value: false
+    - set:
+        field: combat.normal_action_spent
+        value: true
+    - set:
+        field: combat.action_taken
+        value: true
+    - set:
+        field: combat.action_used_this_turn
+        value: true
+    - set:
+        field: combat.bonus_action_used_this_turn
+        value: true
+    - set:
+        field: combat.action_surge_available
+        value: false
+    - set:
+        field: combat.attacks_remaining
+        value: 0
+    - set:
+        field: combat.attack_available
+        value: false
+    - set:
+        field: combat.multiattack_remaining
+        value: []
+    - set:
+        field: combat.haste_action_available
+        value: false
+    - set:
+        field: combat.disengaged_actor
+        value: null
+    - set:
+        field: combat.light_attack_followup_available
+        value: false
+    - set:
+        field: combat.monk_bonus_strike_available
+        value: false
+    - set:
+        field: combat.monk_focus_action_available
+        value: false
+    - set:
+        field: combat.step_wind_companion
+        value: null
+    - call: refresh_srd_movement_budget
+      params:
+        actor_state: '{_target_state_id}'
+    - set:
+        field: lasting_state.reaction_retreat.stage
+        value: '''moving'''
+    - set:
+        field: lasting_state.reaction_retreat.owner
+        value: _retreat_owner
+    - set:
+        field: lasting_state.reaction_retreat.speed
+        value: combat.movement_remaining
+    - set:
+        field: _retreat_speed
+        value: combat.movement_remaining
+    metadata:
+      category: combat
+      result_card:
+        version: 1
+        footprint: compact
+        title: Forced retreat
+        summary:
+        - label: Creature
+          value:
+            path: context.target_state.name
+        - label: Movement (ft)
+          value:
+            path: context._retreat_speed
+    parameters:
+    - name: target_state
+      resolve: entity
+      description: The creature that owes the forced retreat.
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+  end_srd_reaction_retreat:
+    description: End a forced Dissonant Whispers retreat where the creature is, from either stage, and
+      resume the interrupted turn. Use it when no route leads farther away; at a turn or fight end Sylvia
+      ends an open retreat this way by itself.
+    effects:
+    - require:
+        condition: lasting_state.reaction_retreat != null and lasting_state.reaction_retreat.target == _target_state_id
+        error: This creature has no forced retreat to end.
+    - require:
+        condition: lasting_state.pending_srd_movement == null
+        error: Finish the saved coordinate movement and its Opportunity Attacks first.
+    - set:
+        field: _retreat
+        value: lasting_state.reaction_retreat
+    - call: restore_srd_otherworldly_turn_budget
+      params:
+        actor_state: '{_retreat.owner}'
+      condition: _retreat.stage == 'moving'
+    - set:
+        field: lasting_state.reaction_retreat
+        value: null
+    metadata:
+      category: combat
+      result_card:
+        version: 1
+        footprint: compact
+        title: Forced retreat ended
+        summary:
+        - label: Creature
+          value:
+            path: context.target_state.name
+    parameters:
+    - name: target_state
+      resolve: entity
+      description: The creature whose forced retreat ends.
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+  finish_srd_reaction_retreat:
+    description: End the forced Dissonant Whispers retreat started by begin_srd_reaction_retreat and resume
+      the interrupted turn. The creature must have used its whole Speed, unless the safest route ended
+      (route_ended true), and must end farther from the caster unless no route led away.
+    effects:
+    - require:
+        condition: lasting_state.reaction_retreat != null and lasting_state.reaction_retreat.stage == 'moving'
+          and lasting_state.reaction_retreat.target == _target_state_id and combat.active_actor == _target_state_id
+        error: Start this creature's forced retreat with begin_srd_reaction_retreat first.
+    - require:
+        condition: lasting_state.pending_srd_movement == null
+        error: Finish the saved coordinate movement and its Opportunity Attacks first.
+    - set:
+        field: _retreat
+        value: lasting_state.reaction_retreat
+    - set:
+        field: _retreat_moved
+        value: combat.movement_spent
+    - set:
+        field: _retreat_down
+        value: target_state.is_alive != true or target_state.hp == 0
+    - set:
+        field: _retreat_distance
+        value: null
+    - condition: _retreat_down != true
+      on_true:
+      - set:
+          field: _dw_target_body
+          value: null
+      - set:
+          field: _dw_scene_rows
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _dw_scene_rows
+          as: _dw_scene_row
+          do:
+          - set:
+              field: _dw_target_body
+              value: _dw_scene_row
+            condition: _dw_scene_row.active == true and _dw_scene_row.metadata.participant_ref == _target_state_id
+      - set:
+          field: _dw_caster_body
+          value: null
+      - set:
+          field: _dw_scene_rows
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _dw_scene_rows
+          as: _dw_scene_row
+          do:
+          - set:
+              field: _dw_caster_body
+              value: _dw_scene_row
+            condition: _dw_scene_row.active == true and _dw_scene_row.metadata.participant_ref == _retreat.caster
+      - condition: _dw_target_body != null and _dw_caster_body != null
+        on_true:
+        - call: resolve_srd_scene_geometry_relation
+          params:
+            actor_state: '{_target_state_id}'
+            target_state: '{_retreat.caster}'
+          export_context:
+            _scene_distance: _scene_distance
+        - set:
+            field: _retreat_distance
+            value: _scene_distance
+      - require:
+          condition: combat.movement_remaining == 0 or route_ended == true
+          error: The retreating creature must move its full Speed away from the caster, and it has movement
+            left. If the safest route away ends sooner, pass route_ended true.
+      - require:
+          condition: _retreat_distance == null or _retreat_distance > _retreat.start_distance or (_retreat_moved
+            == 0 and route_ended == true)
+          error: The retreating creature must end farther from the caster than it started. If no route leads
+            away, leave it in place and pass route_ended true.
+    - call: restore_srd_otherworldly_turn_budget
+      params:
+        actor_state: '{_retreat.owner}'
+    - set:
+        field: lasting_state.reaction_retreat
+        value: null
+    metadata:
+      category: combat
+      result_card:
+        version: 1
+        footprint: compact
+        title: Forced retreat ended
+        summary:
+        - label: Creature
+          value:
+            path: context.target_state.name
+        - label: Moved (ft)
+          value:
+            path: context._retreat_moved
+        - label: Distance from caster (ft)
+          value:
+            path: context._retreat_distance
+    parameters:
+    - name: target_state
+      resolve: entity
+      description: The creature ending its forced retreat.
+    - name: route_ended
+      type: boolean
+      required: false
+      default: false
+      description: True when the safest route away ends before the creature's Speed runs out.
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
   read_srd_actor_foresight:
     effects:
     - set:
@@ -115961,6 +117676,9 @@ tools:
   record_srd_severed_body_part:
     description: Record a severed body part as an explicit creature fact for later regrowth.
     effects:
+    - set:
+        field: _card_creature_name
+        value: target_state.name
     - require:
         condition: len(part_id) > 0 and len(part_id) <= 80 and '.' not in part_id and len(part_name) >
           0 and len(part_name) <= 120
@@ -116011,13 +117729,10 @@ tools:
         - label: Body part
           value:
             path: parameters.part_name
-        - label: Creature ID
-          value:
-            path: parameters.target_state
         details:
-        - label: Part ID
+        - label: Creature
           value:
-            path: parameters.part_id
+            path: context._card_creature_name
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_f791c68f01bb49c8
@@ -116410,6 +118125,24 @@ tools:
         condition: lasting_state.has_mirage_pending_support_losses != true and (lasting_state.mirage_pending_support_losses
           == null or len(lasting_state.mirage_pending_support_losses) == 0)
         error: Settle the queued Mirage support loss before another ordinary action or time advance.
+    - set:
+        field: _window_fall_open
+        value: false
+    - condition: lasting_state.pending_srd_action_stack != null and len(lasting_state.pending_srd_action_stack)
+        > 0
+      on_true:
+      - set:
+          field: _window_top_id
+          value: lasting_state.pending_srd_action_stack[len(lasting_state.pending_srd_action_stack) - 1]
+      - set:
+          field: _window_fall_open
+          value: lasting_state.pending_srd_actions[_window_top_id].owner_kind == 'scene_fall' and lasting_state.pending_srd_actions[_window_top_id].status
+            == 'open'
+        condition: lasting_state.pending_srd_actions != null and _window_top_id in lasting_state.pending_srd_actions
+    - require:
+        condition: _window_fall_open != true
+        error: A creature is still falling. Land the fall first with complete_srd_pending_action and its pending
+          action ID, then act.
     - require:
         condition: lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
           == 0 or (len(lasting_state.pending_srd_action_stack) == 1 and lasting_state.srd_resolving_cast_id
@@ -116420,6 +118153,10 @@ tools:
           == 'resuming' or lasting_state.pending_srd_movement.stage == 'preparing' or lasting_state.pending_srd_movement.stage
           == 'resolving'
         error: Resolve the saved coordinate movement Reaction and completion first.
+    - require:
+        condition: lasting_state.reaction_retreat == null or lasting_state.reaction_retreat.stage == 'moving'
+        error: A creature owes its forced Dissonant Whispers retreat. Start it with begin_srd_reaction_retreat
+          first.
     metadata:
       category: internal
       visible_to_player: false
@@ -117068,8 +118805,12 @@ tools:
             - condition: _slow_repeat_outcome != 'success'
               on_true:
               - set:
+                  field: _slow_save_turn_patch
+                  value:
+                    last_slow_save_turn: target_state.turns_started
+              - set:
                   field: _slow_repeat_record_updated
-                  value: 'merge(_slow_repeat_record, {"last_slow_save_turn": target_state.turns_started})'
+                  value: merge(_slow_repeat_record, _slow_save_turn_patch)
               - list_push:
                   list: _slow_repeat_retained
                   value: _slow_repeat_record_updated
@@ -117126,6 +118867,9 @@ tools:
     description: Read a carried item's size category adjustment from its actual resizing source.
     effects:
     - set:
+        field: _card_creature_name
+        value: actor_state.name
+    - set:
         field: _carried_item_size_adjustment
         value: 0
     - set:
@@ -117154,9 +118898,9 @@ tools:
           value:
             path: context._carried_item_size_adjustment
         details:
-        - label: Creature ID
+        - label: Creature
           value:
-            path: parameters.actor_state
+            path: context._card_creature_name
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_item_7213cea508c49e6c
@@ -117741,6 +119485,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     metadata:
+      model_behavior: resolves_player_intent
       category: spells
       costs_action: true
       result_card:
@@ -119035,6 +120780,9 @@ tools:
         field: _message_origin
         value: _info_position
     - set:
+        field: _message_origin_body
+        value: _info_scene_entity
+    - set:
         field: _message_source_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -119063,6 +120811,16 @@ tools:
           end: '{_info_position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _message_origin_body
+          - _info_scene_entity
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 120 and _message_source_plane == _message_target_plane
           error: Message requires its actual 120-foot same-plane range.
@@ -119731,6 +121489,9 @@ tools:
         field: _thought_origin
         value: _info_position
     - set:
+        field: _thought_origin_body
+        value: _info_scene_entity
+    - set:
         field: _thought_plane
         value: _info_scene_entity.metadata.plane
     - condition: mode == 'sense'
@@ -119757,6 +121518,16 @@ tools:
                 end: '{_thought_candidate.position}'
               export_context:
                 _scene_distance: _scene_distance
+            - set:
+                field: _grid_bodies
+                value:
+                - _thought_origin_body
+                - _thought_candidate
+            - call: measure_srd_body_grid_distance
+              params:
+                bodies: '{_grid_bodies}'
+              export_context:
+                _scene_distance: _grid_distance
             - condition: _scene_distance <= 30
               on_true:
               - call: check_srd_detect_thoughts_eligible
@@ -129385,6 +131156,16 @@ tools:
         end: '{_feast_nearest}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_feast_nearest}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 5 and surface_id != ''
         error: Place the actual10foot feast cube on a surface next to the caster.
@@ -129718,12 +131499,25 @@ tools:
     - set:
         field: _body_caster_position
         value: _info_position
+    - set:
+        field: _body_caster_position_body
+        value: _info_scene_entity
     - call: measure_srd_information_distance
       params:
         start: '{_body_caster_position}'
         end: '{position}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _body_caster_position_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{position}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 10
         error: True Resurrection creates the new body within10feet.
@@ -130542,6 +132336,9 @@ tools:
           field: _identify_origin
           value: _info_position
       - set:
+          field: _identify_origin_body
+          value: _info_scene_entity
+      - set:
           field: _identify_plane
           value: _info_scene_entity.metadata.plane
       - set:
@@ -130562,6 +132359,16 @@ tools:
           end: '{_info_position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _identify_origin_body
+          - _info_scene_entity
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
       - set:
           field: _identify_touch_reach
           value: 5
@@ -132768,6 +134575,16 @@ tools:
         end: '{_environment_cast_origin}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_environment_cast_origin}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= _environment_profile.range_feet
         error: The chosen environment origin is outside the spell's range.
@@ -141698,6 +143515,16 @@ tools:
         end: '{record.origin}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{record.origin}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 30
         error: The Water face origin must be within 30 feet.
@@ -142622,6 +144449,16 @@ tools:
         field: _environment_dispel_point
         value: _environment_dispel_source.origin
     - set:
+        field: _environment_dispel_point_body
+        value:
+          position: _environment_dispel_point
+          footprint:
+            kind: '''box'''
+            half_extents:
+            - 0
+            - 0
+          height: 0
+    - set:
         field: _environment_dispel_plane
         value: _environment_dispel_source.plane
     - set:
@@ -142643,6 +144480,9 @@ tools:
           field: _environment_dispel_point
           value: _info_position
       - set:
+          field: _environment_dispel_point_body
+          value: _info_scene_entity
+      - set:
           field: _environment_dispel_plane
           value: _info_scene_entity.metadata.plane
     - condition: len(point) > 0
@@ -142653,6 +144493,16 @@ tools:
       - set:
           field: _environment_dispel_point
           value: point
+      - set:
+          field: _environment_dispel_point_body
+          value:
+            position: _environment_dispel_point
+            footprint:
+              kind: '''box'''
+              half_extents:
+              - 0
+              - 0
+            height: 0
     - condition: _environment_dispel_source.volume != null
       on_true:
       - condition: _environment_dispel_source.volume.kind == 'annulus'
@@ -142755,6 +144605,16 @@ tools:
         end: '{_environment_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+        - _environment_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected effect is beyond Dispel Magic's range.
@@ -143415,8 +145275,8 @@ tools:
       default: false
   check_srd_cone_creature_actor:
     pre_conditions:
-    - condition: target_state.creature_type != null
-      error: Cone creature proxy needs its actual typed mechanics actor.
+    - condition: target_state.creature_type != null or target_state.creature_kind == 'character'
+      error: An area's creature needs its creature type; record it when preparing the creature.
     effects:
     - set:
         field: _cone_actual_creature
@@ -143926,6 +145786,9 @@ tools:
       - set:
           field: _created_actor_caster_origin
           value: _info_position
+      - set:
+          field: _created_actor_caster_origin_body
+          value: _info_scene_entity
       - require:
           condition: summon_id != null and len(summon_id) > 0
           error: Choose a unique created actor ID.
@@ -143955,6 +145818,16 @@ tools:
         export_context:
           _scene_distance: _scene_distance
           _scene_direction: _scene_direction
+      - set:
+          field: _grid_bodies
+          value:
+          - _created_actor_caster_origin_body
+      - call: measure_srd_point_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+          point: '{created_actor_position}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= range_feet
           error: The created actor's space is outside spell range.
@@ -146135,6 +148008,16 @@ tools:
         end: '{point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _world_caster_scene
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= range_feet
         error: The chosen point is outside spell range.
@@ -149793,6 +151676,9 @@ tools:
         field: _hound_cast_origin
         value: _info_position
     - set:
+        field: _hound_cast_origin_body
+        value: _info_scene_entity
+    - set:
         field: _hound_cast_plane
         value: _info_scene_entity.metadata.plane
     - call: measure_srd_information_distance
@@ -149802,6 +151688,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _hound_cast_origin_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{force_position}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= _hound_profile.range_feet
         error: The Hound origin is outside range.
@@ -149956,6 +151852,9 @@ tools:
         field: _hound_caster_origin
         value: _info_position
     - set:
+        field: _hound_caster_origin_body
+        value: _info_scene_entity
+    - set:
         field: _hound_caster_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -149967,6 +151866,9 @@ tools:
     - set:
         field: _hound_anchor_origin
         value: _info_position
+    - set:
+        field: _hound_anchor_origin_body
+        value: _info_scene_entity
     - require:
         condition: _hound_caster_plane == _info_scene_entity.metadata.plane
         error: Cross-plane Hound separation is not yet supported.
@@ -149977,6 +151879,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _hound_caster_origin_body
+        - _hound_anchor_origin_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - call: remove_srd_spell_force
       params:
         force_id: '{force_id}'
@@ -150082,6 +151994,16 @@ tools:
         end: '{_lit_target_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+        - _illumination_target_entity
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - condition: _illumination_point_plane == 'ethereal' and observer_state.travel_ethereal != null and
         observer_state.travel_ethereal.spell == 'etherealness' and observer_state.travel_ethereal.return_plane
         == _illumination_target_plane and _scene_distance <= 60
@@ -160119,6 +162041,9 @@ tools:
         field: _illusion_dispel_origin
         value: _info_position
     - set:
+        field: _illusion_dispel_origin_body
+        value: _info_scene_entity
+    - set:
         field: _illusion_dispel_plane
         value: _info_scene_entity.metadata.plane
     - condition: select_proxy == true
@@ -160142,6 +162067,9 @@ tools:
         - set:
             field: _illusion_dispel_point
             value: _info_position
+        - set:
+            field: _illusion_dispel_point_body
+            value: _info_scene_entity
         on_false:
         - call: resolve_srd_illusion_volume
           params:
@@ -160161,6 +162089,16 @@ tools:
         - set:
             field: _illusion_dispel_point
             value: _volume_point
+        - set:
+            field: _illusion_dispel_point_body
+            value:
+              position: _illusion_dispel_point
+              footprint:
+                kind: '''box'''
+                half_extents:
+                - 0
+                - 0
+              height: 0
       on_false:
       - require:
           condition: (_illusion_record.spell == 'mislead' and _illusion_record.caster == _target_state_id)
@@ -160179,12 +162117,25 @@ tools:
       - set:
           field: _illusion_dispel_point
           value: _info_position
+      - set:
+          field: _illusion_dispel_point_body
+          value: _info_scene_entity
     - call: measure_srd_information_distance
       params:
         start: '{_illusion_dispel_origin}'
         end: '{_illusion_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _illusion_dispel_origin_body
+        - _illusion_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The actual illusion effect is beyond Dispel range.
@@ -160805,6 +162756,9 @@ tools:
           field: _minor_dispel_point
           value: _info_position
       - set:
+          field: _minor_dispel_point_body
+          value: _info_scene_entity
+      - set:
           field: _minor_dispel_plane
           value: _info_scene_entity.metadata.plane
       on_false:
@@ -160822,12 +162776,25 @@ tools:
             field: _minor_dispel_point
             value: _object_scene.position
         - set:
+            field: _minor_dispel_point_body
+            value: _object_scene
+        - set:
             field: _minor_dispel_plane
             value: _object_scene.metadata.plane
         on_false:
         - set:
             field: _minor_dispel_point
             value: _minor_world_source.origin
+        - set:
+            field: _minor_dispel_point_body
+            value:
+              position: _minor_dispel_point
+              footprint:
+                kind: '''box'''
+                half_extents:
+                - 0
+                - 0
+              height: 0
         - set:
             field: _minor_dispel_plane
             value: _minor_world_source.plane
@@ -160846,6 +162813,16 @@ tools:
         end: '{_minor_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+        - _minor_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The actual minor effect is beyond Dispel range.
@@ -166188,6 +168165,30 @@ tools:
           charisma: charisma_score
       condition: strength_score != null
     - set:
+        field: creature_id.saving_throw_modifiers.strength
+        value: (strength_score - 10) // 2
+      condition: strength_save == null and strength_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.dexterity
+        value: (dexterity_score - 10) // 2
+      condition: dexterity_save == null and dexterity_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.constitution
+        value: (constitution_score - 10) // 2
+      condition: constitution_save == null and constitution_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.intelligence
+        value: (intelligence_score - 10) // 2
+      condition: intelligence_save == null and intelligence_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.wisdom
+        value: (wisdom_score - 10) // 2
+      condition: wisdom_save == null and wisdom_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.charisma
+        value: (charisma_score - 10) // 2
+      condition: charisma_save == null and charisma_score != null
+    - set:
         field: creature_id.skill_proficiencies
         value: skill_proficiencies
       condition: skill_proficiencies != null
@@ -166929,9 +168930,15 @@ tools:
         field: _created_gap_2
         value: max(0, _created_attack_origin[2] - (_created_attack_target_origin[2] + _info_scene_entity.height),
           _created_attack_target_origin[2] - (_created_attack_origin[2] + _created_attacker_scene.height))
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
     - set:
         field: _created_attack_distance
-        value: ceil((_created_gap_0 ** 2 + _created_gap_1 ** 2 + _created_gap_2 ** 2) ** 0.5)
+        value: _grid_distance
     - set:
         field: _created_attack_eye
         value:
@@ -170715,6 +172722,16 @@ tools:
         end: '{origin}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _secure_caster_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{origin}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: (spell == 'forbiddance' and caster_can_touch_origin == true and _scene_distance <=
           5) or (spell != 'forbiddance' and _scene_distance <= _secure_profile.range_feet)
@@ -171819,6 +173836,16 @@ tools:
         end: '{origin}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _hallow_caster_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{origin}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: caster_can_touch_origin == true and _scene_distance <= 5
         error: Touch this actual admitted point to cast Hallow.
@@ -172668,6 +174695,16 @@ tools:
         end: '{origin}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _guards_caster
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{origin}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: caster_can_touch_origin == true and _scene_distance <= 5
         error: The ward starts at an actual point the caster can touch.
@@ -174269,6 +176306,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _awaken_caster_scene
+        - _awaken_subject_scene
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 5
         error: The actual subject is beyond touch reach.
@@ -174975,6 +177022,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 150
         error: The chosen growth point is beyond 150 feet.
@@ -186600,7 +188657,7 @@ tools:
     - set:
         field: _xd_source
         value:
-          id: _caster_state_id + ':secret_chest:' + str(_sc_serial)
+          id: _caster_state_id + ':secret_chest:' + text(_sc_serial)
           spell: '''secret_chest'''
           caster: _caster_state_id
           slot_level: slot_level
@@ -208973,6 +211030,16 @@ tools:
         export_context:
           _scene_distance: _scene_distance
       - set:
+          field: _grid_bodies
+          value:
+          - _bond_caster_scene
+          - _bond_target_scene
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
+      - set:
           field: _ward_source_active
           value: caster_state.hp > 0 and _bond_caster_scene.metadata.plane == _bond_target_scene.metadata.plane
             and _scene_distance <= 60
@@ -209515,6 +211582,16 @@ tools:
           end: '{_ward_bond_target.position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _ward_origin
+          - _ward_bond_target
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 5
           error: The actual Warding Bond target is outside touch.
@@ -210663,6 +212740,16 @@ tools:
           end: '{origin}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _zone_caster_body
+      - call: measure_srd_point_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+          point: '{origin}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 100
           error: Choose a prison area within the actual 100-foot cast range.
@@ -212435,6 +214522,9 @@ tools:
         field: _animated_renew_caster_origin
         value: _info_position
     - set:
+        field: _animated_renew_caster_origin_body
+        value: _info_scene_entity
+    - set:
         field: _animated_renew_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -212446,6 +214536,9 @@ tools:
     - set:
         field: _animated_renew_origin
         value: _info_position
+    - set:
+        field: _animated_renew_origin_body
+        value: _info_scene_entity
     - require:
         condition: _animated_renew_plane != null and _info_scene_entity.metadata.plane == _animated_renew_plane
         error: Reassert control only within the same actual plane.
@@ -212456,6 +214549,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _animated_renew_caster_origin_body
+        - _animated_renew_origin_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 10
         error: Reassert control only within Animate Dead's range.
@@ -213520,6 +215623,9 @@ tools:
         field: _animated_renew_caster_origin
         value: _info_position
     - set:
+        field: _animated_renew_caster_origin_body
+        value: _info_scene_entity
+    - set:
         field: _animated_renew_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -213531,6 +215637,9 @@ tools:
     - set:
         field: _animated_renew_origin
         value: _info_position
+    - set:
+        field: _animated_renew_origin_body
+        value: _info_scene_entity
     - require:
         condition: _animated_renew_plane != null and _info_scene_entity.metadata.plane == _animated_renew_plane
         error: Reassert control only within the same actual plane.
@@ -213541,6 +215650,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _animated_renew_caster_origin_body
+        - _animated_renew_origin_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 10
         error: Reassert control only within Animate Dead's range.
@@ -215646,9 +217765,15 @@ tools:
           field: _created_gap_2
           value: max(0, _created_attack_origin[2] - (_created_attack_target_origin[2] + _info_scene_entity.height),
             _created_attack_target_origin[2] - (_created_attack_origin[2] + _created_attacker_scene.height))
+      - call: measure_srd_grid_distance
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+        export_context:
+          _grid_distance: _grid_distance
       - set:
           field: _created_attack_distance
-          value: ceil((_created_gap_0 ** 2 + _created_gap_1 ** 2 + _created_gap_2 ** 2) ** 0.5)
+          value: _grid_distance
       - set:
           field: _created_attack_eye
           value:
@@ -216448,6 +218573,16 @@ tools:
         end: '{planar_ally_position}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _ally_cast_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{planar_ally_position}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 60
         error: The actual appearance point must be within 60 feet.
@@ -217112,6 +219247,9 @@ tools:
     - set:
         field: _created_actor_caster_origin
         value: _info_position
+    - set:
+        field: _created_actor_caster_origin_body
+        value: _info_scene_entity
     - require:
         condition: summon_id != null and len(summon_id) > 0
         error: Choose a unique created actor ID.
@@ -217141,6 +219279,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _created_actor_caster_origin_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{created_actor_position}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= range_feet
         error: The created actor's space is outside spell range.
@@ -223094,6 +225242,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
     - set:
+        field: _grid_bodies
+        value:
+        - _jar_end_origin
+        - _jar_end_body_scene
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
+    - set:
         field: _jar_return_eligible
         value: _scene_distance <= 100 and _jar_end_origin.metadata.plane == _jar_end_body_scene.metadata.plane
     - call: read_srd_magic_jar_original_body
@@ -223531,6 +225689,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
     - set:
+        field: _grid_bodies
+        value:
+        - _jar_container
+        - _jar_host_scene
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
+    - set:
         field: _jar_host_dies
         value: caster_state.is_alive != true or _scene_distance > 100 or _jar_container.metadata.plane
           != _jar_host_scene.metadata.plane
@@ -223587,6 +225755,16 @@ tools:
         end: '{_jar_container.position}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _jar_dead_host_scene
+        - _jar_container
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - set:
         field: _jar_container_reachable
         value: _scene_distance <= 100 and _jar_dead_host_scene.metadata.plane == _jar_container.metadata.plane
@@ -225678,6 +227856,12 @@ tools:
           end: '{destination}'
         export_context:
           _scene_distance: _scene_distance
+      - call: measure_srd_point_grid_distance
+        params:
+          start: '{_force_hand_scene.position}'
+          point: '{destination}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 30
           error: One real Magic action moves the hand at most thirty feet.
@@ -225790,6 +227974,16 @@ tools:
           end: '{destination}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _info_scene_entity
+      - call: measure_srd_point_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+          point: '{destination}'
+        export_context:
+          _scene_distance: _grid_distance
       - set:
           field: _force_vanished
           value: _scene_distance > 30 or caster_state.mage_hand_source_id != source_id
@@ -226233,6 +228427,16 @@ tools:
           end: '{_info_scene_entity.position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _force_scene
+          - _info_scene_entity
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
       - call: retire_srd_mage_hand
         params:
           caster_state: '{_caster_state_id}'
@@ -230612,6 +232816,17 @@ tools:
       - set:
           field: _scene_fall_status
           value: target_state.scene_fall.status
+      # The completion (resolve_srd_scene_fall_event) exports these for every fall; only an
+      # exploration steed loss reads them, but a mapped fall must set them too (#291).
+      - set:
+          field: _scene_fall_prone_after
+          value: target_state.conditions != null and 'prone' in target_state.conditions
+      - set:
+          field: _scene_fall_fiction_location
+          value: null
+      - set:
+          field: _scene_fall_remaining_height
+          value: null
     metadata:
       category: internal
       visible_to_player: false
@@ -233725,6 +235940,16 @@ tools:
         end: '{origin}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _cast_wall_caster
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{origin}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 60
         error: Place the Wall's actual center within60feet.
@@ -237307,6 +239532,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
     - set:
+        field: _grid_bodies
+        value:
+        - _gravity_grabber
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_gravity_nearest_fixed}'
+      export_context:
+        _scene_distance: _grid_distance
+    - set:
         field: _gravity_grab_reach
         value: 5
     - set:
@@ -237603,6 +239838,16 @@ tools:
         end: '{gravity_origin}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _gravity_caster
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{gravity_origin}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 100
         error: The actual Cylinder point exceeds100 feet.
@@ -238287,6 +240532,16 @@ tools:
         end: '{tsunami_origin}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _tsunami_cast_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{tsunami_origin}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 5280
         error: The actual chosen wall point exceeds one mile.
@@ -241124,9 +243379,7 @@ tools:
         - max(_dbf_source_frame.position[2], min(delayed_blast_origin[2], _dbf_source_frame.position[2]
           + _dbf_source_frame.height))
     - require:
-        condition: (delayed_blast_origin[0] - _sunburst_range_start[0]) ** 2 + (delayed_blast_origin[1]
-          - _sunburst_range_start[1]) ** 2 + (delayed_blast_origin[2] - _sunburst_range_start[2]) ** 2
-          <= 150 ** 2
+        condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(delayed_blast_origin[0] - _sunburst_range_start[0]), abs(delayed_blast_origin[1] - _sunburst_range_start[1]), abs(delayed_blast_origin[2] - _sunburst_range_start[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 150
         error: Delayed Blast Fireball's actual chosen point is beyond150 feet.
     - call: project_srd_area_origin
       params:
@@ -247392,6 +249645,16 @@ tools:
         end: '{_earth_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _earth_dispeller
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_earth_dispel_point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The actual shaping effect is beyond Dispel range.
@@ -247540,6 +249803,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 500
         error: The Earthquake point is beyond 500 feet.
@@ -250315,6 +252588,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _sim_caster_scene
+        - _sim_original_scene
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 10
         error: The original must remain within ten feet while casting.
@@ -250367,6 +252650,16 @@ tools:
         export_context:
           _scene_distance: _scene_distance
           _scene_direction: _scene_direction
+      - set:
+          field: _grid_bodies
+          value:
+          - _sim_caster_scene
+          - _sim_pile_scene
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 5
           error: Finish by touching the real ice/snow pile.
@@ -250536,6 +252829,9 @@ tools:
         field: _lifetime_dispel_point
         value: _info_position
     - set:
+        field: _lifetime_dispel_point_body
+        value: _info_scene_entity
+    - set:
         field: _lifetime_dispel_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -250547,6 +252843,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
         error: The selected spell effect is on another plane.
@@ -250556,6 +252855,16 @@ tools:
         end: '{_lifetime_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+        - _lifetime_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -250678,6 +252987,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
         error: The selected spell effect is on another plane.
@@ -250687,6 +252999,16 @@ tools:
         end: '{_lifetime_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_lifetime_dispel_point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -250843,6 +253165,9 @@ tools:
     - set:
         field: _lifetime_dispel_point
         value: _info_position
+    - set:
+        field: _lifetime_dispel_point_body
+        value: _info_scene_entity
     - call: srd_information_scene_entity
       params:
         subject: '{_caster_state_id}'
@@ -250852,6 +253177,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
         error: The selected spell effect is on another plane.
@@ -250861,6 +253189,16 @@ tools:
         end: '{_lifetime_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+        - _lifetime_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -251002,6 +253340,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
         error: The selected spell effect is on another plane.
@@ -251011,6 +253352,16 @@ tools:
         end: '{_lifetime_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_lifetime_dispel_point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -251127,6 +253478,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
         error: The selected spell effect is on another plane.
@@ -251136,6 +253490,16 @@ tools:
         end: '{_lifetime_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_lifetime_dispel_point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -251260,6 +253624,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
         error: The selected spell effect is on another plane.
@@ -251269,6 +253636,16 @@ tools:
         end: '{_lifetime_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_lifetime_dispel_point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -251432,6 +253809,9 @@ tools:
     - set:
         field: _lifetime_dispel_point
         value: _info_position
+    - set:
+        field: _lifetime_dispel_point_body
+        value: _info_scene_entity
     - call: srd_information_scene_entity
       params:
         subject: '{_caster_state_id}'
@@ -251441,6 +253821,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
         error: The selected spell effect is on another plane.
@@ -251450,6 +253833,16 @@ tools:
         end: '{_lifetime_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+        - _lifetime_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -251866,6 +254259,16 @@ tools:
           field: _appearance_dispel_point
           value: _volume_point
       - set:
+          field: _appearance_dispel_point_body
+          value:
+            position: _appearance_dispel_point
+            footprint:
+              kind: '''box'''
+              half_extents:
+              - 0
+              - 0
+            height: 0
+      - set:
           field: _appearance_dispel_plane
           value: _appearance_record.spec.plane
       on_false:
@@ -251879,6 +254282,9 @@ tools:
           field: _appearance_dispel_point
           value: _info_position
       - set:
+          field: _appearance_dispel_point_body
+          value: _info_scene_entity
+      - set:
           field: _appearance_dispel_plane
           value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -251890,6 +254296,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _appearance_dispel_plane
         error: The selected spell effect is on another plane.
@@ -251899,6 +254308,16 @@ tools:
         end: '{_appearance_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+        - _appearance_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -252012,6 +254431,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _barrier_plane
         error: The selected spell effect is on another plane.
@@ -252021,6 +254443,16 @@ tools:
         end: '{point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -252132,6 +254564,16 @@ tools:
     - set:
         field: _guards_dispel_point
         value: point
+    - set:
+        field: _guards_dispel_point_body
+        value:
+          position: _guards_dispel_point
+          footprint:
+            kind: '''box'''
+            half_extents:
+            - 0
+            - 0
+          height: 0
     - require:
         condition: _lifetime_record.groups[effect_group] == true
         error: That ward effect has already ended.
@@ -252182,6 +254624,9 @@ tools:
       - set:
           field: _guards_dispel_point
           value: _info_position
+      - set:
+          field: _guards_dispel_point_body
+          value: _info_scene_entity
       on_false:
       - require:
           condition: point[0] >= _lifetime_record.box.min[0] and point[0] <= _lifetime_record.box.max[0]
@@ -252285,6 +254730,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _lifetime_record.plane
         error: The selected spell effect is on another plane.
@@ -252294,6 +254742,16 @@ tools:
         end: '{_guards_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+        - _guards_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -252410,6 +254868,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _dwelling_dispel_body.metadata.plane
         error: The selected spell effect is on another plane.
@@ -252419,6 +254880,16 @@ tools:
         end: '{_dwelling_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_dwelling_dispel_point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -252528,6 +254999,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _bead_plane
         error: The selected spell effect is on another plane.
@@ -252537,6 +255011,16 @@ tools:
         end: '{_bead_origin}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_bead_origin}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -252619,6 +255103,9 @@ tools:
           field: _blink_dispel_point
           value: _info_position
       - set:
+          field: _blink_dispel_point_body
+          value: _info_scene_entity
+      - set:
           field: _blink_dispel_plane
           value: _info_scene_entity.metadata.plane
       - call: srd_information_scene_entity
@@ -252630,6 +255117,9 @@ tools:
       - set:
           field: _adoption_caster_position
           value: _info_position
+      - set:
+          field: _adoption_caster_position_body
+          value: _info_scene_entity
       - require:
           condition: _info_scene_entity.metadata.plane == _blink_dispel_plane
           error: The selected spell effect is on another plane.
@@ -252639,6 +255129,16 @@ tools:
           end: '{_blink_dispel_point}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _adoption_caster_position_body
+          - _blink_dispel_point_body
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 120
           error: The selected spell effect is beyond Dispel range.
@@ -252814,6 +255314,9 @@ tools:
         field: _contingency_dispel_point
         value: _info_position
     - set:
+        field: _contingency_dispel_point_body
+        value: _info_scene_entity
+    - set:
         field: _contingency_dispel_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -252825,6 +255328,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _contingency_dispel_plane
         error: The selected spell effect is on another plane.
@@ -252834,6 +255340,16 @@ tools:
         end: '{_contingency_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+        - _contingency_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -253101,6 +255617,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _tsunami_source.plane
         error: The selected spell effect is on another plane.
@@ -253110,6 +255629,16 @@ tools:
         end: '{point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -254270,8 +256799,7 @@ tools:
         _sunburst_range_start: _mass_cure_nearest
         _mass_cure_distance_squared: _mass_cure_distance_squared
     - require:
-        condition: (sunburst_origin[0] - _sunburst_range_start[0]) ** 2 + (sunburst_origin[1] - _sunburst_range_start[1])
-          ** 2 + (sunburst_origin[2] - _sunburst_range_start[2]) ** 2 <= range_feet ** 2
+        condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(sunburst_origin[0] - _sunburst_range_start[0]), abs(sunburst_origin[1] - _sunburst_range_start[1]), abs(sunburst_origin[2] - _sunburst_range_start[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= range_feet
         error: The actual area point is beyond this spell's range.
     - call: project_srd_area_origin
       params:
@@ -257284,6 +259812,9 @@ tools:
         field: _information_origin
         value: null
     - set:
+        field: _information_origin_body
+        value: null
+    - set:
         field: _information_plane
         value: null
     - condition: lasting_state.spatial_scene != null and _install_profile.information_mode != 'language'
@@ -257297,6 +259828,9 @@ tools:
       - set:
           field: _information_origin
           value: _info_position
+      - set:
+          field: _information_origin_body
+          value: _info_scene_entity
       - require:
           condition: _info_scene_entity.metadata.plane != null
           error: The caster needs its actual plane.
@@ -257372,6 +259906,16 @@ tools:
         export_context:
           _scene_distance: _scene_distance
           _scene_direction: _scene_direction
+      - set:
+          field: _grid_bodies
+          value:
+          - _information_origin_body
+      - call: measure_srd_point_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+          point: '{information_position}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= _install_profile.range_feet
           error: The sensor origin is outside the spell's range.
@@ -259370,6 +261914,16 @@ tools:
         end: '{_mask_origin}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_mask_origin}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _info_scene_entity.metadata.plane == _mask_plane and _scene_distance <= 5
         error: Touch spells need actual same-plane contact within five feet.
@@ -261043,6 +263597,30 @@ tools:
           charisma: charisma_score
       condition: strength_score != null
     - set:
+        field: creature_id.saving_throw_modifiers.strength
+        value: (strength_score - 10) // 2
+      condition: strength_save == null and strength_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.dexterity
+        value: (dexterity_score - 10) // 2
+      condition: dexterity_save == null and dexterity_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.constitution
+        value: (constitution_score - 10) // 2
+      condition: constitution_save == null and constitution_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.intelligence
+        value: (intelligence_score - 10) // 2
+      condition: intelligence_save == null and intelligence_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.wisdom
+        value: (wisdom_score - 10) // 2
+      condition: wisdom_save == null and wisdom_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.charisma
+        value: (charisma_score - 10) // 2
+      condition: charisma_save == null and charisma_score != null
+    - set:
         field: creature_id.skill_proficiencies
         value: skill_proficiencies
       condition: skill_proficiencies != null
@@ -262473,6 +265051,9 @@ tools:
           field: _tp_dispel_point
           value: _info_position
       - set:
+          field: _tp_dispel_point_body
+          value: _info_scene_entity
+      - set:
           field: _tp_dispel_plane
           value: _info_scene_entity.metadata.plane
       - call: srd_information_scene_entity
@@ -262487,12 +265068,25 @@ tools:
       - set:
           field: _tp_dispel_caster
           value: _info_position
+      - set:
+          field: _tp_dispel_caster_body
+          value: _info_scene_entity
       - call: measure_srd_information_distance
         params:
           start: '{_tp_dispel_caster}'
           end: '{_tp_dispel_point}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _tp_dispel_caster_body
+          - _tp_dispel_point_body
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 120
           error: The actual Source is beyond Dispel range.
@@ -263383,6 +265977,16 @@ tools:
           _scene_distance: _scene_distance
           _scene_direction: _scene_direction
       - set:
+          field: _grid_bodies
+          value:
+          - _sim_channel_caster
+          - _sim_channel_original
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
+      - set:
           field: caster_state.extended_casting.simulacrum_proximity_broken
           value: true
         condition: _scene_distance > 10 or _sim_channel_caster.metadata.plane != _sim_channel_original.metadata.plane
@@ -263466,6 +266070,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _sim_repair_caster
+        - _sim_repair_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - set:
         field: _sim_repair_near
         value: _scene_distance <= 5 and _sim_repair_caster.metadata.plane == _sim_repair_body.metadata.plane
@@ -263625,6 +266239,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _sim_dispel_caster
+        - _sim_dispel_target
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120 and _sim_dispel_caster.metadata.plane != null and _sim_dispel_caster.metadata.plane
           == _sim_dispel_target.metadata.plane
@@ -265279,8 +267903,7 @@ tools:
         - max(_storm_source_frame.position[2], min(storm_cloud_point[2], _storm_source_frame.position[2]
           + _storm_source_frame.height))
     - require:
-        condition: (storm_cloud_point[0] - _sunburst_range_start[0]) ** 2 + (storm_cloud_point[1] - _sunburst_range_start[1])
-          ** 2 + (storm_cloud_point[2] - _sunburst_range_start[2]) ** 2 <= 5280 ** 2
+        condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(storm_cloud_point[0] - _sunburst_range_start[0]), abs(storm_cloud_point[1] - _sunburst_range_start[1]), abs(storm_cloud_point[2] - _sunburst_range_start[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 5280
         error: Storm of Vengeance's actual chosen point is beyond1 mile.
     - call: srd_information_barriers
       params:
@@ -274330,9 +276953,15 @@ tools:
         field: _created_gap_2
         value: max(0, _created_attack_origin[2] - (_created_attack_target_origin[2] + _info_scene_entity.height),
           _created_attack_target_origin[2] - (_created_attack_origin[2] + _created_attacker_scene.height))
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
     - set:
         field: _created_attack_distance
-        value: ceil((_created_gap_0 ** 2 + _created_gap_1 ** 2 + _created_gap_2 ** 2) ** 0.5)
+        value: _grid_distance
     - set:
         field: _created_attack_eye
         value:
@@ -275939,6 +278568,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _wall_record.plane
         error: The selected spell effect is on another plane.
@@ -275948,6 +278580,16 @@ tools:
         end: '{point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -276187,6 +278829,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _quake_source.plane
         error: The selected spell effect is on another plane.
@@ -276196,6 +278841,16 @@ tools:
         end: '{point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{point}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -277033,9 +279688,15 @@ tools:
         field: _created_gap_2
         value: max(0, _created_attack_origin[2] - (_created_attack_target_origin[2] + _info_scene_entity.height),
           _created_attack_target_origin[2] - (_created_attack_origin[2] + _created_attacker_scene.height))
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
     - set:
         field: _created_attack_distance
-        value: ceil((_created_gap_0 ** 2 + _created_gap_1 ** 2 + _created_gap_2 ** 2) ** 0.5)
+        value: _grid_distance
     - set:
         field: _created_attack_eye
         value:
@@ -312019,6 +314680,16 @@ tools:
         end: '{position}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{position}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 30
         error: The Arcane Eye origin is outside the actual 30-foot range.
@@ -312094,6 +314765,9 @@ tools:
           field: _srd65_dispel_origin
           value: _info_position
       - set:
+          field: _srd65_dispel_origin_body
+          value: _info_scene_entity
+      - set:
           field: _srd65_dispel_plane
           value: _info_scene_entity.metadata.plane
       - require:
@@ -312114,6 +314788,16 @@ tools:
           end: '{_info_position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _srd65_dispel_origin_body
+          - _info_scene_entity
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 120
           error: The actual Dispel target is outside 120 feet.
@@ -312164,6 +314848,9 @@ tools:
           field: _srd65_dispel_origin
           value: _info_position
       - set:
+          field: _srd65_dispel_origin_body
+          value: _info_scene_entity
+      - set:
           field: _srd65_dispel_plane
           value: _info_scene_entity.metadata.plane
       - require:
@@ -312184,6 +314871,9 @@ tools:
         field: _srd65_selected_point
         value: null
     - set:
+        field: _srd65_selected_point_body
+        value: null
+    - set:
         field: _srd65_selected_plane
         value: null
     - condition: choice == 'illumination_object'
@@ -312202,6 +314892,9 @@ tools:
         - set:
             field: _srd65_selected_point
             value: _info_position
+        - set:
+            field: _srd65_selected_point_body
+            value: _info_scene_entity
         - set:
             field: _srd65_selected_plane
             value: _info_scene_entity.metadata.plane
@@ -312231,6 +314924,9 @@ tools:
           - set:
               field: _srd65_selected_point
               value: _info_position
+          - set:
+              field: _srd65_selected_point_body
+              value: _info_scene_entity
           - set:
               field: _srd65_selected_plane
               value: _info_scene_entity.metadata.plane
@@ -312308,6 +315004,16 @@ tools:
                     field: _srd65_selected_point
                     value: _illumination_origin
                 - set:
+                    field: _srd65_selected_point_body
+                    value:
+                      position: _srd65_selected_point
+                      footprint:
+                        kind: '''box'''
+                        half_extents:
+                        - 0
+                        - 0
+                      height: 0
+                - set:
                     field: _srd65_selected_plane
                     value: _illumination_plane
     - require:
@@ -312324,6 +315030,16 @@ tools:
           end: '{_srd65_selected_point}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _srd65_dispel_origin_body
+          - _srd65_selected_point_body
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 120
           error: The actual Dispel target is outside 120 feet.
@@ -312897,10 +315613,16 @@ tools:
           value: max(0, _bond_caster_frame.position[2] - _bond_steed_frame.position[2] - _bond_steed_frame.height,
             _bond_steed_frame.position[2] - _bond_caster_frame.position[2] - _bond_caster_frame.height)
       - set:
-          field: _bond_distance_squared
-          value: _bond_horizontal ** 2 + _bond_vertical ** 2
-      - condition: _bond_caster_frame.metadata.plane == _bond_steed_frame.metadata.plane and _bond_distance_squared
-          <= 25 + 0.000000001
+          field: _grid_bodies
+          value:
+          - _bond_caster_frame
+          - _bond_steed_frame
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _bond_grid_distance: _grid_distance
+      - condition: _bond_caster_frame.metadata.plane == _bond_steed_frame.metadata.plane and _bond_grid_distance <= 5
         on_true:
         - set:
             field: _life_bond_steed_id
@@ -313175,11 +315897,17 @@ tools:
         value: max(0, _bond_caster_frame.position[2] - _bond_steed_frame.position[2] - _bond_steed_frame.height,
           _bond_steed_frame.position[2] - _bond_caster_frame.position[2] - _bond_caster_frame.height)
     - set:
-        field: _bond_distance_squared
-        value: _bond_horizontal ** 2 + _bond_vertical ** 2
+        field: _grid_bodies
+        value:
+        - _bond_caster_frame
+        - _bond_steed_frame
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _bond_grid_distance: _grid_distance
     - require:
-        condition: _bond_caster_frame.metadata.plane == _bond_steed_frame.metadata.plane and _bond_distance_squared
-          <= 25 + 0.000000001
+        condition: _bond_caster_frame.metadata.plane == _bond_steed_frame.metadata.plane and _bond_grid_distance <= 5
         error: Healing Touch needs a creature actually within 5 feet on the same plane.
     metadata:
       category: internal
@@ -313584,11 +316312,17 @@ tools:
         value: max(0, _bond_caster_frame.position[2] - _bond_steed_frame.position[2] - _bond_steed_frame.height,
           _bond_steed_frame.position[2] - _bond_caster_frame.position[2] - _bond_caster_frame.height)
     - set:
-        field: _bond_distance_squared
-        value: _bond_horizontal ** 2 + _bond_vertical ** 2
+        field: _grid_bodies
+        value:
+        - _bond_caster_frame
+        - _bond_steed_frame
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _bond_grid_distance: _grid_distance
     - require:
-        condition: _bond_caster_frame.metadata.plane == _bond_steed_frame.metadata.plane and _bond_distance_squared
-          <= 3600 + 0.000000001
+        condition: _bond_caster_frame.metadata.plane == _bond_steed_frame.metadata.plane and _bond_grid_distance <= 60
         error: Fell Glare needs an actual creature within 60 feet on the same plane.
     - call: resolve_srd_scene_relation
       params:
@@ -313819,6 +316553,12 @@ tools:
           end: '{destination}'
         export_context:
           _scene_distance: _scene_distance
+      - call: measure_srd_point_grid_distance
+        params:
+          start: '{_fey_body.position}'
+          point: '{destination}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 60
           error: Fey Step cannot exceed 60 feet from the actual steed.
@@ -314487,10 +317227,17 @@ tools:
           value: max(0, _bond_caster_frame.position[2] - _bond_steed_frame.position[2] - _bond_steed_frame.height,
             _bond_steed_frame.position[2] - _bond_caster_frame.position[2] - _bond_caster_frame.height)
       - set:
-          field: _bond_distance_squared
-          value: _bond_horizontal ** 2 + _bond_vertical ** 2
+          field: _grid_bodies
+          value:
+          - _bond_caster_frame
+          - _bond_steed_frame
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _bond_grid_distance: _grid_distance
       - require:
-          condition: _bond_distance_squared <= 25 + 0.000000001
+          condition: _bond_grid_distance <= 5
           error: The actual mount or dismount space must be within five feet.
       - set:
           field: _steed_mount_destination
@@ -314879,10 +317626,17 @@ tools:
           value: max(0, _bond_caster_frame.position[2] - _bond_steed_frame.position[2] - _bond_steed_frame.height,
             _bond_steed_frame.position[2] - _bond_caster_frame.position[2] - _bond_caster_frame.height)
       - set:
-          field: _bond_distance_squared
-          value: _bond_horizontal ** 2 + _bond_vertical ** 2
+          field: _grid_bodies
+          value:
+          - _bond_caster_frame
+          - _bond_steed_frame
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _bond_grid_distance: _grid_distance
       - require:
-          condition: _bond_distance_squared <= 25 + 0.000000001
+          condition: _bond_grid_distance <= 5
           error: The actual mount or dismount space must be within five feet.
       - set:
           field: _steed_mount_excluded
@@ -315343,11 +318097,11 @@ tools:
         value: (origin[0] - _mass_cure_nearest_x) ** 2 + (origin[1] - _mass_cure_nearest_y) ** 2 + (origin[2]
           - _mass_cure_nearest_z) ** 2
     - require:
-        condition: _mass_cure_distance_squared <= 60 ** 2 + 0.000000001
+        condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(origin[0] - _mass_cure_nearest[0]), abs(origin[1] - _mass_cure_nearest[1]), abs(origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 60
         error: Mass Cure Wounds' actual chosen point exceeds 60 feet.
     - set:
         field: _mass_cure_distance
-        value: _mass_cure_distance_squared ** 0.5
+        value: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(origin[0] - _mass_cure_nearest[0]), abs(origin[1] - _mass_cure_nearest[1]), abs(origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001)
     - call: srd_information_barriers
       params:
         start: '{_mass_cure_nearest}'
@@ -315981,11 +318735,11 @@ tools:
             _mass_cure_nearest: _mass_cure_nearest
             _mass_cure_distance_squared: _mass_cure_distance_squared
         - require:
-            condition: _mass_cure_distance_squared <= 150 ** 2 + 0.000000001
+            condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 150
             error: An actual Fire Storm cube origin exceeds 150 feet.
         - set:
             field: _fire_storm_distance
-            value: max(_fire_storm_distance, _mass_cure_distance_squared ** 0.5)
+            value: max(_fire_storm_distance, lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001))
         - set:
             field: _fire_cube_max
             value:
@@ -316305,7 +319059,7 @@ tools:
             _mass_cure_nearest: _mass_cure_nearest
             _mass_cure_distance_squared: _mass_cure_distance_squared
         - require:
-            condition: _mass_cure_distance_squared <= 150 ** 2 + 0.000000001
+            condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_requested_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_requested_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_requested_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 150
             error: An actual Fire Storm cube origin exceeds 150 feet.
         - set:
             field: _fire_placement_start
@@ -316433,6 +319187,16 @@ tools:
         end: '{_environment_cast_origin}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+        point: '{_environment_cast_origin}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= _environment_profile.range_feet
         error: The chosen environment origin is outside the spell's range.
@@ -319395,6 +322159,16 @@ tools:
           end: '{_bond_target_scene.position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _bond_caster_scene
+          - _bond_target_scene
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
       - set:
           field: _ward_source_active
           value: caster_state.hp > 0 and _bond_caster_scene.metadata.plane == _bond_target_scene.metadata.plane
@@ -332976,6 +335750,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - spatial_query:
         scene: state.spatial_scene
         operation: exposure
@@ -333057,6 +335841,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - spatial_query:
         scene: state.spatial_scene
         operation: exposure
@@ -343796,10 +346590,17 @@ tools:
           value: max(0, _bond_caster_frame.position[2] - _bond_steed_frame.position[2] - _bond_steed_frame.height,
             _bond_steed_frame.position[2] - _bond_caster_frame.position[2] - _bond_caster_frame.height)
       - set:
-          field: _bond_distance_squared
-          value: _bond_horizontal ** 2 + _bond_vertical ** 2
+          field: _grid_bodies
+          value:
+          - _bond_caster_frame
+          - _bond_steed_frame
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _bond_grid_distance: _grid_distance
       - require:
-          condition: _bond_distance_squared <= 25 + 0.000000001
+          condition: _bond_grid_distance <= 5
           error: The actual mount or dismount space must be within five feet.
       - set:
           field: _steed_mount_excluded
@@ -344292,8 +347093,7 @@ tools:
           value: _sunburst_plane
       - set:
           field: _instant_origin_distance
-          value: ceil(((_instant_origin[0] - _sunburst_range_start[0]) ** 2 + (_instant_origin[1] - _sunburst_range_start[1])
-            ** 2 + (_instant_origin[2] - _sunburst_range_start[2]) ** 2) ** 0.5)
+          value: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_instant_origin[0] - _sunburst_range_start[0]), abs(_instant_origin[1] - _sunburst_range_start[1]), abs(_instant_origin[2] - _sunburst_range_start[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001)
     - call: collect_srd_sunburst_cover_targets
       params:
         source_state: '{_caster_state_id}'
@@ -344430,12 +347230,19 @@ tools:
         _scene_can_see: _scene_can_see
         _scene_can_hear: _scene_can_hear
         _scene_exposure: _scene_exposure
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_caster_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
     - require:
-        condition: _scene_same_plane == true and _scene_line_of_sight == true and _scene_distance <= range_feet
+        condition: _scene_same_plane == true and _scene_line_of_sight == true and _grid_distance <= range_feet
         error: The actual combat recipient is beyond range or lacks a clear path on this plane.
     - set:
         field: _coord_fact_target_distance
-        value: _scene_distance
+        value: _grid_distance
     - set:
         field: _coord_fact_caster_can_see_target
         value: _scene_can_see
@@ -344444,7 +347251,7 @@ tools:
         value: _scene_can_hear
     - set:
         field: _coord_fact_caster_can_touch_target
-        value: _scene_distance <= 5
+        value: _grid_distance <= 5
     - set:
         field: _coord_fact_cover
         value: '''none'''
@@ -344566,9 +347373,7 @@ tools:
           value: _sunburst_origin
       - set:
           field: _control_area_origin_distance
-          value: ceil(((_sunburst_origin[0] - _sunburst_range_start[0]) ** 2 + (_sunburst_origin[1] -
-            _sunburst_range_start[1]) ** 2 + (_sunburst_origin[2] - _sunburst_range_start[2]) ** 2) **
-            0.5)
+          value: state.spatial_scene.map.grid.cell_size * ceil(max(abs(_sunburst_origin[0] - _sunburst_range_start[0]), abs(_sunburst_origin[1] - _sunburst_range_start[1]), abs(_sunburst_origin[2] - _sunburst_range_start[2])) * state.spatial_scene.map.grid.cell_size ** -1 - 0.000001)
     - call: collect_srd_sunburst_cover_targets
       params:
         source_state: '{_caster_state_id}'
@@ -346997,6 +349802,12 @@ tools:
         end: '{destination}'
       export_context:
         _scene_distance: _scene_distance
+    - call: measure_srd_point_grid_distance
+      params:
+        start: '{_revised_misty_caster.position}'
+        point: '{destination}'
+      export_context:
+        _scene_distance: _grid_distance
     - require:
         condition: _scene_distance <= 30
         error: The chosen destination exceeds the spell's actual teleport range.
@@ -348436,6 +351247,16 @@ tools:
           end: '{_hand_incoming_force.position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _info_scene_entity
+          - _hand_incoming_force
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _scene_distance: _grid_distance
       - require:
           condition: _scene_distance <= 30 and _object_now < _utility_record.expires_tick
           error: Place this live hand within its native thirty-foot caster range.
@@ -352012,8 +354833,57 @@ tools:
           error: Starting coordinate combat needs one combat_scenes entry or a saved scene.
       on_false:
       - set:
-          field: _reentry_requested
+          field: _reentry_shape_scene
           value: scenes[0]
+      - set:
+          field: _reentry_shape_geometry
+          value: []
+      - set:
+          field: _reentry_shape_geometry_defaults
+          value:
+            occupies_cells: true
+            metadata: {}
+      - set:
+          field: _reentry_shape_rows
+          value: _reentry_shape_scene.geometry
+      - for_each:
+          collection: _reentry_shape_rows
+          as: _reentry_shape_item
+          do:
+          - set:
+              field: _reentry_shape_filled
+              value: merge(_reentry_shape_geometry_defaults, _reentry_shape_item)
+          - list_push:
+              list: _reentry_shape_geometry
+              value: _reentry_shape_filled
+      - set:
+          field: _reentry_shape_zones
+          value: []
+      - set:
+          field: _reentry_shape_zone_defaults
+          value:
+            metadata: {}
+      - set:
+          field: _reentry_shape_rows
+          value: _reentry_shape_scene.zones
+      - for_each:
+          collection: _reentry_shape_rows
+          as: _reentry_shape_item
+          do:
+          - set:
+              field: _reentry_shape_filled
+              value: merge(_reentry_shape_zone_defaults, _reentry_shape_item)
+          - list_push:
+              list: _reentry_shape_zones
+              value: _reentry_shape_filled
+      - set:
+          field: _reentry_shape_changes
+          value:
+            geometry: _reentry_shape_geometry
+            zones: _reentry_shape_zones
+      - set:
+          field: _reentry_requested
+          value: merge(_reentry_shape_scene, _reentry_shape_changes)
       - set:
           field: lasting_state.lite_combat_scene_admission
           value: _reentry_requested
@@ -363604,8 +366474,9 @@ tools:
         value: null
     - set:
         field: _coordinate_reactor_ready
-        value: reactor_state.is_alive == true and reactor_state.reaction_available == true and reactor_state.available_reactions
-          != null and 'opportunity_attack' in reactor_state.available_reactions and reactor_state.opportunity_attacks_blocked
+        value: reactor_state.is_alive == true and reactor_state.reaction_available == true and (reactor_state.creature_kind
+          == 'character' or (reactor_state.available_reactions != null and 'opportunity_attack' in reactor_state.available_reactions))
+          and reactor_state.opportunity_attacks_blocked
           != true and reactor_state.melee_reach != null and reactor_state.melee_reach > 0 and _reactor_state_id
           != _mover_state_id and _reactor_state_id not in ignored and combat.disengaged_actor != _mover_state_id
     - set:
@@ -370873,6 +373744,287 @@ parameter_declarations:
     max_items: 1
     items:
       type: object
+      additionalProperties: false
+      required:
+      - format
+      - map
+      - geometry
+      - entities
+      - zones
+      - terrain
+      properties:
+        format:
+          type: integer
+          enum:
+          - 1
+        map:
+          type: object
+          additionalProperties: false
+          required:
+          - id
+          - revision
+          - bounds
+          - grid
+          - layers
+          properties:
+            id:
+              type: string
+            revision:
+              type: integer
+              minimum: 0
+            bounds:
+              type: object
+              additionalProperties: false
+              required:
+              - min
+              - max
+              properties:
+                min:
+                  type: array
+                  items:
+                    type: number
+                max:
+                  type: array
+                  items:
+                    type: number
+            grid:
+              type: object
+              additionalProperties: false
+              required:
+              - cell_size
+              - unit
+              - origin
+              properties:
+                cell_size:
+                  type: number
+                unit:
+                  type: string
+                  enum:
+                  - ft
+                origin:
+                  type: array
+                  items:
+                    type: number
+            layers:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                - id
+                - min_elevation
+                - max_elevation
+                properties:
+                  id:
+                    type: string
+                  min_elevation:
+                    type: number
+                  max_elevation:
+                    type: number
+        geometry:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - map_id
+            - volume
+            - active
+            - movement
+            - visibility
+            - destroyed
+            properties:
+              id:
+                type: string
+              map_id:
+                type: string
+              volume:
+                type: object
+                additionalProperties: false
+                required:
+                - kind
+                - min
+                - max
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                    - box
+                  min:
+                    type: array
+                    items:
+                      type: number
+                  max:
+                    type: array
+                    items:
+                      type: number
+              active:
+                type: boolean
+              movement:
+                type: string
+                enum:
+                - passable
+                - blocking
+              occupies_cells:
+                type: boolean
+              visibility:
+                type: string
+                enum:
+                - clear
+                - opaque
+              metadata:
+                type: object
+              destroyed:
+                type: object
+                additionalProperties: false
+                required:
+                - active
+                - movement
+                - visibility
+                properties:
+                  active:
+                    type: boolean
+                  movement:
+                    type: string
+                    enum:
+                    - passable
+                    - blocking
+                  visibility:
+                    type: string
+                    enum:
+                    - clear
+                    - opaque
+        entities:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - map_id
+            - position
+            - footprint
+            - height
+            - facing
+            - active
+            - movement
+            - visibility
+            - metadata
+            properties:
+              id:
+                type: string
+              map_id:
+                type: string
+              position:
+                type: array
+                items:
+                  type: number
+              footprint:
+                type: object
+                additionalProperties: false
+                required:
+                - kind
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                    - box
+                    - circle
+                  half_extents:
+                    type: array
+                    items:
+                      type: number
+                  radius:
+                    type: number
+              height:
+                type: number
+              facing:
+                type: array
+                items:
+                  type: number
+              active:
+                type: boolean
+              movement:
+                type: string
+                enum:
+                - passable
+                - blocking
+              visibility:
+                type: string
+                enum:
+                - clear
+                - opaque
+              metadata:
+                type: object
+        zones:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - map_id
+            - shape
+            properties:
+              id:
+                type: string
+              map_id:
+                type: string
+              shape:
+                type: object
+                additionalProperties: false
+                required:
+                - kind
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                    - box
+                    - cylinder
+                  min:
+                    type: array
+                    items:
+                      type: number
+                  max:
+                    type: array
+                    items:
+                      type: number
+                  center:
+                    type: array
+                    items:
+                      type: number
+                  radius:
+                    type: number
+                  height:
+                    type: number
+              metadata:
+                type: object
+        terrain:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - cell
+            - layer_id
+            - cost
+            properties:
+              cell:
+                type: array
+                items:
+                  type: integer
+                  minimum: 0
+              layer_id:
+                type: string
+              cost:
+                type: number
+    description: 'One spatial scene, format 1. Geometry entries are walls, doors and other blockers:
+      volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and
+      visibility after destruction. occupies_cells (default true) and metadata (default {}) may be
+      left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height);
+      zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]} or {kind:
+      circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.'
   param_body_a9b6a6723d314fb4:
     name: body
     type: array
@@ -370888,6 +374040,24 @@ parameter_declarations:
     default: []
     items:
       type: object
+      additionalProperties: false
+      required:
+      - kind
+      - min
+      - max
+      properties:
+        kind:
+          type: string
+          enum:
+          - box
+        min:
+          type: array
+          items:
+            type: number
+        max:
+          type: array
+          items:
+            type: number
     max_items: 16
   param_prior_rows_464051e4efe9371d:
     name: prior_rows
@@ -370906,6 +374076,23 @@ parameter_declarations:
     default: []
     items:
       type: object
+      additionalProperties: false
+      required:
+      - min
+      - max
+      properties:
+        kind:
+          type: string
+          enum:
+          - box
+        min:
+          type: array
+          items:
+            type: number
+        max:
+          type: array
+          items:
+            type: number
   param_guards_wards_stairs_f66148a48d686363:
     name: guards_wards_stairs
     type: array
@@ -370913,6 +374100,23 @@ parameter_declarations:
     default: []
     items:
       type: object
+      additionalProperties: false
+      required:
+      - min
+      - max
+      properties:
+        kind:
+          type: string
+          enum:
+          - box
+        min:
+          type: array
+          items:
+            type: number
+        max:
+          type: array
+          items:
+            type: number
   param_animated_object_ids_0efdf79792267d7a:
     name: animated_object_ids
     type: array

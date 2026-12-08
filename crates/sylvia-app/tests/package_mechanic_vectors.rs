@@ -10,7 +10,6 @@ mod mechanic_common;
 
 use mechanic_common::{hex, record, Runtimes};
 use serde_json::Value as Json;
-use std::path::Path;
 
 fn compare(name: &str, actual: &Json, wanted: &Json, failures: &mut Vec<String>) {
     let mut wanted = wanted.clone();
@@ -43,7 +42,6 @@ fn package_mechanics_run_as_python() {
         documents: vectors["documents"].as_object().unwrap(),
         states: &vectors["states"],
         riichi: hex(catalog["riichi"]["runtime_hex"].as_str().unwrap()),
-        root: Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
     };
     let mut failures = Vec::new();
     let cases = vectors["cases"].as_array().unwrap();

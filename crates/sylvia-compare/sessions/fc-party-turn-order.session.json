@@ -3,7 +3,7 @@
   "description": "test_fc_party_combat with fixed identities: The Long Way Round started with a Player Character and a companion, the veteran guard prepared, and the group encounter played in its initiative order.",
   "standin": true,
   "env": {
-    "SYLVIA_GM_FIXED_IDS": "fc-party-1"
+    "SYLVIA_GM_FIXED_IDS": "fc-party-1.15"
   },
   "summarise_tables": [
     "^package_",

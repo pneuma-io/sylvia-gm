@@ -843,7 +843,7 @@
      "code": "invalid_campaign_plan",
      "message": "No Ruleset Campaign Plan is invalid: no Builder chat has made a Plan for this Interview; use Create New Campaign Plan first",
      "diagnostics": [],
-     "diagnostic_id": "52bfd2cddbac4acba3cea08747e7e2fb"
+     "diagnostic_id": "bf7a447d29694ffd849c983d6475168e"
     }
    }
   },
@@ -1029,7 +1029,7 @@
         "tool_name": "write_file",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"path\":\"campaign-plan.json\",\"content\":\"{\\n  \\\"format_id\\\": \\\"sylvia-gm-campaign-plan\\\",\\n  \\\"format_version\\\": 2,\\n  \\\"id\\\": \\\"harbour-lights\\\",\\n  \\\"revision\\\": 1,\\n  \\\"title\\\": \\\"Harbour Lights\\\",\\n  \\\"premise\\\": \\\"The lighthouse at Gull Point went dark the night the Marigold failed to come home.\\\",\\n  \\\"tone\\\": \\\"Quiet, salt-worn mystery with warm people and cold water.\\\",\\n  \\\"intended_player_experience\\\": \\\"Ask questions, follow small clues and decide who to trust in a harbour town.\\\",\\n  \\\"bindings\\\": {\\n    \\\"ruleset\\\": null,\\n    \\\"campaign_setting\\\": null,\\n    \\\"package_closure_sha256\\\": \\\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\\\"\\n  },\\n  \\\"boundaries\\\": [],\\n  \\\"starting_party\\\": {\\n    \\\"player_character\\\": {\\n      \\\"mode\\\": \\\"compatible\\\"\\n    },\\n    \\\"required_companions\\\": [],\\n    \\\"custom_companions\\\": {\\n      \\\"minimum\\\": 0,\\n      \\\"maximum\\\": 5\\n    }\\n  },\\n  \\\"starting_location\\\": {\\n    \\\"id\\\": \\\"gull-point\\\",\\n    \\\"path\\\": \\\"entities/gull-point\\\"\\n  },\\n  \\\"setting_references\\\": {\\n    \\\"locations\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"path\\\": \\\"entities/gull-point\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"path\\\": \\\"entities/saltmarket\\\"\\n      }\\n    ],\\n    \\\"npcs\\\": [\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"path\\\": \\\"entities/old-fen\\\"\\n      }\\n    ],\\n    \\\"items\\\": [\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"path\\\": \\\"entities/brass-lens\\\"\\n      }\\n    ],\\n    \\\"factions\\\": [\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"path\\\": \\\"entities/net-menders\\\"\\n      }\\n    ],\\n    \\\"creatures\\\": [],\\n    \\\"lore\\\": []\\n  },\\n  \\\"initial_state\\\": {\\n    \\\"entities\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"gull-point\\\",\\n          \\\"path\\\": \\\"entities/gull-point\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Gull Point Lighthouse\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A white tower on the headland. Its lamp has been dark for three nights.\\\",\\n          \\\"status\\\": \\\"Dark\\\",\\n          \\\"region\\\": \\\"North headland\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"saltmarket\\\",\\n          \\\"path\\\": \\\"entities/saltmarket\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Saltmarket\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Fish stalls, rope sellers and gossip under canvas awnings.\\\",\\n          \\\"region\\\": \\\"Harbour\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"harbourmaster-ida\\\",\\n          \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Harbourmaster Ida Brandt\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Keeps the tide book and every rumour in town.\\\",\\n          \\\"location\\\": \\\"Harbour office\\\",\\n          \\\"allegiance\\\": \\\"The town\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"old-fen\\\",\\n          \\\"path\\\": \\\"entities/old-fen\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Old Fen\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"The last keeper before the light was automated.\\\",\\n          \\\"location\\\": \\\"The Saltmarket\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"kind\\\": \\\"object\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"brass-lens\\\",\\n          \\\"path\\\": \\\"entities/brass-lens\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Brass lens\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A palm-sized lens from the lighthouse lamp, scratched on one side.\\\",\\n          \\\"purpose\\\": \\\"Shows faint writing on the lighthouse glass when held to the light.\\\",\\n          \\\"location\\\": \\\"Gull Point Lighthouse\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"kind\\\": \\\"group\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"net-menders\\\",\\n          \\\"path\\\": \\\"entities/net-menders\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Net-Menders\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A guild of fishers who mend nets and keep old harbour customs.\\\",\\n          \\\"goals\\\": [\\n            \\\"Bring the Marigold home\\\",\\n            \\\"Keep the light burning\\\"\\n          ]\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"captain-vane\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"captain-vane\\\",\\n          \\\"path\\\": \\\"entities/captain-vane\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Captain Vane\\\",\\n          \\\"visibility\\\": \\\"gm_private\\\",\\n          \\\"description\\\": \\\"Owner of the Marigold, alive and hiding.\\\",\\n          \\\"location\\\": \\\"Sealed cellar\\\"\\n        }\\n      }\\n    ],\\n    \\\"facts\\\": [\\n      {\\n        \\\"id\\\": \\\"marigold-missing\\\",\\n        \\\"fact\\\": \\\"The fishing boat Marigold has not returned for three nights.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      },\\n      {\\n        \\\"id\\\": \\\"light-dark\\\",\\n        \\\"fact\\\": \\\"Gull Point Lighthouse went dark the same night.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      }\\n    ],\\n    \\\"mechanics\\\": []\\n  },\\n  \\\"structure\\\": [\\n    {\\n      \\\"id\\\": \\\"act-1\\\",\\n      \\\"title\\\": \\\"The dark tower\\\",\\n      \\\"summary\\\": \\\"Find out why the light went out.\\\",\\n      \\\"situations\\\": [\\n        \\\"The party arrives at Gull Point at dusk as the town gathers on the quay.\\\"\\n      ],\\n      \\\"branches\\\": [\\n        \\\"Ask the Harbourmaster, or climb the tower first.\\\"\\n      ],\\n      \\\"consequences\\\": [\\n        \\\"What the party learns changes who in town will talk to them.\\\"\\n      ],\\n      \\\"dynamic_encounter_guidance\\\": [\\n        \\\"Use the recorded people and places; record new ones as they appear.\\\"\\n      ],\\n      \\\"planned_encounters\\\": [],\\n      \\\"objectives\\\": [\\n        \\\"relight\\\"\\n      ],\\n      \\\"setting_refs\\\": [\\n        \\\"entities/gull-point\\\",\\n        \\\"entities/harbourmaster-ida\\\"\\n      ]\\n    }\\n  ],\\n  \\\"objectives\\\": [\\n    {\\n      \\\"id\\\": \\\"relight\\\",\\n      \\\"title\\\": \\\"Relight Gull Point\\\",\\n      \\\"description\\\": \\\"Learn why the lamp failed and light it again.\\\",\\n      \\\"completion_conditions\\\": [\\n        \\\"The lamp at Gull Point is lit again in play.\\\"\\n      ]\\n    }\\n  ],\\n  \\\"ending\\\": {\\n    \\\"mode\\\": \\\"finite\\\",\\n    \\\"outcomes\\\": [\\n      {\\n        \\\"id\\\": \\\"light-restored\\\",\\n        \\\"outcome\\\": \\\"The light burns again over the harbour.\\\",\\n        \\\"conditions\\\": [\\n          \\\"The lamp at Gull Point is lit again in play.\\\"\\n        ],\\n        \\\"immediate_aftermath\\\": [\\n          \\\"The town gathers on the quay.\\\"\\n        ],\\n        \\\"after_story\\\": null,\\n        \\\"open_world\\\": false\\n      }\\n    ]\\n  },\\n  \\\"gm_guidance\\\": {\\n    \\\"instructions\\\": \\\"Play the mystery from the recorded world. No mechanics.\\\",\\n    \\\"player_freedom\\\": \\\"The player chooses where to go and whom to trust.\\\",\\n    \\\"preparation_detail\\\": \\\"This short Plan is enough.\\\",\\n    \\\"railroading\\\": \\\"Light; let clues lead.\\\"\\n  },\\n  \\\"secrets\\\": [],\\n  \\\"side_content\\\": [],\\n  \\\"completion_conditions\\\": [\\n    \\\"The lamp at Gull Point is lit again in play.\\\"\\n  ],\\n  \\\"continuation_conditions\\\": [],\\n  \\\"failure_conditions\\\": [],\\n  \\\"unsupported_mechanics\\\": []\\n}\\n\"}",
-        "provider_response_id": "provider-response-dadf8a4058fc4b47bb59de9e7bfb46a8",
+        "provider_response_id": "provider-response-7c79891e2c9749a0852e8bf39a77a774",
         "result": {
          "success": true,
          "bytes_written": 6982,
@@ -1051,7 +1051,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-8eba93bde85044d7bbaf49e5f3aaec43"
+        "provider_response_id": "provider-response-63dbd39ea8ed4fa5a9b117b0a12c6cb4"
        },
        "canonical_sequence": null
       }
@@ -1090,7 +1090,7 @@
         "tool_name": "write_file",
         "tool_call_id": "standin-mechanic-2",
         "arguments": "{\"path\":\"campaign-plan.md\",\"content\":\"# Harbour Lights\\n\\nThe lighthouse at Gull Point went dark the night the Marigold failed to come home.\\n\\nThe party arrives at Gull Point at dusk. The town wants the light back, and someone knows more than they say.\\n\"}",
-        "provider_response_id": "provider-response-bda325851a6a4244a34f3dbaede7f3fe",
+        "provider_response_id": "provider-response-d8753fa998334acebd2d24d6c3740b51",
         "result": {
          "success": true,
          "bytes_written": 212,
@@ -1112,7 +1112,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-bee5c1e9c5ed4399a104d8a0610fd01b"
+        "provider_response_id": "provider-response-2c1961b6fc14422592ad0faa680b4e0e"
        },
        "canonical_sequence": null
       }
@@ -1889,7 +1889,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:52510"
+     "127.0.0.1:49705"
     ],
     [
      "authorization",
@@ -2699,7 +2699,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:52510"
+     "127.0.0.1:49705"
     ],
     [
      "authorization",
@@ -3528,7 +3528,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:52510"
+     "127.0.0.1:49705"
     ],
     [
      "authorization",
@@ -4365,7 +4365,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:52510"
+     "127.0.0.1:49705"
     ],
     [
      "authorization",
@@ -8605,8 +8605,8 @@
      "chunk_sha256",
      "data"
     ],
-    "row_count": 340,
-    "rows_sha256": "f0113c482e72258ce20978081d5f078ca9cb59d9aa302540ff6f85fbe8417426"
+    "row_count": 342,
+    "rows_sha256": "43921dacaa9d34b18bfc193aea35335cf209bb29d73ac594481ff18384d50525"
    },
    "package_blobs": {
     "columns": [
@@ -8615,7 +8615,7 @@
      "chunk_count"
     ],
     "row_count": 58,
-    "rows_sha256": "6d7535d027e97acd3d2c76000c5c061a55c852a2026443602451f41233ab6640"
+    "rows_sha256": "79f9572fc34912753f4f8e3d4bbeec9b8b3845c30be12984626d996cd943a626"
    },
    "package_candidate_memberships": {
     "columns": [
@@ -8626,7 +8626,7 @@
      "content_sha256"
     ],
     "row_count": 4,
-    "rows_sha256": "58eaa87feb44c31b4dc1399f61b83e42198b748f9f04f5d6c73667af4698f5f4"
+    "rows_sha256": "e202dfabafacdb736bf4e03badae73f266a501208b995a9eb9ec0d343ca6ea19"
    },
    "package_candidates": {
     "columns": [
@@ -8637,7 +8637,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "e588f60245a8165d7ceaf674c0ffbe995a9327247fa72a56d8b5d030de145d98"
+    "rows_sha256": "eeba5ae78b85eb45da25f7f7a5c239b928fa86518cfdb879bee5bb9e605bf8ec"
    },
    "package_capabilities": {
     "columns": [
@@ -8648,7 +8648,7 @@
      "capability"
     ],
     "row_count": 16,
-    "rows_sha256": "9f5dd33222cf1a28e67edca38173cee77a43857b21b762e52de4768a07e3f933"
+    "rows_sha256": "8e76a9a2f02569895d768d8cbd6f4f252eab507a1e5dac6e08cc88d4794be839"
    },
    "package_dependencies": {
     "columns": [
@@ -8663,7 +8663,7 @@
      "dependency_namespace"
     ],
     "row_count": 2,
-    "rows_sha256": "4791c9cf7f670910482d82ff027cdcc278cea553dccc8da94582c8966388d476"
+    "rows_sha256": "51187f4b396b3d20aea0d3a7f9a23a154a0243f9c4f85f964e5f363160af5a3f"
    },
    "package_exact_dependencies": {
     "columns": [
@@ -8678,7 +8678,7 @@
      "dependency_content_sha256"
     ],
     "row_count": 2,
-    "rows_sha256": "9790656ce276bde405f979a15fece98767f9530640ae80c56d756b4ac5e167ce"
+    "rows_sha256": "42707625df86dae8f07a5f7ac66cc53095c90e2a698ffbd05b8abc5a8bbd6ff4"
    },
    "package_manifest_files": {
     "columns": [
@@ -8691,7 +8691,7 @@
      "blob_sha256"
     ],
     "row_count": 64,
-    "rows_sha256": "3ce331b435a9cfde280a1e376b08b3239b650c35945d7649aa61f2cadefbfd7d"
+    "rows_sha256": "feadf31c744a540536dfd7a93a0970820195d0c694280d910d3f546974962f97"
    },
    "package_manifests": {
     "columns": [
@@ -8706,7 +8706,7 @@
      "status"
     ],
     "row_count": 4,
-    "rows_sha256": "ae7965cded66d43313612398a56f3545d33517cd05d0b53d4e04014a4e24b8b7"
+    "rows_sha256": "a73426a934c932c5179b379acc0771bbe68abb158bbb87a4dfc71624941522ed"
    },
    "package_participant_artifacts": {
     "columns": [
@@ -8720,7 +8720,7 @@
      "schema_json"
     ],
     "row_count": 2,
-    "rows_sha256": "c1724be2acaaa0276c2f10637e0ae586fcecd1acaaa9177f90c2a614734f5a55"
+    "rows_sha256": "b4a813a9974dd850c7d30ea24317f489888252d3cd5ceb78304f995090ee63ba"
    },
    "package_prompt_fragments": {
     "columns": [
@@ -8732,7 +8732,7 @@
      "capability"
     ],
     "row_count": 2,
-    "rows_sha256": "20ab355e2fe5b9cc7abe4c7acd9bfb1595e60a9bd80aff22009827684ab8c142"
+    "rows_sha256": "30ace7f39c2c36bfd9406efaf73c8a25a78eff3f971307cac4005a4670312328"
    },
    "package_read_leases": {
     "columns": [
@@ -8758,7 +8758,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "8175431babc001d77e69a5aa91441547a341d1b29fead24afec62b0445739655"
+    "rows_sha256": "ab933f7ada6f89ecc6677a92d3c168d366c7529128b232c8e089aa60ed31feea"
    },
    "package_staging_chunks": {
     "columns": [
@@ -8772,8 +8772,8 @@
      "chunk_sha256",
      "data"
     ],
-    "row_count": 346,
-    "rows_sha256": "2964f0e2f69e7c5eed25bae4bc05f025f2ecf7078bc977751f30a220b66f5fb5"
+    "row_count": 348,
+    "rows_sha256": "131839c6ed8cf115f34ffd5ec57b8591e200a25e4a211eb5632777d012cb7346"
    },
    "package_tools": {
     "columns": [
@@ -8788,8 +8788,8 @@
      "turn_statuses_json",
      "writers_json"
     ],
-    "row_count": 186,
-    "rows_sha256": "e73aab0c4600c545fc906efdaebeda84afb7547f6e1a976646cd55ea44aa7f18"
+    "row_count": 190,
+    "rows_sha256": "78c5a780c0585256bbf5937cd6bea25f494ee03d024d110a025463c2155821dd"
    },
    "package_ui_surfaces": {
     "columns": [
@@ -8801,7 +8801,7 @@
      "capability"
     ],
     "row_count": 6,
-    "rows_sha256": "54dd046542e7758f8f3e70f764ee2b2fdeba6d54504d125549d973978905f36d"
+    "rows_sha256": "c09c908fd9ac42c199ace3bfdb87dcc549049a8296568a0488c1f4eabb803a8c"
    },
    "packages": {
     "columns": [
@@ -8811,7 +8811,7 @@
      "capabilities_json"
     ],
     "row_count": 4,
-    "rows_sha256": "aa7abb7d6f585e980ceb446957c81e9a9e4d2843bcdeabaa98b3af44887e92f2"
+    "rows_sha256": "bd3c4014b7dce0388d064de8d8eda78045d3673538d34eba7cecd4a61a7df73f"
    },
    "participant_adaptations": {
     "columns": [
@@ -9080,7 +9080,7 @@
         },
         "arguments": "{\"path\":\"campaign-plan.json\",\"content\":\"{\\n  \\\"format_id\\\": \\\"sylvia-gm-campaign-plan\\\",\\n  \\\"format_version\\\": 2,\\n  \\\"id\\\": \\\"harbour-lights\\\",\\n  \\\"revision\\\": 1,\\n  \\\"title\\\": \\\"Harbour Lights\\\",\\n  \\\"premise\\\": \\\"The lighthouse at Gull Point went dark the night the Marigold failed to come home.\\\",\\n  \\\"tone\\\": \\\"Quiet, salt-worn mystery with warm people and cold water.\\\",\\n  \\\"intended_player_experience\\\": \\\"Ask questions, follow small clues and decide who to trust in a harbour town.\\\",\\n  \\\"bindings\\\": {\\n    \\\"ruleset\\\": null,\\n    \\\"campaign_setting\\\": null,\\n    \\\"package_closure_sha256\\\": \\\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\\\"\\n  },\\n  \\\"boundaries\\\": [],\\n  \\\"starting_party\\\": {\\n    \\\"player_character\\\": {\\n      \\\"mode\\\": \\\"compatible\\\"\\n    },\\n    \\\"required_companions\\\": [],\\n    \\\"custom_companions\\\": {\\n      \\\"minimum\\\": 0,\\n      \\\"maximum\\\": 5\\n    }\\n  },\\n  \\\"starting_location\\\": {\\n    \\\"id\\\": \\\"gull-point\\\",\\n    \\\"path\\\": \\\"entities/gull-point\\\"\\n  },\\n  \\\"setting_references\\\": {\\n    \\\"locations\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"path\\\": \\\"entities/gull-point\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"path\\\": \\\"entities/saltmarket\\\"\\n      }\\n    ],\\n    \\\"npcs\\\": [\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"path\\\": \\\"entities/old-fen\\\"\\n      }\\n    ],\\n    \\\"items\\\": [\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"path\\\": \\\"entities/brass-lens\\\"\\n      }\\n    ],\\n    \\\"factions\\\": [\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"path\\\": \\\"entities/net-menders\\\"\\n      }\\n    ],\\n    \\\"creatures\\\": [],\\n    \\\"lore\\\": []\\n  },\\n  \\\"initial_state\\\": {\\n    \\\"entities\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"gull-point\\\",\\n          \\\"path\\\": \\\"entities/gull-point\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Gull Point Lighthouse\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A white tower on the headland. Its lamp has been dark for three nights.\\\",\\n          \\\"status\\\": \\\"Dark\\\",\\n          \\\"region\\\": \\\"North headland\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"saltmarket\\\",\\n          \\\"path\\\": \\\"entities/saltmarket\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Saltmarket\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Fish stalls, rope sellers and gossip under canvas awnings.\\\",\\n          \\\"region\\\": \\\"Harbour\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"harbourmaster-ida\\\",\\n          \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Harbourmaster Ida Brandt\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Keeps the tide book and every rumour in town.\\\",\\n          \\\"location\\\": \\\"Harbour office\\\",\\n          \\\"allegiance\\\": \\\"The town\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"old-fen\\\",\\n          \\\"path\\\": \\\"entities/old-fen\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Old Fen\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"The last keeper before the light was automated.\\\",\\n          \\\"location\\\": \\\"The Saltmarket\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"kind\\\": \\\"object\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"brass-lens\\\",\\n          \\\"path\\\": \\\"entities/brass-lens\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Brass lens\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A palm-sized lens from the lighthouse lamp, scratched on one side.\\\",\\n          \\\"purpose\\\": \\\"Shows faint writing on the lighthouse glass when held to the light.\\\",\\n          \\\"location\\\": \\\"Gull Point Lighthouse\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"kind\\\": \\\"group\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"net-menders\\\",\\n          \\\"path\\\": \\\"entities/net-menders\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Net-Menders\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A guild of fishers who mend nets and keep old harbour customs.\\\",\\n          \\\"goals\\\": [\\n            \\\"Bring the Marigold home\\\",\\n            \\\"Keep the light burning\\\"\\n          ]\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"captain-vane\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"captain-vane\\\",\\n          \\\"path\\\": \\\"entities/captain-vane\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Captain Vane\\\",\\n          \\\"visibility\\\": \\\"gm_private\\\",\\n          \\\"description\\\": \\\"Owner of the Marigold, alive and hiding.\\\",\\n          \\\"location\\\": \\\"Sealed cellar\\\"\\n        }\\n      }\\n    ],\\n    \\\"facts\\\": [\\n      {\\n        \\\"id\\\": \\\"marigold-missing\\\",\\n        \\\"fact\\\": \\\"The fishing boat Marigold has not returned for three nights.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      },\\n      {\\n        \\\"id\\\": \\\"light-dark\\\",\\n        \\\"fact\\\": \\\"Gull Point Lighthouse went dark the same night.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      }\\n    ],\\n    \\\"mechanics\\\": []\\n  },\\n  \\\"structure\\\": [\\n    {\\n      \\\"id\\\": \\\"act-1\\\",\\n      \\\"title\\\": \\\"The dark tower\\\",\\n      \\\"summary\\\": \\\"Find out why the light went out.\\\",\\n      \\\"situations\\\": [\\n        \\\"The party arrives at Gull Point at dusk as the town gathers on the quay.\\\"\\n      ],\\n      \\\"branches\\\": [\\n        \\\"Ask the Harbourmaster, or climb the tower first.\\\"\\n      ],\\n      \\\"consequences\\\": [\\n        \\\"What the party learns changes who in town will talk to them.\\\"\\n      ],\\n      \\\"dynamic_encounter_guidance\\\": [\\n        \\\"Use the recorded people and places; record new ones as they appear.\\\"\\n      ],\\n      \\\"planned_encounters\\\": [],\\n      \\\"objectives\\\": [\\n        \\\"relight\\\"\\n      ],\\n      \\\"setting_refs\\\": [\\n        \\\"entities/gull-point\\\",\\n        \\\"entities/harbourmaster-ida\\\"\\n      ]\\n    }\\n  ],\\n  \\\"objectives\\\": [\\n    {\\n      \\\"id\\\": \\\"relight\\\",\\n      \\\"title\\\": \\\"Relight Gull Point\\\",\\n      \\\"description\\\": \\\"Learn why the lamp failed and light it again.\\\",\\n      \\\"completion_conditions\\\": [\\n        \\\"The lamp at Gull Point is lit again in play.\\\"\\n      ]\\n    }\\n  ],\\n  \\\"ending\\\": {\\n    \\\"mode\\\": \\\"finite\\\",\\n    \\\"outcomes\\\": [\\n      {\\n        \\\"id\\\": \\\"light-restored\\\",\\n        \\\"outcome\\\": \\\"The light burns again over the harbour.\\\",\\n        \\\"conditions\\\": [\\n          \\\"The lamp at Gull Point is lit again in play.\\\"\\n        ],\\n        \\\"immediate_aftermath\\\": [\\n          \\\"The town gathers on the quay.\\\"\\n        ],\\n        \\\"after_story\\\": null,\\n        \\\"open_world\\\": false\\n      }\\n    ]\\n  },\\n  \\\"gm_guidance\\\": {\\n    \\\"instructions\\\": \\\"Play the mystery from the recorded world. No mechanics.\\\",\\n    \\\"player_freedom\\\": \\\"The player chooses where to go and whom to trust.\\\",\\n    \\\"preparation_detail\\\": \\\"This short Plan is enough.\\\",\\n    \\\"railroading\\\": \\\"Light; let clues lead.\\\"\\n  },\\n  \\\"secrets\\\": [],\\n  \\\"side_content\\\": [],\\n  \\\"completion_conditions\\\": [\\n    \\\"The lamp at Gull Point is lit again in play.\\\"\\n  ],\\n  \\\"continuation_conditions\\\": [],\\n  \\\"failure_conditions\\\": [],\\n  \\\"unsupported_mechanics\\\": []\\n}\\n\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-dadf8a4058fc4b47bb59de9e7bfb46a8",
+        "provider_response_id": "provider-response-7c79891e2c9749a0852e8bf39a77a774",
         "result": {
          "bytes_written": 6982,
          "path": "campaign-plan.json",
@@ -9101,7 +9101,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-8eba93bde85044d7bbaf49e5f3aaec43",
+        "provider_response_id": "provider-response-63dbd39ea8ed4fa5a9b117b0a12c6cb4",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -9116,11 +9116,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 69,
+         "elapsed_ms": 99,
          "last_operation": "write",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 22,
+         "quiet_ms": 37,
          "revision": 157
         },
         "attempt_id": "attempt-plan-chat",
@@ -9159,7 +9159,7 @@
         },
         "arguments": "{\"path\":\"campaign-plan.md\",\"content\":\"# Harbour Lights\\n\\nThe lighthouse at Gull Point went dark the night the Marigold failed to come home.\\n\\nThe party arrives at Gull Point at dusk. The town wants the light back, and someone knows more than they say.\\n\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-bda325851a6a4244a34f3dbaede7f3fe",
+        "provider_response_id": "provider-response-d8753fa998334acebd2d24d6c3740b51",
         "result": {
          "bytes_written": 212,
          "path": "campaign-plan.md",
@@ -9180,7 +9180,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-bee5c1e9c5ed4399a104d8a0610fd01b",
+        "provider_response_id": "provider-response-2c1961b6fc14422592ad0faa680b4e0e",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -9195,11 +9195,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 82,
+         "elapsed_ms": 117,
          "last_operation": "write",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 23,
+         "quiet_ms": 39,
          "revision": 39
         },
         "attempt_id": "attempt-plan-chat-md",
@@ -9287,184 +9287,184 @@
    "text": "# Harbour Lights\n\nThe lighthouse at Gull Point went dark the night the Marigold failed to come home.\n\nThe party arrives at Gull Point at dusk. The town wants the light back, and someone knows more than they say.\n"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-0208a16c79c66add9a8edfb8-85deff3a493090f6/payload.json",
+   "path": "bundled-srd-starters/participants/participant-0208a16c79c66add9a8edfb8-988203fed51b00a7/payload.json",
    "bytes": 2613,
    "text": "{\"entity_state\":{\"armor_class\":13,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":false,\"armor_untrained\":false,\"available_bonus_actions\":[],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":1,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":0,\"hit_die_size\":8,\"hp\":9,\"initiative_modifier\":2,\"inventory\":[\"leather\",\"sickle\",\"dagger\",\"arcane_focus\",\"book_occult_lore\",\"scholars_pack\",\"gp\",\"calligraphers_supplies\",\"book_prayers\",\"parchment\",\"robe\",\"holy_symbol\"],\"inventory_quantities\":{\"arcane_focus\":1,\"book_occult_lore\":1,\"book_prayers\":1,\"calligraphers_supplies\":1,\"dagger\":2,\"gp\":23,\"holy_symbol\":1,\"leather\":1,\"parchment\":10,\"robe\":1,\"scholars_pack\":1,\"sickle\":1},\"is_alive\":true,\"max_hp\":9,\"melee_reach\":5,\"name\":\"Veya Quill\",\"prepared_spells\":[\"eldritch_blast\",\"mage_hand\",\"hex\",\"protection_from_evil_and_good\",\"guidance\",\"spare_the_dying\",\"healing_word\"],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":1},\"resources\":{\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":1},\"saving_throw_modifiers\":{\"charisma\":5,\"constitution\":1,\"dexterity\":2,\"intelligence\":0,\"strength\":-1,\"wisdom\":3},\"size_rank\":1,\"speed\":30,\"spell_materials\":[{\"components\":[],\"id\":\"arcane_focus\",\"inventory_item\":\"arcane_focus\",\"kind\":\"arcane_focus\",\"quantity\":1,\"value_cp\":2000}],\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"dagger\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"leather_armor\",\"inventory_item\":\"leather\",\"magic_bonus\":0},\"worn_shield\":null},\"participant\":{\"abilities\":{\"charisma\":17,\"constitution\":13,\"dexterity\":14,\"intelligence\":11,\"strength\":8,\"wisdom\":12},\"background\":\"Acolyte\",\"classes\":[{\"id\":\"warlock\",\"level\":1}],\"level\":1,\"name\":\"Veya Quill\",\"origin_feats\":[\"magic_initiate\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"wisdom\",\"charisma\"],\"size_rank\":1,\"skill_proficiencies\":[\"insight\",\"religion\",\"arcana\",\"investigation\",\"perception\",\"stealth\",\"persuasion\",\"performance\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[{\"ability\":\"charisma\",\"source\":\"warlock\",\"spells\":[\"eldritch_blast\",\"mage_hand\",\"hex\",\"protection_from_evil_and_good\"]},{\"ability\":\"charisma\",\"source\":\"magic_initiate_cleric\",\"spells\":[\"guidance\",\"spare_the_dying\",\"healing_word\"]}],\"tool_proficiencies\":[\"calligraphers_supplies\"],\"weapon_proficiencies\":[\"simple_weapons\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-0208a16c79c66add9a8edfb8-85deff3a493090f6/profile.md",
+   "path": "bundled-srd-starters/participants/participant-0208a16c79c66add9a8edfb8-988203fed51b00a7/profile.md",
    "bytes": 1152,
    "text": "# Veya Quill\n\nHuman Warlock, level 1. Pronouns: they/them.\n\nCourteous and inquisitive; keeps questions in the margins of a notebook. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Veya\n\nUse Eldritch Blast at range and Hex for a sustained fight. Your one Pact Magic slot returns on a Short or Long Rest. Eldritch Invocation: Eldritch Mind (no level prerequisite). The patron and pact story are left for the player.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: stealth persuasion performance. Class skill choices: arcana investigation. Starting equipment uses class option A and background option A, with 23 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-0208a16c79c66add9a8edfb8-85deff3a493090f6/record.json",
+   "path": "bundled-srd-starters/participants/participant-0208a16c79c66add9a8edfb8-988203fed51b00a7/record.json",
    "bytes": 906,
-   "text": "{\"artifact_id\":\"participant-0208a16c79c66add9a8edfb8-85deff3a493090f6\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"85deff3a493090f607f0dd0cf7aaa24a8b602869cf0f96971b20756d63423e98\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Veya Quill\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Warlock · Level 1. Use Eldritch Blast at range and Hex for a sustained fight. Your one Pact Magic slot returns on a Short or Long Rest.\"}"
+   "text": "{\"artifact_id\":\"participant-0208a16c79c66add9a8edfb8-988203fed51b00a7\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"988203fed51b00a7fbbfcc90eb17bd0c94b8f1754d00b6ec1defa7b2f0b3180d\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Veya Quill\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Warlock · Level 1. Use Eldritch Blast at range and Hex for a sustained fight. Your one Pact Magic slot returns on a Short or Long Rest.\"}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-28e9d16b26eccac090c2e0d1-dbc35cdabaa23fc7/payload.json",
+   "path": "bundled-srd-starters/participants/participant-28e9d16b26eccac090c2e0d1-06be5497e8e9ffc8/payload.json",
    "bytes": 2086,
    "text": "{\"entity_state\":{\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":15,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":false,\"armor_untrained\":false,\"available_bonus_actions\":[],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":0,\"hit_die_size\":8,\"hp\":10,\"initiative_modifier\":3,\"inventory\":[\"spear\",\"dagger\",\"flute\",\"explorers_pack\",\"gp\",\"shortbow\",\"arrow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\"],\"inventory_quantities\":{\"arrow\":20,\"dagger\":5,\"explorers_pack\":1,\"flute\":1,\"gaming_set_dice\":1,\"gp\":25,\"healers_kit\":1,\"quiver\":1,\"shortbow\":1,\"spear\":2,\"travelers_clothes\":1},\"is_alive\":true,\"max_hp\":10,\"melee_reach\":5,\"name\":\"Iri Swift\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":0},\"resources\":{\"hit_die\":1,\"second_wind\":0},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":2,\"dexterity\":5,\"intelligence\":0,\"strength\":3,\"wisdom\":2},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":null,\"worn_shield\":null},\"participant\":{\"abilities\":{\"charisma\":8,\"constitution\":14,\"dexterity\":17,\"intelligence\":10,\"strength\":12,\"wisdom\":14},\"background\":\"Soldier\",\"classes\":[{\"id\":\"monk\",\"level\":1}],\"level\":1,\"name\":\"Iri Swift\",\"origin_feats\":[\"savage_attacker\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"strength\",\"dexterity\"],\"size_rank\":1,\"skill_proficiencies\":[\"athletics\",\"intimidation\",\"acrobatics\",\"insight\",\"nature\",\"perception\",\"stealth\",\"survival\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[],\"tool_proficiencies\":[\"gaming_set_dice\",\"musical_instrument_flute\"],\"weapon_proficiencies\":[\"simple_weapons\",\"hand_crossbow\",\"scimitar\",\"shortsword\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-28e9d16b26eccac090c2e0d1-dbc35cdabaa23fc7/profile.md",
+   "path": "bundled-srd-starters/participants/participant-28e9d16b26eccac090c2e0d1-06be5497e8e9ffc8/profile.md",
    "bytes": 1019,
    "text": "# Iri Swift\n\nHuman Monk, level 1. Pronouns: they/them.\n\nRestless and kind; turns waiting into a balance exercise. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Iri\n\nFight with a spear or unarmed strikes. Martial Arts allows a Bonus Action unarmed strike; Focus Points arrive at level two.\n\n## Creation choices\n\nStandard array, then the Soldier background increases, is reflected in the final ability scores. Soldier supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies nature. Skilled choices: perception stealth survival. Class skill choices: acrobatics insight. Starting equipment uses class option A and background option A, with 25 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-28e9d16b26eccac090c2e0d1-dbc35cdabaa23fc7/record.json",
+   "path": "bundled-srd-starters/participants/participant-28e9d16b26eccac090c2e0d1-06be5497e8e9ffc8/record.json",
    "bytes": 909,
-   "text": "{\"artifact_id\":\"participant-28e9d16b26eccac090c2e0d1-dbc35cdabaa23fc7\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"dbc35cdabaa23fc7eaeb06e1a07e7933b76d0724f58062e87314af30ae5c5f80\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Iri Swift\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Monk · Level 1. Fight with a spear or unarmed strikes. Martial Arts allows a Bonus Action unarmed strike; Focus Points arrive at level two.\"}"
+   "text": "{\"artifact_id\":\"participant-28e9d16b26eccac090c2e0d1-06be5497e8e9ffc8\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"06be5497e8e9ffc8d8b2456ec3fff8cb38260eec159263e88d8dc0a763dd03cd\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Iri Swift\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Monk · Level 1. Fight with a spear or unarmed strikes. Martial Arts allows a Bonus Action unarmed strike; Focus Points arrive at level two.\"}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-30df4397bbd877efe31e9e0f-68da6b8372dff8b1/payload.json",
+   "path": "bundled-srd-starters/participants/participant-30df4397bbd877efe31e9e0f-aac7625c4334d135/payload.json",
    "bytes": 2922,
    "text": "{\"entity_state\":{\"armor_class\":12,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":false,\"armor_untrained\":false,\"available_bonus_actions\":[],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":0,\"hit_die_size\":6,\"hp\":8,\"initiative_modifier\":2,\"inventory\":[\"dagger\",\"quarterstaff\",\"robe\",\"spellbook\",\"scholars_pack\",\"gp\",\"calligraphers_supplies\",\"book_history\",\"parchment\",\"lodestones\",\"pinch_of_dirt\"],\"inventory_quantities\":{\"book_history\":1,\"calligraphers_supplies\":1,\"dagger\":2,\"gp\":13,\"lodestones\":2,\"parchment\":8,\"pinch_of_dirt\":1,\"quarterstaff\":2,\"robe\":2,\"scholars_pack\":1,\"spellbook\":1},\"is_alive\":true,\"max_hp\":8,\"melee_reach\":5,\"name\":\"Eli Penn\",\"prepared_spells\":[\"fire_bolt\",\"mage_hand\",\"light\",\"magic_missile\",\"shield\",\"sleep\",\"mage_armor\",\"mending\",\"shocking_grasp\",\"longstrider\"],\"resource_maxima\":{\"arcane_recovery\":1,\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":2},\"resources\":{\"arcane_recovery\":1,\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":2,\"dexterity\":2,\"intelligence\":5,\"strength\":0,\"wisdom\":3},\"size_rank\":1,\"speed\":30,\"spell_materials\":[{\"components\":[],\"id\":\"arcane_focus\",\"inventory_item\":\"quarterstaff\",\"kind\":\"arcane_focus\",\"quantity\":1,\"value_cp\":500},{\"components\":[\"mending.1\"],\"id\":\"lodestones\",\"inventory_item\":\"lodestones\",\"kind\":\"specific\",\"quantity\":1,\"value_cp\":0},{\"components\":[\"longstrider.1\"],\"id\":\"pinch_of_dirt\",\"inventory_item\":\"pinch_of_dirt\",\"kind\":\"specific\",\"quantity\":1,\"value_cp\":0}],\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"quarterstaff\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":null,\"worn_shield\":null},\"participant\":{\"abilities\":{\"charisma\":8,\"constitution\":14,\"dexterity\":14,\"intelligence\":17,\"strength\":10,\"wisdom\":12},\"background\":\"Sage\",\"classes\":[{\"id\":\"wizard\",\"level\":1}],\"level\":1,\"name\":\"Eli Penn\",\"origin_feats\":[\"magic_initiate\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"intelligence\",\"wisdom\"],\"size_rank\":1,\"skill_proficiencies\":[\"arcana\",\"history\",\"investigation\",\"medicine\",\"nature\",\"perception\",\"stealth\",\"insight\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[{\"ability\":\"intelligence\",\"source\":\"wizard\",\"spells\":[\"fire_bolt\",\"mage_hand\",\"light\",\"magic_missile\",\"shield\",\"sleep\",\"mage_armor\"]},{\"ability\":\"intelligence\",\"source\":\"magic_initiate_wizard\",\"spells\":[\"mending\",\"shocking_grasp\",\"longstrider\"]}],\"tool_proficiencies\":[\"calligraphers_supplies\"],\"weapon_proficiencies\":[\"simple_weapons\"],\"wizard_spellbook\":[\"magic_missile\",\"shield\",\"sleep\",\"mage_armor\",\"burning_hands\",\"fog_cloud\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-30df4397bbd877efe31e9e0f-68da6b8372dff8b1/profile.md",
+   "path": "bundled-srd-starters/participants/participant-30df4397bbd877efe31e9e0f-aac7625c4334d135/profile.md",
    "bytes": 1243,
    "text": "# Eli Penn\n\nHuman Wizard, level 1. Pronouns: they/them.\n\nMethodical and generous; enjoys explaining a discovery without showing off. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Eli\n\nUse Fire Bolt freely. Four prepared spells cover damage, defense and control; your spellbook has six first-level spells. The quarterstaff is the Arcane Focus. Arcane Recovery restores one level-one slot once per Long Rest after a Short Rest.\n\n## Creation choices\n\nStandard array, then the Sage background increases, is reflected in the final ability scores. Sage supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies nature. Skilled choices: perception stealth insight. Class skill choices: investigation medicine. Starting equipment uses class option A and background option A, with 13 GP retained. Also carried, at no cost: two lodestones for Mending and a pinch of dirt for Longstrider. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-30df4397bbd877efe31e9e0f-68da6b8372dff8b1/record.json",
+   "path": "bundled-srd-starters/participants/participant-30df4397bbd877efe31e9e0f-aac7625c4334d135/record.json",
    "bytes": 907,
-   "text": "{\"artifact_id\":\"participant-30df4397bbd877efe31e9e0f-68da6b8372dff8b1\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"68da6b8372dff8b1dd8af512d3ca3f76e7163d6dd4c28627ca592676b7e752cb\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Eli Penn\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Wizard · Level 1. Use Fire Bolt freely. Four prepared spells cover damage, defense and control; your spellbook has six first-level spells.\"}"
+   "text": "{\"artifact_id\":\"participant-30df4397bbd877efe31e9e0f-aac7625c4334d135\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"aac7625c4334d13537a5e57e4132c10306a581e0befacf64e480b8ea2db53a21\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Eli Penn\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Wizard · Level 1. Use Fire Bolt freely. Four prepared spells cover damage, defense and control; your spellbook has six first-level spells.\"}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-8dd71421714285db41ac1b87-cfd39cc25af505b6/payload.json",
+   "path": "bundled-srd-starters/participants/participant-8dd71421714285db41ac1b87-31790a0f4b63b809/payload.json",
    "bytes": 2679,
    "text": "{\"entity_state\":{\"ammunition\":{\"arrow\":40},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":15,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":false,\"armor_untrained\":false,\"available_bonus_actions\":[],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":0,\"hit_die_size\":10,\"hp\":12,\"initiative_modifier\":3,\"inventory\":[\"studded_leather\",\"scimitar\",\"shortsword\",\"longbow\",\"arrow\",\"quiver\",\"druidic_focus\",\"explorers_pack\",\"gp\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"travelers_clothes\"],\"inventory_quantities\":{\"arrow\":40,\"druidic_focus\":1,\"explorers_pack\":1,\"gaming_set_dice\":1,\"gp\":21,\"healers_kit\":1,\"longbow\":1,\"quiver\":2,\"scimitar\":1,\"shortbow\":1,\"shortsword\":1,\"spear\":1,\"studded_leather\":1,\"travelers_clothes\":1},\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Kest Wren\",\"prepared_spells\":[\"cure_wounds\",\"longstrider\",\"hunters_mark\"],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":2},\"resources\":{\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":2,\"dexterity\":5,\"intelligence\":0,\"strength\":3,\"wisdom\":2},\"size_rank\":1,\"speed\":30,\"spell_materials\":[{\"components\":[],\"id\":\"druidic_focus\",\"inventory_item\":\"druidic_focus\",\"kind\":\"druidic_focus\",\"quantity\":1,\"value_cp\":100}],\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"ranged\",\"format\":1,\"melee\":{\"main_hand\":\"shortsword\",\"off_hand\":null},\"ranged\":{\"main_hand\":\"longbow\",\"off_hand\":\"longbow\"}},\"worn_armor\":{\"armor_type\":\"studded_leather_armor\",\"inventory_item\":\"studded_leather\",\"magic_bonus\":0},\"worn_shield\":null},\"participant\":{\"abilities\":{\"charisma\":8,\"constitution\":14,\"dexterity\":17,\"intelligence\":10,\"strength\":12,\"wisdom\":14},\"background\":\"Soldier\",\"classes\":[{\"id\":\"ranger\",\"level\":1}],\"level\":1,\"name\":\"Kest Wren\",\"origin_feats\":[\"savage_attacker\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"strength\",\"dexterity\"],\"size_rank\":1,\"skill_proficiencies\":[\"athletics\",\"intimidation\",\"perception\",\"survival\",\"nature\",\"animal_handling\",\"insight\",\"stealth\",\"acrobatics\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[{\"ability\":\"wisdom\",\"source\":\"ranger\",\"spells\":[\"cure_wounds\",\"longstrider\"]},{\"ability\":\"wisdom\",\"source\":\"favored_enemy\",\"spells\":[\"hunters_mark\"]}],\"tool_proficiencies\":[\"gaming_set_dice\"],\"weapon_masteries\":[\"longbow\",\"shortsword\"],\"weapon_proficiencies\":[\"simple_weapons\",\"martial_weapons\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-8dd71421714285db41ac1b87-cfd39cc25af505b6/profile.md",
+   "path": "bundled-srd-starters/participants/participant-8dd71421714285db41ac1b87-31790a0f4b63b809/profile.md",
    "bytes": 1038,
    "text": "# Kest Wren\n\nHuman Ranger, level 1. Pronouns: they/them.\n\nObservant and cheerful; prefers a useful question to a speech. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Kest\n\nFight at range with a longbow. Hunter's Mark has two free uses per Long Rest; keep Concentration on the marked target.\n\n## Creation choices\n\nStandard array, then the Soldier background increases, is reflected in the final ability scores. Soldier supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies animal handling. Skilled choices: insight stealth acrobatics. Class skill choices: perception survival nature. Starting equipment uses class option A and background option A, with 21 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-8dd71421714285db41ac1b87-cfd39cc25af505b6/record.json",
+   "path": "bundled-srd-starters/participants/participant-8dd71421714285db41ac1b87-31790a0f4b63b809/record.json",
    "bytes": 906,
-   "text": "{\"artifact_id\":\"participant-8dd71421714285db41ac1b87-cfd39cc25af505b6\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"cfd39cc25af505b65b3102c825c3341a39fb6f8a053db2db8f277efaaffb356f\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Kest Wren\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Ranger · Level 1. Fight at range with a longbow. Hunter's Mark has two free uses per Long Rest; keep Concentration on the marked target.\"}"
+   "text": "{\"artifact_id\":\"participant-8dd71421714285db41ac1b87-31790a0f4b63b809\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"31790a0f4b63b809e63aa0a161ab6db290cecdc3fdb57bc823f767f13e647222\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Kest Wren\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Ranger · Level 1. Fight at range with a longbow. Hunter's Mark has two free uses per Long Rest; keep Concentration on the marked target.\"}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-909f46f6c95a02aa393c3418-db110b62abf7d0fc/payload.json",
+   "path": "bundled-srd-starters/participants/participant-909f46f6c95a02aa393c3418-2fc4fee02759d488/payload.json",
    "bytes": 2248,
    "text": "{\"entity_state\":{\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":14,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":false,\"armor_untrained\":false,\"available_bonus_actions\":[],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":0,\"hit_die_size\":8,\"hp\":10,\"initiative_modifier\":5,\"inventory\":[\"leather\",\"dagger\",\"shortsword\",\"shortbow\",\"arrow\",\"quiver\",\"thieves_tools\",\"burglars_pack\",\"gp\",\"crowbar\",\"pouch\",\"travelers_clothes\"],\"inventory_quantities\":{\"arrow\":20,\"burglars_pack\":1,\"crowbar\":1,\"dagger\":4,\"gp\":24,\"leather\":1,\"pouch\":2,\"quiver\":1,\"shortbow\":1,\"shortsword\":1,\"thieves_tools\":2,\"travelers_clothes\":1},\"is_alive\":true,\"max_hp\":10,\"melee_reach\":5,\"name\":\"Pip Venn\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":0},\"resources\":{\"hit_die\":1,\"second_wind\":0},\"saving_throw_modifiers\":{\"charisma\":0,\"constitution\":2,\"dexterity\":5,\"intelligence\":4,\"strength\":-1,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"ranged\",\"format\":1,\"melee\":{\"main_hand\":\"shortsword\",\"off_hand\":null},\"ranged\":{\"main_hand\":\"shortbow\",\"off_hand\":\"shortbow\"}},\"worn_armor\":{\"armor_type\":\"leather_armor\",\"inventory_item\":\"leather\",\"magic_bonus\":0},\"worn_shield\":null},\"participant\":{\"abilities\":{\"charisma\":10,\"constitution\":14,\"dexterity\":17,\"intelligence\":14,\"strength\":8,\"wisdom\":12},\"background\":\"Criminal\",\"classes\":[{\"id\":\"rogue\",\"level\":1}],\"level\":1,\"name\":\"Pip Venn\",\"origin_feats\":[\"alert\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"dexterity\",\"intelligence\"],\"size_rank\":1,\"skill_proficiencies\":[\"sleight_of_hand\",\"stealth\",\"acrobatics\",\"investigation\",\"perception\",\"persuasion\",\"history\",\"insight\",\"survival\",\"deception\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[],\"tool_proficiencies\":[\"thieves_tools\"],\"weapon_masteries\":[\"shortsword\",\"dagger\"],\"weapon_proficiencies\":[\"simple_weapons\",\"hand_crossbow\",\"rapier\",\"scimitar\",\"shortsword\",\"whip\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-909f46f6c95a02aa393c3418-db110b62abf7d0fc/profile.md",
+   "path": "bundled-srd-starters/participants/participant-909f46f6c95a02aa393c3418-2fc4fee02759d488/profile.md",
    "bytes": 1110,
    "text": "# Pip Venn\n\nHuman Rogue, level 1. Pronouns: they/them.\n\nQuick with a grin; checks that everyone has an exit. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Pip\n\nUse a shortsword or shortbow and seek a Sneak Attack opening. You have two Expertise choices; Cunning Action arrives at level two. Expertise: Stealth and Perception. Thieves' Cant is known.\n\n## Creation choices\n\nStandard array, then the Criminal background increases, is reflected in the final ability scores. Criminal supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies history. Skilled choices: insight survival deception. Class skill choices: acrobatics investigation perception persuasion. Starting equipment uses class option A and background option A, with 24 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-909f46f6c95a02aa393c3418-db110b62abf7d0fc/record.json",
+   "path": "bundled-srd-starters/participants/participant-909f46f6c95a02aa393c3418-2fc4fee02759d488/record.json",
    "bytes": 916,
-   "text": "{\"artifact_id\":\"participant-909f46f6c95a02aa393c3418-db110b62abf7d0fc\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"db110b62abf7d0fce4f6f5bf5a1cc352b4e85381b8ed53e473f4f30794cdc81f\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Pip Venn\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Rogue · Level 1. Use a shortsword or shortbow and seek a Sneak Attack opening. You have two Expertise choices; Cunning Action arrives at level two.\"}"
+   "text": "{\"artifact_id\":\"participant-909f46f6c95a02aa393c3418-2fc4fee02759d488\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"2fc4fee02759d4886fbacfe8520a5417db8089ca8cd4ff73444f1f71a5d67210\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Pip Venn\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Rogue · Level 1. Use a shortsword or shortbow and seek a Sneak Attack opening. You have two Expertise choices; Cunning Action arrives at level two.\"}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-941642bc7c1364f22b0c326b-f9822a119fd8c5ae/payload.json",
+   "path": "bundled-srd-starters/participants/participant-941642bc7c1364f22b0c326b-b9fed1348c22a85f/payload.json",
    "bytes": 2819,
    "text": "{\"entity_state\":{\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":false,\"armor_untrained\":false,\"available_bonus_actions\":[],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":1,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":0,\"hit_die_size\":8,\"hp\":9,\"initiative_modifier\":2,\"inventory\":[\"chain_shirt\",\"shield\",\"mace\",\"holy_symbol\",\"priests_pack\",\"gp\",\"calligraphers_supplies\",\"book_prayers\",\"parchment\",\"robe\",\"lodestones\"],\"inventory_quantities\":{\"book_prayers\":1,\"calligraphers_supplies\":1,\"chain_shirt\":1,\"gp\":15,\"holy_symbol\":2,\"lodestones\":2,\"mace\":1,\"parchment\":10,\"priests_pack\":1,\"robe\":1,\"shield\":1},\"is_alive\":true,\"max_hp\":9,\"melee_reach\":5,\"name\":\"Oren Reed\",\"prepared_spells\":[\"guidance\",\"sacred_flame\",\"light\",\"bless\",\"cure_wounds\",\"guiding_bolt\",\"healing_word\",\"spare_the_dying\",\"mending\",\"command\"],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":2},\"resources\":{\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":2},\"saving_throw_modifiers\":{\"charisma\":1,\"constitution\":1,\"dexterity\":2,\"intelligence\":0,\"strength\":1,\"wisdom\":5},\"size_rank\":1,\"speed\":30,\"spell_materials\":[{\"components\":[\"bless.1\"],\"id\":\"holy_symbol\",\"inventory_item\":\"holy_symbol\",\"kind\":\"holy_symbol\",\"quantity\":1,\"value_cp\":500},{\"components\":[\"mending.1\"],\"id\":\"lodestones\",\"inventory_item\":\"lodestones\",\"kind\":\"specific\",\"quantity\":1,\"value_cp\":0}],\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"mace\",\"off_hand\":\"shield\"},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_shirt\",\"inventory_item\":\"chain_shirt\",\"magic_bonus\":0},\"worn_shield\":{\"armor_type\":\"shield\",\"inventory_item\":\"shield\",\"magic_bonus\":0}},\"participant\":{\"abilities\":{\"charisma\":8,\"constitution\":13,\"dexterity\":14,\"intelligence\":11,\"strength\":12,\"wisdom\":17},\"background\":\"Acolyte\",\"classes\":[{\"id\":\"cleric\",\"level\":1}],\"cleric_order\":\"protector\",\"level\":1,\"name\":\"Oren Reed\",\"origin_feats\":[\"magic_initiate\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"wisdom\",\"charisma\"],\"size_rank\":1,\"skill_proficiencies\":[\"insight\",\"religion\",\"medicine\",\"persuasion\",\"perception\",\"history\",\"survival\",\"athletics\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[{\"ability\":\"wisdom\",\"source\":\"cleric\",\"spells\":[\"guidance\",\"sacred_flame\",\"light\",\"bless\",\"cure_wounds\",\"guiding_bolt\",\"healing_word\"]},{\"ability\":\"wisdom\",\"source\":\"magic_initiate_cleric\",\"spells\":[\"spare_the_dying\",\"mending\",\"command\"]}],\"tool_proficiencies\":[\"calligraphers_supplies\"],\"weapon_proficiencies\":[\"simple_weapons\",\"martial_weapons\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-941642bc7c1364f22b0c326b-f9822a119fd8c5ae/profile.md",
+   "path": "bundled-srd-starters/participants/participant-941642bc7c1364f22b0c326b-b9fed1348c22a85f/profile.md",
    "bytes": 1110,
    "text": "# Oren Reed\n\nHuman Cleric, level 1. Pronouns: they/them.\n\nPatient and practical; asks what would help before offering advice. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Oren\n\nProtect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies. Divine Order: Protector.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: history survival athletics. Class skill choices: medicine persuasion. Starting equipment uses class option A and background option A, with 15 GP retained. Also carried, at no cost: two lodestones for Mending. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-941642bc7c1364f22b0c326b-f9822a119fd8c5ae/record.json",
+   "path": "bundled-srd-starters/participants/participant-941642bc7c1364f22b0c326b-b9fed1348c22a85f/record.json",
    "bytes": 906,
-   "text": "{\"artifact_id\":\"participant-941642bc7c1364f22b0c326b-f9822a119fd8c5ae\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"f9822a119fd8c5ae39ce6f8addd86ac2f3a95331e4106ac37ab436398ca970a4\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Oren Reed\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Cleric · Level 1. Protect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies.\"}"
+   "text": "{\"artifact_id\":\"participant-941642bc7c1364f22b0c326b-b9fed1348c22a85f\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"b9fed1348c22a85f1b30cc2a2fca5e5e83ff1ca7dfdb9a74a67c8b3fb18bc1ce\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Oren Reed\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Cleric · Level 1. Protect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies.\"}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-a131d9650240cc833aac4df4-b000a6c4d74e1548/payload.json",
+   "path": "bundled-srd-starters/participants/participant-a131d9650240cc833aac4df4-7e5f853ad3adf39a/payload.json",
    "bytes": 2125,
    "text": "{\"entity_state\":{\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":14,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":false,\"armor_untrained\":false,\"available_bonus_actions\":[],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":0,\"hit_die_size\":12,\"hp\":14,\"initiative_modifier\":2,\"inventory\":[\"greataxe\",\"handaxe\",\"explorers_pack\",\"gp\",\"spear\",\"shortbow\",\"arrow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\"],\"inventory_quantities\":{\"arrow\":20,\"explorers_pack\":1,\"gaming_set_dice\":1,\"gp\":29,\"greataxe\":1,\"handaxe\":4,\"healers_kit\":1,\"quiver\":1,\"shortbow\":1,\"spear\":1,\"travelers_clothes\":1},\"is_alive\":true,\"max_hp\":14,\"melee_reach\":5,\"name\":\"Mara Flint\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"rage\":2,\"second_wind\":0},\"resources\":{\"hit_die\":1,\"rage\":2,\"second_wind\":0},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"greataxe\",\"off_hand\":\"greataxe\"},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":null,\"worn_shield\":null},\"participant\":{\"abilities\":{\"charisma\":8,\"constitution\":14,\"dexterity\":14,\"intelligence\":10,\"strength\":17,\"wisdom\":12},\"background\":\"Soldier\",\"classes\":[{\"id\":\"barbarian\",\"level\":1}],\"level\":1,\"name\":\"Mara Flint\",\"origin_feats\":[\"savage_attacker\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"strength\",\"constitution\"],\"size_rank\":1,\"skill_proficiencies\":[\"athletics\",\"intimidation\",\"perception\",\"survival\",\"nature\",\"insight\",\"stealth\",\"acrobatics\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[],\"tool_proficiencies\":[\"gaming_set_dice\"],\"weapon_masteries\":[\"greataxe\",\"handaxe\"],\"weapon_proficiencies\":[\"simple_weapons\",\"martial_weapons\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-a131d9650240cc833aac4df4-b000a6c4d74e1548/profile.md",
+   "path": "bundled-srd-starters/participants/participant-a131d9650240cc833aac4df4-7e5f853ad3adf39a/profile.md",
    "bytes": 999,
    "text": "# Mara Flint\n\nHuman Barbarian, level 1. Pronouns: they/them.\n\nWarm and blunt; always offers to carry the awkward bag. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Mara\n\nClose melee with a greataxe. Rage has two uses; regain one on a Short Rest and all on a Long Rest.\n\n## Creation choices\n\nStandard array, then the Soldier background increases, is reflected in the final ability scores. Soldier supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies nature. Skilled choices: insight stealth acrobatics. Class skill choices: perception survival. Starting equipment uses class option A and background option A, with 29 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-a131d9650240cc833aac4df4-b000a6c4d74e1548/record.json",
+   "path": "bundled-srd-starters/participants/participant-a131d9650240cc833aac4df4-7e5f853ad3adf39a/record.json",
    "bytes": 890,
-   "text": "{\"artifact_id\":\"participant-a131d9650240cc833aac4df4-b000a6c4d74e1548\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"b000a6c4d74e154874983df81f15ca4b4030b81da384fabaee38c1da2359c63c\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Mara Flint\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Barbarian · Level 1. Close melee with a greataxe. Rage has two uses; regain one on a Short Rest and all on a Long Rest.\"}"
+   "text": "{\"artifact_id\":\"participant-a131d9650240cc833aac4df4-7e5f853ad3adf39a\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"7e5f853ad3adf39ae059983de89b5aad6ea6161ade6ec1d80f8533986a721934\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Mara Flint\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Barbarian · Level 1. Close melee with a greataxe. Rage has two uses; regain one on a Short Rest and all on a Long Rest.\"}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-a3b67d7103189ca6bd72286c-5d5514ca11ea0c85/payload.json",
+   "path": "bundled-srd-starters/participants/participant-a3b67d7103189ca6bd72286c-a6a738e2f66cddc6/payload.json",
    "bytes": 2874,
    "text": "{\"entity_state\":{\"armor_class\":13,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":false,\"armor_untrained\":false,\"available_bonus_actions\":[],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":1,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":0,\"hit_die_size\":8,\"hp\":9,\"initiative_modifier\":2,\"inventory\":[\"leather\",\"dagger\",\"lute\",\"entertainers_pack\",\"gp\",\"calligraphers_supplies\",\"book_prayers\",\"parchment\",\"robe\",\"holy_symbol\",\"phosphorescent_moss\"],\"inventory_quantities\":{\"book_prayers\":1,\"calligraphers_supplies\":1,\"dagger\":2,\"entertainers_pack\":1,\"gp\":27,\"holy_symbol\":1,\"leather\":1,\"lute\":1,\"parchment\":10,\"phosphorescent_moss\":1,\"robe\":1},\"is_alive\":true,\"max_hp\":9,\"melee_reach\":5,\"name\":\"Neri Vale\",\"prepared_spells\":[\"vicious_mockery\",\"mage_hand\",\"cure_wounds\",\"dissonant_whispers\",\"sleep\",\"thunderwave\",\"guidance\",\"light\",\"healing_word\"],\"resource_maxima\":{\"bardic_inspiration\":3,\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":2},\"resources\":{\"bardic_inspiration\":3,\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":2},\"saving_throw_modifiers\":{\"charisma\":5,\"constitution\":1,\"dexterity\":4,\"intelligence\":0,\"strength\":-1,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"spell_materials\":[{\"components\":[],\"id\":\"lute\",\"inventory_item\":\"lute\",\"kind\":\"musical_instrument\",\"quantity\":1,\"value_cp\":3500},{\"components\":[\"light.1\"],\"id\":\"phosphorescent_moss\",\"inventory_item\":\"phosphorescent_moss\",\"kind\":\"specific\",\"quantity\":1,\"value_cp\":0}],\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"dagger\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"leather_armor\",\"inventory_item\":\"leather\",\"magic_bonus\":0},\"worn_shield\":null},\"participant\":{\"abilities\":{\"charisma\":17,\"constitution\":13,\"dexterity\":14,\"intelligence\":11,\"strength\":8,\"wisdom\":12},\"background\":\"Acolyte\",\"classes\":[{\"id\":\"bard\",\"level\":1}],\"level\":1,\"name\":\"Neri Vale\",\"origin_feats\":[\"magic_initiate\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"dexterity\",\"charisma\"],\"size_rank\":1,\"skill_proficiencies\":[\"insight\",\"religion\",\"persuasion\",\"deception\",\"performance\",\"perception\",\"acrobatics\",\"investigation\",\"stealth\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[{\"ability\":\"charisma\",\"source\":\"bard\",\"spells\":[\"vicious_mockery\",\"mage_hand\",\"cure_wounds\",\"dissonant_whispers\",\"sleep\",\"thunderwave\"]},{\"ability\":\"charisma\",\"source\":\"magic_initiate_cleric\",\"spells\":[\"guidance\",\"light\",\"healing_word\"]}],\"tool_proficiencies\":[\"calligraphers_supplies\",\"musical_instrument_lute\",\"musical_instrument_flute\",\"musical_instrument_drum\"],\"weapon_proficiencies\":[\"simple_weapons\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-a3b67d7103189ca6bd72286c-5d5514ca11ea0c85/profile.md",
+   "path": "bundled-srd-starters/participants/participant-a3b67d7103189ca6bd72286c-a6a738e2f66cddc6/profile.md",
    "bytes": 1105,
    "text": "# Neri Vale\n\nHuman Bard, level 1. Pronouns: they/them.\n\nCurious and playful; collects odd turns of phrase. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Neri\n\nHelp allies and talk your way through trouble. Vicious Mockery is your repeatable attack; save Healing Word for an ally who needs help.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: acrobatics investigation stealth. Class skill choices: persuasion deception performance. Starting equipment uses class option A and background option A, with 27 GP retained. Also carried, at no cost: phosphorescent moss for Light. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-a3b67d7103189ca6bd72286c-5d5514ca11ea0c85/record.json",
+   "path": "bundled-srd-starters/participants/participant-a3b67d7103189ca6bd72286c-a6a738e2f66cddc6/record.json",
    "bytes": 921,
-   "text": "{\"artifact_id\":\"participant-a3b67d7103189ca6bd72286c-5d5514ca11ea0c85\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"5d5514ca11ea0c857b66e7641d3217404873b607820031060c6c5a58ddb54e32\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Neri Vale\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Bard · Level 1. Help allies and talk your way through trouble. Vicious Mockery is your repeatable attack; save Healing Word for an ally who needs help.\"}"
+   "text": "{\"artifact_id\":\"participant-a3b67d7103189ca6bd72286c-a6a738e2f66cddc6\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"a6a738e2f66cddc6fb0915651656015f91011d737fbf117e88ef639d4e9914ff\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Neri Vale\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Bard · Level 1. Help allies and talk your way through trouble. Vicious Mockery is your repeatable attack; save Healing Word for an ally who needs help.\"}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-be7a08823d94353e9c444bea-e0a39c7ab5f58ce2/payload.json",
+   "path": "bundled-srd-starters/participants/participant-be7a08823d94353e9c444bea-fbd06a3f8a4af371/payload.json",
    "bytes": 2616,
    "text": "{\"entity_state\":{\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":18,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":0,\"hit_die_size\":10,\"hp\":12,\"initiative_modifier\":0,\"inventory\":[\"chain_mail\",\"shield\",\"longsword\",\"javelin\",\"holy_symbol\",\"priests_pack\",\"gp\",\"spear\",\"shortbow\",\"arrow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\"],\"inventory_quantities\":{\"arrow\":20,\"chain_mail\":1,\"gaming_set_dice\":1,\"gp\":23,\"healers_kit\":1,\"holy_symbol\":1,\"javelin\":6,\"longsword\":1,\"priests_pack\":1,\"quiver\":1,\"shield\":1,\"shortbow\":1,\"spear\":1,\"travelers_clothes\":1},\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tess Rowan\",\"prepared_spells\":[\"bless\",\"cure_wounds\"],\"resource_maxima\":{\"hit_die\":1,\"lay_on_hands\":5,\"second_wind\":0,\"spell_slot_1\":2},\"resources\":{\"hit_die\":1,\"lay_on_hands\":5,\"second_wind\":0,\"spell_slot_1\":2},\"saving_throw_modifiers\":{\"charisma\":4,\"constitution\":2,\"dexterity\":0,\"intelligence\":-1,\"strength\":3,\"wisdom\":3},\"size_rank\":1,\"speed\":30,\"spell_materials\":[{\"components\":[\"bless.1\"],\"id\":\"holy_symbol\",\"inventory_item\":\"holy_symbol\",\"kind\":\"holy_symbol\",\"quantity\":1,\"value_cp\":500}],\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"longsword\",\"off_hand\":\"shield\"},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":{\"armor_type\":\"shield\",\"inventory_item\":\"shield\",\"magic_bonus\":0}},\"participant\":{\"abilities\":{\"charisma\":14,\"constitution\":14,\"dexterity\":10,\"intelligence\":8,\"strength\":17,\"wisdom\":12},\"background\":\"Soldier\",\"classes\":[{\"id\":\"paladin\",\"level\":1}],\"level\":1,\"name\":\"Tess Rowan\",\"origin_feats\":[\"savage_attacker\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"wisdom\",\"charisma\"],\"size_rank\":1,\"skill_proficiencies\":[\"athletics\",\"intimidation\",\"persuasion\",\"medicine\",\"religion\",\"perception\",\"survival\",\"insight\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[{\"ability\":\"charisma\",\"source\":\"paladin\",\"spells\":[\"bless\",\"cure_wounds\"]}],\"tool_proficiencies\":[\"gaming_set_dice\"],\"weapon_masteries\":[\"longsword\",\"javelin\"],\"weapon_proficiencies\":[\"simple_weapons\",\"martial_weapons\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-be7a08823d94353e9c444bea-e0a39c7ab5f58ce2/profile.md",
+   "path": "bundled-srd-starters/participants/participant-be7a08823d94353e9c444bea-fbd06a3f8a4af371/profile.md",
    "bytes": 1025,
    "text": "# Tess Rowan\n\nHuman Paladin, level 1. Pronouns: they/them.\n\nEarnest and stubborn; takes small promises seriously. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Tess\n\nHold the front with longsword and shield. Bless supports allies, Cure Wounds heals, and Lay on Hands starts with five points.\n\n## Creation choices\n\nStandard array, then the Soldier background increases, is reflected in the final ability scores. Soldier supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies religion. Skilled choices: perception survival insight. Class skill choices: persuasion medicine. Starting equipment uses class option A and background option A, with 23 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-be7a08823d94353e9c444bea-e0a39c7ab5f58ce2/record.json",
+   "path": "bundled-srd-starters/participants/participant-be7a08823d94353e9c444bea-fbd06a3f8a4af371/record.json",
    "bytes": 915,
-   "text": "{\"artifact_id\":\"participant-be7a08823d94353e9c444bea-e0a39c7ab5f58ce2\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"e0a39c7ab5f58ce23fc9891c45bf3857d1596ce1f4795f5f7336487e412c23c9\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Tess Rowan\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Paladin · Level 1. Hold the front with longsword and shield. Bless supports allies, Cure Wounds heals, and Lay on Hands starts with five points.\"}"
+   "text": "{\"artifact_id\":\"participant-be7a08823d94353e9c444bea-fbd06a3f8a4af371\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"fbd06a3f8a4af371a7a0e7671b4525c8f04aac919f2ef9bb427adfd2caff2fe6\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Tess Rowan\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Paladin · Level 1. Hold the front with longsword and shield. Bless supports allies, Cure Wounds heals, and Lay on Hands starts with five points.\"}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-dd2716370261c4253d29eb11-1c01140f2afb25b9/payload.json",
+   "path": "bundled-srd-starters/participants/participant-dd2716370261c4253d29eb11-c94e2f572303e2c1/payload.json",
    "bytes": 2537,
    "text": "{\"entity_state\":{\"armor_class\":12,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":false,\"armor_untrained\":false,\"available_bonus_actions\":[],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":1,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":0,\"hit_die_size\":6,\"hp\":7,\"initiative_modifier\":2,\"inventory\":[\"spear\",\"dagger\",\"arcane_focus\",\"dungeoneers_pack\",\"gp\",\"calligraphers_supplies\",\"book_prayers\",\"parchment\",\"robe\",\"holy_symbol\"],\"inventory_quantities\":{\"arcane_focus\":1,\"book_prayers\":1,\"calligraphers_supplies\":1,\"dagger\":2,\"dungeoneers_pack\":1,\"gp\":36,\"holy_symbol\":1,\"parchment\":10,\"robe\":1,\"spear\":1},\"is_alive\":true,\"max_hp\":7,\"melee_reach\":5,\"name\":\"Luma Ash\",\"prepared_spells\":[\"fire_bolt\",\"ray_of_frost\",\"mage_hand\",\"light\",\"magic_missile\",\"shield\",\"guidance\",\"spare_the_dying\",\"healing_word\"],\"resource_maxima\":{\"hit_die\":1,\"innate_sorcery\":2,\"second_wind\":0,\"spell_slot_1\":2},\"resources\":{\"hit_die\":1,\"innate_sorcery\":2,\"second_wind\":0,\"spell_slot_1\":2},\"saving_throw_modifiers\":{\"charisma\":5,\"constitution\":3,\"dexterity\":2,\"intelligence\":0,\"strength\":-1,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"spell_materials\":[{\"components\":[],\"id\":\"arcane_focus\",\"inventory_item\":\"arcane_focus\",\"kind\":\"arcane_focus\",\"quantity\":1,\"value_cp\":1000}],\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"spear\",\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":null,\"worn_shield\":null},\"participant\":{\"abilities\":{\"charisma\":17,\"constitution\":13,\"dexterity\":14,\"intelligence\":11,\"strength\":8,\"wisdom\":12},\"background\":\"Acolyte\",\"classes\":[{\"id\":\"sorcerer\",\"level\":1}],\"level\":1,\"name\":\"Luma Ash\",\"origin_feats\":[\"magic_initiate\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"constitution\",\"charisma\"],\"size_rank\":1,\"skill_proficiencies\":[\"insight\",\"religion\",\"arcana\",\"persuasion\",\"perception\",\"stealth\",\"investigation\",\"performance\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[{\"ability\":\"charisma\",\"source\":\"sorcerer\",\"spells\":[\"fire_bolt\",\"ray_of_frost\",\"mage_hand\",\"light\",\"magic_missile\",\"shield\"]},{\"ability\":\"charisma\",\"source\":\"magic_initiate_cleric\",\"spells\":[\"guidance\",\"spare_the_dying\",\"healing_word\"]}],\"tool_proficiencies\":[\"calligraphers_supplies\"],\"weapon_proficiencies\":[\"simple_weapons\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-dd2716370261c4253d29eb11-1c01140f2afb25b9/profile.md",
+   "path": "bundled-srd-starters/participants/participant-dd2716370261c4253d29eb11-c94e2f572303e2c1/profile.md",
    "bytes": 1044,
    "text": "# Luma Ash\n\nHuman Sorcerer, level 1. Pronouns: they/them.\n\nExpressive and hopeful; laughs when a small experiment surprises them. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Luma\n\nUse Fire Bolt freely and save your two spell slots for Magic Missile or Shield. Innate Sorcery has two uses per Long Rest.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: stealth investigation performance. Class skill choices: arcana persuasion. Starting equipment uses class option A and background option A, with 36 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-dd2716370261c4253d29eb11-1c01140f2afb25b9/record.json",
+   "path": "bundled-srd-starters/participants/participant-dd2716370261c4253d29eb11-c94e2f572303e2c1/record.json",
    "bytes": 911,
-   "text": "{\"artifact_id\":\"participant-dd2716370261c4253d29eb11-1c01140f2afb25b9\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"1c01140f2afb25b933d7f9c1eab5951f5ff39a5ec867224a2ef177c133aa74e7\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Luma Ash\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Sorcerer · Level 1. Use Fire Bolt freely and save your two spell slots for Magic Missile or Shield. Innate Sorcery has two uses per Long Rest.\"}"
+   "text": "{\"artifact_id\":\"participant-dd2716370261c4253d29eb11-c94e2f572303e2c1\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"c94e2f572303e2c1f19ec28c01746dbfd0bde4fab8cf3c98bc8b913f329b8d98\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Luma Ash\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Sorcerer · Level 1. Use Fire Bolt freely and save your two spell slots for Magic Missile or Shield. Innate Sorcery has two uses per Long Rest.\"}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-eaf6112a7aafe1d6b50f9422-7da3585b1bdb5e02/payload.json",
+   "path": "bundled-srd-starters/participants/participant-eaf6112a7aafe1d6b50f9422-224b2858b1def4dc/payload.json",
    "bytes": 3152,
    "text": "{\"entity_state\":{\"armor_class\":15,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":false,\"armor_untrained\":false,\"available_bonus_actions\":[],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":1,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":0,\"hit_die_size\":8,\"hp\":9,\"initiative_modifier\":2,\"inventory\":[\"leather\",\"shield\",\"sickle\",\"quarterstaff\",\"explorers_pack\",\"herbalism_kit\",\"gp\",\"calligraphers_supplies\",\"book_prayers\",\"parchment\",\"robe\",\"holy_symbol\",\"phosphorescent_moss\",\"lodestones\"],\"inventory_quantities\":{\"book_prayers\":1,\"calligraphers_supplies\":1,\"explorers_pack\":1,\"gp\":17,\"herbalism_kit\":1,\"holy_symbol\":1,\"leather\":1,\"lodestones\":2,\"parchment\":10,\"phosphorescent_moss\":1,\"quarterstaff\":1,\"robe\":1,\"shield\":1,\"sickle\":1},\"is_alive\":true,\"max_hp\":9,\"melee_reach\":5,\"name\":\"Sela Moss\",\"prepared_spells\":[\"guidance\",\"starry_wisp\",\"cure_wounds\",\"fog_cloud\",\"ice_knife\",\"longstrider\",\"speak_with_animals\",\"light\",\"mending\",\"healing_word\"],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":2},\"resources\":{\"hit_die\":1,\"second_wind\":0,\"spell_slot_1\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":1,\"dexterity\":2,\"intelligence\":2,\"strength\":1,\"wisdom\":5},\"size_rank\":1,\"speed\":30,\"spell_materials\":[{\"components\":[],\"id\":\"druidic_focus\",\"inventory_item\":\"quarterstaff\",\"kind\":\"druidic_focus\",\"quantity\":1,\"value_cp\":500},{\"components\":[\"light.1\"],\"id\":\"phosphorescent_moss\",\"inventory_item\":\"phosphorescent_moss\",\"kind\":\"specific\",\"quantity\":1,\"value_cp\":0},{\"components\":[\"mending.1\"],\"id\":\"lodestones\",\"inventory_item\":\"lodestones\",\"kind\":\"specific\",\"quantity\":1,\"value_cp\":0}],\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"quarterstaff\",\"off_hand\":\"shield\"},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"leather_armor\",\"inventory_item\":\"leather\",\"magic_bonus\":0},\"worn_shield\":{\"armor_type\":\"shield\",\"inventory_item\":\"shield\",\"magic_bonus\":0}},\"participant\":{\"abilities\":{\"charisma\":8,\"constitution\":13,\"dexterity\":14,\"intelligence\":11,\"strength\":12,\"wisdom\":17},\"background\":\"Acolyte\",\"classes\":[{\"id\":\"druid\",\"level\":1}],\"druid_order\":\"warden\",\"level\":1,\"name\":\"Sela Moss\",\"origin_feats\":[\"magic_initiate\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"intelligence\",\"wisdom\"],\"size_rank\":1,\"skill_proficiencies\":[\"insight\",\"religion\",\"nature\",\"survival\",\"perception\",\"animal_handling\",\"medicine\",\"stealth\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[{\"ability\":\"wisdom\",\"source\":\"druid\",\"spells\":[\"guidance\",\"starry_wisp\",\"cure_wounds\",\"fog_cloud\",\"ice_knife\",\"longstrider\"]},{\"ability\":\"wisdom\",\"source\":\"druidic\",\"spells\":[\"speak_with_animals\"]},{\"ability\":\"wisdom\",\"source\":\"magic_initiate_cleric\",\"spells\":[\"light\",\"mending\",\"healing_word\"]}],\"tool_proficiencies\":[\"calligraphers_supplies\",\"herbalism_kit\"],\"weapon_proficiencies\":[\"simple_weapons\",\"martial_weapons\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-eaf6112a7aafe1d6b50f9422-7da3585b1bdb5e02/profile.md",
+   "path": "bundled-srd-starters/participants/participant-eaf6112a7aafe1d6b50f9422-224b2858b1def4dc/profile.md",
    "bytes": 1197,
    "text": "# Sela Moss\n\nHuman Druid, level 1. Pronouns: they/them.\n\nQuietly amused; notices small changes in weather and mood. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Sela\n\nControl space with Fog Cloud and attack with Starry Wisp. Cure Wounds helps an injured ally; Wild Shape arrives at level two. Primal Order: Warden. Druidic is known. The quarterstaff is the Druidic Focus.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: animal handling medicine stealth. Class skill choices: nature survival. Starting equipment uses class option A and background option A, with 17 GP retained. Also carried, at no cost: phosphorescent moss for Light and two lodestones for Mending. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-eaf6112a7aafe1d6b50f9422-7da3585b1bdb5e02/record.json",
+   "path": "bundled-srd-starters/participants/participant-eaf6112a7aafe1d6b50f9422-224b2858b1def4dc/record.json",
    "bytes": 912,
-   "text": "{\"artifact_id\":\"participant-eaf6112a7aafe1d6b50f9422-7da3585b1bdb5e02\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"7da3585b1bdb5e022f70849006188558d2cd4839342de020f61c1e5846ed2c60\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Sela Moss\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Druid · Level 1. Control space with Fog Cloud and attack with Starry Wisp. Cure Wounds helps an injured ally; Wild Shape arrives at level two.\"}"
+   "text": "{\"artifact_id\":\"participant-eaf6112a7aafe1d6b50f9422-224b2858b1def4dc\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"224b2858b1def4dc48afd196e6cf7e244d555a429c86ea8f9b899af38bd7a21e\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Sela Moss\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Druid · Level 1. Control space with Fog Cloud and attack with Starry Wisp. Cure Wounds helps an injured ally; Wild Shape arrives at level two.\"}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-f1e057a33547d2147a5d0392-473130cfb02951ce/payload.json",
+   "path": "bundled-srd-starters/participants/participant-f1e057a33547d2147a5d0392-9bbf2d31164e73ab/payload.json",
    "bytes": 2311,
    "text": "{\"entity_state\":{\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"gp\",\"spear\",\"shortbow\",\"arrow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\"],\"inventory_quantities\":{\"arrow\":20,\"chain_mail\":1,\"dungeoneers_pack\":1,\"flail\":1,\"gaming_set_dice\":1,\"gp\":18,\"greatsword\":1,\"healers_kit\":1,\"javelin\":8,\"quiver\":1,\"shortbow\":1,\"spear\":1,\"travelers_clothes\":1},\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Bram Alder\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":\"melee\",\"format\":1,\"melee\":{\"main_hand\":\"greatsword\",\"off_hand\":\"greatsword\"},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null},\"participant\":{\"abilities\":{\"charisma\":8,\"constitution\":14,\"dexterity\":14,\"intelligence\":10,\"strength\":17,\"wisdom\":12},\"background\":\"Soldier\",\"classes\":[{\"id\":\"fighter\",\"level\":1}],\"fighting_styles\":[{\"source\":\"fighter\",\"style\":\"defense\"}],\"level\":1,\"name\":\"Bram Alder\",\"origin_feats\":[\"savage_attacker\",\"skilled\"],\"party_role\":\"player_character\",\"saving_throw_proficiencies\":[\"strength\",\"constitution\"],\"size_rank\":1,\"skill_proficiencies\":[\"athletics\",\"intimidation\",\"perception\",\"insight\",\"nature\",\"survival\",\"acrobatics\",\"stealth\"],\"species\":\"Human\",\"speed\":30,\"spellcasting_grants\":[],\"tool_proficiencies\":[\"gaming_set_dice\"],\"weapon_masteries\":[\"greatsword\",\"flail\",\"spear\"],\"weapon_proficiencies\":[\"simple_weapons\",\"martial_weapons\"]},\"setting_data\":{}}"
   },
   {
-   "path": "bundled-srd-starters/participants/participant-f1e057a33547d2147a5d0392-473130cfb02951ce/profile.md",
+   "path": "bundled-srd-starters/participants/participant-f1e057a33547d2147a5d0392-9bbf2d31164e73ab/profile.md",
    "bytes": 1019,
    "text": "# Bram Alder\n\nHuman Fighter, level 1. Pronouns: they/them.\n\nSteady and dry-witted; likes a clear plan and a hot meal. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Bram\n\nA direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.\n\n## Creation choices\n\nStandard array, then the Soldier background increases, is reflected in the final ability scores. Soldier supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies nature. Skilled choices: survival acrobatics stealth. Class skill choices: perception insight. Starting equipment uses class option A and background option A, with 18 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices."
   },
   {
-   "path": "bundled-srd-starters/participants/participant-f1e057a33547d2147a5d0392-473130cfb02951ce/record.json",
+   "path": "bundled-srd-starters/participants/participant-f1e057a33547d2147a5d0392-9bbf2d31164e73ab/record.json",
    "bytes": 908,
-   "text": "{\"artifact_id\":\"participant-f1e057a33547d2147a5d0392-473130cfb02951ce\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"473130cfb02951ced7c972afd045defde8b85f339590d1b73197b6305c0172c7\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Bram Alder\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90\",\"package_version\":\"0.3.29\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Fighter · Level 1. A direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.\"}"
+   "text": "{\"artifact_id\":\"participant-f1e057a33547d2147a5d0392-9bbf2d31164e73ab\",\"campaign_setting_id\":\"pneuma.severed-lands\",\"campaign_setting_sha256\":\"c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765\",\"campaign_setting_version\":\"1.0.0-alpha.2.naming.1\",\"content_sha256\":\"9bbf2d31164e73ab70329c3040a4ddad6f39a38c2dd1720c2f51d5d3fe2359bb\",\"format_id\":\"sylvia-gm-reusable-participant\",\"format_version\":5,\"name\":\"Bram Alder\",\"package_id\":\"sylvia.srd-lite.bg3\",\"package_sha256\":\"8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75\",\"package_version\":\"0.3.30\",\"role\":\"player_character\",\"schema_id\":\"sylvia.srd-lite.bg3.player-character\",\"schema_sha256\":\"f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91\",\"source_profile\":null,\"summary\":\"Fighter · Level 1. A direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.\"}"
   },
   {
    "path": "campaigns/campaign-draft-11a638512e5f8e262fc4da12/campaign-plan.json",
@@ -9507,8 +9507,8 @@
     {
      "format": 1,
      "event": "owner_started",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9522,17 +9522,17 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "abe75fea6ff44a14a62cd1b3970764ad",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664023.4859407,
-     "last_seen": 1796664023.4859407,
+     "id": "f08bf2f2109c4b78aaef4ac168d6f1ce",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676819.2740922,
+     "last_seen": 1796676819.2740922,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9545,18 +9545,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 254.3,
-     "id": "a29c0b0bf4b845bfac451991e09595e3",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664023.486015,
-     "last_seen": 1796664023.486015,
+     "duration_ms": 288.1,
+     "id": "fbc092769d974067ba5d69e0b78d3780",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676819.2742004,
+     "last_seen": 1796676819.2742004,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9569,18 +9569,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 46.9,
-     "id": "5d278a636a8a4de8999b04c21a184348",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664023.5329328,
-     "last_seen": 1796664023.5329328,
+     "duration_ms": 61.8,
+     "id": "b3e4584cf4c44f208f4ff56337ce276f",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676819.336109,
+     "last_seen": 1796676819.336109,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9593,18 +9593,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2364.9,
-     "id": "5ba349797b2c44ecb4e8d5a92b89939f",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664025.8978424,
-     "last_seen": 1796664025.8978424,
+     "duration_ms": 3363.6,
+     "id": "5d6e19e7861e48068845f83f4e35c183",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676822.6997106,
+     "last_seen": 1796676822.6997106,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9617,18 +9617,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 12.9,
-     "id": "c37811b0a17740b4b4f53b722feba52e",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664025.8978963,
-     "last_seen": 1796664025.8978963,
+     "duration_ms": 11.7,
+     "id": "0571b1dc93d3412f960099a702f25de7",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676822.699819,
+     "last_seen": 1796676822.699819,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9641,18 +9641,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 166.4,
-     "id": "0b773899b5144220a43112caf645940d",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.064358,
-     "last_seen": 1796664026.064358,
+     "duration_ms": 225.7,
+     "id": "e4d628593cd14b8d885af827dcf6de8b",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676822.925568,
+     "last_seen": 1796676822.925568,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9665,18 +9665,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.1,
-     "id": "e7f3884a03a4418a825e2d6bfebe46fb",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.066494,
-     "last_seen": 1796664026.066494,
+     "duration_ms": 1.7,
+     "id": "eeb6d6ee797649879a0261506cd054a2",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676822.927291,
+     "last_seen": 1796676822.927291,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9689,18 +9689,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.9,
-     "id": "5c74aa49a7ae46d9b93fa8d751e751f4",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.068488,
-     "last_seen": 1796664026.068488,
+     "duration_ms": 1.5,
+     "id": "9adb543c799547f687d3ae6f6026cef3",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676822.9288433,
+     "last_seen": 1796676822.9288433,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9713,18 +9713,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2838.6,
-     "id": "96113c6babf242429559758c5bf2017e",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.0685117,
-     "last_seen": 1796664026.0685117,
+     "duration_ms": 3944.5,
+     "id": "7b3a4ba7e6bd47cca510ad273df6e642",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676822.9288654,
+     "last_seen": 1796676822.9288654,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9737,18 +9737,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 5.4,
-     "id": "47325bbebc5042ba95a5c411f2ef5fcd",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.074251,
-     "last_seen": 1796664026.074251,
+     "duration_ms": 6.9,
+     "id": "e36797ea966d41ffaab41b82bf9604ea",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676822.9360797,
+     "last_seen": 1796676822.9360797,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9762,17 +9762,17 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 2.0,
-     "id": "03a7e8fbda944dd89d9c9ebd92e044da",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.0765135,
-     "last_seen": 1796664026.0765135,
+     "id": "2fcd851a6b56420989424775738c0bef",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676822.938332,
+     "last_seen": 1796676822.938332,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9785,18 +9785,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.2,
-     "id": "67802ca2064744cba42c9b284eb63693",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.077141,
-     "last_seen": 1796664026.077141,
+     "duration_ms": 0.1,
+     "id": "c2ef6b419f6744dc881ee41c766e525f",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676822.938951,
+     "last_seen": 1796676822.938951,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9809,18 +9809,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3.9,
-     "id": "5ebd324055ed40108c3302f52f6da0af",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.0814123,
-     "last_seen": 1796664026.0814123,
+     "duration_ms": 4.5,
+     "id": "5cf1dc001ac64b9c9014c92dfd986100",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676822.943635,
+     "last_seen": 1796676822.943635,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9833,18 +9833,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 21.7,
-     "id": "1f13e53451c345afabfa1416cd2680d4",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.1033723,
-     "last_seen": 1796664026.1033723,
+     "duration_ms": 29.2,
+     "id": "d85975812d0b47148dc98d8e7edc7c45",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676822.9730587,
+     "last_seen": 1796676822.9730587,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9857,18 +9857,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 785.1,
-     "id": "2c576a77f1bf4ab69648982144829d26",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.8886473,
-     "last_seen": 1796664026.8886473,
+     "duration_ms": 832.8,
+     "id": "fe6517a40e3c45f897232d94cbab009d",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676823.806173,
+     "last_seen": 1796676823.806173,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9881,18 +9881,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 67.4,
-     "id": "dc31931832bf40639f18bcd8f4943178",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.9494107,
-     "last_seen": 1796664038.805995,
+     "duration_ms": 74.2,
+     "id": "9cec10370cd741eea6eec15cb8d0fa3b",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676823.8738637,
+     "last_seen": 1796676837.1597562,
      "count": 6
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9905,18 +9905,18 @@
      "severity": "error",
      "error_code": "other_rejection",
      "error_type": "CommandRejected",
-     "duration_ms": 9.5,
-     "id": "52bfd2cddbac4acba3cea08747e7e2fb",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664026.959109,
-     "last_seen": 1796664026.959109,
+     "duration_ms": 8.5,
+     "id": "bf7a447d29694ffd849c983d6475168e",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676823.8825796,
+     "last_seen": 1796676823.8825796,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9929,18 +9929,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 11245.7,
-     "id": "8a3d85a3290141638cadc139680372bb",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664038.2050147,
-     "last_seen": 1796664038.2050147,
+     "duration_ms": 12514.0,
+     "id": "3fb25d76347b42d6950ece8ce4962288",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676836.3968108,
+     "last_seen": 1796676836.3968108,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9953,18 +9953,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 16.3,
-     "id": "07c6bd95811a4173ab3549e14917f775",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664038.221522,
-     "last_seen": 1796664038.221522,
+     "duration_ms": 12.9,
+     "id": "8338a889230344809fb1efd5ec333e43",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676836.4098535,
+     "last_seen": 1796676836.4098535,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -9977,18 +9977,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 152.6,
-     "id": "e73faf8ad86147819f43701eacb70876",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664038.3636491,
-     "last_seen": 1796664038.5165794,
+     "duration_ms": 213.0,
+     "id": "6d5ab2a66ad24a28947108dadf824232",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676836.6004598,
+     "last_seen": 1796676836.8138092,
      "count": 2
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -10001,18 +10001,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 854.1,
-     "id": "efd855458f1c4739b24bdc2296478b90",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664039.6603053,
-     "last_seen": 1796664039.6603053,
+     "duration_ms": 874.5,
+     "id": "9950736546914890ba25267d010fb5a5",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676838.0345535,
+     "last_seen": 1796676838.0345535,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -10025,18 +10025,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 815.6,
-     "id": "f88744b1363a4e53bc71bd0a16e65c97",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664040.476024,
-     "last_seen": 1796664040.476024,
+     "duration_ms": 823.1,
+     "id": "365da209aa834ed1bbf65041385bc679",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676838.8580844,
+     "last_seen": 1796676838.8580844,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -10049,18 +10049,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 30.4,
-     "id": "169ef8a0a6f04622ad18940d11f56ab5",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664040.506871,
-     "last_seen": 1796664040.506871,
+     "duration_ms": 22.4,
+     "id": "a55312b8ae7b477ca98818b52d7f2584",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676838.8809414,
+     "last_seen": 1796676838.8809414,
      "count": 1
     },
     {
      "format": 1,
      "event": "owner_stopped",
-     "app_version": "0.4.2",
-     "build_version": "0.4.2",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
      "runtime": "source",
      "platform": {
       "os": "windows",
@@ -10074,10 +10074,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "2fc997f3896b4c76adde83f3fdbe77cd",
-     "session": "6f79868651144df39f41370149d34646",
-     "first_seen": 1796664040.5260491,
-     "last_seen": 1796664040.5260491,
+     "id": "3bd183a8c6fe420f808cde52ecf9c57b",
+     "session": "53c5c51da3e248eea5b4c2f0be7d5e7b",
+     "first_seen": 1796676838.897315,
+     "last_seen": 1796676838.897315,
      "count": 1
     }
    ]

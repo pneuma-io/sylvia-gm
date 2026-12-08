@@ -6,7 +6,10 @@ A byte-for-byte copy of the content Sylvia GM 0.4.1 shipped, in the repository's
 - Riichi Mahjong 0.1.1;
 - the Severed Lands Setting;
 - the bundled Campaign Plans;
-- `app-data/campaign`.
+- `app-data/campaign`;
+- the Python 0.4.1 owner's Windows `startup` session recording
+  (`recordings/windows/startup.recording.json`, the comparison tool's reference until SRD Lite
+  0.3.30 re-recorded it), whose package tables are the records and tool schemas 0.4.1 installed.
 
 `BundledSources::from_repository_root` reads it like a checkout.
 

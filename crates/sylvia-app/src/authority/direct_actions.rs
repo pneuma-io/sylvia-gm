@@ -230,6 +230,9 @@ fn prepare(
     } else {
         resolve_card_control(store, &snapshot, &request.source, &request.selection)?
     };
+    // What the player's own selection gives: a preview shows this, never a value measured from the
+    // full scene (cover from an undiscovered wall, sight of an unseen creature).
+    let shown_parameters = control.parameters.clone();
     let control = with_measured_facts(control, &snapshot.state)?;
     let Some(turn_id) = store.current_open_turn(campaign_id)? else {
         return Err(rejected_with("Panel action requires an open turn", "turn_unavailable").into());
@@ -262,10 +265,12 @@ fn prepare(
     policy.insert("confirmation".into(), controls.confirmation.as_str().into());
     policy.insert("response".into(), controls.response.as_str().into());
     // Confirm the same visible intent; execution keeps the independently bound full-scene route.
+    // The confirmed identity is the player's own selection, never the measured facts: the preview
+    // and the execution must bind the same parameters, and a measured fact is filled on each.
     let confirmation_parameters = if !request.preview_only && controls.confirmation == "required" && panel {
         resolve_panel_control(store, &snapshot, &request.source, &request.selection, true)?.parameters
     } else {
-        control.parameters.clone()
+        shown_parameters.clone()
     };
     let mut identity = JsonMap::new();
     identity.insert("operation_id".into(), request.operation_id.as_str().into());
@@ -279,7 +284,7 @@ fn prepare(
         let presentation = player_action_preview(
             store,
             &control.tool,
-            &control.parameters,
+            &shown_parameters,
             &snapshot,
             &request.source,
             &request.selection,
@@ -307,7 +312,7 @@ fn prepare(
         answer.insert("response".into(), controls.response.as_str().into());
         let preview = crate::result_cards::project_result_card(
             controls.preview.clone().map(Json::Object).as_ref(),
-            &control.parameters,
+            &shown_parameters,
             &JsonMap::new(),
         );
         answer.insert("preview".into(), preview.map_or(Json::Null, Json::Object));
@@ -409,8 +414,6 @@ fn participants(state: &sylvia_domain::authority::CampaignState) -> JsonMap {
         .collect()
 }
 
-/// `_check_player_action(tool, parameters, snapshot, player_view=...)`: the package's own checks,
-/// at projection and right before execution; a player's view sees only known geometry.
 /// The facts the Ruleset measures, filled into a player control's inputs before they are checked,
 /// as execution fills them (#291). A panel action can then leave a measured input out, such as the
 /// Combat map attacks' distance and sight (#750), and the player's checks and preview see the value
@@ -420,6 +423,16 @@ pub(super) fn with_measured_facts(
     mut control: crate::action_sequences::ResolvedControl,
     campaign: &sylvia_domain::authority::CampaignState,
 ) -> Result<crate::action_sequences::ResolvedControl, Failure> {
+    control.parameters = measured_parameters(&control.tool, &control.parameters, campaign)?;
+    Ok(control)
+}
+
+/// [`with_measured_facts`] for a tool's parameters alone.
+pub(super) fn measured_parameters(
+    tool: &super::content_reads::CatalogTool,
+    parameters: &JsonMap,
+    campaign: &sylvia_domain::authority::CampaignState,
+) -> Result<JsonMap, Failure> {
     let participants: JsonMap = campaign
         .participants
         .iter()
@@ -432,19 +445,19 @@ pub(super) fn with_measured_facts(
         turn_id: String::new(),
         action_id: String::new(),
         state: campaign.state.clone(),
-        parameters: control.parameters.clone(),
+        parameters: parameters.clone(),
         participants,
         choice_resolution: None,
     };
-    match crate::action_guarantees::measure_facts(&control.tool.execute, &control.tool.input_schema, &context)
-    {
-        Ok((parameters, _)) => control.parameters = parameters,
-        Err(crate::package_mechanic::MechanicFailure::Rejected(error)) => return Err(error.into()),
-        Err(_) => {}
+    match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &context) {
+        Ok((measured, _)) => Ok(measured),
+        Err(crate::package_mechanic::MechanicFailure::Rejected(error)) => Err(error.into()),
+        Err(_) => Ok(parameters.clone()),
     }
-    Ok(control)
 }
 
+/// `check_player_action(tool, parameters, snapshot, player_view)`: the package's own checks,
+/// at projection and right before execution; a player's view sees only known geometry.
 pub(super) fn check_player_action(
     tool: &super::content_reads::CatalogTool,
     parameters: &JsonMap,
@@ -954,6 +967,8 @@ fn check_one(
     } else {
         resolve_card_control(store, snapshot, source, selection)?
     };
+    // A preview shows the player's own selection, never a measured value (see `prepare`).
+    let shown_parameters = control.parameters.clone();
     let control = with_measured_facts(control, &snapshot.state)?;
     let controls = &control.tool.player_controls;
     if !controls.available {
@@ -975,13 +990,13 @@ fn check_one(
     let mut presentation = JsonMap::new();
     if controls.map_preview.is_some() {
         presentation =
-            player_action_preview(store, &control.tool, &control.parameters, snapshot, source, selection)?
+            player_action_preview(store, &control.tool, &shown_parameters, snapshot, source, selection)?
                 .unwrap_or_default();
     }
     check_player_action(&control.tool, &control.parameters, &snapshot.state, true)?;
     if controls.map_preview.is_none() {
         presentation =
-            player_action_preview(store, &control.tool, &control.parameters, snapshot, source, selection)?
+            player_action_preview(store, &control.tool, &shown_parameters, snapshot, source, selection)?
                 .unwrap_or_default();
     }
     Ok(presentation)

@@ -474,6 +474,36 @@ fn admitted_tool(
     Ok(tool)
 }
 
+/// The facts the Ruleset measures, filled before the inputs are checked, and the facts
+/// it measured. A measuring refusal is the action's; any other measuring failure leaves the
+/// parameters as sent, for the input checks to judge.
+fn measured_inputs(
+    tool: &super::content_reads::CatalogTool,
+    command: &ActionCommand,
+    basis: &sylvia_store::action_execution::ActionBasis,
+    parameters: &JsonMap,
+) -> Result<(JsonMap, Vec<Json>), ExecuteFailure> {
+    let participants: JsonMap = basis
+        .participants
+        .iter()
+        .map(|participant| (participant.fields().participant_id.clone(), participant_context(participant)))
+        .collect();
+    let measuring = MechanicContext {
+        campaign_id: command.campaign_id.clone(),
+        turn_id: command.turn_id.clone(),
+        action_id: command.action_id.clone(),
+        state: basis.state.clone(),
+        parameters: parameters.clone(),
+        participants,
+        choice_resolution: None,
+    };
+    match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &measuring) {
+        Ok(measured) => Ok(measured),
+        Err(crate::package_mechanic::MechanicFailure::Rejected(error)) => Err(error.into()),
+        Err(_) => Ok((parameters.clone(), Vec::new())),
+    }
+}
+
 /// `_admitted_tool`, the parameter checks, the mechanic and its outcome checks, on the store
 /// thread, with the tool's pending projection held for the run.
 #[allow(clippy::too_many_arguments)]
@@ -488,30 +518,11 @@ fn execute_on(
     player_action_origin: Option<&JsonMap>,
 ) -> Result<Decided, ExecuteFailure> {
     let tool = admitted_tool(store, command, package, basis)?;
-    // The facts the Ruleset measures, filled before the inputs are checked (#291).
-    let (parameters, derived_facts) = {
-        let participants: JsonMap = basis
-            .participants
-            .iter()
-            .map(|participant| {
-                (participant.fields().participant_id.clone(), participant_context(participant))
-            })
-            .collect();
-        let measuring = MechanicContext {
-            campaign_id: command.campaign_id.clone(),
-            turn_id: command.turn_id.clone(),
-            action_id: command.action_id.clone(),
-            state: basis.state.clone(),
-            parameters: parameters.clone(),
-            participants,
-            choice_resolution: None,
-        };
-        match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &measuring) {
-            Ok(measured) => measured,
-            Err(crate::package_mechanic::MechanicFailure::Rejected(error)) => return Err(error.into()),
-            Err(_) => (parameters, Vec::new()),
-        }
-    };
+    // The saved action keeps the parameters its caller sent: its payload hash, the idempotency
+    // record and the `tool_call` event cover them, and the startup check recomputes the hash from
+    // them. The checks and the mechanic run on the measured ones (`derived_facts` in the result).
+    let declared = parameters;
+    let (parameters, derived_facts) = measured_inputs(&tool, command, basis, &declared)?;
     // A refusal after measuring says what was measured, so the GM can see the value that decided
     // it ("measured 30 ft; you gave 5").
     let measured = |error: DomainError| ExecuteFailure::from(error.with_derived_facts(&derived_facts));
@@ -579,7 +590,7 @@ fn execute_on(
                 package_version: package.version(),
                 package_sha256: package.sha256(),
                 tool_name: &command.tool_name,
-                parameters: &parameters,
+                parameters: &declared,
                 initiating_session_id: command.initiating_session_id.as_deref(),
                 choice,
                 player_action_origin,
@@ -598,7 +609,7 @@ fn execute_on(
         package_version: package.version().to_owned(),
         package_sha256: package.sha256().to_owned(),
         tool_name: command.tool_name.clone(),
-        parameters,
+        parameters: declared,
         // `retain_player_action_origin(outcome, player_action_origin)`, the safe failure too.
         outcome: crate::player_actions::retain_player_action_origin(outcome, player_action_origin),
         status,
@@ -824,20 +835,22 @@ fn resolve_on(
     resolution: MechanicsChoiceResolution,
 ) -> Result<Decided, ExecuteFailure> {
     let tool = admitted_tool(store, synthetic, package, basis)?;
-    sylvia_domain::schema_admission::validate_parameters(&pending.parameters, &tool.input_schema)?;
+    // The reservation keeps the parameters as sent; nothing has committed since it was made, so
+    // measuring again gives the facts the action began with.
+    let (parameters, derived_facts) = measured_inputs(&tool, synthetic, basis, &pending.parameters)?;
+    let measured = |error: DomainError| ExecuteFailure::from(error.with_derived_facts(&derived_facts));
+    sylvia_domain::schema_admission::validate_parameters(&parameters, &tool.input_schema)
+        .map_err(measured)?;
     let participant_ids: Vec<&str> =
         basis.participants.iter().map(|participant| participant.fields().participant_id.as_str()).collect();
-    sylvia_domain::schema_admission::validate_references(
-        &pending.parameters,
-        &tool.input_schema,
-        &participant_ids,
-    )?;
+    sylvia_domain::schema_admission::validate_references(&parameters, &tool.input_schema, &participant_ids)
+        .map_err(measured)?;
     let context = MechanicContext {
         campaign_id: pending.campaign_id.clone(),
         turn_id: pending.turn_id.clone(),
         action_id: pending.action_id.clone(),
         state: basis.state.clone(),
-        parameters: pending.parameters.clone(),
+        parameters,
         participants: basis
             .participants
             .iter()
@@ -888,7 +901,10 @@ fn resolve_on(
         Some(origin) => Some(origin.clone()),
         None => preparation_origin(store, pending, command)?,
     };
-    let outcome = crate::player_actions::retain_player_action_origin(outcome, origin.as_ref());
+    let mut outcome = crate::player_actions::retain_player_action_origin(outcome, origin.as_ref());
+    if !derived_facts.is_empty() {
+        outcome.result.insert("derived_facts".into(), Json::Array(derived_facts));
+    }
     Ok(Decided::Commit(Box::new(sylvia_store::actions::CommitAction {
         campaign_id: pending.campaign_id.clone(),
         action_id: pending.action_id.clone(),

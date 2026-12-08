@@ -182,7 +182,10 @@ fn builder_foundations_match_python() {
             let rust = outcome(load_builder_skill(name, chosen), python, |skill| {
                 json!(sha256_hex(skill.text.as_bytes()))
             });
-            recorded["skills"][index]["loads"][reference.as_str()] = rust.clone();
+            // Re-recording never rewrites a recorded value that `row_74` already maps to this one.
+            if row_74(python) != rust {
+                recorded["skills"][index]["loads"][reference.as_str()] = rust.clone();
+            }
             failures.check(format!("skill {name} load {reference}"), python, rust);
         }
     }
@@ -193,8 +196,13 @@ fn builder_foundations_match_python() {
             continue;
         }
         let prompt = builder_prompt(&context(&case["context"])).unwrap();
-        recorded["prompts"][index]["sha256"] = json!(sha256_hex(prompt.as_bytes()));
-        recorded["prompts"][index]["length"] = json!(prompt.chars().count());
+        let (sha256, length) = (json!(sha256_hex(prompt.as_bytes())), json!(prompt.chars().count()));
+        let mapped = row_74(case);
+        if mapped["sha256"] == sha256 && mapped["length"] == length {
+            continue;
+        }
+        recorded["prompts"][index]["sha256"] = sha256;
+        recorded["prompts"][index]["length"] = length;
     }
     if rerecording() {
         rerecord(&vectors, &recorded);

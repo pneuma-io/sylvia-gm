@@ -15,4 +15,4 @@ pub mod runner;
 
 pub use coverage::{checked_outcomes, summarize_coverage};
 pub use provider::{RulesetTestProvider, CALLABLE_LABEL};
-pub use runner::{assertions, failure_message, run_scenario, ScenarioDice, ScenarioError};
+pub use runner::{assertions, failure_message, run_scenario, run_scenario_with, ScenarioDice, ScenarioError};

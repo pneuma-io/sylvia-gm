@@ -26,16 +26,26 @@ use crate::session_loop::{
 };
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
-use sylvia_app::action_sequences::PlayerActionRequest;
+use sylvia_app::action_sequences::{
+    compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest, PlayerActionAnswer,
+    PlayerActionRequest,
+};
 use sylvia_app::authority::actions::ActionError;
 use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
+use sylvia_app::authority::campaign_rules_update::{
+    adopt_campaign_rules_update, campaign_rules_update_options, preview_campaign_rules_update,
+    RulesUpdateAdoption,
+};
 use sylvia_app::authority::owner_close::close_owner;
+use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapshots, turn_reads, turns};
+use sylvia_app::bundled_packages::BundledPackages;
 use sylvia_app::knowledge_search;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, Participant, ParticipantFields, PlayerProjectionKind, StateValue, WriterRole,
 };
+use sylvia_domain::session::SessionStatus;
 use sylvia_domain::DomainError;
 use sylvia_engine::dice::{install_roll_source, RollSource};
 use sylvia_engine::error::{EngineError, EngineResult};
@@ -355,6 +365,18 @@ pub async fn run_scenario(
     directory: &Path,
     owner: &OwnerFactory,
 ) -> JsonMap {
+    run_scenario_with(archive, scenario, directory, owner, None).await
+}
+
+/// [`run_scenario`] with the bundled packages a `rules_update` step updates the campaign to
+/// (Sylvia's own scenarios: a saved campaign taking a new Ruleset version mid-play).
+pub async fn run_scenario_with(
+    archive: &[u8],
+    scenario: &JsonMap,
+    directory: &Path,
+    owner: &OwnerFactory,
+    update: Option<&Arc<BundledPackages>>,
+) -> JsonMap {
     let rolls = ScenarioDice::new(scenario.get("rolls").and_then(Json::as_array).map_or(&[], Vec::as_slice));
     let mut steps = Vec::new();
     // `with dice.use_roll_source(rolls), AuthorityOwner.open(...)`: every roll in the worker,
@@ -371,7 +393,7 @@ pub async fn run_scenario(
     .await;
     let outcome = match opened {
         Ok(Ok((store, thread))) => {
-            let played = play(archive, scenario, &store, owner, &rolls, &mut steps).await;
+            let played = play(archive, scenario, &store, owner, update, &rolls, &mut steps).await;
             // `with AuthorityOwner.open(...)`: the owner closes before the result is returned. Its
             // `close()` interrupts every live narration attempt, releasing what the turn's work
             // still holds; an exception from it replaces the scenario's own result.
@@ -399,6 +421,7 @@ async fn play(
     scenario: &JsonMap,
     store: &StoreHandle,
     owner: &OwnerFactory,
+    update: Option<&Arc<BundledPackages>>,
     rolls: &ScenarioDice,
     steps: &mut Vec<Json>,
 ) -> Result<&'static str, ScenarioError> {
@@ -419,7 +442,7 @@ async fn play(
     .await?;
     let turn_owner = owner(store.clone(), OWNER_ID);
     let session_loop = CampaignSessionLoop::new(Arc::clone(&turn_owner), LoopHooks::default());
-    let context = StepContext { store, turn_owner: &turn_owner, session_loop: &session_loop };
+    let context = StepContext { store, turn_owner: &turn_owner, session_loop: &session_loop, update };
     let mut played = Played { receipt: None, tool_results: Vec::new() };
     for (index, step) in items(required(scenario, "steps")?)?.iter().enumerate() {
         let mut provider: Option<Arc<RulesetTestProvider>> = None;
@@ -468,6 +491,8 @@ struct StepContext<'a> {
     store: &'a StoreHandle,
     turn_owner: &'a Arc<dyn TurnOwner>,
     session_loop: &'a CampaignSessionLoop,
+    /// What a `rules_update` step updates the campaign to.
+    update: Option<&'a Arc<BundledPackages>>,
 }
 
 /// The step's entry: its index, status, assertion failures and coverage.
@@ -743,7 +768,7 @@ async fn play_action(
         Some(selection) => Json::Object(owned_payload(selection)?),
         None => Json::Null,
     };
-    let request = PlayerActionRequest {
+    let mut request = PlayerActionRequest {
         campaign_id: CAMPAIGN_ID.into(),
         source,
         operation_id: format!("scenario-action-{index}"),
@@ -753,8 +778,121 @@ async fn play_action(
         confirmation: step.get("confirmation").and_then(Json::as_str).map(str::to_owned),
         preview_only: flag(step, "preview_only"),
     };
+    // `confirm` (Sylvia's own scenarios only, not the Ruleset test format): preview the action,
+    // then confirm it with the preview's confirmation, as the player does.
+    if flag(step, "confirm") {
+        let preview = PlayerActionRequest { preview_only: true, confirmation: None, ..request.clone() };
+        if let PlayerActionAnswer::Preview(answer) =
+            direct_actions::player_action(store, OWNER_ID, &preview).await?
+        {
+            request.confirmation = answer.get("confirmation").and_then(Json::as_str).map(str::to_owned);
+        }
+    }
     let answer = direct_actions::player_action(store, OWNER_ID, &request).await?;
     played.receipt = Some(plain::player_action(&answer));
+    Ok(())
+}
+
+/// One `action_sequence` step: the player's queue of panel or card actions, composed and then run
+/// through the owner's sequence commands at the campaign's current revision, as the player
+/// confirms it. The receipt is the queue as the run leaves it. Sylvia's own scenarios use it
+/// (`crates/sylvia-owner/tests`); it isn't in the Ruleset test format, so a package's tests,
+/// which are checked against that format when admitted, can't.
+async fn play_sequence(
+    store: &StoreHandle,
+    index: usize,
+    step: &JsonMap,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let owner = AuthoritySequences::new(store, OWNER_ID);
+    let sequence_id = format!("scenario-sequence-{index}");
+    let expected_revision = snapshots::snapshot(store, CAMPAIGN_ID).await?.state.revision;
+    let composed = compose_action_sequence(
+        &owner,
+        &ComposeRequest {
+            campaign_id: CAMPAIGN_ID.into(),
+            session_id: SESSION_ID.into(),
+            sequence_id: sequence_id.clone(),
+            expected_revision: Json::from(expected_revision),
+            steps: Json::Array(required(step, "steps")?.as_array().cloned().unwrap_or_default()),
+            expected_version: Json::from(0),
+        },
+        false,
+    )
+    .await?;
+    let ran = execute_action_sequence(
+        &owner,
+        &ExecuteRequest {
+            campaign_id: CAMPAIGN_ID.into(),
+            session_id: SESSION_ID.into(),
+            sequence_id,
+            expected_version: composed.get("version").cloned().unwrap_or(Json::Null),
+            confirmation: composed.get("confirmation").and_then(Json::as_str).map(str::to_owned),
+        },
+        false,
+    )
+    .await?;
+    played.receipt = Some(ran);
+    Ok(())
+}
+
+/// One `rules_update` step (Sylvia's own scenarios, not the Ruleset test format): the campaign
+/// takes the bundled Ruleset given to [`run_scenario_with`] through the owner's own commands, as
+/// the player does: Stop Session unless a `stopped` turn already pressed it (an update needs a
+/// completed turn), the offered candidate, its preview, then the adoption the preview confirms.
+/// A `resume` step then resumes the session. The receipt is `{preview, adoption}`, the adoption as
+/// `{status, resolution}` or `{refused}`.
+async fn play_rules_update(
+    context: &StepContext<'_>,
+    index: usize,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let store = context.store;
+    let Some(bundled) = context.update else { return Err(ScenarioError::raised("RulesUpdateUnavailable")) };
+    if store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
+        stop_session(context, false).await?;
+    }
+    let options = campaign_rules_update_options(store, bundled, CAMPAIGN_ID).await?;
+    let candidate = options
+        .get("candidates")
+        .and_then(Json::as_array)
+        .and_then(|candidates| candidates.first())
+        .and_then(|candidate| candidate.get("candidate_id"))
+        .and_then(Json::as_str)
+        .ok_or_else(|| ScenarioError::raised("RulesUpdateUnavailable"))?
+        .to_owned();
+    let preview = preview_campaign_rules_update(store, CAMPAIGN_ID, &candidate).await?;
+    let text = |key: &str| preview.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
+    let (lock, confirmation) = (text("expected_lock_id"), text("confirmation"));
+    let activation = format!("scenario-update-{index}");
+    let adopted = adopt_campaign_rules_update(
+        store,
+        &RulesUpdateAdoption {
+            campaign_id: CAMPAIGN_ID,
+            candidate_id: &candidate,
+            activation_id: &activation,
+            expected_revision: preview.get("expected_revision").and_then(Json::as_i64).unwrap_or_default(),
+            expected_lock_id: &lock,
+            confirmation: &confirmation,
+        },
+    )
+    .await;
+    let mut adoption = JsonMap::new();
+    match adopted {
+        Ok(result) => {
+            adoption.insert("status".into(), format!("{:?}", result.status).to_lowercase().into());
+            adoption.insert("resolution".into(), result.resolution.into());
+        }
+        Err(error) => {
+            adoption.insert("refused".into(), format!("{error:?}").into());
+        }
+    }
+    let mut receipt = JsonMap::new();
+    receipt.insert("preview".into(), Json::Object(preview));
+    receipt.insert("adoption".into(), Json::Object(adoption));
+    played.receipt = Some(receipt);
     Ok(())
 }
 
@@ -773,6 +911,8 @@ async fn play_step(
         Some("gm_turn") => play_turn(context, index, step, false, provider, played).await?,
         Some("player_action_response") => play_turn(context, index, step, true, provider, played).await?,
         Some("player_action") => play_action(store, index, step, played).await?,
+        Some("action_sequence") => play_sequence(store, index, step, played).await?,
+        Some("rules_update") => play_rules_update(context, index, played).await?,
         Some("resume") => play_resume(context, played).await?,
         _ => {}
     }
