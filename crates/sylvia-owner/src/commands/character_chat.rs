@@ -4,7 +4,6 @@
 
 use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use std::sync::Arc;
-use std::time::Duration;
 use sylvia_app::character_chat::{
     chat_catalog, chat_projection, create_chat, load_chat, send_message, validate_model_choice, ChatFailure,
     CreateChat, ReplyFuture, SendMessage,
@@ -12,9 +11,6 @@ use sylvia_app::character_chat::{
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::session::{SessionRecord, SessionRecordFields};
-
-/// `REPLY_DEADLINE_SECONDS`.
-const REPLY_DEADLINE: Duration = Duration::from_secs(600);
 
 fn protocol(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("OwnerProtocolError")
@@ -108,7 +104,7 @@ fn request_options(provider: &dyn sylvia_provider::provider::Provider) -> JsonMa
 }
 
 /// `handle_send_character_chat_message`: one message, and the character's reply on the chat's own
-/// provider within `REPLY_DEADLINE_SECONDS`.
+/// provider. The reply has no deadline: it ends when the provider stops streaming or falls silent.
 pub async fn handle_send_character_chat_message(ctx: &DispatchContext, params: &JsonMap) -> DispatchResult {
     let generate = |chat: &sylvia_app::character_chat::CharacterChat,
                     _profile: &sylvia_app::character_profiles::CharacterProfile,
@@ -134,22 +130,9 @@ pub async fn handle_send_character_chat_message(ctx: &DispatchContext, params: &
             };
             let provider: Arc<dyn sylvia_provider::provider::Provider> = providers.resolve(&session).await?;
             let options = request_options(provider.as_ref());
-            match tokio::time::timeout(
-                REPLY_DEADLINE,
-                sylvia_agent::character_chat::collect_reply(provider, messages, options),
-            )
-            .await
-            {
-                Ok(Ok(reply)) => Ok(reply),
-                Ok(Err(error)) => Err(Failure::Provider(error)),
-                Err(_) => Err(Failure::from(
-                    CodedError::new(
-                        "character_chat_timeout",
-                        "The character took too long to reply. Try sending again",
-                    )
-                    .with_error_type("CommandRejected"),
-                )),
-            }
+            sylvia_agent::character_chat::collect_reply(provider, messages, options)
+                .await
+                .map_err(Failure::Provider)
         })
     };
     let chat_id = required(params, "chat_id")?;

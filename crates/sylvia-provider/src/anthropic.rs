@@ -1714,8 +1714,8 @@ impl CallFailure {
             TransportError::Timeout(_) => {
                 ProviderError::new(ErrorKind::Timeout, "Anthropic SDK timeout: Request timed out.")
             }
-            TransportError::Connection(_) => {
-                ProviderError::connection("Anthropic connection error: Connection error.", None)
+            TransportError::Connection(_) | TransportError::Unreachable(_) => {
+                error.marked(ProviderError::connection("Anthropic connection error: Connection error.", None))
             }
         })
     }
@@ -1844,7 +1844,8 @@ impl<'a> StreamRun<'a> {
                 return Err(self.failure.take().expect("failure"));
             }
         };
-        let wait = Duration::from_secs_f64(self.request.timeout.max(0.0));
+        let wait =
+            Duration::from_secs_f64(self.request.timeout.clamp(0.0, crate::types::RESPONSE_START_SECONDS));
         let provider = self.provider;
         let opened = tokio::time::timeout(wait, async {
             let mut response = provider.transport.send(http).await.map_err(OpenFailure::Transport)?;
@@ -1869,9 +1870,9 @@ impl<'a> StreamRun<'a> {
                 return Ok(());
             }
             Err(_) | Ok(Err(OpenFailure::Transport(TransportError::Timeout(_)))) => self.timed_out(),
-            Ok(Err(OpenFailure::Transport(TransportError::Connection(_)))) => {
-                ProviderError::connection("Connection error.", None)
-            }
+            Ok(Err(OpenFailure::Transport(
+                transport @ (TransportError::Connection(_) | TransportError::Unreachable(_)),
+            ))) => transport.marked(ProviderError::connection("Connection error.", None)),
             Ok(Err(OpenFailure::Status(error))) => error,
         };
         self.fail(error).await;
@@ -1923,7 +1924,7 @@ impl<'a> StreamRun<'a> {
                 return;
             }
             // An httpx error while reading escapes the SDK's iterator as it is.
-            Some(Err(TransportError::Connection(message))) => {
+            Some(Err(TransportError::Connection(message) | TransportError::Unreachable(message))) => {
                 self.fail_generic(ProviderError::new(ErrorKind::Internal, message)).await;
                 return;
             }

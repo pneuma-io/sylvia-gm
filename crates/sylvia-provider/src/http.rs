@@ -28,8 +28,23 @@ pub struct HttpRequest {
 pub enum TransportError {
     /// Connect, write, read or pool timeout.
     Timeout(String),
-    /// Refused, reset, DNS, TLS or a broken body.
+    /// Refused, reset, TLS or a broken body.
     Connection(String),
+    /// No route to the server: its name did not resolve, or the network or host is unreachable.
+    /// The retry policy waits longer for these ([`crate::retry::UNREACHABLE_WINDOW_SECONDS`]).
+    Unreachable(String),
+}
+
+impl TransportError {
+    /// Whether the network or the server's name was unreachable.
+    pub fn unreachable(&self) -> bool {
+        matches!(self, Self::Unreachable(_))
+    }
+
+    /// `error`, the provider's mapping of this failure, marked unreachable when this was.
+    pub fn marked(&self, error: crate::error::ProviderError) -> crate::error::ProviderError {
+        crate::error::ProviderError { unreachable: self.unreachable(), ..error }
+    }
 }
 
 /// A pull-based response body: the next piece, or `None` at the end.

@@ -511,10 +511,16 @@ impl OpenAICompatProvider {
         }
     }
 
-    /// One attempt of `generate`'s `_call`.
+    /// One attempt of `generate`'s `_call`. The server sends nothing until the reply is
+    /// written, so a local model server gets at least
+    /// [`LOCAL_SILENCE_SECONDS`](crate::types::LOCAL_SILENCE_SECONDS) for it.
     async fn call_once(&self, request_json: &JsonMap, timeout: f64) -> Result<ProviderResponse, CallFailure> {
         let http = self.http_request(request_json).map_err(CallFailure::Malformed)?;
-        let wait = Duration::from_secs_f64(timeout.max(0.0));
+        let wait = if self.model_info.local_server() {
+            Duration::from_secs_f64(timeout.max(crate::types::LOCAL_SILENCE_SECONDS))
+        } else {
+            Duration::from_secs_f64(timeout.max(0.0))
+        };
         let outcome = tokio::time::timeout(wait, async {
             let mut response = self.transport.send(http).await.map_err(CallFailure::from_transport)?;
             let body = response.read_all().await.map_err(CallFailure::from_transport)?;
@@ -622,7 +628,9 @@ impl CallFailure {
             TransportError::Timeout(_) => {
                 ProviderError::new(ErrorKind::Timeout, "Provider request timed out")
             }
-            TransportError::Connection(_) => ProviderError::connection("Provider connection failed", None),
+            TransportError::Connection(_) | TransportError::Unreachable(_) => {
+                error.marked(ProviderError::connection("Provider connection failed", None))
+            }
         })
     }
 }
@@ -764,6 +772,17 @@ impl<'a> StreamRun<'a> {
         }
     }
 
+    /// How long the server has to answer with its headers: a hosted server
+    /// [`RESPONSE_START_SECONDS`](crate::types::RESPONSE_START_SECONDS) at most, a local one as
+    /// long as it may stay silent.
+    fn start_wait(&self) -> Duration {
+        if self.provider.model_info.local_server() {
+            self.silence_wait()
+        } else {
+            self.timeout().min(Duration::from_secs_f64(crate::types::RESPONSE_START_SECONDS))
+        }
+    }
+
     async fn next(&mut self) -> Option<ProviderResult<ProviderStreamChunk>> {
         loop {
             if let Some(chunk) = self.out.pop_front() {
@@ -875,7 +894,7 @@ impl<'a> StreamRun<'a> {
                 .provider
                 .http_request(&request_json)
                 .map_err(|Malformed(message)| ProviderError::new(ErrorKind::Internal, message))?;
-            let attempt = tokio::time::timeout(self.silence_wait(), async {
+            let attempt = tokio::time::timeout(self.start_wait(), async {
                 let mut response = self.provider.transport.send(http).await.map_err(stream_open_error)?;
                 if response.status >= 400 {
                     let body = response.read_all().await.map_err(stream_open_error)?;
@@ -977,9 +996,9 @@ impl<'a> StreamRun<'a> {
                     StreamFailure::Transport(TransportError::Timeout(message)) => {
                         ProviderError::new(ErrorKind::Timeout, message)
                     }
-                    StreamFailure::Transport(TransportError::Connection(message)) => {
-                        ProviderError::connection(message, None)
-                    }
+                    StreamFailure::Transport(
+                        TransportError::Connection(message) | TransportError::Unreachable(message),
+                    ) => ProviderError::connection(message, None),
                 };
                 let mut context = OpenAICompatProvider::error_context(&self.context, &error, self.started);
                 if let Some((usage, cache)) = self.state.usage() {
@@ -1068,7 +1087,9 @@ fn stream_open_error(error: TransportError) -> ProviderError {
         TransportError::Timeout(_) => {
             ProviderError::new(ErrorKind::Timeout, "Provider stream request timed out")
         }
-        TransportError::Connection(_) => ProviderError::connection("Provider stream connection failed", None),
+        TransportError::Connection(_) | TransportError::Unreachable(_) => {
+            error.marked(ProviderError::connection("Provider stream connection failed", None))
+        }
     }
 }
 

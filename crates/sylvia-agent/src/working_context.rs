@@ -928,7 +928,7 @@ impl WorkingContextProvider {
                 messages,
                 tools: None,
                 stream: false,
-                timeout: 60.0,
+                timeout: sylvia_provider::types::SILENCE_SECONDS,
                 options: summary_options.clone(),
             };
             self.check_cancelled()?;
@@ -1289,7 +1289,7 @@ impl Provider for WorkingContextProvider {
         })
     }
 
-    /// `generate_stream(messages, tools=None, timeout=120.0, **options)`.
+    /// `generate_stream(messages, tools=None, timeout=..., **options)`.
     fn generate_stream(&self, request: ProviderRequest) -> ChunkStream<'_> {
         Box::pin(futures_util::stream::unfold(Phase::Start(request), move |phase| async move {
             let mut phase = phase;

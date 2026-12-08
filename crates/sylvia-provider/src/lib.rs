@@ -8,7 +8,6 @@
 //! - [`error`] holds `provider/_exceptions.py`.
 //! - [`reply`] holds the owner's player-facing sentence for each provider error.
 //! - [`retry`] holds `provider/_retry.py` and `provider/_retry_after.py`.
-//! - [`stream_health`] holds `provider/_stream_health.py`.
 //! - [`tool_delta`] holds `provider/_tool_delta.py`.
 //! - [`chat`] holds the Chat Completions transport (`provider/_openai_compat.py` without HTTP).
 //! - [`http`] holds the HTTP seam and the scripted transport for tests.
@@ -81,7 +80,6 @@ pub mod runtime_process;
 mod sdk_models;
 pub mod speed;
 pub mod sse;
-pub mod stream_health;
 pub mod timestamp;
 pub mod tls;
 pub mod token_estimate;

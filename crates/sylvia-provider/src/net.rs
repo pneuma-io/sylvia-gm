@@ -76,13 +76,7 @@ impl ClientSettings {
     /// A plain `httpx.Client(timeout=seconds, follow_redirects=False)` with the process
     /// environment: one timeout for every phase, no redirects.
     pub fn plain(seconds: f64) -> Self {
-        let timeouts = TimeoutConfig {
-            connect: seconds,
-            read: seconds,
-            write: seconds,
-            pool: seconds,
-            ..TimeoutConfig::default()
-        };
+        let timeouts = TimeoutConfig { connect: seconds, read: seconds, write: seconds, pool: seconds };
         Self { follow_redirects: false, ..Self::from_system(timeouts) }
     }
 }
@@ -167,9 +161,35 @@ pub fn decode_headers(raw: &[(Vec<u8>, Vec<u8>)]) -> Vec<(String, String)> {
 fn transport_error(error: &reqwest::Error) -> TransportError {
     if error.is_timeout() {
         TransportError::Timeout(error.to_string())
+    } else if error.is_connect() && unreachable(error) {
+        TransportError::Unreachable(error.to_string())
     } else {
         TransportError::Connection(error.to_string())
     }
+}
+
+/// Whether a connect failure found no route: the name did not resolve (hyper-util 0.1.21's
+/// "dns error", under reqwest 0.12.28: recheck it when either moves), or the network or host is
+/// unreachable or down. OpenCode retries the same failures for an hour (`model-retry.ts`); a
+/// refused connection is not one of them.
+fn unreachable(error: &reqwest::Error) -> bool {
+    use std::io::ErrorKind;
+    let mut source: Option<&(dyn std::error::Error + 'static)> = Some(error);
+    while let Some(cause) = source {
+        if cause.to_string() == "dns error" {
+            return true;
+        }
+        if let Some(io) = cause.downcast_ref::<std::io::Error>() {
+            if matches!(
+                io.kind(),
+                ErrorKind::NetworkUnreachable | ErrorKind::HostUnreachable | ErrorKind::NetworkDown
+            ) {
+                return true;
+            }
+        }
+        source = cause.source();
+    }
+    false
 }
 
 struct NetworkBody {

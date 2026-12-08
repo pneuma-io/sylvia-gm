@@ -75,7 +75,6 @@ fn timeouts(timeouts: &TimeoutConfig, expected: &J) -> J {
         "read": timeouts.read,
         "write": timeouts.write,
         "pool": timeouts.pool,
-        "stream_health_interval": timeouts.stream_health_interval,
     });
     J::Object(expected.as_object().unwrap().keys().map(|key| (key.clone(), all[key].clone())).collect())
 }

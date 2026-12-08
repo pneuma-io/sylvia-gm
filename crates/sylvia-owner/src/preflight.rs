@@ -184,7 +184,6 @@ pub async fn preflight_guided_start(
         Arc::clone(&preflight_provider) as Arc<dyn Provider>,
         request.owner_id,
         request.gm_system_prompt.map(str::to_owned),
-        120.0,
         Some(request.plan_text.to_owned()),
         request.structured_plan.cloned(),
         knowledge,

@@ -16,7 +16,7 @@ use crate::provider::Provider;
 use crate::proxy::ProxyError;
 use crate::registry::ProviderFactory;
 use crate::routes::inference_base_url;
-use crate::types::{transport, ModelInfo, ProviderConfig, RetryConfig, TimeoutConfig};
+use crate::types::{transport, ModelInfo, ProviderConfig, TimeoutConfig};
 use std::sync::Arc;
 use sylvia_base::CodedError;
 
@@ -115,7 +115,7 @@ pub enum BuiltProvider {
 /// `timeout` to every phase; the provider enforces that itself, so the client's own are only a
 /// backstop (differences row 43, Gemini).
 pub const GEMINI_CLIENT_TIMEOUTS: TimeoutConfig =
-    TimeoutConfig { connect: 600.0, read: 600.0, write: 600.0, pool: 600.0, stream_health_interval: 600.0 };
+    TimeoutConfig { connect: 600.0, read: 600.0, write: 600.0, pool: 600.0 };
 
 impl DefaultProviderFactory {
     /// `ProviderFactory.create(config)` with the built provider's own type.
@@ -154,9 +154,7 @@ impl DefaultProviderFactory {
                 &crate::config::env::Environment::current(),
             ))));
         }
-        // Explicit configuration, else the provider's default, else the generic default.
-        let retry_config =
-            config.retry_config.clone().or_else(|| RetryConfig::provider_default(&config.provider_key));
+        let retry_config = config.retry_config.clone();
         match wire {
             // `transport in {"chat_completions", "responses"}`: one provider, the transport chosen
             // inside it (Responses ported by lane 5).

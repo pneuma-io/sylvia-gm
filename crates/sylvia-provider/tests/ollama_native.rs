@@ -423,7 +423,7 @@ async fn refusals_and_timeouts_say_what_happened() {
     // A local model server may stay silent while it reads the prompt or holds back a tool call,
     // at any address; a custom connection keeps the hosted bound even at localhost (it may be a
     // local proxy to a hosted service).
-    use sylvia_provider::types::{TimeoutConfig, LOCAL_SILENCE_SECONDS};
+    use sylvia_provider::types::{TimeoutConfig, LOCAL_SILENCE_SECONDS, SILENCE_SECONDS};
     let model = |key: &str, mode: &str| ModelInfo::new(format!("{key}/m"), "m", key, key, mode);
     for (key, mode) in [
         ("ollama", "local"),
@@ -434,7 +434,7 @@ async fn refusals_and_timeouts_say_what_happened() {
     ] {
         assert_eq!(TimeoutConfig::for_model(&model(key, mode)).read, LOCAL_SILENCE_SECONDS, "{key}");
     }
-    assert_eq!(TimeoutConfig::for_model(&model("custom", "custom")).read, 120.0);
-    assert_eq!(TimeoutConfig::for_model(&model("openai", "byok")).read, 120.0);
+    assert_eq!(TimeoutConfig::for_model(&model("custom", "custom")).read, SILENCE_SECONDS);
+    assert_eq!(TimeoutConfig::for_model(&model("openai", "byok")).read, SILENCE_SECONDS);
     provider.close().await;
 }

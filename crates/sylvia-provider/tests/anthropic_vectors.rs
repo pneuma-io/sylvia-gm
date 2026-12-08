@@ -99,6 +99,18 @@ impl Default for Setup<'_> {
     }
 }
 
+/// Python's default retry policy, which the vectors were recorded with: 529 is not retryable, so
+/// it is `ProviderUnavailableError`. Sylvia's one policy retries it.
+fn python_retry() -> RetryConfig {
+    RetryConfig {
+        max_retries: 3,
+        base_delay: 1.0,
+        max_delay: 30.0,
+        backoff_multiplier: 2.0,
+        retryable_statuses: [429, 500, 502, 503, 504].into_iter().collect(),
+    }
+}
+
 fn provider_for(setup: &Setup, reply: ScriptedReply, retry: RetryConfig) -> Run {
     let transport = ScriptedTransport::new(vec![reply]);
     let mut info =
@@ -372,7 +384,7 @@ async fn requests_sent_through_the_provider_match_python() {
         let run = provider_for(
             &setup,
             reply_for(200, &serde_json::json!({"content-type": content_type}), vec![body]),
-            RetryConfig { max_retries: 0, ..RetryConfig::default() },
+            RetryConfig { max_retries: 0, ..python_retry() },
         );
         let request = ProviderRequest {
             messages: array(&case["messages"]),
@@ -436,8 +448,7 @@ async fn completions_through_the_provider_match_python() {
             vec![b64(scenario["body"].as_str().unwrap())],
         );
         let retries = scenario["retries"].as_u64().unwrap() as u32;
-        let retry =
-            RetryConfig { max_retries: retries, base_delay: 0.0, max_delay: 0.0, ..RetryConfig::default() };
+        let retry = RetryConfig { max_retries: retries, base_delay: 0.0, max_delay: 0.0, ..python_retry() };
         let run = provider_for(&Setup::default(), reply, retry);
         let mut options = JsonMap::new();
         options.insert("max_tokens".into(), Json::from(256));
@@ -498,8 +509,7 @@ async fn streams_through_the_provider_match_python() {
             scenario["pieces"].as_array().unwrap().iter().map(|p| b64(p.as_str().unwrap())).collect();
         let reply =
             reply_for(scenario["status"].as_u64().unwrap() as u16, &scenario["response_headers"], pieces);
-        let run =
-            provider_for(&Setup::default(), reply, RetryConfig { max_retries: 0, ..RetryConfig::default() });
+        let run = provider_for(&Setup::default(), reply, RetryConfig { max_retries: 0, ..python_retry() });
         let request = ProviderRequest {
             messages: array(&vectors["messages"]),
             tools: Some(array(&vectors["tools"])),

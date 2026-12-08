@@ -29,7 +29,8 @@ pub struct ProviderRequest {
     pub tools: Option<Vec<Json>>,
     /// `generate(stream=...)`; ignored by `generate_stream`.
     pub stream: bool,
-    /// Seconds: the whole call for `generate`, the inactivity bound for `generate_stream`.
+    /// Seconds: the whole call for `generate`, the inactivity bound for `generate_stream`
+    /// ([`crate::types::SILENCE_SECONDS`] unless a caller needs less).
     pub timeout: f64,
     /// The remaining keyword arguments (`max_tokens`, `tool_choice`, `extra_body`,
     /// `_retry_attempt`, `_request_context_id`, ...), in the order the caller passed them.
@@ -37,9 +38,15 @@ pub struct ProviderRequest {
 }
 
 impl ProviderRequest {
-    /// A request with Python's default timeout for `generate_stream` (120 s).
+    /// A request with the [`SILENCE_SECONDS`](crate::types::SILENCE_SECONDS) timeout.
     pub fn new(messages: Vec<Json>) -> Self {
-        Self { messages, tools: None, stream: false, timeout: 120.0, options: JsonMap::new() }
+        Self {
+            messages,
+            tools: None,
+            stream: false,
+            timeout: crate::types::SILENCE_SECONDS,
+            options: JsonMap::new(),
+        }
     }
 }
 

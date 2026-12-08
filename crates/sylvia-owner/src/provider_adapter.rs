@@ -8,7 +8,8 @@ use sylvia_base::{CodedResult, JsonMap};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::Provider;
 
-/// `ProviderSessionAdapter(...)`, as each owner path builds it.
+/// `ProviderSessionAdapter(...)`, as each owner path builds it, with the
+/// [`SILENCE_SECONDS`](sylvia_provider::types::SILENCE_SECONDS) request timeout.
 ///
 /// With the test-only `fixed-ids` feature, a process whose environment sets
 /// [`fixed_ids::SEED_VARIABLE`] draws the adapter's `uuid4().hex` identities (actions, calls,
@@ -20,7 +21,6 @@ pub(crate) fn provider_adapter(
     provider: Arc<dyn Provider>,
     owner_id: &str,
     gm_system_prompt: Option<String>,
-    timeout: f64,
     campaign_plan_text: Option<String>,
     campaign_plan: Option<JsonMap>,
     campaign_knowledge: Option<JsonMap>,
@@ -31,7 +31,7 @@ pub(crate) fn provider_adapter(
         provider,
         owner_id,
         gm_system_prompt,
-        timeout,
+        sylvia_provider::types::SILENCE_SECONDS,
         campaign_plan_text,
         campaign_plan,
         campaign_knowledge,
