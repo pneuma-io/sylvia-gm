@@ -111,9 +111,10 @@ database. Install the tool once with `cargo install --locked --version 0.22.2 ca
 a local tool, not a dependency of any crate.
 
 `check.sh` doesn't run it: the advisory database changes every day, and a check must give one
-answer for one commit. It runs as its own boat.dev job for each release candidate and once a week
-while a release is open, on the commit being released (or main), in a fresh Linux sandbox set up
-with `scripts/setup_linux_dev.sh`:
+answer for one commit. It is a step of the
+[Linux release checklist](../docs/operations/linux-release-checklist.md): for each release
+candidate, it runs as its own boat.dev job on the candidate's commit, in a fresh Linux sandbox set
+up with `scripts/setup_linux_dev.sh`. Nothing runs it on a schedule.
 
 ```sh
 cargo install --locked --version 0.22.2 cargo-audit && cargo xtask audit

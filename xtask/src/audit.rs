@@ -7,8 +7,8 @@
 //! database, for example).
 //!
 //! check.sh doesn't run it: the advisory database changes daily, and a check must give the same
-//! answer for the same commit. It runs as its own boat.dev job for each release candidate and
-//! weekly while a release is open (xtask/README.md), and each finding becomes a GitHub issue.
+//! answer for the same commit. The Linux release checklist runs it for each release candidate, as
+//! its own boat.dev job (xtask/README.md), and each finding becomes a GitHub issue.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
