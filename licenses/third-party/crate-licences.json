@@ -9,8 +9,8 @@
       ]
     },
     "alloc-stdlib": {
-      "version": "0.2.4",
-      "source": "github.com/dropbox/rust-alloc-no-stdlib at ae42d220, alloc-stdlib/LICENSE",
+      "version": "0.3.0",
+      "source": "github.com/dropbox/rust-alloc-no-stdlib at 0a81fd69, LICENSE",
       "files": [
         "alloc-stdlib/LICENSE"
       ]
@@ -52,7 +52,7 @@
       ]
     },
     "selectors": {
-      "version": "0.36.1",
+      "version": ["0.36.1", "0.38.0"],
       "source": "servo/stylo has no licence file; the MPL-2.0 text from the Servo project's cssparser 0.36.0 crate",
       "files": [
         "selectors/MPL-2.0.txt"
@@ -65,54 +65,9 @@
         "jrmuizel/MIT.txt"
       ]
     },
-    "unic-char-property": {
-      "version": "0.9.0",
-      "source": "github.com/open-i18n/rust-unic at 58786053",
-      "files": [
-        "unic/COPYRIGHT.md",
-        "unic/LICENSE-APACHE",
-        "unic/LICENSE-MIT"
-      ]
-    },
-    "unic-char-range": {
-      "version": "0.9.0",
-      "source": "github.com/open-i18n/rust-unic at 58786053",
-      "files": [
-        "unic/COPYRIGHT.md",
-        "unic/LICENSE-APACHE",
-        "unic/LICENSE-MIT"
-      ]
-    },
-    "unic-common": {
-      "version": "0.9.0",
-      "source": "github.com/open-i18n/rust-unic at 58786053",
-      "files": [
-        "unic/COPYRIGHT.md",
-        "unic/LICENSE-APACHE",
-        "unic/LICENSE-MIT"
-      ]
-    },
-    "unic-ucd-ident": {
-      "version": "0.9.0",
-      "source": "github.com/open-i18n/rust-unic at 8a6ce830",
-      "files": [
-        "unic-ucd-ident/COPYRIGHT.md",
-        "unic-ucd-ident/LICENSE-APACHE",
-        "unic-ucd-ident/LICENSE-MIT"
-      ]
-    },
-    "unic-ucd-version": {
-      "version": "0.9.0",
-      "source": "github.com/open-i18n/rust-unic at 58786053",
-      "files": [
-        "unic/COPYRIGHT.md",
-        "unic/LICENSE-APACHE",
-        "unic/LICENSE-MIT"
-      ]
-    },
     "webview2-com": {
-      "version": "0.38.2",
-      "source": "github.com/wravery/webview2-rs at b74dc5e2",
+      "version": "0.39.1",
+      "source": "github.com/wravery/webview2-rs at edc2caf8",
       "files": [
         "webview2-com/LICENSE"
       ]
@@ -125,8 +80,8 @@
       ]
     },
     "webview2-com-sys": {
-      "version": "0.38.2",
-      "source": "github.com/wravery/webview2-rs at b74dc5e2",
+      "version": "0.39.1",
+      "source": "github.com/wravery/webview2-rs at edc2caf8",
       "files": [
         "webview2-com/LICENSE"
       ]
