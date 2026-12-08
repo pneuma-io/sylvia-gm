@@ -6,8 +6,9 @@
 //! unchanged. The conditions are deliberately simple and Ruleset-neutral:
 //!
 //! - `{"spells": [spell_id, ...]}`: any listed spell can be cast by a current participant or
-//!   prepared creature, or appears as a string anywhere in the campaign state (a lasting effect
-//!   keeps the id of the spell that created it);
+//!   prepared creature, or the campaign state records it: a lasting effect keeps the id of the
+//!   spell that created it under a spell key (see [`records_spell`]). A free-text value that only
+//!   equals a spell id, such as a zone named `daylight` or a rest activity `sleep`, doesn't count;
 //! - `{"entity_field": "dotted.path", "op": "not_null" | "true" | "gte1"}`: some saved entity in a
 //!   `*.entities` state root has that field and it satisfies the operator.
 //!
@@ -75,21 +76,31 @@ pub fn exposure_spell_ids<'a>(schemas: impl IntoIterator<Item = &'a JsonMap>) ->
     found
 }
 
-/// `spell_ids_in_state(state, wanted)`: which of `wanted` appear as string values anywhere in
-/// the campaign state.
+/// Whether a state key records a spell: `spell`, `spell_id`, `source_spell`, or a key whose last
+/// word is spell or spell id (`concentration_spell_id`, `last_spell_source_spell`, `smite_spell`).
+/// Lists of prepared or known spells are not records: what a participant can cast comes from the
+/// castable list.
+pub fn records_spell(key: &str) -> bool {
+    matches!(key, "spell" | "spell_id" | "source_spell")
+        || key.ends_with("_spell")
+        || key.ends_with("_spell_id")
+}
+
+/// `spell_ids_in_state(state, wanted)`: which of `wanted` the campaign state records, as the value
+/// of a key that [`records_spell`] (a list under such a key counts item by item).
 pub fn spell_ids_in_state(state: &JsonMap, wanted: &BTreeSet<String>) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     if wanted.is_empty() {
         return found;
     }
-    let mut stack: Vec<&Json> = state.values().collect();
-    while let Some(value) = stack.pop() {
+    let mut stack: Vec<(Option<&str>, &Json)> = state.values().map(|value| (None, value)).collect();
+    while let Some((key, value)) = stack.pop() {
         match value {
-            Json::String(text) if wanted.contains(text) => {
+            Json::String(text) if key.is_some_and(records_spell) && wanted.contains(text) => {
                 found.insert(text.clone());
             }
-            Json::Object(map) => stack.extend(map.values()),
-            Json::Array(items) => stack.extend(items),
+            Json::Object(map) => stack.extend(map.iter().map(|(name, child)| (Some(name.as_str()), child))),
+            Json::Array(items) => stack.extend(items.iter().map(|item| (key, item))),
             _ => {}
         }
     }
@@ -205,4 +216,55 @@ pub fn scoped_spell_choices(
         })
         .cloned()
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn found(state: Json, wanted: &[&str]) -> Vec<String> {
+        let wanted: BTreeSet<String> = wanted.iter().map(|spell| (*spell).to_owned()).collect();
+        spell_ids_in_state(state.as_object().unwrap(), &wanted).into_iter().collect()
+    }
+
+    #[test]
+    fn a_free_text_value_equal_to_a_spell_id_records_no_spell() {
+        let state = json!({
+            "lite.state": {"spatial_scene": {"zones": [{"id": "daylight", "label": "daylight"}]},
+                           "rest_activity": "sleep", "minor_operation": "light"},
+            "lite.entities": {"hex": {"id": "hex", "prepared_spells": ["daylight", "light"]}},
+        });
+        assert!(found(state, &["daylight", "sleep", "light", "hex"]).is_empty());
+    }
+
+    #[test]
+    fn a_spell_key_records_its_spell() {
+        let state = json!({
+            "lite.entities": {"hero": {"concentration_spell_id": "fog_cloud", "last_spell_source_spell": "sleep"},
+                              "guard": {"timed_charm_by_spell": {"charm_monster": {"spell_id": "charm_monster"}}}},
+            "lite.state": {"turn_effects": [{"spell": "arcane_eye"}], "steed": {"source_spell": "find_steed"},
+                           "lights": [{"spell": "daylight"}]},
+        });
+        assert_eq!(
+            found(
+                state,
+                &["fog_cloud", "sleep", "charm_monster", "arcane_eye", "find_steed", "daylight", "web"]
+            ),
+            ["arcane_eye", "charm_monster", "daylight", "find_steed", "fog_cloud", "sleep"]
+        );
+    }
+
+    #[test]
+    fn exposure_follows_a_recorded_spell_not_a_zone_name() {
+        let schema = json!({"type": "object", EXPOSURE_KEY: {"any_of": [{"spells": ["daylight", "light"]}]}});
+        let schema = schema.as_object().unwrap();
+        let asked = exposure_spell_ids([schema]);
+        let zone = json!({"lite.state": {"spatial_scene": {"zones": [{"id": "daylight"}]}}});
+        assert!(!ExposureContext::new(zone.as_object().unwrap(), &BTreeSet::new(), &asked).exposed(schema));
+        let cast = json!({"lite.state": {"illumination": [{"spell": "daylight"}]}});
+        assert!(ExposureContext::new(cast.as_object().unwrap(), &BTreeSet::new(), &asked).exposed(schema));
+        let castable = BTreeSet::from(["light".to_owned()]);
+        assert!(ExposureContext::new(zone.as_object().unwrap(), &castable, &asked).exposed(schema));
+    }
 }
