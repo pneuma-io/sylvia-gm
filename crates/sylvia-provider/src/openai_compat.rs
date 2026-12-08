@@ -629,7 +629,7 @@ impl CallFailure {
                 ProviderError::new(ErrorKind::Timeout, "Provider request timed out")
             }
             TransportError::Connection(_) | TransportError::Unreachable(_) => {
-                ProviderError::connection("Provider connection failed", None).after(&error)
+                error.marked(ProviderError::connection("Provider connection failed", None))
             }
         })
     }
@@ -1088,7 +1088,7 @@ fn stream_open_error(error: TransportError) -> ProviderError {
             ProviderError::new(ErrorKind::Timeout, "Provider stream request timed out")
         }
         TransportError::Connection(_) | TransportError::Unreachable(_) => {
-            ProviderError::connection("Provider stream connection failed", None).after(&error)
+            error.marked(ProviderError::connection("Provider stream connection failed", None))
         }
     }
 }

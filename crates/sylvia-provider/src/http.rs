@@ -40,6 +40,11 @@ impl TransportError {
     pub fn unreachable(&self) -> bool {
         matches!(self, Self::Unreachable(_))
     }
+
+    /// `error`, the provider's mapping of this failure, marked unreachable when this was.
+    pub fn marked(&self, error: crate::error::ProviderError) -> crate::error::ProviderError {
+        crate::error::ProviderError { unreachable: self.unreachable(), ..error }
+    }
 }
 
 /// A pull-based response body: the next piece, or `None` at the end.

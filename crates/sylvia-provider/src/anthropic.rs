@@ -1715,7 +1715,7 @@ impl CallFailure {
                 ProviderError::new(ErrorKind::Timeout, "Anthropic SDK timeout: Request timed out.")
             }
             TransportError::Connection(_) | TransportError::Unreachable(_) => {
-                ProviderError::connection("Anthropic connection error: Connection error.", None).after(&error)
+                error.marked(ProviderError::connection("Anthropic connection error: Connection error.", None))
             }
         })
     }
@@ -1872,7 +1872,7 @@ impl<'a> StreamRun<'a> {
             Err(_) | Ok(Err(OpenFailure::Transport(TransportError::Timeout(_)))) => self.timed_out(),
             Ok(Err(OpenFailure::Transport(
                 transport @ (TransportError::Connection(_) | TransportError::Unreachable(_)),
-            ))) => ProviderError::connection("Connection error.", None).after(&transport),
+            ))) => transport.marked(ProviderError::connection("Connection error.", None)),
             Ok(Err(OpenFailure::Status(error))) => error,
         };
         self.fail(error).await;

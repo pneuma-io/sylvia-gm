@@ -692,7 +692,7 @@ impl GeminiProvider {
             }
             Err(CallError::Transport(
                 transport @ (TransportError::Connection(_) | TransportError::Unreachable(_)),
-            )) => Err(ProviderError::connection("Gemini connection failed.", None).after(&transport)),
+            )) => Err(transport.marked(ProviderError::connection("Gemini connection failed.", None))),
             Err(CallError::Fault(Fault::Provider(error))) => Err(error),
             Err(CallError::Fault(Fault::Malformed)) => Err(malformed()),
             Err(CallError::Fault(Fault::Raw(message))) => {
@@ -847,7 +847,7 @@ impl<'a> StreamRun<'a> {
             }
             CallError::Transport(
                 transport @ (TransportError::Connection(_) | TransportError::Unreachable(_)),
-            ) => ProviderError::connection("Gemini stream connection failed.", None).after(&transport),
+            ) => transport.marked(ProviderError::connection("Gemini stream connection failed.", None)),
             CallError::Fault(Fault::Provider(error)) => error,
             CallError::Fault(Fault::Malformed) => {
                 ProviderError::new(ErrorKind::InvalidResponse, "Gemini returned malformed stream data.")
