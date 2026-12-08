@@ -313,11 +313,69 @@ Expected gaps:
 
 1. by me, as an agent here, with my own `WebSearch` and `WebFetch`, for a fixed time, writing a
    list of the core cast, places, factions, story arcs and key lore with sources;
-2. by Builder, from one prompt, on a Claude Code subscription model and on one fallback model.
+2. by Builder, from one prompt, on a Claude Code subscription model twice: with its own search,
+   and with native search switched off, so Builder uses Sylvia's `web_search`, `wiki_search` and
+   `web_fetch` on the same model. That isolates the tools from the model. The switch is the
+   test-only environment variable `SYLVIA_NATIVE_WEB_SEARCH=off`
+   (`builder::runner::NATIVE_WEB_SEARCH_SWITCH`). It is not a setting, and players never see it.
 
 The report compares coverage (how many of my core facts Builder's Plan and world have), accuracy
 (facts Builder got wrong), sources used, time and cost, and names the gap. It goes with the live
 check's screenshots in `D:\CodexWork\deliverables\Sylvia-GM\0.4.2 Fixes\One-prompt\`.
+
+**Measured (live check, 8 Dec 2026).**
+
+The setup:
+- the real frontend in a headless browser against the real owner (`--webui`) on an isolated data root;
+- Opus 5.5 through Claude Code on the subscription;
+- one prompt: "Make me a campaign set in the world of Avatar: The Last Airbender. I don't know the
+  lore, so research it online first. I want to play a new character, not one of the show's heroes."
+
+The flow ran from Home through the build, the setup screen and Begin to three turns of play,
+twice: run 1 with Claude Code's own search, run 2 with `SYLVIA_NATIVE_WEB_SEARCH=off`. The
+reference was my own research with `WebSearch` and `WebFetch`: 10 calls in about 2 minutes,
+giving 60 facts on cast, places, factions, story arcs and lore.
+
+| | Reference (agent here) | Run 1: Claude Code search | Run 2: Sylvia's tools |
+|---|---|---|---|
+| Fan wiki (Fandom) | **refused**: `WebFetch` got HTTP 402 on the article and on `api.php` | read through Sylvia's `wiki_search` and `web_fetch` | the same |
+| Calls | 10 (search and fetch) | `web_fetch` 9, `wiki_search` 2; no trace of `WebSearch` (see below) | `web_fetch` 10, `wiki_search` 2, `web_search` 0 |
+| Sources kept | Wikipedia only | 7 Fandom articles | 8 Fandom articles |
+| Build time (Build to setup screen) | — | 14 min 6 s | 16 min 21 s |
+| World file | — | 39 entities, 8 notes | 50 entities, 8 notes |
+| Plan | — | 3 acts, 44 entities, 7 facts | 3 acts, 41 entities, 6 facts |
+| Coverage of the 60 facts | 60 | **33** | **37** |
+| Clear errors found | — | none; one timeline blend (late summer 99 AG, with the Siege of the North and Omashu's fall already past) | none |
+| First scene after Begin | — | about 47 s | 64 s |
+| Each turn | — | 26–46 s | 33–49 s |
+
+Coverage by group (run 1 / run 2): cast 11 / 14 of 24, places 6 / 7 of 14, factions 7 / 7,
+arcs 5 / 5 of 9, lore 4 / 4 of 6. The facts both runs missed are details a newcomer's original
+story doesn't need (Mai, Ty Lee, Long Feng, Combustion Man, Lake Laogai, Boiling Rock, Ember
+Island, the Book Three plot). Both runs built an original story on the occupied coast in 99 AG, as
+the prompt asked: run 1 *Tide of Ash*, run 2 *The Mist of Lanmei*. Each was proposed with a
+Player Character, three alternatives, two or three companions and six or seven content notes.
+
+What it shows:
+- **The tools, not the search, did the work.** In both runs Builder went straight to Wikipedia's
+  series article, then searched the fan wiki with `wiki_search` and read its articles with
+  `web_fetch`. Run 2 never used Sylvia's DuckDuckGo `web_search`. Run 1 left no sign of Claude
+  Code's `WebSearch`, but its searches are kept only in the CLI's journal, which Sylvia doesn't
+  keep (PR 3), so whether it used it can't be confirmed. The two runs differ by less than run to
+  run variation would explain.
+- **Builder reached what an agent here couldn't.** Fandom refuses this agent's `WebFetch` with
+  HTTP 402, but Sylvia's `web_fetch`, reading MediaWiki through `api.php` as a normal client,
+  read every article it asked for. So on fan wikis Builder's coverage is better than the bar set
+  in this section.
+- **Breadth versus what the campaign needs.** Builder researched what its story needed: the war
+  in 99 AG, the colonies, prison rigs, bending, spirits, the White Lotus. It did not try to cover
+  the whole show. That is the skill's guidance ("read enough, then stop"). For a player who wants
+  canon characters in the story, the prompt has to say so.
+- **Cost.** On a subscription a build counts against the plan's usage; no dollar cost applies.
+
+Not measured: a model without its own search that is also a different model (a local model),
+which mixes the tool gap with the model gap; B9 covers local models. API-key providers' server
+search.
 
 ## 4. Large worlds
 
