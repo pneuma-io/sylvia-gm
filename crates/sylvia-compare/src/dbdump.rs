@@ -58,7 +58,7 @@ pub fn dump(path: &Path) -> Result<Json, String> {
         let order = if has_rowid { "rowid" } else { "1" };
         let mut statement =
             connection.prepare(&format!("SELECT * FROM \"{quoted}\" ORDER BY {order}")).map_err(fail)?;
-        let columns: Vec<String> = statement.column_names().iter().map(|name| (*name).to_owned()).collect();
+        let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
         let mut rows_out = Vec::new();
         let mut rows = statement.query([]).map_err(fail)?;
         while let Some(row) = rows.next().map_err(fail)? {

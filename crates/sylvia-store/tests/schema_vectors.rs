@@ -12,10 +12,12 @@ fn vectors() -> Json {
 }
 
 #[test]
-fn bundled_sqlite_is_the_python_reference_library() {
-    // Python 3.12.11 in the reference environment ships SQLite 3.49.1. A dependency bump that
-    // changes the bundled library fails here instead of silently changing stored schema text.
-    assert_eq!(sylvia_store::sqlite_version(), "3.49.1");
+fn bundled_sqlite_is_the_chosen_library() {
+    // The vectors were generated with the Python reference environment's SQLite 3.49.1; the
+    // build bundles 3.54.1 for CVE-2026-119375, and the vectors below still hold on it. A
+    // dependency bump that changes the bundled library fails here, so it is a decision that
+    // reruns these vectors, not a silent change to stored schema text.
+    assert_eq!(sylvia_store::sqlite_version(), "3.54.1");
     assert_eq!(vectors()["sqlite_version"], "3.49.1");
 }
 
