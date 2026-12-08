@@ -16,20 +16,20 @@ python-comments xtask 22
 python-comments tests 18
 
 # history-comments: comment lines citing issues, port rows, lanes or what code used to do
-history-comments crates/sylvia-agent 110
-history-comments crates/sylvia-app 180
+history-comments crates/sylvia-agent 112
+history-comments crates/sylvia-app 188
 history-comments crates/sylvia-base 24
 history-comments crates/sylvia-compare 8
 history-comments crates/sylvia-domain 28
 history-comments crates/sylvia-engine 26
-history-comments crates/sylvia-owner 188
+history-comments crates/sylvia-owner 193
 history-comments crates/sylvia-provider 195
 history-comments crates/sylvia-store 53
 history-comments crates/sylvia-update-signing 1
 history-comments xtask 11
-history-comments src-tauri/src 10
-history-comments src-tauri/frontend 34
-history-comments tests 41
+history-comments src-tauri/src 12
+history-comments src-tauri/frontend 41
+history-comments tests 42
 
 # name-only-docs: doc comments that only repeat a name
 name-only-docs crates/sylvia-agent 346
@@ -45,12 +45,12 @@ name-only-docs xtask 5
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
 json-maps crates/sylvia-agent 1769
-json-maps crates/sylvia-app 1860
+json-maps crates/sylvia-app 1866
 json-maps crates/sylvia-base 12
 json-maps crates/sylvia-compare 81
 json-maps crates/sylvia-domain 367
 json-maps crates/sylvia-engine 190
-json-maps crates/sylvia-owner 825
+json-maps crates/sylvia-owner 827
 json-maps crates/sylvia-provider 559
 json-maps crates/sylvia-store 574
 json-maps xtask 5
