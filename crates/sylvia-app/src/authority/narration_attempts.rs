@@ -523,7 +523,7 @@ pub async fn narration_attempt_status(
 /// [`narration_attempt_status`], and whether the attempt is or ended disconnected: a grace was
 /// running (a completion refuses a disconnected attempt, so one that ended so was interrupted
 /// because its client went away). The stream heartbeat and reconnect answer an attempt that
-/// ended while attached as ended, and keep refusing one that ended in its grace (#785).
+/// ended while attached as ended, and keep refusing one that ended in its grace.
 pub async fn narration_attempt_lifecycle(
     store: &StoreHandle,
     campaign_id: &str,

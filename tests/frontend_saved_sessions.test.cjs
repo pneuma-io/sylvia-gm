@@ -2683,7 +2683,7 @@ test('a claimed Builder heartbeat reconnects during owner disconnect grace', asy
   await pending;
 });
 
-// Every status line a session shows, in order, so a brief "Reconnecting…" cannot hide (#785).
+// Every status line a session shows, in order, so a brief "Reconnecting…" cannot hide.
 function recordStatusLines(h) {
   const node = h.node('session-status-text');
   const shown = [];

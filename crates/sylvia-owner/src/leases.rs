@@ -98,7 +98,7 @@ struct Inner {
     narration: Mutex<HashMap<Key, Lease>>,
     provider: Mutex<HashMap<Key, Lease>>,
     /// Provider streams whose disconnect grace ran out and cancelled them, so that once the loop
-    /// has released the lease a late heartbeat or reconnect is still that failure (#785), not
+    /// has released the lease a late heartbeat or reconnect is still that failure, not
     /// an ended stream. A new lease for the same key forgets it.
     provider_expired: Mutex<HashSet<Key>>,
     narration_ops: tokio::sync::Mutex<()>,
@@ -109,7 +109,7 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn rejected(message: &str) -> CodedError {
+pub(crate) fn rejected(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("CommandRejected")
 }
 
@@ -121,7 +121,7 @@ fn is_rejection(error: &ActionError) -> bool {
     }
 }
 
-/// What a stream heartbeat or reconnect found (#785). The renderer's first heartbeat goes out
+/// What a stream heartbeat or reconnect found. The renderer's first heartbeat goes out
 /// with the request that starts the attempt, and a beat already in flight when the attempt ends
 /// arrives after it, so both edges of a stream are ordinary answers rather than refusals.
 #[derive(Debug, Clone, PartialEq)]
@@ -347,7 +347,7 @@ impl Leases {
 
     /// `heartbeat_narration(campaign_id, attempt_id, expected_generation=...)`: renew a tracked
     /// renderer attachment; `(attachment_deadline, attachment_generation)`. An attempt with no
-    /// lease yet, or one that has ended, is answered as such (#785), not refused.
+    /// lease yet, or one that has ended, is answered as such, not refused.
     pub async fn heartbeat_narration(
         &self,
         campaign_id: &str,
@@ -408,7 +408,7 @@ impl Leases {
         }))
     }
 
-    /// A heartbeat or reconnect for an attempt with no lease (#785). The loop saves the attempt
+    /// A heartbeat or reconnect for an attempt with no lease. The loop saves the attempt
     /// before it tracks the lease and ends it before it releases the lease, so a missing lease is
     /// either a stream's start or its end. An ended attempt says so. Before admission, while the
     /// renderer has not claimed an attachment yet (no generation), the attempt is pending if its
@@ -480,7 +480,7 @@ impl Leases {
 
     /// `reconnect_narration(campaign_id, attempt_id, acknowledged_sequence=...,
     /// expected_generation=...)`: reattach within the grace window; the owner's replay and the
-    /// next attachment generation. An attempt that has ended is answered as such (#785).
+    /// next attachment generation. An attempt that has ended is answered as such.
     pub async fn reconnect_narration(
         &self,
         campaign_id: &str,
@@ -684,7 +684,7 @@ impl Leases {
 
     /// `heartbeat_provider_work(...)`: `(attachment_deadline, attachment_generation)`, or `None`
     /// when no lease is tracked: the caller tells a stream's start or end from its saved
-    /// activity (#785).
+    /// activity.
     pub fn heartbeat_provider_work(
         &self,
         campaign_id: &str,
@@ -921,7 +921,7 @@ mod tests {
         let (store, thread, folder) = store("provider");
         let leases = leases(store);
         assert_eq!(leases.provider_work_status("s", "a"), "completed");
-        // No lease: the handler answers from the saved activity (#785).
+        // No lease: the handler answers from the saved activity.
         assert_eq!(leases.heartbeat_provider_work("s", "a", None).unwrap(), None);
         assert_eq!(leases.reconnect_provider_work("s", "a", None).unwrap(), None);
         let (cancelled, cancel) = counter();
@@ -989,7 +989,7 @@ mod tests {
         tokio::time::sleep(Duration::from_secs(30)).await;
         assert_eq!(cancelled.load(Ordering::SeqCst), 1, "the grace cancelled the stream once");
         // Remembered after the loop releases the lease, so a late reconnect stays refused
-        // (#785); a new lease for the key forgets it.
+        //; a new lease for the key forgets it.
         leases.release_provider_work("s", "a");
         assert!(leases.provider_grace_expired("s", "a"));
         let (_, cancel) = counter();

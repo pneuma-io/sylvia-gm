@@ -578,7 +578,7 @@ pub async fn handle_disconnect_provider_stream(ctx: &DispatchContext, params: &J
 }
 
 /// `handle_provider_stream_heartbeat`: `{"attachment_deadline", "attachment_generation"}`, or,
-/// with no lease, the stream's [`untracked_provider_stream`] answer (#785).
+/// with no lease, the stream's [`untracked_provider_stream`] answer.
 pub async fn handle_provider_stream_heartbeat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let campaign_id = crate::commands::params::required(params, "campaign_id")?;
     let attempt_id = crate::commands::params::required(params, "attempt_id")?;
@@ -591,7 +591,7 @@ pub async fn handle_provider_stream_heartbeat(ctx: &DispatchContext, params: &Js
     }
 }
 
-/// A provider stream heartbeat or reconnect with no lease (#785). The loop saves the accepted
+/// A provider stream heartbeat or reconnect with no lease. The loop saves the accepted
 /// input before it tracks the lease, and the terminal record before it releases it, so the saved
 /// activity tells a stream's start from its end: an ended stream says so with its saved status,
 /// and one not admitted yet is pending while the renderer has not claimed an attachment (no
@@ -604,9 +604,7 @@ async fn untracked_provider_stream(
     expected_generation: Option<i64>,
 ) -> CodedResult<Json> {
     let unattached = crate::commands::sessions::run_control::unattached_value;
-    let unavailable = || {
-        CodedError::rejected("Provider stream attachment is unavailable").with_error_type("CommandRejected")
-    };
+    let unavailable = || crate::leases::rejected("Provider stream attachment is unavailable");
     if ctx.leases.provider_grace_expired(session_id, attempt_id) {
         return Err(unavailable());
     }
@@ -645,7 +643,7 @@ pub async fn handle_provider_stream_status(ctx: &DispatchContext, params: &JsonM
 }
 
 /// `handle_reconnect_provider_stream`: `{"attachment_generation": ...}`, or, with no lease, the
-/// stream's [`untracked_provider_stream`] answer (#785).
+/// stream's [`untracked_provider_stream`] answer.
 pub async fn handle_reconnect_provider_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let campaign_id = crate::commands::params::required(params, "campaign_id")?;
     let attempt_id = crate::commands::params::required(params, "attempt_id")?;

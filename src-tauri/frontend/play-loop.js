@@ -397,7 +397,7 @@
           activity.attachmentGeneration
         );
         // The owner answers a beat that arrives before the attempt is admitted as `pending`, and
-        // one after it has ended as `ended` (#785). Neither is a lost connection: keep beating
+        // one after it has ended as `ended`. Neither is a lost connection: keep beating
         // until admission, and leave the ending to the request that ran the attempt.
         if (lease?.status === 'ended') {
           if (state.sessionActivities.get(activity.sessionId) === activity) stopStreamHeartbeat(activity);
@@ -615,7 +615,7 @@
         ? await state.bridge.reconnect_provider_stream(activity.ownerId, attemptId, attachmentGeneration)
         : await state.bridge.reconnect_stream(activity.ownerId, attemptId, acknowledgedSequence || 0, attachmentGeneration);
       if (!currentActivity(activity) || !activityIsWorking(activity)) return null;
-      // Nothing to reattach before admission or after the end (#785); the request or the
+      // Nothing to reattach before admission or after the end; the request or the
       // saved status reports the outcome.
       if (replay?.status === 'pending' || replay?.status === 'ended') return null;
       activity.attachmentGeneration = replay.attachment_generation;

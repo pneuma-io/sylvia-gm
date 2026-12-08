@@ -49,7 +49,7 @@ pub async fn handle_disconnect_stream(ctx: &DispatchContext, params: &JsonMap) -
 
 /// `handle_stream_heartbeat`: the supervisor's `heartbeat_narration`, which renews a tracked
 /// renderer attachment lease. A beat before the attempt is admitted or after it has ended is
-/// answered with its [`unattached_value`] (#785).
+/// answered with its [`unattached_value`].
 pub async fn handle_stream_heartbeat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let campaign_id = crate::commands::params::required(params, "campaign_id")?;
     let attempt_id = crate::commands::params::required(params, "attempt_id")?;
@@ -64,7 +64,7 @@ pub async fn handle_stream_heartbeat(ctx: &DispatchContext, params: &JsonMap) ->
 /// `handle_reconnect_stream`: `bus.reconnect_stream(...)`, the supervisor's
 /// `reconnect_narration` as a `ReconnectedStream` (the canonical replay and the next attachment
 /// generation). Its listener ignores the replayed provisional tokens. A reconnect after the
-/// attempt has ended is answered with its [`unattached_value`] (#785).
+/// attempt has ended is answered with its [`unattached_value`].
 pub async fn handle_reconnect_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let campaign_id = crate::commands::params::required(params, "campaign_id")?;
     let attempt_id = crate::commands::params::required(params, "attempt_id")?;
@@ -81,28 +81,19 @@ pub async fn handle_reconnect_stream(ctx: &DispatchContext, params: &JsonMap) ->
 
 /// A renewed attachment: `{"attachment_deadline", "attachment_generation"}`.
 pub(crate) fn attachment_value(deadline: f64, generation: i64) -> CodedResult<Json> {
-    let mut reply = JsonMap::new();
-    reply.insert("attachment_deadline".into(), crate::owner_json::float_value(deadline)?);
-    reply.insert("attachment_generation".into(), generation.into());
-    Ok(Json::Object(reply))
+    let deadline = crate::owner_json::float_value(deadline)?;
+    Ok(serde_json::json!({"attachment_deadline": deadline, "attachment_generation": generation}))
 }
 
 /// A stream heartbeat's or reconnect's answer when there was no attachment to renew, at a
-/// stream's start or end (#785): `{"status": "pending"}` before the attempt is admitted, and
+/// stream's start or end: `{"status": "pending"}` before the attempt is admitted, and
 /// `{"status": "ended", "outcome": ...}` (the attempt's saved status) once it has ended. A renewed
 /// attachment's reply has no `status`.
 pub(crate) fn unattached_value(ended: Option<&str>) -> Json {
-    let mut reply = JsonMap::new();
     match ended {
-        None => {
-            reply.insert("status".into(), "pending".into());
-        }
-        Some(outcome) => {
-            reply.insert("status".into(), "ended".into());
-            reply.insert("outcome".into(), outcome.into());
-        }
+        None => serde_json::json!({"status": "pending"}),
+        Some(outcome) => serde_json::json!({"status": "ended", "outcome": outcome}),
     }
-    Json::Object(reply)
 }
 
 /// `_MAX_CAMPAIGN_PLAN_BYTES`: the admitted Plan's usability limit.

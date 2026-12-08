@@ -327,7 +327,7 @@ class ScriptedOwner {
     },
     stream_heartbeat: function ({ campaignId, attemptId, attachmentGeneration }) {
       const attempt = this.#byCampaign(campaignId).attempt;
-      // As the owner answers a stream's edges (#785): a beat before admission is pending, one
+      // As the owner answers a stream's edges: a beat before admission is pending, one
       // after the attempt ended is told so.
       if (attempt && attempt.attempt_id === attemptId && attempt.status !== 'working') {
         return { status: 'ended', outcome: attempt.status === 'completed' ? 'completed' : 'interrupted' };
