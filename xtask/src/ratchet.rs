@@ -10,6 +10,9 @@
 //! `docs/architecture/harness-limits.md`, which says why it exists and which leading harness
 //! does the same.
 //!
+//! Row ids: each row of `docs/rust-port/differences.md` and the port's ledger
+//! (`docs/rust-port/ledger/port-differences.md`) has an id no other row in that document uses.
+//!
 //! Test code is left out of the code counts: `tests/` folders, `tests.rs` files, and everything
 //! after a `#[cfg(test)]` that opens an inline module.
 
@@ -25,6 +28,8 @@ const RATCHET: &str = "xtask/ratchet.txt";
 const REGISTER: &str = "docs/architecture/harness-limits.md";
 const FRONTEND: &str = "src-tauri/frontend";
 const HARNESS_CRATES: [&str; 3] = ["crates/sylvia-provider", "crates/sylvia-agent", "crates/sylvia-owner"];
+const DIFFERENCE_DOCUMENTS: [&str; 2] =
+    ["docs/rust-port/differences.md", "docs/rust-port/ledger/port-differences.md"];
 
 /// What each count measures, in the order `ratchet.txt` lists them.
 const MEASURES: [(&str, &str); 7] = [
@@ -305,10 +310,44 @@ fn check(root: &Path, update: bool) -> Result<bool> {
         write_ratchet(&path, &next, &areas)?;
     }
     passed &= check_register(root, &patterns)?;
+    passed &= check_row_ids(root)?;
     if passed {
-        println!("ratchet: no count rose, and every harness limit is in {REGISTER}");
+        println!(
+            "ratchet: no count rose, every harness limit is in {REGISTER}, and no difference row id repeats"
+        );
     }
     Ok(passed)
+}
+
+/// A table row's id is its first cell: `D12` in `differences.md`; `12`, `U3` or `VPR10` in the
+/// port's ledger. Each must appear once, so a row cited elsewhere means one thing.
+fn check_row_ids(root: &Path) -> Result<bool> {
+    let mut passed = true;
+    for document in DIFFERENCE_DOCUMENTS {
+        let text = fs::read_to_string(root.join(document)).context(document)?;
+        for (id, lines) in repeated_row_ids(&text) {
+            passed = false;
+            let lines = lines.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+            println!(
+                "{document}: row id {id} is used on lines {lines}; take the next free number from the \
+                 row-number list before writing it into a PR"
+            );
+        }
+    }
+    Ok(passed)
+}
+
+/// Each row id used more than once, with the lines it is on.
+fn repeated_row_ids(text: &str) -> BTreeMap<String, Vec<usize>> {
+    let row = Regex::new(r"^\|\s*([A-Z]*[0-9]+)\s*\|").expect("row id pattern");
+    let mut seen: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (index, line) in text.lines().enumerate() {
+        if let Some(captures) = row.captures(line) {
+            seen.entry(captures[1].to_owned()).or_default().push(index + 1);
+        }
+    }
+    seen.retain(|_, lines| lines.len() > 1);
+    seen
 }
 
 fn meaning(measure: &str) -> &'static str {
@@ -393,5 +432,14 @@ mod tests {
         );
         assert!(Patterns::limit_name("GM_MODE_MINIMUM_CONTEXT_TOKENS", false));
         assert!(!Patterns::limit_name("STORY_MINIMUM_WIDTH", true));
+    }
+
+    #[test]
+    fn a_repeated_row_id_is_reported_with_its_lines() {
+        let text =
+            "| # | Change |\n| --- | --- |\n| D1 | a |\n| D2 | b |\n| D1 | c |\n| 7 | d |\n| U7 | e |\n";
+        let repeated = repeated_row_ids(text);
+        assert_eq!(repeated.len(), 1);
+        assert_eq!(repeated["D1"], vec![3, 5]);
     }
 }
