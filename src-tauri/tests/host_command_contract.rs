@@ -140,16 +140,20 @@ fn page_table() -> BTreeMap<String, Arguments> {
 fn page_table_from(text: &str) -> BTreeMap<String, Arguments> {
     let start = text.find("// ---- Host commands ----").expect("the host commands table");
     let end = text.find("// ---- End of host commands ----").expect("the end of the host commands table");
+    // An entry may wrap over several lines, so the table is read as one text without comments.
+    let code: String = text[start..end].lines().map(|line| line.split("//").next().unwrap_or("")).collect::<Vec<_>>().join(" ");
     let mut table = BTreeMap::new();
-    for line in text[start..end].lines() {
-        let line = line.trim();
-        let Some((name, rest)) = line.split_once(": [") else { continue };
-        if !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
+    let mut rest = code.as_str();
+    while let Some(open) = rest.find(": [") {
+        let name = rest[..open].rsplit(|c: char| c.is_whitespace() || c == ',' || c == '{').next().unwrap_or("");
+        let close = open + rest[open..].find(']').expect("an argument list ends with ]");
+        let arguments = rest[open + 3..close].trim().trim_end_matches(',');
+        rest = &rest[close + 1..];
+        if name.is_empty() || !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
             continue;
         }
-        let arguments = rest.trim_end_matches(',').trim_end_matches(']');
         let arguments: Arguments =
-            split_top_level(arguments).iter().map(|argument| argument.trim_matches('\'').to_string()).collect();
+            split_top_level(arguments).iter().map(|argument| argument.trim().trim_matches('\'').to_string()).collect();
         assert!(table.insert(name.to_string(), arguments).is_none(), "host-commands.js lists {name} twice");
     }
     table

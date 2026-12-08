@@ -1,0 +1,5 @@
+src-tauri/frontend/assets/
+# The owner inserts its own lines into app.html, and the recorded sessions pin where they land.
+src-tauri/frontend/app.html
+# The recorded sessions pin the sign-in page's served body byte for byte.
+src-tauri/frontend/webui-login.html

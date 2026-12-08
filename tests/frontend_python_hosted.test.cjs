@@ -13,7 +13,7 @@ const path = require('node:path');
 const repository = path.join(__dirname, '..');
 const frontendDir = path.join(repository, 'src-tauri', 'frontend');
 const read = (name) => fs.readFileSync(path.join(frontendDir, name), 'utf8');
-const { appParts, appText, hostSource } = require('./frontend_sources.cjs');
+const { appParts, appText, hasCode, hostSource, locate } = require('./frontend_sources.cjs');
 const rust = hostSource();
 
 // Python's `_renderer_runtime_text`: the source with explanatory comments removed.
@@ -28,20 +28,20 @@ const pageRuntimeText = () => appParts().map(runtimeText).join('\n');
 
 // Python's `text.split(start, 1)[1].split(end, 1)[0]`.
 function section(text, start, end) {
-  const at = text.indexOf(start);
-  assert.ok(at >= 0, `missing section start: ${start}`);
-  const rest = text.slice(at + start.length);
+  const from = locate(text, start);
+  assert.ok(from, `missing section start: ${start}`);
+  const rest = text.slice(from.at + from.length);
   if (end === undefined) return rest;
-  const stop = rest.indexOf(end);
-  return stop < 0 ? rest : rest.slice(0, stop);
+  const stop = locate(rest, end);
+  return stop ? rest.slice(0, stop.at) : rest;
 }
 
 function before(text, first, second) {
-  const a = text.indexOf(first);
-  const b = text.indexOf(second);
-  assert.ok(a >= 0, `missing: ${first}`);
-  assert.ok(b >= 0, `missing: ${second}`);
-  assert.ok(a < b, `${first} must come before ${second}`);
+  const a = locate(text, first);
+  const b = locate(text, second);
+  assert.ok(a, `missing: ${first}`);
+  assert.ok(b, `missing: ${second}`);
+  assert.ok(a.at < b.at, `${first} must come before ${second}`);
 }
 
 // The renderer as Python's checks load it: `window.SylviaGMFrontend` from the page script in Node.
@@ -413,7 +413,7 @@ test('projection polling preserves the stable chronology DOM and scroll', () => 
     ['async function renderPlayerProjection(', 'function wireMechanicsChoiceControls('],
   ]) {
     const renderer = section(js, start, end);
-    assert.ok(renderer.includes('updateChronology(container,'), start);
+    assert.ok(hasCode(renderer, 'updateChronology(container,'), start);
     assert.ok(!renderer.includes('container.innerHTML ='), start);
   }
 });
