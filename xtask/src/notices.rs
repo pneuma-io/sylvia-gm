@@ -234,8 +234,12 @@ fn licence_files(root: &Path, krate: &Crate, fallbacks: &Value) -> Result<Vec<(S
     if !found.is_empty() {
         return Ok(found);
     }
+    // An entry's "version" is one version or a list of them, for a crate locked at several.
     let entry = &fallbacks[&krate.name];
-    if entry.is_null() || entry["version"] != json!(krate.version) {
+    let version = json!(krate.version);
+    let listed = entry["version"] == version
+        || entry["version"].as_array().is_some_and(|versions| versions.contains(&version));
+    if !listed {
         fail!(
             "{} ({}) carries no licence file; add its upstream licence to licenses/third-party/crates and crate-licences.json",
             krate.key(),
