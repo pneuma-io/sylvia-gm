@@ -2184,6 +2184,9 @@ fn the_map_refuses_a_spell_the_character_lacks() {
     cast["preview_only"] = json!(true);
     cast["expect"] = json!([]);
     let result = cleric_fight("map-refuses-foreign-spell", vec![], vec![cast]);
+    if !in_this_shard("map-refuses-foreign-spell") {
+        return;
+    }
     assert_eq!(result["steps"][0]["status"], "passed", "{result:?}");
     assert_eq!(
         result["steps"][1]["failures"][0]["message"], "CommandRejected (panel_action_invalid)",

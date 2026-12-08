@@ -124,11 +124,33 @@ fn catalogue_matches_python_bytes() {
     let hashes = catalogue["definition_sha256"].as_object().unwrap();
     assert_eq!(hashes.len(), 24);
     // Definitions changed on purpose since Python recorded them (docs/rust-port/differences.md).
-    const CHANGED: [(&str, &str, &str); 1] = [(
-        "package_runtime",
-        "ad53d24d568405078cedd615802978bcae91b72c10d7af3ac10076521f52a08d",
-        "VD11: a runtime may declare action_guarantees (#291)",
-    )];
+    const CHANGED: [(&str, &str, &str); 5] = [
+        (
+            "package_runtime",
+            "ad53d24d568405078cedd615802978bcae91b72c10d7af3ac10076521f52a08d",
+            "VD11: a runtime may declare action_guarantees (#291)",
+        ),
+        (
+            "package_archive",
+            "33a00644e7264962b6720543f92e6d92ab865b4cb4f48d5606e064e83eae96f9",
+            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+        ),
+        (
+            "package_draft_record",
+            "c1d76d5e22c3048a0bdf3a1bb4a46e4c2db84905e7debae34f9088087a2cc411",
+            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+        ),
+        (
+            "panel_declaration",
+            "3da24deba71f688a05bc4729aca31aaae339f803977fca2467bf2af2425e195e",
+            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+        ),
+        (
+            "ruleset_source",
+            "5d30948157db5e05b91d3124a256952902b52d6532378b35b47a3dc7b1ad0161",
+            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+        ),
+    ];
     for (name, expected) in hashes {
         let full = Json::Object(get_content_definition(name).unwrap());
         let expected = CHANGED
