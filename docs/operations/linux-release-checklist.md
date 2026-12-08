@@ -56,6 +56,16 @@ Run [`docs/rust-port/check.sh`](../rust-port/check.sh) on the selected commit on
 boat.dev sandbox or the build machine). It formats, lints and tests the workspace, plays the
 recorded sessions, runs the browser tests and the release source checks.
 
+Then run the dependency advisory report on the same commit, as its own boat.dev job (a fresh
+sandbox set up with `scripts/setup_linux_dev.sh`):
+
+```sh
+cargo install --locked --version 0.22.2 cargo-audit && cargo xtask audit
+```
+
+It never fails on a finding. Open a GitHub issue for each advisory not already filed, for the
+release coordinator to weigh before publishing ([xtask/README.md](../../xtask/README.md)).
+
 ## 3. Release build
 
 The release tools are `cargo xtask` commands ([xtask/README.md](../../xtask/README.md)); they need
