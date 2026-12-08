@@ -93,12 +93,34 @@ on a copy (`--dictation-model` on Windows adds the two dictation checks). Withou
 | `cycles [--list]` | No new import cycle of more than three files | (new, #633) |
 | `ratchet [--update \| --show MEASURE AREA]` | The counts in `xtask/ratchet.txt` may only fall; every harness limit is in `docs/architecture/harness-limits.md`; no difference row id repeats | (new, #789) |
 | `owner-features` | The shipped owner enables no test-only features or crates | the `cargo tree` checks in `check.sh` |
+| `audit` | The RustSec advisories for both lockfiles, a report that never fails on a finding (below) | (new) |
 
 The release library (`layout.rs`) and its tests replace `release_lib.py` and
 `test_release_tools.py`; `cargo test -p xtask` runs them, and `check.sh` runs that. The outputs
 are the 0.4.1 tooling's byte for byte where they are committed or compared: the notices and
 `COVERED-SOURCE.zip`, the canonical manifests, `SHA256SUMS`, and the deterministic ZIPs (written
 with `sylvia-domain`'s port of CPython's `zipfile` and the same zlib).
+
+## Dependency advisories
+
+`cargo xtask audit` runs [cargo-audit](https://github.com/rustsec/rustsec/tree/main/cargo-audit)
+0.22.2 over `Cargo.lock` and `src-tauri/Cargo.lock` and prints every vulnerability and every
+unmaintained, unsound or yanked package, with its advisory and fixed release. It exits 0 whatever
+it finds, and 1 only when cargo-audit is missing, is another version, or can't fetch the advisory
+database. Install the tool once with `cargo install --locked --version 0.22.2 cargo-audit`; it is
+a local tool, not a dependency of any crate.
+
+`check.sh` doesn't run it: the advisory database changes every day, and a check must give one
+answer for one commit. It runs as its own boat.dev job for each release candidate and once a week
+while a release is open, on the commit being released (or main), in a fresh Linux sandbox set up
+with `scripts/setup_linux_dev.sh`:
+
+```sh
+cargo install --locked --version 0.22.2 cargo-audit && cargo xtask audit
+```
+
+Each new finding becomes a GitHub issue for the release coordinator, one per advisory (one per
+crate when a crate has several), with the advisory link and the fixed release.
 
 ## Changing SRD Lite
 
