@@ -60,7 +60,7 @@ pub(crate) fn named_rows(
     values: &[&dyn rusqlite::ToSql],
 ) -> StoreResult<(Vec<String>, Vec<Vec<Value>>)> {
     let mut statement = connection.prepare(query)?;
-    let columns: Vec<String> = statement.column_names().iter().map(|name| (*name).to_owned()).collect();
+    let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
     let width = columns.len();
     let rows = statement
         .query_map(values, |row: &Row<'_>| (0..width).map(|index| row.get::<_, Value>(index)).collect())?;

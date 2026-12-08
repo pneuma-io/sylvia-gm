@@ -115,7 +115,7 @@ fn written_by(bytes: &[u8]) -> u32 {
 #[test]
 fn databases_written_by_linux_python_sqlite_3_45_1_open_with_the_bundled_library() {
     // The Linux reference environment (Ubuntu 24.04's CPython 3.12.3) ships SQLite 3.45.1; the
-    // Rust build bundles 3.49.1. These two fixtures were made on Linux by the same generator,
+    // Rust build bundles 3.54.1. These two fixtures were made on Linux by the same generator,
     // and must reach the same states as Python recorded for the Windows-made ones.
     assert_eq!(written_by(&fixture_bytes("v3")), 3_049_001, "Windows fixtures are 3.49.1");
     let record = common::read_json("tests/vectors/schema_fixtures.json");
