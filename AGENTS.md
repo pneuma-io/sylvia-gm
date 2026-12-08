@@ -160,6 +160,7 @@ write the type, lint, test or `cargo xtask ratchet` entry, then delete the comme
 | The shipped owner has no test-only features or crates | `cargo xtask owner-features` |
 | No new Python or history comments, name-only docs, untyped JSON maps, Python exception names or bare `#[allow]`; no new unchecked page script | `cargo xtask ratchet` (`xtask/ratchet.txt`) |
 | Every harness limit registered with its reason and leading harness | `cargo xtask ratchet` and `docs/architecture/harness-limits.md` |
+| Each row id in `docs/rust-port/differences.md` and the port's ledger used once | `cargo xtask ratchet` |
 | Page scripts type-check | `tsc --checkJs` (`check.sh --part frontend`) |
 | Players see the same thing | the recorded sessions and vectors (`check.sh --part sessions`) |
 
