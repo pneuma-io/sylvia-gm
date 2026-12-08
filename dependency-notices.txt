@@ -8,7 +8,7 @@ library's notices are in the licenses folder (RUST-STDLIB-*), and the source of 
 MPL-2.0 crates is in licenses/COVERED-SOURCE.zip.
 
 Parts:
-  1. Rust crates (438 crates, 277 distinct licence texts)
+  1. Rust crates (441 crates, 277 distinct licence texts)
   2. Other components (17 entries): code translated from other
      projects, the native libraries the Windows speech runtime loads, and the Microsoft
      WebView2 loader
@@ -39,15 +39,16 @@ async-lock 3.4.2 | Apache-2.0 OR MIT | linux | T9 T3
 async-process 2.5.0 | Apache-2.0 OR MIT | linux | T9 T3
 async-signal 0.2.14 | Apache-2.0 OR MIT | linux | T9 T3
 async-task 4.7.1 | Apache-2.0 OR MIT | linux | T9 T3
-atk 0.18.2 | MIT | linux | T18 T19
-atk-sys 0.18.2 | MIT | linux | T19
+atk 0.19.0 | MIT | linux | T18 T19
+atk-sys 0.19.0 | MIT | linux | T19
 atomic-waker 1.1.2 | Apache-2.0 OR MIT | linux, windows | T9 T3 T20
 base64 0.13.1 | MIT/Apache-2.0 | windows | T9 T21
 base64 0.22.1 | MIT OR Apache-2.0 | linux, windows | T9 T21
 base64 0.23.1 | MIT OR Apache-2.0 | linux, windows | T9 T22
 bit-set 0.8.0 | Apache-2.0 OR MIT | linux, windows | T23 T24
+bit-set 0.11.1 | Apache-2.0 OR MIT | linux, windows | T23 T24
 bit-vec 0.8.0 | Apache-2.0 OR MIT | linux, windows | T23 T24
-bitflags 1.3.2 | MIT/Apache-2.0 | linux | T9 T25
+bit-vec 0.10.2 | Apache-2.0 OR MIT | linux, windows | T23 T24
 bitflags 2.13.1 | MIT OR Apache-2.0 | linux, windows | T9 T25
 bitflags 2.13.2 | MIT OR Apache-2.0 | linux, windows | T9 T25
 block-buffer 0.10.4 | MIT OR Apache-2.0 | linux, windows | T5 T26
@@ -58,8 +59,8 @@ brotli 9.1.5 | BSD-3-Clause AND MIT | linux, windows | T14 T28
 brotli-decompressor 6.4.2 | BSD-3-Clause/MIT | linux, windows | T14
 bytes 1.12.1 | MIT | linux, windows | T29
 bytes 1.12.2 | MIT | linux, windows | T29
-cairo-rs 0.18.5 | MIT | linux | T18 T19
-cairo-sys-rs 0.18.2 | MIT | linux | T19
+cairo-rs 0.22.11 | MIT | linux | T18 T19
+cairo-sys-rs 0.22.9 | MIT | linux | T19
 caseless 0.2.2 | MIT | linux, windows | T30
 castaway 0.2.4 | MIT | windows | T31
 cbc 0.1.2 | MIT OR Apache-2.0 | linux, windows | T5 T32
@@ -86,7 +87,7 @@ crossbeam-utils 0.8.23 | MIT OR Apache-2.0 | windows | T9 T48
 crypto-common 0.1.7 | MIT OR Apache-2.0 | linux, windows | T5 T50
 crypto-common 0.2.2 | MIT OR Apache-2.0 | linux, windows | T5 T51
 cssparser 0.36.0 | MPL-2.0 | linux, windows | T52
-cssparser 0.37.0 | MPL-2.0 | linux, windows | T52
+cssparser 0.38.0 | MPL-2.0 | linux, windows | T52
 ct2rs 0.10.2 | MIT | windows | T53
 ctor 1.0.14 | Apache-2.0 OR MIT | linux, windows | T54 T55
 ctr 0.9.2 | MIT OR Apache-2.0 | linux | T5 T32
@@ -106,7 +107,7 @@ digest 0.11.3 | MIT OR Apache-2.0 | linux, windows | T5 T67
 dirs 7.0.0 | MIT OR Apache-2.0 | linux, windows | T68 T69
 dirs-sys 0.5.0 | MIT OR Apache-2.0 | linux, windows | T68 T69
 dlopen2 0.8.2 | MIT | linux | T70
-dom_query 0.28.0 | MIT | linux, windows | T71
+dom_query 0.30.0 | MIT | linux, windows | T71
 dpi 0.1.2 | Apache-2.0 AND MIT | linux, windows | T54 T72
 dtoa 1.0.11 | MIT OR Apache-2.0 | linux, windows | T15 T3
 dtoa-short 0.3.5 | MPL-2.0 | linux, windows | T73
@@ -148,31 +149,32 @@ futures-task 0.3.33 | MIT OR Apache-2.0 | linux | T100 T101
 futures-task 0.3.34 | MIT OR Apache-2.0 | linux, windows | T100 T101
 futures-util 0.3.33 | MIT OR Apache-2.0 | linux | T100 T101
 futures-util 0.3.34 | MIT OR Apache-2.0 | linux, windows | T100 T101
-gdk 0.18.2 | MIT | linux | T18 T19
-gdk-pixbuf 0.18.5 | MIT | linux | T18 T19
-gdk-pixbuf-sys 0.18.0 | MIT | linux | T19
-gdk-sys 0.18.2 | MIT | linux | T19
-gdkwayland-sys 0.18.2 | MIT | linux | T19
-gdkx11 0.18.2 | MIT | linux | T18 T19
-gdkx11-sys 0.18.2 | MIT | linux | T19
+gdk 0.19.0 | MIT | linux | T18 T19
+gdk-pixbuf 0.22.11 | MIT | linux | T18 T19
+gdk-pixbuf-sys 0.22.9 | MIT | linux | T19
+gdk-sys 0.19.0 | MIT | linux | T19
+gdkwayland-sys 0.19.0 | MIT | linux | T19
+gdkx11 0.19.0 | MIT | linux | T18 T19
+gdkx11-sys 0.19.0 | MIT | linux | T19
 generic-array 0.14.7 | MIT | linux, windows | T102
 getrandom 0.2.17 | MIT OR Apache-2.0 | linux, windows | T103 T104
 getrandom 0.3.4 | MIT OR Apache-2.0 | linux, windows | T103 T105
 getrandom 0.4.3 | MIT OR Apache-2.0 | linux, windows | T103 T106
 ghash 0.5.1 | Apache-2.0 OR MIT | linux | T5 T107
-gio 0.18.4 | MIT | linux | T18 T19
-gio-sys 0.18.1 | MIT | linux | T19
-glib 0.18.5 | MIT | linux | T18 T19
-glib-sys 0.18.1 | MIT | linux | T19
+gio 0.22.11 | MIT | linux | T18 T19
+gio-sys 0.22.11 | MIT | linux | T19
+glib 0.22.11 | MIT | linux | T18 T19
+glib-sys 0.22.11 | MIT | linux | T19
 glob 0.3.4 | MIT OR Apache-2.0 | linux, windows | T9 T25
-gobject-sys 0.18.0 | MIT | linux | T19
-gtk 0.18.2 | MIT | linux | T18 T19
-gtk-sys 0.18.2 | MIT | linux | T19
+gobject-sys 0.22.9 | MIT | linux | T19
+gtk 0.19.0 | MIT | linux | T18 T19
+gtk-sys 0.19.0 | MIT | linux | T19
 hashbrown 0.17.1 | MIT OR Apache-2.0 | linux, windows | T9 T108
 hashlink 0.12.2 | MIT OR Apache-2.0 | linux, windows | T23 T109
 hex 0.4.3 | MIT OR Apache-2.0 | linux, windows | T41 T110
 hmac 0.12.1 | MIT OR Apache-2.0 | linux, windows | T5 T66
 html5ever 0.39.0 | MIT OR Apache-2.0 | linux, windows | T9 T111
+html5ever 0.40.1 | MIT OR Apache-2.0 | linux, windows | T9 T111
 http 1.4.2 | MIT OR Apache-2.0 | linux, windows | T112 T113
 http 1.5.0 | MIT OR Apache-2.0 | linux, windows | T112 T113
 http-body 1.1.0 | MIT | linux, windows | T114
@@ -207,10 +209,10 @@ ipnet 2.12.2 | MIT OR Apache-2.0 | linux, windows | T128 T129
 itertools 0.14.0 | MIT OR Apache-2.0 | windows | T9 T80
 itoa 1.0.18 | MIT OR Apache-2.0 | linux, windows | T15 T3
 itoa 1.0.19 | MIT OR Apache-2.0 | linux, windows | T15 T3
-javascriptcore-rs 1.1.2 | MIT | linux | T130
-javascriptcore-rs-sys 1.1.1 | MIT | linux | T131
-json-patch 4.2.0 | MIT/Apache-2.0 | linux, windows | T41 T132
-jsonptr 0.7.1 | MIT OR Apache-2.0 | linux, windows | T133 T134
+javascriptcore-rs 2.1.0 | MIT | linux | T130
+javascriptcore-rs-sys 2.1.0 | MIT | linux | T131
+json-patch 5.0.0 | MIT/Apache-2.0 | linux, windows | T41 T132
+jsonptr 0.8.2 | MIT OR Apache-2.0 | linux, windows | T133 T134
 keyboard-types 0.8.3 | MIT OR Apache-2.0 | linux, windows | T9 T135
 libc 0.2.189 | MIT OR Apache-2.0 | linux, windows | T15 T136
 libc 0.2.191 | MIT OR Apache-2.0 | linux, windows | T15 T136
@@ -229,6 +231,7 @@ log 0.4.35 | MIT OR Apache-2.0 | linux, windows | T9 T25
 lopdf 0.42.0 | MIT | linux, windows | T144
 macro_rules_attribute 0.2.3 | Apache-2.0 OR MIT OR Zlib | windows | T145 T146 T147
 markup5ever 0.39.0 | MIT OR Apache-2.0 | linux, windows | T9 T111
+markup5ever 0.40.0 | MIT OR Apache-2.0 | linux, windows | T9 T111
 md-5 0.10.6 | MIT OR Apache-2.0 | linux, windows | T5 T148
 memchr 2.8.3 | Unlicense OR MIT | linux, windows | T11 T12 T13
 memoffset 0.9.1 | MIT | linux | T149
@@ -239,7 +242,7 @@ miniz_oxide 0.9.1 | MIT OR Zlib OR Apache-2.0 | linux, windows | T152 T153 T154 
 mio 1.2.2 | MIT | linux, windows | T156
 mio 1.2.5 | MIT | linux, windows | T156
 monostate 0.1.18 | MIT OR Apache-2.0 | windows | T15 T3
-muda 0.20.0 | Apache-2.0 OR MIT | linux, windows | T9 T157 T158
+muda 0.22.2 | Apache-2.0 OR MIT | linux, windows | T9 T157 T158
 multer 3.1.0 | MIT | linux, windows | T159
 new_debug_unreachable 1.0.6 | MIT | linux, windows | T160
 nom 7.1.3 | MIT | windows | T161
@@ -258,15 +261,17 @@ option-ext 0.2.0 | MPL-2.0 | linux, windows | T167
 ordered-stream 0.2.0 | MIT OR Apache-2.0 | linux | T9 T3
 ort 2.0.0-rc.15 | MIT OR Apache-2.0 | windows | T82 T168
 ort-sys 2.0.0-rc.15 | MIT OR Apache-2.0 | windows | T82 T168
-pango 0.18.3 | MIT | linux | T18 T19
-pango-sys 0.18.0 | MIT | linux | T19
+pango 0.22.9 | MIT | linux | T18 T19
+pango-sys 0.22.11 | MIT | linux | T19
 parking 2.2.1 | Apache-2.0 OR MIT | linux | T9 T3 T169
 parking_lot 0.12.5 | MIT OR Apache-2.0 | linux, windows | T9 T143
 parking_lot_core 0.9.12 | MIT OR Apache-2.0 | linux, windows | T9 T143
 pdf-extract 0.12.1 | MIT | linux, windows | T4
 percent-encoding 2.3.2 | MIT OR Apache-2.0 | linux, windows | T9 T59
 phf 0.13.1 | MIT | linux, windows | T170
+phf 0.14.0 | MIT | linux, windows | T170
 phf_shared 0.13.1 | MIT | linux, windows | T170
+phf_shared 0.14.0 | MIT | linux, windows | T170
 pin-project-lite 0.2.19 | Apache-2.0 OR MIT | linux, windows | T153 T3
 piper 0.2.5 | MIT OR Apache-2.0 | linux | T9 T3
 plist 1.10.0 | MIT | linux, windows | T171
@@ -306,7 +311,7 @@ regex-automata 0.4.19 | MIT OR Apache-2.0 | linux, windows | T9 T25
 regex-syntax 0.8.11 | MIT OR Apache-2.0 | linux, windows | T9 T25
 regex-syntax 0.8.12 | MIT OR Apache-2.0 | linux, windows | T9 T25
 reqwest 0.12.28 | MIT OR Apache-2.0 | linux, windows | T195 T196
-rfd 0.15.4 | MIT | linux, windows | T197
+rfd 0.18.0 | MIT | linux, windows | T197
 ring 0.17.14 | Apache-2.0 AND ISC | linux, windows | T198 T199 T200 T201
 rusqlite 0.41.1 | MIT | linux, windows | T138
 rustc-hash 2.1.3 | Apache-2.0 OR MIT | linux, windows | T15 T3
@@ -321,7 +326,7 @@ same-file 1.0.6 | Unlicense/MIT | linux, windows | T11 T209 T13
 scopeguard 1.2.0 | MIT OR Apache-2.0 | linux, windows | T9 T210
 scraper 0.26.0 | ISC | linux, windows | T211
 selectors 0.36.1 | MPL-2.0 | linux, windows | T52
-selectors 0.38.0 | MPL-2.0 | linux, windows | T52
+selectors 0.41.0 | MPL-2.0 | linux, windows | T52
 semver 1.0.28 | MIT OR Apache-2.0 | linux, windows | T15 T3
 serde 1.0.228 | MIT OR Apache-2.0 | linux, windows | T15 T3
 serde 1.0.229 | MIT OR Apache-2.0 | linux, windows | T15 T3
@@ -334,6 +339,7 @@ serde_urlencoded 0.7.1 | MIT/Apache-2.0 | linux, windows | T15 T213
 serde_with 3.21.0 | MIT OR Apache-2.0 | linux, windows | T9 T80
 serialize-to-javascript 0.1.2 | MIT OR Apache-2.0 | linux, windows | T44 T214
 servo_arc 0.4.3 | MIT OR Apache-2.0 | linux, windows | T9 T3
+servo_arc 0.5.0 | MIT OR Apache-2.0 | linux, windows | T9 T3
 sha2 0.10.9 | MIT OR Apache-2.0 | linux, windows | T5 T148
 sha2 0.11.3 | MIT OR Apache-2.0 | linux, windows | T5 T215
 signal-hook-registry 1.4.8 | MIT OR Apache-2.0 | linux | T9 T216
@@ -347,25 +353,25 @@ smallvec 1.15.2 | MIT OR Apache-2.0 | linux, windows | T9 T221
 smallvec 1.16.6 | MIT OR Apache-2.0 | linux, windows | T9 T221
 socket2 0.6.5 | MIT OR Apache-2.0 | linux, windows | T9 T35
 softbuffer 0.4.8 | MIT OR Apache-2.0 | windows | T222 T223
-soup3 0.5.0 | MIT | linux | T131
-soup3-sys 0.5.0 | MIT | linux | T131
+soup3 0.9.0 | MIT | linux | T131
+soup3-sys 0.9.0 | MIT | linux | T131
 spin 0.9.9 | MIT | linux, windows | T224
 spm_precompiled 0.1.4 | Apache-2.0 | windows | T44
 stable_deref_trait 1.2.1 | MIT OR Apache-2.0 | linux, windows | T9 T225
 static_assertions 1.1.0 | MIT OR Apache-2.0 | windows | T82 T226
 string_cache 0.9.0 | MIT OR Apache-2.0 | linux, windows | T9 T90
+string_cache 0.11.0 | MIT OR Apache-2.0 | linux, windows | T9 T90
 stringprep 0.1.5 | MIT/Apache-2.0 | linux, windows | T41 T227
 subtle 2.6.1 | BSD-3-Clause | linux, windows | T228
 syn 2.0.119 | MIT OR Apache-2.0 | linux | T15 T3
 sync_wrapper 1.0.2 | Apache-2.0 | linux, windows | T153
-tao 0.37.3 | Apache-2.0 | linux, windows | T54 T229
-tauri 2.12.7 | Apache-2.0 OR MIT | linux, windows | T153 T230
+tao 0.38.0 | Apache-2.0 | linux, windows | T54 T229
+tauri 2.13.0 | Apache-2.0 OR MIT | linux, windows | T153 T230
 tauri-plugin-single-instance 2.5.5 | Apache-2.0 OR MIT | linux, windows | T231 T153 T232
-tauri-runtime 2.12.4 | Apache-2.0 OR MIT | linux, windows | T153 T230
-tauri-runtime-wry 2.12.5 | Apache-2.0 OR MIT | linux, windows | T153 T230
-tauri-utils 2.10.4 | Apache-2.0 OR MIT | linux, windows | T153 T230
+tauri-runtime 2.13.0 | Apache-2.0 OR MIT | linux, windows | T153 T230
+tauri-runtime-wry 2.13.0 | Apache-2.0 OR MIT | linux, windows | T153 T230
+tauri-utils 2.11.0 | Apache-2.0 OR MIT | linux, windows | T153 T230
 tendril 0.5.1 | MIT OR Apache-2.0 | linux, windows | T9 T233
-thiserror 1.0.69 | MIT OR Apache-2.0 | linux | T15 T3
 thiserror 2.0.18 | MIT OR Apache-2.0 | linux, windows | T15 T3
 thiserror 2.0.21 | MIT OR Apache-2.0 | linux, windows | T15 T3
 time 0.3.54 | MIT OR Apache-2.0 | linux, windows | T153 T234
@@ -412,10 +418,10 @@ uuid 1.24.0 | Apache-2.0 OR MIT | linux, windows | T9 T257
 walkdir 2.5.0 | Unlicense/MIT | linux, windows | T11 T12 T13
 want 0.3.2 | MIT | linux, windows | T258
 web-time 1.1.0 | MIT OR Apache-2.0 | linux, windows | T259 T260
-web_atoms 0.2.5 | MIT OR Apache-2.0 | linux, windows | T9 T111
 web_atoms 0.2.6 | MIT OR Apache-2.0 | linux, windows | T9 T111
-webkit2gtk 2.0.2 | MIT | linux | T261
-webkit2gtk-sys 2.0.2 | MIT | linux | T262
+web_atoms 0.3.0 | MIT OR Apache-2.0 | linux, windows | T9 T111
+webkit2gtk 3.1.0 | MIT | linux | T261
+webkit2gtk-sys 3.1.0 | MIT | linux | T262
 webpki-roots 1.0.12 | CDLA-Permissive-2.0 | linux, windows | T263
 webview2-com 0.39.1 | MIT | windows | T264
 webview2-com-sys 0.39.1 | MIT | windows | T264
@@ -430,16 +436,13 @@ windows-link 0.2.1 | MIT OR Apache-2.0 | windows | T268 T269
 windows-numerics 0.3.1 | MIT OR Apache-2.0 | windows | T268 T269
 windows-result 0.4.1 | MIT OR Apache-2.0 | windows | T268 T269
 windows-strings 0.5.1 | MIT OR Apache-2.0 | windows | T268 T269
-windows-sys 0.59.0 | MIT OR Apache-2.0 | windows | T268 T269
 windows-sys 0.61.2 | MIT OR Apache-2.0 | windows | T268 T269
-windows-targets 0.52.6 | MIT OR Apache-2.0 | windows | T268 T269
 windows-threading 0.2.1 | MIT OR Apache-2.0 | windows | T268 T269
 windows-version 0.1.7 | MIT OR Apache-2.0 | windows | T268 T269
-windows_x86_64_msvc 0.52.6 | MIT OR Apache-2.0 | windows | T268 T269
 winnow 1.0.4 | MIT | linux, windows | T270
 writeable 0.6.3 | Unicode-3.0 | linux, windows | T123
 writeable 0.6.4 | Unicode-3.0 | linux, windows | T123
-wry 0.57.4 | Apache-2.0 OR MIT | linux, windows | T9 T271 T272
+wry 0.58.2 | Apache-2.0 OR MIT | linux, windows | T9 T271 T272
 x11 2.21.0 | MIT | linux | T3
 x11-dl 2.21.0 | MIT | linux | T3
 yoke 0.8.3 | Unicode-3.0 | linux, windows | T123
@@ -703,9 +706,9 @@ monostate 0.1.18 (LICENSE-MIT); once_cell 1.21.4 (LICENSE-MIT); ordered-stream 0
 (LICENSE-MIT); rustc-hash 2.1.3 (LICENSE-MIT); rustix 1.1.6 (LICENSE-MIT); semver 1.0.28
 (LICENSE-MIT); serde 1.0.228 (LICENSE-MIT); serde 1.0.229 (LICENSE-MIT); serde-untagged 0.1.9
 (LICENSE-MIT); serde_core 1.0.228 (LICENSE-MIT); serde_core 1.0.229 (LICENSE-MIT); serde_json
-1.0.157 (LICENSE-MIT); servo_arc 0.4.3 (LICENSE-MIT); syn 2.0.119 (LICENSE-MIT); thiserror
-1.0.69 (LICENSE-MIT); thiserror 2.0.18 (LICENSE-MIT); thiserror 2.0.21 (LICENSE-MIT); typeid
-1.0.3 (LICENSE-MIT); unicode-ident 1.0.24 (LICENSE-MIT); unicode-ident 1.0.27 (LICENSE-MIT); x11
+1.0.157 (LICENSE-MIT); servo_arc 0.4.3 (LICENSE-MIT); servo_arc 0.5.0 (LICENSE-MIT); syn 2.0.119
+(LICENSE-MIT); thiserror 2.0.18 (LICENSE-MIT); thiserror 2.0.21 (LICENSE-MIT); typeid 1.0.3
+(LICENSE-MIT); unicode-ident 1.0.24 (LICENSE-MIT); unicode-ident 1.0.27 (LICENSE-MIT); x11
 2.21.0 (LICENSE-MIT); x11-dl 2.21.0 (LICENSE-MIT); zmij 1.0.21 (LICENSE-MIT); zmij 1.0.23
 (LICENSE-MIT); zvariant_utils 3.5.0 (LICENSE)
 
@@ -1082,46 +1085,47 @@ Carried by: ahash 0.8.12 (LICENSE-APACHE); async-channel 2.5.0 (LICENSE-APACHE);
 1.14.1 (LICENSE-APACHE); async-io 2.6.0 (LICENSE-APACHE); async-lock 3.4.2 (LICENSE-APACHE);
 async-process 2.5.0 (LICENSE-APACHE); async-signal 0.2.14 (LICENSE-APACHE); async-task 4.7.1
 (LICENSE-APACHE); atomic-waker 1.1.2 (LICENSE-APACHE); base64 0.13.1 (LICENSE-APACHE); base64
-0.22.1 (LICENSE-APACHE); base64 0.23.1 (LICENSE-APACHE); bitflags 1.3.2 (LICENSE-APACHE);
-bitflags 2.13.1 (LICENSE-APACHE); bitflags 2.13.2 (LICENSE-APACHE); blocking 1.6.2
-(LICENSE-APACHE); cff-parser 0.2.0 (LICENSE-APACHE); cfg-if 1.0.4 (LICENSE-APACHE); cfg-if 1.0.5
-(LICENSE-APACHE); concurrent-queue 2.5.0 (LICENSE-APACHE); core_detect 1.0.0 (LICENSE-APACHE);
-crossbeam-channel 0.5.16 (LICENSE-APACHE); crossbeam-deque 0.8.8 (LICENSE-APACHE);
-crossbeam-epoch 0.9.21 (LICENSE-APACHE); crossbeam-utils 0.8.22 (LICENSE-APACHE);
-crossbeam-utils 0.8.23 (LICENSE-APACHE); data-url 0.3.2 (LICENSE-APACHE); either 1.19.0
-(LICENSE-APACHE); equivalent 1.0.2 (LICENSE-APACHE); equivalent 1.0.3 (LICENSE-APACHE); errno
-0.3.14 (LICENSE-APACHE); errno 0.3.15 (LICENSE-APACHE); euclid 0.20.14 (LICENSE-APACHE);
-event-listener 5.4.2 (LICENSE-APACHE); event-listener-strategy 0.5.4 (LICENSE-APACHE); fastrand
-2.5.0 (LICENSE-APACHE); flate2 1.1.11 (LICENSE-APACHE); fnv 1.0.7 (LICENSE-APACHE);
-form_urlencoded 1.2.3 (LICENSE-APACHE); futures-lite 2.6.1 (LICENSE-APACHE); glob 0.3.4
-(LICENSE-APACHE); hashbrown 0.17.1 (LICENSE-APACHE); html5ever 0.39.0 (LICENSE-APACHE); httparse
+0.22.1 (LICENSE-APACHE); base64 0.23.1 (LICENSE-APACHE); bitflags 2.13.1 (LICENSE-APACHE);
+bitflags 2.13.2 (LICENSE-APACHE); blocking 1.6.2 (LICENSE-APACHE); cff-parser 0.2.0
+(LICENSE-APACHE); cfg-if 1.0.4 (LICENSE-APACHE); cfg-if 1.0.5 (LICENSE-APACHE); concurrent-queue
+2.5.0 (LICENSE-APACHE); core_detect 1.0.0 (LICENSE-APACHE); crossbeam-channel 0.5.16
+(LICENSE-APACHE); crossbeam-deque 0.8.8 (LICENSE-APACHE); crossbeam-epoch 0.9.21
+(LICENSE-APACHE); crossbeam-utils 0.8.22 (LICENSE-APACHE); crossbeam-utils 0.8.23
+(LICENSE-APACHE); data-url 0.3.2 (LICENSE-APACHE); either 1.19.0 (LICENSE-APACHE); equivalent
+1.0.2 (LICENSE-APACHE); equivalent 1.0.3 (LICENSE-APACHE); errno 0.3.14 (LICENSE-APACHE); errno
+0.3.15 (LICENSE-APACHE); euclid 0.20.14 (LICENSE-APACHE); event-listener 5.4.2 (LICENSE-APACHE);
+event-listener-strategy 0.5.4 (LICENSE-APACHE); fastrand 2.5.0 (LICENSE-APACHE); flate2 1.1.11
+(LICENSE-APACHE); fnv 1.0.7 (LICENSE-APACHE); form_urlencoded 1.2.3 (LICENSE-APACHE);
+futures-lite 2.6.1 (LICENSE-APACHE); glob 0.3.4 (LICENSE-APACHE); hashbrown 0.17.1
+(LICENSE-APACHE); html5ever 0.39.0 (LICENSE-APACHE); html5ever 0.40.1 (LICENSE-APACHE); httparse
 1.10.1 (LICENSE-APACHE); hyper-rustls 0.27.10 (LICENSE-APACHE); idna 1.1.0 (LICENSE-APACHE);
 idna_adapter 1.2.2 (LICENSE-APACHE); indexmap 2.14.0 (LICENSE-APACHE); indexmap 2.14.2
 (LICENSE-APACHE); itertools 0.14.0 (LICENSE-APACHE); keyboard-types 0.8.3 (LICENSE-APACHE);
 libz-sys 1.1.33 (LICENSE-APACHE); linux-raw-sys 0.12.1 (LICENSE-APACHE); lock_api 0.4.14
 (LICENSE-APACHE); log 0.4.33 (LICENSE-APACHE); log 0.4.35 (LICENSE-APACHE); markup5ever 0.39.0
-(LICENSE-APACHE); mime 0.3.17 (LICENSE-APACHE); mime 0.3.18 (LICENSE-APACHE); muda 0.20.0
-(LICENSE-APACHE); num-bigint 0.4.8 (LICENSE-APACHE); num-integer 0.1.47 (LICENSE-APACHE);
-num-rational 0.4.2 (LICENSE-APACHE); num-traits 0.2.19 (LICENSE-APACHE); once_cell 1.21.4
-(LICENSE-APACHE); openssl-probe 0.2.2 (LICENSE-APACHE); ordered-stream 0.2.0 (LICENSE-APACHE);
-parking 2.2.1 (LICENSE-APACHE); parking_lot 0.12.5 (LICENSE-APACHE); parking_lot_core 0.9.12
-(LICENSE-APACHE); percent-encoding 2.3.2 (LICENSE-APACHE); piper 0.2.5 (LICENSE-APACHE); polling
-3.11.0 (LICENSE-APACHE); psl-types 2.0.11 (LICENSE-APACHE); publicsuffix 2.3.0 (LICENSE-APACHE);
-rayon 1.12.0 (LICENSE-APACHE); rayon-cond 0.4.0 (LICENSE-APACHE); rayon-core 1.13.0
-(LICENSE-APACHE); regex 1.13.1 (LICENSE-APACHE); regex 1.13.2 (LICENSE-APACHE); regex-automata
-0.4.16 (LICENSE-APACHE); regex-automata 0.4.19 (LICENSE-APACHE); regex-syntax 0.8.11
-(LICENSE-APACHE); regex-syntax 0.8.12 (LICENSE-APACHE); rustix 1.1.6 (LICENSE-APACHE); rustls
-0.23.46 (LICENSE-APACHE); rustls-native-certs 0.8.5 (LICENSE-APACHE); scopeguard 1.2.0
-(LICENSE-APACHE); serde_with 3.21.0 (LICENSE-APACHE); servo_arc 0.4.3 (LICENSE-APACHE);
+(LICENSE-APACHE); markup5ever 0.40.0 (LICENSE-APACHE); mime 0.3.17 (LICENSE-APACHE); mime 0.3.18
+(LICENSE-APACHE); muda 0.22.2 (LICENSE-APACHE); num-bigint 0.4.8 (LICENSE-APACHE); num-integer
+0.1.47 (LICENSE-APACHE); num-rational 0.4.2 (LICENSE-APACHE); num-traits 0.2.19
+(LICENSE-APACHE); once_cell 1.21.4 (LICENSE-APACHE); openssl-probe 0.2.2 (LICENSE-APACHE);
+ordered-stream 0.2.0 (LICENSE-APACHE); parking 2.2.1 (LICENSE-APACHE); parking_lot 0.12.5
+(LICENSE-APACHE); parking_lot_core 0.9.12 (LICENSE-APACHE); percent-encoding 2.3.2
+(LICENSE-APACHE); piper 0.2.5 (LICENSE-APACHE); polling 3.11.0 (LICENSE-APACHE); psl-types
+2.0.11 (LICENSE-APACHE); publicsuffix 2.3.0 (LICENSE-APACHE); rayon 1.12.0 (LICENSE-APACHE);
+rayon-cond 0.4.0 (LICENSE-APACHE); rayon-core 1.13.0 (LICENSE-APACHE); regex 1.13.1
+(LICENSE-APACHE); regex 1.13.2 (LICENSE-APACHE); regex-automata 0.4.16 (LICENSE-APACHE);
+regex-automata 0.4.19 (LICENSE-APACHE); regex-syntax 0.8.11 (LICENSE-APACHE); regex-syntax
+0.8.12 (LICENSE-APACHE); rustix 1.1.6 (LICENSE-APACHE); rustls 0.23.46 (LICENSE-APACHE);
+rustls-native-certs 0.8.5 (LICENSE-APACHE); scopeguard 1.2.0 (LICENSE-APACHE); serde_with 3.21.0
+(LICENSE-APACHE); servo_arc 0.4.3 (LICENSE-APACHE); servo_arc 0.5.0 (LICENSE-APACHE);
 signal-hook-registry 1.4.8 (LICENSE-APACHE); smallvec 1.15.2 (LICENSE-APACHE); smallvec 1.16.6
 (LICENSE-APACHE); socket2 0.6.5 (LICENSE-APACHE); stable_deref_trait 1.2.1 (LICENSE-APACHE);
-string_cache 0.9.0 (LICENSE-APACHE); tendril 0.5.1 (LICENSE-APACHE); ttf-parser 0.25.1
-(LICENSE-APACHE); unicode-bidi 0.3.18 (LICENSE-APACHE); unicode-normalization 0.1.22
-(LICENSE-APACHE); unicode-normalization-alignments 0.1.12 (LICENSE-APACHE); unicode-properties
-0.1.5 (LICENSE-APACHE); unicode-segmentation 1.13.3 (LICENSE-APACHE); url 2.5.9
-(LICENSE-APACHE); uuid 1.24.0 (LICENSE-APACHE); web_atoms 0.2.5 (LICENSE-APACHE); web_atoms
-0.2.6 (LICENSE-APACHE); weezl 0.1.12 (LICENSE-APACHE); window-vibrancy 0.8.1 (LICENSE-APACHE);
-wry 0.57.4 (LICENSE-APACHE)
+string_cache 0.9.0 (LICENSE-APACHE); string_cache 0.11.0 (LICENSE-APACHE); tendril 0.5.1
+(LICENSE-APACHE); ttf-parser 0.25.1 (LICENSE-APACHE); unicode-bidi 0.3.18 (LICENSE-APACHE);
+unicode-normalization 0.1.22 (LICENSE-APACHE); unicode-normalization-alignments 0.1.12
+(LICENSE-APACHE); unicode-properties 0.1.5 (LICENSE-APACHE); unicode-segmentation 1.13.3
+(LICENSE-APACHE); url 2.5.9 (LICENSE-APACHE); uuid 1.24.0 (LICENSE-APACHE); web_atoms 0.2.6
+(LICENSE-APACHE); web_atoms 0.3.0 (LICENSE-APACHE); weezl 0.1.12 (LICENSE-APACHE);
+window-vibrancy 0.8.1 (LICENSE-APACHE); wry 0.58.2 (LICENSE-APACHE)
 
                               Apache License
                         Version 2.0, January 2004
@@ -1458,9 +1462,9 @@ monostate 0.1.18 (LICENSE-APACHE); proc-macro2 1.0.107 (LICENSE-APACHE); quote 1
 (LICENSE-APACHE); serde 1.0.228 (LICENSE-APACHE); serde 1.0.229 (LICENSE-APACHE); serde-untagged
 0.1.9 (LICENSE-APACHE); serde_core 1.0.228 (LICENSE-APACHE); serde_core 1.0.229
 (LICENSE-APACHE); serde_json 1.0.157 (LICENSE-APACHE); serde_urlencoded 0.7.1 (LICENSE-APACHE);
-syn 2.0.119 (LICENSE-APACHE); thiserror 1.0.69 (LICENSE-APACHE); thiserror 2.0.18
-(LICENSE-APACHE); thiserror 2.0.21 (LICENSE-APACHE); typeid 1.0.3 (LICENSE-APACHE);
-unicode-ident 1.0.24 (LICENSE-APACHE); unicode-ident 1.0.27 (LICENSE-APACHE)
+syn 2.0.119 (LICENSE-APACHE); thiserror 2.0.18 (LICENSE-APACHE); thiserror 2.0.21
+(LICENSE-APACHE); typeid 1.0.3 (LICENSE-APACHE); unicode-ident 1.0.24 (LICENSE-APACHE);
+unicode-ident 1.0.27 (LICENSE-APACHE)
 
                               Apache License
                         Version 2.0, January 2004
@@ -1865,9 +1869,9 @@ SOFTWARE.
 ========================================================================
 T18
 ========================================================================
-Carried by: atk 0.18.2 (COPYRIGHT); cairo-rs 0.18.5 (COPYRIGHT); gdk 0.18.2 (COPYRIGHT);
-gdk-pixbuf 0.18.5 (COPYRIGHT); gdkx11 0.18.2 (COPYRIGHT); gio 0.18.4 (COPYRIGHT); glib 0.18.5
-(COPYRIGHT); gtk 0.18.2 (COPYRIGHT); pango 0.18.3 (COPYRIGHT)
+Carried by: atk 0.19.0 (COPYRIGHT); cairo-rs 0.22.11 (COPYRIGHT); gdk 0.19.0 (COPYRIGHT);
+gdk-pixbuf 0.22.11 (COPYRIGHT); gdkx11 0.19.0 (COPYRIGHT); gio 0.22.11 (COPYRIGHT); glib 0.22.11
+(COPYRIGHT); gtk 0.19.0 (COPYRIGHT); pango 0.22.9 (COPYRIGHT)
 
 The gtk-rs Project is licensed under the MIT license, see the LICENSE file or
 <http://opensource.org/licenses/MIT>.
@@ -1887,13 +1891,13 @@ library.
 ========================================================================
 T19
 ========================================================================
-Carried by: atk 0.18.2 (LICENSE); atk-sys 0.18.2 (LICENSE); cairo-rs 0.18.5 (LICENSE);
-cairo-sys-rs 0.18.2 (LICENSE); gdk 0.18.2 (LICENSE); gdk-pixbuf 0.18.5 (LICENSE); gdk-pixbuf-sys
-0.18.0 (LICENSE); gdk-sys 0.18.2 (LICENSE); gdkwayland-sys 0.18.2 (LICENSE); gdkx11 0.18.2
-(LICENSE); gdkx11-sys 0.18.2 (LICENSE); gio 0.18.4 (LICENSE); gio-sys 0.18.1 (LICENSE); glib
-0.18.5 (LICENSE); glib-sys 0.18.1 (LICENSE); gobject-sys 0.18.0 (LICENSE); gtk 0.18.2 (LICENSE);
-gtk-sys 0.18.2 (LICENSE); pango 0.18.3 (LICENSE); pango-sys 0.18.0 (LICENSE); siphasher 1.0.4
-(LICENSE-MIT)
+Carried by: atk 0.19.0 (LICENSE); atk-sys 0.19.0 (LICENSE); cairo-rs 0.22.11 (LICENSE);
+cairo-sys-rs 0.22.9 (LICENSE); gdk 0.19.0 (LICENSE); gdk-pixbuf 0.22.11 (LICENSE);
+gdk-pixbuf-sys 0.22.9 (LICENSE); gdk-sys 0.19.0 (LICENSE); gdkwayland-sys 0.19.0 (LICENSE);
+gdkx11 0.19.0 (LICENSE); gdkx11-sys 0.19.0 (LICENSE); gio 0.22.11 (LICENSE); gio-sys 0.22.11
+(LICENSE); glib 0.22.11 (LICENSE); glib-sys 0.22.11 (LICENSE); gobject-sys 0.22.9 (LICENSE); gtk
+0.19.0 (LICENSE); gtk-sys 0.19.0 (LICENSE); pango 0.22.9 (LICENSE); pango-sys 0.22.11 (LICENSE);
+siphasher 1.0.4 (LICENSE-MIT)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -2021,8 +2025,9 @@ THE SOFTWARE.
 ========================================================================
 T23
 ========================================================================
-Carried by: bit-set 0.8.0 (LICENSE-APACHE); bit-vec 0.8.0 (LICENSE-APACHE); hashlink 0.12.2
-(LICENSE-APACHE); minimal-lexical 0.2.1 (LICENSE-APACHE)
+Carried by: bit-set 0.8.0 (LICENSE-APACHE); bit-set 0.11.1 (LICENSE-APACHE); bit-vec 0.8.0
+(LICENSE-APACHE); bit-vec 0.10.2 (LICENSE-APACHE); hashlink 0.12.2 (LICENSE-APACHE);
+minimal-lexical 0.2.1 (LICENSE-APACHE)
 
                               Apache License
                         Version 2.0, January 2004
@@ -2229,7 +2234,8 @@ limitations under the License.
 ========================================================================
 T24
 ========================================================================
-Carried by: bit-set 0.8.0 (LICENSE-MIT); bit-vec 0.8.0 (LICENSE-MIT)
+Carried by: bit-set 0.8.0 (LICENSE-MIT); bit-set 0.11.1 (LICENSE-MIT); bit-vec 0.8.0
+(LICENSE-MIT); bit-vec 0.10.2 (LICENSE-MIT)
 
 Copyright (c) 2023 The Rust Project Developers
 
@@ -2260,12 +2266,12 @@ DEALINGS IN THE SOFTWARE.
 ========================================================================
 T25
 ========================================================================
-Carried by: bitflags 1.3.2 (LICENSE-MIT); bitflags 2.13.1 (LICENSE-MIT); bitflags 2.13.2
-(LICENSE-MIT); glob 0.3.4 (LICENSE-MIT); log 0.4.33 (LICENSE-MIT); log 0.4.35 (LICENSE-MIT);
-num-bigint 0.4.8 (LICENSE-MIT); num-integer 0.1.47 (LICENSE-MIT); num-rational 0.4.2
-(LICENSE-MIT); num-traits 0.2.19 (LICENSE-MIT); regex 1.13.1 (LICENSE-MIT); regex 1.13.2
-(LICENSE-MIT); regex-automata 0.4.16 (LICENSE-MIT); regex-automata 0.4.19 (LICENSE-MIT);
-regex-syntax 0.8.11 (LICENSE-MIT); regex-syntax 0.8.12 (LICENSE-MIT)
+Carried by: bitflags 2.13.1 (LICENSE-MIT); bitflags 2.13.2 (LICENSE-MIT); glob 0.3.4
+(LICENSE-MIT); log 0.4.33 (LICENSE-MIT); log 0.4.35 (LICENSE-MIT); num-bigint 0.4.8
+(LICENSE-MIT); num-integer 0.1.47 (LICENSE-MIT); num-rational 0.4.2 (LICENSE-MIT); num-traits
+0.2.19 (LICENSE-MIT); regex 1.13.1 (LICENSE-MIT); regex 1.13.2 (LICENSE-MIT); regex-automata
+0.4.16 (LICENSE-MIT); regex-automata 0.4.19 (LICENSE-MIT); regex-syntax 0.8.11 (LICENSE-MIT);
+regex-syntax 0.8.12 (LICENSE-MIT)
 
 Copyright (c) 2014 The Rust Project Developers
 
@@ -2916,7 +2922,7 @@ T41
 ========================================================================
 Carried by: cookie_store 0.22.1 (LICENSE-APACHE); crc32fast 1.5.5 (LICENSE-APACHE);
 derive_builder 0.20.2 (LICENSE-APACHE); fallible-iterator 0.3.0 (LICENSE-APACHE);
-fallible-streaming-iterator 0.1.9 (LICENSE-APACHE); hex 0.4.3 (LICENSE-APACHE); json-patch 4.2.0
+fallible-streaming-iterator 0.1.9 (LICENSE-APACHE); hex 0.4.3 (LICENSE-APACHE); json-patch 5.0.0
 (LICENSE-APACHE); serde_spanned 1.1.1 (LICENSE-APACHE); stringprep 0.1.5 (LICENSE-APACHE); toml
 1.1.3+spec-1.1.0 (LICENSE-APACHE); toml_datetime 1.1.1+spec-1.1.0 (LICENSE-APACHE); toml_parser
 1.1.2+spec-1.1.0 (LICENSE-APACHE); toml_writer 1.1.2+spec-1.1.0 (LICENSE-APACHE);
@@ -4179,9 +4185,9 @@ DEALINGS IN THE SOFTWARE.
 ========================================================================
 T52
 ========================================================================
-Carried by: cssparser 0.36.0 (LICENSE); cssparser 0.37.0 (LICENSE); selectors 0.36.1
+Carried by: cssparser 0.36.0 (LICENSE); cssparser 0.38.0 (LICENSE); selectors 0.36.1
 (MPL-2.0.txt (upstream, servo/stylo has no licence file; the MPL-2.0 text from the Servo
-project's cssparser 0.36.0 crate)); selectors 0.38.0 (MPL-2.0.txt (upstream, servo/stylo has no
+project's cssparser 0.36.0 crate)); selectors 0.41.0 (MPL-2.0.txt (upstream, servo/stylo has no
 licence file; the MPL-2.0 text from the Servo project's cssparser 0.36.0 crate))
 
 Mozilla Public License Version 2.0
@@ -4589,7 +4595,7 @@ SOFTWARE.
 ========================================================================
 T54
 ========================================================================
-Carried by: ctor 1.0.14 (LICENSE-APACHE); dpi 0.1.2 (LICENSE); tao 0.37.3 (LICENSE)
+Carried by: ctor 1.0.14 (LICENSE-APACHE); dpi 0.1.2 (LICENSE); tao 0.38.0 (LICENSE)
 
 Apache License
                            Version 2.0, January 2004
@@ -5739,7 +5745,7 @@ SOFTWARE.
 ========================================================================
 T71
 ========================================================================
-Carried by: dom_query 0.28.0 (LICENSE)
+Carried by: dom_query 0.30.0 (LICENSE)
 
 MIT License
 
@@ -7163,7 +7169,8 @@ copied, modified, or distributed except according to those terms.
 ========================================================================
 T90
 ========================================================================
-Carried by: euclid 0.20.14 (LICENSE-MIT); string_cache 0.9.0 (LICENSE-MIT)
+Carried by: euclid 0.20.14 (LICENSE-MIT); string_cache 0.9.0 (LICENSE-MIT); string_cache 0.11.0
+(LICENSE-MIT)
 
 Copyright (c) 2012-2013 Mozilla Foundation
 
@@ -8296,8 +8303,9 @@ SOFTWARE.
 ========================================================================
 T111
 ========================================================================
-Carried by: html5ever 0.39.0 (LICENSE-MIT); markup5ever 0.39.0 (LICENSE-MIT); web_atoms 0.2.5
-(LICENSE-MIT); web_atoms 0.2.6 (LICENSE-MIT)
+Carried by: html5ever 0.39.0 (LICENSE-MIT); html5ever 0.40.1 (LICENSE-MIT); markup5ever 0.39.0
+(LICENSE-MIT); markup5ever 0.40.0 (LICENSE-MIT); web_atoms 0.2.6 (LICENSE-MIT); web_atoms 0.3.0
+(LICENSE-MIT)
 
 Copyright (c) 2014 The html5ever Project Developers
 
@@ -9391,7 +9399,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ========================================================================
 T130
 ========================================================================
-Carried by: javascriptcore-rs 1.1.2 (LICENSE)
+Carried by: javascriptcore-rs 2.1.0 (LICENSE)
 
 The MIT License (MIT)
 
@@ -9419,7 +9427,7 @@ SOFTWARE.
 ========================================================================
 T131
 ========================================================================
-Carried by: javascriptcore-rs-sys 1.1.1 (LICENSE); soup3 0.5.0 (LICENSE); soup3-sys 0.5.0
+Carried by: javascriptcore-rs-sys 2.1.0 (LICENSE); soup3 0.9.0 (LICENSE); soup3-sys 0.9.0
 (LICENSE)
 
 The MIT License (MIT)
@@ -9447,7 +9455,7 @@ SOFTWARE.
 ========================================================================
 T132
 ========================================================================
-Carried by: json-patch 4.2.0 (LICENSE-MIT)
+Carried by: json-patch 5.0.0 (LICENSE-MIT)
 
 MIT License
 
@@ -9474,7 +9482,7 @@ SOFTWARE.
 ========================================================================
 T133
 ========================================================================
-Carried by: jsonptr 0.7.1 (LICENSE-APACHE)
+Carried by: jsonptr 0.8.2 (LICENSE-APACHE)
 
                                  Apache License
                            Version 2.0, January 2004
@@ -9681,7 +9689,7 @@ limitations under the License.
 ========================================================================
 T134
 ========================================================================
-Carried by: jsonptr 0.7.1 (LICENSE-MIT)
+Carried by: jsonptr 0.8.2 (LICENSE-MIT)
 
 MIT License
 
@@ -10605,9 +10613,9 @@ T153
 ========================================================================
 Carried by: miniz_oxide 0.9.1 (LICENSE-APACHE.md); num-conv 0.2.2 (LICENSE-Apache);
 pin-project-lite 0.2.19 (LICENSE-APACHE); raw-window-handle 0.6.2 (LICENSE-APACHE.md); simdutf8
-0.1.5 (LICENSE-Apache); sync_wrapper 1.0.2 (LICENSE); tauri 2.12.7 (LICENSE-APACHE-2.0);
-tauri-plugin-single-instance 2.5.5 (LICENSE_APACHE-2.0); tauri-runtime 2.12.4
-(LICENSE-APACHE-2.0); tauri-runtime-wry 2.12.5 (LICENSE-APACHE-2.0); tauri-utils 2.10.4
+0.1.5 (LICENSE-Apache); sync_wrapper 1.0.2 (LICENSE); tauri 2.13.0 (LICENSE-APACHE-2.0);
+tauri-plugin-single-instance 2.5.5 (LICENSE_APACHE-2.0); tauri-runtime 2.13.0
+(LICENSE-APACHE-2.0); tauri-runtime-wry 2.13.0 (LICENSE-APACHE-2.0); tauri-utils 2.11.0
 (LICENSE-APACHE-2.0); time 0.3.54 (LICENSE-Apache); time 0.3.55 (LICENSE-Apache); time-core
 0.1.9 (LICENSE-Apache)
 
@@ -10867,7 +10875,7 @@ THE SOFTWARE.
 ========================================================================
 T157
 ========================================================================
-Carried by: muda 0.20.0 (LICENSE-MIT)
+Carried by: muda 0.22.2 (LICENSE-MIT)
 
 MIT License
 
@@ -10894,7 +10902,7 @@ SOFTWARE.
 ========================================================================
 T158
 ========================================================================
-Carried by: muda 0.20.0 (LICENSE.spdx)
+Carried by: muda 0.22.2 (LICENSE.spdx)
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -11584,7 +11592,8 @@ copied, modified, or distributed except according to those terms.
 ========================================================================
 T170
 ========================================================================
-Carried by: phf 0.13.1 (LICENSE); phf_shared 0.13.1 (LICENSE)
+Carried by: phf 0.13.1 (LICENSE); phf 0.14.0 (LICENSE); phf_shared 0.13.1 (LICENSE); phf_shared
+0.14.0 (LICENSE)
 
 The MIT License (MIT)
 
@@ -13354,7 +13363,7 @@ THE SOFTWARE.
 ========================================================================
 T197
 ========================================================================
-Carried by: rfd 0.15.4 (LICENSE)
+Carried by: rfd 0.18.0 (LICENSE)
 
 MIT License
 
@@ -14816,7 +14825,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ========================================================================
 T229
 ========================================================================
-Carried by: tao 0.37.3 (LICENSE.spdx)
+Carried by: tao 0.38.0 (LICENSE.spdx)
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
@@ -14840,8 +14849,8 @@ Creator: Person: Daniel Thompson-Yvetot
 ========================================================================
 T230
 ========================================================================
-Carried by: tauri 2.12.7 (LICENSE-MIT); tauri-runtime 2.12.4 (LICENSE-MIT); tauri-runtime-wry
-2.12.5 (LICENSE-MIT); tauri-utils 2.10.4 (LICENSE-MIT)
+Carried by: tauri 2.13.0 (LICENSE-MIT); tauri-runtime 2.13.0 (LICENSE-MIT); tauri-runtime-wry
+2.13.0 (LICENSE-MIT); tauri-utils 2.11.0 (LICENSE-MIT)
 
 MIT License
 
@@ -16237,7 +16246,7 @@ SOFTWARE.
 ========================================================================
 T261
 ========================================================================
-Carried by: webkit2gtk 2.0.2 (LICENSE)
+Carried by: webkit2gtk 3.1.0 (LICENSE)
 
 Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com>
 Copyright (c) 2017-2021, The Gtk-rs Project Developers.
@@ -16263,7 +16272,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ========================================================================
 T262
 ========================================================================
-Carried by: webkit2gtk-sys 2.0.2 (LICENSE)
+Carried by: webkit2gtk-sys 3.1.0 (LICENSE)
 
 Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com>
 
@@ -16466,9 +16475,8 @@ Carried by: windows 0.62.2 (license-apache-2.0); windows-collections 0.3.2 (lice
 windows-core 0.62.2 (license-apache-2.0); windows-future 0.3.2 (license-apache-2.0);
 windows-link 0.2.1 (license-apache-2.0); windows-numerics 0.3.1 (license-apache-2.0);
 windows-result 0.4.1 (license-apache-2.0); windows-strings 0.5.1 (license-apache-2.0);
-windows-sys 0.59.0 (license-apache-2.0); windows-sys 0.61.2 (license-apache-2.0);
-windows-targets 0.52.6 (license-apache-2.0); windows-threading 0.2.1 (license-apache-2.0);
-windows-version 0.1.7 (license-apache-2.0); windows_x86_64_msvc 0.52.6 (license-apache-2.0)
+windows-sys 0.61.2 (license-apache-2.0); windows-threading 0.2.1 (license-apache-2.0);
+windows-version 0.1.7 (license-apache-2.0)
 
                                  Apache License
                            Version 2.0, January 2004
@@ -16678,9 +16686,8 @@ T269
 Carried by: windows 0.62.2 (license-mit); windows-collections 0.3.2 (license-mit); windows-core
 0.62.2 (license-mit); windows-future 0.3.2 (license-mit); windows-link 0.2.1 (license-mit);
 windows-numerics 0.3.1 (license-mit); windows-result 0.4.1 (license-mit); windows-strings 0.5.1
-(license-mit); windows-sys 0.59.0 (license-mit); windows-sys 0.61.2 (license-mit);
-windows-targets 0.52.6 (license-mit); windows-threading 0.2.1 (license-mit); windows-version
-0.1.7 (license-mit); windows_x86_64_msvc 0.52.6 (license-mit)
+(license-mit); windows-sys 0.61.2 (license-mit); windows-threading 0.2.1 (license-mit);
+windows-version 0.1.7 (license-mit)
 
     MIT License
 
@@ -16731,7 +16738,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ========================================================================
 T271
 ========================================================================
-Carried by: wry 0.57.4 (LICENSE-MIT)
+Carried by: wry 0.58.2 (LICENSE-MIT)
 
 MIT License
 
@@ -16758,7 +16765,7 @@ SOFTWARE.
 ========================================================================
 T272
 ========================================================================
-Carried by: wry 0.57.4 (LICENSE.spdx)
+Carried by: wry 0.58.2 (LICENSE.spdx)
 
 SPDXVersion: SPDX-2.1
 DataLicense: CC0-1.0
