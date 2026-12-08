@@ -1164,15 +1164,15 @@
       "frontend_file": "app.html",
       "inserted": [
        {
-        "line": "</head>",
+        "line": "  </head>",
         "occurrence": 1,
-        "column": 0,
+        "column": 2,
         "text": "<link rel=\"stylesheet\" href=\"webui-mobile.css\">\n"
        },
        {
-        "line": "<script src=\"panel-workspace.js\"></script>",
+        "line": "    <script src=\"panel-workspace.js\"></script>",
         "occurrence": 1,
-        "column": 0,
+        "column": 4,
         "text": "<script src=\"webui-bridge.js\"></script>\n<script src=\"webui-mobile.js\"></script>\n"
        }
       ]
