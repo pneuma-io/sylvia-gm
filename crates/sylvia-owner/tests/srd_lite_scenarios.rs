@@ -2084,3 +2084,191 @@ fn resume_rescues_a_campaign_stopped_after_a_committed_cast() {
     let result = play_then(scenario, passes_startup_check);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// One member of a shipped ready campaign's party, as [`rift_member`] builds the Rift Awakening's.
+fn ready_member(campaign: &str, index: usize, id: &str, role: Option<&str>) -> (J, J) {
+    let ready = read_json("app-data/campaign/ready-campaigns.json");
+    let found = ready["campaigns"].as_array().unwrap().iter().find(|c| c["id"] == campaign).unwrap();
+    let member = &found["party"][index];
+    let character = &member["character"];
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let declaration = &record["participant_artifacts"][0];
+    let mut data = character["participant"].as_object().unwrap().clone();
+    data.insert("party_role".into(), role.map_or_else(|| member["role"].clone(), J::from));
+    let calculations: Vec<J> = declaration["initial_state_calculations"].as_array().unwrap().clone();
+    let state = verify_initial_character_state(
+        &J::Object(data.clone()),
+        character["entity_state"].as_object().unwrap(),
+        declaration["entity_state_schema"].as_object().unwrap(),
+        &calculations,
+        declaration.get("initial_state_validation"),
+        character.get("setting_data"),
+    )
+    .unwrap();
+    let participant =
+        json!({"id": id, "kind": declaration["kind"], "schema_id": declaration["schema_id"], "data": data});
+    (participant, J::Object(state))
+}
+
+/// The Last Cart Through cleric, played by the player, starts a fight with a wolf 25 ft away.
+fn cleric_fight(id: &str, rolls: Vec<J>, after: Vec<J>) -> JsonMap {
+    let (oren, oren_state) = ready_member("last-cart-through", 1, "oren", Some("player_character"));
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    let mut steps =
+        vec![json!({"kind": "gm_turn", "message": "I hold my ground against the wolf.", "replies": [
+        wolf(),
+        tool("start_combat_encounter_entities", json!({
+            "first_actor": "oren", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("oren", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [25.0, 0.0, 0.0], "beast")])]})),
+            tool("take_dodge_action", json!({"actor": "oren", "actor_state": "oren"})),
+            tool("end_combat_turn", json!({})),
+            tool("end_combat_turn", json!({})),
+            {"kind": "narration", "text": "The wolf circles; Oren raises his holy symbol."}
+    ], "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]})];
+    steps.extend(after);
+    play(json!({
+        "id": id, "description": "The party cleric fights a wolf.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"oren": oren_state}}],
+        "participants": [oren], "rolls": all_rolls, "steps": steps
+    }))
+}
+
+/// The Combat map's cast template, on the cleric's turn: `spell` and `slot` are the player's pick.
+fn map_cast(spell: &str, slot: &str) -> J {
+    json!({"kind": "player_action",
+           "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "cast-spell"},
+           "selection": {"map_revision": 1, "actor": "oren", "target": "wolf-1", "spell": spell, "slot": slot}})
+}
+
+/// The combat map lists the acting character's own single-target spells, each with the slots it
+/// can use (Bless, Command, Light and Mending have other recipients, and no spell the character
+/// lacks is offered), and its cast template casts the one the player picks. The wolf fails Sacred Flame's save and takes 6 Radiant damage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_map_casts_the_clerics_own_spell() {
+    let castable = json!([
+        {"spell": "guidance", "label": "Guidance", "slots": ["cantrip"]},
+        {"spell": "sacred_flame", "label": "Sacred Flame", "slots": ["cantrip"]},
+        {"spell": "cure_wounds", "label": "Cure Wounds", "slots": ["spell_slot_1"]},
+        {"spell": "guiding_bolt", "label": "Guiding Bolt", "slots": ["spell_slot_1"]},
+        {"spell": "healing_word", "label": "Healing Word", "slots": ["spell_slot_1"]},
+        {"spell": "spare_the_dying", "label": "Spare the Dying", "slots": ["cantrip"]},
+        {"spell": "shield_of_faith", "label": "Shield of Faith", "slots": ["spell_slot_1"]},
+    ]);
+    let mut cast = map_cast("sacred_flame", "cantrip");
+    cast["confirm"] = json!(true);
+    cast["expect"] = json!([
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 5}]);
+    let listed = json!({"kind": "player_action",
+        "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "cast-spell"},
+        "selection": {"map_revision": 1, "actor": "oren", "target": "wolf-1", "spell": "sacred_flame", "slot": "cantrip"},
+        "preview_only": true,
+        "expect": [{"subject": "state", "path": [LASTING, "castable_spells", "actors", "oren"], "equals": castable}]});
+    let result = cleric_fight(
+        "map-casts-own-spell",
+        vec![json!({"sides": 20, "value": 3}), json!({"sides": 8, "value": 6})],
+        vec![listed, cast],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A spell the acting character can't cast is refused on the map before anything runs.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_map_refuses_a_spell_the_character_lacks() {
+    let mut cast = map_cast("fire_bolt", "cantrip");
+    cast["preview_only"] = json!(true);
+    cast["expect"] = json!([]);
+    let result = cleric_fight("map-refuses-foreign-spell", vec![], vec![cast]);
+    assert_eq!(result["steps"][0]["status"], "passed", "{result:?}");
+    assert_eq!(
+        result["steps"][1]["failures"][0]["message"], "CommandRejected (panel_action_invalid)",
+        "{result:?}"
+    );
+}
+
+/// A creature is prepared with its six ability scores. Without them the call is refused
+/// before it runs, naming the six fields, so the GM corrects it in one round; the corrected call
+/// commits, and the saves follow from the scores.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_is_prepared_with_its_ability_scores() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play(json!({
+        "id": "creature-needs-scores", "description": "The GM prepares a hound from a partial stat block.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": [],
+        "steps": [{"kind": "gm_turn", "message": "A thin hound watches from the trees.", "replies": [
+            tool("prepare_srd_creature", json!({"creature_id": "hound-1", "name": "Hound", "source": "authored",
+                "armor_class": 12, "hit_points": 9, "speed": 40, "size_rank": 2, "initiative_modifier": 2,
+                "creature_type": "monstrosity"})),
+            tool("prepare_srd_creature", json!({"creature_id": "hound-1", "name": "Hound", "source": "authored",
+                "armor_class": 12, "hit_points": 9, "speed": 40, "size_rank": 2, "initiative_modifier": 2,
+                "creature_type": "monstrosity", "strength_score": 12, "dexterity_score": 15, "constitution_score": 12,
+                "intelligence_score": 3, "wisdom_score": 12, "charisma_score": 6})),
+            {"kind": "narration", "text": "The hound watches."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [0, "result", "code"], "equals": "missing_required_arguments"},
+            {"subject": "tool_results", "path": [0, "result", "missing"], "equals": [
+                "charisma_score", "constitution_score", "dexterity_score", "intelligence_score", "strength_score", "wisdom_score"]},
+            {"subject": "state", "path": [ENTITIES, "hound-1", "saving_throw_modifiers"], "equals":
+                {"strength": 1, "dexterity": 2, "constitution": 1, "intelligence": -4, "wisdom": 1, "charisma": -2}}]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A saved campaign: on SRD Lite 0.3.29, the package 0.4.1 shipped, the GM prepared a hound
+/// from a partial stat block, with no ability scores and so no saves. The campaign takes the rules
+/// update; when the fight starts, the hound's saves are filled at +0 and the hound says so, and
+/// the bard's Vicious Mockery (a Wisdom save) resolves against it instead of failing.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_saved_creature_without_ability_scores_takes_saves_at_zero() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let result = play_from_041(json!({
+        "id": "saved-creature-saves", "description": "A 0.4.1 hound without ability scores after the update.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 3}, {"sides": 6, "value": 4}],
+        "steps": [
+            {"kind": "gm_turn", "message": "A thin hound watches us from the trees.", "replies": [
+                tool("prepare_srd_creature", json!({"creature_id": "wolf-1", "name": "Hound", "source": "authored",
+                    "armor_class": 12, "hit_points": 9, "speed": 40, "size_rank": 2, "initiative_modifier": 2,
+                    "creature_type": "monstrosity"})),
+                {"kind": "narration", "text": "The hound watches, ribs heaving."}
+            ], "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "wolf-1", "saving_throw_modifiers"], "equals": {}}]},
+            {"kind": "rules_update", "expect": [
+                {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]},
+            {"kind": "resume", "expect": []},
+            {"kind": "gm_turn", "message": "Neri mocks the hound.", "replies": [
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "monstrosity")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "vicious_mockery", "caster": "neri", "caster_state": "neri",
+                    "slot_resource": "cantrip", "verbal_component_available": true, "target": "wolf-1"})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
+                {"kind": "narration", "text": "The mockery stings; the hound slinks off."}
+            ], "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "wolf-1", "saving_throw_modifiers"], "equals":
+                    {"strength": 0, "dexterity": 0, "constitution": 0, "intelligence": 0, "wisdom": 0, "charisma": 0}},
+                {"subject": "state", "path": [ENTITIES, "wolf-1", "saving_throw_note"],
+                 "equals": "Saves filled at +0: no ability scores recorded."},
+                {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 5}]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

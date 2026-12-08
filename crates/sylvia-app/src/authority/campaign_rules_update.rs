@@ -839,6 +839,53 @@ fn panel_source_adds_fields(prior: &Option<JsonMap>, incoming: &Option<JsonMap>)
     }
 }
 
+/// The old panel with its fixed casts replaced by the new panel's cast template, when that is the
+/// change: every action that cast a fixed spell (`params.spell`) is gone, and in the first one's
+/// place is an action with the same intent that binds the spell and slot from the player's choice.
+/// The other actions are then compared as before (equal, or leaving out measured inputs). A saved
+/// button, pin or queued step that named a fixed cast finds no such action and is dropped as the
+/// panel's own missing actions are; the preview already requires a finished action sequence.
+fn casts_become_template(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> Option<SurfaceDeclaration> {
+    let fixed_spell =
+        |params: Option<&Json>| params.and_then(Json::as_object).is_some_and(|p| p.contains_key("spell"));
+    let old_fixed: Vec<bool> = a.actions.iter().map(|action| fixed_spell(action.get("params"))).collect();
+    let first = old_fixed.iter().position(|fixed| *fixed)?;
+    let intent = a.actions[first].get("intent");
+    let casts = old_fixed.iter().filter(|fixed| **fixed).count();
+    let template = b.actions.get(first)?;
+    let binds = |source: &str| {
+        template
+            .get("bindings")
+            .and_then(Json::as_object)
+            .is_some_and(|bindings| bindings.values().any(|value| value.as_str() == Some(source)))
+    };
+    let same_intent = a
+        .actions
+        .iter()
+        .zip(&old_fixed)
+        .filter(|(_, fixed)| **fixed)
+        .all(|(action, _)| action.get("intent") == intent);
+    if !same_intent
+        || b.actions.len() != a.actions.len() + 1 - casts
+        || template.get("intent") != intent
+        || fixed_spell(template.get("params"))
+        || !binds("spell")
+        || !binds("slot")
+    {
+        return None;
+    }
+    let mut replaced = a.clone();
+    replaced.actions = a
+        .actions
+        .iter()
+        .zip(&old_fixed)
+        .filter(|(_, fixed)| !**fixed)
+        .map(|(action, _)| action.clone())
+        .collect();
+    replaced.actions.insert(first, template.clone());
+    Some(replaced)
+}
+
 fn tool_equal(a: &ToolDeclaration, b: &ToolDeclaration) -> bool {
     (&a.name, &a.capability, &a.state_predicates, &a.turn_statuses, &a.writers)
         == (&b.name, &b.capability, &b.state_predicates, &b.turn_statuses, &b.writers)
@@ -976,6 +1023,12 @@ fn compare(
     for surface in &old.ui_surfaces {
         let other = new.ui_surfaces.iter().rev().find(|item| item.identity == surface.identity);
         if let Some(other) = other {
+            // Fixed casts that became one cast template are compared as that template.
+            let templated = casts_become_template(surface, other);
+            if templated.is_some() {
+                reviewed.push("cast_template_replaces_fixed_casts");
+            }
+            let surface = templated.as_ref().unwrap_or(surface);
             let measured = !surface_presentation_equal(surface, other)
                 && actions_leave_out_measured_inputs(surface, other, &new.tools);
             if measured {
