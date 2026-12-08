@@ -719,7 +719,7 @@ impl ConfiguredProviderResolver {
         entry.configured_declared_mismatch = capacity.configured_declared_mismatch;
         // What the server reports the model can do: tool calls (the GM needs them), and thinking,
         // which takes an on/off reasoning effort (Ollama maps "none" to off) and room to think
-        // in the reply allowance (#229). Documented efforts are kept.
+        // in the reply allowance. Documented efforts are kept.
         let reported = |name: &str| match discovered.as_ref().and_then(|row| row.get_str(name)) {
             Some(Data::Bool(value)) => Some(*value),
             _ => None,
@@ -862,7 +862,7 @@ impl ConfiguredProviderResolver {
             self.refresh_local_runtime_capacity(&model, definition).await?;
             // The provider is cached from its model's first resolve, built from the entry as it
             // was then; what the server reports it can do (tool calls, thinking) reaches the
-            // session only through a provider built from the refreshed entry (#229).
+            // session only through a provider built from the refreshed entry.
             let mut state = self.lock();
             let refreshed = state
                 .registry

@@ -364,7 +364,7 @@ pub struct ModelInfo {
     pub max_output_tokens: Option<i64>,
     pub builder_output_tokens: i64,
     /// No output limit was configured or documented, so `max_output_tokens` is Sylvia's default;
-    /// a thinking model then gets room to think on top of it (#229). Not compared or shown.
+    /// a thinking model then gets room to think on top of it. Not compared or shown.
     pub output_limit_defaulted: bool,
     pub cost_per_1k_tokens: f64,
     pub transport: String,

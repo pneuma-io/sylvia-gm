@@ -688,7 +688,7 @@ impl<'a> StreamRun<'a> {
     }
 
     /// A reply to a prompt the server cut to fit: the reply is not trusted and nothing it asked
-    /// for runs (#229). The token estimate learns the request was at least the window, so a
+    /// for runs. The token estimate learns the request was at least the window, so a
     /// Retry compacts and fits.
     ///
     /// Two signs, from what servers report:
@@ -714,7 +714,7 @@ impl<'a> StreamRun<'a> {
         let window = model.context_figures().context_window.filter(|&window| window > 0)?;
         let (usage, _) = self.state.usage().as_ref()?;
         let prompt = usage.prompt_tokens.to_json().as_i64()?;
-        let request = self.context.request_json.as_ref().map(|request| Json::Object(request.clone()));
+        let request = self.context.request_json.as_ref().map(|request| Json::from(request.clone()));
         let local = matches!(model.provider_mode.as_str(), "local" | "ollama");
         let cut = local
             && prompt > 0

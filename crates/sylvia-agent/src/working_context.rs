@@ -800,7 +800,7 @@ impl WorkingContextProvider {
         let terms = self.budget_terms(&projected, tools, options)?;
         // Fixed instructions and schemas consume space, but cannot be improved by summarising.
         // Their estimate never refuses a request: it is sent, and the server says if it is too
-        // large (#229). After the server has refused one, nothing smaller can be made.
+        // large. After the server has refused one, nothing smaller can be made.
         if self.model().is_some() && terms.fixed_tokens >= input_budget {
             if force {
                 return Err(token_limit(CANNOT_SHORTEN));

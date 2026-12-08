@@ -80,7 +80,7 @@ pub fn model_thinks(model: &ModelInfo) -> bool {
 
 /// Whether a reply that spent its whole allowance thinking may be asked once for twice that
 /// allowance: the model thinks, or its allowance is Sylvia's default because no limit was set
-/// or documented. A limit the player or the model's documentation set is kept (#229).
+/// or documented. A limit the player or the model's documentation set is kept.
 pub fn reply_room_can_grow(model: &ModelInfo) -> bool {
     model_thinks(model) || model.output_limit_defaulted
 }

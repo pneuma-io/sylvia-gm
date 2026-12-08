@@ -37,11 +37,11 @@
 //!   `{"name": <tool>, "arguments": {...}}`, instead of a tool call, as small local models
 //!   often do (#231). The marker is left out of the echoed narration.
 //! - `[full-context:<n>]` makes the first request answering that player message report `n`
-//!   prompt tokens, as a server that cut the prompt to fit an `n`-token window reports (#229).
+//!   prompt tokens, as a server that cut the prompt to fit an `n`-token window reports.
 //!   The marker is left out of the echoed narration.
 //! - `[think-only]` makes the first request answering that player message spend its whole reply
 //!   thinking: reasoning only, no text or call, cut off at its length limit, as a thinking model
-//!   does when its allowance is too small (#229). The marker is left out of the echoed narration.
+//!   does when its allowance is too small. The marker is left out of the echoed narration.
 //!
 //! A session can make the stand-in report usage as a real server would (`standin_usage:
 //! "measured"`, off by default): about one prompt token per four request bytes, so Sylvia's token

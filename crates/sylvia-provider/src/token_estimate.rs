@@ -20,7 +20,7 @@ fn size(value: &Json) -> usize {
 
 /// The most bytes per token a reported usage may teach the estimate. Real tokenizers average
 /// about four bytes per token on English and JSON and stay well under this, so a higher ratio
-/// means the server's count is wrong, not that the text is cheap (#229).
+/// means the server's count is wrong, not that the text is cheap.
 pub const MAX_BYTES_PER_TOKEN: f64 = 8.0;
 
 /// `TokenEstimateHook`.
@@ -89,14 +89,15 @@ impl TokenEstimateHook {
         if tokens <= 0.0 {
             return Ok(());
         }
-        let mut ratio = size(&Json::Object(request_json.clone())) as f64 / tokens;
+        let bytes = size(&Json::Object(request_json.clone()));
+        let mut ratio = bytes as f64 / tokens;
         if ratio > MAX_BYTES_PER_TOKEN {
             // Usage this small for this much text is not a real count: a server that reports it
-            // must not switch the fit check off (#229).
+            // must not switch the fit check off.
             crate::log::warning(&format!(
                 "Reported usage of {tokens} prompt tokens for {} request bytes is implausible; counting at most \
                  {MAX_BYTES_PER_TOKEN} bytes per token for {}",
-                size(&Json::Object(request_json.clone())),
+                bytes,
                 context.model_id
             ));
             ratio = MAX_BYTES_PER_TOKEN;

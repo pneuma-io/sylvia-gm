@@ -492,7 +492,7 @@ pub async fn stream_provider_round(
     state.locals.provider_tool_call_required.set(required);
     let history_allowed = d::round_allows_history_tool(state)?;
     // A reply that spends its whole allowance thinking, with nothing said or called, is asked
-    // once more with twice the room before it counts as the model's failure (#229).
+    // once more with twice the room before it counts as the model's failure.
     let mut more_room = false;
     loop {
         let mut stream = adapter
@@ -562,10 +562,14 @@ pub async fn stream_provider_round(
                 state.locals.assistant_reasoning.get_mut()?.clear();
                 state.locals.round_finish_reason.set(None);
                 let inference_id = state.locals.inference_id.value()?;
-                let mut payload = JsonMap::new();
-                payload.insert("kind".into(), "provider_reply_thinking_retry".into());
-                payload.insert("turn_id".into(), turn_id.into());
-                payload.insert("inference_id".into(), inference_id.as_str().into());
+                let payload = [
+                    ("kind", Json::from("provider_reply_thinking_retry")),
+                    ("turn_id", Json::from(turn_id)),
+                    ("inference_id", Json::from(inference_id.as_str())),
+                ]
+                .into_iter()
+                .map(|(key, value)| (key.to_owned(), value))
+                .collect();
                 events
                     .emit(ProviderEvent::Evidence {
                         message_id: format!("{inference_id}-thinking-retry"),

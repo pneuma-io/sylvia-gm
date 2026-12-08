@@ -604,7 +604,7 @@ async fn merge_ollama_capacity(
         };
         let body = serde_json::to_vec(&serde_json::json!({"model": model_id})).expect("a small body");
         // What the server says the model can do (`capabilities`: "tools", "thinking", ...), when
-        // it says: the GM needs tool calls, and a thinking model needs room to think (#229).
+        // it says: the GM needs tool calls, and a thinking model needs room to think.
         let mut capabilities: Option<Vec<String>> = None;
         if let Ok(reply) =
             fetch(client, "POST", native_endpoint(endpoint, "/api/show"), headers, Some(body)).await

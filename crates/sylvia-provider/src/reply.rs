@@ -34,7 +34,7 @@ pub struct ProviderErrorReply {
     pub message: String,
 }
 
-/// The filled-context refusal (#229): with the player's message accepted, it says both are
+/// The filled-context refusal: with the player's message accepted, it says both are
 /// intact instead of adding "Your message was saved."
 pub const FILLED_CONTEXT: &str = "The model's context filled up, so Sylvia didn't trust its reply.";
 

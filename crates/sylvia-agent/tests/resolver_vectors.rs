@@ -348,7 +348,7 @@ impl ProviderFactory for ReportingFactory {
     }
 }
 
-/// What a local GM model's server reports it can do (#229: `/api/show` capabilities) reaches the
+/// What a local GM model's server reports it can do (`/api/show` capabilities) reaches the
 /// session's provider, though the registry cached that provider before the refresh read it.
 #[test]
 fn a_local_gm_session_uses_the_capabilities_its_server_reports() {

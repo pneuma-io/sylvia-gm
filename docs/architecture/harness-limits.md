@@ -27,7 +27,7 @@ records today's value.
 
 | Limit | Where | Value | Leading harness | Changes in |
 | --- | --- | --- | --- | --- |
-| `GM_MODE_MINIMUM_CONTEXT_TOKENS` | `sylvia-provider` `context_fit.rs` | 131,000 tokens for a local GM model | None refuses on a window floor (OpenCode and Codex compact from measured usage) | removed by #758 |
+| `GM_MODE_MINIMUM_CONTEXT_TOKENS` | removed from `sylvia-provider` `context_fit.rs` | none (was 131,000 tokens for a local GM model) | None refuses on a window floor (OpenCode and Codex compact from measured usage) | removed (#758) |
 | Retry policy (`RetryConfig`) | `sylvia-provider` `types.rs` | 3 retries; Ollama 1, `opencode_go` 2, Anthropic 4 | Claude Code retries 10 (`CLAUDE_CODE_MAX_RETRIES`); Codex 4 request / 5 stream; OpenCode 10, and up to an hour while the network is unreachable | one policy of 10 (#789 A3) |
 | GM request timeout (`timeout=120.0`) | `sylvia-owner` `sessions/run_control.rs` | 120 s to the response and between chunks | Claude Code 10 min to headers (`API_TIMEOUT_MS`), 5 min idle (`API_FORCE_IDLE_TIMEOUT`); Codex 300 s idle | #789 A3 |
 | `REPLY_TIMEOUT_SECONDS` | `sylvia-agent` `character_chat.rs` | 120 s | as above | #789 A3 |
@@ -53,6 +53,7 @@ first") is also on this list. Claude Code and Codex queue the message instead (#
 | `MAX_CONSECUTIVE_CONNECTION_ERRORS` | `sylvia-provider` `anthropic.rs`, `openai_compat.rs` | 3 | Recycles the connection pool after repeated connection failures; refuses nothing |
 | `KEPT_THREAD_LIMIT`, `ABANDONED_REPORT_LIMIT` | `sylvia-provider` `chatgpt.rs` | 4, 64 | Kept ChatGPT threads and remembered abandoned ones |
 | `KEPT_PROCESS_LIMIT` | `sylvia-provider` `claude_kept.rs` | 4 | Kept Claude Code processes |
+| `MAX_BYTES_PER_TOKEN` | `sylvia-provider` `token_estimate.rs`, `openai_compat.rs` | 8 bytes per token | The most a server's reported usage may teach the token estimate; real tokenizers give about 4. On a local server, a reply whose prompt counts above it came from a cut prompt: it is not trusted, and Retry compacts |
 | `CALL_TIMEOUT` | `sylvia-provider` `chatgpt_account.rs`, `chatgpt_provider.rs` | 30 s | Account and catalog calls to the local Codex app server, not model replies |
 | `CATALOG_LIMIT` | `sylvia-provider` `chatgpt_account.rs` | 8 MB | Size of a model catalog response |
 | `MAX_BINARY_BYTES`, `INSTALL_TIMEOUTS` | `sylvia-provider` `claude_install.rs` | 2 GB; connect 30 s, read 60 s | Downloading Sylvia's copy of Claude Code |

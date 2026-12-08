@@ -1,4 +1,4 @@
-//! #229: what the fit check does with what a model reports it can do. A model that thinks gets
+//! What the fit check does with what a model reports it can do. A model that thinks gets
 //! room to think in its reply allowance and may be asked once for twice that; a model that
 //! reports it has no tool calls is refused a request that carries tools; a request is never
 //! refused for its estimated size: it is sent and measured.
@@ -95,7 +95,7 @@ fn a_model_without_tool_calls_is_refused_a_request_with_tools() {
 
 #[test]
 fn a_request_over_its_estimate_is_sent_and_measured() {
-    // No request is refused on its estimated size (#229): it is sent, and the server says if it
+    // No request is refused on its estimated size: it is sent, and the server says if it
     // is too large. The measurement is still recorded as evidence.
     let window = 2_000;
     let big = vec![json!({"role": "user", "content": "x".repeat(30_000)})];
@@ -142,7 +142,7 @@ async fn implausible_usage_is_clamped_and_a_filled_window_tightens_the_estimate(
 
 /// A local server that cut a prompt to fit reports far fewer tokens than its text could hold:
 /// Ollama 0.31.2 kept 4,098 tokens of an 80,569-byte request at an 8,192-token window. The
-/// reply is not trusted; a hosted service's report of the same is only clamped (#229).
+/// reply is not trusted; a hosted service's report of the same is only clamped.
 #[tokio::test]
 async fn a_local_server_that_cut_the_prompt_is_not_trusted() {
     use futures_util::StreamExt;

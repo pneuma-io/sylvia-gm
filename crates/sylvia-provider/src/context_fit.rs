@@ -5,10 +5,9 @@
 //! request representation when the provider chain has one ([`Provider::request_representation`]),
 //! else the neutral request, encoded canonically. The input is counted with the shared token
 //! estimate compaction plans with ([`crate::token_estimate`], learned from the server's
-//! reported usage), so a request compaction shaped is admitted. A request whose estimate plus
-//! the reply reserve exceeds the effective context window is refused with Python's
-//! `TokenLimitError` before anything is sent; a provider's own context rejection still compacts
-//! and retries (#229).
+//! reported usage), the same count compaction planned with. No request is refused on its
+//! estimate: the measurement is recorded as evidence, the request is sent, and a server's
+//! context overflow compacts and retries.
 //!
 //! Not ported: the `count_request_tokens` capability. No provider in the 0.4.1 snapshot defines
 //! it, so the authoritative-count branch is unreachable and every measurement is a conservative
@@ -134,8 +133,7 @@ impl ContextFittingProvider {
     /// `ContextFittingProvider(provider)`. It measures every request and records the measurement
     /// as evidence, and refuses one only for what the model reports it cannot do (tool calls).
     /// A request is never refused on its estimated size: the server says when a prompt is too
-    /// large, and that overflow makes room by compacting and retrying, as OpenCode and Codex do
-    /// (#229, D28).
+    /// large, and that overflow makes room by compacting and retrying, as OpenCode and Codex do.
     pub fn new(provider: Arc<dyn Provider>) -> Self {
         Self { provider, audit_context: Mutex::new(JsonMap::new()) }
     }
@@ -247,7 +245,7 @@ impl ContextFittingProvider {
         } else if valid_context_window.is_some_and(|window| required_bound <= window) {
             "admitted"
         } else {
-            // Sent all the same: the estimate plans, the server decides (#229).
+            // Sent all the same: the estimate plans, the server decides.
             "estimate_over_window"
         };
         let measurement = RequestTokenMeasurement {
@@ -376,8 +374,8 @@ impl Provider for ContextFittingProvider {
 }
 
 /// `_context_fitted_provider(provider, gm_mode=...)` (`interfaces/owner_process.py`): the one
-/// request-fit wrapper every live Builder and GM call path uses. It no longer differs by mode: no
-/// request is refused on its estimated size, on any model (#229).
+/// request-fit wrapper every live Builder and GM call path uses, the same in every mode: no
+/// request is refused on its estimated size, on any model.
 pub fn context_fitted_provider(provider: Arc<dyn Provider>) -> ContextFittingProvider {
     ContextFittingProvider::new(provider)
 }
