@@ -1889,7 +1889,7 @@ fn rift_041_state() -> J {
 
 /// Design 11.3, the real-save test: a campaign on SRD Lite 0.3.29 (0.4.1's shipped package) is
 /// stopped mid-fight with the companion bard's Vicious Mockery window open (`action-1`). It takes
-/// the 0.3.30 rules update through the owner's preview and adoption, with the window kept and its
+/// the bundled rules update through the owner's preview and adoption, with the window kept and its
 /// parameters as saved, and the player resumes. Then the player's message starts the GM's turn,
 /// which plays `after`.
 fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
@@ -1902,7 +1902,7 @@ fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
     let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
     all_rolls.extend_from_slice(rolls);
     play_from_041(json!({
-        "id": id, "description": "A 0.4.1 campaign takes the 0.3.30 update with a cast open.",
+        "id": id, "description": "A 0.4.1 campaign takes the rules update with a cast open.",
         "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
                           {"key": "state", "value": rift_041_state()}],

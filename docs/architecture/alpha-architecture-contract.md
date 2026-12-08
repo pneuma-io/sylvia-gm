@@ -1768,6 +1768,15 @@ the ledger resets. Builder and participant requests do not use it.
   measures (#770). Saved campaigns on 0.3.29 take the update: the rules-update review accepts
   the new annotations, relaxed and newly optional inputs, typed object inputs, inputs newly
   hidden from the model and panel inputs the tool now measures.
+- **Cast choice and creature scores (SRD Lite 0.3.31).** The combat map casts a character's own
+  spells: at each turn start SRD Lite lists, per character, the prepared spells whose recipient
+  is one creature, with the slots each can use (`state.castable_spells`), and the map's one cast
+  template binds the spell and slot the player picks; the owner accepts only a listed spell and
+  slot for the acting character. Area and multi-target spells are cast through the GM.
+  `prepare_srd_creature` requires the six ability scores (the host refuses a call without them,
+  naming the fields), so every save has a modifier; a creature saved without scores gets its
+  missing saves at turn start, at +0 with a note on the creature when it has no scores. Saved
+  campaigns take the update: the review accepts fixed panel casts replaced by a cast template.
 - **ChatGPT runtime thread.** On `codex_app_server` the provider keeps the Codex runtime process
   and thread between the requests of a GM turn and between turns. At a Sylvia tool call the turn
   is left waiting, and the next request, which brings the call's result, answers the call inside
