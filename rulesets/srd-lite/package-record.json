@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+  "content_sha256": "d1ed1931f7c678086bd33f12af0359e336223a08077f7a2c07d9d54db6285d38",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14695346,
+      "bytes": 14703242,
       "path": "runtime/ruleset.yaml",
-      "sha256": "0e27065c2c3131545b0469ef027a4c85d0c0d6e710a96b91cc7fb1353e22723f"
+      "sha256": "a63eab13c155d2fc815e28f91cb46d327fc4b56f630d15b942d9fb6abbab2d7e"
     },
     {
       "bytes": 59661,
@@ -45909,6 +45909,7 @@
             "maximum": 30,
             "minimum": 1,
             "type": "integer",
+            "x-sylvia-gm-model-required": true,
             "x-sylvia-gm-role": "choice"
           },
           "constitution_save": {
@@ -45922,6 +45923,7 @@
             "maximum": 30,
             "minimum": 1,
             "type": "integer",
+            "x-sylvia-gm-model-required": true,
             "x-sylvia-gm-role": "choice"
           },
           "creature_id": {
@@ -46037,6 +46039,7 @@
             "maximum": 30,
             "minimum": 1,
             "type": "integer",
+            "x-sylvia-gm-model-required": true,
             "x-sylvia-gm-role": "choice"
           },
           "equipment": {
@@ -46206,6 +46209,7 @@
             "maximum": 30,
             "minimum": 1,
             "type": "integer",
+            "x-sylvia-gm-model-required": true,
             "x-sylvia-gm-role": "choice"
           },
           "inventory": {
@@ -46523,6 +46527,7 @@
             "maximum": 30,
             "minimum": 1,
             "type": "integer",
+            "x-sylvia-gm-model-required": true,
             "x-sylvia-gm-role": "choice"
           },
           "wisdom_save": {
@@ -46536,6 +46541,7 @@
             "maximum": 30,
             "minimum": 1,
             "type": "integer",
+            "x-sylvia-gm-model-required": true,
             "x-sylvia-gm-role": "choice"
           }
         },
@@ -57369,56 +57375,16 @@
           "bindings": {
             "caster": "actor",
             "caster_state": "actor",
+            "slot_resource": "slot",
+            "spell": "spell",
             "target": "target"
           },
-          "id": "cast-fire_bolt",
+          "id": "cast-spell",
           "intent": "cast_spell",
-          "label": "Fire Bolt",
+          "label": "Cast a spell",
           "params": {
             "material_component_available": true,
-            "slot_resource": "cantrip",
             "somatic_component_available": true,
-            "spell": "fire_bolt",
-            "verbal_component_available": true
-          },
-          "spatial_preview": "segment",
-          "target_reference": "participant_ref"
-        },
-        {
-          "actor_reference": "participant_ref",
-          "bindings": {
-            "caster": "actor",
-            "caster_state": "actor",
-            "target": "target"
-          },
-          "id": "cast-ray_of_frost",
-          "intent": "cast_spell",
-          "label": "Ray of Frost",
-          "params": {
-            "material_component_available": true,
-            "slot_resource": "cantrip",
-            "somatic_component_available": true,
-            "spell": "ray_of_frost",
-            "verbal_component_available": true
-          },
-          "spatial_preview": "segment",
-          "target_reference": "participant_ref"
-        },
-        {
-          "actor_reference": "participant_ref",
-          "bindings": {
-            "caster": "actor",
-            "caster_state": "actor",
-            "target": "target"
-          },
-          "id": "cast-magic_missile",
-          "intent": "cast_spell",
-          "label": "Magic Missile (1)",
-          "params": {
-            "material_component_available": true,
-            "slot_resource": "spell_slot_1",
-            "somatic_component_available": true,
-            "spell": "magic_missile",
             "verbal_component_available": true
           },
           "spatial_preview": "segment",
@@ -57458,6 +57424,11 @@
       "renderer": "coordinate_map",
       "source": {
         "fields": {
+          "castable_spells": {
+            "key": "state.castable_spells",
+            "kind": "state",
+            "namespace": "sylvia.srd-lite.bg3"
+          },
           "enabled": {
             "key": "combat.encounter_active",
             "kind": "state",

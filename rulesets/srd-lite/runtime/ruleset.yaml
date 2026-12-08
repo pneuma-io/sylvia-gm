@@ -40410,8 +40410,9 @@ tools:
     description: Prepare one new NPC or monster from a read Plan/Setting stat block, or an explicitly
       recorded GM adjudication, before starting combat. This creates authoritative creature state; narrative
       characters do not create it. Use one stable ID per individual. Existing identities and Player Characters/Companions
-      are rejected without resetting them. Copy source defenses and any known save modifiers. This does
-      not automate unencoded traits or an entire stat block. After success, start the intended encounter
+      are rejected without resetting them. Send all six ability scores, copied from the stat block or, when
+      the source gives none, chosen to fit the creature; its saves follow from them. Copy source defenses
+      and any known save modifiers. This does not automate unencoded traits or an entire stat block. After success, start the intended encounter
       with this ID and the admitted party IDs before narrating its result. For spellcasters, copy the
       listed spells, casting statistics and per-day uses from the source. Zero uses_per_day means at will.
       Do not infer spell slots or cantrip scaling from Challenge Rating.
@@ -40445,11 +40446,12 @@ tools:
           != null
         error: Explicit NPC proficiency facts require the source's actual Proficiency Bonus.
     - require:
-        condition: (strength_score == null and dexterity_score == null and constitution_score == null
-          and intelligence_score == null and wisdom_score == null and charisma_score == null) or (strength_score
-          != null and dexterity_score != null and constitution_score != null and intelligence_score !=
-          null and wisdom_score != null and charisma_score != null)
-        error: Supply all six original stat-block ability scores or leave the unknown scores unset.
+        condition: strength_score != null and dexterity_score != null and constitution_score != null and
+          intelligence_score != null and wisdom_score != null and charisma_score != null
+        error: 'Send all six ability scores: strength_score, dexterity_score, constitution_score, intelligence_score,
+          wisdom_score and charisma_score. Copy them from the stat block; for a creature the source gives no
+          scores, choose scores that fit its description. Its saving throws follow from them unless you send
+          the source''s save modifiers.'
     - call: initialize_srd_lite_constants_eb269d44e6b6
       export_context: '*'
     - for_each:
@@ -47077,6 +47079,50 @@ tools:
     - condition: actor.created_spell_id != 'simulacrum'
       error: Use the creator's source-owned Simulacrum subphase.
     effects:
+    - set:
+        field: state.castable_spells
+        value:
+          actors: {}
+    - set:
+        field: _turn_combatant_ids
+        value: []
+    - for_each:
+        collection: combat.order
+        as: _turn_combatant
+        do:
+        - list_push:
+            list: _turn_combatant_ids
+            value: _turn_combatant.entity_id
+          store_as: _turn_combatant_ids
+    - condition: len(_turn_combatant_ids) == 0 and combat.order_first != null
+      on_true:
+      - list_push:
+          list: _turn_combatant_ids
+          value: combat.order_first
+        store_as: _turn_combatant_ids
+    - condition: len(_turn_combatant_ids) == 1 and combat.order_second != null
+      on_true:
+      - list_push:
+          list: _turn_combatant_ids
+          value: combat.order_second
+        store_as: _turn_combatant_ids
+    - for_each:
+        collection: _turn_combatant_ids
+        as: _turn_combatant_id
+        do:
+        - call: complete_srd_combatant_saves
+          params:
+            combatant_state: '{_turn_combatant_id}'
+        - call: record_srd_castable_spells
+          params:
+            combatant_state: '{_turn_combatant_id}'
+          export_context:
+            _castable_list: _castable_list
+        - condition: len(_castable_list) > 0
+          on_true:
+          - set:
+              field: state.castable_spells.actors.{_turn_combatant_id}
+              value: _castable_list
     - condition: state.pending_srd_action_stack == null
       on_true:
       - set:
@@ -342924,6 +342970,163 @@ tools:
       visible_to_player: false
     parameters:
     - param_caster_state_5310b8b23a525eea
+  complete_srd_combatant_saves:
+    description: Engine-owned turn-start completion of a combatant's saving throws. A save the creature
+      lacks follows from its ability score; a creature saved without ability scores (prepared before they
+      were required) rolls that save at +0, and the creature records that its saves were filled.
+    effects:
+    - set:
+        field: _complete_saves_filled
+        value: false
+    - condition: combatant_state.saving_throw_modifiers == null
+      on_true:
+      - set:
+          field: combatant_state.saving_throw_modifiers
+          value: {}
+    - set:
+        field: _complete_save_abilities
+        value:
+        - '''strength'''
+        - '''dexterity'''
+        - '''constitution'''
+        - '''intelligence'''
+        - '''wisdom'''
+        - '''charisma'''
+    - for_each:
+        collection: _complete_save_abilities
+        as: _complete_save_ability
+        do:
+        - condition: _complete_save_ability not in combatant_state.saving_throw_modifiers
+          on_true:
+          - condition: combatant_state.ability_scores != null and _complete_save_ability in combatant_state.ability_scores
+              and combatant_state.ability_scores[_complete_save_ability] != null
+            on_true:
+            - set:
+                field: combatant_state.saving_throw_modifiers.{_complete_save_ability}
+                value: (combatant_state.ability_scores[_complete_save_ability] - 10) // 2
+            on_false:
+            - set:
+                field: combatant_state.saving_throw_modifiers.{_complete_save_ability}
+                value: 0
+            - set:
+                field: _complete_saves_filled
+                value: true
+    - condition: _complete_saves_filled == true
+      on_true:
+      - set:
+          field: combatant_state.saving_throw_note
+          value: '''Saves filled at +0: no ability scores recorded.'''
+      - log:
+          level: combat
+          message: '{combatant_state.name}: saves filled at +0, no ability scores recorded.'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: combatant_state
+      resolve: entity
+      required: true
+      type: string
+  record_srd_castable_spells:
+    description: Engine-owned turn-start list (_castable_list) of the spells a character can cast at one
+      creature from the combat map, for the map's cast choice. Each is a prepared spell whose recipient is one target, with
+      the slots it can use; a slot with no use left is refused when the cast is checked.
+    effects:
+    - set:
+        field: _castable_list
+        value: []
+    - condition: combatant_state.creature_kind == 'character' and combatant_state.prepared_spells != null
+      on_true:
+      - set:
+          field: _castable_prepared
+          value: combatant_state.prepared_spells
+      - for_each:
+          collection: _castable_prepared
+          as: _castable_spell
+          do:
+          - set:
+              field: _castable_definition
+              value: null
+          - table_lookup:
+              table: definitions.spells
+              key: _castable_spell
+              required: false
+            store_as: _castable_definition
+          - condition: _castable_definition != null and (_castable_spell in definitions.srd_lite_recipient_contracts.r6.spells
+              or _castable_spell in definitions.srd_lite_recipient_contracts.r7.spells or _castable_spell
+              in definitions.srd_lite_recipient_contracts.r8.spells or _castable_spell in definitions.srd_lite_recipient_contracts.r9.spells)
+            on_true:
+            - set:
+                field: _castable_level
+                value: _castable_definition.base_level
+            - set:
+                field: _castable_label
+                value: _castable_spell
+            - condition: _castable_spell in definitions.srd_lite_spell_display_names
+              on_true:
+              - set:
+                  field: _castable_label
+                  value: definitions.srd_lite_spell_display_names[_castable_spell]
+            - set:
+                field: _castable_slots
+                value: []
+            - condition: _castable_level == 0
+              on_true:
+              - list_push:
+                  list: _castable_slots
+                  value: '''cantrip'''
+                store_as: _castable_slots
+              on_false:
+              - set:
+                  field: _castable_slot_rows
+                  value:
+                  - id: '''spell_slot_1'''
+                    level: 1
+                  - id: '''spell_slot_2'''
+                    level: 2
+                  - id: '''spell_slot_3'''
+                    level: 3
+                  - id: '''spell_slot_4'''
+                    level: 4
+                  - id: '''spell_slot_5'''
+                    level: 5
+                  - id: '''spell_slot_6'''
+                    level: 6
+                  - id: '''spell_slot_7'''
+                    level: 7
+                  - id: '''spell_slot_8'''
+                    level: 8
+                  - id: '''spell_slot_9'''
+                    level: 9
+              - for_each:
+                  collection: _castable_slot_rows
+                  as: _castable_slot
+                  do:
+                  - condition: _castable_slot.level >= _castable_level and combatant_state.resource_maxima != null
+                      and _castable_slot.id in combatant_state.resource_maxima and combatant_state.resource_maxima[_castable_slot.id]
+                      > 0
+                    on_true:
+                    - list_push:
+                        list: _castable_slots
+                        value: _castable_slot.id
+                      store_as: _castable_slots
+            - condition: len(_castable_slots) > 0
+              on_true:
+              - list_push:
+                  list: _castable_list
+                  value:
+                    spell: _castable_spell
+                    label: _castable_label
+                    slots: _castable_slots
+                store_as: _castable_list
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: combatant_state
+      resolve: entity
+      required: true
+      type: string
   save_srd_otherworldly_turn_budget:
     effects:
     - set:

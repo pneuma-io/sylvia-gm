@@ -345,6 +345,8 @@
         "piece",
         "remote_function",
         "route_step",
+        "slot",
+        "spell",
         "target",
         "zone"
        ]
@@ -418,7 +420,9 @@
             "actor",
             "target",
             "aim_point",
-            "declared_action"
+            "declared_action",
+            "spell",
+            "slot"
            ]
           }
          }
