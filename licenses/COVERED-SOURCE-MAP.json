@@ -15,17 +15,17 @@
       "sha256": "dae61cf9c0abb83bd659dab65b7e4e38d8236824c85f0f804f173567bda257d2"
     },
     {
-      "path": "crates/cssparser-0.37.0.crate",
+      "path": "crates/cssparser-0.38.0.crate",
       "crate": "cssparser",
-      "version": "0.37.0",
+      "version": "0.38.0",
       "licence": "MPL-2.0",
       "platforms": [
         "linux",
         "windows"
       ],
       "repository": "https://github.com/servo/rust-cssparser",
-      "size_bytes": 56860,
-      "sha256": "8c9cdaae01d5ed7882b04d795e7f752f46ff52d2fa3b50a20d28c464510bba98"
+      "size_bytes": 57272,
+      "sha256": "11119743ad110e8c1bdccd930d7f5c30c99e5fc76a7b63ec9807e84eef0c5f59"
     },
     {
       "path": "crates/dtoa-short-0.3.5.crate",
@@ -67,22 +67,22 @@
       "sha256": "c5d9c0c92a92d33f08817311cf3f2c29a3538a8240e94a6a3c622ce652d7e00c"
     },
     {
-      "path": "crates/selectors-0.38.0.crate",
+      "path": "crates/selectors-0.41.0.crate",
       "crate": "selectors",
-      "version": "0.38.0",
+      "version": "0.41.0",
       "licence": "MPL-2.0",
       "platforms": [
         "linux",
         "windows"
       ],
       "repository": "https://github.com/servo/stylo",
-      "size_bytes": 69601,
-      "sha256": "8adfa1c298912827b8a28b223b3b874357397ae706e6190acd9bf28cee99114d"
+      "size_bytes": 69626,
+      "sha256": "8322aebea94a6cc288ff884e8a49bdbceef60206c400c6c46d22e62fc4fd91a6"
     }
   ],
   "archive": {
-    "size_bytes": 272376,
-    "sha256": "4c379dec616160d505595b2209fe4d6091b7487b904038b6751a0627c349246d"
+    "size_bytes": 272813,
+    "sha256": "be2a9637606d9ae7e6df5662b8b61b0a83aa082f7741089b31f7010aa763d5c1"
   },
   "recipient_readme": "COVERED-SOURCE-README.md"
 }

@@ -52,7 +52,7 @@
       ]
     },
     "selectors": {
-      "version": ["0.36.1", "0.38.0"],
+      "version": ["0.36.1", "0.41.0"],
       "source": "servo/stylo has no licence file; the MPL-2.0 text from the Servo project's cssparser 0.36.0 crate",
       "files": [
         "selectors/MPL-2.0.txt"
