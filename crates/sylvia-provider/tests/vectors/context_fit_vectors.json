@@ -1564,9 +1564,7 @@
        "declared_context_observed_at": null,
        "runtime_context_observed_at": null,
        "configured_context_observed_at": null,
-       "context_observed_at": null,
-       "loaded_window_required": false,
-       "loaded_window_known": false
+       "context_observed_at": null
       }
      }
     ],
@@ -1602,9 +1600,7 @@
        "declared_context_observed_at": null,
        "runtime_context_observed_at": null,
        "configured_context_observed_at": null,
-       "context_observed_at": null,
-       "loaded_window_required": false,
-       "loaded_window_known": false
+       "context_observed_at": null
       }
      }
     ]
@@ -1722,9 +1718,7 @@
        "declared_context_observed_at": null,
        "runtime_context_observed_at": null,
        "configured_context_observed_at": null,
-       "context_observed_at": null,
-       "loaded_window_required": false,
-       "loaded_window_known": false
+       "context_observed_at": null
       }
      }
     ]
@@ -1877,9 +1871,7 @@
        "declared_context_observed_at": null,
        "runtime_context_observed_at": null,
        "configured_context_observed_at": null,
-       "context_observed_at": null,
-       "loaded_window_required": false,
-       "loaded_window_known": false
+       "context_observed_at": null
       },
       "reasoning_selection": {
        "requested": "high",
@@ -1933,9 +1925,7 @@
        "declared_context_observed_at": null,
        "runtime_context_observed_at": null,
        "configured_context_observed_at": null,
-       "context_observed_at": null,
-       "loaded_window_required": false,
-       "loaded_window_known": false
+       "context_observed_at": null
       },
       "reasoning_selection": {
        "requested": "high",
@@ -2061,9 +2051,7 @@
        "declared_context_observed_at": null,
        "runtime_context_observed_at": null,
        "configured_context_observed_at": null,
-       "context_observed_at": null,
-       "loaded_window_required": false,
-       "loaded_window_known": false
+       "context_observed_at": null
       }
      }
     ],
@@ -2098,9 +2086,7 @@
        "declared_context_observed_at": null,
        "runtime_context_observed_at": null,
        "configured_context_observed_at": null,
-       "context_observed_at": null,
-       "loaded_window_required": false,
-       "loaded_window_known": false
+       "context_observed_at": null
       }
      }
     ]
@@ -2291,9 +2277,26 @@
    },
    "construction_events": [],
    "outcome": {
-    "error": {
-     "class": "TokenLimitError",
-     "message": "Local GM model 'Model A' (test/model-a) cannot start or resume because its server has not reported the context window it loaded. Load the model on its server (Ollama: `ollama ps` shows the loaded context; LM Studio: load it with the context length you want), then in Settings > Models expand Connection, choose Add another model, then Find models. Select the loaded model again and use Add model, then Manual Retry. The request was not sent."
+    "measurement": {
+     "precision": "estimate",
+     "source": "reported_usage_estimate",
+     "request_layer": "neutral_application_request",
+     "request_bytes": 189,
+     "request_sha256": "83edcc4321d7ef9ceeead0b02089fd749e74835e486c2abe4bcbef3250f60ab2",
+     "input_tokens": null,
+     "input_token_bound": 95,
+     "output_token_reserve": 4096,
+     "required_tokens": null,
+     "required_token_bound": 4191,
+     "effective_context_capacity": 131072,
+     "capacity_source": "legacy_unverified",
+     "admission_decision": "admitted",
+     "provider_transformation_overhead": "covered_by_neutral_utf8_structural_bound",
+     "output_budget_mode": "enforced",
+     "method": "reported_usage_estimate",
+     "input_token_upper_bound": 95,
+     "required_token_upper_bound": 4191,
+     "context_window": 131072
     }
    },
    "calls": [],
@@ -2828,12 +2831,29 @@
    },
    "construction_events": [],
    "outcome": {
-    "error": {
-     "class": "TokenLimitError",
-     "message": "The complete request needs about 4,207 tokens with the reply reserve, but 'Model A' has 4,200. Choose a model with a larger context window. The Campaign Draft was preserved."
-    }
+    "ok": true
    },
-   "calls": [],
+   "calls": [
+    {
+     "method": "generate",
+     "stream": false,
+     "timeout": 60.0,
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "roll",
+        "parameters": {
+         "type": "object"
+        }
+       }
+      }
+     ],
+     "options": {
+      "max_tokens": 4096
+     }
+    }
+   ],
    "events": []
   },
   {
@@ -2985,12 +3005,31 @@
    },
    "construction_events": [],
    "outcome": {
-    "error": {
-     "class": "TokenLimitError",
-     "message": "The complete request needs about 4,207 tokens with the reply reserve, but 'Model A' has 4,200. Choose a model with a larger context window. The Campaign Draft was preserved."
-    }
+    "chunks": [
+     "ok"
+    ]
    },
-   "calls": [],
+   "calls": [
+    {
+     "method": "generate_stream",
+     "stream": true,
+     "timeout": 120.0,
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "roll",
+        "parameters": {
+         "type": "object"
+        }
+       }
+      }
+     ],
+     "options": {
+      "max_tokens": 4096
+     }
+    }
+   ],
    "events": []
   },
   {

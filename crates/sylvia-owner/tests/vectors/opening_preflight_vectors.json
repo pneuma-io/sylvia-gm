@@ -1094,9 +1094,7 @@
        "declared_context_observed_at": null,
        "runtime_context_observed_at": null,
        "configured_context_observed_at": null,
-       "context_observed_at": null,
-       "loaded_window_required": false,
-       "loaded_window_known": false
+       "context_observed_at": null
       },
       "reasoning_selection": {
        "requested": null,
@@ -5568,9 +5566,7 @@
        "declared_context_observed_at": null,
        "runtime_context_observed_at": null,
        "configured_context_observed_at": null,
-       "context_observed_at": null,
-       "loaded_window_required": false,
-       "loaded_window_known": false
+       "context_observed_at": null
       },
       "reasoning_selection": {
        "requested": null,

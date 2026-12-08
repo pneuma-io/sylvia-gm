@@ -331,8 +331,8 @@ async fn run_case(case: &Value, now: &str) -> Result<(), String> {
     let provider: Arc<dyn Provider> = chatgpt.clone();
     let recorder = Arc::new(Recorder::default());
     provider.hooks().unwrap().register(recorder.clone());
-    let fitting = (case["wrap"] == json!(true))
-        .then(|| Arc::new(ContextFittingProvider::new(Arc::clone(&provider), false)));
+    let fitting =
+        (case["wrap"] == json!(true)).then(|| Arc::new(ContextFittingProvider::new(Arc::clone(&provider))));
     let used: Arc<dyn Provider> = match &fitting {
         Some(fitting) => fitting.clone(),
         None => Arc::clone(&provider),

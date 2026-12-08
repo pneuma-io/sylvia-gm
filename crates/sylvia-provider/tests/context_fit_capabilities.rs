@@ -1,7 +1,7 @@
 //! #229: what the fit check does with what a model reports it can do. A model that thinks gets
 //! room to think in its reply allowance and may be asked once for twice that; a model that
-//! reports it has no tool calls is refused a request that carries tools; a refusal for size
-//! says what the request needs, what the model has and what to change.
+//! reports it has no tool calls is refused a request that carries tools; a request is never
+//! refused for its estimated size: it is sent and measured.
 
 use serde_json::{json, Value as J};
 use sylvia_base::JsonMap;
@@ -49,8 +49,8 @@ fn thinking(mut model: ModelInfo) -> ModelInfo {
     model
 }
 
-fn fitting(model: ModelInfo, gm: bool) -> ContextFittingProvider {
-    ContextFittingProvider::new(std::sync::Arc::new(Fake { model, hooks: HookManager::new() }), gm)
+fn fitting(model: ModelInfo) -> ContextFittingProvider {
+    ContextFittingProvider::new(std::sync::Arc::new(Fake { model, hooks: HookManager::new() }))
 }
 
 fn options(max_tokens: i64) -> JsonMap {
@@ -74,8 +74,8 @@ fn a_thinking_model_gets_room_to_think_and_one_doubled_retry() {
     assert_eq!(output_allowance(&configured, false), Some(4096));
 
     let doubled = 4 * DEFAULT_OUTPUT_ALLOWANCE;
-    assert!(fitting(thinker, true).admit_request(&small(), None, &options(doubled)).is_ok());
-    let refused = fitting(plain, true).admit_request(&small(), None, &options(doubled)).unwrap_err();
+    assert!(fitting(thinker).admit_request(&small(), None, &options(doubled)).is_ok());
+    let refused = fitting(plain).admit_request(&small(), None, &options(doubled)).unwrap_err();
     assert!(refused.message.contains("exceeds the configured output token limit"), "{}", refused.message);
 }
 
@@ -86,29 +86,26 @@ fn a_model_without_tool_calls_is_refused_a_request_with_tools() {
     let tools =
         vec![json!({"type": "function", "function": {"name": "roll", "parameters": {"type": "object"}}})];
     let refused =
-        fitting(no_tools.clone(), true).admit_request(&small(), Some(&tools), &JsonMap::new()).unwrap_err();
+        fitting(no_tools.clone()).admit_request(&small(), Some(&tools), &JsonMap::new()).unwrap_err();
     assert!(refused.is(ErrorKind::Provider) && !refused.is(ErrorKind::TokenLimit));
     assert!(refused.message.contains("does not support tool calls"), "{}", refused.message);
     // Without tools, the same model may still be asked.
-    assert!(fitting(no_tools, true).admit_request(&small(), None, &JsonMap::new()).is_ok());
+    assert!(fitting(no_tools).admit_request(&small(), None, &JsonMap::new()).is_ok());
 }
 
 #[test]
-fn a_request_too_large_is_refused_with_what_it_needs_and_what_to_change() {
+fn a_request_over_its_estimate_is_sent_and_measured() {
+    // No request is refused on its estimated size (#229): it is sent, and the server says if it
+    // is too large. The measurement is still recorded as evidence.
     let window = 2_000;
     let big = vec![json!({"role": "user", "content": "x".repeat(30_000)})];
-    let refused =
-        fitting(model("ollama", window), true).admit_request(&big, None, &options(512)).unwrap_err();
-    assert!(refused.is(ErrorKind::TokenLimit));
-    assert!(
-        refused.message.contains("needs about") && refused.message.contains("has 2,000"),
-        "{}",
-        refused.message
-    );
-    assert!(refused.message.contains("OLLAMA_CONTEXT_LENGTH"), "{}", refused.message);
+    let measured = fitting(model("ollama", window)).admit_request(&big, None, &options(512)).unwrap();
+    assert_eq!(measured.admission_decision, "estimate_over_window");
+    assert!(measured.required_token_bound.unwrap() > window);
     // A request the planner's estimate fits is admitted, where one token per byte would not be.
     let fits = vec![json!({"role": "user", "content": "x".repeat(3_000)})];
-    assert!(fitting(model("ollama", window), true).admit_request(&fits, None, &options(512)).is_ok());
+    let measured = fitting(model("ollama", window)).admit_request(&fits, None, &options(512)).unwrap();
+    assert_eq!(measured.admission_decision, "admitted");
 }
 
 /// A server that reports far fewer prompt tokens than its request could hold (the stand-in's

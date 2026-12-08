@@ -139,7 +139,7 @@ async fn every_http_preset_automatic_allowance_stream_tool_result_and_continuati
         config.api_key = if preset.credential_required { "synthetic-key".into() } else { String::new() };
         config.retry_config = Some(RetryConfig { max_retries: 0, ..RetryConfig::default() });
         let raw = factory.create(config).unwrap_or_else(|error| panic!("{}: {error:?}", preset.id));
-        let provider = ContextFittingProvider::new(raw, false);
+        let provider = ContextFittingProvider::new(raw);
         let label = preset.id;
 
         let messages = vec![json!({"role": "user", "content": "Inspect the door."})];
