@@ -552,12 +552,22 @@
         ? `<span class="grim-crystals">${'<i class="on"></i>'.repeat(Math.max(0, Math.min(count, 6)))}</span><small>${escapeHtml(count)} left</small>`
         : '';
     };
-    const spellCard = (action) => {
-      const resource = action.params?.slot_resource;
+    // A cast template becomes one card per spell this actor can cast (the map projects the list per actor);
+    // a fixed cast is one card for its declared spell.
+    const castCards = (action) => {
+      if (!Object.values(action.bindings || {}).includes('spell')) return [spellCard(action)];
+      const body = (map?.data?.entities || []).find((item) => item.actor_ref === actorId || item.id === actorId);
+      const choices = Array.isArray(body?.castable_spells) ? body.castable_spells : [];
+      return choices.map((choice) =>
+        spellCard(action, { spell: choice.spell, slot: choice.slots[0], label: choice.label }),
+      );
+    };
+    const spellCard = (action, choice = null) => {
+      const resource = choice ? choice.slot : action.params?.slot_resource;
+      const spell = choice ? choice.spell : action.params?.spell;
       const available = panelActionAvailable(map, action, actorId);
-      const label = action.label || panelIdentifierLabel(action.id);
-      const category =
-        typeof categories[action.params?.spell] === 'string' ? categories[action.params.spell].trim() : '';
+      const label = choice ? choice.label : action.label || panelIdentifierLabel(action.id);
+      const category = typeof categories[spell] === 'string' ? categories[spell].trim() : '';
       // The fantasy sheet reads level first, as the reel does: "Cantrip · Evocation".
       const subline = (
         fantasy
@@ -568,6 +578,9 @@
         .join(' · ');
       return (
         `<button type="button" class="grim-spell${available ? '' : ' is-off'}" data-grimoire-cast="${escapeHtml(action.id)}" data-grimoire-map="${escapeHtml(map.id)}" ` +
+        (choice
+          ? `data-grimoire-spell="${escapeHtml(choice.spell)}" data-grimoire-slot="${escapeHtml(choice.slot)}" `
+          : '') +
         (category ? `data-spell-category="${escapeHtml(category)}" ` : '') +
         `aria-label="Ready ${escapeHtml(label)}: choose a target on ${escapeHtml(map.title || 'the map')}" ${available ? '' : 'aria-disabled="true"'}>${suiteIcon(suiteActionIcon(action) || 'burstarea')}` +
         `<span class="grim-spell-main"><b>${escapeHtml(label)}</b>${subline ? `<small>${escapeHtml(subline)}</small>` : ''}</span>` +
@@ -594,7 +607,7 @@
       `<div class="grim-vitals">${flask}${shield}${speed}</div></div></header>` +
       conditionPanelMarkup(entity) +
       (casts.length
-        ? `<section class="grim-book"><span class="grim-sec">Prepared · choose, then target on the ${escapeHtml(map.title || 'map')}</span>${casts.map(spellCard).join('')}</section>`
+        ? `<section class="grim-book"><span class="grim-sec">Prepared · choose, then target on the ${escapeHtml(map.title || 'map')}</span>${casts.flatMap(castCards).join('')}</section>`
         : '') +
       Array.from(
         families,

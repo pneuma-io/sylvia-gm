@@ -84,6 +84,9 @@ pub const TACTICAL_UI_DYNAMIC_SELECTIONS: &[&str] = &[
     "orientation",
     "declared_action",
 ];
+/// The coordinate map's cast choice: the spell a player picks from the selected actor's
+/// `castable_spells`, and the slot that spell may use.
+pub const CAST_CHOICE_SELECTIONS: &[&str] = &["spell", "slot"];
 /// `NETWORK_UI_DYNAMIC_SELECTIONS`.
 pub const NETWORK_UI_DYNAMIC_SELECTIONS: &[&str] =
     &["actor", "node", "link", "route_step", "remote_function", "declared_action"];
@@ -112,7 +115,7 @@ fn renderer_selections(renderer: &str) -> Option<&'static [&'static str]> {
         "piece_table" => &["piece"],
         "party" | "unit_list" => &["actor"],
         "inventory" => &["actor", "declared_action"],
-        "coordinate_map" => &["actor", "target", "aim_point", "declared_action"],
+        "coordinate_map" => &["actor", "target", "aim_point", "declared_action", "spell", "slot"],
         "tactical_grid" => TACTICAL_UI_DYNAMIC_SELECTIONS,
         "network_graph" => NETWORK_UI_DYNAMIC_SELECTIONS,
         _ => return None,
@@ -661,6 +664,9 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
             {
                 return Err(self::value("Target references require the coordinate map actor reference"));
             }
+        }
+        if (bound("spell") || bound("slot")) && !(bound("spell") && bound("slot") && bound("actor")) {
+            return Err(self::value("A cast choice binds its spell, its slot and the acting actor"));
         }
         if action.contains_key("spatial_preview") {
             action_fields.push("spatial_preview");

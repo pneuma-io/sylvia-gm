@@ -191,6 +191,21 @@
           .sort((a, b) => Number(['move', 'move-walk'].includes(b.id)) - Number(['move', 'move-walk'].includes(a.id)))
       : [];
   }
+  // A cast template binds its spell and slot from the player's choice among the selected actor's projected
+  // `castable_spells`, one button per spell; the owner checks the choice against the same list.
+  function castTemplate(action) {
+    return Boolean(action?.bindings) && Object.values(action.bindings).includes('spell');
+  }
+  function tacticalCastChoices(surface, actorId) {
+    const entity = (surface?.data?.entities || []).find((item) => item.id === actorId);
+    return Array.isArray(entity?.castable_spells) ? entity.castable_spells : [];
+  }
+  function tacticalCastChoice(surface) {
+    const choice = state.tacticalViews[surface?.id]?.castChoice;
+    const actorId = tacticalSelection(surface).actor;
+    const listed = tacticalCastChoices(surface, actorId).find((item) => item.spell === choice?.spell);
+    return listed && listed.slots.includes(choice.slot) ? choice : null;
+  }
   function tacticalPreviewState(surface, view) {
     const actions = tacticalPreviewActions(surface);
     if (!actions.length) return { actions, action: null, check: null };
@@ -212,7 +227,7 @@
   function tacticalSelectionGuidance(surface, action) {
     const bindings = action?.bindings;
     if (!bindings || typeof bindings !== 'object') return null;
-    const selection = tacticalSelection(surface);
+    const selection = { ...tacticalSelection(surface), ...(tacticalCastChoice(surface) || {}) };
     const missing = new Set(
       Object.values(bindings).filter(
         (source) => !['path', 'declared_action'].includes(source) && selection[source] == null,
@@ -224,6 +239,7 @@
     if (missing.has('target')) prompts.push('Select a target');
     if (missing.has('zone')) prompts.push('Select a zone');
     if (missing.has('device')) prompts.push('Select a device');
+    if (missing.has('spell') || missing.has('slot')) prompts.push('Choose a spell the character can cast');
     if (
       ['destination', 'area', 'orientation'].some((source) => missing.has(source)) ||
       (missing.has('aim_point') && !missing.has('target'))
@@ -1308,6 +1324,8 @@
           const actionId = button.dataset.tacticalAction;
           if (!tacticalPreviewActions(surface).some((action) => action.id === actionId)) return;
           view.previewActionId = actionId;
+          if (button.dataset.castSpell)
+            view.castChoice = { spell: button.dataset.castSpell, slot: button.dataset.castSlot };
           renderRulesetPanelProjection(projection);
         }),
       );
@@ -1432,7 +1450,7 @@
   function tacticalActionSelection(surface, action) {
     const bindings = action && action.bindings;
     if (!bindings || typeof bindings !== 'object') return null;
-    const current = tacticalSelection(surface);
+    const current = { ...tacticalSelection(surface), ...(tacticalCastChoice(surface) || {}) };
     const selected = { map_revision: surface.data.map_revision };
     Object.values(bindings).forEach((source) => {
       if (source === 'path') return;
@@ -1444,6 +1462,9 @@
   // ---- Public API ----
   window.SylviaTacticalMap = {
     captureTacticalPreviewHeights,
+    castTemplate,
+    tacticalCastChoice,
+    tacticalCastChoices,
     disconnectTacticalObservers,
     renderTacticalGridPanel,
     tacticalActionSelection,

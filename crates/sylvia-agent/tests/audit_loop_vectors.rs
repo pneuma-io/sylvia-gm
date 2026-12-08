@@ -522,6 +522,79 @@ async fn input_callback(name: &str, input: &SessionProviderInput, row: &J) {
     }
 }
 
+/// The spell-exposure entry of `docs/rust-port/ledger/port-differences.md`: the 0.4.1 recording
+/// showed a spell-named tool whenever any state string equalled the spell's id. These scenarios'
+/// states name a zone after a spell, so their recordings list a tool this loop leaves out.
+const NARROWED_EXPOSURE: &[(&str, &str)] = &[
+    (
+        "tests/test_argument_contracts.py::test_scripted_session_casts_through_the_envelope",
+        "dismiss_srd_illumination_spell",
+    ),
+    (
+        "tests/test_argument_contracts.py::test_loader_mode_routes_mechanic_reads_to_the_loader_and_spell_reads_to_the_contract",
+        "dismiss_srd_illumination_spell",
+    ),
+    (
+        "tests/test_chatgpt_deferred_tool_list.py::test_chatgpt_session_keeps_one_small_list_and_one_runtime_thread",
+        "dismiss_srd_illumination_spell",
+    ),
+    (
+        "tests/test_gm_deferred_tool_list.py::test_deferred_session_fight_summon_restart",
+        "dismiss_srd_illumination_spell",
+    ),
+    (
+        "tests/test_gm_fixed_tool_list.py::test_fixed_session_catalog",
+        "dismiss_srd_illumination_spell",
+    ),
+    (
+        "tests/test_gm_tool_loader.py::test_loader_session_reads_refuses_and_runs_mechanics",
+        "dismiss_srd_illumination_spell",
+    ),
+    (
+        "tests/test_player_boundary_prose.py::test_fight_start_and_cast_narrated_in_prose_are_held_for_the_campaign_file",
+        "dismiss_srd_illumination_spell",
+    ),
+    (
+        "tests/test_player_boundary_prose.py::test_loader_holds_fight_start_and_cast_prose_for_the_campaign_file",
+        "dismiss_srd_illumination_spell",
+    ),
+    (
+        "tests/test_player_boundary_prose.py::test_prose_at_a_gm_owned_actor_decision_is_still_discarded",
+        "dismiss_srd_illumination_spell",
+    ),
+    (
+        "tests/test_player_boundary_prose.py::test_prose_that_never_settles_the_campaign_file_still_ends_the_turn",
+        "dismiss_srd_illumination_spell",
+    ),
+];
+
+/// A scenario's recording without the tool the spell-exposure entry leaves out: every list entry
+/// that is that tool (by name, or an object named after it) is removed, wherever it is recorded.
+/// The recording must list it, or the entry is stale.
+fn without_narrowed_tools(name: &str, case: J) -> J {
+    let Some((_, tool)) = NARROWED_EXPOSURE.iter().find(|(scenario, _)| name.starts_with(scenario)) else {
+        return case;
+    };
+    fn strip(value: &mut J, tool: &str, removed: &mut usize) {
+        match value {
+            J::Array(items) => {
+                let before = items.len();
+                items.retain(|item| {
+                    item.as_str() != Some(tool) && item.get("name").and_then(J::as_str) != Some(tool)
+                });
+                *removed += before - items.len();
+                items.iter_mut().for_each(|item| strip(item, tool, removed));
+            }
+            J::Object(map) => map.values_mut().for_each(|item| strip(item, tool, removed)),
+            _ => {}
+        }
+    }
+    let (mut case, mut removed) = (case, 0);
+    strip(&mut case, tool, &mut removed);
+    assert!(removed > 0, "{name}: the recording no longer lists {tool}; remove its spell-exposure entry");
+    case
+}
+
 /// A Retry's narrator: its emissions and ending from the timeline.
 struct ReplayNarrator(Player);
 
@@ -1036,6 +1109,7 @@ fn python_test_loops_match_python() {
                 continue;
             }
             eprintln!("replaying {name}");
+            let case = without_narrowed_tools(&name, case);
             replay::guarded(&name, &mut failures, || replay::block_on(replay_loop(&name, &case, &skipped)));
         }
     }

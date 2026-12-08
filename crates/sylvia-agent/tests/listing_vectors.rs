@@ -45,6 +45,33 @@ fn tool_json(tool: &ModelMechanicsTool) -> J {
     })
 }
 
+/// The spell-exposure entry of `docs/rust-port/ledger/port-differences.md`: a spell counts only
+/// where the state records one. The exposure probe's state names its spell under a plain
+/// `source` key, which records no spell, so Rust's listing, and the audit record of it, leave
+/// out the tool that spell exposes. The fixed list shows every tool, so only this variant changes.
+fn narrowed(variant: &str, case: J) -> J {
+    const NARROWED: &[(&str, &str)] = &[("probe_exposure", "probe_state_spell")];
+    let Some((_, tool)) = NARROWED.iter().find(|(narrowed, _)| *narrowed == variant) else {
+        return case;
+    };
+    fn strip(value: &mut J, tool: &str, removed: &mut usize) {
+        match value {
+            J::Array(items) => {
+                let before = items.len();
+                items.retain(|item| item.get("name").and_then(J::as_str) != Some(tool));
+                *removed += before - items.len();
+                items.iter_mut().for_each(|item| strip(item, tool, removed));
+            }
+            J::Object(map) => map.values_mut().for_each(|item| strip(item, tool, removed)),
+            _ => {}
+        }
+    }
+    let (mut case, mut removed) = (case, 0);
+    strip(&mut case, tool, &mut removed);
+    assert!(removed > 0, "{variant}: Python's listing no longer shows {tool}");
+    case
+}
+
 #[tokio::test]
 async fn tool_listings_match_python() {
     let vectors: J = serde_json::from_str(include_str!("vectors/listing_vectors.json"))
@@ -56,6 +83,7 @@ async fn tool_listings_match_python() {
         let variant = case["variant"].as_str().unwrap_or("real");
         seen.insert(variant.to_owned());
         let name = format!("{index} {} {} {variant}", case["session"].as_str().unwrap(), case["purpose"]);
+        let case = &narrowed(variant, case.clone());
         let owner = Recorded::new(case["calls"].as_array().unwrap());
         let result = list_tools_with_discovery(
             &owner,
