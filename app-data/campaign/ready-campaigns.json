@@ -4,7 +4,7 @@
     "adventures": "Existing bundled Severed Lands Campaign Plans; story preparation unchanged.",
     "characters": "Existing SRD starters and Tavin Bell; independent prepared role/level editions.",
     "starter_source_sha256": "40fe46595f4b4b70d7188e96877e71a50c5342e8d4027f44026a4b265268a716",
-    "rules": "Contained SRD Lite 0.3.30; retained SRD 5.2.1 class and creation references.",
+    "rules": "Contained SRD Lite 0.3.31; retained SRD 5.2.1 class and creation references.",
     "notices": [
       "LICENSING-STATUS.md",
       "campaign-settings/severed-lands/ATTRIBUTION.md",
@@ -14,18 +14,18 @@
   "campaigns": [
     {
       "id": "a-debt-in-iron",
-      "plan_content_sha256": "f1af68592dc5430a46ab1cdaa060e43370336b194f821a96549eba9cf22e15e1",
+      "plan_content_sha256": "43e3936174060c85ecc2dd1528d7259e952ec6f98f46e767e0b62bd088232c9c",
       "bindings": {
         "campaign_setting": {
-          "content_sha256": "97a62aa0c83dff66bb54f2a3a293e0d7a522f13233a01d147634c09ebc2a7223",
+          "content_sha256": "cd2d4805e400947e058bf191e592750735fffc9db61336082969e46bcadc7c3d",
           "id": "pneuma.severed-lands",
           "version": "1.0.0-alpha.2.naming.1"
         },
-        "package_closure_sha256": "a58fd7b56fb1e2d343d0139e84313fa987ead5bb9f24c60b2a96fa6dbd0d78fc",
+        "package_closure_sha256": "7a48684a3eadcaea621880e5be492155e51eee361be2aff6200d55ff2fe0dc76",
         "ruleset": {
-          "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+          "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
           "id": "sylvia.srd-lite.bg3",
-          "version": "0.3.30"
+          "version": "0.3.31"
         }
       },
       "party": [
@@ -258,18 +258,18 @@
     },
     {
       "id": "last-cart-through",
-      "plan_content_sha256": "f058ce4697fe2764517907f99181cb32c67a07829eed12a83a86a9bba2978535",
+      "plan_content_sha256": "4472e29b70b36ea84956a3ede12f954813a0e0419f87d3daca3c4652a50873bc",
       "bindings": {
         "campaign_setting": {
-          "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+          "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
           "id": "pneuma.severed-lands",
           "version": "1.0.0-alpha.2.naming.1"
         },
-        "package_closure_sha256": "90794e73c8df28f32d81ddb9d70ed59124beb28f4866b2a6c7340059c6e8b525",
+        "package_closure_sha256": "ebb07390cc18fa1fe91f273cade8e8348142fb2231fd8ef1ad9203e5e1428d7b",
         "ruleset": {
-          "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+          "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
           "id": "sylvia.srd-lite.bg3",
-          "version": "0.3.30"
+          "version": "0.3.31"
         }
       },
       "party": [
@@ -723,18 +723,18 @@
     },
     {
       "id": "the-cartographers-wake",
-      "plan_content_sha256": "40791be5fd01d1ee1a6011ae97668b34984d8bb93ec2daa32f33fdb1c0f6a30d",
+      "plan_content_sha256": "1c17be4b23529a39393207882707551b7470d86bd1e79ff21fd1131783d79772",
       "bindings": {
         "campaign_setting": {
-          "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+          "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
           "id": "pneuma.severed-lands",
           "version": "1.0.0-alpha.2.naming.1"
         },
-        "package_closure_sha256": "90794e73c8df28f32d81ddb9d70ed59124beb28f4866b2a6c7340059c6e8b525",
+        "package_closure_sha256": "ebb07390cc18fa1fe91f273cade8e8348142fb2231fd8ef1ad9203e5e1428d7b",
         "ruleset": {
-          "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+          "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
           "id": "sylvia.srd-lite.bg3",
-          "version": "0.3.30"
+          "version": "0.3.31"
         }
       },
       "party": [
@@ -1380,18 +1380,18 @@
     },
     {
       "id": "rift-awakening",
-      "plan_content_sha256": "e1ad7de9aa1cc9fbd84a4ccc52b79c0735980192697e176bc6d06b98e396bf57",
+      "plan_content_sha256": "055937dae13116e288a6e0a9a1775cacbfcb99f04f2400372d13d27ad729a523",
       "bindings": {
         "campaign_setting": {
-          "content_sha256": "c4b086aff428470941cec4835281094b27bae8458814b84d4897b94d00a1a1d8",
+          "content_sha256": "120c97a232088e6f79affb35dbb9a1ffc8e7a5c20a7b3017d5f129de2760823a",
           "id": "pneuma.severed-lands",
           "version": "1.0.0-alpha.2.naming.1"
         },
-        "package_closure_sha256": "53d7a7ed6e94fe85e8c8d70dc520d16129535ac9db3495d0ca4d726e13b02772",
+        "package_closure_sha256": "6a0f69cd6aa69614ecdeb31e3992ef6132a0987d40ba2d4e8b005790109ed49c",
         "ruleset": {
-          "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+          "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
           "id": "sylvia.srd-lite.bg3",
-          "version": "0.3.30"
+          "version": "0.3.31"
         }
       },
       "party": [
