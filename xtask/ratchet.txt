@@ -50,7 +50,7 @@ json-maps crates/sylvia-base 12
 json-maps crates/sylvia-compare 81
 json-maps crates/sylvia-domain 367
 json-maps crates/sylvia-engine 190
-json-maps crates/sylvia-owner 827
+json-maps crates/sylvia-owner 823
 json-maps crates/sylvia-provider 559
 json-maps crates/sylvia-store 574
 json-maps xtask 5

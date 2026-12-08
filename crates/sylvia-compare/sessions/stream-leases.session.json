@@ -1,6 +1,6 @@
 {
   "name": "stream-leases",
-  "description": "The supervisor's stream leases (stand-in model): the narration and provider stream commands' argument refusals and their answers with no lease; then a held GM reply, whose tracked lease is heartbeated (claimed, generation required, stale, renewed), disconnected (stale, then the grace deadline), refused a heartbeat while disconnected, reconnected (stale, then the replay and generation 2) and renewed; Stop interrupts the attempt and drops the lease, so heartbeat, disconnect, reconnect and a second Stop are refused; then shut down.",
+  "description": "The supervisor's stream leases (stand-in model): the narration and provider stream commands' argument refusals and their answers with no lease (a heartbeat with no claimed generation is pending, #785); then a held GM reply, whose tracked lease is heartbeated (claimed, generation required, stale, renewed), disconnected (stale, then the grace deadline), refused a heartbeat while disconnected, reconnected (stale, then the replay and generation 2) and renewed; Stop interrupts the attempt and drops the lease, so a heartbeat and a reconnect are told it ended (#785), while disconnect and a second Stop are refused; then shut down.",
   "standin": true,
   "standin_narration": "journey",
   "summarise_tables": [
