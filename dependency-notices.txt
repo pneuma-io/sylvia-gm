@@ -218,7 +218,7 @@ libdbus-sys 0.2.7 | Apache-2.0/MIT | linux | T58 T59
 libloading 0.9.1 | ISC | windows | T134
 libsqlite3-sys 0.32.0 | MIT | linux, windows | T135
 libyaml-safer 0.3.0 | licence file only | linux, windows | T3
-libz-sys 1.1.24 | MIT OR Apache-2.0 | linux, windows | T9 T136 T137
+libz-sys 1.1.33 | MIT OR Apache-2.0 | linux, windows | T9 T136 T137
 link-cplusplus 1.0.12 | MIT OR Apache-2.0 | windows | T15 T3
 linux-raw-sys 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | linux | T138 T9 T139 T3
 litemap 0.8.2 | Unicode-3.0 | linux, windows | T120
@@ -1116,7 +1116,7 @@ form_urlencoded 1.2.3 (LICENSE-APACHE); futures-lite 2.6.1 (LICENSE-APACHE); glo
 httparse 1.10.1 (LICENSE-APACHE); hyper-rustls 0.27.10 (LICENSE-APACHE); idna 1.1.0
 (LICENSE-APACHE); idna_adapter 1.2.2 (LICENSE-APACHE); indexmap 2.14.0 (LICENSE-APACHE);
 indexmap 2.14.2 (LICENSE-APACHE); itertools 0.14.0 (LICENSE-APACHE); keyboard-types 0.7.0
-(LICENSE-APACHE); libz-sys 1.1.24 (LICENSE-APACHE); linux-raw-sys 0.12.1 (LICENSE-APACHE);
+(LICENSE-APACHE); libz-sys 1.1.33 (LICENSE-APACHE); linux-raw-sys 0.12.1 (LICENSE-APACHE);
 lock_api 0.4.14 (LICENSE-APACHE); log 0.4.33 (LICENSE-APACHE); log 0.4.35 (LICENSE-APACHE);
 markup5ever 0.38.0 (LICENSE-APACHE); markup5ever 0.39.0 (LICENSE-APACHE); mime 0.3.17
 (LICENSE-APACHE); mime 0.3.18 (LICENSE-APACHE); muda 0.19.3 (LICENSE-APACHE); num-bigint 0.4.8
@@ -9774,7 +9774,7 @@ THE SOFTWARE.
 ========================================================================
 T136
 ========================================================================
-Carried by: libz-sys 1.1.24 (LICENSE-MIT)
+Carried by: libz-sys 1.1.33 (LICENSE-MIT)
 
 Copyright (c) 2014 Alex Crichton
 Copyright (c) 2020 Josh Triplett
@@ -9806,11 +9806,11 @@ DEALINGS IN THE SOFTWARE.
 ========================================================================
 T137
 ========================================================================
-Carried by: libz-sys 1.1.24 (src/zlib/LICENSE)
+Carried by: libz-sys 1.1.33 (src/zlib/LICENSE)
 
 Copyright notice:
 
- (C) 1995-2022 Jean-loup Gailly and Mark Adler
+ (C) 1995-2026 Jean-loup Gailly and Mark Adler
 
   This software is provided 'as-is', without any express or implied
   warranty.  In no event will the authors be held liable for any damages

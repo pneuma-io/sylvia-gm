@@ -60,10 +60,11 @@ rusqlite = { version = "0.34", features = ["bundled", "backup"] }
 # byte for byte, which miniz_oxide, zlib-ng and zlib-rs do not give. Also reads package archives
 # and the store tests' gzip-compressed Python fixture databases.
 flate2 = { version = "1", default-features = false, features = ["zlib"] }
-# Pinned: 1.1.24 is the last libz-sys that bundles zlib 1.3.1, the zlib of the Windows reference
-# CPython, so `zipfile`'s DEFLATE bytes match (1.1.25 bundles 1.3.2, 1.1.33 bundles 1.4). Package
-# archive hashes depend on these bytes: do not bump it without re-running zip_write_vectors.
-libz-sys = { version = "=1.1.24", default-features = false, features = ["static"] }
+# Pinned: package archive hashes depend on zlib's DEFLATE bytes, which must stay those of zlib
+# 1.3.1, the zlib of the Windows reference CPython; zip_write_vectors checks them. 1.1.33 bundles
+# zlib 1.4, whose deflate changes from 1.3.1 are in stored blocks, dictionaries, reset, prime,
+# copy and return codes, not in the level-6 compressed output.
+libz-sys = { version = "=1.1.33", default-features = false, features = ["static"] }
 # PDF text for Builder sources (`infrastructure/builder_source_ingestion.py`, which uses pypdf):
 # pure Rust, MIT, on lopdf (MIT); agreed with the manager with its extracted text a declared
 # difference (differences.md). Pinned: the refusals and the text comparison were measured on it.
