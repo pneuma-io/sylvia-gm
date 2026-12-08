@@ -791,8 +791,13 @@ pub fn validate_response_blocks(value: &Json) -> DomainResult<Vec<JsonMap>> {
             return Err(DomainError::value("Each response block must be an object"));
         };
         let kind = item.get("kind").and_then(Json::as_str);
-        let expected: &[&str] =
-            if kind == Some("npc_dialogue") { &["kind", "speaker_label", "text"] } else { &["kind", "text"] };
+        // A saved line keeps who spoke it (`speaker_id`), so its label can follow that
+        // speaker's current visibility when shown; older saved lines have no identity.
+        let expected: &[&str] = match (kind, item.contains_key("speaker_id")) {
+            (Some("npc_dialogue"), true) => &["kind", "speaker_id", "speaker_label", "text"],
+            (Some("npc_dialogue"), false) => &["kind", "speaker_label", "text"],
+            _ => &["kind", "text"],
+        };
         let keys_match = item.len() == expected.len() && expected.iter().all(|key| item.contains_key(*key));
         let text_ok =
             item.get("text").and_then(Json::as_str).is_some_and(|text| !text::strip(text).is_empty());
@@ -806,6 +811,9 @@ pub fn validate_response_blocks(value: &Json) -> DomainResult<Vec<JsonMap>> {
                 .is_some_and(|label| !text::strip(label).is_empty())
         {
             return Err(DomainError::value("NPC dialogue requires a safe speaker label"));
+        }
+        if let Some(speaker_id) = item.get("speaker_id") {
+            validate_authority_identity_value(speaker_id, "Response speaker identity", false)?;
         }
         blocks.push(item.clone());
     }
@@ -825,6 +833,49 @@ pub fn response_blocks_text(blocks: &Json) -> DomainResult<String> {
         })
         .collect::<Vec<_>>()
         .join("\n\n"))
+}
+
+/// The label of an NPC line whose speaker the campaign does not show the player.
+pub const UNKNOWN_SPEAKER_LABEL: &str = "Unknown speaker";
+
+/// The label a Campaign Entity speaker has now: its name while its latest record is active and
+/// `player_known`, otherwise [`UNKNOWN_SPEAKER_LABEL`]. `None` when no entity record has this
+/// identity, so the label a line was saved with stands. A turn's saved lines get the same
+/// label from the GM's response projection when the turn is saved.
+pub fn entity_speaker_label(continuity: &CampaignContinuityView, speaker_id: &str) -> Option<String> {
+    let record = continuity
+        .records
+        .iter()
+        .filter(|record| record.kind == "entity" && record.record_id == speaker_id)
+        .max_by_key(|record| record.admitted_revision)?;
+    let known = record.payload.get("visibility").and_then(Json::as_str) == Some("player_known");
+    let name = record.payload.get("name").and_then(Json::as_str).filter(|name| !text::strip(name).is_empty());
+    Some(match name {
+        Some(name) if known && record.status == "active" => name.to_owned(),
+        _ => UNKNOWN_SPEAKER_LABEL.to_owned(),
+    })
+}
+
+/// A saved TALK as the player sees it now: each NPC line that kept its speaker's identity is
+/// labelled from that speaker's current visibility, the identity is dropped, and the fallback
+/// text follows. Other projections, and lines saved without an identity, are left as they are.
+pub fn label_current_speakers(projection: &mut PlayerProjection, continuity: &CampaignContinuityView) {
+    if projection.kind != PlayerProjectionKind::Talk || projection.provisional {
+        return;
+    }
+    let Some(Json::Array(blocks)) = projection.safe_payload.get_mut("response_blocks") else { return };
+    for fields in blocks.iter_mut().filter_map(Json::as_object_mut) {
+        if let Some(Json::String(speaker_id)) = fields.shift_remove("speaker_id") {
+            if let Some(label) = entity_speaker_label(continuity, &speaker_id) {
+                fields.insert("speaker_label".into(), label.into());
+            }
+        }
+    }
+    // Saved blocks were admitted with their text and a label is never blank, so this holds.
+    if let Ok(text) = response_blocks_text(&projection.safe_payload["response_blocks"]) {
+        projection.safe_payload.insert("text".into(), text.clone().into());
+        projection.text = Some(text);
+    }
 }
 
 #[cfg(test)]
@@ -855,5 +906,135 @@ mod tests {
             assert_eq!(PackageRole::parse(role.as_str()), Some(*role));
         }
         assert_eq!(PackageRole::parse("Primary"), None);
+    }
+
+    fn entity(
+        record_id: &str,
+        name: &str,
+        visibility: &str,
+        status: &str,
+        revision: i64,
+    ) -> CampaignContinuityRecord {
+        CampaignContinuityRecord {
+            entry_id: format!("entry-{record_id}-{revision}"),
+            record_id: record_id.into(),
+            kind: "entity".into(),
+            status: status.into(),
+            payload: owned_payload(&serde_json::json!({"name": name, "visibility": visibility})).unwrap(),
+            basis_message_ids: Vec::new(),
+            admitted_revision: revision,
+            operation_id: None,
+        }
+    }
+
+    fn continuity(records: Vec<CampaignContinuityRecord>) -> CampaignContinuityView {
+        CampaignContinuityView { records, ..Default::default() }
+    }
+
+    #[test]
+    fn saved_dialogue_may_keep_its_speaker_identity() {
+        let block = |speaker_id: Json| serde_json::json!([{"kind": "npc_dialogue", "speaker_id": speaker_id, "speaker_label": "Unknown speaker", "text": "Hi."}]);
+        let admitted = validate_response_blocks(&block("harbourmaster".into())).unwrap();
+        assert_eq!(admitted[0]["speaker_id"], "harbourmaster");
+        assert_eq!(response_blocks_text(&block("harbourmaster".into())).unwrap(), "Unknown speaker: Hi.");
+        for bad in [Json::from(" "), Json::from(" pell"), Json::from(3)] {
+            let refused = validate_response_blocks(&block(bad)).unwrap_err().to_string();
+            assert!(refused.starts_with("Response speaker identity must"), "{refused}");
+        }
+    }
+
+    #[test]
+    fn narration_never_carries_a_speaker_identity() {
+        let blocks = serde_json::json!([{"kind": "narration", "speaker_id": "pell", "text": "Wind."}]);
+        assert_eq!(
+            validate_response_blocks(&blocks).unwrap_err().to_string(),
+            "Response block fields are invalid"
+        );
+    }
+
+    #[test]
+    fn entity_speaker_label_follows_current_visibility() {
+        let hidden = continuity(vec![entity("pell", "Corwin Pell", "gm_private", "active", 3)]);
+        assert_eq!(entity_speaker_label(&hidden, "pell").as_deref(), Some(UNKNOWN_SPEAKER_LABEL));
+        let revealed = continuity(vec![
+            entity("pell", "Corwin Pell", "gm_private", "active", 3),
+            entity("pell", "Corwin Pell", "player_known", "active", 7),
+        ]);
+        assert_eq!(entity_speaker_label(&revealed, "pell").as_deref(), Some("Corwin Pell"));
+        let retired = continuity(vec![entity("pell", "Corwin Pell", "player_known", "retired", 9)]);
+        assert_eq!(entity_speaker_label(&retired, "pell").as_deref(), Some(UNKNOWN_SPEAKER_LABEL));
+        let blank = continuity(vec![entity("pell", " ", "player_known", "active", 9)]);
+        assert_eq!(entity_speaker_label(&blank, "pell").as_deref(), Some(UNKNOWN_SPEAKER_LABEL));
+        assert_eq!(entity_speaker_label(&revealed, "agna"), None, "not an entity: the saved label stands");
+    }
+
+    fn saved_talk(payload: serde_json::Value, provisional: bool) -> PlayerProjection {
+        let safe_payload = owned_payload(&payload).unwrap();
+        PlayerProjection {
+            kind: PlayerProjectionKind::Talk,
+            sequence: Some(4),
+            text: safe_payload["text"].as_str().map(str::to_owned),
+            safe_payload,
+            collapsed_by_default: false,
+            provisional,
+            action_id: None,
+            attempt_id: Some("attempt".into()),
+        }
+    }
+
+    #[test]
+    fn saved_lines_take_current_labels_without_their_identities() {
+        let saved = serde_json::json!({
+            "text": "Unknown speaker: Welcome.
+
+The quay is quiet.
+
+Mara: Hello.
+
+Unknown speaker: Psst.",
+            "response_blocks": [
+                {"kind": "npc_dialogue", "speaker_id": "pell", "speaker_label": "Unknown speaker", "text": "Welcome."},
+                {"kind": "narration", "text": "The quay is quiet."},
+                {"kind": "npc_dialogue", "speaker_label": "Mara", "text": "Hello."},
+                {"kind": "npc_dialogue", "speaker_id": "smuggler", "speaker_label": "Unknown speaker", "text": "Psst."},
+            ],
+        });
+        let view = continuity(vec![
+            entity("pell", "Corwin Pell", "gm_private", "active", 3),
+            entity("smuggler", "Vess the Knife", "gm_private", "active", 4),
+            entity("pell", "Corwin Pell", "player_known", "active", 7),
+        ]);
+        let mut shown = saved_talk(saved.clone(), false);
+        label_current_speakers(&mut shown, &view);
+        assert_eq!(
+            shown.safe_payload["response_blocks"],
+            serde_json::json!([
+                {"kind": "npc_dialogue", "speaker_label": "Corwin Pell", "text": "Welcome."},
+                {"kind": "narration", "text": "The quay is quiet."},
+                {"kind": "npc_dialogue", "speaker_label": "Mara", "text": "Hello."},
+                {"kind": "npc_dialogue", "speaker_label": "Unknown speaker", "text": "Psst."},
+            ])
+        );
+        let text = "Corwin Pell: Welcome.
+
+The quay is quiet.
+
+Mara: Hello.
+
+Unknown speaker: Psst.";
+        assert_eq!(shown.safe_payload["text"], text);
+        assert_eq!(shown.text.as_deref(), Some(text));
+        assert!(
+            !serde_json::to_string(&shown.safe_payload).unwrap().contains("Vess"),
+            "a hidden name never shows"
+        );
+        let mut live = saved_talk(saved, true);
+        let before = live.clone();
+        label_current_speakers(&mut live, &view);
+        assert_eq!(live, before, "live prose is not a saved line");
+        let mut plain = saved_talk(serde_json::json!({"text": "Wind."}), false);
+        let before = plain.clone();
+        label_current_speakers(&mut plain, &view);
+        assert_eq!(plain, before);
     }
 }

@@ -379,10 +379,13 @@ fn settled_result(state: &ProviderTurnState, status: &str, prefix: &str) -> Code
         ("player_facing_response", settled.clone().map_or(Json::Null, Json::String)),
     ]);
     if let Some(blocks) = state.locals.buffered_response_blocks.get()? {
-        result.insert(
-            "response_blocks".into(),
-            Json::Array(blocks.iter().cloned().map(Json::Object).collect()),
-        );
+        // The Game Master reads its settled lines by their labels; the speaker identities
+        // the saved lines keep for the player's story are not part of its result.
+        let mut blocks: Vec<Json> = blocks.iter().cloned().map(Json::Object).collect();
+        for block in blocks.iter_mut().filter_map(Json::as_object_mut) {
+            block.shift_remove("speaker_id");
+        }
+        result.insert("response_blocks".into(), Json::Array(blocks));
     }
     let key = if settled.is_some() { format!("{prefix}_settled") } else { format!("{prefix}_unsettled") };
     result.insert("instruction".into(), json!(instruction(&key)));
