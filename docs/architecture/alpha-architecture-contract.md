@@ -1734,6 +1734,19 @@ the ledger resets. Builder and participant requests do not use it.
   spent. A Ruleset refusal that names `input 'x'` carries `x` as its field path.
   `tests/test_srd_lite_combat_window_guarantee.py` checks every implemented spell; the
   choice inputs still checked only at completion are listed in #291.
+- **Engine actions (SRD Lite 0.3.30, #291; design `docs/design/engine-actions.md`).** A tool
+  declares its guarantees (`action_guarantees`), and the host checks them: an action that
+  commits leaves no open window its completion would refuse, and ending a turn or a fight
+  resolves an owed window first. A Ruleset fact input (`x-sylvia-gm-fact`) is measured by the
+  host before the input checks, from the saved scene (`source: map`, grid distances counting
+  diagonal squares) or from the creature records (`source: record`). A value the GM gives is
+  kept and checked against the measurement. The saved action keeps the parameters its caller
+  sent (its payload hash covers them); the checks and the mechanic run on the measured ones,
+  listed in the result's `derived_facts`, and a pending mechanics choice measures again when it
+  resolves (#783). A player control's preview shows only the player's selection; its execution
+  measures (#770). Saved campaigns on 0.3.29 take the update: the rules-update review accepts
+  the new annotations, relaxed and newly optional inputs, typed object inputs, inputs newly
+  hidden from the model and panel inputs the tool now measures.
 - **ChatGPT runtime thread.** On `codex_app_server` the provider keeps the Codex runtime process
   and thread between the requests of a GM turn and between turns. At a Sylvia tool call the turn
   is left waiting, and the next request, which brings the call's result, answers the call inside

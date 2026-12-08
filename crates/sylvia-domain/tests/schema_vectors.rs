@@ -102,7 +102,7 @@ fn synthetic_schemas_give_python_errors_messages_and_corrections() {
 
 #[test]
 fn shipped_tool_parameter_schemas_give_python_errors() {
-    let recording = read("crates/sylvia-compare/recordings/windows/startup.recording.json");
+    let recording = read("tests/fixtures/shipped-0.4.1/recordings/windows/startup.recording.json");
     let rows = recording["database"]["tables"]["package_tools"]["rows"].as_array().unwrap();
     let vectors = vectors();
     let cases = vectors["tools"].as_array().unwrap();
