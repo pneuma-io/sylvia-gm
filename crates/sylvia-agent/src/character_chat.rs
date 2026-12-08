@@ -1,6 +1,5 @@
 //! `application/character_chat.py`'s `collect_reply`: the one provider call of a character
-//! chat. The chat itself (its files, persona and history) is `sylvia_app::character_chat`; the
-//! owner's handler wraps this call in its reply deadline.
+//! chat. The chat itself (its files, persona and history) is `sylvia_app::character_chat`.
 
 use futures_util::StreamExt;
 use std::sync::Arc;
@@ -8,12 +7,11 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_provider::error::ProviderResult;
 use sylvia_provider::{Provider, ProviderRequest};
 
-/// `collect_reply(provider, messages, request_options=..., timeout=120.0)`'s default timeout.
-pub const REPLY_TIMEOUT_SECONDS: f64 = 120.0;
-
 /// `collect_reply(provider, messages, request_options=...)`: stream one plain completion and
-/// join its visible text; reasoning is never shown. No tools are offered. A failure the stream
-/// reports ends the reply with it; dropping the stream closes it, as Python's `aclose`.
+/// join its visible text; reasoning is never shown. No tools are offered. The reply may take as
+/// long as it keeps streaming; a [`SILENCE_SECONDS`](sylvia_provider::types::SILENCE_SECONDS)
+/// silence ends it. A failure the stream reports ends the reply with it; dropping the stream
+/// closes it, as Python's `aclose`.
 pub async fn collect_reply(
     provider: Arc<dyn Provider>,
     messages: Vec<JsonMap>,
@@ -23,7 +21,7 @@ pub async fn collect_reply(
         messages: messages.into_iter().map(Json::Object).collect(),
         tools: None,
         stream: true,
-        timeout: REPLY_TIMEOUT_SECONDS,
+        timeout: sylvia_provider::types::SILENCE_SECONDS,
         options: request_options,
     };
     let mut stream = provider.generate_stream(request);
@@ -94,7 +92,7 @@ mod tests {
         let seen = provider.seen.lock().unwrap().take().unwrap();
         assert_eq!(seen.messages, vec![Json::Object(message)]);
         assert_eq!(seen.tools, None);
-        assert!((seen.timeout - 120.0).abs() < f64::EPSILON);
+        assert!((seen.timeout - sylvia_provider::types::SILENCE_SECONDS).abs() < f64::EPSILON);
         assert_eq!(seen.options, options);
     }
 

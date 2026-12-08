@@ -141,30 +141,33 @@ fn retry_after_matches_python() {
     }
 }
 
+/// One of the policies Python's vectors were recorded with (its default and its per-provider
+/// ones). Sylvia now has one policy; these still check the backoff arithmetic.
 fn config(name: &str) -> RetryConfig {
-    if name == "default" {
-        return RetryConfig::default();
+    let configs = &vectors()["retry_configs"];
+    let fields = if name == "default" {
+        configs["default"].clone()
+    } else {
+        let providers = configs["providers"].as_array().unwrap();
+        providers.iter().find(|pair| pair[0] == name).unwrap_or_else(|| panic!("no policy {name}"))[1].clone()
+    };
+    RetryConfig {
+        max_retries: fields["max_retries"].as_u64().unwrap() as u32,
+        base_delay: fields["base_delay"].as_f64().unwrap(),
+        max_delay: fields["max_delay"].as_f64().unwrap(),
+        backoff_multiplier: fields["backoff_multiplier"].as_f64().unwrap(),
+        retryable_statuses: fields["retryable_statuses"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s.as_u64().unwrap() as u16)
+            .collect(),
     }
-    RetryConfig::provider_default(name).unwrap_or_else(|| panic!("no Rust default for {name}"))
 }
 
 #[test]
-fn retry_defaults_and_delays_match_python() {
+fn retry_delays_match_python() {
     let vectors = vectors();
-    let project = |config: &RetryConfig| {
-        serde_json::json!({
-            "max_retries": config.max_retries, "base_delay": config.base_delay,
-            "max_delay": config.max_delay, "backoff_multiplier": config.backoff_multiplier,
-            "retryable_statuses": config.retryable_statuses.iter().collect::<Vec<_>>(),
-        })
-    };
-    assert_eq!(project(&RetryConfig::default()), vectors["retry_configs"]["default"]);
-    let providers = vectors["retry_configs"]["providers"].as_array().unwrap();
-    let keys: Vec<&str> = providers.iter().map(|pair| pair[0].as_str().unwrap()).collect();
-    assert_eq!(keys, RetryConfig::PROVIDER_DEFAULT_KEYS);
-    for pair in providers {
-        assert_eq!(project(&config(pair[0].as_str().unwrap())), pair[1]);
-    }
     for case in vectors["delays"].as_array().unwrap() {
         let config = config(case["config"].as_str().unwrap());
         let delay = build_delay_with(
@@ -208,19 +211,6 @@ fn cache_usage_matches_python() {
         };
         assert_eq!(usage.hit_ratio(), case["hit_ratio"].as_f64(), "{case}");
         assert_eq!(usage.savings_pct(), case["savings_pct"].as_f64(), "{case}");
-    }
-}
-
-#[tokio::test(start_paused = true)]
-async fn stale_stream_message_matches_python() {
-    use sylvia_provider::stream_health::StreamHealthMonitor;
-    for pair in vectors()["stale_messages"].as_array().unwrap() {
-        let interval = pair[0].as_f64().unwrap();
-        let stream: sylvia_provider::ChunkStream<'static> = Box::pin(futures_util::stream::pending());
-        let mut monitor = StreamHealthMonitor::new(stream, interval, "OpenCode Go");
-        let error = monitor.next().await.unwrap().unwrap_err();
-        assert_eq!(error.kind, ErrorKind::StaleConnection);
-        assert_eq!(error.message, pair[1].as_str().unwrap());
     }
 }
 

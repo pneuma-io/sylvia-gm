@@ -230,6 +230,9 @@ pub struct ProviderError {
     /// ([`crate::endpoints::local_server`]), so a connection failure can suggest checking that
     /// the server is running (#261). Not in Python, which gave everyone that advice.
     pub local_server: bool,
+    /// A connection failure because the network or the server's name was unreachable
+    /// ([`crate::http::TransportError::Unreachable`]).
+    pub unreachable: bool,
 }
 
 impl ProviderError {
@@ -242,7 +245,13 @@ impl ProviderError {
             accepted_message_id: None,
             continuation: None,
             local_server: false,
+            unreachable: false,
         }
+    }
+
+    /// The same error, marked unreachable when `transport` was.
+    pub fn after(self, transport: &crate::http::TransportError) -> Self {
+        Self { unreachable: transport.unreachable(), ..self }
     }
 
     /// The same error, marked as raised by a provider on a local model server.

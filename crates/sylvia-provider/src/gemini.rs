@@ -690,9 +690,9 @@ impl GeminiProvider {
             Err(CallError::Transport(TransportError::Timeout(_))) => {
                 Err(ProviderError::new(ErrorKind::Timeout, "Gemini request timed out."))
             }
-            Err(CallError::Transport(TransportError::Connection(_))) => {
-                Err(ProviderError::connection("Gemini connection failed.", None))
-            }
+            Err(CallError::Transport(
+                transport @ (TransportError::Connection(_) | TransportError::Unreachable(_)),
+            )) => Err(ProviderError::connection("Gemini connection failed.", None).after(&transport)),
             Err(CallError::Fault(Fault::Provider(error))) => Err(error),
             Err(CallError::Fault(Fault::Malformed)) => Err(malformed()),
             Err(CallError::Fault(Fault::Raw(message))) => {
@@ -845,9 +845,9 @@ impl<'a> StreamRun<'a> {
             CallError::Transport(TransportError::Timeout(_)) => {
                 ProviderError::new(ErrorKind::Timeout, "Gemini stream timed out.")
             }
-            CallError::Transport(TransportError::Connection(_)) => {
-                ProviderError::connection("Gemini stream connection failed.", None)
-            }
+            CallError::Transport(
+                transport @ (TransportError::Connection(_) | TransportError::Unreachable(_)),
+            ) => ProviderError::connection("Gemini stream connection failed.", None).after(&transport),
             CallError::Fault(Fault::Provider(error)) => error,
             CallError::Fault(Fault::Malformed) => {
                 ProviderError::new(ErrorKind::InvalidResponse, "Gemini returned malformed stream data.")
@@ -892,7 +892,7 @@ impl<'a> StreamRun<'a> {
 
     async fn open(&mut self, prepared: &Prepared) -> Result<(), CallError> {
         let http = GeminiProvider::http_request(prepared)?;
-        let wait = self.wait();
+        let wait = self.wait().min(Duration::from_secs_f64(crate::types::RESPONSE_START_SECONDS));
         let mut response = tokio::time::timeout(wait, self.provider.transport.send(http))
             .await
             .unwrap_or_else(|_| Err(TransportError::Timeout("timed out".into())))?;

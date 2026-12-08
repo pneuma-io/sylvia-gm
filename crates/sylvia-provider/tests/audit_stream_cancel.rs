@@ -90,6 +90,29 @@ async fn timeout_detects_stream_inactivity() {
     provider.close().await;
 }
 
+/// A hosted server has `RESPONSE_START_SECONDS` to answer with its headers, then may stay
+/// silent for the request's whole timeout between chunks.
+#[tokio::test(start_paused = true)]
+async fn a_hosted_server_has_five_minutes_to_start_and_the_request_timeout_between_chunks() {
+    use sylvia_provider::types::{RESPONSE_START_SECONDS, SILENCE_SECONDS};
+    let transport = Arc::new(ScriptedTransport::new(vec![ScriptedReply::Hold]));
+    let provider = provider_over(&transport);
+    let started = tokio::time::Instant::now();
+    let error = provider.generate_stream(stream_request(SILENCE_SECONDS)).next().await.unwrap().unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Timeout, "{error:?}");
+    assert_eq!(started.elapsed(), Duration::from_secs_f64(RESPONSE_START_SECONDS));
+    let transport = event_stream(vec![
+        Piece::Delay(Duration::from_secs_f64(SILENCE_SECONDS - 1.0)),
+        Piece::Bytes(chunk_bytes("token", Some("stop"))),
+        Piece::Hold,
+    ]);
+    let provider = provider_over(&transport);
+    let mut stream = provider.generate_stream(stream_request(SILENCE_SECONDS));
+    assert_eq!(stream.next().await.unwrap().unwrap().content, "token");
+    drop(stream);
+    provider.close().await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn timeout_resets_when_stream_chunks_arrive() {
     for terminal in [true, false] {

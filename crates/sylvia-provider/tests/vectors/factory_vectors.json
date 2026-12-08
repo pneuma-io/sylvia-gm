@@ -20,24 +20,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -62,23 +62,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 2,
+"max_retries": 10,
 "base_delay": 2.0,
-"max_delay": 15.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
-503
+503,
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -103,24 +104,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -145,24 +146,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 4,
-"base_delay": 5.0,
-"max_delay": 60.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
+504,
 529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -187,22 +188,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 1,
-"base_delay": 0.5,
-"max_delay": 5.0,
-"backoff_multiplier": 1.5,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
+"backoff_multiplier": 2.0,
 "retryable_statuses": [
+429,
 500,
 502,
-503
+503,
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -227,24 +230,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 2,
-"base_delay": 1.0,
-"max_delay": 15.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -269,24 +272,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -320,24 +323,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": [
 [
@@ -365,24 +368,24 @@
 "model_name": "Unknown",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -402,24 +405,24 @@
 "model_name": "Unknown",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -460,24 +463,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -501,24 +504,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -542,24 +545,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -583,24 +586,24 @@
 "model_name": "M",
 "model_transport": "chat_completions",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -643,10 +646,9 @@
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -670,24 +672,24 @@
 "model_name": "M",
 "model_transport": "responses",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }
@@ -711,24 +713,24 @@
 "model_name": "M",
 "model_transport": "responses",
 "retry": {
-"max_retries": 3,
-"base_delay": 1.0,
-"max_delay": 30.0,
+"max_retries": 10,
+"base_delay": 2.0,
+"max_delay": 10.0,
 "backoff_multiplier": 2.0,
 "retryable_statuses": [
 429,
 500,
 502,
 503,
-504
+504,
+529
 ]
 },
 "timeouts": {
 "connect": 15.0,
-"read": 120.0,
+"read": 900.0,
 "write": 30.0,
-"pool": 5.0,
-"stream_health_interval": 60.0
+"pool": 5.0
 },
 "default_headers": []
 }

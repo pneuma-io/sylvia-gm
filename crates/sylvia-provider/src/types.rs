@@ -732,7 +732,7 @@ impl std::fmt::Debug for ModelInfo {
     }
 }
 
-/// `RetryConfig`. Authentication errors are never retried regardless.
+/// How a failed request is retried. Authentication errors are never retried.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RetryConfig {
     pub max_retries: u32,
@@ -742,38 +742,22 @@ pub struct RetryConfig {
     pub retryable_statuses: BTreeSet<u16>,
 }
 
+/// One policy for every provider, OpenCode's (`model-retry.ts`): 10 retries, waiting 2 s, then
+/// twice as long each time up to 10 s, and the server's own `retry-after` when it sends one.
+/// Claude Code also retries 10 times. A timeout is retried at most
+/// [`MAX_TIMEOUT_RETRIES`](crate::retry::MAX_TIMEOUT_RETRIES) times, and an unreachable network
+/// for up to [`UNREACHABLE_WINDOW_SECONDS`](crate::retry::UNREACHABLE_WINDOW_SECONDS) without
+/// using any of the 10.
 impl Default for RetryConfig {
     fn default() -> Self {
-        Self::with(3, 1.0, 30.0, 2.0, &[429, 500, 502, 503, 504])
-    }
-}
-
-impl RetryConfig {
-    fn with(max_retries: u32, base_delay: f64, max_delay: f64, multiplier: f64, statuses: &[u16]) -> Self {
         Self {
-            max_retries,
-            base_delay,
-            max_delay,
-            backoff_multiplier: multiplier,
-            retryable_statuses: statuses.iter().copied().collect(),
+            max_retries: 10,
+            base_delay: 2.0,
+            max_delay: 10.0,
+            backoff_multiplier: 2.0,
+            retryable_statuses: [429, 500, 502, 503, 504, 529].into_iter().collect(),
         }
     }
-
-    /// `PROVIDER_RETRY_DEFAULTS[provider_key]`.
-    pub fn provider_default(provider_key: &str) -> Option<Self> {
-        Some(match provider_key {
-            "opencode_go" => Self::with(2, 2.0, 15.0, 2.0, &[429, 500, 502, 503]),
-            "openrouter" => Self::with(3, 1.0, 30.0, 2.0, &[429, 500, 502, 503, 504]),
-            "anthropic" => Self::with(4, 5.0, 60.0, 2.0, &[429, 529, 500, 502, 503]),
-            "ollama" => Self::with(1, 0.5, 5.0, 1.5, &[500, 502, 503]),
-            "sylvia_cloud" => Self::with(2, 1.0, 15.0, 2.0, &[429, 500, 502, 503, 504]),
-            _ => return None,
-        })
-    }
-
-    /// The keys of `PROVIDER_RETRY_DEFAULTS`, in Python's order.
-    pub const PROVIDER_DEFAULT_KEYS: [&'static str; 5] =
-        ["opencode_go", "openrouter", "anthropic", "ollama", "sylvia_cloud"];
 }
 
 /// `TimeoutConfig`: per-operation timeouts in seconds, with httpx's meanings.
@@ -787,15 +771,23 @@ pub struct TimeoutConfig {
     pub write: f64,
     /// Longest wait for a pooled connection.
     pub pool: f64,
-    /// Longest wait between stream chunks before the stream is declared dead.
-    pub stream_health_interval: f64,
 }
 
 impl Default for TimeoutConfig {
     fn default() -> Self {
-        Self { connect: 15.0, read: 120.0, write: 30.0, pool: 5.0, stream_health_interval: 60.0 }
+        Self { connect: 15.0, read: SILENCE_SECONDS, write: 30.0, pool: 5.0 }
     }
 }
+
+/// How long a model server may stay silent, before its reply and between chunks, in every request
+/// Sylvia sends (GM, Builder, character chat, compaction): OpenCode's default chunk timeout
+/// (`DEFAULT_CHUNK_TIMEOUT_MS`, 15 minutes). Claude Code and Codex wait 5 minutes. A timeout is
+/// retried ([`crate::retry::MAX_TIMEOUT_RETRIES`]), and the player can Stop at any time.
+pub const SILENCE_SECONDS: f64 = 900.0;
+
+/// How long a hosted server has to answer a streamed request with its headers: OpenCode's header
+/// timeout (5 minutes). A local model server has [`LOCAL_SILENCE_SECONDS`] instead.
+pub const RESPONSE_START_SECONDS: f64 = 300.0;
 
 /// How long a local model server may stay silent while it is working.
 /// A local server sends nothing while it loads the model and reads the prompt, and Ollama holds a

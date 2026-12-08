@@ -359,3 +359,18 @@ async fn the_wire_keeps_the_header_order() {
         assert_eq!(seen.last().unwrap().headers(), expected, "case {}", case["name"]);
     }
 }
+
+/// A name that does not resolve is an unreachable network, which the retry policy waits out for
+/// longer; a refused connection is an ordinary connection failure.
+#[tokio::test]
+async fn an_unresolved_name_is_unreachable_and_a_refused_connection_is_not() {
+    use sylvia_provider::http::{HttpRequest, HttpTransport, TransportError};
+    let get = |url: String| HttpRequest { method: "GET".into(), url, headers: Vec::new(), body: Vec::new() };
+    let transport = transport(Vec::new());
+    // RFC 6761: no `.invalid` name resolves.
+    let failure = transport.send(get("http://sylvia-gm.invalid/v1/models".into())).await.expect_err("fails");
+    assert!(matches!(failure, TransportError::Unreachable(_)), "{failure:?}");
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let failure = transport.send(get(format!("http://127.0.0.1:{port}/v1/models"))).await.expect_err("fails");
+    assert!(matches!(failure, TransportError::Connection(_)), "{failure:?}");
+}

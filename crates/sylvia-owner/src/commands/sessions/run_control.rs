@@ -397,7 +397,6 @@ pub async fn handle_submit_session_input(
                         provider,
                         &owner_id,
                         None,
-                        120.0,
                         None,
                         None,
                         None,
@@ -484,8 +483,6 @@ pub async fn handle_submit_session_input(
             provider,
             &ctx.owner_id,
             ctx.gm_system_prompt.as_deref().map(str::to_owned),
-            // `ProviderSessionAdapter(..., timeout=120.0)`: Python's default.
-            120.0,
             Some(plan_text),
             plan,
             None,
@@ -622,8 +619,6 @@ fn dm_adapter(
             provider,
             &ctx.owner_id,
             ctx.gm_system_prompt.as_deref().map(str::to_owned),
-            // `timeout=120.0`: Python's default.
-            120.0,
             Some(plan_text),
             plan,
             None,
@@ -796,8 +791,6 @@ pub async fn handle_manual_retry_session(
             provider,
             &ctx.owner_id,
             ctx.gm_system_prompt.as_deref().map(str::to_owned),
-            // `timeout=120.0`: Python's default.
-            120.0,
             plan_text,
             plan,
             knowledge,

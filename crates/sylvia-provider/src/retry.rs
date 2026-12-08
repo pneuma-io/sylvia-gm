@@ -289,11 +289,26 @@ fn random_unit() -> f64 {
     (u64::from_le_bytes(bytes) >> 11) as f64 / (1u64 << 53) as f64
 }
 
+/// The most times a timed-out request is retried, within `max_retries`: OpenCode's
+/// `MAX_TIMEOUT_RETRIES` (`model-retry.ts`). Each timeout is a long silence already.
+pub const MAX_TIMEOUT_RETRIES: u32 = 3;
+
+/// How long an unreachable network or server name is retried, in seconds of waiting, without
+/// using `max_retries`: OpenCode's `UNREACHABLE_WINDOW` (one hour), so a dropped Wi-Fi or a
+/// sleeping laptop resumes the turn instead of failing it.
+pub const UNREACHABLE_WINDOW_SECONDS: f64 = 3_600.0;
+
+/// The longest wait between retries while the network is unreachable: OpenCode's
+/// `UNREACHABLE_GAP_MAX` (30 s).
+pub const UNREACHABLE_GAP_SECONDS: f64 = 30.0;
+
 /// `retry_with_backoff(fn, retry_config)`.
 ///
 /// Authentication errors and anything not retryable propagate at once. Rate limits use their
 /// `retry_after`; timeouts and connection errors use backoff (and a connection error's own
-/// `retry_after`). After `max_retries` retries the last error is returned.
+/// `retry_after`). After `max_retries` retries, or [`MAX_TIMEOUT_RETRIES`] timeouts, the last
+/// error is returned. An unreachable network is retried for [`UNREACHABLE_WINDOW_SECONDS`]
+/// besides.
 pub async fn retry_with_backoff<T, F, Fut>(config: &RetryConfig, call: F) -> ProviderResult<T>
 where
     F: FnMut() -> Fut,
@@ -319,6 +334,7 @@ where
 {
     let attempts = config.max_retries + 1;
     let mut attempt = 1;
+    let (mut timeouts, mut unreachable_tries, mut unreachable_waited) = (0, 0, 0.0);
     loop {
         let error = match call().await {
             Ok(value) => return Ok(value),
@@ -331,7 +347,19 @@ where
         if !rate_limited && !error.is(ErrorKind::Timeout) && !error.is(ErrorKind::Connection) {
             return Err(error);
         }
-        if attempt > config.max_retries {
+        if error.unreachable && unreachable_waited < UNREACHABLE_WINDOW_SECONDS {
+            unreachable_tries += 1;
+            let gaps = RetryConfig { max_delay: UNREACHABLE_GAP_SECONDS, ..config.clone() };
+            let delay = build_delay(unreachable_tries, &gaps, None).min(UNREACHABLE_GAP_SECONDS);
+            unreachable_waited += delay;
+            crate::log::warning(&format!("The network is unreachable, retrying in {delay:.1}s"));
+            sleep(delay).await;
+            continue;
+        }
+        if error.is(ErrorKind::Timeout) {
+            timeouts += 1;
+        }
+        if attempt > config.max_retries || timeouts > MAX_TIMEOUT_RETRIES {
             return Err(error);
         }
         let delay = build_delay(attempt, config, error.retry_after);
@@ -347,5 +375,81 @@ where
         }
         sleep(delay).await;
         attempt += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::ProviderError;
+    use std::cell::RefCell;
+
+    /// Runs the retry loop over `failures` (then success), returning the outcome and each wait.
+    async fn run(failures: Vec<ProviderError>) -> (ProviderResult<&'static str>, Vec<f64>) {
+        let calls = RefCell::new(failures.into_iter());
+        let waits = RefCell::new(Vec::new());
+        let outcome = retry_with_backoff_sleeping(
+            &RetryConfig::default(),
+            || {
+                let next = calls.borrow_mut().next();
+                async move { next.map_or(Ok("ok"), Err) }
+            },
+            |delay| {
+                waits.borrow_mut().push(delay);
+                async {}
+            },
+        )
+        .await;
+        (outcome, waits.into_inner())
+    }
+
+    fn connection() -> ProviderError {
+        ProviderError::connection("refused", None)
+    }
+
+    fn unreachable() -> ProviderError {
+        ProviderError { unreachable: true, ..connection() }
+    }
+
+    #[tokio::test]
+    async fn every_provider_gets_ten_retries_from_two_seconds_up_to_ten() {
+        let (outcome, waits) = run(vec![connection(); 10]).await;
+        assert_eq!(outcome.unwrap(), "ok");
+        // Each wait is its backoff plus up to a quarter more.
+        for (wait, backoff) in waits.iter().zip([2.0, 4.0, 8.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0]) {
+            assert!((backoff..backoff * 1.25).contains(wait), "{waits:?}");
+        }
+        let (outcome, waits) = run(vec![connection(); 11]).await;
+        assert_eq!(outcome.unwrap_err().message, "refused");
+        assert_eq!(waits.len(), 10);
+    }
+
+    #[tokio::test]
+    async fn a_timeout_is_retried_three_times() {
+        let timeout = ProviderError::new(ErrorKind::Timeout, "silent");
+        let (outcome, waits) = run(vec![timeout.clone(); 3]).await;
+        assert_eq!(outcome.unwrap(), "ok");
+        assert_eq!(waits.len(), 3);
+        let (outcome, waits) = run(vec![timeout; 4]).await;
+        assert_eq!(outcome.unwrap_err().message, "silent");
+        assert_eq!(waits.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn an_unreachable_network_is_retried_for_an_hour_without_using_the_retries() {
+        // 110 failures, most of them 30 s apart, are within the hour; the ten retries are still
+        // there after.
+        let mut failures = vec![unreachable(); 110];
+        failures.extend(vec![connection(); 10]);
+        let (outcome, waits) = run(failures).await;
+        assert_eq!(outcome.unwrap(), "ok");
+        assert!(waits[..110].iter().all(|wait| *wait <= UNREACHABLE_GAP_SECONDS), "{waits:?}");
+        assert_eq!(waits[109], UNREACHABLE_GAP_SECONDS);
+        // Past the hour, an unreachable network counts as an ordinary connection failure.
+        let (outcome, waits) = run(vec![unreachable(); 200]).await;
+        assert!(outcome.unwrap_err().unreachable);
+        let waited: f64 = waits.iter().sum();
+        assert!(waited >= UNREACHABLE_WINDOW_SECONDS, "{waited}");
+        assert!(waited < UNREACHABLE_WINDOW_SECONDS + UNREACHABLE_GAP_SECONDS + 10.0 * 12.5, "{waited}");
     }
 }

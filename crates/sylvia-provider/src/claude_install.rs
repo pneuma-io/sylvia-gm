@@ -43,7 +43,7 @@ pub const UNREACHABLE: &str =
     "Claude Code could not be downloaded from Anthropic. Check your connection and try again.";
 /// The installer client's timeouts: `httpx.Timeout(30.0, read=60.0)`.
 pub const INSTALL_TIMEOUTS: TimeoutConfig =
-    TimeoutConfig { connect: 30.0, read: 60.0, write: 30.0, pool: 30.0, stream_health_interval: 60.0 };
+    TimeoutConfig { connect: 30.0, read: 60.0, write: 30.0, pool: 30.0 };
 /// `iter_bytes(1024 * 1024)`.
 const CHUNK: usize = 1024 * 1024;
 

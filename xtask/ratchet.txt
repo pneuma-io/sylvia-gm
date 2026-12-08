@@ -9,8 +9,8 @@ python-comments crates/sylvia-base 120
 python-comments crates/sylvia-compare 26
 python-comments crates/sylvia-domain 358
 python-comments crates/sylvia-engine 549
-python-comments crates/sylvia-owner 772
-python-comments crates/sylvia-provider 917
+python-comments crates/sylvia-owner 769
+python-comments crates/sylvia-provider 915
 python-comments crates/sylvia-store 837
 python-comments xtask 22
 python-comments tests 17
@@ -29,7 +29,7 @@ history-comments crates/sylvia-update-signing 1
 history-comments xtask 11
 history-comments src-tauri/src 12
 history-comments src-tauri/frontend 41
-history-comments tests 42
+history-comments tests 41
 
 # name-only-docs: doc comments that only repeat a name
 name-only-docs crates/sylvia-agent 345
@@ -38,8 +38,8 @@ name-only-docs crates/sylvia-base 27
 name-only-docs crates/sylvia-compare 1
 name-only-docs crates/sylvia-domain 149
 name-only-docs crates/sylvia-engine 310
-name-only-docs crates/sylvia-owner 278
-name-only-docs crates/sylvia-provider 250
+name-only-docs crates/sylvia-owner 277
+name-only-docs crates/sylvia-provider 248
 name-only-docs crates/sylvia-store 345
 name-only-docs xtask 5
 
@@ -61,7 +61,7 @@ error-class-names crates/sylvia-app 3
 error-class-names crates/sylvia-base 4
 error-class-names crates/sylvia-domain 1
 error-class-names crates/sylvia-engine 1
-error-class-names crates/sylvia-owner 62
+error-class-names crates/sylvia-owner 61
 error-class-names crates/sylvia-provider 3
 error-class-names crates/sylvia-store 10
 
