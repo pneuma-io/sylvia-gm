@@ -86,28 +86,36 @@ impl TokenEstimateHook {
             return Ok(());
         };
         let tokens = prompt_tokens(&response.usage.prompt_tokens.to_json())?;
+        self.learn(&Json::Object(request_json.clone()), tokens, &context.provider_key, &context.model_id);
+        Ok(())
+    }
+
+    /// A count of the request's prompt tokens the server reported outside a reply (Ollama's
+    /// refusal of a prompt too large for the window says how many it counted).
+    pub fn record_prompt_tokens(&self, request: &Json, tokens: i64, model: &ModelInfo) {
+        self.learn(request, tokens as f64, &model.provider_key, &model.id);
+    }
+
+    fn learn(&self, request: &Json, tokens: f64, provider_key: &str, model_id: &str) {
         if tokens <= 0.0 {
-            return Ok(());
+            return;
         }
-        let bytes = size(&Json::Object(request_json.clone()));
+        let bytes = size(request);
         let mut ratio = bytes as f64 / tokens;
         if ratio > MAX_BYTES_PER_TOKEN {
             // Usage this small for this much text is not a real count: a server that reports it
             // must not switch the fit check off.
             crate::log::warning(&format!(
-                "Reported usage of {tokens} prompt tokens for {} request bytes is implausible; counting at most \
-                 {MAX_BYTES_PER_TOKEN} bytes per token for {}",
-                bytes,
-                context.model_id
+                "Reported usage of {tokens} prompt tokens for {bytes} request bytes is implausible; counting at most \
+                 {MAX_BYTES_PER_TOKEN} bytes per token for {model_id}"
             ));
             ratio = MAX_BYTES_PER_TOKEN;
         }
-        let key = (context.provider_key.clone(), context.model_id.clone());
+        let key = (provider_key.to_owned(), model_id.to_owned());
         let mut ratios = self.bytes_per_token.lock().expect("estimate lock");
         let kept = ratios.get(&key).copied().unwrap_or(ratio);
         // `min(ratio, kept)`: the first argument wins a tie.
         ratios.insert(key, if kept < ratio { kept } else { ratio });
-        Ok(())
     }
 }
 

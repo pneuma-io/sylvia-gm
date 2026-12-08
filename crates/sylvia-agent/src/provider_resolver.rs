@@ -646,7 +646,7 @@ impl ConfiguredProviderResolver {
         &self,
         model: &ModelInfo,
         definition: &ProviderDef,
-    ) -> Result<(), ResolverError> {
+    ) -> Result<Option<i64>, ResolverError> {
         let mut discovered: Option<Data> = None;
         if let Some(path) = &self.user_config_path {
             let preset = if definition.preset_id.is_empty() {
@@ -701,8 +701,9 @@ impl ConfiguredProviderResolver {
             runtime_observed_at: observed_text("runtime_context_observed_at"),
             configured_observed_at: model.configured_context_observed_at.as_deref(),
         });
+        let declared_max = capacity.declared_context_window;
         let mut state = self.lock();
-        let Some(entry) = state.registry.model_mut(&model.id) else { return Ok(()) };
+        let Some(entry) = state.registry.model_mut(&model.id) else { return Ok(declared_max) };
         entry.context_window = capacity.effective_context_window;
         entry.declared_context_window = capacity.declared_context_window;
         entry.declared_context_source = capacity.declared_context_source;
@@ -733,7 +734,7 @@ impl ConfiguredProviderResolver {
             entry.reasoning_control = Some("openai".into());
             entry.reasoning_source = "server_reported".into();
         }
-        Ok(())
+        Ok(declared_max)
     }
 
     /// `model_choices()`: configured catalogue choices without connection details or credentials.
@@ -859,22 +860,31 @@ impl ConfiguredProviderResolver {
         let definition = self.definition(&model.provider_key);
         let mut provider = provider;
         if session.role().as_str() == "dm" && LOCAL_PROVIDER_MODES.contains(&model.provider_mode.as_str()) {
-            self.refresh_local_runtime_capacity(&model, definition).await?;
+            let declared_max = self.refresh_local_runtime_capacity(&model, definition).await?;
             // The provider is cached from its model's first resolve, built from the entry as it
             // was then; what the server reports it can do (tool calls, thinking) reaches the
             // session only through a provider built from the refreshed entry.
-            let mut state = self.lock();
-            let refreshed = state
-                .registry
-                .model_mut(&model.id)
-                .map(|entry| (entry.supports_tools, entry.supported_reasoning_efforts.clone()));
-            let built = provider
-                .model_info()
-                .map(|built| (built.supports_tools, built.supported_reasoning_efforts.clone()));
-            if refreshed.is_some() && built.is_some() && refreshed != built {
-                state.registry.forget_provider(&model.id);
-                if let Ok((fresh, _)) = state.registry.resolve(&fields.model_id) {
-                    provider = fresh;
+            {
+                let mut state = self.lock();
+                let refreshed = state
+                    .registry
+                    .model_mut(&model.id)
+                    .map(|entry| (entry.supports_tools, entry.supported_reasoning_efforts.clone()));
+                let built = provider
+                    .model_info()
+                    .map(|built| (built.supports_tools, built.supported_reasoning_efforts.clone()));
+                if refreshed.is_some() && built.is_some() && refreshed != built {
+                    state.registry.forget_provider(&model.id);
+                    if let Ok((fresh, _)) = state.registry.resolve(&fields.model_id) {
+                        provider = fresh;
+                    }
+                }
+            }
+            // The most Sylvia may ask Ollama's native route for: the model's own maximum, as its
+            // server reports it (`/api/show`), on the provider the session will use (D33).
+            if let Some(live) = provider.model_info().and_then(|model| model.live.clone()) {
+                if let Some(max) = declared_max.filter(|&max| max > 0) {
+                    live.update(|figures| figures.requested_context_max = Some(max));
                 }
             }
         }

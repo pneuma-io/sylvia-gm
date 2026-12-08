@@ -26,6 +26,36 @@ use sylvia_provider::claude_native::{set_native_route, NativeCollection, NativeR
 use sylvia_provider::context_mode::set_ledger_request;
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
 
+/// Whether a session whose ledger would use Sylvia's loader by default needs it, by the room
+/// rule (`loader_for_room`) over `window`. The offline estimate (three bytes a token), never one
+/// learned from usage, so every process and every reopen of the session chooses alike.
+pub fn room_needs_loader(
+    fixed: &[JsonMap],
+    core: &BTreeSet<String>,
+    model: Option<&sylvia_provider::types::ModelInfo>,
+    window: Option<i64>,
+) -> bool {
+    let offline = sylvia_provider::token_estimate::TokenEstimateHook::new();
+    let estimate = |value: &Json| offline.estimate(value, model);
+    crate::context_ledger::tools::loader_for_room(fixed, core, window, estimate)
+}
+
+/// The window the room rule weighs for `provider`'s session: on Ollama's native route the window
+/// the session asks for (`local_window::room_window`), never the model's maximum, which a session
+/// may be sized well below (D33); elsewhere the model's effective window.
+pub fn room_window(
+    provider: &dyn sylvia_provider::Provider,
+    history: &[sylvia_domain::session::SessionMessage],
+    messages: &[Json],
+    fixed: &[JsonMap],
+    core: &BTreeSet<String>,
+) -> Option<i64> {
+    if sylvia_provider::ollama_native::speaks_native_provider(provider) {
+        return super::local_window::room_window(provider, history, messages, fixed, core);
+    }
+    provider.model_info().and_then(sylvia_provider::types::ModelInfo::context_window)
+}
+
 /// One session's ledger, and how many frames it has committed (Python compares the state
 /// object itself: `ledger.state is state`).
 pub struct SharedLedger {
@@ -198,12 +228,15 @@ impl ProviderSessionAdapter {
                 };
                 let mut deferral = self.deferred_tool_list;
                 if let (true, Some(fixed), Some(names)) = (self.loader_by_room, &fixed_tools, &core) {
-                    // The offline estimate (three bytes a token), never one learned from usage,
-                    // so every process and every reopen of the session chooses alike.
-                    let offline = sylvia_provider::token_estimate::TokenEstimateHook::new();
-                    let window = model.and_then(sylvia_provider::types::ModelInfo::context_window);
-                    let estimate = |value: &Json| offline.estimate(value, model);
-                    if !crate::context_ledger::tools::loader_for_room(fixed, names, window, estimate) {
+                    // The owner's saved session holds the window it recorded (D33).
+                    let saved = match self.turn_owner()?.session_context(&session_id).await {
+                        Ok(context) => context.messages,
+                        Err(_) => input.history.messages.clone(),
+                    };
+                    let messages: Vec<Json> =
+                        originals.iter().map(|tagged| Json::Object(tagged.message.clone())).collect();
+                    let window = room_window(self.provider.as_ref(), &saved, &messages, fixed, names);
+                    if !room_needs_loader(fixed, names, model, window) {
                         (deferral, core) = (None, None);
                     }
                 }

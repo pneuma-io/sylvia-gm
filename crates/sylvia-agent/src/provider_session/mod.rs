@@ -17,6 +17,7 @@ pub mod character_files;
 pub mod context;
 pub mod control_texts;
 pub mod ledger_route;
+pub mod local_window;
 pub mod messages;
 pub mod narration_facts;
 pub mod request;

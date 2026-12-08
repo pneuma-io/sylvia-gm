@@ -74,7 +74,11 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
          Continue with a smaller step or increase the supported response budget."
             .into()
     } else if is(ErrorKind::Timeout) {
-        "The selected provider timed out while responding".into()
+        "The selected provider timed out while responding. Saved work is kept, so Retry is safe.".into()
+    } else if is(ErrorKind::ModelCapacity) && error.message.starts_with(crate::ollama_native::LOAD_REFUSAL) {
+        // The window Sylvia asked Ollama for would not load, even at the least the campaign
+        // needs: the numbers and what to change (D33).
+        error.message.clone()
     } else if is(ErrorKind::ModelCapacity) {
         "The selected model is at capacity. Saved work is kept. \
          Try again later or choose another model for this chat."

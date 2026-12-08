@@ -368,7 +368,12 @@ pub struct WorkingContextOptions {
     pub ledger: LedgerHooks,
     /// `uuid4().hex` for a new checkpoint's identity.
     pub checkpoint_id: CheckpointId,
+    /// Told after each compaction how many of the history's exchanges it covered, of how many.
+    pub compacted: Compacted,
 }
+
+/// `compacted(covered, total)`: a compaction's reach, for a route that sizes its window (D33).
+pub type Compacted = Arc<dyn Fn(usize, usize) + Send + Sync>;
 
 impl WorkingContextOptions {
     /// `save=...` with every other argument at its default.
@@ -384,6 +389,7 @@ impl WorkingContextOptions {
             pin_first_user: true,
             ledger: LedgerHooks::default(),
             checkpoint_id: Arc::new(uuid4_hex),
+            compacted: Arc::new(|_, _| {}),
         }
     }
 }
@@ -473,6 +479,7 @@ pub struct WorkingContextProvider {
     ledger: LedgerHooks,
     token_estimator: TokenEstimator,
     checkpoint_id: CheckpointId,
+    compacted: Compacted,
 }
 
 /// Clears the progress hint when compaction ends, however it ends (`finally`).
@@ -514,6 +521,7 @@ impl WorkingContextProvider {
             ledger: options.ledger,
             token_estimator,
             checkpoint_id: options.checkpoint_id,
+            compacted: options.compacted,
         }
     }
 
@@ -990,6 +998,7 @@ impl WorkingContextProvider {
         payload.insert("source_archive".into(), source_text.into());
         payload.insert("model_id".into(), self.model().map_or("unknown", |model| model.id.as_str()).into());
         payload.insert("covered_exchanges".into(), stop.into());
+        (self.compacted)(stop, groups.len());
         // The owner's atomic append must finish before this working copy becomes selectable.
         (self.save)(payload.clone()).await?;
         self.check_cancelled()?;

@@ -333,6 +333,7 @@ impl RoundStream {
         let identity = match kind {
             crate::context_ledger::JOURNAL_KIND => format!("wire-journal-{}", field("journal_record_id")),
             crate::context_ledger::NATIVE_KIND => format!("claude-native-{}", field("native_record_id")),
+            super::local_window::LOCAL_WINDOW_KIND => format!("local-window-{}", field("record_id")),
             _ => format!("context-{}", field("checkpoint_id")),
         };
         self.adapter
@@ -806,9 +807,21 @@ impl ProviderSessionAdapter {
                 })
             })
         }));
+        // The tools the ledger sends, which the window is sized with (D33).
+        let mut wire_tools = None;
         if let Some(hooks) = hooks {
+            wire_tools = hooks.wire_tools.clone();
             options.ledger = hooks;
         }
+        // A compaction that dropped more than half the history means the campaign outgrew the
+        // window Sylvia chose for it (D33).
+        let hard_compaction = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let reached = Arc::clone(&hard_compaction);
+        options.compacted = Arc::new(move |covered, total| {
+            if covered * 2 > total {
+                reached.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+        });
         let working = Arc::new(WorkingContextProvider::new(Arc::clone(&self.provider), options));
         let _ = handle.set(Arc::downgrade(&working));
         working.set_history_retrieval_enabled(history_allowed);
@@ -817,6 +830,27 @@ impl ProviderSessionAdapter {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(session_id.clone(), Arc::clone(&working));
         let request = self.round_request(messages, tools, tool_choice, more_room);
+        // The window Sylvia asks Ollama for, from the owner's saved session rather than this
+        // request's view, which a Retry builds without the failed attempt's evidence (D33).
+        let window_record = if sylvia_provider::ollama_native::speaks_native_provider(self.provider.as_ref())
+        {
+            let saved = match self.turn_owner()?.session_context(&session_id).await {
+                Ok(context) => context.messages,
+                Err(_) => input.history.messages.clone(),
+            };
+            // Sized with what the ledger will send: its tool list, not the whole catalog.
+            let mut sized = request.clone();
+            if let Some(wire) = &wire_tools {
+                if let Some(sent) = wire(request.tools.clone()) {
+                    sized.tools = Some(sent);
+                }
+            }
+            super::local_window::choose(self.provider.as_ref(), &saved, &sized, self.uuid_hex())
+        } else {
+            None
+        };
+        let window_saver = Arc::clone(&bridge);
+        let window_provider = Arc::clone(&self.provider);
         let (sender, chunks) = mpsc::unbounded_channel();
         let progress = Arc::clone(&control);
         let task = control.admit(move || {
@@ -827,6 +861,15 @@ impl ProviderSessionAdapter {
                 sylvia_provider::claude_native::with_native_route(None, async move {
                     // A request is marked only by its own ledger build, never by a copied one.
                     let _ = progress.progress.update("provider", None);
+                    // Durable before the request leaves, as the ledger's journal record is.
+                    if let Some(record) = window_record {
+                        if let Err(error) = window_saver.save(record).await {
+                            if error.kind != ErrorKind::Cancelled {
+                                let _ = sender.send(Err(error));
+                            }
+                            return;
+                        }
+                    }
                     let mut stream = working.generate_stream(request);
                     while let Some(item) = stream.next().await {
                         match item {
@@ -842,6 +885,9 @@ impl ProviderSessionAdapter {
                                 return;
                             }
                         }
+                    }
+                    if hard_compaction.load(std::sync::atomic::Ordering::SeqCst) {
+                        super::local_window::grow(window_provider.as_ref());
                     }
                 }),
             ))

@@ -36,13 +36,14 @@ fn chunk_bytes(content: &str, finish: Option<&str>) -> Vec<u8> {
     .into_bytes()
 }
 
-/// A Chat Completions provider over `transport`, without retries.
+/// A Chat Completions provider over `transport`, without retries, at a hosted address (a local
+/// server may stay silent far longer: `LOCAL_SILENCE_SECONDS`).
 fn provider_over(transport: &Arc<ScriptedTransport>) -> Arc<dyn sylvia_provider::Provider> {
     let shared = Arc::clone(transport);
     let client: Arc<ClientBuilder> =
         Arc::new(move |_: &TimeoutConfig| Ok(Arc::clone(&shared) as Arc<dyn HttpTransport>));
     let factory = DefaultProviderFactory::new(client, SdkEnvironment::default());
-    let mut config = ProviderConfig::new("custom", "chat_completions", "http://127.0.0.1:1234/v1");
+    let mut config = ProviderConfig::new("custom", "chat_completions", "https://fixture.test/v1");
     let mut model = ModelInfo::new("custom/test", "Test", "Test", "custom", "byok");
     model.transport = "chat_completions".into();
     config.models = vec![model.post_init()];
