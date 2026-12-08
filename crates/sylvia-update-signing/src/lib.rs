@@ -16,7 +16,7 @@
 
 use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
 use pkcs8::pkcs5::{pbes2, scrypt};
-use pkcs8::{DecodePrivateKey, EncodePrivateKey, EncryptedPrivateKeyInfo, LineEnding, PrivateKeyInfo};
+use pkcs8::{DecodePrivateKey, EncodePrivateKey, EncryptedPrivateKeyInfoRef, LineEnding, PrivateKeyInfoRef};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::fmt;
@@ -122,12 +122,12 @@ impl ReleaseKey {
         let der = ed25519_dalek::pkcs8::KeypairBytes { secret_key: self.key.to_bytes(), public_key: None }
             .to_pkcs8_der()
             .map_err(|e| failed(&e))?;
-        let info = PrivateKeyInfo::try_from(der.as_bytes()).map_err(|e| failed(&e))?;
+        let info = PrivateKeyInfoRef::try_from(der.as_bytes()).map_err(|e| failed(&e))?;
         let salt = random::<16>()?;
         let iv = random::<16>()?;
-        let cost = scrypt::Params::new(SCRYPT_LOG_N, 8, 1, 32).map_err(|e| failed(&e))?;
+        let cost = scrypt::Params::new(SCRYPT_LOG_N, 8, 1).map_err(|e| failed(&e))?;
         let parameters =
-            pbes2::Parameters::scrypt_aes256cbc(cost, salt.as_ref(), &iv).map_err(|e| failed(&e))?;
+            pbes2::Parameters::generate_scrypt_aes256cbc(cost, salt.as_ref(), *iv).map_err(|e| failed(&e))?;
         let document = info.encrypt_with_params(parameters, passphrase.as_bytes()).map_err(|e| failed(&e))?;
         document.to_pem(PEM_LABEL, LineEnding::LF).map_err(|e| failed(&e))
     }
@@ -141,7 +141,7 @@ impl ReleaseKey {
                 "The key file is not passphrase-protected: its label is {label:?}, not {PEM_LABEL:?}"
             )));
         }
-        let encrypted = EncryptedPrivateKeyInfo::try_from(document.as_bytes())
+        let encrypted = EncryptedPrivateKeyInfoRef::try_from(document.as_bytes())
             .map_err(|_| error("The key file is damaged"))?;
         let plain = encrypted
             .decrypt(passphrase.as_bytes())
@@ -410,6 +410,20 @@ mod tests {
         assert!(wrong.0.contains("passphrase is wrong"), "{wrong}");
         // Two files of the same key differ: fresh salt and IV each time.
         assert_ne!(*key.to_encrypted_pem("correct horse battery").unwrap(), *pem);
+    }
+
+    /// A key file written with pkcs8 0.10 (seed 7) opens, as the release key's file must.
+    #[test]
+    fn an_earlier_key_file_still_opens() {
+        const EARLIER: &str = "-----BEGIN ENCRYPTED PRIVATE KEY-----
+MIGbMFcGCSqGSIb3DQEFDTBKMCkGCSsGAQQB2kcECzAcBBANZtMZ0YHZp9jRtMrV
+2uwUAgJAAAIBCAIBATAdBglghkgBZQMEASoEEHObLBl154V3Zmm0m7rPiLAEQLWA
+RCRfPbh3U67S4q/6hEwguS7cSt5Rxu3RUZrG+TOK8zRIwo6pXjdCPLvkStV9tz+m
+6k+XLfXWn4FRWFSkFGQ=
+-----END ENCRYPTED PRIVATE KEY-----
+";
+        let key = ReleaseKey::from_encrypted_pem(EARLIER, "pkcs8 0.10 test passphrase").unwrap();
+        assert_eq!(key.public_key(), test_key(7).public_key());
     }
 
     /// OpenSSL reads the key file, so the key outlives this tooling. Skipped where `openssl` is
