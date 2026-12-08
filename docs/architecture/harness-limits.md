@@ -1,0 +1,89 @@
+# Harness limits
+
+Sylvia is an agent harness with a game engine. In the provider, agent loop, owner and page, it
+sends, recovers and retries. It refuses only for a real game rule, which the engine owns, and it
+asks the player when the model is stuck (architecture contract §9.4).
+
+This register lists every limit the harness declares: sizes, counts, retries and timeouts.
+`cargo xtask ratchet` fails when a limit constant in `sylvia-provider`, `sylvia-agent`,
+`sylvia-owner` or the page scripts is missing here.
+
+**A new limit that can stop or refuse a player** goes in the first table, with a leading harness
+(Claude Code, Codex, OpenCode or Cline) that does the same and a source link. If none does, the
+limit is not added: Sylvia sends, recovers or asks instead. **A resource or safety bound** goes in
+the second table, with its reason.
+
+Sources cited below (read from source or docs):
+- **Claude Code:** [environment variables](https://code.claude.com/docs/en/env-vars) and [interactive mode](https://code.claude.com/docs/en/interactive-mode#queue-messages-while-claude-works).
+- **Codex:** [`model-provider-info/src/lib.rs`](https://github.com/openai/codex/blob/cf3c50ff40c12d479c23adcc8b6210b70cd5f036/codex-rs/model-provider-info/src/lib.rs) and [`protocol/src/user_input.rs`](https://github.com/openai/codex/blob/cf3c50ff40c12d479c23adcc8b6210b70cd5f036/codex-rs/protocol/src/user_input.rs).
+- **OpenCode:** [`core/src/model-retry.ts`](https://github.com/anomalyco/opencode/blob/da234d3560a7cac731e2a0609d38e0b8dc69910e/packages/core/src/model-retry.ts) and the [`doom_loop` permission](https://github.com/anomalyco/opencode/blob/da234d3560a7cac731e2a0609d38e0b8dc69910e/services/site/src/docs/v1/content/permissions.mdx).
+- **Cline:** [`mistake-tracker.ts`](https://github.com/cline/cline/blob/1abc0b82a45a9fe76e72573aaa323e6167a8fbfa/sdk/packages/core/src/runtime/safety/mistake-tracker.ts) and [`mistakes.ts`](https://github.com/cline/cline/blob/1abc0b82a45a9fe76e72573aaa323e6167a8fbfa/apps/cli/src/runtime/interactive/mistakes.ts).
+- **Anthropic web search tool:** [`max_uses`](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool).
+
+"Changes in" names the #789/#744 pull request that brings a limit into line. Until then the row
+records today's value.
+
+## Limits that can stop or refuse a player
+
+| Limit | Where | Value | Leading harness | Changes in |
+| --- | --- | --- | --- | --- |
+| `GM_MODE_MINIMUM_CONTEXT_TOKENS` | `sylvia-provider` `context_fit.rs` | 131,000 tokens for a local GM model | None refuses on a window floor (OpenCode and Codex compact from measured usage) | removed by #758 |
+| Retry policy (`RetryConfig`) | `sylvia-provider` `types.rs` | 3 retries; Ollama 1, `opencode_go` 2, Anthropic 4 | Claude Code retries 10 (`CLAUDE_CODE_MAX_RETRIES`); Codex 4 request / 5 stream; OpenCode 10, and up to an hour while the network is unreachable | one policy of 10 (#789 A3) |
+| GM request timeout (`timeout=120.0`) | `sylvia-owner` `sessions/run_control.rs` | 120 s to the response and between chunks | Claude Code 10 min to headers (`API_TIMEOUT_MS`), 5 min idle (`API_FORCE_IDLE_TIMEOUT`); Codex 300 s idle | #789 A3 |
+| `REPLY_TIMEOUT_SECONDS` | `sylvia-agent` `character_chat.rs` | 120 s | as above | #789 A3 |
+| `REPLY_DEADLINE` | `sylvia-owner` `commands/character_chat.rs` | 600 s for a whole character reply | none bounds a whole reply; idle timeouts as above | an idle bound (#789 A3) |
+| `TEST_TIMEOUT_SECONDS` | `sylvia-agent` `builder/ruleset_tools.rs` | 120 s for one Ruleset test run | Codex and Claude Code time-limit tool commands and return the timeout to the model | keep: the model receives the timeout as a tool result |
+| GM correction ceilings | `sylvia-agent` `provider_turn/turn.rs` | empty reply 2, repeated reply 2, prose instead of a required call 3, Campaign File not settled 3, rejected calls 5; tool syntax written as text ends the turn at once | Claude Code, Codex and OpenCode return tool errors to the model; Cline asks the user at its consecutive-mistake limit ("Try a different approach / Stop this run"); OpenCode's `doom_loop` asks | one mistake count that asks the player (#789 B1) |
+| `MAX_PROVISIONAL_SESSION_CHARS` | `sylvia-agent` `session_loop/campaign.rs` | 256,000 characters of streamed reply | none caps a reply beyond the model's own output limit | removed (#789 B1) |
+| `MAX_GM_SYSTEM_PROMPT_BYTES`, `MAX_CAMPAIGN_PLAN_BYTES` | `sylvia-agent` `provider_session/context.rs`; `sylvia-owner` `campaigns/common.rs`, `sessions/run_control.rs` | 1 MB | none refuses a prompt on size; the server and compaction decide. Codex caps user input at the boundary (`MAX_USER_INPUT_TEXT_CHARS`) | removed from prompt assembly; one import bound kept (#789 B1) |
+| `IDENTICAL_FAILURES`, `IDENTICAL_ROUNDS` | `sylvia-agent` `builder/runner.rs` | same failing round 3×, same round 6× | OpenCode `doom_loop` (3 identical calls) asks the user; Cline asks | ask the player (#789 B3) |
+| `MAX_OUTPUT_LIMIT_CONTINUATIONS`, `MAX_PAUSE_CONTINUATIONS` | `sylvia-agent` `builder/runner.rs` | 3 and 8 | Cline asks at its mistake limit | ask the player at the ceiling (#789 B3) |
+| `MAX_SEARCHES`, `MAX_READS` | `sylvia-agent` `builder/tools/research/mod.rs` | 150 searches, 400 page reads per build | Anthropic's web search tool `max_uses`; returned to the model as a tool result | keep |
+| `MAX_USER_TEXT_CHARS` | `sylvia-owner` `sessions/common.rs`, `campaigns/guided.rs` | 131,072 characters of player text | Codex `MAX_USER_INPUT_TEXT_CHARS` (1,048,576) | keep |
+| `MAX_TEXT` | page `character-chat.js` | 8,000 characters per character-chat message | as above | keep |
+| `NO_RULESET_MAX_COMPANIONS` | page `campaign-construction.js` | 5 companions in a No Ruleset setup | a game-setup choice, not a harness limit | keep |
+
+Sending while the GM works (page `play-loop.js`, "Stop or finish the current model turn
+first") is also on this list. Claude Code and Codex queue the message instead (#789 B2).
+
+## Resource and safety bounds
+
+| Limit | Where | Value | Why |
+| --- | --- | --- | --- |
+| `MAX_CONSECUTIVE_CONNECTION_ERRORS` | `sylvia-provider` `anthropic.rs`, `openai_compat.rs` | 3 | Recycles the connection pool after repeated connection failures; refuses nothing |
+| `KEPT_THREAD_LIMIT`, `ABANDONED_REPORT_LIMIT` | `sylvia-provider` `chatgpt.rs` | 4, 64 | Kept ChatGPT threads and remembered abandoned ones |
+| `KEPT_PROCESS_LIMIT` | `sylvia-provider` `claude_kept.rs` | 4 | Kept Claude Code processes |
+| `CALL_TIMEOUT` | `sylvia-provider` `chatgpt_account.rs`, `chatgpt_provider.rs` | 30 s | Account and catalog calls to the local Codex app server, not model replies |
+| `CATALOG_LIMIT` | `sylvia-provider` `chatgpt_account.rs` | 8 MB | Size of a model catalog response |
+| `MAX_BINARY_BYTES`, `INSTALL_TIMEOUTS` | `sylvia-provider` `claude_install.rs` | 2 GB; connect 30 s, read 60 s | Downloading Sylvia's copy of Claude Code |
+| `MAX_FRAME_BYTES`, `EVENT_LIMIT` | `sylvia-provider` `claude_runtime.rs` | 8 MB, 1,024 | One frame and buffered events from the Claude runtime |
+| `NOTIFICATION_LIMIT` | `sylvia-provider` `codex_rpc.rs` | 8,192 | Buffered Codex app-server notifications |
+| `GEMINI_CLIENT_TIMEOUTS` | `sylvia-provider` `factory.rs` | 600 s | Backstop only; the Gemini provider applies the request's own timeout |
+| `SPAN_LIMIT` | `sylvia-provider` `lifecycle.rs` | 24 | Spans kept for diagnostics |
+| `RESPONSE_LIMIT`, `MODEL_LIMIT`, `PAGE_LIMIT` | `sylvia-provider` `config/discovery.rs` | 32 MB, 100,000 models, 200 per page | Size of a model-list response |
+| `HEADER_COUNT_LIMIT`, `SESSION_SPEED_LIMIT` | `sylvia-provider` `config/provider_writes.rs` | 16 headers, 500 entries | Size of a saved connection's settings |
+| `STREAM_LIMIT` | `sylvia-provider` `config/validation.rs` | 1 MB | Connection test response size |
+| `SECRET_BYTE_LIMIT` | `sylvia-provider` `config/protection/mod.rs` | 128 KB | Size of a protected credential |
+| `MAX_MEMORY_RECORDS`, `MAX_MEMORY_BYTES` | `sylvia-agent` `campaign_memory.rs` | 128 records, 48 KB | Planning: which memory goes in the request. The model can search the rest |
+| `MODEL_ID_LIMIT`, `MODEL_NAME_LIMIT` | `sylvia-agent` `provider_resolver.rs` | 256, 128 characters | Validation of a saved model identity |
+| `INLINE_LIMIT`, `SUMMARY_LIMIT` | `sylvia-agent` `tool_loader.rs`, `working_context.rs` | 700 and 240 characters; 12,000 | Planning: how much of a tool or summary goes inline |
+| `MAX_SECTION_BYTES`, `MAX_DRAFT_BYTES`, `MAX_DEPTH` | `sylvia-agent` `builder/character_profile_tools.rs`, `character_tools.rs` | 64 KB, 256 KB, 32 | Size of a Builder character draft, returned to the model as a tool error |
+| `MAX_BATCH`, `MAX_ALTERNATIVES` | `sylvia-agent` `builder/no_ruleset_tools.rs` | 50, 3 | Size of one No Ruleset tool call, returned to the model as a tool error |
+| `TITLE_LIMIT` | `sylvia-agent` `builder/title.rs` | 56 characters | Display length of a Builder title |
+| `SPEAKER_NAME_MAX_LENGTH`, `MAX_SETTING_SOURCE_EXCERPT_CHARS`, `DEFAULT_MAXIMUM_BYTES` | `sylvia-agent` `provider_session/` | 80; 2,000; 64 KB | Size of one speaker name, setting excerpt or package read in the request |
+| `RELEASE_IDLE_TIMEOUT` | `sylvia-agent` `provider_session/request.rs` | 5 s | Releasing an idle request slot |
+| `MAX_SNAPSHOT_BYTES`, `MAX_STORAGE_BYTES`, `MAX_RECORDS`, `MAX_AGE_SECONDS`, `RETRY_INTERVAL`, `MAX_REPORT_TEXT`, `MAX_REPORT_BYTES`, `MAX_CLIENT_FAULT_DELTA`, `MAX_COUNT` | `sylvia-owner` `diagnostics.rs` | (see file) | Local diagnostics storage and support reports |
+| `CANCELLED_LIMIT` | `sylvia-owner` `display_reads.rs` | 128 | Remembered cancelled reads |
+| `MAX_MESSAGE_BYTES` | `sylvia-owner` `protocol.rs` | 64 MB | One owner protocol message |
+| `ARCHIVE_LIMIT` | `sylvia-owner` `ruleset_test_worker.rs` | 128 MB | A Ruleset test archive |
+| `MAX_PACKAGE_BYTES`, `PLAN_BUNDLE_BYTE_LIMIT` | `sylvia-owner` `commands/packages.rs` | 48 MB; the Plan bundle limit | Package and Plan bundle imports |
+| `MAX_ADMIN_AUDIT_VIEW_BYTES` | `sylvia-owner` `commands/providers.rs` | 256 KB | One record in the live audit view |
+| `MAX_SESSIONS`, `MAX_QUESTIONS`, `MAX_TEXT` | `sylvia-owner` `desktop_update/drafts.rs` | 128, 256, 256 KB | Drafts kept across a desktop update |
+| `TIMEOUT`, `MAX_REDIRECTIONS`, `MAX_REPEATS` | `sylvia-owner` `desktop_update/https.rs`, `dictation/download.rs` | 20 s; 5 or 10; 2 or 4 | Update and dictation-model downloads |
+| `MAX_RELEASE_URL`, `MANIFEST_LIMIT`, `ARTIFACT_LIMIT`, `EXPANDED_LIMIT`, `MAX_RECOVERY_STARTS` | `sylvia-owner` `desktop_update/` | (see files) | Update manifest, download and recovery bounds |
+| `MAX_SECONDS`, `MAX_LENGTH` | `sylvia-owner` `dictation/` | 120 s, 448 tokens | One dictation recording and its transcript |
+| `MAX_BYTES`, `MAX_UPLOAD_BYTES`, `MAX_UPLOAD_PARAMS_BYTES`, `OWNER_EXIT_TIMEOUT` | `sylvia-owner` `webui/mod.rs` | 64 MB, 48 MB, 16 KB, 15 s | Remote WebUI request sizes and shutdown |
+| `EFFECTS_READY_TIMEOUT_MS` | page `panel-host.js` | 2 s | Waiting for panel effects before showing a panel |
+
+The WebUI's login rate limit (5 a minute) and its 32 remote sessions are security bounds in
+`webui/host.rs`.
