@@ -54,14 +54,15 @@
   }
 
   function isNarrationTableSeparator(cells) {
-    return Array.isArray(cells) && cells.length >= 2 &&
-      cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+    return Array.isArray(cells) && cells.length >= 2 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
   }
 
   // Render the bounded, player-facing Markdown subset used by Builder and GM TALK.
   // Raw HTML is escaped and links are admitted only for explicitly safe schemes.
   function renderNarrationMarkdown(value) {
-    const lines = String(value || '').replace(/\r\n?/g, '\n').split('\n');
+    const lines = String(value || '')
+      .replace(/\r\n?/g, '\n')
+      .split('\n');
     const rendered = [];
     let paragraph = [];
     let listKind = null;
@@ -77,9 +78,9 @@
     };
     const flushList = () => {
       if (!listKind) return;
-      rendered.push(`<${listKind}>${listItems.map((item) =>
-        `<li>${renderNarrationInline(item)}</li>`
-      ).join('')}</${listKind}>`);
+      rendered.push(
+        `<${listKind}>${listItems.map((item) => `<li>${renderNarrationInline(item)}</li>`).join('')}</${listKind}>`,
+      );
       listKind = null;
       listItems = [];
     };
@@ -121,8 +122,12 @@
       }
       const headerCells = splitNarrationTableRow(line);
       const separatorCells = splitNarrationTableRow(lines[lineIndex + 1]);
-      if (headerCells && separatorCells && headerCells.length === separatorCells.length &&
-          isNarrationTableSeparator(separatorCells)) {
+      if (
+        headerCells &&
+        separatorCells &&
+        headerCells.length === separatorCells.length &&
+        isNarrationTableSeparator(separatorCells)
+      ) {
         flushProse();
         const rows = [];
         lineIndex += 2;
@@ -133,13 +138,11 @@
           lineIndex += 1;
         }
         lineIndex -= 1;
-        const head = headerCells.map((cell) =>
-          `<th scope="col">${renderNarrationInline(cell)}</th>`
-        ).join('');
+        const head = headerCells.map((cell) => `<th scope="col">${renderNarrationInline(cell)}</th>`).join('');
         const body = rows.length
-          ? `<tbody>${rows.map((cells) => `<tr>${cells.map((cell) =>
-            `<td>${renderNarrationInline(cell)}</td>`
-          ).join('')}</tr>`).join('')}</tbody>`
+          ? `<tbody>${rows
+              .map((cells) => `<tr>${cells.map((cell) => `<td>${renderNarrationInline(cell)}</td>`).join('')}</tr>`)
+              .join('')}</tbody>`
           : '';
         rendered.push(`<div class="markdown-table-wrap"><table><thead><tr>${head}</tr></thead>${body}</table></div>`);
         continue;
@@ -191,14 +194,13 @@
       return marker;
     };
     let text = String(value || '').replace(/\u0000/g, '');
-    text = text.replace(/`([^`\n]+)`/g, (_match, code) =>
-      protect(`<code>${escapeHtml(code)}</code>`)
-    );
+    text = text.replace(/`([^`\n]+)`/g, (_match, code) => protect(`<code>${escapeHtml(code)}</code>`));
     text = text.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_match, label, target) => {
       const safeTarget = safeNarrationUrl(target);
       if (!safeTarget) return protect(escapeHtml(label));
-      return protect(`<a href="${escapeHtml(safeTarget)}" target="_blank" ` +
-        `rel="noopener noreferrer">${escapeHtml(label)}</a>`);
+      return protect(
+        `<a href="${escapeHtml(safeTarget)}" target="_blank" ` + `rel="noopener noreferrer">${escapeHtml(label)}</a>`,
+      );
     });
     text = text
       .replace(/\$\\rightarrow\$/g, '→')
@@ -212,9 +214,7 @@
       .replace(/__([^_\n]+)__/g, '<strong>$1</strong>')
       .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
       .replace(/(^|[^\w])_([^_\n]+)_($|[^\w])/g, '$1<em>$2</em>$3');
-    return text.replace(/\u0000(\d+)\u0000/g, (_match, index) =>
-      protectedValues[Number(index)] || ''
-    );
+    return text.replace(/\u0000(\d+)\u0000/g, (_match, index) => protectedValues[Number(index)] || '');
   }
 
   function safeNarrationUrl(value) {
@@ -229,41 +229,51 @@
   }
 
   function narrationProjectionIdentity(projection) {
-    const kind = String(projection && projection.kind || '');
+    const kind = String((projection && projection.kind) || '');
     const attemptId = projection && projection.attempt_id;
     if (attemptId && ['talk', 'think'].includes(kind)) {
       return `narration-${attemptId}-${kind}`;
     }
     if (projection && projection.sequence != null) return `sequence-${projection.sequence}`;
-    const payload = projection && projection.safe_payload || {};
-    return `${kind}-${payload.action_id || projection && projection.action_id ||
-      payload.interruption_id || ''}`;
+    const payload = (projection && projection.safe_payload) || {};
+    return `${kind}-${payload.action_id || (projection && projection.action_id) || payload.interruption_id || ''}`;
   }
 
   // An error's text for a status line. The desktop host rejects with "owner_code: message";
   // show only the owner's words, wherever the error is shown (#240).
   function ownerErrorText(error) {
-    return String(error?.message || error || '').replace(/^Error:\s*/, '')
-      .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '').trim();
+    return String(error?.message || error || '')
+      .replace(/^Error:\s*/, '')
+      .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
+      .trim();
   }
 
   // The desktop host rejects with "owner_code: message"; show only the owner's words (#223).
   function friendlyCommandError(fallback, error) {
-    const detail = String(error || '').replace(/^Error:\s*/, '')
-      .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '').trim();
+    const detail = String(error || '')
+      .replace(/^Error:\s*/, '')
+      .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
+      .trim();
     if (!detail || detail === '[object Object]') return fallback;
     return `${fallback}: ${detail}`;
   }
 
   // A lost upload receipt leaves the saved outcome unknown until reconnect/reconciliation.
   function uploadCommandError(operation, error) {
-    return friendlyCommandError(`${operation} ${error?.code === 'outcome_unknown'
-      ? 'status unconfirmed' : 'failed'}`, error);
+    return friendlyCommandError(
+      `${operation} ${error?.code === 'outcome_unknown' ? 'status unconfirmed' : 'failed'}`,
+      error,
+    );
   }
 
   // ---- Public API ----
   window.SylviaDom = {
-    $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, ownerErrorText,
-    renderNarrationMarkdown, uploadCommandError,
+    $,
+    escapeHtml,
+    friendlyCommandError,
+    narrationProjectionIdentity,
+    ownerErrorText,
+    renderNarrationMarkdown,
+    uploadCommandError,
   };
 })();

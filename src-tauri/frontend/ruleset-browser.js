@@ -8,18 +8,23 @@
   const { closeSettings, openSettings } = window.SylviaSettingsProviders;
   const { chooseChatStart, newChatModelChoice } = window.SylviaSettingsModels;
   // Defined in scripts that load after this one: looked up when called.
-  const {
-    openBuilderChat, refreshBuilderChats,
-  } = lateBound('SylviaCampaignIndex', [
-    'openBuilderChat', 'refreshBuilderChats',
+  const { openBuilderChat, refreshBuilderChats } = lateBound('SylviaCampaignIndex', [
+    'openBuilderChat',
+    'refreshBuilderChats',
   ]);
   const { panelIdentifierLabel } = lateBound('SylviaGamePanels', ['panelIdentifierLabel']);
   const {
-    renderCharacterProfiles, resolveCampaignCreationOptions, showConstructionPanel,
-    updateConstructionCompatibility, updateConstructionPlans,
+    renderCharacterProfiles,
+    resolveCampaignCreationOptions,
+    showConstructionPanel,
+    updateConstructionCompatibility,
+    updateConstructionPlans,
   } = lateBound('SylviaCampaignConstruction', [
-    'renderCharacterProfiles', 'resolveCampaignCreationOptions', 'showConstructionPanel',
-    'updateConstructionCompatibility', 'updateConstructionPlans',
+    'renderCharacterProfiles',
+    'resolveCampaignCreationOptions',
+    'showConstructionPanel',
+    'updateConstructionCompatibility',
+    'updateConstructionPlans',
   ]);
   const { startCampaignBuilder } = lateBound('SylviaCampaignActions', ['startCampaignBuilder']);
   const { submitInput } = lateBound('SylviaPlayLoop', ['submitInput']);
@@ -28,25 +33,28 @@
   // Keep import outcomes visible in Settings, including when opened from Home.
   function setPackageInstallStatus(message) {
     $('package-install-status').textContent = message;
-
   }
   function setCharacterCardBusy(busy) {
     state.characterCardBusy = busy;
-    for (const id of ['import-character-card-btn', 'confirm-character-card-btn', 'cancel-character-card-btn']) $(id).disabled = busy;
+    for (const id of ['import-character-card-btn', 'confirm-character-card-btn', 'cancel-character-card-btn'])
+      $(id).disabled = busy;
   }
   async function previewSelectedCharacterCard() {
     if (state.characterCardBusy || !state.bridge?.preview_character_card_file) return;
-    state.pendingCharacterCard = null; $('character-card-preview').hidden = true;
+    state.pendingCharacterCard = null;
+    $('character-card-preview').hidden = true;
     setCharacterCardBusy(true);
     try {
       const result = await state.bridge.preview_character_card_file();
       if (result.status === 'cancelled') return;
-      if (result.status !== 'preview' || !/^[0-9a-f]{64}$/.test(result.source_sha256)) throw new Error('Invalid character-card preview');
+      if (result.status !== 'preview' || !/^[0-9a-f]{64}$/.test(result.source_sha256))
+        throw new Error('Invalid character-card preview');
       state.pendingCharacterCard = result;
       $('character-card-preview-title').textContent = `${result.name} \u2014 Universal character card`;
       $('character-card-preview-status').textContent = 'Needs ruleset adaptations';
-      $('character-card-preview-text').textContent = result.summary ||
-        'The card keeps this character\'s story and personality. Adapt it to your chosen ruleset before play.';
+      $('character-card-preview-text').textContent =
+        result.summary ||
+        "The card keeps this character's story and personality. Adapt it to your chosen ruleset before play.";
       const report = result.conversion_preview || {};
       const details = [];
       for (const key of ['imported', 'transformed', 'preserved_only', 'unsupported', 'omitted']) {
@@ -54,31 +62,46 @@
       }
       $('character-card-preview-detail-text').textContent = details.join('\n');
       $('character-card-preview-details').open = false;
-      const notices = [...(report.unsupported || []), ...(report.omitted || [])].filter((notice) =>
-        notice !== 'No source bytes discarded; unsupported behavior is not activated.');
-      $('character-card-preview-notices').textContent = notices.map((notice) =>
-        notice === 'foreign prompt precedence, macros, scripts, automatic lore activation, external asset loading'
-          ? 'Imported instructions, scripts and lore stay inactive. External assets are not loaded.'
-          : notice).join('; ');
+      const notices = [...(report.unsupported || []), ...(report.omitted || [])].filter(
+        (notice) => notice !== 'No source bytes discarded; unsupported behavior is not activated.',
+      );
+      $('character-card-preview-notices').textContent = notices
+        .map((notice) =>
+          notice === 'foreign prompt precedence, macros, scripts, automatic lore activation, external asset loading'
+            ? 'Imported instructions, scripts and lore stay inactive. External assets are not loaded.'
+            : notice,
+        )
+        .join('; ');
       $('character-card-preview-notices').hidden = !notices.length;
       $('character-card-preview').hidden = false;
-    } catch (error) { setPackageInstallStatus(friendlyCommandError('Character-card preview failed', error)); }
-    finally { setCharacterCardBusy(false); }
+    } catch (error) {
+      setPackageInstallStatus(friendlyCommandError('Character-card preview failed', error));
+    } finally {
+      setCharacterCardBusy(false);
+    }
   }
   async function confirmSelectedCharacterCard() {
     if (state.characterCardBusy || !state.pendingCharacterCard || !state.bridge?.confirm_character_card_import) return;
-    const preview = state.pendingCharacterCard; setCharacterCardBusy(true);
+    const preview = state.pendingCharacterCard;
+    setCharacterCardBusy(true);
     try {
       const result = await state.bridge.confirm_character_card_import(preview.source_sha256);
-      if (result.status !== 'imported' || !result.profile?.id) throw new Error('Character-card import was not confirmed');
-      state.pendingCharacterCard = null; $('character-card-preview').hidden = true;
-      setPackageInstallStatus(`Saved ${result.profile.name} as a Universal character card. Needs ruleset adaptations. Choose it during campaign setup and adapt it to your selected ruleset.`);
+      if (result.status !== 'imported' || !result.profile?.id)
+        throw new Error('Character-card import was not confirmed');
+      state.pendingCharacterCard = null;
+      $('character-card-preview').hidden = true;
+      setPackageInstallStatus(
+        `Saved ${result.profile.name} as a Universal character card. Needs ruleset adaptations. Choose it during campaign setup and adapt it to your selected ruleset.`,
+      );
       if (state.bridge.campaign_creation_catalog) {
         state.campaignCreationCatalog = await state.bridge.campaign_creation_catalog();
         renderCharacterProfiles();
       }
-    } catch (error) { setPackageInstallStatus(friendlyCommandError('Character-card import failed', error)); }
-    finally { setCharacterCardBusy(false); }
+    } catch (error) {
+      setPackageInstallStatus(friendlyCommandError('Character-card import failed', error));
+    } finally {
+      setCharacterCardBusy(false);
+    }
   }
   async function installSelectedPackage() {
     if (!state.bridge || !state.bridge.install_package_file) return;
@@ -94,9 +117,9 @@
       if (result.status === 'repairable') {
         state.pendingImportRepair = result;
         const errors = (result.validation_errors || []).map((error) =>
-          [error.file, error.path, error.message].filter(Boolean).join(' · '));
-        setPackageInstallStatus([result.message || 'This content needs corrections.', ...errors]
-          .join('\n'));
+          [error.file, error.path, error.message].filter(Boolean).join(' · '),
+        );
+        setPackageInstallStatus([result.message || 'This content needs corrections.', ...errors].join('\n'));
         $('repair-import-btn').hidden = false;
         return;
       }
@@ -115,9 +138,7 @@
           updateConstructionPlans();
         }
       }
-      setPackageInstallStatus(
-        `Installed ${result.file_name || 'package archive'} · available for campaign setup`
-      );
+      setPackageInstallStatus(`Installed ${result.file_name || 'package archive'} · available for campaign setup`);
       void refreshRulesetBrowser(candidateId || null);
     } catch (e) {
       setPackageInstallStatus(uploadCommandError('Package installation', e));
@@ -135,7 +156,10 @@
     }
     // The repair Builder's first call starts by itself, so its settings are chosen first.
     const start = await chooseChatStart({
-      role: 'builder', title: 'Start repair Builder', action: 'Start repair', model: selected,
+      role: 'builder',
+      title: 'Start repair Builder',
+      action: 'Start repair',
+      model: selected,
     });
     if (!start) {
       setPackageInstallStatus('Repair not started. Nothing was sent to the model.');
@@ -144,9 +168,12 @@
     $('repair-import-btn').disabled = true;
     try {
       const chat = await state.bridge.start_import_repair({
-        repair_id: repair.repair_id, operation_id: `repair-${crypto.randomUUID()}`,
-        provider_id: start.provider_id, model_id: start.model_id,
-        reasoning_effort: start.reasoning_effort, speed: start.speed,
+        repair_id: repair.repair_id,
+        operation_id: `repair-${crypto.randomUUID()}`,
+        provider_id: start.provider_id,
+        model_id: start.model_id,
+        reasoning_effort: start.reasoning_effort,
+        speed: start.speed,
       });
       state.pendingImportRepair = null;
       $('repair-import-btn').hidden = true;
@@ -166,9 +193,9 @@
     return packageId === 'sylvia.srd-lite.bg3' ? 'SRD Lite' : label || packageId;
   }
   function rulesetCandidateLabel(candidate) {
-    const entries = candidate && candidate.package_lock && candidate.package_lock.entries || [];
+    const entries = (candidate && candidate.package_lock && candidate.package_lock.entries) || [];
     const primary = entries.find((entry) => entry.role === 'primary') || entries[0];
-    if (!primary) return String(candidate && candidate.candidate_id || 'Installed ruleset');
+    if (!primary) return String((candidate && candidate.candidate_id) || 'Installed ruleset');
     return `${rulesetPackageName(primary.package_id, primary.label)} ${primary.version}`;
   }
   function resetRulesetBrowser(message) {
@@ -193,10 +220,13 @@
       const candidates = await state.bridge.package_candidates();
       state.rulesetCandidates = Array.isArray(candidates) ? candidates : [];
       candidateSelect.innerHTML = state.rulesetCandidates.length
-        ? state.rulesetCandidates.map((candidate) =>
-          `<option value="${escapeHtml(candidate.candidate_id)}">` +
-          `${escapeHtml(rulesetCandidateLabel(candidate))}</option>`
-        ).join('')
+        ? state.rulesetCandidates
+            .map(
+              (candidate) =>
+                `<option value="${escapeHtml(candidate.candidate_id)}">` +
+                `${escapeHtml(rulesetCandidateLabel(candidate))}</option>`,
+            )
+            .join('')
         : '<option value="">No installed rulesets</option>';
       candidateSelect.disabled = state.rulesetCandidates.length === 0;
       const requested = preferredCandidateId || candidateSelect.value;
@@ -217,20 +247,21 @@
   }
   function renderRulesetCompareOptions() {
     const selected = $('ruleset-candidate-select').value;
-    const alternatives = state.rulesetCandidates.filter(
-      (candidate) => candidate.candidate_id !== selected
-    );
-    $('ruleset-compare-select').innerHTML = '<option value="">Compare with…</option>' +
-      alternatives.map((candidate) =>
-        `<option value="${escapeHtml(candidate.candidate_id)}">` +
-        `${escapeHtml(rulesetCandidateLabel(candidate))}</option>`
-      ).join('');
+    const alternatives = state.rulesetCandidates.filter((candidate) => candidate.candidate_id !== selected);
+    $('ruleset-compare-select').innerHTML =
+      '<option value="">Compare with…</option>' +
+      alternatives
+        .map(
+          (candidate) =>
+            `<option value="${escapeHtml(candidate.candidate_id)}">` +
+            `${escapeHtml(rulesetCandidateLabel(candidate))}</option>`,
+        )
+        .join('');
     $('ruleset-compare-select').disabled = alternatives.length === 0;
     updateRulesetCompareButton();
   }
   function updateRulesetCompareButton() {
-    $('ruleset-compare-btn').disabled = !$('ruleset-candidate-select').value ||
-      !$('ruleset-compare-select').value;
+    $('ruleset-compare-btn').disabled = !$('ruleset-candidate-select').value || !$('ruleset-compare-select').value;
   }
   async function inspectSelectedRulesetCandidate() {
     const candidateId = $('ruleset-candidate-select').value;
@@ -240,17 +271,20 @@
     try {
       state.rulesetInspection = await state.bridge.inspect_package_candidate(candidateId);
       state.rulesetPackageIndex = 0;
-      const packages = state.rulesetInspection && state.rulesetInspection.packages || [];
+      const packages = (state.rulesetInspection && state.rulesetInspection.packages) || [];
       $('ruleset-inspection-status').textContent = packages.length
         ? `${packages.length} package${packages.length === 1 ? '' : 's'} included in this ruleset.`
         : 'No package files are available to view.';
       $('ruleset-export-btn').disabled = packages.length === 0;
       $('ruleset-browser-grid').hidden = packages.length === 0;
-      $('ruleset-package-list').innerHTML = packages.map((item, index) =>
-        `<button type="button" data-ruleset-package-index="${index}">` +
-        `${escapeHtml(rulesetPackageName(item.id, item.label))}<small>${escapeHtml(rulesetPackageName(item.id))} ` +
-        `${escapeHtml(item.version)} · ${escapeHtml(item.role)}</small></button>`
-      ).join('');
+      $('ruleset-package-list').innerHTML = packages
+        .map(
+          (item, index) =>
+            `<button type="button" data-ruleset-package-index="${index}">` +
+            `${escapeHtml(rulesetPackageName(item.id, item.label))}<small>${escapeHtml(rulesetPackageName(item.id))} ` +
+            `${escapeHtml(item.version)} · ${escapeHtml(item.role)}</small></button>`,
+        )
+        .join('');
       if (packages.length) selectRulesetPackage(0);
     } catch (error) {
       resetRulesetBrowser(friendlyCommandError('Ruleset inspection failed', error));
@@ -263,7 +297,7 @@
     return plainTextNoticePath(path) || /\.(?:ya?ml|json|md|txt)$/i.test(String(path || ''));
   }
   function selectRulesetPackage(index) {
-    const packages = state.rulesetInspection && state.rulesetInspection.packages || [];
+    const packages = (state.rulesetInspection && state.rulesetInspection.packages) || [];
     if (!Number.isInteger(index) || index < 0 || index >= packages.length) return;
     state.rulesetPackageIndex = index;
     const item = packages[index];
@@ -274,10 +308,11 @@
     const actionNames = (item.public_actions || []).map((action) => action.name);
     const privateNames = item.private_mechanics || [];
     // An identity card: name and version, the publisher, format facts, then the long name lists folded.
-    const nameList = (label, names) => names.length
-      ? `<details class="ruleset-identity-list"><summary>${label} <span>${names.length}</span></summary>` +
-        `<div>${names.map((name) => `<code>${escapeHtml(name)}</code>`).join('')}</div></details>`
-      : `<p class="ruleset-identity-none">${label} none</p>`;
+    const nameList = (label, names) =>
+      names.length
+        ? `<details class="ruleset-identity-list"><summary>${label} <span>${names.length}</span></summary>` +
+          `<div>${names.map((name) => `<code>${escapeHtml(name)}</code>`).join('')}</div></details>`
+        : `<p class="ruleset-identity-none">${label} none</p>`;
     $('ruleset-identity').innerHTML =
       '<div class="ruleset-identity-head"><div>' +
       `<strong>${escapeHtml(rulesetPackageName(item.id, item.label))}</strong>` +
@@ -288,36 +323,49 @@
       `<div><dt>host</dt><dd>${escapeHtml(compatibility.host_contract)}</dd></div>` +
       `<div><dt>runtime</dt><dd>${escapeHtml(compatibility.runtime_format)}</dd></div>` +
       `<div class="ruleset-identity-hash"><dt>content</dt><dd>${escapeHtml(item.content_sha256)}</dd></div></dl>` +
-      nameList('public actions', actionNames) + nameList('private mechanics', privateNames);
+      nameList('public actions', actionNames) +
+      nameList('private mechanics', privateNames);
     $('ruleset-identity').hidden = false;
     const support = item.support_counts || {};
-    const supportEntries = Object.entries(support).sort(([left], [right]) =>
-      left.localeCompare(right)
-    );
+    const supportEntries = Object.entries(support).sort(([left], [right]) => left.localeCompare(right));
     $('ruleset-support-counts').innerHTML = supportEntries.length
-      ? supportEntries.map(([resolution, count]) =>
-        `<span class="ruleset-support-count">${escapeHtml(rulesetSupportLabel(resolution))} · ` +
-        `${escapeHtml(count)}</span>`
-      ).join('')
+      ? supportEntries
+          .map(
+            ([resolution, count]) =>
+              `<span class="ruleset-support-count">${escapeHtml(rulesetSupportLabel(resolution))} · ` +
+              `${escapeHtml(count)}</span>`,
+          )
+          .join('')
       : '<span class="ruleset-support-count">No gameplay support information provided</span>';
     $('ruleset-support-counts').parentElement.hidden = false;
-    $('ruleset-file-list').innerHTML = (item.files || []).map((file) => {
-      const previewable = previewableRulesetPath(file.path);
-      return `<button type="button" data-ruleset-file-path="${escapeHtml(file.path)}" ` +
-        `${previewable ? '' : 'disabled '}>${escapeHtml(file.path)}` +
-        `<small>${escapeHtml(file.bytes)} bytes · ` +
-        `${previewable ? 'read-only preview' : 'export-only'}</small></button>`;
-    }).join('');
+    $('ruleset-file-list').innerHTML = (item.files || [])
+      .map((file) => {
+        const previewable = previewableRulesetPath(file.path);
+        return (
+          `<button type="button" data-ruleset-file-path="${escapeHtml(file.path)}" ` +
+          `${previewable ? '' : 'disabled '}>${escapeHtml(file.path)}` +
+          `<small>${escapeHtml(file.bytes)} bytes · ` +
+          `${previewable ? 'read-only preview' : 'export-only'}</small></button>`
+        );
+      })
+      .join('');
     $('ruleset-preview').hidden = true;
   }
   function rulesetSupportLabel(resolution) {
-    return ({ not_applicable: 'Not applicable', engine_family: 'Shared game rules',
-      engine_specialized: 'Specific game rules', hybrid: 'Game rules with GM judgement',
-      gm_adjudicated: 'GM judgement', unsupported: 'Not supported' })[resolution] || panelIdentifierLabel(resolution);
+    return (
+      {
+        not_applicable: 'Not applicable',
+        engine_family: 'Shared game rules',
+        engine_specialized: 'Specific game rules',
+        hybrid: 'Game rules with GM judgement',
+        gm_adjudicated: 'GM judgement',
+        unsupported: 'Not supported',
+      }[resolution] || panelIdentifierLabel(resolution)
+    );
   }
   async function previewRulesetFile(path) {
     const candidateId = $('ruleset-candidate-select').value;
-    const packages = state.rulesetInspection && state.rulesetInspection.packages || [];
+    const packages = (state.rulesetInspection && state.rulesetInspection.packages) || [];
     const item = packages[state.rulesetPackageIndex];
     if (!candidateId || !item || !state.bridge || !state.bridge.package_candidate_text) return;
     $('ruleset-inspection-status').textContent = `Reading ${path}…`;
@@ -326,16 +374,17 @@
       $('ruleset-preview-title').textContent = preview.path;
       $('ruleset-preview-meta').textContent = `${preview.bytes} bytes · ${preview.sha256}`;
       $('ruleset-file-preview').textContent = preview.content;
-      $('ruleset-file-preview').classList.toggle('wrap-prose', plainTextNoticePath(path) || /\.(?:md|txt)$/i.test(path));
+      $('ruleset-file-preview').classList.toggle(
+        'wrap-prose',
+        plainTextNoticePath(path) || /\.(?:md|txt)$/i.test(path),
+      );
       $('ruleset-preview').hidden = false;
       $('ruleset-inspection-status').textContent = 'Read-only installed file preview.';
       document.querySelectorAll('[data-ruleset-file-path]').forEach((button) => {
         button.classList.toggle('active', button.dataset.rulesetFilePath === path);
       });
     } catch (error) {
-      $('ruleset-inspection-status').textContent = friendlyCommandError(
-        'Installed file preview failed', error
-      );
+      $('ruleset-inspection-status').textContent = friendlyCommandError('Installed file preview failed', error);
     }
   }
   async function compareRulesetCandidates() {
@@ -347,15 +396,21 @@
       const changes = comparison.changes || [];
       $('ruleset-compare-result').innerHTML = changes.length
         ? `<strong>${changes.length} package change${changes.length === 1 ? '' : 's'}</strong>` +
-          changes.map((change) => `<div>${escapeHtml(change.package_id)} · ` +
-            `${escapeHtml(change.change)}${change.changed_files && change.changed_files.length
-              ? ` · ${escapeHtml(change.changed_files.join(', '))}` : ''}</div>`).join('')
+          changes
+            .map(
+              (change) =>
+                `<div>${escapeHtml(change.package_id)} · ` +
+                `${escapeHtml(change.change)}${
+                  change.changed_files && change.changed_files.length
+                    ? ` · ${escapeHtml(change.changed_files.join(', '))}`
+                    : ''
+                }</div>`,
+            )
+            .join('')
         : '<strong>The installed packages are identical.</strong>';
       $('ruleset-compare-result').hidden = false;
     } catch (error) {
-      $('ruleset-compare-result').textContent = friendlyCommandError(
-        'Ruleset comparison failed', error
-      );
+      $('ruleset-compare-result').textContent = friendlyCommandError('Ruleset comparison failed', error);
       $('ruleset-compare-result').hidden = false;
     }
   }
@@ -364,25 +419,29 @@
     if (!candidateId || !state.bridge || !state.bridge.export_package_candidate_file) return;
     $('ruleset-inspection-status').textContent = 'Choose where to save the package…';
     try {
-      const result = await state.bridge.export_package_candidate_file(
-        `ruleset-export-${Date.now()}`,
-        candidateId,
-      );
-      $('ruleset-inspection-status').textContent = result.status === 'cancelled'
-        ? 'Package export cancelled.'
-        : `Exported ${result.file_name || 'ruleset package'}.`;
+      const result = await state.bridge.export_package_candidate_file(`ruleset-export-${Date.now()}`, candidateId);
+      $('ruleset-inspection-status').textContent =
+        result.status === 'cancelled'
+          ? 'Package export cancelled.'
+          : `Exported ${result.file_name || 'ruleset package'}.`;
     } catch (error) {
-      $('ruleset-inspection-status').textContent = friendlyCommandError(
-        'Package export failed', error
-      );
+      $('ruleset-inspection-status').textContent = friendlyCommandError('Package export failed', error);
     }
   }
 
   // ---- Public API ----
   window.SylviaRulesetBrowser = {
-    compareRulesetCandidates, confirmSelectedCharacterCard, exportRulesetCandidate,
-    inspectSelectedRulesetCandidate, installSelectedPackage, previewRulesetFile,
-    previewSelectedCharacterCard, refreshRulesetBrowser, rulesetPackageName, selectRulesetPackage,
-    startImportRepair, updateRulesetCompareButton,
+    compareRulesetCandidates,
+    confirmSelectedCharacterCard,
+    exportRulesetCandidate,
+    inspectSelectedRulesetCandidate,
+    installSelectedPackage,
+    previewRulesetFile,
+    previewSelectedCharacterCard,
+    refreshRulesetBrowser,
+    rulesetPackageName,
+    selectRulesetPackage,
+    startImportRepair,
+    updateRulesetCompareButton,
   };
 })();

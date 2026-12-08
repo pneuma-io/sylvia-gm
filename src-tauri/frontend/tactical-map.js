@@ -6,9 +6,21 @@
   const { lateBound, state } = window.SylviaState;
   const { escapeHtml } = window.SylviaDom;
   const {
-    actionBindsActor, actorInitials, currentPanelRenderContext, entityTone, gamePanels, mapLegendMarkup,
-    mapStatusMarkup, mapTokenDecorations, panelActionCheckKey, panelPlayerReason, panelRenderScope,
-    renderRulesetPanelProjection, selectedMapActorMarkup, shotControlsMarkup, tacticalActorId,
+    actionBindsActor,
+    actorInitials,
+    currentPanelRenderContext,
+    entityTone,
+    gamePanels,
+    mapLegendMarkup,
+    mapStatusMarkup,
+    mapTokenDecorations,
+    panelActionCheckKey,
+    panelPlayerReason,
+    panelRenderScope,
+    renderRulesetPanelProjection,
+    selectedMapActorMarkup,
+    shotControlsMarkup,
+    tacticalActorId,
     tacticalControlsActor,
   } = window.SylviaGamePanels;
   // Defined in scripts that load after this one: looked up when called.
@@ -20,47 +32,71 @@
     const map = data && data.map;
     const bounds = map && map.bounds;
     const grid = map && map.grid;
-    if (!bounds || !Array.isArray(bounds.min) || !Array.isArray(bounds.max) ||
-        !grid || !Number.isFinite(grid.cell_size) || grid.cell_size <= 0) return null;
+    if (
+      !bounds ||
+      !Array.isArray(bounds.min) ||
+      !Array.isArray(bounds.max) ||
+      !grid ||
+      !Number.isFinite(grid.cell_size) ||
+      grid.cell_size <= 0
+    )
+      return null;
     const width = (bounds.max[0] - bounds.min[0]) / grid.cell_size;
     const height = (bounds.max[1] - bounds.min[1]) / grid.cell_size;
-    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0 ||
-        (continuous ? Math.max(width, height) > 128 : Math.ceil(width) * Math.ceil(height) > 4096)) return null;
-    if (!continuous) return { width: Math.ceil(width), height: Math.ceil(height),
-      lower: bounds.min, upper: bounds.max, cellSize: grid.cell_size };
+    if (
+      !Number.isFinite(width) ||
+      !Number.isFinite(height) ||
+      width <= 0 ||
+      height <= 0 ||
+      (continuous ? Math.max(width, height) > 128 : Math.ceil(width) * Math.ceil(height) > 4096)
+    )
+      return null;
+    if (!continuous)
+      return {
+        width: Math.ceil(width),
+        height: Math.ceil(height),
+        lower: bounds.min,
+        upper: bounds.max,
+        cellSize: grid.cell_size,
+      };
     return { width, height, lower: bounds.min, upper: bounds.max, cellSize: grid.cell_size };
   }
   // Refresh ordinary target aim from the current body; discard stale cell-based intent.
   function tacticalSelection(surface) {
     const current = state.tacticalSelections[surface.id];
-    const projected = surface.data && surface.data.selection &&
-      typeof surface.data.selection === 'object' ? surface.data.selection : {};
+    const projected =
+      surface.data && surface.data.selection && typeof surface.data.selection === 'object'
+        ? surface.data.selection
+        : {};
     const sameRevision = current && current.map_revision === surface.data.map_revision;
-    const selection = sameRevision ? current : {
-      ...projected,
-      ...(current?.actor ? { actor: current.actor } : {}),
-      ...(current?.target ? { target: current.target } : {}),
-      ...(current?.zone ? { zone: current.zone } : {}),
-      ...(current?.device ? { device: current.device } : {}),
-      map_revision: surface.data.map_revision,
-    };
+    const selection = sameRevision
+      ? current
+      : {
+          ...projected,
+          ...(current?.actor ? { actor: current.actor } : {}),
+          ...(current?.target ? { target: current.target } : {}),
+          ...(current?.zone ? { zone: current.zone } : {}),
+          ...(current?.device ? { device: current.device } : {}),
+          map_revision: surface.data.map_revision,
+        };
     if (!sameRevision) {
       for (const key of ['destination', 'aim_point', 'area', 'orientation', 'path']) {
         delete selection[key];
       }
     }
-    if (selection.actor && (!tacticalControlsActor(surface, selection.actor) ||
-        !surface.data.entities?.some((entity) => entity.id === selection.actor))) {
+    if (
+      selection.actor &&
+      (!tacticalControlsActor(surface, selection.actor) ||
+        !surface.data.entities?.some((entity) => entity.id === selection.actor))
+    ) {
       selection.actor = null;
       delete selection.path;
     }
-    if (selection.target &&
-        !surface.data.entities?.some((entity) => entity.id === selection.target)) {
+    if (selection.target && !surface.data.entities?.some((entity) => entity.id === selection.target)) {
       selection.target = null;
       delete selection.aim_point;
     }
-    if (!sameRevision && selection.target && !current?.destination &&
-        (!current || Array.isArray(current.aim_point))) {
+    if (!sameRevision && selection.target && !current?.destination && (!current || Array.isArray(current.aim_point))) {
       const targetAim = tacticalTargetSelection(surface, selection.target).aim_point;
       if (targetAim) selection.aim_point = targetAim;
     }
@@ -98,24 +134,17 @@
     const nearest = Math.round((low + high) / 2);
     const coordinate = nearest >= low && nearest <= high ? nearest : (low + high) / 2;
     const offset = (coordinate - low) * 32;
-    return vertical ? `left:${offset}px;top:0;height:100%;width:0` :
-      `top:${offset}px;left:0;width:100%;height:0`;
+    return vertical ? `left:${offset}px;top:0;height:100%;width:0` : `top:${offset}px;left:0;width:100%;height:0`;
   }
   function tacticalOccupiedCellsStyle(volume, dimensions) {
-    const minX = Math.max(0, Math.floor(
-      (volume.min[0] - dimensions.lower[0]) / dimensions.cellSize
-    ));
-    const minY = Math.max(0, Math.floor(
-      (volume.min[1] - dimensions.lower[1]) / dimensions.cellSize
-    ));
-    const maxX = Math.min(dimensions.width, Math.ceil(
-      (volume.max[0] - dimensions.lower[0]) / dimensions.cellSize
-    ));
-    const maxY = Math.min(dimensions.height, Math.ceil(
-      (volume.max[1] - dimensions.lower[1]) / dimensions.cellSize
-    ));
-    return `left:${minX * 32}px;top:${minY * 32}px;` +
-      `width:${Math.max(0, maxX - minX) * 32}px;height:${Math.max(0, maxY - minY) * 32}px`;
+    const minX = Math.max(0, Math.floor((volume.min[0] - dimensions.lower[0]) / dimensions.cellSize));
+    const minY = Math.max(0, Math.floor((volume.min[1] - dimensions.lower[1]) / dimensions.cellSize));
+    const maxX = Math.min(dimensions.width, Math.ceil((volume.max[0] - dimensions.lower[0]) / dimensions.cellSize));
+    const maxY = Math.min(dimensions.height, Math.ceil((volume.max[1] - dimensions.lower[1]) / dimensions.cellSize));
+    return (
+      `left:${minX * 32}px;top:${minY * 32}px;` +
+      `width:${Math.max(0, maxX - minX) * 32}px;height:${Math.max(0, maxY - minY) * 32}px`
+    );
   }
   function tacticalGeometryInfo(item, data) {
     const display = item.display && typeof item.display === 'object' ? item.display : {};
@@ -124,34 +153,43 @@
     const unit = data.map.grid.unit || '';
     const heightText = `${height}${unit ? ` ${unit}` : ''}`;
     const shortHeight = Number(height.toFixed(2)).toString();
-    const authoredHeight = typeof display.height_label === 'string' && display.height_label.trim()
-      ? display.height_label.trim() : null;
+    const authoredHeight =
+      typeof display.height_label === 'string' && display.height_label.trim() ? display.height_label.trim() : null;
     const grid = data.map.grid;
     const origin = grid.origin || data.map.bounds.min;
-    const occupiedWidths = [0, 1].map((axis) => Math.ceil(
-      (item.volume.max[axis] - origin[axis]) / grid.cell_size
-    ) - Math.floor((item.volume.min[axis] - origin[axis]) / grid.cell_size));
+    const occupiedWidths = [0, 1].map(
+      (axis) =>
+        Math.ceil((item.volume.max[axis] - origin[axis]) / grid.cell_size) -
+        Math.floor((item.volume.min[axis] - origin[axis]) / grid.cell_size),
+    );
     const reservedCells = occupiedWidths[0] * occupiedWidths[1];
     return {
       label,
       heightText,
-      footprintSize: [0, 1].map((axis) =>
-        Number((item.volume.max[axis] - item.volume.min[axis]).toPrecision(12))
-      ).join(' × ') + (unit ? ` ${unit}` : ''),
-      material: typeof display.material_label === 'string' && display.material_label.trim()
-        ? display.material_label.trim() : 'Not specified',
+      footprintSize:
+        [0, 1].map((axis) => Number((item.volume.max[axis] - item.volume.min[axis]).toPrecision(12))).join(' × ') +
+        (unit ? ` ${unit}` : ''),
+      material:
+        typeof display.material_label === 'string' && display.material_label.trim()
+          ? display.material_label.trim()
+          : 'Not specified',
       shortHeight: `${shortHeight}${unit ? ` ${unit}` : ''}`,
       authoredHeight,
       occupiesCells: item.occupies_cells !== false,
-      footprint: item.occupies_cells !== false ? `${reservedCells} reserved grid ${reservedCells === 1 ? 'cell' : 'cells'}` : 'Physical edge barrier',
+      footprint:
+        item.occupies_cells !== false
+          ? `${reservedCells} reserved grid ${reservedCells === 1 ? 'cell' : 'cells'}`
+          : 'Physical edge barrier',
       movement: item.movement || 'unspecified',
       visibility: item.visibility || 'unspecified',
     };
   }
   function tacticalPreviewActions(surface) {
     return Array.isArray(surface && surface.actions)
-      ? surface.actions.filter((action) => action.map_preview_enabled === true || actionBindsActor(action)).sort((a,b) =>
-        Number(['move', 'move-walk'].includes(b.id)) - Number(['move', 'move-walk'].includes(a.id))) : [];
+      ? surface.actions
+          .filter((action) => action.map_preview_enabled === true || actionBindsActor(action))
+          .sort((a, b) => Number(['move', 'move-walk'].includes(b.id)) - Number(['move', 'move-walk'].includes(a.id)))
+      : [];
   }
   function tacticalPreviewState(surface, view) {
     const actions = tacticalPreviewActions(surface);
@@ -175,17 +213,22 @@
     const bindings = action?.bindings;
     if (!bindings || typeof bindings !== 'object') return null;
     const selection = tacticalSelection(surface);
-    const missing = new Set(Object.values(bindings).filter((source) =>
-      !['path', 'declared_action'].includes(source) && selection[source] == null
-    ));
+    const missing = new Set(
+      Object.values(bindings).filter(
+        (source) => !['path', 'declared_action'].includes(source) && selection[source] == null,
+      ),
+    );
     if (!missing.size) return null;
     const prompts = [];
     if (missing.has('actor')) prompts.push('Choose an acting character');
     if (missing.has('target')) prompts.push('Select a target');
     if (missing.has('zone')) prompts.push('Select a zone');
     if (missing.has('device')) prompts.push('Select a device');
-    if (['destination', 'area', 'orientation'].some((source) => missing.has(source)) ||
-        (missing.has('aim_point') && !missing.has('target'))) prompts.push(surface.renderer === 'coordinate_map' ? 'Select a map point' : 'Select a map cell');
+    if (
+      ['destination', 'area', 'orientation'].some((source) => missing.has(source)) ||
+      (missing.has('aim_point') && !missing.has('target'))
+    )
+      prompts.push(surface.renderer === 'coordinate_map' ? 'Select a map point' : 'Select a map cell');
     const instruction = prompts.length ? prompts.join(' and ') : 'Choose the required selections';
     return `${instruction} to preview ${action.label || action.id}.`;
   }
@@ -207,25 +250,35 @@
       if (contact && contact.id !== undefined) highlighted.add(String(contact.id));
     });
     const pathPoints = Array.isArray(mapPreview.path?.points)
-      ? mapPreview.path.points.map((point) => tacticalWorldPoint(point, dimensions)).filter(Boolean) : [];
+      ? mapPreview.path.points.map((point) => tacticalWorldPoint(point, dimensions)).filter(Boolean)
+      : [];
     const rayOrigin = tacticalWorldPoint(mapPreview.ray?.origin, dimensions);
     const rayDestination = tacticalWorldPoint(mapPreview.ray?.destination, dimensions);
-    const contactMarkers = contacts.map((contact) => tacticalWorldPoint(contact.point, dimensions))
-      .filter(Boolean).map((point) => `<circle class="tactical-preview-contact" ` +
-        `cx="${point[0]}" cy="${point[1]}" r="4"></circle>`).join('');
+    const contactMarkers = contacts
+      .map((contact) => tacticalWorldPoint(contact.point, dimensions))
+      .filter(Boolean)
+      .map((point) => `<circle class="tactical-preview-contact" ` + `cx="${point[0]}" cy="${point[1]}" r="4"></circle>`)
+      .join('');
     const zoneMarkers = (Array.isArray(mapPreview.crossed_zones) ? mapPreview.crossed_zones : [])
-      .map((zone) => tacticalWorldPoint(zone.point, dimensions)).filter(Boolean)
-      .map((point) => `<circle class="tactical-preview-zone" cx="${point[0]}" ` +
-        `cy="${point[1]}" r="3"></circle>`).join('');
+      .map((zone) => tacticalWorldPoint(zone.point, dimensions))
+      .filter(Boolean)
+      .map((point) => `<circle class="tactical-preview-zone" cx="${point[0]}" ` + `cy="${point[1]}" r="3"></circle>`)
+      .join('');
     return {
       highlighted,
-      svg: (pathPoints.length > 1
-        ? `<polyline class="tactical-preview-route" points="${pathPoints.map(
-          (point) => `${point[0]},${point[1]}`
-        ).join(' ')}"></polyline>` : '') +
-        (rayOrigin && rayDestination ? `<line class="tactical-preview-ray" ` +
-          `x1="${rayOrigin[0]}" y1="${rayOrigin[1]}" x2="${rayDestination[0]}" ` +
-          `y2="${rayDestination[1]}"></line>` : '') + contactMarkers + zoneMarkers,
+      svg:
+        (pathPoints.length > 1
+          ? `<polyline class="tactical-preview-route" points="${pathPoints
+              .map((point) => `${point[0]},${point[1]}`)
+              .join(' ')}"></polyline>`
+          : '') +
+        (rayOrigin && rayDestination
+          ? `<line class="tactical-preview-ray" ` +
+            `x1="${rayOrigin[0]}" y1="${rayOrigin[1]}" x2="${rayDestination[0]}" ` +
+            `y2="${rayDestination[1]}"></line>`
+          : '') +
+        contactMarkers +
+        zoneMarkers,
     };
   }
   // Explain public visibility and ray contacts without interpreting projectile penetration.
@@ -236,21 +289,31 @@
       const item = (items || []).find((entry) => entry.id === id);
       if (!item) return null;
       return typeof item.display?.label === 'string' && item.display.label.trim()
-        ? item.display.label.trim() : kind === 'geometry' ? 'Barrier' : 'Unit';
+        ? item.display.label.trim()
+        : kind === 'geometry'
+          ? 'Barrier'
+          : 'Unit';
     };
-    const names = (labels) => labels.slice(0, 4).join(' → ') +
-      (labels.length > 4 ? ` (+${labels.length - 4} more)` : '');
+    const names = (labels) =>
+      labels.slice(0, 4).join(' → ') + (labels.length > 4 ? ` (+${labels.length - 4} more)` : '');
     const fraction = preview.exposure?.fraction;
     if (Number.isFinite(fraction)) {
-      lines.push(fraction <= 0 ? 'Target hidden from this angle.' :
-        fraction >= 1 ? 'Target fully visible from this angle.' :
-        'Target partly visible from this angle.');
-      const cover = fraction < 1 && Array.isArray(preview.exposure.cover_ids)
-        ? preview.exposure.cover_ids.map((id) => publicLabel('geometry', id)).filter(Boolean) : [];
+      lines.push(
+        fraction <= 0
+          ? 'Target hidden from this angle.'
+          : fraction >= 1
+            ? 'Target fully visible from this angle.'
+            : 'Target partly visible from this angle.',
+      );
+      const cover =
+        fraction < 1 && Array.isArray(preview.exposure.cover_ids)
+          ? preview.exposure.cover_ids.map((id) => publicLabel('geometry', id)).filter(Boolean)
+          : [];
       if (cover.length) lines.push(`Obscuring cover: ${names(cover)}.`);
     }
     const contacts = Array.isArray(preview.ray?.contacts)
-      ? preview.ray.contacts.map((contact) => publicLabel(contact.kind, contact.id)).filter(Boolean) : [];
+      ? preview.ray.contacts.map((contact) => publicLabel(contact.kind, contact.id)).filter(Boolean)
+      : [];
     if (contacts.length) lines.push(`Firing line meets: ${names(contacts)}.`);
     return lines.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
   }
@@ -264,65 +327,82 @@
     }
     const preview = selected.check.map_preview;
     // A preview never changes state; the owner rechecks the action when it actually runs.
-    const previewOnly = `<div class="preview-only-note">${sequenceModeActive()
-      ? 'Preview only · queuing adds an unvalidated intent; Sylvia’s rules recheck it on Execute.'
-      : 'Preview only · Sylvia’s rules recheck it when you commit.'}</div>`;
+    const previewOnly = `<div class="preview-only-note">${
+      sequenceModeActive()
+        ? 'Preview only · queuing adds an unvalidated intent; Sylvia’s rules recheck it on Execute.'
+        : 'Preview only · Sylvia’s rules recheck it when you commit.'
+    }</div>`;
     const unavailable = !selected.check.available
       ? `<div class="tactical-preview-unavailable">${escapeHtml(
-        panelPlayerReason(selected.check.reason) || 'This action is unavailable.'
-      )}</div>` : '';
-    if (!preview) return (unavailable || rulesetCardMarkup(selected.check.preview, '') ||
-      'Cost preview unavailable. Committing spends the action’s normal resources.') + previewOnly;
-    if (preview.map_revision !== surface.data.map_revision ||
-        (surface.data.map.id && preview.map_id !== surface.data.map.id)) {
+          panelPlayerReason(selected.check.reason) || 'This action is unavailable.',
+        )}</div>`
+      : '';
+    if (!preview)
+      return (
+        (unavailable ||
+          rulesetCardMarkup(selected.check.preview, '') ||
+          'Cost preview unavailable. Committing spends the action’s normal resources.') + previewOnly
+      );
+    if (
+      preview.map_revision !== surface.data.map_revision ||
+      (surface.data.map.id && preview.map_id !== surface.data.map.id)
+    ) {
       return 'This map preview is out of date. Change the selection to check again.';
     }
     const parts = [];
     if (preview.path) {
-      parts.push(preview.path.truncated ? 'Route search reached its limit' :
-        preview.path.found === false ? 'No route found' :
-        `Route cost ${Number(preview.path.cost.toFixed(2))}`);
+      parts.push(
+        preview.path.truncated
+          ? 'Route search reached its limit'
+          : preview.path.found === false
+            ? 'No route found'
+            : `Route cost ${Number(preview.path.cost.toFixed(2))}`,
+      );
     }
-    if (preview.ray) parts.push(`Objects along firing line: ${Array.isArray(preview.ray.contacts) ? preview.ray.contacts.length : 0}`);
+    if (preview.ray)
+      parts.push(`Objects along firing line: ${Array.isArray(preview.ray.contacts) ? preview.ray.contacts.length : 0}`);
     if (preview.exposure && Number.isFinite(preview.exposure.fraction)) {
       parts.push(`Exposed silhouette: ${Math.round(preview.exposure.fraction * 100)}%`);
     }
     if (Array.isArray(preview.crossed_zones)) parts.push(`${preview.crossed_zones.length} crossed zones`);
     const card = rulesetCardMarkup(selected.check.preview, '');
-    return unavailable + (card || '') +
+    return (
+      unavailable +
+      (card || '') +
       `<div>${parts.map(escapeHtml).join(' · ') || 'Map preview available.'}</div>` +
       tacticalFiringExplanation(preview, surface.data) +
-      `<div>${escapeHtml(preview.notice || '')}</div>` + previewOnly;
+      `<div>${escapeHtml(preview.notice || '')}</div>` +
+      previewOnly
+    );
   }
   // Read only the map's public posture and physical height; rulesets own their meaning.
   function tacticalPostureText(entity, data) {
     if (!entity) return '';
     const stance = typeof entity.display?.stance === 'string' ? entity.display.stance : '';
     const height = Number.isFinite(entity.height)
-      ? `${Number(entity.height.toFixed(2))}${data?.map?.grid?.unit ? ` ${data.map.grid.unit}` : ''} high` : '';
+      ? `${Number(entity.height.toFixed(2))}${data?.map?.grid?.unit ? ` ${data.map.grid.unit}` : ''} high`
+      : '';
     return [stance, height].filter(Boolean).join(', ');
   }
   // Map only public display states to fixed visual classes.
   function tacticalZoneStateClass(zone) {
-    const status = typeof zone?.display?.state === 'string'
-      ? zone.display.state.trim().toLowerCase() : '';
+    const status = typeof zone?.display?.state === 'string' ? zone.display.state.trim().toLowerCase() : '';
     if (status === 'burning') return ' tactical-zone-burning';
-    if (status === 'preview' || status === 'pending preview' ||
-        status === 'pending; spell has not resolved') return ' tactical-zone-preview';
+    if (status === 'preview' || status === 'pending preview' || status === 'pending; spell has not resolved')
+      return ' tactical-zone-preview';
     return '';
   }
   // Project the admitted public query volume onto XY; no recipient or mechanical queries run here.
   function tacticalZoneDisplayPath(shape, dimensions) {
-    const unit = vector => {
+    const unit = (vector) => {
       if (!Array.isArray(vector) || vector.length !== 3 || !vector.every(Number.isFinite)) return null;
       const norm = Math.hypot(...vector);
-      return norm > 0 && Number.isFinite(norm) ? vector.map(value => value / norm) : null;
+      return norm > 0 && Number.isFinite(norm) ? vector.map((value) => value / norm) : null;
     };
-    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1],
-      a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-    const point = value => tacticalWorldPoint(value, dimensions);
-    const pathPoint = value => `${value[0]},${value[1]}`;
-    const positive = value => Number.isFinite(value) && value > 0;
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const point = (value) => tacticalWorldPoint(value, dimensions);
+    const pathPoint = (value) => `${value[0]},${value[1]}`;
+    const positive = (value) => Number.isFinite(value) && value > 0;
     const axis = unit(shape?.direction);
     if (!axis || !positive(shape.length)) return '';
     if (shape.kind === 'prism') {
@@ -335,18 +415,19 @@
       for (const length of [0, shape.length]) {
         for (const width of [-shape.width / 2, shape.width / 2]) {
           for (const height of [-shape.height / 2, shape.height / 2]) {
-            const corner = point(shape.origin.map((value, i) =>
-              value + axis[i] * length + side[i] * width + up[i] * height));
+            const corner = point(
+              shape.origin.map((value, i) => value + axis[i] * length + side[i] * width + up[i] * height),
+            );
             if (!corner) return '';
             corners.push(corner);
           }
         }
       }
-      const points = corners.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+      const points = corners
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1])
         .filter((value, i, rows) => !i || value[0] !== rows[i - 1][0] || value[1] !== rows[i - 1][1]);
-      const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) -
-        (b[1] - a[1]) * (c[0] - a[0]);
-      const half = rows => {
+      const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      const half = (rows) => {
         const hull = [];
         for (const value of rows) {
           while (hull.length > 1 && turn(hull[hull.length - 2], hull[hull.length - 1], value) <= 0) hull.pop();
@@ -365,10 +446,10 @@
     const horizontal = Math.hypot(axis[0], axis[1]);
     const u = horizontal ? [axis[0] / horizontal, axis[1] / horizontal] : [1, 0];
     const v = [-u[1], u[0]];
-    const radius = shape.radius * 32 / dimensions.cellSize;
+    const radius = (shape.radius * 32) / dimensions.cellSize;
     const minor = radius * Math.abs(axis[2]);
-    const distance = shape.length * horizontal * 32 / dimensions.cellSize;
-    const rotate = Math.atan2(u[1], u[0]) * 180 / Math.PI;
+    const distance = (shape.length * horizontal * 32) / dimensions.cellSize;
+    const rotate = (Math.atan2(u[1], u[0]) * 180) / Math.PI;
     const at = (x, y) => [base[0] + u[0] * x + v[0] * y, base[1] + u[1] * x + v[1] * y];
     if (![radius, minor, distance].every(Number.isFinite)) return '';
     if (minor === 0) {
@@ -377,28 +458,29 @@
     if (distance <= minor) {
       const right = pathPoint(at(minor, 0));
       const left = pathPoint(at(-minor, 0));
-      return `M${right} A${minor},${radius} ${rotate} 1 1 ${left} ` +
-        `A${minor},${radius} ${rotate} 1 1 ${right} Z`;
+      return `M${right} A${minor},${radius} ${rotate} 1 1 ${left} ` + `A${minor},${radius} ${rotate} 1 1 ${right} Z`;
     }
     const x = -minor * (minor / distance);
     const y = radius * Math.sqrt(Math.max(0, 1 - (minor / distance) ** 2));
-    return `M${pathPoint(apex)} L${pathPoint(at(x, y))} ` +
-      `A${minor},${radius} ${rotate} 1 0 ${pathPoint(at(x, -y))} Z`;
+    return (
+      `M${pathPoint(apex)} L${pathPoint(at(x, y))} ` + `A${minor},${radius} ${rotate} 1 0 ${pathPoint(at(x, -y))} Z`
+    );
   }
   // Draw declared display geometry in the map's coordinate frame, clipped and pass-through.
   function tacticalZoneDisplayMarkup(zone, dimensions) {
     const path = tacticalZoneDisplayPath(zone?.display?.display_geometry, dimensions);
     if (!path) return '';
     const stateClass = tacticalZoneStateClass(zone);
-    const color = stateClass.includes('preview') ? '#a69bea' :
-      stateClass.includes('burning') ? '#ed9d45' : '#66cc99';
+    const color = stateClass.includes('preview') ? '#a69bea' : stateClass.includes('burning') ? '#ed9d45' : '#66cc99';
     const label = [zone.display.label, zone.display.state].filter(Boolean).join(' · ');
-    return `<svg class="tactical-map-preview-overlay tactical-zone-display-overlay" ` +
+    return (
+      `<svg class="tactical-map-preview-overlay tactical-zone-display-overlay" ` +
       `viewBox="0 0 ${dimensions.width * 32} ${dimensions.height * 32}" role="img" ` +
       `aria-label="${escapeHtml(label)}" style="z-index:3;overflow:hidden;pointer-events:none">` +
       `<path class="tactical-zone-exact${stateClass}" d="${path}" fill="${color}" ` +
       `fill-opacity="0.13" stroke="${color}" stroke-width="2" ` +
-      `stroke-dasharray="5 4" vector-effect="non-scaling-stroke"></path></svg>`;
+      `stroke-dasharray="5 4" vector-effect="non-scaling-stroke"></path></svg>`
+    );
   }
   // Describe public map zones once per presentation, keeping cell overlays pass-through.
   function tacticalZoneLegend(zones) {
@@ -408,268 +490,424 @@
       const display = zone.display;
       if (!display || typeof display.label !== 'string' || !display.label.trim()) return;
       const details = [display.state, display.height_label].filter(
-        (value) => typeof value === 'string' && value.trim()
+        (value) => typeof value === 'string' && value.trim(),
       );
       const key = JSON.stringify([display.label, ...details]);
-      entries.set(key, `<li class="tactical-zone-key${tacticalZoneStateClass(zone)}">` +
-        `<strong>${escapeHtml(display.label)}</strong>` +
-        (details.length ? `<span>${details.map(escapeHtml).join(' · ')}</span>` : '') + '</li>');
+      entries.set(
+        key,
+        `<li class="tactical-zone-key${tacticalZoneStateClass(zone)}">` +
+          `<strong>${escapeHtml(display.label)}</strong>` +
+          (details.length ? `<span>${details.map(escapeHtml).join(' · ')}</span>` : '') +
+          '</li>',
+      );
     });
-    return entries.size ? '<div class="tactical-zone-legend" aria-label="Map effects">' +
-      '<span>Map effects</span><ul>' + Array.from(entries.values()).join('') + '</ul></div>' : '';
+    return entries.size
+      ? '<div class="tactical-zone-legend" aria-label="Map effects">' +
+          '<span>Map effects</span><ul>' +
+          Array.from(entries.values()).join('') +
+          '</ul></div>'
+      : '';
   }
   function tacticalFocusKey(surface) {
-    return surface ? JSON.stringify([state.activeCampaignId, state.activeSessionId, surface.id,
-      surface.data?.map?.id || surface.id]) : null;
+    return surface
+      ? JSON.stringify([state.activeCampaignId, state.activeSessionId, surface.id, surface.data?.map?.id || surface.id])
+      : null;
   }
   function tacticalEntryCell(view, selection, surface, dimensions) {
-    const inside = (cell) => Array.isArray(cell) && Number.isInteger(cell[0]) && Number.isInteger(cell[1]) &&
-      cell[0] >= 0 && cell[1] >= 0 && cell[0] < dimensions.width && cell[1] < dimensions.height;
+    const inside = (cell) =>
+      Array.isArray(cell) &&
+      Number.isInteger(cell[0]) &&
+      Number.isInteger(cell[1]) &&
+      cell[0] >= 0 &&
+      cell[1] >= 0 &&
+      cell[0] < dimensions.width &&
+      cell[1] < dimensions.height;
     if (inside(view.focusCell)) return view.focusCell;
     // Leaving a campaign resets map views; the remembered cell returns with the same campaign and session.
     const remembered = state.tacticalFocusCells[tacticalFocusKey(surface)];
     if (inside(remembered)) return remembered;
     if (inside(selection.destination)) return selection.destination;
     const actor = surface?.data?.entities?.find((item) => item.id === selection.actor);
-    const cell = Array.isArray(actor?.position) ? [
-      Math.floor((actor.position[0] - dimensions.lower[0]) / dimensions.cellSize),
-      Math.floor((actor.position[1] - dimensions.lower[1]) / dimensions.cellSize)] : null;
+    const cell = Array.isArray(actor?.position)
+      ? [
+          Math.floor((actor.position[0] - dimensions.lower[0]) / dimensions.cellSize),
+          Math.floor((actor.position[1] - dimensions.lower[1]) / dimensions.cellSize),
+        ]
+      : null;
     return inside(cell) ? cell : [0, 0];
   }
   function renderTacticalGridPanel(data, surfaceId) {
     if (typeof data?.unavailable_reason === 'string') {
       return `<div class="panel-empty" role="status">${escapeHtml(data.unavailable_reason)}</div>`;
     }
-    const continuous = state.panelProjection?.surfaces.find((item) => item.id === surfaceId)?.renderer === 'coordinate_map';
+    const continuous =
+      state.panelProjection?.surfaces.find((item) => item.id === surfaceId)?.renderer === 'coordinate_map';
     const dimensions = tacticalDimensions(data, continuous);
     if (!dimensions) return '<div class="panel-empty">Tactical map is unavailable or too large.</div>';
-    const surface = state.panelProjection && state.panelProjection.surfaces.find(
-      (entry) => entry.id === surfaceId
-    );
+    const surface = state.panelProjection && state.panelProjection.surfaces.find((entry) => entry.id === surfaceId);
     const selection = surface ? tacticalSelection(surface) : { map_revision: data.map_revision };
     const view = state.tacticalViews[surfaceId] || {
-      zoom: 1, scrollLeft: 0, scrollTop: 0, coverInfo: false, selectedGeometry: null, initialFocus: true,
+      zoom: 1,
+      scrollLeft: 0,
+      scrollTop: 0,
+      coverInfo: false,
+      selectedGeometry: null,
+      initialFocus: true,
     };
     state.tacticalViews[surfaceId] = view;
     view.zoom = Number.isFinite(view.zoom) ? Math.max(0.5, Math.min(2, view.zoom)) : 1;
-    const previewState = surface ? tacticalPreviewState(surface, view) : {
-      actions: [], action: null, check: null,
-    };
+    const previewState = surface
+      ? tacticalPreviewState(surface, view)
+      : {
+          actions: [],
+          action: null,
+          check: null,
+        };
     const currentMapPreview = surface ? tacticalCurrentMapPreview(surface, previewState.check) : null;
     const previewDetails = tacticalMapPreviewDetails(currentMapPreview, dimensions);
     const cells = [];
     const entry = continuous ? null : tacticalEntryCell(view, selection, surface, dimensions);
     for (let y = 0; !continuous && y < dimensions.height; y += 1) {
       for (let x = 0; x < dimensions.width; x += 1) {
-        const selected = Array.isArray(selection.destination) &&
-          selection.destination[0] === x && selection.destination[1] === y;
-        cells.push(`<button type="button" class="tactical-cell${selected ? ' selected' : ''}" ` +
-          `tabindex="${entry[0] === x && entry[1] === y ? 0 : -1}" ` +
-          `data-tactical-cell="${x},${y}" data-cell-x="${x}" data-cell-y="${y}" ` +
-          `aria-label="Cell ${x + 1}, ${y + 1}" aria-pressed="${selected}"></button>`);
+        const selected =
+          Array.isArray(selection.destination) && selection.destination[0] === x && selection.destination[1] === y;
+        cells.push(
+          `<button type="button" class="tactical-cell${selected ? ' selected' : ''}" ` +
+            `tabindex="${entry[0] === x && entry[1] === y ? 0 : -1}" ` +
+            `data-tactical-cell="${x},${y}" data-cell-x="${x}" data-cell-y="${y}" ` +
+            `aria-label="Cell ${x + 1}, ${y + 1}" aria-pressed="${selected}"></button>`,
+        );
       }
     }
-    const terrain = Array.isArray(data.terrain) ? data.terrain.map((item) => {
-      const cell = item.cell;
-      return `<span class="tactical-terrain" aria-hidden="true" style="left:${cell[0] * 32}px;` +
-        `top:${cell[1] * 32}px" title="Terrain cost ${escapeHtml(item.cost)}"></span>`;
-    }).join('') : '';
-    const geometry = Array.isArray(data.geometry) ? data.geometry.map((item) => {
-      if (!item.active || !item.volume || item.volume.kind !== 'box') return '';
-      const kind = String(item.display && item.display.kind || 'barrier')
-        .toLowerCase().replace(/[^a-z0-9_-]/g, '');
-      const info = tacticalGeometryInfo(item, data);
-      const selected = view.selectedGeometry === item.id;
-      const heightDescription = info.authoredHeight
-        ? `${info.authoredHeight}, ${info.heightText} high` : `${info.heightText} high`;
-      const occupiedCells = !continuous && info.occupiesCells
-        ? `<span class="tactical-occupied-cells" aria-hidden="true" ` +
-          `style="${tacticalOccupiedCellsStyle(item.volume, dimensions)}"></span>` : '';
-      const previewHighlight = previewDetails.highlighted.has(String(item.id));
-      return occupiedCells + `<button type="button" class="tactical-geometry tactical-${escapeHtml(kind)} ` +
-        `${info.occupiesCells ? 'occupies-cells' : 'edge-barrier'}${selected ? ' selected' : ''}` +
-        `${previewHighlight ? ' preview-highlight' : ''}" ` +
-        `aria-label="${escapeHtml(info.label)}, ${escapeHtml(heightDescription)}, ` +
-        `${info.occupiesCells ? 'occupies grid cells' : 'physical edge barrier'}" ` +
-        `aria-pressed="${selected}" title="${escapeHtml(info.label)} · ` +
-        `${escapeHtml(heightDescription)}" ` +
-        `data-tactical-geometry="${escapeHtml(item.id)}" ` +
-        `style="${tacticalBoxStyle(item.volume, dimensions)}">` +
-        (!continuous && !info.occupiesCells ? `<span class="tactical-edge-line" aria-hidden="true" style="${tacticalEdgeLineStyle(item, dimensions)}"></span>` : '') +
-        `<span class="tactical-height-indicator" aria-hidden="true">${escapeHtml(info.shortHeight)}</span>` +
-        `<span class="tactical-cover-label" aria-hidden="true">${escapeHtml(info.label)} · ` +
-        `${escapeHtml(info.authoredHeight || info.heightText)}</span></button>`;
-    }).join('') : '';
-    const zones = Array.isArray(data.zones) ? data.zones.map((item) => {
-      if (!item.shape) return '';
-      if (continuous && item.display?.display_geometry) {
-        const exact = tacticalZoneDisplayMarkup(item, dimensions);
-        if (exact) return exact;
-      }
-      if (item.shape.kind === 'cylinder' && continuous) {
-        const shape = item.shape;
-        const box = { min: [shape.center[0] - shape.radius, shape.center[1] - shape.radius],
-          max: [shape.center[0] + shape.radius, shape.center[1] + shape.radius] };
-        return `<span class="tactical-zone coordinate-round${tacticalZoneStateClass(item)}" ` +
-          `aria-label="${escapeHtml([item.display.label, item.display.state].filter(Boolean).join(' · '))}" ` +
-          `title="${escapeHtml(item.display.label)} · ${escapeHtml(item.display.state || '')} · height ${escapeHtml(shape.height)}" ` +
-          `style="${tacticalBoxStyle(box, dimensions)}"></span>`;
-      }
-      if (item.shape.kind !== 'box') return '';
-      return `<span class="tactical-zone${tacticalZoneStateClass(item)}" ` +
-        `aria-label="${escapeHtml([item.display.label, item.display.state].filter(Boolean).join(' · '))}" ` +
-        `style="${tacticalBoxStyle(item.shape, dimensions)}"></span>`;
-    }).join('') : '';
-    const objectives = Array.isArray(data.objectives) ? data.objectives.map((item) =>
-      `<span class="tactical-objective" title="${escapeHtml(item.label)}" ` +
-      `style="${tacticalPositionStyle(item.position, dimensions, 0.5)}">◆</span>`
-    ).join('') : '';
-    const entities = Array.isArray(data.entities) ? data.entities.map((item) => {
-      const actor = selection.actor === item.id;
-      const target = selection.target === item.id;
-      const crossFocused = state.crossSurfaceFocus &&
-        state.crossSurfaceFocus.surfaceId === surfaceId &&
-        state.crossSurfaceFocus.entityId === item.id;
-      const label = item.display && item.display.label || item.id;
-      const space = item.occupied_space;
-      const posture = [tacticalPostureText(item, data), continuous
-        ? `at ${item.position.join(', ')} ${data.map.grid.unit}` : '', continuous && space
-        ? space.status === 'declared' ? `Occupied space ${space.diameter} ${data.map.grid.unit} diameter`
-          : space.reason : ''].filter(Boolean).join('; ');
-      return `<button type="button" class="tactical-entity${actor ? ' actor' : ''}` +
-        `${target ? ' target' : ''}${crossFocused ? ' cross-focused' : ''}" ` +
-        `data-tactical-entity="${escapeHtml(item.id)}" data-tone="${entityTone(item.id, item.display)}" ` +
-        `data-token-kind="${escapeHtml(item.display?.kind || 'unit')}" ` +
-        (continuous ? `data-space-state="${space?.status || 'physical'}" ` : '') +
-        `aria-label="${escapeHtml(label)}${posture ? `, ${escapeHtml(posture)}` : ''}" ` +
-        `title="${escapeHtml(label)}${posture ? `, ${escapeHtml(posture)}` : ''}" ` +
-        `aria-pressed="${actor || target}" style="${tacticalPositionStyle(
-          item.position, dimensions, continuous ? null : undefined
-        )}${continuous ? coordinateBodyStyle(item, dimensions, view.zoom) : ''}">${mapTokenDecorations(surface, item)}<span class="map-token-label" aria-hidden="true">${escapeHtml(actorInitials(label))}</span>` +
-        `<span class="map-name-label" aria-hidden="true">${escapeHtml(label)}</span>` +
-        (continuous && space?.status === 'unavailable' ?
-          '<span class="coordinate-space-warning" aria-hidden="true">Space unknown</span>' : '') +
-        (continuous && item.position[2] !== 0 ? `<span class="coordinate-height-label" aria-hidden="true">` +
-          `${escapeHtml(item.position[2])} ${escapeHtml(data.map.grid.unit)}</span>` : '') + '</button>';
-    }).join('') : '';
+    const terrain = Array.isArray(data.terrain)
+      ? data.terrain
+          .map((item) => {
+            const cell = item.cell;
+            return (
+              `<span class="tactical-terrain" aria-hidden="true" style="left:${cell[0] * 32}px;` +
+              `top:${cell[1] * 32}px" title="Terrain cost ${escapeHtml(item.cost)}"></span>`
+            );
+          })
+          .join('')
+      : '';
+    const geometry = Array.isArray(data.geometry)
+      ? data.geometry
+          .map((item) => {
+            if (!item.active || !item.volume || item.volume.kind !== 'box') return '';
+            const kind = String((item.display && item.display.kind) || 'barrier')
+              .toLowerCase()
+              .replace(/[^a-z0-9_-]/g, '');
+            const info = tacticalGeometryInfo(item, data);
+            const selected = view.selectedGeometry === item.id;
+            const heightDescription = info.authoredHeight
+              ? `${info.authoredHeight}, ${info.heightText} high`
+              : `${info.heightText} high`;
+            const occupiedCells =
+              !continuous && info.occupiesCells
+                ? `<span class="tactical-occupied-cells" aria-hidden="true" ` +
+                  `style="${tacticalOccupiedCellsStyle(item.volume, dimensions)}"></span>`
+                : '';
+            const previewHighlight = previewDetails.highlighted.has(String(item.id));
+            return (
+              occupiedCells +
+              `<button type="button" class="tactical-geometry tactical-${escapeHtml(kind)} ` +
+              `${info.occupiesCells ? 'occupies-cells' : 'edge-barrier'}${selected ? ' selected' : ''}` +
+              `${previewHighlight ? ' preview-highlight' : ''}" ` +
+              `aria-label="${escapeHtml(info.label)}, ${escapeHtml(heightDescription)}, ` +
+              `${info.occupiesCells ? 'occupies grid cells' : 'physical edge barrier'}" ` +
+              `aria-pressed="${selected}" title="${escapeHtml(info.label)} · ` +
+              `${escapeHtml(heightDescription)}" ` +
+              `data-tactical-geometry="${escapeHtml(item.id)}" ` +
+              `style="${tacticalBoxStyle(item.volume, dimensions)}">` +
+              (!continuous && !info.occupiesCells
+                ? `<span class="tactical-edge-line" aria-hidden="true" style="${tacticalEdgeLineStyle(item, dimensions)}"></span>`
+                : '') +
+              `<span class="tactical-height-indicator" aria-hidden="true">${escapeHtml(info.shortHeight)}</span>` +
+              `<span class="tactical-cover-label" aria-hidden="true">${escapeHtml(info.label)} · ` +
+              `${escapeHtml(info.authoredHeight || info.heightText)}</span></button>`
+            );
+          })
+          .join('')
+      : '';
+    const zones = Array.isArray(data.zones)
+      ? data.zones
+          .map((item) => {
+            if (!item.shape) return '';
+            if (continuous && item.display?.display_geometry) {
+              const exact = tacticalZoneDisplayMarkup(item, dimensions);
+              if (exact) return exact;
+            }
+            if (item.shape.kind === 'cylinder' && continuous) {
+              const shape = item.shape;
+              const box = {
+                min: [shape.center[0] - shape.radius, shape.center[1] - shape.radius],
+                max: [shape.center[0] + shape.radius, shape.center[1] + shape.radius],
+              };
+              return (
+                `<span class="tactical-zone coordinate-round${tacticalZoneStateClass(item)}" ` +
+                `aria-label="${escapeHtml([item.display.label, item.display.state].filter(Boolean).join(' · '))}" ` +
+                `title="${escapeHtml(item.display.label)} · ${escapeHtml(item.display.state || '')} · height ${escapeHtml(shape.height)}" ` +
+                `style="${tacticalBoxStyle(box, dimensions)}"></span>`
+              );
+            }
+            if (item.shape.kind !== 'box') return '';
+            return (
+              `<span class="tactical-zone${tacticalZoneStateClass(item)}" ` +
+              `aria-label="${escapeHtml([item.display.label, item.display.state].filter(Boolean).join(' · '))}" ` +
+              `style="${tacticalBoxStyle(item.shape, dimensions)}"></span>`
+            );
+          })
+          .join('')
+      : '';
+    const objectives = Array.isArray(data.objectives)
+      ? data.objectives
+          .map(
+            (item) =>
+              `<span class="tactical-objective" title="${escapeHtml(item.label)}" ` +
+              `style="${tacticalPositionStyle(item.position, dimensions, 0.5)}">◆</span>`,
+          )
+          .join('')
+      : '';
+    const entities = Array.isArray(data.entities)
+      ? data.entities
+          .map((item) => {
+            const actor = selection.actor === item.id;
+            const target = selection.target === item.id;
+            const crossFocused =
+              state.crossSurfaceFocus &&
+              state.crossSurfaceFocus.surfaceId === surfaceId &&
+              state.crossSurfaceFocus.entityId === item.id;
+            const label = (item.display && item.display.label) || item.id;
+            const space = item.occupied_space;
+            const posture = [
+              tacticalPostureText(item, data),
+              continuous ? `at ${item.position.join(', ')} ${data.map.grid.unit}` : '',
+              continuous && space
+                ? space.status === 'declared'
+                  ? `Occupied space ${space.diameter} ${data.map.grid.unit} diameter`
+                  : space.reason
+                : '',
+            ]
+              .filter(Boolean)
+              .join('; ');
+            return (
+              `<button type="button" class="tactical-entity${actor ? ' actor' : ''}` +
+              `${target ? ' target' : ''}${crossFocused ? ' cross-focused' : ''}" ` +
+              `data-tactical-entity="${escapeHtml(item.id)}" data-tone="${entityTone(item.id, item.display)}" ` +
+              `data-token-kind="${escapeHtml(item.display?.kind || 'unit')}" ` +
+              (continuous ? `data-space-state="${space?.status || 'physical'}" ` : '') +
+              `aria-label="${escapeHtml(label)}${posture ? `, ${escapeHtml(posture)}` : ''}" ` +
+              `title="${escapeHtml(label)}${posture ? `, ${escapeHtml(posture)}` : ''}" ` +
+              `aria-pressed="${actor || target}" style="${tacticalPositionStyle(
+                item.position,
+                dimensions,
+                continuous ? null : undefined,
+              )}${continuous ? coordinateBodyStyle(item, dimensions, view.zoom) : ''}">${mapTokenDecorations(surface, item)}<span class="map-token-label" aria-hidden="true">${escapeHtml(actorInitials(label))}</span>` +
+              `<span class="map-name-label" aria-hidden="true">${escapeHtml(label)}</span>` +
+              (continuous && space?.status === 'unavailable'
+                ? '<span class="coordinate-space-warning" aria-hidden="true">Space unknown</span>'
+                : '') +
+              (continuous && item.position[2] !== 0
+                ? `<span class="coordinate-height-label" aria-hidden="true">` +
+                  `${escapeHtml(item.position[2])} ${escapeHtml(data.map.grid.unit)}</span>`
+                : '') +
+              '</button>'
+            );
+          })
+          .join('')
+      : '';
     const entityLabel = (id) => data.entities.find((entity) => entity.id === id)?.display?.label || id;
     const selectedEntityLabel = (id) => {
       const entity = data.entities.find((item) => item.id === id);
-      const posture = [tacticalPostureText(entity, data), continuous && entity
-        ? `at ${entity.position.join(', ')} ${data.map.grid.unit}` : ''].filter(Boolean).join('; ');
+      const posture = [
+        tacticalPostureText(entity, data),
+        continuous && entity ? `at ${entity.position.join(', ')} ${data.map.grid.unit}` : '',
+      ]
+        .filter(Boolean)
+        .join('; ');
       return `${entity?.display?.label || id}${posture ? ` (${posture})` : ''}`;
     };
     const actorOptions = data.entities.filter((entity) => tacticalControlsActor(surface, entity.id));
     const usesZone = Object.values(previewState.action?.bindings || {}).includes('zone');
-    const zonePicker = usesZone ? `<label>Zone <select data-tactical-zone aria-label="Prepared fire zone">` +
-      `<option value="">Select zone</option>` + (data.zones || []).map((zone) =>
-        `<option value="${escapeHtml(zone.id)}" ${zone.id === selection.zone ? 'selected' : ''}>` +
-        `${escapeHtml(zone.display?.label || zone.id)}</option>`).join('') + `</select></label>` : '';
+    const zonePicker = usesZone
+      ? `<label>Zone <select data-tactical-zone aria-label="Prepared fire zone">` +
+        `<option value="">Select zone</option>` +
+        (data.zones || [])
+          .map(
+            (zone) =>
+              `<option value="${escapeHtml(zone.id)}" ${zone.id === selection.zone ? 'selected' : ''}>` +
+              `${escapeHtml(zone.display?.label || zone.id)}</option>`,
+          )
+          .join('') +
+        `</select></label>`
+      : '';
     const usesDevice = Object.values(previewState.action?.bindings || {}).includes('device');
-    const devicePicker = usesDevice ? `<label>Device <select data-tactical-device aria-label="Action device">` +
-      `<option value="">Select device</option>` + data.entities.map((entity) =>
-        `<option value="${escapeHtml(entity.id)}" ${entity.id === selection.device ? 'selected' : ''}>` +
-        `${escapeHtml(entityLabel(entity.id))}</option>`).join('') + `</select></label>` : '';
+    const devicePicker = usesDevice
+      ? `<label>Device <select data-tactical-device aria-label="Action device">` +
+        `<option value="">Select device</option>` +
+        data.entities
+          .map(
+            (entity) =>
+              `<option value="${escapeHtml(entity.id)}" ${entity.id === selection.device ? 'selected' : ''}>` +
+              `${escapeHtml(entityLabel(entity.id))}</option>`,
+          )
+          .join('') +
+        `</select></label>`
+      : '';
     const scope = state.panelProjection && state.panelProjection.player_control;
-    const selectedGeometry = Array.isArray(data.geometry) && data.geometry.find(
-      (item) => item.active && item.id === view.selectedGeometry && item.volume && item.volume.kind === 'box'
-    );
-    const geometryInspection = selectedGeometry ? (() => {
-      const info = tacticalGeometryInfo(selectedGeometry, data);
-      return `<div class="tactical-geometry-inspection" aria-live="polite">` +
-        `<strong>${escapeHtml(info.label)}</strong><span>Height: ${escapeHtml(info.heightText)}` +
-        `${info.authoredHeight ? ` (${escapeHtml(info.authoredHeight)})` : ''}</span>` +
-        `<span>Footprint: ${escapeHtml(info.footprintSize)}</span>` +
-        `<span>Material: ${escapeHtml(info.material)}</span>` +
-        `<span>${escapeHtml(continuous ? 'Physical bounds shown on the map' : info.footprint)}</span>` +
-        `<span>Movement: ${escapeHtml(info.movement)} · Visibility: ` +
-        `${escapeHtml(info.visibility)}</span></div>`;
-    })() : `<div class="tactical-geometry-inspection" aria-live="polite">` +
-      `Select map geometry to inspect its physical height${continuous ? '' : ' and grid occupancy'}.</div>`;
+    const selectedGeometry =
+      Array.isArray(data.geometry) &&
+      data.geometry.find(
+        (item) => item.active && item.id === view.selectedGeometry && item.volume && item.volume.kind === 'box',
+      );
+    const geometryInspection = selectedGeometry
+      ? (() => {
+          const info = tacticalGeometryInfo(selectedGeometry, data);
+          return (
+            `<div class="tactical-geometry-inspection" aria-live="polite">` +
+            `<strong>${escapeHtml(info.label)}</strong><span>Height: ${escapeHtml(info.heightText)}` +
+            `${info.authoredHeight ? ` (${escapeHtml(info.authoredHeight)})` : ''}</span>` +
+            `<span>Footprint: ${escapeHtml(info.footprintSize)}</span>` +
+            `<span>Material: ${escapeHtml(info.material)}</span>` +
+            `<span>${escapeHtml(continuous ? 'Physical bounds shown on the map' : info.footprint)}</span>` +
+            `<span>Movement: ${escapeHtml(info.movement)} · Visibility: ` +
+            `${escapeHtml(info.visibility)}</span></div>`
+          );
+        })()
+      : `<div class="tactical-geometry-inspection" aria-live="polite">` +
+        `Select map geometry to inspect its physical height${continuous ? '' : ' and grid occupancy'}.</div>`;
     const selectedText = selection.target ? `Target: ${selectedEntityLabel(selection.target)}` : '';
-    const networkReturns = Array.isArray(data.entities) ? data.entities.flatMap((entity) =>
-      Array.isArray(entity.network_bindings) ? entity.network_bindings.map((binding) =>
-        `<button type="button" class="btn btn-secondary btn-sm network-return" ` +
-        `data-network-return-surface="${escapeHtml(binding.surface_id)}" ` +
-        `data-network-return-node="${escapeHtml(binding.node_id)}" ` +
-        `aria-label="Open linked network node for ${escapeHtml(
-          entity.display && entity.display.label || entity.id
-        )}">Network: ${escapeHtml(entity.display && entity.display.label || entity.id)}</button>`
-      ) : []
-    ).join('') : '';
-    const secondaryChoices = `<label>Acting character <select data-tactical-actor aria-label="Choose acting character" ` +
+    const networkReturns = Array.isArray(data.entities)
+      ? data.entities
+          .flatMap((entity) =>
+            Array.isArray(entity.network_bindings)
+              ? entity.network_bindings.map(
+                  (binding) =>
+                    `<button type="button" class="btn btn-secondary btn-sm network-return" ` +
+                    `data-network-return-surface="${escapeHtml(binding.surface_id)}" ` +
+                    `data-network-return-node="${escapeHtml(binding.node_id)}" ` +
+                    `aria-label="Open linked network node for ${escapeHtml(
+                      (entity.display && entity.display.label) || entity.id,
+                    )}">Network: ${escapeHtml((entity.display && entity.display.label) || entity.id)}</button>`,
+                )
+              : [],
+          )
+          .join('')
+      : '';
+    const secondaryChoices =
+      `<label>Acting character <select data-tactical-actor aria-label="Choose acting character" ` +
       `${actorOptions.length ? '' : 'disabled'}><option value="">Choose character</option>` +
-      actorOptions.map((entity) => `<option value="${escapeHtml(entity.id)}" ` +
-        `${entity.id === selection.actor ? 'selected' : ''}>${escapeHtml(entityLabel(entity.id))}</option>`).join('') +
+      actorOptions
+        .map(
+          (entity) =>
+            `<option value="${escapeHtml(entity.id)}" ` +
+            `${entity.id === selection.actor ? 'selected' : ''}>${escapeHtml(entityLabel(entity.id))}</option>`,
+        )
+        .join('') +
       `</select></label><label>Target <select data-tactical-target aria-label="Choose target">` +
-      `<option value="">Choose target</option>` + data.entities.map((entity) =>
-        `<option value="${escapeHtml(entity.id)}" ${entity.id === selection.target ? 'selected' : ''}>` +
-        `${escapeHtml(entityLabel(entity.id))}</option>`).join('') + '</select></label>';
+      `<option value="">Choose target</option>` +
+      data.entities
+        .map(
+          (entity) =>
+            `<option value="${escapeHtml(entity.id)}" ${entity.id === selection.target ? 'selected' : ''}>` +
+            `${escapeHtml(entityLabel(entity.id))}</option>`,
+        )
+        .join('') +
+      '</select></label>';
 
     const turnStrip = surface ? selectedMapActorMarkup(surface, selection) : '';
-    return ((turnStrip.includes('<!--map-turn-end-->') ? turnStrip.replace('<span class="map-turn-label">', mapStatusMarkup() + '<span class="map-turn-label">')
-      : turnStrip + mapStatusMarkup()) +
+    return (
+      (turnStrip.includes('<!--map-turn-end-->')
+        ? turnStrip.replace('<span class="map-turn-label">', mapStatusMarkup() + '<span class="map-turn-label">')
+        : turnStrip + mapStatusMarkup()) +
       `<div class="tactical-toolbar" role="toolbar" aria-label="Tactical map controls">` +
       `<span class="map-zoom-controls"><button type="button" class="btn btn-secondary btn-sm" data-tactical-zoom="out" ` +
       `aria-label="Zoom out">−</button><span class="map-zoom-level" aria-label="Map zoom">${Math.round(view.zoom * 100)}%</span>` +
       `<button type="button" class="btn btn-secondary btn-sm" data-tactical-zoom="in" ` +
       `aria-label="Zoom in">+</button></span>` +
       `<button type="button" class="btn btn-secondary btn-sm" data-tactical-center ` +
-        `${selection.actor ? '' : 'disabled'} aria-label="Focus on ${escapeHtml(selection.actor ? entityLabel(selection.actor) : 'selected character')}">Focus</button>` +
+      `${selection.actor ? '' : 'disabled'} aria-label="Focus on ${escapeHtml(selection.actor ? entityLabel(selection.actor) : 'selected character')}">Focus</button>` +
       `<button type="button" class="btn btn-secondary btn-sm" data-tactical-cover-info ` +
       `aria-pressed="${Boolean(view.coverInfo)}">Cover info</button>` +
       `<button type="button" class="btn btn-secondary btn-sm map-offview" data-map-offview aria-expanded="${Boolean(view.overview)}" hidden></button>` +
-      (continuous ? '' : shotControlsMarkup()) + '<!--map-tools-->' +
+      (continuous ? '' : shotControlsMarkup()) +
+      '<!--map-tools-->' +
       '</div>' +
       (usesZone || usesDevice ? `<div class="map-action-inputs">${zonePicker}${devicePicker}</div>` : '') +
-      (selectedText ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>` : '') +
+      (selectedText
+        ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>`
+        : '') +
       `<div class="map-stage">${mapLegendMarkup(data, continuous)}<div class="tactical-scroll" tabindex="0" ` +
-       `aria-label="${continuous ? 'Coordinate map; click to select a point, drag to pan' : 'Tactical grid; drag to pan, arrow keys move cell focus'}">` +
-       tacticalOverviewMarkup(data, dimensions) +
-       `<div class="tactical-world${continuous ? ' coordinate-world' : ''}${view.coverInfo ? ' show-cover-info' : ''}" ` +
+      `aria-label="${continuous ? 'Coordinate map; click to select a point, drag to pan' : 'Tactical grid; drag to pan, arrow keys move cell focus'}">` +
+      tacticalOverviewMarkup(data, dimensions) +
+      `<div class="tactical-world${continuous ? ' coordinate-world' : ''}${view.coverInfo ? ' show-cover-info' : ''}" ` +
       `style="width:${dimensions.width * 32}px;` +
       `height:${dimensions.height * 32}px;--tactical-zoom:${view.zoom}">` +
-       cells.join('') + terrain + zones + geometry + objectives + entities +
-       (continuous && Array.isArray(selection.aim_point) ? `<span class="coordinate-point-marker" ` +
-         `style="${tacticalPositionStyle(selection.aim_point, dimensions, 0.35)}" aria-hidden="true">+</span>` : '') +
+      cells.join('') +
+      terrain +
+      zones +
+      geometry +
+      objectives +
+      entities +
+      (continuous && Array.isArray(selection.aim_point)
+        ? `<span class="coordinate-point-marker" ` +
+          `style="${tacticalPositionStyle(selection.aim_point, dimensions, 0.35)}" aria-hidden="true">+</span>`
+        : '') +
       `<svg class="tactical-map-preview-overlay" data-tactical-map-preview-overlay ` +
       `viewBox="0 0 ${dimensions.width * 32} ${dimensions.height * 32}" ` +
       `aria-hidden="true">${previewDetails.svg}</svg>` +
       `<svg class="tactical-shot-overlay" data-shot-overlay ` +
       `viewBox="0 0 ${dimensions.width * 32} ${dimensions.height * 32}" ` +
       `aria-hidden="true"></svg></div></div></div>` +
-      (continuous && !previewState.actions.length ? '' :
-        `<div class="tactical-preview${previewState.action && selection.actor ? ' has-action' : ''}" data-tactical-preview aria-live="polite">` +
-        (surface ? tacticalPreviewMarkup(surface, view) : 'No Ruleset map preview is available.') +
-        `</div>`)).replace('<!--map-tools-->',
-       `<details class="map-detail-controls map-choice-fallback"><summary>Map tools</summary><div class="map-detail-body"><span class="map-revision">Saved map revision ${escapeHtml(data.map_revision)}</span>${secondaryChoices}` +
-      (continuous ? coordinatePointControls(data, selection) : '') + geometryInspection + tacticalZoneLegend(data.zones) +
-      (networkReturns ? `<div class="network-return-list">${networkReturns}</div>` : '') + '</div></details>');
+      (continuous && !previewState.actions.length
+        ? ''
+        : `<div class="tactical-preview${previewState.action && selection.actor ? ' has-action' : ''}" data-tactical-preview aria-live="polite">` +
+          (surface ? tacticalPreviewMarkup(surface, view) : 'No Ruleset map preview is available.') +
+          `</div>`)
+    ).replace(
+      '<!--map-tools-->',
+      `<details class="map-detail-controls map-choice-fallback"><summary>Map tools</summary><div class="map-detail-body"><span class="map-revision">Saved map revision ${escapeHtml(data.map_revision)}</span>${secondaryChoices}` +
+        (continuous ? coordinatePointControls(data, selection) : '') +
+        geometryInspection +
+        tacticalZoneLegend(data.zones) +
+        (networkReturns ? `<div class="network-return-list">${networkReturns}</div>` : '') +
+        '</div></details>',
+    );
   }
   // Occupied space uses the owner's declared diameter; physical clearance remains separate.
   function coordinateBodyStyle(entity, dimensions, zoom = 1) {
     const space = entity.occupied_space;
     const interaction = `;--coordinate-hit-size:${28 / zoom}px`;
     if (space) {
-      const size = space.status === 'declared' ? space.diameter * 32 / dimensions.cellSize : 18;
+      const size = space.status === 'declared' ? (space.diameter * 32) / dimensions.cellSize : 18;
       return `;width:${size}px;height:${size}px;border-radius:50%;transform:translate(-50%, -50%)${interaction}`;
     }
     const footprint = entity.footprint;
     const scale = 32 / dimensions.cellSize;
     const width = footprint.kind === 'circle' ? footprint.radius * 2 : footprint.half_extents[0] * 2;
     const depth = footprint.kind === 'circle' ? footprint.radius * 2 : footprint.half_extents[1] * 2;
-    return `;width:${width * scale}px;height:${depth * scale}px;` +
-      `border-radius:${footprint.kind === 'circle' ? '50%' : '3px'};transform:translate(-50%, -50%)${interaction}`;
+    return (
+      `;width:${width * scale}px;height:${depth * scale}px;` +
+      `border-radius:${footprint.kind === 'circle' ? '50%' : '3px'};transform:translate(-50%, -50%)${interaction}`
+    );
   }
   // Coordinate fields provide precise and keyboard-accessible 3D intent without grid snapping.
   function coordinatePointControls(data, selection) {
     const actor = data.entities.find((item) => item.id === selection.actor);
     const point = selection.aim_point || actor?.position || data.map.bounds.min;
-    return `<fieldset class="coordinate-point-controls"><legend>Selected point (${escapeHtml(data.map.grid.unit)})</legend>` +
-      ['X', 'Y', 'Height'].map((label, index) => `<label>${label}<input type="number" step="any" ` +
-        `data-coordinate-axis="${index}" aria-label="Map point ${label}" ` +
-        `min="${data.map.bounds.min[index]}" max="${data.map.bounds.max[index]}" ` +
-        `value="${escapeHtml(point[index])}"></label>`).join('') + '</fieldset>';
+    return (
+      `<fieldset class="coordinate-point-controls"><legend>Selected point (${escapeHtml(data.map.grid.unit)})</legend>` +
+      ['X', 'Y', 'Height']
+        .map(
+          (label, index) =>
+            `<label>${label}<input type="number" step="any" ` +
+            `data-coordinate-axis="${index}" aria-label="Map point ${label}" ` +
+            `min="${data.map.bounds.min[index]}" max="${data.map.bounds.max[index]}" ` +
+            `value="${escapeHtml(point[index])}"></label>`,
+        )
+        .join('') +
+      '</fieldset>'
+    );
   }
   function updateTacticalSelection(surface, patch) {
     const selection = tacticalSelection(surface);
@@ -678,36 +916,57 @@
   }
   // Use the visible body's center for ordinary targeting; a later cell click can aim elsewhere.
   function tacticalTargetSelection(surface, targetId) {
-    const patch = { target: targetId || null, aim_point: null, destination: null,
-      area: null, orientation: null, path: null };
+    const patch = {
+      target: targetId || null,
+      aim_point: null,
+      destination: null,
+      area: null,
+      orientation: null,
+      path: null,
+    };
     if (!targetId) return patch;
     const target = surface.data.entities.find((entity) => entity.id === targetId);
-    if (!target || !Array.isArray(target.position) || target.position.length !== 3 ||
-        !target.position.every(Number.isFinite) || !Number.isFinite(target.height) ||
-        target.height <= 0) return patch;
+    if (
+      !target ||
+      !Array.isArray(target.position) ||
+      target.position.length !== 3 ||
+      !target.position.every(Number.isFinite) ||
+      !Number.isFinite(target.height) ||
+      target.height <= 0
+    )
+      return patch;
     patch.aim_point = [target.position[0], target.position[1], target.position[2] + target.height / 2];
     return patch;
   }
   // Reserve the last preview's space while refreshing so layout cannot clamp the map camera.
   function captureTacticalPreviewHeights(container, nextProjection) {
     const heights = new Map();
-    if (currentPanelRenderContext()?.campaignId !== nextProjection?.campaign_id ||
-        currentPanelRenderContext()?.sessionId !== state.activeSessionId) return heights;
+    if (
+      currentPanelRenderContext()?.campaignId !== nextProjection?.campaign_id ||
+      currentPanelRenderContext()?.sessionId !== state.activeSessionId
+    )
+      return heights;
     container.querySelectorAll('.ruleset-map-panel').forEach((panel) => {
       const id = panel.dataset.panelId;
       const previous = state.panelProjection?.surfaces.find((surface) => surface.id === id);
       const next = nextProjection?.surfaces.find((surface) => surface.id === id);
       const preview = panel.querySelector('[data-tactical-preview]');
-      if (preview && ['tactical_grid', 'coordinate_map'].includes(next?.renderer) &&
-          previous?.data?.map?.id === next.data?.map?.id) {
+      if (
+        preview &&
+        ['tactical_grid', 'coordinate_map'].includes(next?.renderer) &&
+        previous?.data?.map?.id === next.data?.map?.id
+      ) {
         heights.set(id, preview.getBoundingClientRect().height);
       }
     });
     return heights;
   }
   function tacticalPreviewPending(surface, selected) {
-    return selected.action && !tacticalSelectionGuidance(surface, selected.action) &&
-      (!selected.check || selected.check.pending);
+    return (
+      selected.action &&
+      !tacticalSelectionGuidance(surface, selected.action) &&
+      (!selected.check || selected.check.pending)
+    );
   }
   function updateTacticalPreviewDisplay(panel, surface) {
     const dimensions = tacticalDimensions(surface.data, surface.renderer === 'coordinate_map');
@@ -719,14 +978,14 @@
     const previewHost = panel.querySelector('[data-tactical-preview]');
     if (previewHost) {
       previewHost.style.minHeight = tacticalPreviewPending(surface, selected)
-        ? `${previewHost.getBoundingClientRect().height}px` : '';
+        ? `${previewHost.getBoundingClientRect().height}px`
+        : '';
       previewHost.innerHTML = tacticalPreviewMarkup(surface, view);
     }
     const overlay = panel.querySelector('[data-tactical-map-preview-overlay]');
     if (overlay) overlay.innerHTML = details.svg;
     panel.querySelectorAll('[data-tactical-geometry]').forEach((button) => {
-      button.classList.toggle('preview-highlight',
-        details.highlighted.has(String(button.dataset.tacticalGeometry)));
+      button.classList.toggle('preview-highlight', details.highlighted.has(String(button.dataset.tacticalGeometry)));
     });
   }
   // A new map opens on public bodies instead of an empty corner of large bounds.
@@ -734,43 +993,77 @@
   // Without a saved camera, frame every body when they fit; otherwise frame the projected or preferred
   // actor (ids in priority order) together with any other preferred bodies that fit beside it.
   function tacticalInitialScroll(data, dimensions, view, viewport, preferred = []) {
-    const positions = (Array.isArray(data.entities) ? data.entities : []).filter((entity) =>
-      Array.isArray(entity.position) && entity.position.length >= 2 &&
-      entity.position.slice(0, 2).every((value, axis) => Number.isFinite(value) &&
-        value >= dimensions.lower[axis] && value <= dimensions.upper[axis]));
+    const positions = (Array.isArray(data.entities) ? data.entities : []).filter(
+      (entity) =>
+        Array.isArray(entity.position) &&
+        entity.position.length >= 2 &&
+        entity.position
+          .slice(0, 2)
+          .every(
+            (value, axis) =>
+              Number.isFinite(value) && value >= dimensions.lower[axis] && value <= dimensions.upper[axis],
+          ),
+    );
     if (!positions.length || viewport.width <= 0 || viewport.height <= 0) return null;
-    const scale = 32 / dimensions.cellSize * view.zoom;
+    const scale = (32 / dimensions.cellSize) * view.zoom;
     const points = positions.map((entity) => entity.position);
     const lower = [0, 1].map((axis) => Math.min(...points.map((point) => point[axis])));
     const upper = [0, 1].map((axis) => Math.max(...points.map((point) => point[axis])));
-    const nearby = (upper[0] - lower[0]) * scale + 32 <= viewport.width &&
-      (upper[1] - lower[1]) * scale + 32 <= viewport.height;
-    const ranked = [data.selection?.actor, ...preferred].map((id) => positions.find((entity) => entity.id === id)).filter(Boolean);
+    const nearby =
+      (upper[0] - lower[0]) * scale + 32 <= viewport.width && (upper[1] - lower[1]) * scale + 32 <= viewport.height;
+    const ranked = [data.selection?.actor, ...preferred]
+      .map((id) => positions.find((entity) => entity.id === id))
+      .filter(Boolean);
     const anchor = ranked[0] || positions[0];
     const group = [anchor.position];
     for (const entity of ranked.slice(1)) {
       const next = [...group, entity.position];
-      const fits = [0, 1].every((axis) => (Math.max(...next.map((point) => point[axis])) -
-        Math.min(...next.map((point) => point[axis]))) * scale + 32 <= (axis ? viewport.height : viewport.width));
+      const fits = [0, 1].every(
+        (axis) =>
+          (Math.max(...next.map((point) => point[axis])) - Math.min(...next.map((point) => point[axis]))) * scale +
+            32 <=
+          (axis ? viewport.height : viewport.width),
+      );
       if (fits) group.push(entity.position);
     }
-    const focus = nearby ? lower.map((value, axis) => (value + upper[axis]) / 2) :
-      [0, 1].map((axis) => (Math.min(...group.map((point) => point[axis])) + Math.max(...group.map((point) => point[axis]))) / 2);
-    return { left: (focus[0] - dimensions.lower[0]) * scale - viewport.width / 2,
-      top: (focus[1] - dimensions.lower[1]) * scale - viewport.height / 2 };
+    const focus = nearby
+      ? lower.map((value, axis) => (value + upper[axis]) / 2)
+      : [0, 1].map(
+          (axis) =>
+            (Math.min(...group.map((point) => point[axis])) + Math.max(...group.map((point) => point[axis]))) / 2,
+        );
+    return {
+      left: (focus[0] - dimensions.lower[0]) * scale - viewport.width / 2,
+      top: (focus[1] - dimensions.lower[1]) * scale - viewport.height / 2,
+    };
   }
   // A small overview of the projected bounds and bodies; the viewport box follows the camera.
   function tacticalOverviewMarkup(data, dimensions) {
     const span = [0, 1].map((axis) => dimensions.upper[axis] - dimensions.lower[axis]);
     if (!(span[0] > 0 && span[1] > 0)) return '';
-    const width = 112, height = Math.round(Math.max(40, Math.min(112, width * span[1] / span[0])));
-    const dots = (Array.isArray(data.entities) ? data.entities : []).filter((entity) => Array.isArray(entity.position) &&
-      [0, 1].every((axis) => Number.isFinite(entity.position[axis]) && entity.position[axis] >= dimensions.lower[axis] &&
-        entity.position[axis] <= dimensions.upper[axis])).map((entity) =>
-      `<i data-tone="${entityTone(entity.id, entity.display)}" style="left:${((entity.position[0] - dimensions.lower[0]) / span[0] * 100).toFixed(2)}%;` +
-      `top:${((entity.position[1] - dimensions.lower[1]) / span[1] * 100).toFixed(2)}%"></i>`).join('');
-    return `<span class="map-overview-anchor" aria-hidden="true"><span class="map-overview" data-map-overview hidden ` +
-      `data-aspect="${(span[1] / span[0]).toFixed(4)}" style="width:${width}px;height:${height}px">${dots}<b data-map-overview-view></b></span></span>`;
+    const width = 112,
+      height = Math.round(Math.max(40, Math.min(112, (width * span[1]) / span[0])));
+    const dots = (Array.isArray(data.entities) ? data.entities : [])
+      .filter(
+        (entity) =>
+          Array.isArray(entity.position) &&
+          [0, 1].every(
+            (axis) =>
+              Number.isFinite(entity.position[axis]) &&
+              entity.position[axis] >= dimensions.lower[axis] &&
+              entity.position[axis] <= dimensions.upper[axis],
+          ),
+      )
+      .map(
+        (entity) =>
+          `<i data-tone="${entityTone(entity.id, entity.display)}" style="left:${(((entity.position[0] - dimensions.lower[0]) / span[0]) * 100).toFixed(2)}%;` +
+          `top:${(((entity.position[1] - dimensions.lower[1]) / span[1]) * 100).toFixed(2)}%"></i>`,
+      )
+      .join('');
+    return (
+      `<span class="map-overview-anchor" aria-hidden="true"><span class="map-overview" data-map-overview hidden ` +
+      `data-aspect="${(span[1] / span[0]).toFixed(4)}" style="width:${width}px;height:${height}px">${dots}<b data-map-overview-view></b></span></span>`
+    );
   }
   // Count bodies whose tokens sit outside the visible map, and move the overview's viewport box.
   function updateTacticalOverview(panel, scroll) {
@@ -781,10 +1074,10 @@
     if (overview) {
       overview.hidden = !larger || offview?.getAttribute('aria-expanded') !== 'true';
       const box = overview.querySelector('[data-map-overview-view]');
-      box.style.left = `${scroll.scrollLeft / scroll.scrollWidth * 100}%`;
-      box.style.top = `${scroll.scrollTop / scroll.scrollHeight * 100}%`;
-      box.style.width = `${Math.min(100, scroll.clientWidth / scroll.scrollWidth * 100)}%`;
-      box.style.height = `${Math.min(100, scroll.clientHeight / scroll.scrollHeight * 100)}%`;
+      box.style.left = `${(scroll.scrollLeft / scroll.scrollWidth) * 100}%`;
+      box.style.top = `${(scroll.scrollTop / scroll.scrollHeight) * 100}%`;
+      box.style.width = `${Math.min(100, (scroll.clientWidth / scroll.scrollWidth) * 100)}%`;
+      box.style.height = `${Math.min(100, (scroll.clientHeight / scroll.scrollHeight) * 100)}%`;
       // Never more than 40% of the visible map's height, so a short map keeps most of its view.
       const aspect = Number(overview.dataset.aspect) || 1;
       const height = Math.round(Math.max(36, Math.min(112, scroll.clientHeight * 0.4)));
@@ -797,24 +1090,35 @@
       const view = scroll.getBoundingClientRect();
       const outside = Array.from(scroll.querySelectorAll('[data-tactical-entity]')).filter((node) => {
         const token = node.getBoundingClientRect();
-        const x = (token.left + token.right) / 2, y = (token.top + token.bottom) / 2;
+        const x = (token.left + token.right) / 2,
+          y = (token.top + token.bottom) / 2;
         return x < view.left || x > view.right || y < view.top || y > view.bottom;
       });
       offview.hidden = !larger;
       offview.textContent = outside.length ? `${outside.length} off view` : 'Overview';
-      offview.title = [outside.length ? `Off view: ${outside.map((node) => node.getAttribute('aria-label')).join(' · ')}` : '',
-        `${offview.getAttribute('aria-expanded') === 'true' ? 'Hide' : 'Show'} the map overview`].filter(Boolean).join('. ');
+      offview.title = [
+        outside.length ? `Off view: ${outside.map((node) => node.getAttribute('aria-label')).join(' · ')}` : '',
+        `${offview.getAttribute('aria-expanded') === 'true' ? 'Hide' : 'Show'} the map overview`,
+      ]
+        .filter(Boolean)
+        .join('. ');
     }
   }
   // Map body ids for the acting selection, the player's focused actor, then controlled units before drones.
   function tacticalCameraPreference(surface, projection) {
-    const bodyFor = (actorId) => surface.data.entities?.find((entity) => tacticalActorId(surface, entity.id) === actorId)?.id;
+    const bodyFor = (actorId) =>
+      surface.data.entities?.find((entity) => tacticalActorId(surface, entity.id) === actorId)?.id;
     const control = projection?.player_control;
-    const actors = control?.available === true && Array.isArray(control.actors) ? control.actors.map((actor) => actor.id) : [];
+    const actors =
+      control?.available === true && Array.isArray(control.actors) ? control.actors.map((actor) => actor.id) : [];
     const kind = (id) => surface.data.entities?.find((entity) => entity.id === id)?.display?.kind;
     const controlled = actors.map(bodyFor).filter(Boolean);
-    return [tacticalSelection(surface).actor, bodyFor(control?.focused_actor_id),
-      ...controlled.filter((id) => !['drone', 'device'].includes(kind(id))), ...controlled].filter(Boolean);
+    return [
+      tacticalSelection(surface).actor,
+      bodyFor(control?.focused_actor_id),
+      ...controlled.filter((id) => !['drone', 'device'].includes(kind(id))),
+      ...controlled,
+    ].filter(Boolean);
   }
   // Map resize observers live only as long as the map DOM they measure; each panel render replaces it.
   const tacticalResizeObservers = new Set();
@@ -831,12 +1135,18 @@
       if (!dimensions) return;
       const scroll = panel.querySelector('.tactical-scroll');
       const view = state.tacticalViews[surface.id] || {
-        zoom: 1, scrollLeft: 0, scrollTop: 0, initialFocus: true,
+        zoom: 1,
+        scrollLeft: 0,
+        scrollTop: 0,
+        initialFocus: true,
       };
       state.tacticalViews[surface.id] = view;
       const preview = panel.querySelector('[data-tactical-preview]');
-      if (preview && previewHeights.has(surface.id) &&
-          tacticalPreviewPending(surface, tacticalPreviewState(surface, view))) {
+      if (
+        preview &&
+        previewHeights.has(surface.id) &&
+        tacticalPreviewPending(surface, tacticalPreviewState(surface, view))
+      ) {
         preview.style.minHeight = `${previewHeights.get(surface.id)}px`;
       }
       const maximumScrollLeft = () => Math.max(0, scroll.scrollWidth - scroll.clientWidth);
@@ -847,8 +1157,15 @@
         view.scrollTop = Math.max(0, Math.min(maximumScrollTop(), scroll.scrollTop));
         gamePanels().saveView(surface, view);
       };
-      const initial = view.initialFocus ? tacticalInitialScroll(surface.data, dimensions, view,
-        { width: scroll.clientWidth, height: scroll.clientHeight }, tacticalCameraPreference(surface, projection)) : null;
+      const initial = view.initialFocus
+        ? tacticalInitialScroll(
+            surface.data,
+            dimensions,
+            view,
+            { width: scroll.clientWidth, height: scroll.clientHeight },
+            tacticalCameraPreference(surface, projection),
+          )
+        : null;
       scroll.scrollLeft = Math.max(0, Math.min(maximumScrollLeft(), initial?.left ?? view.scrollLeft ?? 0));
       scroll.scrollTop = Math.max(0, Math.min(maximumScrollTop(), initial?.top ?? view.scrollTop ?? 0));
       if (view.initialFocus && initial) {
@@ -860,16 +1177,20 @@
       const refreshOverview = () => {
         if (overviewQueued) return;
         overviewQueued = true;
-        window.requestAnimationFrame(() => setTimeout(() => {
-          overviewQueued = false;
-          updateTacticalOverview(panel, scroll);
-        }, 0));
+        window.requestAnimationFrame(() =>
+          setTimeout(() => {
+            overviewQueued = false;
+            updateTacticalOverview(panel, scroll);
+          }, 0),
+        );
       };
       // Measure after the next paint, never during render or a playback frame: layout reads would delay shots.
       refreshOverview();
       scroll.addEventListener('scroll', refreshOverview, { passive: true });
       if (typeof ResizeObserver === 'function') {
-        const observer = new ResizeObserver(() => { if (scroll.isConnected) refreshOverview(); });
+        const observer = new ResizeObserver(() => {
+          if (scroll.isConnected) refreshOverview();
+        });
         observer.observe(scroll);
         tacticalResizeObservers.add(observer);
       }
@@ -881,11 +1202,15 @@
       panel.querySelector('[data-tactical-center]')?.addEventListener('click', () => {
         const actor = surface.data.entities.find((item) => item.id === tacticalSelection(surface).actor);
         if (!actor) return;
-        const scale = 32 / dimensions.cellSize * view.zoom;
-        scroll.scrollLeft = Math.max(0, Math.min(maximumScrollLeft(),
-          (actor.position[0] - dimensions.lower[0]) * scale - scroll.clientWidth / 2));
-        scroll.scrollTop = Math.max(0, Math.min(maximumScrollTop(),
-          (actor.position[1] - dimensions.lower[1]) * scale - scroll.clientHeight / 2));
+        const scale = (32 / dimensions.cellSize) * view.zoom;
+        scroll.scrollLeft = Math.max(
+          0,
+          Math.min(maximumScrollLeft(), (actor.position[0] - dimensions.lower[0]) * scale - scroll.clientWidth / 2),
+        );
+        scroll.scrollTop = Math.max(
+          0,
+          Math.min(maximumScrollTop(), (actor.position[1] - dimensions.lower[1]) * scale - scroll.clientHeight / 2),
+        );
         retainScroll();
       });
 
@@ -933,8 +1258,11 @@
       scroll.addEventListener('pointercancel', finishPan);
       panel.querySelector('[data-tactical-actor]')?.addEventListener('change', (event) => {
         const actorId = event.target.value;
-        if (actorId && (!tacticalControlsActor(surface, actorId) ||
-            !surface.data.entities.some((entity) => entity.id === actorId))) return;
+        if (
+          actorId &&
+          (!tacticalControlsActor(surface, actorId) || !surface.data.entities.some((entity) => entity.id === actorId))
+        )
+          return;
         updateTacticalSelection(surface, { actor: actorId || null, target: null });
         renderRulesetPanelProjection(projection);
       });
@@ -962,10 +1290,12 @@
           const selection = tacticalSelection(surface);
           const entityId = button.dataset.tacticalEntity;
           const hasScope = Boolean(projection.player_control);
-          const chooseActor = tacticalControlsActor(surface, entityId) &&
-            (hasScope || !selection.actor || selection.actor === entityId);
-          updateTacticalSelection(surface, chooseActor
-            ? { actor: entityId, target: null } : tacticalTargetSelection(surface, entityId));
+          const chooseActor =
+            tacticalControlsActor(surface, entityId) && (hasScope || !selection.actor || selection.actor === entityId);
+          updateTacticalSelection(
+            surface,
+            chooseActor ? { actor: entityId, target: null } : tacticalTargetSelection(surface, entityId),
+          );
           renderRulesetPanelProjection(projection);
         });
       });
@@ -974,12 +1304,14 @@
         gamePanels().saveView(surface, view);
         renderRulesetPanelProjection(projection);
       });
-      panel.querySelectorAll('[data-tactical-action]').forEach((button) => button.addEventListener('click', () => {
-        const actionId = button.dataset.tacticalAction;
-        if (!tacticalPreviewActions(surface).some((action) => action.id === actionId)) return;
-        view.previewActionId = actionId;
-        renderRulesetPanelProjection(projection);
-      }));
+      panel.querySelectorAll('[data-tactical-action]').forEach((button) =>
+        button.addEventListener('click', () => {
+          const actionId = button.dataset.tacticalAction;
+          if (!tacticalPreviewActions(surface).some((action) => action.id === actionId)) return;
+          view.previewActionId = actionId;
+          renderRulesetPanelProjection(projection);
+        }),
+      );
       panel.querySelectorAll('[data-tactical-geometry]').forEach((button) => {
         button.addEventListener('click', (event) => {
           if (performance.now() <= suppressSelectionUntil) return;
@@ -991,15 +1323,24 @@
       });
       if (continuous) {
         const selectPoint = (point, afterFocusChange = false) => {
-          if (!point.every((value, axis) => Number.isFinite(value) &&
-              value >= dimensions.lower[axis] && value <= dimensions.upper[axis])) return;
+          if (
+            !point.every(
+              (value, axis) =>
+                Number.isFinite(value) && value >= dimensions.lower[axis] && value <= dimensions.upper[axis],
+            )
+          )
+            return;
           updateTacticalSelection(surface, { aim_point: point, target: null, destination: null });
           if (afterFocusChange && window.requestAnimationFrame) {
             const scope = panelRenderScope(projection);
             // Let native Tab/Shift+Tab finish before replacing its destination field.
             window.requestAnimationFrame(() => {
-              if (scope && state.activeCampaignId === scope.campaignId &&
-                  state.activeSessionId === scope.sessionId && state.panelProjection === projection) {
+              if (
+                scope &&
+                state.activeCampaignId === scope.campaignId &&
+                state.activeSessionId === scope.sessionId &&
+                state.panelProjection === projection
+              ) {
                 renderRulesetPanelProjection(projection);
               }
             });
@@ -1007,8 +1348,9 @@
         };
         panel.querySelectorAll('[data-coordinate-axis]').forEach((input) => {
           input.addEventListener('change', () => {
-            const point = Array.from(panel.querySelectorAll('[data-coordinate-axis]'),
-              (field) => field.value.trim() ? Number(field.value) : NaN);
+            const point = Array.from(panel.querySelectorAll('[data-coordinate-axis]'), (field) =>
+              field.value.trim() ? Number(field.value) : NaN,
+            );
             selectPoint(point, true);
           });
         });
@@ -1018,8 +1360,10 @@
           const actor = surface.data.entities.find((item) => item.id === tacticalSelection(surface).actor);
           const height = tacticalSelection(surface).aim_point?.[2] ?? actor?.position[2] ?? dimensions.lower[2];
           selectPoint([
-            dimensions.lower[0] + (event.clientX - rect.left) / rect.width * (dimensions.upper[0] - dimensions.lower[0]),
-            dimensions.lower[1] + (event.clientY - rect.top) / rect.height * (dimensions.upper[1] - dimensions.lower[1]),
+            dimensions.lower[0] +
+              ((event.clientX - rect.left) / rect.width) * (dimensions.upper[0] - dimensions.lower[0]),
+            dimensions.lower[1] +
+              ((event.clientY - rect.top) / rect.height) * (dimensions.upper[1] - dimensions.lower[1]),
             height,
           ]);
         });
@@ -1029,25 +1373,20 @@
           if (performance.now() <= suppressSelectionUntil) return;
           const x = Number(button.dataset.cellX);
           const y = Number(button.dataset.cellY);
-          const actor = surface.data.entities.find(
-            (item) => item.id === tacticalSelection(surface).actor
-          );
+          const actor = surface.data.entities.find((item) => item.id === tacticalSelection(surface).actor);
           const center = [
             dimensions.lower[0] + (x + 0.5) * dimensions.cellSize,
             dimensions.lower[1] + (y + 0.5) * dimensions.cellSize,
             dimensions.lower[2],
           ];
-          const orientation = actor
-            ? [center[0] - actor.position[0], center[1] - actor.position[1]] : [1, 0];
+          const orientation = actor ? [center[0] - actor.position[0], center[1] - actor.position[1]] : [1, 0];
           updateTacticalSelection(surface, {
             destination: [x, y],
             aim_point: center,
             area: {
               kind: 'box',
-              min: [center[0] - dimensions.cellSize / 2,
-                center[1] - dimensions.cellSize / 2, dimensions.lower[2]],
-              max: [center[0] + dimensions.cellSize / 2,
-                center[1] + dimensions.cellSize / 2, dimensions.upper[2]],
+              min: [center[0] - dimensions.cellSize / 2, center[1] - dimensions.cellSize / 2, dimensions.lower[2]],
+              max: [center[0] + dimensions.cellSize / 2, center[1] + dimensions.cellSize / 2, dimensions.upper[2]],
             },
             orientation,
           });
@@ -1055,14 +1394,15 @@
         });
         button.addEventListener('focus', () => {
           // Focus is presentation only: it moves the grid's single Tab stop, never the selection.
-          panel.querySelectorAll('[data-tactical-cell][tabindex="0"]').forEach((cell) => { cell.tabIndex = -1; });
+          panel.querySelectorAll('[data-tactical-cell][tabindex="0"]').forEach((cell) => {
+            cell.tabIndex = -1;
+          });
           button.tabIndex = 0;
           view.focusCell = [Number(button.dataset.cellX), Number(button.dataset.cellY)];
           state.tacticalFocusCells[tacticalFocusKey(surface)] = view.focusCell;
         });
         button.addEventListener('keydown', (event) => {
-          const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0],
-            ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+          const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
           if (!delta) return;
           event.preventDefault();
           const x = Number(button.dataset.cellX) + delta[0];
@@ -1104,9 +1444,17 @@
 
   // ---- Public API ----
   window.SylviaTacticalMap = {
-    captureTacticalPreviewHeights, disconnectTacticalObservers, renderTacticalGridPanel,
-    tacticalActionSelection, tacticalDimensions, tacticalPostureText, tacticalPreviewState,
-    tacticalSelection, tacticalSelectionGuidance, tacticalWorldPoint, updateTacticalPreviewDisplay,
+    captureTacticalPreviewHeights,
+    disconnectTacticalObservers,
+    renderTacticalGridPanel,
+    tacticalActionSelection,
+    tacticalDimensions,
+    tacticalPostureText,
+    tacticalPreviewState,
+    tacticalSelection,
+    tacticalSelectionGuidance,
+    tacticalWorldPoint,
+    updateTacticalPreviewDisplay,
     wireTacticalGrid,
   };
 })();

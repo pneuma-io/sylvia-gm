@@ -11,8 +11,11 @@
 
   function matchingPlans(plans, search, format) {
     const needle = search.trim().toLocaleLowerCase();
-    return plans.filter(plan => (!format || formatKey(plan) === format) &&
-      `${plan.title || ''} ${plan.summary || ''}`.toLocaleLowerCase().includes(needle));
+    return plans.filter(
+      (plan) =>
+        (!format || formatKey(plan) === format) &&
+        `${plan.title || ''} ${plan.summary || ''}`.toLocaleLowerCase().includes(needle),
+    );
   }
 
   function characterLabel(plan) {
@@ -22,8 +25,8 @@
 
   /** "Saved", or "Saved copy N" when other saved Plans in the list share the title (the Interview's rule). */
   function savedLabel(plan, plans) {
-    const sameTitle = plans.filter(item => item.reusable && item.title === plan.title);
-    const index = sameTitle.findIndex(item => item.id === plan.id);
+    const sameTitle = plans.filter((item) => item.reusable && item.title === plan.title);
+    const index = sameTitle.findIndex((item) => item.id === plan.id);
     return sameTitle.length > 1 && index > 0 ? `Saved copy ${index + 1}` : 'Saved';
   }
 
@@ -56,7 +59,7 @@
 
     function render() {
       const shown = matchingPlans(current.plans, search.value, format.value);
-      const selected = current.plans.find(plan => plan.id === current.selectedId);
+      const selected = current.plans.find((plan) => plan.id === current.selectedId);
       const focused = document.activeElement?.dataset.planChoice;
       list.replaceChildren();
       detail.replaceChildren();
@@ -67,8 +70,12 @@
         choice.dataset.planChoice = plan.id;
         choice.setAttribute('aria-pressed', String(plan.id === current.selectedId));
         text(choice, 'span', plan.title, 'plan-browser-title');
-        text(choice, 'span', [plan.browsing?.format, characterLabel(plan)].filter(Boolean).join(' · '),
-          'plan-browser-meta');
+        text(
+          choice,
+          'span',
+          [plan.browsing?.format, characterLabel(plan)].filter(Boolean).join(' · '),
+          'plan-browser-meta',
+        );
         if (plan.summary) text(choice, 'span', plan.summary, 'plan-browser-pitch');
         if (plan.reusable) {
           text(choice, 'span', savedLabel(plan, current.plans), 'plan-browser-meta');
@@ -77,27 +84,41 @@
         if (focused === plan.id) choice.focus();
       }
       if (!shown.length) {
-        text(list, 'p', current.plans.length
-          ? 'No matching plans. Try another search or length.'
-          : 'No compatible plans. Go Back to change the Setting, or create a new Plan.');
+        text(
+          list,
+          'p',
+          current.plans.length
+            ? 'No matching plans. Try another search or length.'
+            : 'No compatible plans. Go Back to change the Setting, or create a new Plan.',
+        );
       }
       if (!selected) {
         text(detail, 'p', 'Choose a plan to see its details. Continue will confirm your choice.');
         return;
       }
       text(detail, 'h3', selected.title);
-      text(detail, 'p', [selected.browsing?.format,
-        selected.browsing?.recommended_level ? `Level ${selected.browsing.recommended_level}` : '',
-      ].filter(Boolean).join(' · '), 'plan-browser-meta');
+      text(
+        detail,
+        'p',
+        [
+          selected.browsing?.format,
+          selected.browsing?.recommended_level ? `Level ${selected.browsing.recommended_level}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        'plan-browser-meta',
+      );
       if (selected.summary) text(detail, 'p', selected.summary);
       text(detail, 'p', characterLabel(selected));
-      if (!shown.some(plan => plan.id === selected.id)) {
+      if (!shown.some((plan) => plan.id === selected.id)) {
         text(detail, 'p', 'Your selected plan is hidden by the current filters.', 'plan-browser-meta');
         const reveal = text(detail, 'button', 'Show selected plan', 'btn btn-secondary btn-sm');
         reveal.type = 'button';
         reveal.addEventListener('click', () => {
-          search.value = ''; format.value = ''; render();
-          [...list.children].find(child => child.dataset.planChoice === selected.id)?.focus();
+          search.value = '';
+          format.value = '';
+          render();
+          [...list.children].find((child) => child.dataset.planChoice === selected.id)?.focus();
         });
       }
     }
@@ -105,7 +126,10 @@
     format.addEventListener('change', render);
     return {
       update(next) {
-        if (next.contextKey !== current.contextKey) { search.value = ''; format.value = ''; }
+        if (next.contextKey !== current.contextKey) {
+          search.value = '';
+          format.value = '';
+        }
         current = { ...next };
         render();
       },

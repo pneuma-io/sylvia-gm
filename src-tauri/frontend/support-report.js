@@ -3,7 +3,7 @@
   'use strict';
   window.SylviaSupportReport = {
     init(bridge) {
-      const get = id => document.getElementById(id);
+      const get = (id) => document.getElementById(id);
       const preview = get('local-report-preview');
       const status = get('local-report-status');
       const prepare = get('preview-local-report-btn');
@@ -34,20 +34,26 @@
 
       function setBusy(value) {
         busy = value;
-        [prepare, save, cancel, ...fields].forEach(control => { control.disabled = value; });
+        [prepare, save, cancel, ...fields].forEach((control) => {
+          control.disabled = value;
+        });
       }
 
       function setSaving(value) {
         saving = value;
         get('close-settings-btn').disabled = value;
-        document.querySelectorAll('[data-settings-tab]').forEach(control => { control.disabled = value; });
+        document.querySelectorAll('[data-settings-tab]').forEach((control) => {
+          control.disabled = value;
+        });
       }
 
-      fields.forEach(field => field.addEventListener('input', () => {
-        if (busy) return;
-        discard();
-        status.textContent = 'Preview your changes before saving.';
-      }));
+      fields.forEach((field) =>
+        field.addEventListener('input', () => {
+          if (busy) return;
+          discard();
+          status.textContent = 'Preview your changes before saving.';
+        }),
+      );
       cancel.addEventListener('click', () => {
         if (busy) return;
         discard(true);
@@ -65,7 +71,9 @@
         status.textContent = 'Preparing local preview.';
         try {
           const result = await bridge.preview_local_report({
-            kind: fields[0].value, reproduction: fields[1].value, feedback: fields[2].value,
+            kind: fields[0].value,
+            reproduction: fields[1].value,
+            feedback: fields[2].value,
           });
           if (current !== revision) {
             void bridge.cancel_local_report(result.preview_id).catch(() => {});
@@ -96,12 +104,13 @@
           discard(true, false);
           finished = true;
           saveUncertain = false;
-          status.textContent = result.status === 'saved'
-            ? 'Report saved to your chosen file.' : 'Cancelled. No report was saved.';
+          status.textContent =
+            result.status === 'saved' ? 'Report saved to your chosen file.' : 'Cancelled. No report was saved.';
         } catch (_) {
           if (current === revision) {
             saveUncertain = true;
-            status.textContent = 'Could not confirm whether the report was saved. Check your chosen file before retrying.';
+            status.textContent =
+              'Could not confirm whether the report was saved. Check your chosen file before retrying.';
           }
         } finally {
           setSaving(false);
@@ -110,18 +119,22 @@
           else if (current === revision && pending) save.focus();
         }
       });
-      return { close() {
-        if (saving) {
-          status.textContent = savingMessage;
-          return false;
-        }
-        const result = saveUncertain
-          ? 'Preview discarded. Check your chosen file for the previous save attempt.'
-          : pending || busy ? 'Preview cancelled. No report was saved.' : status.textContent;
-        discard(true);
-        status.textContent = result;
-        return true;
-      } };
+      return {
+        close() {
+          if (saving) {
+            status.textContent = savingMessage;
+            return false;
+          }
+          const result = saveUncertain
+            ? 'Preview discarded. Check your chosen file for the previous save attempt.'
+            : pending || busy
+              ? 'Preview cancelled. No report was saved.'
+              : status.textContent;
+          discard(true);
+          status.textContent = result;
+          return true;
+        },
+      };
     },
   };
 })();

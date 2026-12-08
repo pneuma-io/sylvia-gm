@@ -9,13 +9,13 @@
 
   // ---- State: only authoritative projections; no secrets, no paths ----
   const state = {
-    bridge: null,            // createHostBridge() over SylviaHost.transport(), set by init()
-    campaigns: [],           // authoritative campaign_index() result
+    bridge: null, // createHostBridge() over SylviaHost.transport(), set by init()
+    campaigns: [], // authoritative campaign_index() result
     campaignIndexStatus: 'loading', // loading, ready, or a recoverable projection failure
     campaignIndexError: null,
     campaignIndexRequestId: 0,
     campaignIndexRefresh: null,
-    builderChats: [],        // durable campaign-independent Builder conversations
+    builderChats: [], // durable campaign-independent Builder conversations
     sidebarCollapsed: { left: true, right: false }, // presentation only; the left rail starts thin
     deletingBuilderChats: new Set(),
     archivingItems: new Set(),
@@ -23,8 +23,8 @@
     builderQuestionDrafts: new Map(), // pending question fields isolated by Builder session
     desktopDrafts: null,
     sessionActivities: new Map(), // one stream/retry lifecycle record per exact session identity
-    modelChoices: [],         // safe owner-projected model metadata
-    providerSettings: null,   // safe provider metadata; credentials are never projected back
+    modelChoices: [], // safe owner-projected model metadata
+    providerSettings: null, // safe provider metadata; credentials are never projected back
     campaignPartyOptions: null, // party choices for the exact current Ruleset, Setting, and Plan
     campaignPartyOptionsKey: null,
     campaignPartyOptionsStatus: 'idle',
@@ -32,7 +32,7 @@
     campaignPartyRepair: null,
     constructionRestoreInProgress: false,
     constructionPanelGeneration: 0,
-    applicationInfo: null,    // host-projected release identity; never campaign truth
+    applicationInfo: null, // host-projected release identity; never campaign truth
     desktopUpdater: null,
     activeCampaignId: null,
     rulesUpdateController: null,
@@ -54,7 +54,7 @@
     adminAuditTraces: [],
     adminAuditRawTraceCount: 0,
     chatModelMode: 'current',
-    sessionReasoning: null,  // owner projection, bound to the selected session identity
+    sessionReasoning: null, // owner projection, bound to the selected session identity
     reasoningPending: null,
     constructionStep: 0,
     constructionDraftId: null,
@@ -95,7 +95,7 @@
     campaignConfirmationPending: false,
     campaignHandoffPending: false,
     sequelDialog: null,
-    accountView: 'chatgpt',   // which account Settings shows: chatgpt or claude
+    accountView: 'chatgpt', // which account Settings shows: chatgpt or claude
   };
 
   // The page's controllers, set once init and wireControls make them: the tutorials, the ready
@@ -121,7 +121,14 @@
 
   const VALID_THEMES = new Set(['slate', 'sylvia', 'sylvia-dark']);
   const VALID_SETTINGS_TABS = new Set([
-    'models', 'accounts', 'appearance', 'dictation', 'packages', 'campaign-data', 'admin', 'about'
+    'models',
+    'accounts',
+    'appearance',
+    'dictation',
+    'packages',
+    'campaign-data',
+    'admin',
+    'about',
   ]);
   const DISCONNECTED_STREAM_KEY = 'sylvia-gm-disconnected-stream';
   const PANEL_LAYOUT_KEY = 'sylvia-gm-panel-layout-v1';
@@ -129,7 +136,13 @@
 
   // ---- Public API ----
   window.SylviaState = {
-    DISCONNECTED_STREAM_KEY, PANEL_LAYOUT_KEY, PENDING_PARTY_SELECTION_KEY, VALID_SETTINGS_TABS,
-    VALID_THEMES, controllers, lateBound, state,
+    DISCONNECTED_STREAM_KEY,
+    PANEL_LAYOUT_KEY,
+    PENDING_PARTY_SELECTION_KEY,
+    VALID_SETTINGS_TABS,
+    VALID_THEMES,
+    controllers,
+    lateBound,
+    state,
   };
 })();

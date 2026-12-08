@@ -22,7 +22,7 @@
   /** @typedef {(command: string, args?: Record<string, unknown>) => Promise<any>} HostInvoke */
 
   // ---- Host commands ----
-  // One command per line: name: [arguments]. Keep in step with src-tauri/src.
+  // One entry per command: name: [arguments]. Keep in step with src-tauri/src.
   /** @type {Readonly<Record<string, readonly string[]>>} */
   const COMMANDS = Object.freeze({
     sync_panel_windows: ['context?', 'windows', 'restoreLayout?'],
@@ -72,12 +72,54 @@
     compose_action_sequence: ['command'],
     execute_action_sequence: ['command'],
     player_action_availability: ['campaignId', 'expectedRevision', 'requests'],
-    execute_panel_action: ['campaignId', 'surfaceId', 'panelActionId', 'operationId', 'expectedRevision', 'selection?', 'sessionId?', 'confirmation?'],
-    preview_panel_action: ['campaignId', 'surfaceId', 'panelActionId', 'operationId', 'expectedRevision', 'selection?', 'sessionId?'],
-    panel_action_receipt: ['campaignId', 'surfaceId', 'panelActionId', 'operationId', 'expectedRevision', 'selection?', 'sessionId?'],
-    execute_player_action: ['campaignId', 'sessionId', 'operationId', 'expectedRevision', 'source', 'selection?', 'confirmation?'],
+    execute_panel_action: [
+      'campaignId',
+      'surfaceId',
+      'panelActionId',
+      'operationId',
+      'expectedRevision',
+      'selection?',
+      'sessionId?',
+      'confirmation?',
+    ],
+    preview_panel_action: [
+      'campaignId',
+      'surfaceId',
+      'panelActionId',
+      'operationId',
+      'expectedRevision',
+      'selection?',
+      'sessionId?',
+    ],
+    panel_action_receipt: [
+      'campaignId',
+      'surfaceId',
+      'panelActionId',
+      'operationId',
+      'expectedRevision',
+      'selection?',
+      'sessionId?',
+    ],
+    execute_player_action: [
+      'campaignId',
+      'sessionId',
+      'operationId',
+      'expectedRevision',
+      'source',
+      'selection?',
+      'confirmation?',
+    ],
     preview_player_action: ['campaignId', 'sessionId', 'operationId', 'expectedRevision', 'source', 'selection?'],
-    resolve_mechanics_choice: ['campaignId', 'actionId', 'resolutionId', 'expectedRevision', 'choiceId', 'optionId', 'sessionId?', 'choiceSequence?'],
+    resolve_mechanics_choice: [
+      'campaignId',
+      'actionId',
+      'resolutionId',
+      'expectedRevision',
+      'choiceId',
+      'optionId',
+      'sessionId?',
+      'choiceSequence?',
+    ],
     session_context: ['sessionId'],
     session_history_page: ['sessionId', 'beforeSequence?', 'limit?'],
     inspect_provider_thinking: ['sessionId', 'attemptId', 'responseId'],
@@ -85,13 +127,34 @@
     package_candidates: [],
     campaign_rules_update_options: ['campaignId'],
     preview_campaign_rules_update: ['campaignId', 'candidateId'],
-    adopt_campaign_rules_update: ['campaignId', 'candidateId', 'activationId', 'expectedRevision', 'expectedLockId', 'confirmation'],
+    adopt_campaign_rules_update: [
+      'campaignId',
+      'candidateId',
+      'activationId',
+      'expectedRevision',
+      'expectedLockId',
+      'confirmation',
+    ],
     inspect_package_candidate: ['candidateId'],
     package_candidate_text: ['candidateId', 'packageId', 'path'],
     compare_package_candidates: ['leftCandidateId', 'rightCandidateId'],
     export_package_candidate_file: ['exportId', 'candidateId'],
     export_campaign_plan_file: ['exportId', 'planId', 'expectedContentSha256'],
-    submit_session_input: ['sessionId', 'turnId?', 'attemptId', 'messageId', 'userText', 'oocText?', 'allowPublicWeb', 'builderStart?', 'playerActionId?', 'automaticResponse?', 'redirectInterruptionId?', 'campaignEndingChoice?', 'builderQuestionAnswers?'],
+    submit_session_input: [
+      'sessionId',
+      'turnId?',
+      'attemptId',
+      'messageId',
+      'userText',
+      'oocText?',
+      'allowPublicWeb',
+      'builderStart?',
+      'playerActionId?',
+      'automaticResponse?',
+      'redirectInterruptionId?',
+      'campaignEndingChoice?',
+      'builderQuestionAnswers?',
+    ],
     interrupt_stream: ['campaignId', 'attemptId'],
     interrupt_provider_stream: ['campaignId', 'attemptId'],
     disconnect_stream: ['campaignId', 'attemptId', 'attachmentGeneration'],
@@ -112,11 +175,46 @@
     admin_full_audit_record: ['index'],
     open_admin_audit_window: [],
     set_admin_full_audit: ['enabled'],
-    discover_provider_models: ['providerId', 'presetId?', 'baseUrl', 'credential', 'headers?', 'query?', 'offset?', 'limit?'],
+    discover_provider_models: [
+      'providerId',
+      'presetId?',
+      'baseUrl',
+      'credential',
+      'headers?',
+      'query?',
+      'offset?',
+      'limit?',
+    ],
     open_provider_setup: ['presetId'],
     detect_local_providers: [],
     validate_provider_model: ['providerId', 'presetId?', 'baseUrl', 'credential', 'modelId', 'transport', 'headers?'],
-    save_provider_settings: ['providerId', 'presetId?', 'displayName?', 'baseUrl', 'credential', 'modelId', 'modelName', 'contextWindow?', 'declaredContextWindow?', 'declaredContextSource?', 'runtimeContextWindow?', 'runtimeContextSource?', 'configuredContextWindow?', 'contextObservedAt?', 'declaredContextObservedAt?', 'runtimeContextObservedAt?', 'configuredContextObservedAt?', 'maxOutputTokens?', 'declaredMaxOutputTokens?', 'builderOutputTokens?', 'transport', 'headers?', 'supportsStreaming?', 'supportsTools?', 'gmContext?'],
+    save_provider_settings: [
+      'providerId',
+      'presetId?',
+      'displayName?',
+      'baseUrl',
+      'credential',
+      'modelId',
+      'modelName',
+      'contextWindow?',
+      'declaredContextWindow?',
+      'declaredContextSource?',
+      'runtimeContextWindow?',
+      'runtimeContextSource?',
+      'configuredContextWindow?',
+      'contextObservedAt?',
+      'declaredContextObservedAt?',
+      'runtimeContextObservedAt?',
+      'configuredContextObservedAt?',
+      'maxOutputTokens?',
+      'declaredMaxOutputTokens?',
+      'builderOutputTokens?',
+      'transport',
+      'headers?',
+      'supportsStreaming?',
+      'supportsTools?',
+      'gmContext?',
+    ],
     remove_provider_settings: ['providerId'],
     switch_session_model: ['sessionId', 'providerId', 'modelId', 'mode'],
     switch_session_reasoning: ['sessionId', 'effort?', 'mode'],
@@ -133,18 +231,84 @@
     ready_campaign_catalog: [],
     start_ready_campaign: ['command'],
     customize_ready_campaign: ['command'],
-    character_chat: ['action', 'chatId?', 'operationId?', 'artifactId?', 'expectedContentSha256?', 'providerId?', 'modelId?', 'userName?'],
+    character_chat: [
+      'action',
+      'chatId?',
+      'operationId?',
+      'artifactId?',
+      'expectedContentSha256?',
+      'providerId?',
+      'modelId?',
+      'userName?',
+    ],
     send_character_chat_message: ['chatId', 'operationId', 'text', 'expectedMessageCount'],
-    start_guided_campaign: ['operationId', 'campaignId', 'builderSessionId', 'displayName', 'candidateId?', 'premise', 'settingId?', 'planId?', 'playerCharacterId?', 'playerCharacter?', 'companionIds?', 'constructionIntent?'],
+    start_guided_campaign: [
+      'operationId',
+      'campaignId',
+      'builderSessionId',
+      'displayName',
+      'candidateId?',
+      'premise',
+      'settingId?',
+      'planId?',
+      'playerCharacterId?',
+      'playerCharacter?',
+      'companionIds?',
+      'constructionIntent?',
+    ],
     create_guided_campaign_draft: ['operationId', 'displayName', 'providerId', 'modelId'],
-    advance_guided_campaign_draft: ['operationId', 'campaignId', 'builderSessionId', 'expectedConstructionRevision', 'currentStep', 'visibleAnswer', 'answer'],
-    navigate_guided_campaign_draft: ['operationId', 'campaignId', 'builderSessionId', 'expectedConstructionRevision', 'targetStep'],
+    advance_guided_campaign_draft: [
+      'operationId',
+      'campaignId',
+      'builderSessionId',
+      'expectedConstructionRevision',
+      'currentStep',
+      'visibleAnswer',
+      'answer',
+    ],
+    navigate_guided_campaign_draft: [
+      'operationId',
+      'campaignId',
+      'builderSessionId',
+      'expectedConstructionRevision',
+      'targetStep',
+    ],
     guided_campaign_contribution: ['builderSessionId', 'contributionStep'],
-    save_reusable_campaign_plan: ['operationId', 'campaignId', 'builderSessionId', 'expectedConstructionRevision', 'title'],
-    start_guided_creation_subflow: ['operationId', 'campaignId', 'parentSessionId', 'expectedConstructionRevision', 'purpose', 'visibleAnswer', 'triggerMessageId?', 'characterProfileId?', 'characterProfileSha256?', 'characterArtifactId?', 'characterArtifactSha256?', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?', 'onePrompt?'],
+    save_reusable_campaign_plan: [
+      'operationId',
+      'campaignId',
+      'builderSessionId',
+      'expectedConstructionRevision',
+      'title',
+    ],
+    start_guided_creation_subflow: [
+      'operationId',
+      'campaignId',
+      'parentSessionId',
+      'expectedConstructionRevision',
+      'purpose',
+      'visibleAnswer',
+      'triggerMessageId?',
+      'characterProfileId?',
+      'characterProfileSha256?',
+      'characterArtifactId?',
+      'characterArtifactSha256?',
+      'providerId?',
+      'modelId?',
+      'reasoningEffort?',
+      'speed?',
+      'onePrompt?',
+    ],
     one_prompt_build_status: ['campaignId', 'builderSessionId'],
     adopt_proposed_characters: ['operationId', 'campaignId', 'builderSessionId', 'choices'],
-    return_guided_creation_subflow: ['operationId', 'campaignId', 'parentSessionId', 'childSessionId', 'expectedConstructionRevision', 'useResult'],
+    return_guided_creation_subflow: [
+      'operationId',
+      'campaignId',
+      'parentSessionId',
+      'childSessionId',
+      'expectedConstructionRevision',
+      'useResult',
+    ],
     confirm_new_campaign: ['operationId', 'displayName', 'candidateId?', 'turnId', 'providerId', 'modelId'],
     begin_campaign_construction: ['operationId', 'campaignId', 'lane', 'expectedRevision', 'canonicalInput'],
     finalize_campaign_construction: ['campaignId', 'dmProviderId', 'dmModelId', 'reasoningEffort?', 'speed?'],
@@ -562,26 +726,26 @@
       /**
        * @param {string} operationId
        */
-      desktop_update_download: operationId => invoke('desktop_update_download', { operationId }),
+      desktop_update_download: (operationId) => invoke('desktop_update_download', { operationId }),
       /**
        * @param {string} operationId
        */
-      desktop_update_cancel: operationId => invoke('desktop_update_cancel', { operationId }),
+      desktop_update_cancel: (operationId) => invoke('desktop_update_cancel', { operationId }),
       /**
        * @param {string} operationId
        */
-      desktop_update_defer: operationId => invoke('desktop_update_defer', { operationId }),
+      desktop_update_defer: (operationId) => invoke('desktop_update_defer', { operationId }),
       desktop_update_startup_state: () => invoke('desktop_update_startup_state'),
       desktop_update_confirm_startup: () => invoke('desktop_update_confirm_startup'),
       /**
        * @param {string} operationId
        */
-      desktop_update_install: operationId => invoke('desktop_update_install', { operationId }),
+      desktop_update_install: (operationId) => invoke('desktop_update_install', { operationId }),
       load_desktop_drafts: () => invoke('load_desktop_drafts'),
       /**
        * @param {unknown} drafts
        */
-      save_desktop_drafts: drafts => invoke('save_desktop_drafts', { drafts }),
+      save_desktop_drafts: (drafts) => invoke('save_desktop_drafts', { drafts }),
       /**
        * @param {string} category
        * @param {number} delta
@@ -602,7 +766,8 @@
       /**
        * @param {string | null} [id]
        */
-      dictation_capabilities: (id = null) => id ? invoke('dictation_capabilities', { id }) : invoke('dictation_capabilities'),
+      dictation_capabilities: (id = null) =>
+        id ? invoke('dictation_capabilities', { id }) : invoke('dictation_capabilities'),
       /**
        * @param {string} id
        * @param {string} engine
@@ -612,7 +777,7 @@
       /**
        * @param {string} id
        */
-      dictation_prepare: id => invoke('dictation_prepare', { id }),
+      dictation_prepare: (id) => invoke('dictation_prepare', { id }),
       /**
        * @param {string} id
        */
@@ -626,32 +791,40 @@
       /**
        * @param {unknown} command
        */
-      start_ready_campaign: command => invoke('start_ready_campaign', { command }),
+      start_ready_campaign: (command) => invoke('start_ready_campaign', { command }),
       /**
        * @param {unknown} command
        */
-      customize_ready_campaign: command => invoke('customize_ready_campaign', { command }),
+      customize_ready_campaign: (command) => invoke('customize_ready_campaign', { command }),
       /**
        * @param {CharacterChatCommand} command
        */
-      character_chat: command => invoke('character_chat', {
-        action: command.action, chatId: command.chat_id, operationId: command.operation_id,
-        artifactId: command.artifact_id, expectedContentSha256: command.expected_content_sha256,
-        providerId: command.provider_id, modelId: command.model_id, userName: command.user_name,
-      }),
+      character_chat: (command) =>
+        invoke('character_chat', {
+          action: command.action,
+          chatId: command.chat_id,
+          operationId: command.operation_id,
+          artifactId: command.artifact_id,
+          expectedContentSha256: command.expected_content_sha256,
+          providerId: command.provider_id,
+          modelId: command.model_id,
+          userName: command.user_name,
+        }),
       /**
        * @param {SendCharacterChatMessageCommand} command
        */
-      send_character_chat_message: command => invoke('send_character_chat_message', {
-        chatId: command.chat_id, operationId: command.operation_id, text: command.text,
-        expectedMessageCount: command.expected_message_count,
-      }),
+      send_character_chat_message: (command) =>
+        invoke('send_character_chat_message', {
+          chatId: command.chat_id,
+          operationId: command.operation_id,
+          text: command.text,
+          expectedMessageCount: command.expected_message_count,
+        }),
       /**
        * @param {boolean | null} [includeParticipants]
        */
-      campaign_creation_catalog: (includeParticipants = true) => invoke(
-        'campaign_creation_catalog', { includeParticipants }
-      ),
+      campaign_creation_catalog: (includeParticipants = true) =>
+        invoke('campaign_creation_catalog', { includeParticipants }),
       /**
        * @param {unknown} request
        */
@@ -667,38 +840,40 @@
       /**
        * @param {DeleteReusableLibraryEntryCommand} command
        */
-      delete_reusable_library_entry: (command) => invoke('delete_reusable_library_entry', {
-        kind: command.kind,
-        artifactId: command.artifact_id,
-        expectedContentSha256: command.expected_content_sha256,
-        confirmation: command.confirmation,
-      }),
+      delete_reusable_library_entry: (command) =>
+        invoke('delete_reusable_library_entry', {
+          kind: command.kind,
+          artifactId: command.artifact_id,
+          expectedContentSha256: command.expected_content_sha256,
+          confirmation: command.confirmation,
+        }),
       /**
        * @param {CampaignPartyOptionsCommand} command
        */
-      campaign_party_options: (command) => invoke('campaign_party_options', {
-        rulesetSelection: command.ruleset_selection,
-        settingId: command.setting_id,
-        planId: command.plan_id,
-      }),
+      campaign_party_options: (command) =>
+        invoke('campaign_party_options', {
+          rulesetSelection: command.ruleset_selection,
+          settingId: command.setting_id,
+          planId: command.plan_id,
+        }),
       builder_chat_index: () => invoke('builder_chat_index'),
       /**
        * @param {CreateBuilderChatCommand} command
        */
-      create_builder_chat: (command) => invoke('create_builder_chat', {
-        operationId: command.operation_id,
-        providerId: command.provider_id,
-        modelId: command.model_id,
-        displayName: command.display_name,
-        reasoningEffort: command.reasoning_effort || null,
-        speed: command.speed || null,
-      }),
+      create_builder_chat: (command) =>
+        invoke('create_builder_chat', {
+          operationId: command.operation_id,
+          providerId: command.provider_id,
+          modelId: command.model_id,
+          displayName: command.display_name,
+          reasoningEffort: command.reasoning_effort || null,
+          speed: command.speed || null,
+        }),
       /**
        * @param {string} sessionId
        * @param {string} displayName
        */
-      rename_builder_chat: (sessionId, displayName) =>
-        invoke('rename_builder_chat', { sessionId, displayName }),
+      rename_builder_chat: (sessionId, displayName) => invoke('rename_builder_chat', { sessionId, displayName }),
       /**
        * @param {string} sessionId
        */
@@ -711,8 +886,7 @@
        * @param {string} sessionId
        * @param {string} confirmation
        */
-      delete_builder_chat: (sessionId, confirmation) =>
-        invoke('delete_builder_chat', { sessionId, confirmation }),
+      delete_builder_chat: (sessionId, confirmation) => invoke('delete_builder_chat', { sessionId, confirmation }),
       /**
        * @param {string} campaignId
        * @param {string | null} [loadId]
@@ -744,82 +918,90 @@
       /**
        * @param {ActionSequenceCommand} command
        */
-      action_sequence: (command) => invoke('action_sequence', {sessionId:command.session_id, sequenceId:command.sequence_id || null}),
+      action_sequence: (command) =>
+        invoke('action_sequence', { sessionId: command.session_id, sequenceId: command.sequence_id || null }),
       /**
        * @param {unknown} command
        */
-      compose_action_sequence: (command) => invoke('compose_action_sequence', {command}),
+      compose_action_sequence: (command) => invoke('compose_action_sequence', { command }),
       /**
        * @param {unknown} command
        */
-      execute_action_sequence: (command) => invoke('execute_action_sequence', {command}),
+      execute_action_sequence: (command) => invoke('execute_action_sequence', { command }),
       /**
        * @param {PlayerActionAvailabilityCommand} command
        */
-      player_action_availability: (command) => invoke('player_action_availability', {
-        campaignId: command.campaign_id, expectedRevision: command.expected_revision,
-        requests: command.requests,
-      }),
+      player_action_availability: (command) =>
+        invoke('player_action_availability', {
+          campaignId: command.campaign_id,
+          expectedRevision: command.expected_revision,
+          requests: command.requests,
+        }),
       /**
        * @param {ExecutePanelActionCommand} command
        */
-      execute_panel_action: (command) => invoke('execute_panel_action', {
-        campaignId: command.campaign_id,
-        surfaceId: command.surface_id,
-        panelActionId: command.panel_action_id,
-        operationId: command.operation_id,
-        expectedRevision: command.expected_revision,
-        selection: command.selection || null,
-        sessionId: command.session_id || null,
-        confirmation: command.confirmation || null,
-      }),
+      execute_panel_action: (command) =>
+        invoke('execute_panel_action', {
+          campaignId: command.campaign_id,
+          surfaceId: command.surface_id,
+          panelActionId: command.panel_action_id,
+          operationId: command.operation_id,
+          expectedRevision: command.expected_revision,
+          selection: command.selection || null,
+          sessionId: command.session_id || null,
+          confirmation: command.confirmation || null,
+        }),
       /**
        * @param {PreviewPanelActionCommand} command
        */
-      preview_panel_action: (command) => invoke('preview_panel_action', {
-        campaignId: command.campaign_id,
-        surfaceId: command.surface_id,
-        panelActionId: command.panel_action_id,
-        operationId: command.operation_id,
-        expectedRevision: command.expected_revision,
-        selection: command.selection || null,
-        sessionId: command.session_id || null,
-      }),
+      preview_panel_action: (command) =>
+        invoke('preview_panel_action', {
+          campaignId: command.campaign_id,
+          surfaceId: command.surface_id,
+          panelActionId: command.panel_action_id,
+          operationId: command.operation_id,
+          expectedRevision: command.expected_revision,
+          selection: command.selection || null,
+          sessionId: command.session_id || null,
+        }),
       /**
        * @param {PanelActionReceiptCommand} command
        */
-      panel_action_receipt: (command) => invoke('panel_action_receipt', {
-        campaignId: command.campaign_id,
-        surfaceId: command.surface_id,
-        panelActionId: command.panel_action_id,
-        operationId: command.operation_id,
-        expectedRevision: command.expected_revision,
-        selection: command.selection || null,
-        sessionId: command.session_id || null,
-      }),
+      panel_action_receipt: (command) =>
+        invoke('panel_action_receipt', {
+          campaignId: command.campaign_id,
+          surfaceId: command.surface_id,
+          panelActionId: command.panel_action_id,
+          operationId: command.operation_id,
+          expectedRevision: command.expected_revision,
+          selection: command.selection || null,
+          sessionId: command.session_id || null,
+        }),
       /**
        * @param {ExecutePlayerActionCommand} command
        */
-      execute_player_action: (command) => invoke('execute_player_action', {
-        campaignId: command.campaign_id,
-        sessionId: command.session_id,
-        operationId: command.operation_id,
-        expectedRevision: command.expected_revision,
-        source: command.source,
-        selection: command.selection,
-        confirmation: command.confirmation || null,
-      }),
+      execute_player_action: (command) =>
+        invoke('execute_player_action', {
+          campaignId: command.campaign_id,
+          sessionId: command.session_id,
+          operationId: command.operation_id,
+          expectedRevision: command.expected_revision,
+          source: command.source,
+          selection: command.selection,
+          confirmation: command.confirmation || null,
+        }),
       /**
        * @param {PreviewPlayerActionCommand} command
        */
-      preview_player_action: (command) => invoke('preview_player_action', {
-        campaignId: command.campaign_id,
-        sessionId: command.session_id,
-        operationId: command.operation_id,
-        expectedRevision: command.expected_revision,
-        source: command.source,
-        selection: command.selection,
-      }),
+      preview_player_action: (command) =>
+        invoke('preview_player_action', {
+          campaignId: command.campaign_id,
+          sessionId: command.session_id,
+          operationId: command.operation_id,
+          expectedRevision: command.expected_revision,
+          source: command.source,
+          selection: command.selection,
+        }),
       /**
        * @param {Record<string, unknown>} command
        */
@@ -846,11 +1028,12 @@
        * @param {string} messageId
        * @param {string} text
        */
-      steer_session: (sessionId, messageId, text) => invoke('steer_session', {
-        sessionId,
-        messageId,
-        text,
-      }),
+      steer_session: (sessionId, messageId, text) =>
+        invoke('steer_session', {
+          sessionId,
+          messageId,
+          text,
+        }),
       package_candidates: () => invoke('package_candidates'),
       /**
        * @param {string} campaignId
@@ -865,17 +1048,22 @@
       /**
        * @param {AdoptCampaignRulesUpdateCommand} command
        */
-      adopt_campaign_rules_update: (command) => invoke('adopt_campaign_rules_update', {
-        campaignId: command.campaign_id, candidateId: command.candidate_id,
-        activationId: command.activation_id, expectedRevision: command.expected_revision,
-        expectedLockId: command.expected_lock_id, confirmation: command.confirmation,
-      }),
+      adopt_campaign_rules_update: (command) =>
+        invoke('adopt_campaign_rules_update', {
+          campaignId: command.campaign_id,
+          candidateId: command.candidate_id,
+          activationId: command.activation_id,
+          expectedRevision: command.expected_revision,
+          expectedLockId: command.expected_lock_id,
+          confirmation: command.confirmation,
+        }),
       /**
        * @param {string} candidateId
        */
-      inspect_package_candidate: (candidateId) => invoke('inspect_package_candidate', {
-        candidateId,
-      }),
+      inspect_package_candidate: (candidateId) =>
+        invoke('inspect_package_candidate', {
+          candidateId,
+        }),
       /**
        * @param {string} candidateId
        * @param {string} packageId
@@ -905,68 +1093,74 @@
       /**
        * @param {StartGuidedCampaignCommand} command
        */
-      start_guided_campaign: (command) => invoke('start_guided_campaign', {
-        operationId: command.operation_id,
-        campaignId: command.campaign_id,
-        builderSessionId: command.builder_session_id,
-        displayName: command.display_name,
-        candidateId: command.candidate_id,
-        premise: command.premise,
-        settingId: command.setting_id,
-        planId: command.plan_id,
-        playerCharacterId: command.player_character_id,
-        playerCharacter: command.player_character,
-        companionIds: command.companion_ids,
-        constructionIntent: command.construction_intent,
-      }),
+      start_guided_campaign: (command) =>
+        invoke('start_guided_campaign', {
+          operationId: command.operation_id,
+          campaignId: command.campaign_id,
+          builderSessionId: command.builder_session_id,
+          displayName: command.display_name,
+          candidateId: command.candidate_id,
+          premise: command.premise,
+          settingId: command.setting_id,
+          planId: command.plan_id,
+          playerCharacterId: command.player_character_id,
+          playerCharacter: command.player_character,
+          companionIds: command.companion_ids,
+          constructionIntent: command.construction_intent,
+        }),
       /**
        * @param {StartGuidedCreationSubflowCommand} command
        */
-      start_guided_creation_subflow: (command) => invoke('start_guided_creation_subflow', {
-        operationId: command.operation_id,
-        campaignId: command.campaign_id,
-        parentSessionId: command.parent_session_id,
-        expectedConstructionRevision: command.expected_construction_revision,
-        purpose: command.purpose,
-        visibleAnswer: command.visible_answer,
-        triggerMessageId: command.trigger_message_id || null,
-        characterProfileId: command.character_profile_id || null,
-        characterProfileSha256: command.character_profile_sha256 || null,
-        characterArtifactId: command.character_artifact_id || null,
-        characterArtifactSha256: command.character_artifact_sha256 || null,
-        providerId: command.provider_id || null,
-        modelId: command.model_id || null,
-        reasoningEffort: command.reasoning_effort || null,
-        speed: command.speed || null,
-        onePrompt: command.one_prompt || null,
-      }),
+      start_guided_creation_subflow: (command) =>
+        invoke('start_guided_creation_subflow', {
+          operationId: command.operation_id,
+          campaignId: command.campaign_id,
+          parentSessionId: command.parent_session_id,
+          expectedConstructionRevision: command.expected_construction_revision,
+          purpose: command.purpose,
+          visibleAnswer: command.visible_answer,
+          triggerMessageId: command.trigger_message_id || null,
+          characterProfileId: command.character_profile_id || null,
+          characterProfileSha256: command.character_profile_sha256 || null,
+          characterArtifactId: command.character_artifact_id || null,
+          characterArtifactSha256: command.character_artifact_sha256 || null,
+          providerId: command.provider_id || null,
+          modelId: command.model_id || null,
+          reasoningEffort: command.reasoning_effort || null,
+          speed: command.speed || null,
+          onePrompt: command.one_prompt || null,
+        }),
       /**
        * @param {string} campaignId
        * @param {string} builderSessionId
        */
-      one_prompt_build_status: (campaignId, builderSessionId) => invoke('one_prompt_build_status', {
-        campaignId, builderSessionId,
-      }),
+      one_prompt_build_status: (campaignId, builderSessionId) =>
+        invoke('one_prompt_build_status', {
+          campaignId,
+          builderSessionId,
+        }),
       /**
        * @param {AdoptProposedCharactersCommand} command
        */
-      adopt_proposed_characters: (command) => invoke('adopt_proposed_characters', {
-        operationId: command.operation_id,
-        campaignId: command.campaign_id,
-        builderSessionId: command.builder_session_id,
-        choices: command.choices,
-      }),
+      adopt_proposed_characters: (command) =>
+        invoke('adopt_proposed_characters', {
+          operationId: command.operation_id,
+          campaignId: command.campaign_id,
+          builderSessionId: command.builder_session_id,
+          choices: command.choices,
+        }),
       /**
        * @param {ReturnGuidedCreationSubflowCommand} command
        */
-      return_guided_creation_subflow: (command) => invoke('return_guided_creation_subflow', {
-        operationId: command.operation_id,
-        campaignId: command.campaign_id,
-        parentSessionId: command.parent_session_id,
-        childSessionId: command.child_session_id,
-        expectedConstructionRevision: command.expected_construction_revision,
-        useResult: command.use_result,
-      }),
+      return_guided_creation_subflow: (command) =>
+        invoke('return_guided_creation_subflow', {
+          operationId: command.operation_id,
+          campaignId: command.campaign_id,
+          parentSessionId: command.parent_session_id,
+          childSessionId: command.child_session_id,
+          expectedConstructionRevision: command.expected_construction_revision,
+          useResult: command.use_result,
+        }),
       model_choices: () => invoke('model_choices'),
       provider_settings: () => invoke('provider_settings'),
       /**
@@ -997,245 +1191,249 @@
       /**
        * @param {DiscoverProviderModelsCommand} command
        */
-      discover_provider_models: (command) => invoke('discover_provider_models', {
-        providerId: command.provider_id,
-        presetId: command.preset_id,
-        baseUrl: command.base_url,
-        credential: command.credential,
-        headers: command.headers,
-        query: command.query,
-        offset: command.offset,
-        limit: command.limit,
-      }),
+      discover_provider_models: (command) =>
+        invoke('discover_provider_models', {
+          providerId: command.provider_id,
+          presetId: command.preset_id,
+          baseUrl: command.base_url,
+          credential: command.credential,
+          headers: command.headers,
+          query: command.query,
+          offset: command.offset,
+          limit: command.limit,
+        }),
       detect_local_providers: () => invoke('detect_local_providers'),
       /**
        * @param {ValidateProviderModelCommand} command
        */
-      validate_provider_model: (command) => invoke('validate_provider_model', {
-        providerId: command.provider_id,
-        presetId: command.preset_id,
-        baseUrl: command.base_url,
-        credential: command.credential,
-        modelId: command.model_id,
-        transport: command.transport,
-        headers: command.headers,
-      }),
+      validate_provider_model: (command) =>
+        invoke('validate_provider_model', {
+          providerId: command.provider_id,
+          presetId: command.preset_id,
+          baseUrl: command.base_url,
+          credential: command.credential,
+          modelId: command.model_id,
+          transport: command.transport,
+          headers: command.headers,
+        }),
       /**
        * @param {SaveProviderSettingsCommand} command
        */
-      save_provider_settings: (command) => invoke('save_provider_settings', {
-        providerId: command.provider_id,
-        presetId: command.preset_id,
-        displayName: command.display_name,
-        baseUrl: command.base_url,
-        credential: command.credential,
-        modelId: command.model_id,
-        modelName: command.model_name,
-        contextWindow: command.context_window,
-        declaredContextWindow: command.declared_context_window,
-        declaredContextSource: command.declared_context_source,
-        runtimeContextWindow: command.runtime_context_window,
-        runtimeContextSource: command.runtime_context_source,
-        configuredContextWindow: command.configured_context_window,
-        contextObservedAt: command.context_observed_at,
-        declaredContextObservedAt: command.declared_context_observed_at,
-        runtimeContextObservedAt: command.runtime_context_observed_at,
-        configuredContextObservedAt: command.configured_context_observed_at,
-        maxOutputTokens: command.max_output_tokens,
-        declaredMaxOutputTokens: command.declared_max_output_tokens,
-        builderOutputTokens: command.builder_output_tokens,
-        transport: command.transport,
-        headers: command.headers,
-        supportsStreaming: command.supports_streaming,
-        supportsTools: command.supports_tools,
-        gmContext: command.gm_context,
-      }),
+      save_provider_settings: (command) =>
+        invoke('save_provider_settings', {
+          providerId: command.provider_id,
+          presetId: command.preset_id,
+          displayName: command.display_name,
+          baseUrl: command.base_url,
+          credential: command.credential,
+          modelId: command.model_id,
+          modelName: command.model_name,
+          contextWindow: command.context_window,
+          declaredContextWindow: command.declared_context_window,
+          declaredContextSource: command.declared_context_source,
+          runtimeContextWindow: command.runtime_context_window,
+          runtimeContextSource: command.runtime_context_source,
+          configuredContextWindow: command.configured_context_window,
+          contextObservedAt: command.context_observed_at,
+          declaredContextObservedAt: command.declared_context_observed_at,
+          runtimeContextObservedAt: command.runtime_context_observed_at,
+          configuredContextObservedAt: command.configured_context_observed_at,
+          maxOutputTokens: command.max_output_tokens,
+          declaredMaxOutputTokens: command.declared_max_output_tokens,
+          builderOutputTokens: command.builder_output_tokens,
+          transport: command.transport,
+          headers: command.headers,
+          supportsStreaming: command.supports_streaming,
+          supportsTools: command.supports_tools,
+          gmContext: command.gm_context,
+        }),
       /**
        * @param {string} providerId
        */
-      remove_provider_settings: (providerId) => invoke(
-        'remove_provider_settings', { providerId }
-      ),
+      remove_provider_settings: (providerId) => invoke('remove_provider_settings', { providerId }),
       /**
        * @param {SwitchSessionModelCommand} command
        */
-      switch_session_model: (command) => invoke('switch_session_model', {
-        sessionId: command.session_id,
-        providerId: command.provider_id,
-        modelId: command.model_id,
-        mode: command.mode,
-      }),
+      switch_session_model: (command) =>
+        invoke('switch_session_model', {
+          sessionId: command.session_id,
+          providerId: command.provider_id,
+          modelId: command.model_id,
+          mode: command.mode,
+        }),
       /**
        * @param {SwitchSessionReasoningCommand} command
        */
-      switch_session_reasoning: (command) => invoke('switch_session_reasoning', {
-        sessionId: command.session_id,
-        effort: command.effort,
-        mode: command.mode,
-      }),
+      switch_session_reasoning: (command) =>
+        invoke('switch_session_reasoning', {
+          sessionId: command.session_id,
+          effort: command.effort,
+          mode: command.mode,
+        }),
       /**
        * @param {SwitchSessionSpeedCommand} command
        */
-      switch_session_speed: (command) => invoke('switch_session_speed', {
-        sessionId: command.session_id,
-        speed: command.speed,
-      }),
+      switch_session_speed: (command) =>
+        invoke('switch_session_speed', {
+          sessionId: command.session_id,
+          speed: command.speed,
+        }),
       /**
        * @param {string} providerId
        * @param {string} modelId
        */
-      set_default_model: (providerId, modelId) => invoke('set_default_model', {
-        providerId,
-        modelId,
-      }),
+      set_default_model: (providerId, modelId) =>
+        invoke('set_default_model', {
+          providerId,
+          modelId,
+        }),
       /**
        * @param {SetChatDefaultsCommand} command
        */
-      set_chat_defaults: (command) => invoke('set_chat_defaults', {
-        providerId: command.provider_id,
-        modelId: command.model_id,
-        reasoningEffort: command.reasoning_effort,
-        speed: command.speed,
-      }),
+      set_chat_defaults: (command) =>
+        invoke('set_chat_defaults', {
+          providerId: command.provider_id,
+          modelId: command.model_id,
+          reasoningEffort: command.reasoning_effort,
+          speed: command.speed,
+        }),
       /**
        * @param {SubmitSessionInputCommand} command
        */
-      submit_session_input: (command) => invoke('submit_session_input', {
-        sessionId: command.session_id,
-        turnId: command.turn_id,
-        attemptId: command.attempt_id,
-        messageId: command.message_id,
-        userText: command.user_text,
-        oocText: command.ooc_text || null,
-        allowPublicWeb: command.allow_public_web,
-        builderStart: Boolean(command.builder_start),
-        playerActionId: command.player_action_id || null,
-        automaticResponse: Boolean(command.automatic_response),
-        redirectInterruptionId: command.redirect_interruption_id || null,
-        campaignEndingChoice: command.campaign_ending_choice || null,
-        ...(command.builder_question_answers ? { builderQuestionAnswers: command.builder_question_answers } : {}),
-      }),
+      submit_session_input: (command) =>
+        invoke('submit_session_input', {
+          sessionId: command.session_id,
+          turnId: command.turn_id,
+          attemptId: command.attempt_id,
+          messageId: command.message_id,
+          userText: command.user_text,
+          oocText: command.ooc_text || null,
+          allowPublicWeb: command.allow_public_web,
+          builderStart: Boolean(command.builder_start),
+          playerActionId: command.player_action_id || null,
+          automaticResponse: Boolean(command.automatic_response),
+          redirectInterruptionId: command.redirect_interruption_id || null,
+          campaignEndingChoice: command.campaign_ending_choice || null,
+          ...(command.builder_question_answers ? { builderQuestionAnswers: command.builder_question_answers } : {}),
+        }),
       /**
        * @param {string} campaignId
        * @param {string} sessionId
        * @param {string} turnId
        */
-      start_dm_session: (campaignId, sessionId, turnId) => invoke('start_dm_session', {
-        campaignId,
-        sessionId,
-        turnId,
-      }),
+      start_dm_session: (campaignId, sessionId, turnId) =>
+        invoke('start_dm_session', {
+          campaignId,
+          sessionId,
+          turnId,
+        }),
       /**
        * @param {string} sessionId
        * @param {string} ingestionId
        */
-      ingest_builder_sources: (sessionId, ingestionId) => invoke('ingest_builder_sources', {
-        sessionId,
-        ingestionId,
-      }),
+      ingest_builder_sources: (sessionId, ingestionId) =>
+        invoke('ingest_builder_sources', {
+          sessionId,
+          ingestionId,
+        }),
       /**
        * @param {string} campaignId
        * @param {string} attemptId
        */
-      interrupt_stream: (campaignId, attemptId) => invoke('interrupt_stream', {
-        campaignId,
-        attemptId,
-      }),
+      interrupt_stream: (campaignId, attemptId) =>
+        invoke('interrupt_stream', {
+          campaignId,
+          attemptId,
+        }),
       /**
        * @param {string} campaignId
        * @param {string} attemptId
        */
-      interrupt_provider_stream: (campaignId, attemptId) => invoke(
-        'interrupt_provider_stream', { campaignId, attemptId }
-      ),
+      interrupt_provider_stream: (campaignId, attemptId) =>
+        invoke('interrupt_provider_stream', { campaignId, attemptId }),
       /**
        * @param {string} campaignId
        * @param {string} attemptId
        * @param {number} attachmentGeneration
        */
-      disconnect_stream: (campaignId, attemptId, attachmentGeneration) => invoke('disconnect_stream', {
-        campaignId,
-        attemptId,
-        attachmentGeneration,
-      }),
+      disconnect_stream: (campaignId, attemptId, attachmentGeneration) =>
+        invoke('disconnect_stream', {
+          campaignId,
+          attemptId,
+          attachmentGeneration,
+        }),
       /**
        * @param {string} campaignId
        * @param {string} attemptId
        * @param {number | null} attachmentGeneration
        */
-      disconnect_provider_stream: (campaignId, attemptId, attachmentGeneration) => invoke(
-        'disconnect_provider_stream', { campaignId, attemptId, attachmentGeneration }
-      ),
+      disconnect_provider_stream: (campaignId, attemptId, attachmentGeneration) =>
+        invoke('disconnect_provider_stream', { campaignId, attemptId, attachmentGeneration }),
       /**
        * @param {string} campaignId
        * @param {string} attemptId
        * @param {number | null} attachmentGeneration
        */
-      stream_heartbeat: (campaignId, attemptId, attachmentGeneration) => invoke('stream_heartbeat', {
-        campaignId,
-        attemptId,
-        attachmentGeneration,
-      }),
+      stream_heartbeat: (campaignId, attemptId, attachmentGeneration) =>
+        invoke('stream_heartbeat', {
+          campaignId,
+          attemptId,
+          attachmentGeneration,
+        }),
       /**
        * @param {string} campaignId
        * @param {string} attemptId
        * @param {number | null} attachmentGeneration
        */
-      provider_stream_heartbeat: (campaignId, attemptId, attachmentGeneration) => invoke(
-        'provider_stream_heartbeat', { campaignId, attemptId, attachmentGeneration }
-      ),
+      provider_stream_heartbeat: (campaignId, attemptId, attachmentGeneration) =>
+        invoke('provider_stream_heartbeat', { campaignId, attemptId, attachmentGeneration }),
       /**
        * @param {string} campaignId
        * @param {string} attemptId
        */
-      narration_attempt_status: (campaignId, attemptId) => invoke(
-        'narration_attempt_status', { campaignId, attemptId }
-      ),
+      narration_attempt_status: (campaignId, attemptId) =>
+        invoke('narration_attempt_status', { campaignId, attemptId }),
       /**
        * @param {string} campaignId
        * @param {string} attemptId
        */
-      provider_stream_status: (campaignId, attemptId) => invoke(
-        'provider_stream_status', { campaignId, attemptId }
-      ),
+      provider_stream_status: (campaignId, attemptId) => invoke('provider_stream_status', { campaignId, attemptId }),
       /**
        * @param {string} campaignId
        * @param {string} failedAttemptId
        */
-      retryable_interruption: (campaignId, failedAttemptId) => invoke('retryable_interruption', {
-        campaignId,
-        failedAttemptId,
-      }),
+      retryable_interruption: (campaignId, failedAttemptId) =>
+        invoke('retryable_interruption', {
+          campaignId,
+          failedAttemptId,
+        }),
       /**
        * @param {string} sessionId
        * @param {string} interruptionId
        * @param {string} retryId
        */
-      manual_retry_session: (sessionId, interruptionId, retryId) => invoke(
-        'manual_retry_session', { sessionId, interruptionId, retryId }
-      ),
+      manual_retry_session: (sessionId, interruptionId, retryId) =>
+        invoke('manual_retry_session', { sessionId, interruptionId, retryId }),
       /**
        * @param {string} campaignId
        * @param {string} attemptId
        * @param {number} acknowledgedSequence
        * @param {number} attachmentGeneration
        */
-      reconnect_stream: (
-        campaignId, attemptId, acknowledgedSequence, attachmentGeneration
-      ) => invoke('reconnect_stream', {
-        campaignId,
-        attemptId,
-        acknowledgedSequence,
-        attachmentGeneration,
-      }),
+      reconnect_stream: (campaignId, attemptId, acknowledgedSequence, attachmentGeneration) =>
+        invoke('reconnect_stream', {
+          campaignId,
+          attemptId,
+          acknowledgedSequence,
+          attachmentGeneration,
+        }),
       /**
        * @param {string} campaignId
        * @param {string} attemptId
        * @param {number | null} attachmentGeneration
        */
-      reconnect_provider_stream: (campaignId, attemptId, attachmentGeneration) => invoke(
-        'reconnect_provider_stream', { campaignId, attemptId, attachmentGeneration }
-      ),
+      reconnect_provider_stream: (campaignId, attemptId, attachmentGeneration) =>
+        invoke('reconnect_provider_stream', { campaignId, attemptId, attachmentGeneration }),
       /**
        * @param {string} installId
        */
@@ -1248,100 +1446,106 @@
       /**
        * @param {StartImportRepairCommand} command
        */
-      start_import_repair: (command) => invoke('start_import_repair', {
-        repairId: command.repair_id, operationId: command.operation_id,
-        providerId: command.provider_id, modelId: command.model_id,
-        reasoningEffort: command.reasoning_effort || null, speed: command.speed || null,
-      }),
+      start_import_repair: (command) =>
+        invoke('start_import_repair', {
+          repairId: command.repair_id,
+          operationId: command.operation_id,
+          providerId: command.provider_id,
+          modelId: command.model_id,
+          reasoningEffort: command.reasoning_effort || null,
+          speed: command.speed || null,
+        }),
       /**
        * @param {CreateGuidedCampaignDraftCommand} command
        */
-      create_guided_campaign_draft: (command) => invoke('create_guided_campaign_draft', {
-        operationId: command.operation_id,
-        displayName: command.display_name,
-        providerId: command.provider_id,
-        modelId: command.model_id,
-      }),
+      create_guided_campaign_draft: (command) =>
+        invoke('create_guided_campaign_draft', {
+          operationId: command.operation_id,
+          displayName: command.display_name,
+          providerId: command.provider_id,
+          modelId: command.model_id,
+        }),
       /**
        * @param {NavigateGuidedCampaignDraftCommand} command
        */
-      navigate_guided_campaign_draft: (command) => invoke('navigate_guided_campaign_draft', {
-        operationId: command.operation_id,
-        campaignId: command.campaign_id,
-        builderSessionId: command.builder_session_id,
-        expectedConstructionRevision: command.expected_construction_revision,
-        targetStep: command.target_step,
-      }),
+      navigate_guided_campaign_draft: (command) =>
+        invoke('navigate_guided_campaign_draft', {
+          operationId: command.operation_id,
+          campaignId: command.campaign_id,
+          builderSessionId: command.builder_session_id,
+          expectedConstructionRevision: command.expected_construction_revision,
+          targetStep: command.target_step,
+        }),
       /**
        * @param {AdvanceGuidedCampaignDraftCommand} command
        */
-      advance_guided_campaign_draft: (command) => invoke('advance_guided_campaign_draft', {
-        operationId: command.operation_id,
-        campaignId: command.campaign_id,
-        builderSessionId: command.builder_session_id,
-        expectedConstructionRevision: command.expected_construction_revision,
-        currentStep: command.current_step,
-        visibleAnswer: command.visible_answer,
-        answer: command.answer,
-      }),
+      advance_guided_campaign_draft: (command) =>
+        invoke('advance_guided_campaign_draft', {
+          operationId: command.operation_id,
+          campaignId: command.campaign_id,
+          builderSessionId: command.builder_session_id,
+          expectedConstructionRevision: command.expected_construction_revision,
+          currentStep: command.current_step,
+          visibleAnswer: command.visible_answer,
+          answer: command.answer,
+        }),
       /**
        * @param {string} builderSessionId
        * @param {string} contributionStep
        */
-      guided_campaign_contribution: (builderSessionId, contributionStep) => invoke(
-        'guided_campaign_contribution', {
+      guided_campaign_contribution: (builderSessionId, contributionStep) =>
+        invoke('guided_campaign_contribution', {
           builderSessionId,
           contributionStep,
-        }
-      ),
+        }),
       /**
        * @param {SaveReusableCampaignPlanCommand} command
        */
-      save_reusable_campaign_plan: (command) => invoke('save_reusable_campaign_plan', {
-        operationId: command.operation_id,
-        campaignId: command.campaign_id,
-        builderSessionId: command.builder_session_id,
-        expectedConstructionRevision: command.expected_construction_revision,
-        title: command.title,
-      }),
+      save_reusable_campaign_plan: (command) =>
+        invoke('save_reusable_campaign_plan', {
+          operationId: command.operation_id,
+          campaignId: command.campaign_id,
+          builderSessionId: command.builder_session_id,
+          expectedConstructionRevision: command.expected_construction_revision,
+          title: command.title,
+        }),
       /**
        * @param {ConfirmNewCampaignCommand} command
        */
-      confirm_new_campaign: (command) => invoke('confirm_new_campaign', {
-        operationId: command.operation_id,
-        displayName: command.display_name,
-        candidateId: command.candidate_id,
-        turnId: command.turn_id,
-        providerId: command.provider_id,
-        modelId: command.model_id,
-      }),
+      confirm_new_campaign: (command) =>
+        invoke('confirm_new_campaign', {
+          operationId: command.operation_id,
+          displayName: command.display_name,
+          candidateId: command.candidate_id,
+          turnId: command.turn_id,
+          providerId: command.provider_id,
+          modelId: command.model_id,
+        }),
       /**
        * @param {BeginCampaignConstructionCommand} command
        */
-      begin_campaign_construction: (command) => invoke('begin_campaign_construction', {
-        operationId: command.operation_id,
-        campaignId: command.campaign_id,
-        lane: command.lane,
-        expectedRevision: command.expected_revision,
-        canonicalInput: command.canonical_input || {},
-      }),
+      begin_campaign_construction: (command) =>
+        invoke('begin_campaign_construction', {
+          operationId: command.operation_id,
+          campaignId: command.campaign_id,
+          lane: command.lane,
+          expectedRevision: command.expected_revision,
+          canonicalInput: command.canonical_input || {},
+        }),
       /**
        * @param {string} campaignId
        * @param {string} dmProviderId
        * @param {string} dmModelId
        * @param {FinalizeCampaignConstructionStart | null} [start]
        */
-      finalize_campaign_construction: (
-        campaignId, dmProviderId, dmModelId, start = null
-      ) => invoke(
-        'finalize_campaign_construction', {
+      finalize_campaign_construction: (campaignId, dmProviderId, dmModelId, start = null) =>
+        invoke('finalize_campaign_construction', {
           campaignId,
           dmProviderId,
           dmModelId,
           reasoningEffort: start?.reasoning_effort || null,
           speed: start?.speed || null,
-        }
-      ),
+        }),
       /**
        * @param {string} campaignId
        */
@@ -1360,53 +1564,47 @@
        * @param {string} displayName
        * @param {number} expectedRevision
        */
-      rename_campaign: (operationId, campaignId, displayName, expectedRevision) => invoke(
-        'rename_campaign', { operationId, campaignId, displayName, expectedRevision }
-      ),
+      rename_campaign: (operationId, campaignId, displayName, expectedRevision) =>
+        invoke('rename_campaign', { operationId, campaignId, displayName, expectedRevision }),
       /**
        * @param {string} operationId
        * @param {string} campaignId
        * @param {number} expectedRevision
        * @param {string | null} designatedSessionId
        */
-      archive_campaign: (operationId, campaignId, expectedRevision, designatedSessionId) => invoke(
-        'archive_campaign', { operationId, campaignId, expectedRevision, designatedSessionId }
-      ),
+      archive_campaign: (operationId, campaignId, expectedRevision, designatedSessionId) =>
+        invoke('archive_campaign', { operationId, campaignId, expectedRevision, designatedSessionId }),
       /**
        * @param {string} operationId
        * @param {string} campaignId
        * @param {number} expectedRevision
        * @param {string | null} sessionId
        */
-      restore_archived_campaign: (operationId, campaignId, expectedRevision, sessionId) => invoke(
-        'restore_archived_campaign', { operationId, campaignId, expectedRevision, sessionId }
-      ),
+      restore_archived_campaign: (operationId, campaignId, expectedRevision, sessionId) =>
+        invoke('restore_archived_campaign', { operationId, campaignId, expectedRevision, sessionId }),
       /**
        * @param {string} operationId
        * @param {string} campaignId
        * @param {number} expectedRevision
        * @param {string | null} designatedSessionId
        */
-      trash_campaign: (operationId, campaignId, expectedRevision, designatedSessionId) => invoke(
-        'trash_campaign', { operationId, campaignId, expectedRevision, designatedSessionId }
-      ),
+      trash_campaign: (operationId, campaignId, expectedRevision, designatedSessionId) =>
+        invoke('trash_campaign', { operationId, campaignId, expectedRevision, designatedSessionId }),
       /**
        * @param {string} operationId
        * @param {string} campaignId
        * @param {number} expectedRevision
        */
-      restore_trashed_campaign: (operationId, campaignId, expectedRevision) => invoke(
-        'restore_trashed_campaign', { operationId, campaignId, expectedRevision }
-      ),
+      restore_trashed_campaign: (operationId, campaignId, expectedRevision) =>
+        invoke('restore_trashed_campaign', { operationId, campaignId, expectedRevision }),
       /**
        * @param {string} operationId
        * @param {string} campaignId
        * @param {number} expectedRevision
        * @param {string} confirmation
        */
-      purge_campaign: (operationId, campaignId, expectedRevision, confirmation) => invoke(
-        'purge_campaign', { operationId, campaignId, expectedRevision, confirmation }
-      ),
+      purge_campaign: (operationId, campaignId, expectedRevision, confirmation) =>
+        invoke('purge_campaign', { operationId, campaignId, expectedRevision, confirmation }),
       /**
        * @param {string} backupId
        */
@@ -1417,29 +1615,30 @@
        * @param {string} campaignId
        * @param {boolean | null} [includeThinking]
        */
-      export_campaign: (exportId, operationId, campaignId, includeThinking = false) => invoke('export_campaign', {
-        exportId,
-        operationId,
-        campaignId,
-        includeThinking,
-      }),
+      export_campaign: (exportId, operationId, campaignId, includeThinking = false) =>
+        invoke('export_campaign', {
+          exportId,
+          operationId,
+          campaignId,
+          includeThinking,
+        }),
       /**
        * @param {string} exportId
        * @param {string} operationId
        * @param {string} campaignId
        * @param {boolean | null} [includeThinking]
        */
-      export_campaign_file: (exportId, operationId, campaignId, includeThinking = false) => invoke(
-        'export_campaign_file', { exportId, operationId, campaignId, includeThinking }
-      ),
+      export_campaign_file: (exportId, operationId, campaignId, includeThinking = false) =>
+        invoke('export_campaign_file', { exportId, operationId, campaignId, includeThinking }),
       /**
        * @param {string} exportId
        * @param {string} recoveryId
        */
-      recover_campaign: (exportId, recoveryId) => invoke('recover_campaign', {
-        exportId,
-        recoveryId,
-      }),
+      recover_campaign: (exportId, recoveryId) =>
+        invoke('recover_campaign', {
+          exportId,
+          recoveryId,
+        }),
       /**
        * @param {string} recoveryId
        */

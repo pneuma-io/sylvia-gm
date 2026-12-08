@@ -5,17 +5,15 @@
   // ---- Imports ----
   const { controllers, lateBound, state } = window.SylviaState;
   const { $, escapeHtml, friendlyCommandError } = window.SylviaDom;
-  const {
-    selectedActivity, selectedActivityMatches, selectedSessionIsWorking, setInlineStatus,
-  } = window.SylviaSessionActivity;
+  const { selectedActivity, selectedActivityMatches, selectedSessionIsWorking, setInlineStatus } =
+    window.SylviaSessionActivity;
   const { refreshProviderSettings } = window.SylviaSettingsProviders;
   // Defined in scripts that load after this one: looked up when called.
   const { refreshBuilderChats } = lateBound('SylviaCampaignIndex', ['refreshBuilderChats']);
   const { panelActionAvailable } = lateBound('SylviaGamePanels', ['panelActionAvailable']);
-  const {
-    renderBuilderSession, renderPlayerProjection,
-  } = lateBound('SylviaSessionRender', [
-    'renderBuilderSession', 'renderPlayerProjection',
+  const { renderBuilderSession, renderPlayerProjection } = lateBound('SylviaSessionRender', [
+    'renderBuilderSession',
+    'renderPlayerProjection',
   ]);
   // ---- End of imports ----
 
@@ -23,21 +21,19 @@
   async function refreshModelChoices() {
     const select = $('model-choice');
     const chatSelect = $('chat-model-choice');
-    const chatSelection = state.sessionReasoning?.modelState?.current ||
+    const chatSelection =
+      state.sessionReasoning?.modelState?.current ||
       (chatSelect.value === '' ? null : state.modelChoices[Number(chatSelect.value)]);
     const status = $('model-status');
     // New Campaign needs no model; Home's Build Something opens provider-setup guidance when none is configured.
-    const deterministicCampaignButtons = [
-      $('home-new-campaign-btn'), $('home-build-btn')
-    ];
-    const modelRequiredCreationButtons = [
-      $('new-builder-chat-btn')
-    ];
+    const deterministicCampaignButtons = [$('home-new-campaign-btn'), $('home-build-btn')];
+    const modelRequiredCreationButtons = [$('new-builder-chat-btn')];
     select.disabled = true;
     chatSelect.disabled = true;
     $('set-default-model-btn').disabled = true;
-    [...deterministicCampaignButtons, ...modelRequiredCreationButtons]
-      .forEach((button) => { button.disabled = true; });
+    [...deterministicCampaignButtons, ...modelRequiredCreationButtons].forEach((button) => {
+      button.disabled = true;
+    });
     state.modelChoices = [];
     if (!state.bridge || !state.bridge.model_choices) {
       select.innerHTML = '<option value="">No configured models</option>';
@@ -46,15 +42,21 @@
       return;
     }
     try {
-      const choices = await state.bridge.model_choices() || [];
-      state.modelChoices = choices.filter((choice) =>
-        choice && typeof choice.provider_id === 'string' && choice.provider_id &&
-        typeof choice.model_id === 'string' && choice.model_id
+      const choices = (await state.bridge.model_choices()) || [];
+      state.modelChoices = choices.filter(
+        (choice) =>
+          choice &&
+          typeof choice.provider_id === 'string' &&
+          choice.provider_id &&
+          typeof choice.model_id === 'string' &&
+          choice.model_id,
       );
     } catch (e) {
       state.modelChoices = [];
     }
-    deterministicCampaignButtons.forEach((button) => { button.disabled = false; });
+    deterministicCampaignButtons.forEach((button) => {
+      button.disabled = false;
+    });
     if (!state.modelChoices.length) {
       select.innerHTML = '<option value="">No configured models</option>';
       chatSelect.innerHTML = select.innerHTML;
@@ -62,29 +64,37 @@
       renderChatModelPicker();
       return;
     }
-    const options = state.modelChoices.map((choice, index) => {
-      const label = `${choice.provider_name || choice.provider_id} · ${choice.model_name || choice.model_id}`;
-      return `<option value="${index}">${escapeHtml(label)}</option>`;
-    }).join('');
+    const options = state.modelChoices
+      .map((choice, index) => {
+        const label = `${choice.provider_name || choice.provider_id} · ${choice.model_name || choice.model_id}`;
+        return `<option value="${index}">${escapeHtml(label)}</option>`;
+      })
+      .join('');
     select.innerHTML = '<option value="">Choose a default model</option>' + options;
     chatSelect.innerHTML = '<option value="">Choose a model</option>' + options;
     const configuredDefault = state.providerSettings && state.providerSettings.default_model;
-    const defaultIndex = state.modelChoices.findIndex((choice) => configuredDefault &&
-      choice.provider_id === configuredDefault.provider_id &&
-      choice.model_id === configuredDefault.model_id
+    const defaultIndex = state.modelChoices.findIndex(
+      (choice) =>
+        configuredDefault &&
+        choice.provider_id === configuredDefault.provider_id &&
+        choice.model_id === configuredDefault.model_id,
     );
     select.value = defaultIndex >= 0 ? String(defaultIndex) : '';
-    const chatIndex = state.modelChoices.findIndex(choice =>
-      choice.provider_id === chatSelection?.provider_id && choice.model_id === chatSelection?.model_id);
+    const chatIndex = state.modelChoices.findIndex(
+      (choice) => choice.provider_id === chatSelection?.provider_id && choice.model_id === chatSelection?.model_id,
+    );
     chatSelect.value = chatIndex >= 0 ? String(chatIndex) : '';
     select.disabled = false;
-    modelRequiredCreationButtons.forEach((button) => { button.disabled = false; });
+    modelRequiredCreationButtons.forEach((button) => {
+      button.disabled = false;
+    });
     renderChatDefaultChoices(true);
     updateModelSwitchButtons();
     renderChatModelPicker();
-    status.textContent = defaultIndex >= 0
-      ? `New chats use ${chatDefaultsSummary(state.modelChoices[defaultIndex])}.`
-      : 'Choose a default for new Builder and Game Master chats.';
+    status.textContent =
+      defaultIndex >= 0
+        ? `New chats use ${chatDefaultsSummary(state.modelChoices[defaultIndex])}.`
+        : 'Choose a default for new Builder and Game Master chats.';
   }
   // What new chats start with, in the words the Settings card uses.
   function chatDefaultsSummary(choice) {
@@ -123,8 +133,7 @@
       if (reset) speeds.push([speed, `${speed} (not on this model: new chats use Standard)`]);
       else speed = start.STANDARD;
     }
-    const optionHtml = ([value, label]) =>
-      `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
+    const optionHtml = ([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
     effortSelect.innerHTML = efforts.map(optionHtml).join('');
     effortSelect.value = effort;
     speedSelect.innerHTML = speeds.map(optionHtml).join('');
@@ -142,10 +151,9 @@
   // it offers; it never calls a model and is kept out of application startup.
   async function refreshSavedSubscriptionCapabilities() {
     if (state.subscriptionCapabilitiesChecked || !state.bridge?.chatgpt_connection) return;
-    const provider = state.providerSettings?.configured?.find(
-      (item) => item.provider_id === 'chatgpt_subscription');
-    if (!provider?.models?.some((model) =>
-      model.transport === 'codex_app_server' && model.service_tiers == null)) return;
+    const provider = state.providerSettings?.configured?.find((item) => item.provider_id === 'chatgpt_subscription');
+    if (!provider?.models?.some((model) => model.transport === 'codex_app_server' && model.service_tiers == null))
+      return;
     state.subscriptionCapabilitiesChecked = true;
     try {
       const status = await state.bridge.chatgpt_connection('status');
@@ -155,7 +163,9 @@
         await refreshProviderSettings();
         await refreshModelChoices();
       }
-    } catch (_) { /* Speed stays unavailable until the ChatGPT account page is opened. */ }
+    } catch (_) {
+      /* Speed stays unavailable until the ChatGPT account page is opened. */
+    }
   }
   // Offer a new chat's model, effort and speed before a first model call that would
   // otherwise start by itself. Returns null only when the person cancels; nothing has
@@ -179,12 +189,15 @@
   function renderChatModelPicker() {
     const selectedIndex = $('chat-model-choice').value === '' ? -1 : Number($('chat-model-choice').value);
     const current = Number.isInteger(selectedIndex) ? state.modelChoices[selectedIndex] : null;
-    const modelState = state.sessionReasoning?.sessionId === state.activeSessionId
-      ? state.sessionReasoning.modelState : null;
+    const modelState =
+      state.sessionReasoning?.sessionId === state.activeSessionId ? state.sessionReasoning.modelState : null;
     const once = modelState?.once;
     const saved = once || modelState?.current;
-    const configured = saved ? state.modelChoices.find((choice) =>
-      choice.provider_id === saved.provider_id && choice.model_id === saved.model_id) : null;
+    const configured = saved
+      ? state.modelChoices.find(
+          (choice) => choice.provider_id === saved.provider_id && choice.model_id === saved.model_id,
+        )
+      : null;
     const unavailable = Boolean(saved && !configured);
     const selected = saved ? configured || saved : current;
     const emptySelectionLabel = state.modelChoices.length ? 'Choose a model' : 'No configured models';
@@ -210,20 +223,26 @@
       button.classList.toggle('active', button.dataset.chatModelMode === state.chatModelMode);
     });
     const query = $('chat-model-search').value.trim().toLowerCase();
-    const matches = state.modelChoices.map((choice, index) => ({ choice, index })).filter((item) => {
-      const choice = item.choice;
-      const searchable = `${choice.provider_name || choice.provider_id} ` +
-        `${choice.model_name || choice.model_id} ${choice.model_id}`;
-      return !query || searchable.toLowerCase().includes(query);
-    });
+    const matches = state.modelChoices
+      .map((choice, index) => ({ choice, index }))
+      .filter((item) => {
+        const choice = item.choice;
+        const searchable =
+          `${choice.provider_name || choice.provider_id} ` +
+          `${choice.model_name || choice.model_id} ${choice.model_id}`;
+        return !query || searchable.toLowerCase().includes(query);
+      });
     $('chat-model-results').innerHTML = matches.length
-      ? matches.map(({ choice, index }) =>
-        `<button type="button" class="chat-model-result" data-chat-model-index="${index}" ` +
-        `role="option" aria-selected="${index === selectedIndex ? 'true' : 'false'}">` +
-        `<span>${escapeHtml(choice.model_name || choice.model_id)}</span>` +
-        `<small>${escapeHtml(choice.provider_name || choice.provider_id)} · ` +
-        `${escapeHtml(choice.model_id)}</small></button>`
-      ).join('')
+      ? matches
+          .map(
+            ({ choice, index }) =>
+              `<button type="button" class="chat-model-result" data-chat-model-index="${index}" ` +
+              `role="option" aria-selected="${index === selectedIndex ? 'true' : 'false'}">` +
+              `<span>${escapeHtml(choice.model_name || choice.model_id)}</span>` +
+              `<small>${escapeHtml(choice.provider_name || choice.provider_id)} · ` +
+              `${escapeHtml(choice.model_id)}</small></button>`,
+          )
+          .join('')
       : '<p class="chat-model-hint">No configured models match this search.</p>';
   }
   function selectedModelChoice(scope = 'chat') {
@@ -236,10 +255,12 @@
   function defaultModelChoice() {
     const configuredDefault = state.providerSettings && state.providerSettings.default_model;
     if (!configuredDefault) return null;
-    return state.modelChoices.find((choice) =>
-      choice.provider_id === configuredDefault.provider_id &&
-      choice.model_id === configuredDefault.model_id
-    ) || null;
+    return (
+      state.modelChoices.find(
+        (choice) =>
+          choice.provider_id === configuredDefault.provider_id && choice.model_id === configuredDefault.model_id,
+      ) || null
+    );
   }
   // The model a new chat starts with: Settings' default, or else the first configured model, so
   // saved models with no default still start a chat (#619). Null only when none is configured.
@@ -262,12 +283,13 @@
   // Refresh chat controls without overriding the Ruleset's current action gates.
   function updateModelSwitchButtons() {
     const chosenDefault = selectedModelChoice('default');
-    const hasIdleSession = Boolean(state.activeSessionId) && !selectedSessionIsWorking() &&
-      !state.reasoningPending;
+    const hasIdleSession = Boolean(state.activeSessionId) && !selectedSessionIsWorking() && !state.reasoningPending;
     const savedDefault = state.providerSettings?.default_model;
     const savedStart = state.providerSettings?.chat_defaults || {};
-    $('set-default-model-btn').disabled = !chosenDefault ||
-      (chosenDefault.provider_id === savedDefault?.provider_id && chosenDefault.model_id === savedDefault?.model_id &&
+    $('set-default-model-btn').disabled =
+      !chosenDefault ||
+      (chosenDefault.provider_id === savedDefault?.provider_id &&
+        chosenDefault.model_id === savedDefault?.model_id &&
         ($('default-effort-choice')?.value || 'mode_default') === (savedStart.reasoning_effort || 'mode_default') &&
         ($('default-speed-choice')?.value || 'standard') === (savedStart.speed || 'standard'));
     $('chat-model-choice').disabled = !state.modelChoices.length || !hasIdleSession;
@@ -275,12 +297,17 @@
     if ($('chat-model-picker-btn').disabled) closeChatModelPicker();
     renderReasoningPicker();
     document.querySelectorAll('[data-panel-action-id]').forEach((button) => {
-      const surface = state.panelProjection?.surfaces.find((item) =>
-        item.id === button.closest('[data-panel-id]')?.dataset.panelId);
+      const surface = state.panelProjection?.surfaces.find(
+        (item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
+      );
       const action = surface?.actions?.find((item) => item.id === button.dataset.panelActionId);
-      button.disabled = !hasIdleSession || !state.activeCampaignId || !state.activeSnapshot ||
-        !surface || !action || !panelActionAvailable(surface, action,
-          button.dataset.panelActorId, button.dataset.panelPieceId);
+      button.disabled =
+        !hasIdleSession ||
+        !state.activeCampaignId ||
+        !state.activeSnapshot ||
+        !surface ||
+        !action ||
+        !panelActionAvailable(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId);
     });
   }
   function closeReasoningPicker() {
@@ -296,8 +323,8 @@
   function renderReasoningPicker() {
     const saved = state.sessionReasoning;
     const reasoning = saved && saved.sessionId === state.activeSessionId ? saved.value : null;
-    const disabled = !reasoning || !state.activeSessionId || selectedSessionIsWorking() ||
-      Boolean(state.reasoningPending);
+    const disabled =
+      !reasoning || !state.activeSessionId || selectedSessionIsWorking() || Boolean(state.reasoningPending);
     $('chat-reasoning-btn').disabled = disabled;
     $('chat-reasoning-current').disabled = disabled;
     if (disabled) closeReasoningPicker();
@@ -309,24 +336,29 @@
       $('chat-reasoning-hint').textContent = '';
       return;
     }
-    const choiceFor = (selection) => state.modelChoices.find((choice) =>
-      choice.provider_id === selection?.provider_id && choice.model_id === selection?.model_id);
+    const choiceFor = (selection) =>
+      state.modelChoices.find(
+        (choice) => choice.provider_id === selection?.provider_id && choice.model_id === selection?.model_id,
+      );
     const currentChoice = choiceFor(saved.modelState?.current);
     const options = (choice, mode, selected) => {
       const native = Array.isArray(choice?.supported_reasoning_efforts) ? choice.supported_reasoning_efforts : [];
       const mapped = reasoningLabel(choice?.reasoning_mode_defaults?.[state.activeSessionRole]);
       const values = [
-        ['mode_default', `Mode default (${mapped})`], ['provider_default', 'Provider default'],
+        ['mode_default', `Mode default (${mapped})`],
+        ['provider_default', 'Provider default'],
         ...native.map((value) => [value, reasoningLabel(value)]),
       ];
       if (selected && !values.some(([value]) => value === selected))
         values.push([selected, `${reasoningLabel(selected)} (unavailable — choose another)`]);
-      return values.map(([value, label]) =>
-        `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('');
+      return values
+        .map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`)
+        .join('');
     };
     $('chat-reasoning-current').innerHTML = options(currentChoice, 'current', reasoning.current);
     $('chat-reasoning-current').value = reasoning.current || 'mode_default';
-    const scope = reasoning.scope === 'once' ? 'next reply' : reasoning.scope === 'session' ? 'this chat' : 'mode default';
+    const scope =
+      reasoning.scope === 'once' ? 'next reply' : reasoning.scope === 'session' ? 'this chat' : 'mode default';
     const actual = reasoningLabel(reasoning.effective_request);
     $('chat-reasoning-btn').textContent = reasoning.valid
       ? `${actual}${reasoning.scope === 'once' ? ' · next reply' : ''}${speedName ? ` · ${speedName}` : ''}`
@@ -334,13 +366,17 @@
     const nextModel = saved.modelState?.once ? ` Next reply model: ${reasoning.model_id}.` : '';
     $('chat-reasoning-hint').textContent = reasoning.valid
       ? `Next reply requests ${actual} (${scope}).${nextModel}` +
-        (reasoning.supported === null ? ' Supported levels are unknown; the provider manages reasoning.' :
-          reasoning.scope === 'once' ? ' A next-reply level saved by an earlier version clears after that reply.' : '')
+        (reasoning.supported === null
+          ? ' Supported levels are unknown; the provider manages reasoning.'
+          : reasoning.scope === 'once'
+            ? ' A next-reply level saved by an earlier version clears after that reply.'
+            : '')
       : 'The saved level is unavailable for this model. Choose an available level or Mode default.';
-    $('chat-reasoning-btn').title = $('chat-reasoning-hint').textContent +
-      (speedName ? ` Speed: ${speedName}.` : '');
-    $('chat-reasoning-btn').setAttribute('aria-label',
-      `Reasoning: ${$('chat-reasoning-hint').textContent}${speedName ? ` Speed: ${speedName}.` : ''}`);
+    $('chat-reasoning-btn').title = $('chat-reasoning-hint').textContent + (speedName ? ` Speed: ${speedName}.` : '');
+    $('chat-reasoning-btn').setAttribute(
+      'aria-label',
+      `Reasoning: ${$('chat-reasoning-hint').textContent}${speedName ? ` Speed: ${speedName}.` : ''}`,
+    );
   }
   // This chat's speed sits with its effort. Tiers come from the answering model's
   // capabilities; returns the requested tier's name, or '' for standard speed.
@@ -356,24 +392,32 @@
     if (!options.some(([value]) => value === current)) {
       options.push([current, `${current} (not offered by this reply's model)`]);
     }
-    select.innerHTML = options.map(([value, label]) =>
-      `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('');
+    select.innerHTML = options
+      .map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`)
+      .join('');
     select.value = current;
     select.disabled = disabled || !speed || options.length < 2;
     if (!speed || !start) {
       hint.textContent = '';
       return '';
     }
-    hint.textContent = speed.current && !speed.effective_request
-      ? 'The next reply\'s model does not offer this chat\'s speed, so that reply uses standard speed.'
-      : start.speedNote(choice, speed.effective_request || 'standard');
+    hint.textContent =
+      speed.current && !speed.effective_request
+        ? "The next reply's model does not offer this chat's speed, so that reply uses standard speed."
+        : start.speedNote(choice, speed.effective_request || 'standard');
     return speed.effective_request ? start.speedLabel(choice, speed.effective_request) : '';
   }
   async function switchSessionSpeed(speed) {
     const sessionId = state.activeSessionId;
     const saved = state.sessionReasoning;
-    if (!sessionId || saved?.sessionId !== sessionId || selectedSessionIsWorking() ||
-        state.reasoningPending || !state.bridge?.switch_session_speed) return;
+    if (
+      !sessionId ||
+      saved?.sessionId !== sessionId ||
+      selectedSessionIsWorking() ||
+      state.reasoningPending ||
+      !state.bridge?.switch_session_speed
+    )
+      return;
     state.reasoningPending = sessionId;
     updateModelSwitchButtons();
     let failed = false;
@@ -389,7 +433,8 @@
     }
     if (state.sessionReasoning !== saved || state.activeSessionId !== sessionId) return;
     if (failed) {
-      $('chat-speed-hint').textContent = 'Speed could not be changed. Wait for the reply to finish, then choose an available speed.';
+      $('chat-speed-hint').textContent =
+        'Speed could not be changed. Wait for the reply to finish, then choose an available speed.';
     }
     $('chat-reasoning-popover').hidden = false;
     $('chat-reasoning-btn').setAttribute('aria-expanded', 'true');
@@ -397,8 +442,14 @@
   async function switchSessionReasoning(mode, effort) {
     const sessionId = state.activeSessionId;
     const saved = state.sessionReasoning;
-    if (!sessionId || saved?.sessionId !== sessionId || selectedSessionIsWorking() ||
-        state.reasoningPending || !state.bridge?.switch_session_reasoning) return;
+    if (
+      !sessionId ||
+      saved?.sessionId !== sessionId ||
+      selectedSessionIsWorking() ||
+      state.reasoningPending ||
+      !state.bridge?.switch_session_reasoning
+    )
+      return;
     state.reasoningPending = sessionId;
     updateModelSwitchButtons();
     let failed = false;
@@ -414,15 +465,15 @@
     }
     if (state.sessionReasoning !== saved || state.activeSessionId !== sessionId) return;
     if (failed) {
-      $('chat-reasoning-hint').textContent = 'Reasoning could not be changed. Wait for the reply to finish, then choose an available level or Mode default.';
+      $('chat-reasoning-hint').textContent =
+        'Reasoning could not be changed. Wait for the reply to finish, then choose an available level or Mode default.';
     }
     $('chat-reasoning-popover').hidden = false;
     $('chat-reasoning-btn').setAttribute('aria-expanded', 'true');
   }
   async function setSelectedDefaultModel() {
     const selected = selectedModelChoice('default');
-    if (!selected || !state.bridge ||
-        !(state.bridge.set_chat_defaults || state.bridge.set_default_model)) return;
+    if (!selected || !state.bridge || !(state.bridge.set_chat_defaults || state.bridge.set_default_model)) return;
     const status = $('model-status');
     try {
       if (state.bridge.set_chat_defaults) {
@@ -437,7 +488,8 @@
       }
       await refreshProviderSettings();
       await refreshModelChoices();
-      status.textContent = `New Builder and Game Master chats will use ${chatDefaultsSummary(selected)}. ` +
+      status.textContent =
+        `New Builder and Game Master chats will use ${chatDefaultsSummary(selected)}. ` +
         'Chats you already have keep their own settings.';
       $('set-added-model-default-btn').hidden = true;
     } catch (e) {
@@ -446,8 +498,15 @@
   }
   async function switchSelectedSessionModel(mode) {
     const selected = selectedModelChoice();
-    if (!selected || !state.activeSessionId || selectedSessionIsWorking() || state.reasoningPending ||
-        !state.bridge || !state.bridge.switch_session_model) return;
+    if (
+      !selected ||
+      !state.activeSessionId ||
+      selectedSessionIsWorking() ||
+      state.reasoningPending ||
+      !state.bridge ||
+      !state.bridge.switch_session_model
+    )
+      return;
     const status = $('chat-model-hint');
     const activity = selectedActivity();
     const sessionId = state.activeSessionId;
@@ -473,7 +532,8 @@
         await renderPlayerProjection(activity.campaignId, sessionId);
       }
       if (!selectedActivityMatches(activity)) return result;
-      status.textContent = `This chat now uses ${selected.model_name || selected.model_id}.` +
+      status.textContent =
+        `This chat now uses ${selected.model_name || selected.model_id}.` +
         (result?.speed_cleared ? ' Speed is back to Standard: this model does not offer the previous speed.' : '');
       closeChatModelPicker();
       renderChatModelPicker();
@@ -481,13 +541,15 @@
     } catch (e) {
       if (!selectedActivityMatches(activity)) return null;
       const current = state.sessionReasoning?.modelState?.current;
-      const index = state.modelChoices.findIndex((choice) => choice.provider_id === current?.provider_id &&
-        choice.model_id === current?.model_id);
+      const index = state.modelChoices.findIndex(
+        (choice) => choice.provider_id === current?.provider_id && choice.model_id === current?.model_id,
+      );
       if (index >= 0) {
         $('chat-model-choice').value = String(index);
         renderChatModelPicker();
       }
-      status.textContent = 'The model could not be changed. Wait for the reply to finish. If its reasoning levels differ, select Mode default before switching.';
+      status.textContent =
+        'The model could not be changed. Wait for the reply to finish. If its reasoning levels differ, select Mode default before switching.';
       $('chat-model-hint').textContent = status.textContent;
       return null;
     }
@@ -495,10 +557,23 @@
 
   // ---- Public API ----
   window.SylviaSettingsModels = {
-    chooseChatStart, closeChatModelPicker, closeReasoningPicker, defaultModelChoice,
-    missingModelMessage, newChatModelChoice, refreshModelChoices, refreshSavedSubscriptionCapabilities,
-    refuseWithoutModel, renderChatDefaultChoices,
-    renderChatModelPicker, renderReasoningPicker, selectedModelChoice, setSelectedDefaultModel,
-    switchSelectedSessionModel, switchSessionReasoning, switchSessionSpeed, updateModelSwitchButtons,
+    chooseChatStart,
+    closeChatModelPicker,
+    closeReasoningPicker,
+    defaultModelChoice,
+    missingModelMessage,
+    newChatModelChoice,
+    refreshModelChoices,
+    refreshSavedSubscriptionCapabilities,
+    refuseWithoutModel,
+    renderChatDefaultChoices,
+    renderChatModelPicker,
+    renderReasoningPicker,
+    selectedModelChoice,
+    setSelectedDefaultModel,
+    switchSelectedSessionModel,
+    switchSessionReasoning,
+    switchSessionSpeed,
+    updateModelSwitchButtons,
   };
 })();

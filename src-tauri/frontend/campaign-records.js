@@ -20,11 +20,16 @@
   /** @param {unknown} value @returns {string} */
   function attributeValue(value) {
     if (value == null || value === '') return '';
-    if (Array.isArray(value)) return value.map((item) => attributeValue(item)).filter(Boolean).join(', ');
+    if (Array.isArray(value))
+      return value
+        .map((item) => attributeValue(item))
+        .filter(Boolean)
+        .join(', ');
     if (typeof value === 'boolean') return value ? 'Yes' : 'No';
     if (typeof value === 'object') {
       return Object.entries(/** @type {Record<string, unknown>} */ (value))
-        .map(([key, item]) => `${attributeLabel(key)}: ${attributeValue(item)}`).join('; ');
+        .map(([key, item]) => `${attributeLabel(key)}: ${attributeValue(item)}`)
+        .join('; ');
     }
     return String(value);
   }
@@ -43,14 +48,21 @@
   }
   function notesMarkup(notes) {
     if (!Array.isArray(notes) || !notes.length) return '';
-    return '<ul class="records-notes">' + notes.map((note) =>
-      `<li><span class="records-note-category">${escapeHtml(attributeLabel(note.category))}</span> ` +
-      `${escapeHtml(note.text)}</li>`).join('') + '</ul>';
+    return (
+      '<ul class="records-notes">' +
+      notes
+        .map(
+          (note) =>
+            `<li><span class="records-note-category">${escapeHtml(attributeLabel(note.category))}</span> ` +
+            `${escapeHtml(note.text)}</li>`,
+        )
+        .join('') +
+      '</ul>'
+    );
   }
   /** The text the World filter matches: name, summary line and notes. */
   function recordSearch(record) {
-    return [record.name, recordLine(record), ...(record.notes || []).map((note) => note.text)]
-      .join(' ').toLowerCase();
+    return [record.name, recordLine(record), ...(record.notes || []).map((note) => note.text)].join(' ').toLowerCase();
   }
   /** Whether the World filter hides `record`. */
   function filteredOut(record) {
@@ -63,42 +75,60 @@
     const rows = Object.entries(record.attributes || {})
       .map(([key, value]) => [key, attributeValue(value)])
       .filter(([key, value]) => value && key !== shownInLine)
-      .map(([key, value]) => `<div class="records-attribute"><span>${escapeHtml(attributeLabel(key))}</span>` +
-        `<span>${escapeHtml(value)}</span></div>`).join('');
+      .map(
+        ([key, value]) =>
+          `<div class="records-attribute"><span>${escapeHtml(attributeLabel(key))}</span>` +
+          `<span>${escapeHtml(value)}</span></div>`,
+      )
+      .join('');
     const line = recordLine(record);
-    return `<details class="panel-unit records-record" data-record-id="${escapeHtml(record.id)}" ` +
+    return (
+      `<details class="panel-unit records-record" data-record-id="${escapeHtml(record.id)}" ` +
       `data-record-search="${escapeHtml(recordSearch(record))}"${expanded.has(record.id) ? ' open' : ''}` +
       `${filterable && filteredOut(record) ? ' hidden' : ''}>` +
       `<summary class="records-summary"><span class="records-name"><strong>${escapeHtml(record.name || record.id)}</strong>` +
       `${record.kind === 'player_character' ? '<span>You</span>' : ''}</span>` +
       (line ? `<span class="panel-unit-meta records-line">${escapeHtml(line)}</span>` : '') +
-      `</summary><div class="records-detail">${rows}${notesMarkup(record.notes)}</div></details>`;
+      `</summary><div class="records-detail">${rows}${notesMarkup(record.notes)}</div></details>`
+    );
   }
   /** @param {{ data?: any }} surface */
   function renderCampaignRecordsPanel(surface) {
     const data = surface.data || {};
     if (data.view === 'party') {
       const records = Array.isArray(data.records) ? data.records : [];
-      return records.length ? records.map((record) => recordMarkup(record, false)).join('')
+      return records.length
+        ? records.map((record) => recordMarkup(record, false)).join('')
         : `<div class="panel-empty">${escapeHtml(data.empty || 'No party recorded yet.')}</div>`;
     }
     const sections = Array.isArray(data.sections) ? data.sections : [];
-    const body = sections.map((section) => {
-      const records = Array.isArray(section.records) ? section.records : [];
-      const items = section.notes ? notesMarkup(section.notes)
-        : records.map((record) => recordMarkup(record, true)).join('');
-      const hidden = !section.notes && records.every((record) => filteredOut(record));
-      return items ? `<section class="records-section" data-records-section="${escapeHtml(section.id)}"` +
-        `${hidden ? ' hidden' : ''}><h4>${escapeHtml(section.title)}</h4>${items}</section>` : '';
-    }).join('');
+    const body = sections
+      .map((section) => {
+        const records = Array.isArray(section.records) ? section.records : [];
+        const items = section.notes
+          ? notesMarkup(section.notes)
+          : records.map((record) => recordMarkup(record, true)).join('');
+        const hidden = !section.notes && records.every((record) => filteredOut(record));
+        return items
+          ? `<section class="records-section" data-records-section="${escapeHtml(section.id)}"` +
+              `${hidden ? ' hidden' : ''}><h4>${escapeHtml(section.title)}</h4>${items}</section>`
+          : '';
+      })
+      .join('');
     if (!body) return `<div class="panel-empty">${escapeHtml(data.empty || 'Nothing recorded yet.')}</div>`;
     // A large researched world (#722) lists only some of its records; say so, filtered or not.
     const omitted = Number.isInteger(data.omitted) && data.omitted > 0 ? data.omitted : 0;
-    const more = omitted ? `<p class="records-omitted" data-records-omitted>${omitted} more ` +
-      `${omitted === 1 ? 'person, place or thing' : 'people, places and things'} your character ` +
-      'knows about aren’t listed here; ask the Game Master about them.</p>' : '';
-    return `<input class="records-filter" type="search" data-records-filter placeholder="Filter" ` +
-      `aria-label="Filter the world" value="${escapeHtml(filterText)}">` + more + body;
+    const more = omitted
+      ? `<p class="records-omitted" data-records-omitted>${omitted} more ` +
+        `${omitted === 1 ? 'person, place or thing' : 'people, places and things'} your character ` +
+        'knows about aren’t listed here; ask the Game Master about them.</p>'
+      : '';
+    return (
+      `<input class="records-filter" type="search" data-records-filter placeholder="Filter" ` +
+      `aria-label="Filter the world" value="${escapeHtml(filterText)}">` +
+      more +
+      body
+    );
   }
   /** Hide the World records that don't match the filter, and sections left empty. */
   function applyFilter(root) {
@@ -109,8 +139,9 @@
     });
     root.querySelectorAll('[data-records-section]').forEach((section) => {
       const records = section.querySelectorAll('[data-record-search]');
-      /** @type {HTMLElement} */ (section).hidden = Boolean(wanted) && (records.length === 0 ||
-        [...records].every((element) => /** @type {HTMLElement} */ (element).hidden));
+      /** @type {HTMLElement} */ (section).hidden =
+        Boolean(wanted) &&
+        (records.length === 0 || [...records].every((element) => /** @type {HTMLElement} */ (element).hidden));
     });
   }
   document.addEventListener('input', (event) => {
@@ -119,12 +150,17 @@
     filterText = target.value;
     applyFilter(target.parentElement || document);
   });
-  document.addEventListener('toggle', (event) => {
-    const target = /** @type {HTMLDetailsElement | null} */ (event.target);
-    const id = target?.getAttribute?.('data-record-id');
-    if (!id) return;
-    if (target.open) expanded.add(id); else expanded.delete(id);
-  }, true);
+  document.addEventListener(
+    'toggle',
+    (event) => {
+      const target = /** @type {HTMLDetailsElement | null} */ (event.target);
+      const id = target?.getAttribute?.('data-record-id');
+      if (!id) return;
+      if (target.open) expanded.add(id);
+      else expanded.delete(id);
+    },
+    true,
+  );
 
   // ---- Public API ----
   window.SylviaCampaignRecords = { applyFilter, renderCampaignRecordsPanel };

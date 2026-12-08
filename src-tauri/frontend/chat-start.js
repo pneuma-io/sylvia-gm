@@ -11,7 +11,7 @@
   function effortLabel(value) {
     if (!value || value === PROVIDER_DEFAULT) return 'Provider default';
     if (value === 'xhigh') return 'X-High';
-    return value.replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+    return value.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
   }
 
   // What "Mode default" means for this model: one role, or both when no chat exists yet.
@@ -24,27 +24,27 @@
 
   // Options come from the model's capability data; a model name never implies a level.
   function effortOptions(choice, role) {
-    const native = Array.isArray(choice?.supported_reasoning_efforts)
-      ? choice.supported_reasoning_efforts : [];
+    const native = Array.isArray(choice?.supported_reasoning_efforts) ? choice.supported_reasoning_efforts : [];
     return [
       [MODE_DEFAULT, modeDefaultLabel(choice, role)],
       [PROVIDER_DEFAULT, 'Provider default'],
-      ...native.map(value => [value, effortLabel(value)]),
+      ...native.map((value) => [value, effortLabel(value)]),
     ];
   }
 
   function speedTiers(choice) {
     return Array.isArray(choice?.speed_options)
-      ? choice.speed_options.filter(tier => tier && typeof tier.id === 'string' && tier.id) : [];
+      ? choice.speed_options.filter((tier) => tier && typeof tier.id === 'string' && tier.id)
+      : [];
   }
 
   function speedOptions(choice) {
-    return [[STANDARD, 'Standard'], ...speedTiers(choice).map(tier => [tier.id, tier.name || tier.id])];
+    return [[STANDARD, 'Standard'], ...speedTiers(choice).map((tier) => [tier.id, tier.name || tier.id])];
   }
 
   function speedLabel(choice, value) {
     if (!value || value === STANDARD) return 'Standard';
-    const tier = speedTiers(choice).find(item => item.id === value);
+    const tier = speedTiers(choice).find((item) => item.id === value);
     return tier ? tier.name || tier.id : value;
   }
 
@@ -53,12 +53,14 @@
     const tiers = speedTiers(choice);
     if (!tiers.length) return 'This model’s connection has no speed choice. Replies use the provider’s standard speed.';
     if (!value || value === STANDARD) return 'Standard sends no speed setting; the provider’s own default applies.';
-    const tier = tiers.find(item => item.id === value);
+    const tier = tiers.find((item) => item.id === value);
     if (!tier) return 'This speed is not available for this model. Choose another.';
     // Provider wording is shown as given, closed with a full stop so the next sentence reads cleanly.
     const description = (tier.description || 'requests this provider speed tier').replace(/[.\s]+$/, '');
-    return `${tier.name || tier.id}: ${description}. ` +
-      'Sylvia requests it; the provider decides the speed it actually uses.';
+    return (
+      `${tier.name || tier.id}: ${description}. ` +
+      'Sylvia requests it; the provider decides the speed it actually uses.'
+    );
   }
 
   // Sylvia budgets the context itself for an API or local model ("enforced"); when nobody knows that
@@ -75,7 +77,7 @@
   function contextNote(choice) {
     return contextLimitUnknown(choice)
       ? 'Sylvia does not know this model’s context limit, so a campaign’s first turn may be refused. ' +
-        'Set the limit in Settings, Models: Model settings, Advanced model settings.'
+          'Set the limit in Settings, Models: Model settings, Advanced model settings.'
       : '';
   }
 
@@ -84,17 +86,16 @@
   function inherited(choice, defaults) {
     const effort = defaults?.reasoning_effort;
     const speed = defaults?.speed;
-    const efforts = Array.isArray(choice?.supported_reasoning_efforts)
-      ? choice.supported_reasoning_efforts : [];
+    const efforts = Array.isArray(choice?.supported_reasoning_efforts) ? choice.supported_reasoning_efforts : [];
     return {
       reasoning_effort: effort === PROVIDER_DEFAULT || efforts.includes(effort) ? effort : MODE_DEFAULT,
-      speed: speedTiers(choice).some(tier => tier.id === speed) ? speed : STANDARD,
+      speed: speedTiers(choice).some((tier) => tier.id === speed) ? speed : STANDARD,
     };
   }
 
   function summary(choice, start, role) {
-    const effort = start.reasoning_effort === MODE_DEFAULT
-      ? modeDefaultLabel(choice, role) : effortLabel(start.reasoning_effort);
+    const effort =
+      start.reasoning_effort === MODE_DEFAULT ? modeDefaultLabel(choice, role) : effortLabel(start.reasoning_effort);
     return `${choice?.model_name || choice?.model_id || 'No model'} · ${effort} · ${speedLabel(choice, start.speed)} speed`;
   }
 
@@ -110,7 +111,7 @@
   }
 
   function create(options) {
-    const node = id => options.document.getElementById(id);
+    const node = (id) => options.document.getElementById(id);
     const dialog = node('chat-start-dialog');
     let settle = null;
     let role = null;
@@ -123,10 +124,18 @@
       const effort = effortOptions(choice, role);
       const speed = speedOptions(choice);
       // Keep what the person already picked when the newly selected model still offers it.
-      fill(node('chat-start-effort'), effort,
-        keep && effort.some(([value]) => value === keep.reasoning_effort) ? keep.reasoning_effort : base.reasoning_effort);
-      fill(node('chat-start-speed'), speed,
-        keep && speed.some(([value]) => value === keep.speed) ? keep.speed : base.speed);
+      fill(
+        node('chat-start-effort'),
+        effort,
+        keep && effort.some(([value]) => value === keep.reasoning_effort)
+          ? keep.reasoning_effort
+          : base.reasoning_effort,
+      );
+      fill(
+        node('chat-start-speed'),
+        speed,
+        keep && speed.some(([value]) => value === keep.speed) ? keep.speed : base.speed,
+      );
       node('chat-start-speed').disabled = speed.length < 2;
       renderNote();
     }
@@ -153,14 +162,22 @@
       if (settle || !models.length) return Promise.resolve(null);
       role = request.role;
       node('chat-start-title').textContent = request.title;
-      node('chat-start-lead').textContent = request.lead ||
+      node('chat-start-lead').textContent =
+        request.lead ||
         'This new chat starts with your defaults from Settings. Change anything here for this chat only.';
       node('chat-start-confirm').textContent = request.action;
       const modelSelect = node('chat-start-model');
-      fill(modelSelect, models.map((choice, index) => [String(index),
-        `${choice.provider_name || choice.provider_id} · ${choice.model_name || choice.model_id}`]), '');
-      const initial = models.findIndex(choice => choice.provider_id === request.model?.provider_id &&
-        choice.model_id === request.model?.model_id);
+      fill(
+        modelSelect,
+        models.map((choice, index) => [
+          String(index),
+          `${choice.provider_name || choice.provider_id} · ${choice.model_name || choice.model_id}`,
+        ]),
+        '',
+      );
+      const initial = models.findIndex(
+        (choice) => choice.provider_id === request.model?.provider_id && choice.model_id === request.model?.model_id,
+      );
       modelSelect.value = String(initial >= 0 ? initial : 0);
       renderChoices(null);
       return new Promise((resolve) => {
@@ -170,9 +187,12 @@
       });
     }
 
-    node('chat-start-model').addEventListener('change', () => renderChoices({
-      reasoning_effort: node('chat-start-effort').value, speed: node('chat-start-speed').value,
-    }));
+    node('chat-start-model').addEventListener('change', () =>
+      renderChoices({
+        reasoning_effort: node('chat-start-effort').value,
+        speed: node('chat-start-speed').value,
+      }),
+    );
     node('chat-start-speed').addEventListener('change', renderNote);
     node('chat-start-confirm').addEventListener('click', () => {
       const choice = selectedModel();
@@ -188,13 +208,27 @@
     // Escape and any other native close also cancel without sending anything. The browser
     // delivers a close event after the close, so one from an earlier choice can arrive once
     // the chooser is open again; that one must not cancel the choice now on screen.
-    dialog.addEventListener('close', () => { if (!dialog.open) finish(null); });
+    dialog.addEventListener('close', () => {
+      if (!dialog.open) finish(null);
+    });
     return { choose };
   }
 
   const api = {
-    create, inherited, effortLabel, effortOptions, modeDefaultLabel, speedOptions, speedLabel,
-    speedNote, contextLimitUnknown, contextNote, summary, STANDARD, MODE_DEFAULT, PROVIDER_DEFAULT,
+    create,
+    inherited,
+    effortLabel,
+    effortOptions,
+    modeDefaultLabel,
+    speedOptions,
+    speedLabel,
+    speedNote,
+    contextLimitUnknown,
+    contextNote,
+    summary,
+    STANDARD,
+    MODE_DEFAULT,
+    PROVIDER_DEFAULT,
   };
   root.SylviaChatStart = api;
   if (typeof module !== 'undefined') module.exports = api;
