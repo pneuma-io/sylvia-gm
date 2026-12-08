@@ -6,22 +6,27 @@
   const { DISCONNECTED_STREAM_KEY, controllers, lateBound, state } = window.SylviaState;
   const { $, escapeHtml, friendlyCommandError, renderNarrationMarkdown } = window.SylviaDom;
   const {
-    activityIsWorking, beginSessionActivity, currentActivity, ensureSessionActivity, selectedActivity,
-    selectedActivityMatches, selectedSessionIsWorking, selectedStatus, setInlineStatus,
-    setWebResearchPermission, webResearchPermission,
+    activityIsWorking,
+    beginSessionActivity,
+    currentActivity,
+    ensureSessionActivity,
+    selectedActivity,
+    selectedActivityMatches,
+    selectedSessionIsWorking,
+    selectedStatus,
+    setInlineStatus,
+    setWebResearchPermission,
+    webResearchPermission,
   } = window.SylviaSessionActivity;
   const { composerTextReplaced, currentDictation } = window.SylviaDictationControls;
   const { openSettings } = window.SylviaSettingsProviders;
   const { switchSelectedSessionModel, updateModelSwitchButtons } = window.SylviaSettingsModels;
-  const {
-    refreshBuilderChats, refreshCampaignIndex, renderBuilderChatRail, renderHome,
-    updateCampaignSetupControl,
-  } = window.SylviaCampaignIndex;
+  const { refreshBuilderChats, refreshCampaignIndex, renderBuilderChatRail, renderHome, updateCampaignSetupControl } =
+    window.SylviaCampaignIndex;
   const { publishPanelWorkspace } = window.SylviaGamePanels;
   const { sequenceLanes } = window.SylviaActionQueue;
-  const {
-    narrationNoticeKey, narrationNotices, renderBuilderSession, renderPlayerProjection,
-  } = window.SylviaSessionRender;
+  const { narrationNoticeKey, narrationNotices, renderBuilderSession, renderPlayerProjection } =
+    window.SylviaSessionRender;
   const { refreshSessionInputAdmission } = window.SylviaCampaignActions;
   // Defined in scripts that load after this one: looked up when called.
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
@@ -34,10 +39,11 @@
     const oocText = state.activeSessionRole === 'dm' ? $('ooc-input').value : '';
     if (input.value || oocText || $('ooc-note').open) {
       state.sessionDrafts.set(state.activeSessionId, {
-        text: input.value, oocText, oocOpen: $('ooc-note').open,
+        text: input.value,
+        oocText,
+        oocOpen: $('ooc-note').open,
       });
-    }
-    else state.sessionDrafts.delete(state.activeSessionId);
+    } else state.sessionDrafts.delete(state.activeSessionId);
     state.desktopDrafts?.changed();
   }
   function restoreSelectedSessionDraft() {
@@ -58,8 +64,11 @@
       state.sessionDrafts.delete(submitted.sessionId);
       state.desktopDrafts?.changed();
     }
-    if (state.activeSessionId === submitted.sessionId &&
-        $('player-input').value === submitted.text && $('ooc-input').value === submitted.oocText) {
+    if (
+      state.activeSessionId === submitted.sessionId &&
+      $('player-input').value === submitted.text &&
+      $('ooc-input').value === submitted.oocText
+    ) {
       $('player-input').value = '';
       $('ooc-input').value = '';
       $('ooc-note').open = false;
@@ -71,31 +80,40 @@
     if (!Array.isArray(blocks) || !blocks.length) {
       return `<div class="story-text">${renderNarrationMarkdown(fallbackText)}</div>`;
     }
-    return blocks.map((block) => {
-      if (block.kind === 'npc_dialogue') {
-        return `<section class="response-block npc-dialogue" aria-label="NPC dialogue">` +
-          `<div class="response-label">${escapeHtml(block.speaker_label || 'Unknown speaker')}</div>` +
-          `<div class="story-text">${renderNarrationMarkdown(block.text || '')}</div></section>`;
-      }
-      if (block.kind === 'ooc') {
-        return `<section class="response-block ooc-message" aria-label="Out of character">` +
-          `<div class="response-label">OOC · Sylvia</div>` +
-          `<div class="story-text">${escapeHtml(block.text || '')}</div></section>`;
-      }
-      return `<div class="response-block story-text">${renderNarrationMarkdown(block.text || '')}</div>`;
-    }).join('');
+    return blocks
+      .map((block) => {
+        if (block.kind === 'npc_dialogue') {
+          return (
+            `<section class="response-block npc-dialogue" aria-label="NPC dialogue">` +
+            `<div class="response-label">${escapeHtml(block.speaker_label || 'Unknown speaker')}</div>` +
+            `<div class="story-text">${renderNarrationMarkdown(block.text || '')}</div></section>`
+          );
+        }
+        if (block.kind === 'ooc') {
+          return (
+            `<section class="response-block ooc-message" aria-label="Out of character">` +
+            `<div class="response-label">OOC · Sylvia</div>` +
+            `<div class="story-text">${escapeHtml(block.text || '')}</div></section>`
+          );
+        }
+        return `<div class="response-block story-text">${renderNarrationMarkdown(block.text || '')}</div>`;
+      })
+      .join('');
   }
   function modelChoiceFromReference(reference) {
     const folded = reference.toLowerCase();
-    const matches = state.modelChoices.map((choice, index) => {
-      const prefix = String(choice.provider_id || '').replaceAll('_', '-') + '/';
-      const upstream = String(choice.model_id || '').startsWith(prefix)
-        ? String(choice.model_id).slice(prefix.length)
-        : String(choice.model_id || '');
-      const names = [choice.model_id, choice.model_name, upstream]
-        .filter(Boolean).map((value) => String(value).toLowerCase());
-      return names.includes(folded) ? { choice, index } : null;
-    }).filter(Boolean);
+    const matches = state.modelChoices
+      .map((choice, index) => {
+        const prefix = String(choice.provider_id || '').replaceAll('_', '-') + '/';
+        const upstream = String(choice.model_id || '').startsWith(prefix)
+          ? String(choice.model_id).slice(prefix.length)
+          : String(choice.model_id || '');
+        const names = [choice.model_id, choice.model_name, upstream]
+          .filter(Boolean)
+          .map((value) => String(value).toLowerCase());
+        return names.includes(folded) ? { choice, index } : null;
+      })
+      .filter(Boolean);
     return matches.length === 1 ? matches[0] : null;
   }
   async function handleModelSlashCommand(text) {
@@ -120,7 +138,8 @@
     if (!references.length) {
       state.pendingModelMode = mode;
       openSettings('models');
-      $('model-status').textContent = mode === 'global'
+      $('model-status').textContent =
+        mode === 'global'
           ? 'Choose a model, then select Switch chat & default.'
           : 'Choose a model, then select Switch this chat.';
       return true;
@@ -144,18 +163,31 @@
     try {
       const projection = await state.bridge.campaign_panels(campaignId);
       const offer = projection?.response_action;
-      if (!offer?.automatic || !offer.available || offer.action_id !== actionId ||
-          (offer.session_id && offer.session_id !== sessionId)) return;
+      if (
+        !offer?.automatic ||
+        !offer.available ||
+        offer.action_id !== actionId ||
+        (offer.session_id && offer.session_id !== sessionId)
+      )
+        return;
       await submitInput('', { playerAction: { campaignId, sessionId, actionId, automatic: true } });
     } catch (error) {
-      selectedStatus(state.sessionActivities.get(sessionId),
-        friendlyCommandError('Action saved; Sylvia’s response could not start', error));
+      selectedStatus(
+        state.sessionActivities.get(sessionId),
+        friendlyCommandError('Action saved; Sylvia’s response could not start', error),
+      );
     }
   }
-  async function submitInput(text, {
-    builderStart = false, builderSessionId = null, playerAction = null, campaignEndingChoice = null,
-    builderQuestionAnswers = null,
-  } = {}) {
+  async function submitInput(
+    text,
+    {
+      builderStart = false,
+      builderSessionId = null,
+      playerAction = null,
+      campaignEndingChoice = null,
+      builderQuestionAnswers = null,
+    } = {},
+  ) {
     if (builderSessionId && !builderStart) return;
     const sessionId = playerAction?.sessionId || builderSessionId || state.activeSessionId;
     if (state.deletingBuilderChats.has(sessionId)) return;
@@ -167,15 +199,20 @@
       return;
     }
     const compact = text.trim() === '/compact' && !playerAction && !builderStart;
-    const oocText = !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm' ? $('ooc-input').value : '';
-    if ((!playerAction && !builderStart && !campaignEndingChoice && !text.trim() && !oocText.trim()) || !sessionId) return;
+    const oocText =
+      !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm' ? $('ooc-input').value : '';
+    if ((!playerAction && !builderStart && !campaignEndingChoice && !text.trim() && !oocText.trim()) || !sessionId)
+      return;
     if (!state.bridge || !state.bridge.submit_session_input) {
       setInlineStatus('Model session configuration required');
       return;
     }
     if (!oocText.trim() && /^\/model(?:\s|$)/i.test(text.trim())) {
-      if (await handleModelSlashCommand(text.trim()) && state.activeSessionId === sessionId &&
-          $('player-input').value === text) {
+      if (
+        (await handleModelSlashCommand(text.trim())) &&
+        state.activeSessionId === sessionId &&
+        $('player-input').value === text
+      ) {
         $('player-input').value = '';
         saveSelectedSessionDraft();
       }
@@ -216,8 +253,13 @@
       return;
     }
     const campaign = state.campaigns.find((entry) => entry.campaign_id === campaignId);
-    if (!compact && sessionRole !== 'builder' && (!campaign || !campaign.turn_id ||
-        (activity.retryBasis && (!activity.retryBasis.can_redirect || playerAction || campaignEndingChoice)))) {
+    if (
+      !compact &&
+      sessionRole !== 'builder' &&
+      (!campaign ||
+        !campaign.turn_id ||
+        (activity.retryBasis && (!activity.retryBasis.can_redirect || playerAction || campaignEndingChoice)))
+    ) {
       selectedStatus(activity, activity.retryBasis ? 'Retry or resolve the interrupted turn first' : 'No active turn');
       return;
     }
@@ -234,8 +276,10 @@
       automatic_response: Boolean(playerAction?.automatic),
       campaign_ending_choice: campaignEndingChoice,
       ...(builderQuestionAnswers ? { builder_question_answers: builderQuestionAnswers } : {}),
-      redirect_interruption_id: !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
-        ? activity.retryBasis?.interruption_id || null : null,
+      redirect_interruption_id:
+        !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
+          ? activity.retryBasis?.interruption_id || null
+          : null,
     };
     if (!playerAction && !builderStart && !campaignEndingChoice && !compact && state.activeSessionId === sessionId) {
       currentDictation()?.cancel('', { announce: false });
@@ -247,8 +291,10 @@
     activity = beginSessionActivity(activity, command.attempt_id);
     activity.contextCompaction = compact;
     activity.ownerId = compact || sessionRole === 'builder' ? sessionId : campaignId;
-    activity.pendingInput = playerAction || compact || campaignEndingChoice || builderQuestionAnswers
-      ? null : { sessionId, messageId: command.message_id, text, oocText };
+    activity.pendingInput =
+      playerAction || compact || campaignEndingChoice || builderQuestionAnswers
+        ? null
+        : { sessionId, messageId: command.message_id, text, oocText };
     refreshActivityControls(activity);
     selectedStatus(activity, compact ? 'Compacting context · saved conversation is kept' : 'Streaming…');
     renderActivityIndexes();
@@ -265,23 +311,45 @@
       }
       const stopped = activity.stopRequestedAttemptId === command.attempt_id;
       const interrupted = result && (result.interruption || result.status === 'interrupted');
-      finishSessionActivity(activity, stopped ? 'stopped' : interrupted ? 'interrupted' : 'completed',
-        stopped ? 'Stopped' : interrupted ? 'Generation was interrupted' :
-          compact ? 'Context compacted · saved conversation is kept' : 'Completed');
+      finishSessionActivity(
+        activity,
+        stopped ? 'stopped' : interrupted ? 'interrupted' : 'completed',
+        stopped
+          ? 'Stopped'
+          : interrupted
+            ? 'Generation was interrupted'
+            : compact
+              ? 'Context compacted · saved conversation is kept'
+              : 'Completed',
+      );
     } catch (e) {
       const stopped = activity.stopRequestedAttemptId === command.attempt_id;
       // The action was already committed; only its narration request failed or went unconfirmed.
       const uncertain = e?.code === 'outcome_unknown';
-      if (playerAction && !stopped) narrationNotices.set(narrationNoticeKey(sessionId, playerAction.actionId),
-        // The desktop bridge rejects with "owner_code: message"; show only the owner's words.
-        { uncertain, reason: String(e?.message || e || '').replace(/^Error:\s*/, '')
-          .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '').trim() });
+      if (playerAction && !stopped)
+        narrationNotices.set(
+          narrationNoticeKey(sessionId, playerAction.actionId),
+          // The desktop bridge rejects with "owner_code: message"; show only the owner's words.
+          {
+            uncertain,
+            reason: String(e?.message || e || '')
+              .replace(/^Error:\s*/, '')
+              .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
+              .trim(),
+          },
+        );
       if (currentActivity(activity)) {
-        finishSessionActivity(activity, stopped ? 'stopped' : 'interrupted',
-          stopped ? 'Stopped' : playerAction
-            ? (uncertain ? 'Narration request unconfirmed · the saved action was not repeated'
-              : 'Narration unavailable · the saved action was not repeated')
-            : friendlyCommandError('Session request failed', e));
+        finishSessionActivity(
+          activity,
+          stopped ? 'stopped' : 'interrupted',
+          stopped
+            ? 'Stopped'
+            : playerAction
+              ? uncertain
+                ? 'Narration request unconfirmed · the saved action was not repeated'
+                : 'Narration unavailable · the saved action was not repeated'
+              : friendlyCommandError('Session request failed', e),
+        );
       }
     } finally {
       stopStreamHeartbeat(activity);
@@ -292,7 +360,9 @@
           if (selectedActivityMatches(activity)) await renderPlayerProjection(campaignId, sessionId);
           if (sessionRole === 'builder' && !campaignId) await refreshBuilderChats();
           else await refreshCampaignIndex();
-        } catch (e) { /* A failed final paint does not change the request result. */ }
+        } catch (e) {
+          /* A failed final paint does not change the request result. */
+        }
         refreshActivityControls(activity);
         renderActivityIndexes();
       }
@@ -309,8 +379,7 @@
     const canSubmit = refreshSessionInputAdmission();
     updateModelSwitchButtons();
     updateCampaignSetupControl();
-    const builderAvailable = canSubmit && activity.sessionRole === 'builder' &&
-      !activityIsWorking(activity);
+    const builderAvailable = canSubmit && activity.sessionRole === 'builder' && !activityIsWorking(activity);
     $('attach-builder-sources-btn').disabled = !builderAvailable;
     $('allow-public-web').disabled = !builderAvailable;
   }
@@ -339,8 +408,10 @@
       activity.projectionPollBusy = true;
       try {
         if (activity.restored && activity.attemptId) {
-          const statusMethod = activity.sessionRole === 'builder' || activity.contextCompaction
-            ? state.bridge.provider_stream_status : state.bridge.narration_attempt_status;
+          const statusMethod =
+            activity.sessionRole === 'builder' || activity.contextCompaction
+              ? state.bridge.provider_stream_status
+              : state.bridge.narration_attempt_status;
           if (statusMethod) {
             const attempt = await statusMethod(activity.ownerId, activity.attemptId);
             if (!currentActivity(activity) || !activityIsWorking(activity)) return;
@@ -354,8 +425,12 @@
             }[attempt.status];
             if (terminal) finishSessionActivity(activity, ...terminal);
             else if (attempt.status === 'disconnected') {
-              await reconnect(activity.attemptId, activity.acknowledgedSequence,
-                activity.attachmentGeneration, activity);
+              await reconnect(
+                activity.attemptId,
+                activity.acknowledgedSequence,
+                activity.attachmentGeneration,
+                activity,
+              );
             }
           }
         }
@@ -369,7 +444,9 @@
         activity.projectionPollBusy = false;
       }
     };
-    activity.projectionTimer = setInterval(() => { void poll(); }, 500);
+    activity.projectionTimer = setInterval(() => {
+      void poll();
+    }, 500);
     void poll();
   }
   function stopProjectionPolling(activity = selectedActivity()) {
@@ -382,43 +459,51 @@
     if (!activity) return;
     stopStreamHeartbeat(activity);
     if (!state.bridge || !activity.attemptId || !activity.ownerId) return;
-    const heartbeatMethod = activity.sessionRole === 'builder' || activity.contextCompaction
-      ? state.bridge.provider_stream_heartbeat
-      : state.bridge.stream_heartbeat;
+    const heartbeatMethod =
+      activity.sessionRole === 'builder' || activity.contextCompaction
+        ? state.bridge.provider_stream_heartbeat
+        : state.bridge.stream_heartbeat;
     if (!heartbeatMethod) return;
     const heartbeat = async () => {
-      if (!activityIsWorking(activity) || activity.heartbeatBusy ||
-          state.sessionActivities.get(activity.sessionId) !== activity) return;
+      if (
+        !activityIsWorking(activity) ||
+        activity.heartbeatBusy ||
+        state.sessionActivities.get(activity.sessionId) !== activity
+      )
+        return;
       activity.heartbeatBusy = true;
       try {
-        const lease = await heartbeatMethod(
-          activity.ownerId,
-          activity.attemptId,
-          activity.attachmentGeneration
-        );
+        const lease = await heartbeatMethod(activity.ownerId, activity.attemptId, activity.attachmentGeneration);
         // The owner answers a beat that arrives before the attempt is admitted as `pending`, and
         // one after it has ended as `ended`. Neither is a lost connection: keep beating
         // until admission, and leave the ending to the request that ran the attempt.
         if (lease?.status === 'ended') {
           if (state.sessionActivities.get(activity.sessionId) === activity) stopStreamHeartbeat(activity);
-        } else if (state.sessionActivities.get(activity.sessionId) === activity &&
-            lease && Number.isSafeInteger(lease.attachment_generation)) {
+        } else if (
+          state.sessionActivities.get(activity.sessionId) === activity &&
+          lease &&
+          Number.isSafeInteger(lease.attachment_generation)
+        ) {
           activity.attachmentGeneration = lease.attachment_generation;
           persistDisconnectedActivities();
         }
       } catch (e) {
         // Initial attachment may still be pending. Reclaim an established connection
         // during its disconnect grace so a delayed heartbeat does not stop live work.
-        if (currentActivity(activity) && activityIsWorking(activity) &&
-            Number.isSafeInteger(activity.attachmentGeneration)) {
-          await reconnect(activity.attemptId, activity.acknowledgedSequence,
-            activity.attachmentGeneration, activity);
+        if (
+          currentActivity(activity) &&
+          activityIsWorking(activity) &&
+          Number.isSafeInteger(activity.attachmentGeneration)
+        ) {
+          await reconnect(activity.attemptId, activity.acknowledgedSequence, activity.attachmentGeneration, activity);
         }
       } finally {
         activity.heartbeatBusy = false;
       }
     };
-    activity.heartbeatTimer = setInterval(() => { void heartbeat(); }, 2000);
+    activity.heartbeatTimer = setInterval(() => {
+      void heartbeat();
+    }, 2000);
     if (immediate) void heartbeat();
   }
   function stopStreamHeartbeat(activity = selectedActivity()) {
@@ -430,10 +515,18 @@
   // ---- Stop: interrupt the narration through authority command ----
   async function stop() {
     const activity = selectedActivity();
-    if (!state.bridge || !activityIsWorking(activity) || !activity.ownerId ||
-        !activity.attemptId || activity.stopRequestedAttemptId) return;
-    const interrupt = activity.sessionRole === 'builder' || activity.contextCompaction
-      ? state.bridge.interrupt_provider_stream : state.bridge.interrupt_stream;
+    if (
+      !state.bridge ||
+      !activityIsWorking(activity) ||
+      !activity.ownerId ||
+      !activity.attemptId ||
+      activity.stopRequestedAttemptId
+    )
+      return;
+    const interrupt =
+      activity.sessionRole === 'builder' || activity.contextCompaction
+        ? state.bridge.interrupt_provider_stream
+        : state.bridge.interrupt_stream;
     if (!interrupt) return;
     activity.stopRequestedAttemptId = activity.attemptId;
     refreshActivityControls(activity);
@@ -468,14 +561,16 @@
     if ((!interruption || !interruption.interruption_id) && activity.interruptedAttemptId) {
       try {
         interruption = await state.bridge.retryable_interruption(campaignId, activity.interruptedAttemptId);
-      } catch (e) { interruption = null; }
+      } catch (e) {
+        interruption = null;
+      }
       if (!currentActivity(activity) || activityIsWorking(activity)) return;
     }
     if (!interruption || !interruption.interruption_id) {
       selectedStatus(activity, 'No retry basis');
       return;
     }
-    const retryId = interruption.resolving_retry_id || ('retry-' + crypto.randomUUID());
+    const retryId = interruption.resolving_retry_id || 'retry-' + crypto.randomUUID();
     activity = beginSessionActivity(activity, retryId);
     activity.activityPhase = 'retrying';
     refreshActivityControls(activity);
@@ -493,14 +588,20 @@
       finishSessionActivity(activity, 'completed', 'Completed');
     } catch (e) {
       let nextBasis = null;
-      try { nextBasis = await state.bridge.retryable_interruption(campaignId, retryId); }
-      catch (basisError) { /* Keep the last known basis until the next projection. */ }
+      try {
+        nextBasis = await state.bridge.retryable_interruption(campaignId, retryId);
+      } catch (basisError) {
+        /* Keep the last known basis until the next projection. */
+      }
       if (!currentActivity(activity)) return;
       activity.retryBasis = nextBasis || activity.retryBasis;
       activity.interruptedAttemptId = nextBasis ? retryId : activity.interruptedAttemptId;
       const stopped = activity.stopRequestedAttemptId === retryId;
-      finishSessionActivity(activity, stopped ? 'stopped' : 'interrupted',
-        nextBasis ? 'Retry interrupted · Retry available' : stopped ? 'Stopped' : 'Retry rejected');
+      finishSessionActivity(
+        activity,
+        stopped ? 'stopped' : 'interrupted',
+        nextBasis ? 'Retry interrupted · Retry available' : stopped ? 'Stopped' : 'Retry rejected',
+      );
     } finally {
       stopStreamHeartbeat(activity);
       stopProjectionPolling(activity);
@@ -526,7 +627,9 @@
     try {
       if (streams.length) sessionStorage.setItem(DISCONNECTED_STREAM_KEY, JSON.stringify({ version: 2, streams }));
       else sessionStorage.removeItem(DISCONNECTED_STREAM_KEY);
-    } catch (e) { /* Best-effort transport metadata; saved conversations belong to the owner. */ }
+    } catch (e) {
+      /* Best-effort transport metadata; saved conversations belong to the owner. */
+    }
   }
   function signalActiveStreamDisconnect() {
     persistDisconnectedActivities();
@@ -534,11 +637,16 @@
       if (!activityIsWorking(activity)) continue;
       stopStreamHeartbeat(activity);
       stopProjectionPolling(activity);
-      const disconnect = activity.sessionRole === 'builder' || activity.contextCompaction
-        ? state.bridge && state.bridge.disconnect_provider_stream
-        : state.bridge && state.bridge.disconnect_stream;
-      if (disconnect && (activity.sessionRole === 'builder' || activity.contextCompaction ||
-          Number.isSafeInteger(activity.attachmentGeneration))) {
+      const disconnect =
+        activity.sessionRole === 'builder' || activity.contextCompaction
+          ? state.bridge && state.bridge.disconnect_provider_stream
+          : state.bridge && state.bridge.disconnect_stream;
+      if (
+        disconnect &&
+        (activity.sessionRole === 'builder' ||
+          activity.contextCompaction ||
+          Number.isSafeInteger(activity.attachmentGeneration))
+      ) {
         void disconnect(activity.ownerId, activity.attemptId, activity.attachmentGeneration).catch(() => {});
       }
     }
@@ -554,44 +662,67 @@
       return;
     }
     const working = [...state.sessionActivities.values()].filter(activityIsWorking);
-    await Promise.all(working.map(async (activity) => {
-      await reconnect(activity.attemptId, activity.acknowledgedSequence,
-        activity.attachmentGeneration, activity);
-      if (document.hidden) {
-        // A reconnect can finish after the background notification. Release its
-        // newly attached lease too, using the owner's updated generation.
-        signalActiveStreamDisconnect();
-        return;
-      }
-      if (generation !== browserVisibilityGeneration || document.hidden ||
-          !currentActivity(activity) || !activityIsWorking(activity)) return;
-      startStreamHeartbeat(activity, true);
-      startProjectionPolling(activity);
-    }));
+    await Promise.all(
+      working.map(async (activity) => {
+        await reconnect(activity.attemptId, activity.acknowledgedSequence, activity.attachmentGeneration, activity);
+        if (document.hidden) {
+          // A reconnect can finish after the background notification. Release its
+          // newly attached lease too, using the owner's updated generation.
+          signalActiveStreamDisconnect();
+          return;
+        }
+        if (
+          generation !== browserVisibilityGeneration ||
+          document.hidden ||
+          !currentActivity(activity) ||
+          !activityIsWorking(activity)
+        )
+          return;
+        startStreamHeartbeat(activity, true);
+        startProjectionPolling(activity);
+      }),
+    );
   }
   async function restoreDisconnectedStream() {
     let saved;
-    try { saved = JSON.parse(sessionStorage.getItem(DISCONNECTED_STREAM_KEY) || 'null'); }
-    catch (e) { sessionStorage.removeItem(DISCONNECTED_STREAM_KEY); return; }
+    try {
+      saved = JSON.parse(sessionStorage.getItem(DISCONNECTED_STREAM_KEY) || 'null');
+    } catch (e) {
+      sessionStorage.removeItem(DISCONNECTED_STREAM_KEY);
+      return;
+    }
     const streams = saved && saved.version === 2 ? saved.streams : saved ? [saved] : [];
-    if (!Array.isArray(streams)) { sessionStorage.removeItem(DISCONNECTED_STREAM_KEY); return; }
+    if (!Array.isArray(streams)) {
+      sessionStorage.removeItem(DISCONNECTED_STREAM_KEY);
+      return;
+    }
     const restored = [];
     for (const hint of streams) {
-      if (!hint || typeof hint.session_id !== 'string' || typeof hint.attempt_id !== 'string' ||
-          (hint.attachment_generation != null && !Number.isSafeInteger(hint.attachment_generation))) continue;
+      if (
+        !hint ||
+        typeof hint.session_id !== 'string' ||
+        typeof hint.attempt_id !== 'string' ||
+        (hint.attachment_generation != null && !Number.isSafeInteger(hint.attachment_generation))
+      )
+        continue;
       const campaign = state.campaigns.find((entry) => entry.campaign_id === hint.campaign_id);
       const session = campaign
         ? (campaign.sessions || []).find((entry) => entry.session_id === hint.session_id)
-        : !hint.campaign_id && state.builderChats.find(
-          (entry) => entry.session && entry.session.session_id === hint.session_id)?.session;
+        : !hint.campaign_id &&
+          state.builderChats.find((entry) => entry.session && entry.session.session_id === hint.session_id)?.session;
       if (!session || !['builder', 'dm'].includes(session.role)) continue;
       const previous = ensureSessionActivity({
-        sessionId: session.session_id, sessionRole: session.role, campaignId: campaign?.campaign_id || null,
+        sessionId: session.session_id,
+        sessionRole: session.role,
+        campaignId: campaign?.campaign_id || null,
       });
       if (activityIsWorking(previous)) continue;
       // Restore all identities before saving the combined set or awaiting a single reconnect.
       const activity = {
-        ...previous, attemptId: hint.attempt_id, phase: 'working', restored: true,
+        ...previous,
+        attemptId: hint.attempt_id,
+        phase: 'working',
+        restored: true,
         contextCompaction: Boolean(hint.context_compaction),
         acknowledgedSequence: Number(hint.acknowledged_sequence) || 0,
         attachmentGeneration: hint.attachment_generation ?? null,
@@ -600,20 +731,28 @@
       restored.push(activity);
     }
     persistDisconnectedActivities();
-    await Promise.all(restored.map(async (activity) => {
-      await reconnect(activity.attemptId, activity.acknowledgedSequence, activity.attachmentGeneration, activity);
-      if (!currentActivity(activity) || !activityIsWorking(activity)) return;
-      startStreamHeartbeat(activity, true);
-      startProjectionPolling(activity);
-    }));
+    await Promise.all(
+      restored.map(async (activity) => {
+        await reconnect(activity.attemptId, activity.acknowledgedSequence, activity.attachmentGeneration, activity);
+        if (!currentActivity(activity) || !activityIsWorking(activity)) return;
+        startStreamHeartbeat(activity, true);
+        startProjectionPolling(activity);
+      }),
+    );
     renderActivityIndexes();
   }
   async function reconnect(attemptId, acknowledgedSequence, attachmentGeneration, activity = selectedActivity()) {
     if (!state.bridge || !currentActivity(activity) || activity.attemptId !== attemptId) return null;
     try {
-      const replay = activity.sessionRole === 'builder' || activity.contextCompaction
-        ? await state.bridge.reconnect_provider_stream(activity.ownerId, attemptId, attachmentGeneration)
-        : await state.bridge.reconnect_stream(activity.ownerId, attemptId, acknowledgedSequence || 0, attachmentGeneration);
+      const replay =
+        activity.sessionRole === 'builder' || activity.contextCompaction
+          ? await state.bridge.reconnect_provider_stream(activity.ownerId, attemptId, attachmentGeneration)
+          : await state.bridge.reconnect_stream(
+              activity.ownerId,
+              attemptId,
+              acknowledgedSequence || 0,
+              attachmentGeneration,
+            );
       if (!currentActivity(activity) || !activityIsWorking(activity)) return null;
       // Nothing to reattach before admission or after the end; the request or the
       // saved status reports the outcome.
@@ -632,10 +771,25 @@
 
   // ---- Public API ----
   window.SylviaPlayLoop = {
-    clearAcceptedInput, finishSessionActivity, persistDisconnectedActivities, reconnect,
-    refreshActivityControls, renderActivityIndexes, renderResponseBlocks, respondToPlayerAction,
-    restoreDisconnectedStream, restoreSelectedSessionDraft, retry, saveSelectedSessionDraft,
-    setBrowserVisibility, signalActiveStreamDisconnect, startProjectionPolling, startStreamHeartbeat,
-    stop, stopProjectionPolling, stopStreamHeartbeat, submitInput,
+    clearAcceptedInput,
+    finishSessionActivity,
+    persistDisconnectedActivities,
+    reconnect,
+    refreshActivityControls,
+    renderActivityIndexes,
+    renderResponseBlocks,
+    respondToPlayerAction,
+    restoreDisconnectedStream,
+    restoreSelectedSessionDraft,
+    retry,
+    saveSelectedSessionDraft,
+    setBrowserVisibility,
+    signalActiveStreamDisconnect,
+    startProjectionPolling,
+    startStreamHeartbeat,
+    stop,
+    stopProjectionPolling,
+    stopStreamHeartbeat,
+    submitInput,
   };
 })();

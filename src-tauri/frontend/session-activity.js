@@ -7,11 +7,19 @@
   const { $ } = window.SylviaDom;
   // Defined in scripts that load after this one: looked up when called.
   const {
-    finishSessionActivity, persistDisconnectedActivities, startProjectionPolling, startStreamHeartbeat,
-    stopProjectionPolling, stopStreamHeartbeat,
+    finishSessionActivity,
+    persistDisconnectedActivities,
+    startProjectionPolling,
+    startStreamHeartbeat,
+    stopProjectionPolling,
+    stopStreamHeartbeat,
   } = lateBound('SylviaPlayLoop', [
-    'finishSessionActivity', 'persistDisconnectedActivities', 'startProjectionPolling',
-    'startStreamHeartbeat', 'stopProjectionPolling', 'stopStreamHeartbeat',
+    'finishSessionActivity',
+    'persistDisconnectedActivities',
+    'startProjectionPolling',
+    'startStreamHeartbeat',
+    'stopProjectionPolling',
+    'stopStreamHeartbeat',
   ]);
   // ---- End of imports ----
 
@@ -50,8 +58,8 @@
       if (campaignId !== undefined) activity.campaignId = campaignId;
       if (ownerId) activity.ownerId = ownerId;
       else if (!activity.ownerId) {
-        activity.ownerId = activity.sessionRole === 'builder' || activity.contextCompaction
-          ? sessionId : activity.campaignId;
+        activity.ownerId =
+          activity.sessionRole === 'builder' || activity.contextCompaction ? sessionId : activity.campaignId;
       }
     }
     return activity;
@@ -67,11 +75,19 @@
     stopStreamHeartbeat(previous);
     stopProjectionPolling(previous);
     const activity = {
-      ...previous, attemptId, phase: 'working', activityPhase: 'queued', attachmentGeneration: null,
+      ...previous,
+      attemptId,
+      phase: 'working',
+      activityPhase: 'queued',
+      attachmentGeneration: null,
       terminalLabel: null,
-      restored: false, stopRequestedAttemptId: null, pendingInput: null,
-      projectionTimer: null, projectionPollBusy: false,
-      heartbeatTimer: null, heartbeatBusy: false,
+      restored: false,
+      stopRequestedAttemptId: null,
+      pendingInput: null,
+      projectionTimer: null,
+      projectionPollBusy: false,
+      heartbeatTimer: null,
+      heartbeatBusy: false,
     };
     state.sessionActivities.set(activity.sessionId, activity);
     persistDisconnectedActivities();
@@ -81,8 +97,7 @@
     return Boolean(activity && activityForSession(activity.sessionId) === activity);
   }
   function selectedActivityMatches(activity) {
-    return currentActivity(activity) && state.view === 'session' &&
-      state.activeSessionId === activity.sessionId;
+    return currentActivity(activity) && state.view === 'session' && state.activeSessionId === activity.sessionId;
   }
   function activityIsWorking(activity) {
     return Boolean(activity && activity.phase === 'working');
@@ -135,7 +150,10 @@
     if (!currentActivity(activity) || !reported || typeof reported.attempt_id !== 'string') return;
     if (activity.phase !== 'idle' && activity.attemptId !== reported.attempt_id) return;
     const phase = {
-      active: 'working', completed: 'completed', stopped: 'stopped', interrupted: 'interrupted',
+      active: 'working',
+      completed: 'completed',
+      stopped: 'stopped',
+      interrupted: 'interrupted',
       unavailable: 'interrupted',
     }[reported.status];
     if (!phase) return;
@@ -153,9 +171,15 @@
       return;
     }
     if (!wasIdle && activity.phase === phase) return;
-    finishSessionActivity(activity, phase, phase === 'completed' ? 'Builder completed' :
-      phase === 'stopped' ? 'Builder stopped · Saved work retained' :
-        'Builder generation was interrupted · Saved work retained');
+    finishSessionActivity(
+      activity,
+      phase,
+      phase === 'completed'
+        ? 'Builder completed'
+        : phase === 'stopped'
+          ? 'Builder stopped · Saved work retained'
+          : 'Builder generation was interrupted · Saved work retained',
+    );
   }
   function setWebResearchPermission(enabled) {
     const button = $('allow-public-web');
@@ -168,9 +192,20 @@
 
   // ---- Public API ----
   window.SylviaSessionActivity = {
-    activityForSession, activityIsWorking, activityStatusLabel, anySessionIsWorking,
-    beginSessionActivity, currentActivity, ensureSessionActivity, reconcileBuilderActivity,
-    selectedActivity, selectedActivityMatches, selectedSessionIsWorking, selectedStatus,
-    setInlineStatus, setWebResearchPermission, webResearchPermission,
+    activityForSession,
+    activityIsWorking,
+    activityStatusLabel,
+    anySessionIsWorking,
+    beginSessionActivity,
+    currentActivity,
+    ensureSessionActivity,
+    reconcileBuilderActivity,
+    selectedActivity,
+    selectedActivityMatches,
+    selectedSessionIsWorking,
+    selectedStatus,
+    setInlineStatus,
+    setWebResearchPermission,
+    webResearchPermission,
   };
 })();

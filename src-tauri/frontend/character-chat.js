@@ -71,7 +71,7 @@
   function create(options) {
     const document = options.document;
     const dialog = document.getElementById('character-chat-dialog') || markup(document);
-    const node = id => document.getElementById(id);
+    const node = (id) => document.getElementById(id);
     let cards = [];
     let chats = [];
     let chat = null;
@@ -85,14 +85,13 @@
     };
     const fail = (fallback, error) => status(options.error(fallback, error), 'error');
     // WebUI errors carry a code; desktop errors arrive as "code: message" text.
-    const errorCode = error => error?.code ||
-      (/^(?:Error:\s*)?([a-z][a-z0-9_]*):\s/.exec(String(error))?.[1] ?? '');
+    const errorCode = (error) => error?.code || (/^(?:Error:\s*)?([a-z][a-z0-9_]*):\s/.exec(String(error))?.[1] ?? '');
     const bridge = () => {
       const value = options.bridge();
       if (!value?.character_chat) throw new Error('Character chat is not available in this window');
       return value;
     };
-    const selectedCard = () => cards.find(card => card.artifact_id === node('character-chat-card').value);
+    const selectedCard = () => cards.find((card) => card.artifact_id === node('character-chat-card').value);
     const models = () => options.models() || [];
     const selectedModel = () => {
       const value = node('character-chat-model').value;
@@ -128,7 +127,7 @@
         option.textContent = card.name;
         select.append(option);
       }
-      if (cards.some(card => card.artifact_id === previous)) select.value = previous;
+      if (cards.some((card) => card.artifact_id === previous)) select.value = previous;
       renderCardSummary();
       const modelSelect = node('character-chat-model');
       const previousModel = selectedModel();
@@ -141,9 +140,10 @@
         modelSelect.append(option);
       });
       const wanted = previousModel || fallback;
-      const index = models().findIndex(choice => wanted &&
-        choice.provider_id === wanted.provider_id && choice.model_id === wanted.model_id);
-      modelSelect.value = index >= 0 ? String(index) : (models().length ? '0' : '');
+      const index = models().findIndex(
+        (choice) => wanted && choice.provider_id === wanted.provider_id && choice.model_id === wanted.model_id,
+      );
+      modelSelect.value = index >= 0 ? String(index) : models().length ? '0' : '';
     }
 
     function renderCardSummary() {
@@ -174,7 +174,9 @@
         const preview = document.createElement('span');
         preview.textContent = row.preview || 'No messages yet';
         button.append(name, preview);
-        button.addEventListener('click', () => { void openChat(row.chat_id); });
+        button.addEventListener('click', () => {
+          void openChat(row.chat_id);
+        });
         item.append(button);
         list.append(item);
       }
@@ -198,7 +200,7 @@
         ? chat.character.summary || ''
         : 'This character card is no longer in your library. You can read this chat, but not continue it.';
       const log = node('character-chat-log');
-      log.replaceChildren(...chat.messages.map(message => messageItem(message.role, message.text)));
+      log.replaceChildren(...chat.messages.map((message) => messageItem(message.role, message.text)));
       if (!chat.messages.length) {
         const hint = document.createElement('li');
         hint.className = 'cc-hint';
@@ -224,7 +226,8 @@
 
     async function openChat(chatId) {
       if (busy) return;
-      busy = true; lock();
+      busy = true;
+      lock();
       status('Opening chat…');
       try {
         chat = await bridge().character_chat({ action: 'open', chat_id: chatId });
@@ -235,7 +238,8 @@
       } catch (error) {
         fail('Could not open that chat', error);
       } finally {
-        busy = false; lock();
+        busy = false;
+        lock();
       }
     }
 
@@ -247,13 +251,17 @@
       const basis = [card.artifact_id, card.content_sha256, model.provider_id, model.model_id, userName].join('\n');
       // Repeating the same start (for example after a lost reply) reuses its identity.
       if (pendingStart?.basis !== basis) pendingStart = { basis, operation_id: options.uuid() };
-      busy = true; lock();
+      busy = true;
+      lock();
       status(`Starting a chat with ${card.name}…`);
       try {
         chat = await bridge().character_chat({
-          action: 'create', operation_id: pendingStart.operation_id,
-          artifact_id: card.artifact_id, expected_content_sha256: card.content_sha256,
-          provider_id: model.provider_id, model_id: model.model_id,
+          action: 'create',
+          operation_id: pendingStart.operation_id,
+          artifact_id: card.artifact_id,
+          expected_content_sha256: card.content_sha256,
+          provider_id: model.provider_id,
+          model_id: model.model_id,
           user_name: userName || undefined,
         });
         pendingStart = null;
@@ -266,13 +274,21 @@
         const code = errorCode(error);
         if (code === 'character_profile_unavailable' || code === 'stale_character_profile') {
           pendingStart = null;
-          try { await refresh(); } catch (_) { /* The message below still says what to do. */ }
-          status('That character card changed or was removed. The list is refreshed; choose a card and start again.', 'error');
+          try {
+            await refresh();
+          } catch (_) {
+            /* The message below still says what to do. */
+          }
+          status(
+            'That character card changed or was removed. The list is refreshed; choose a card and start again.',
+            'error',
+          );
         } else {
           fail('Could not start the chat', error);
         }
       } finally {
-        busy = false; lock();
+        busy = false;
+        lock();
       }
     }
 
@@ -283,7 +299,8 @@
       const basis = `${chat.chat_id}\n${chat.messages.length}\n${text}`;
       // An unchanged resend after an uncertain failure keeps its identity, so it cannot duplicate.
       if (pendingSend?.basis !== basis) pendingSend = { basis, operation_id: options.uuid() };
-      busy = true; lock();
+      busy = true;
+      lock();
       const log = node('character-chat-log');
       log.querySelector('.cc-hint')?.remove();
       const draft = messageItem('user', text, 'cc-sending');
@@ -294,15 +311,17 @@
       status('');
       try {
         chat = await bridge().send_character_chat_message({
-          chat_id: chat.chat_id, operation_id: pendingSend.operation_id,
-          text, expected_message_count: chat.messages.length,
+          chat_id: chat.chat_id,
+          operation_id: pendingSend.operation_id,
+          text,
+          expected_message_count: chat.messages.length,
         });
         pendingSend = null;
         input.value = '';
-        const row = chats.find(item => item.chat_id === chat.chat_id);
+        const row = chats.find((item) => item.chat_id === chat.chat_id);
         if (row) {
           row.preview = chat.messages.at(-1)?.text.slice(0, 140) || '';
-          chats = [row, ...chats.filter(item => item !== row)];
+          chats = [row, ...chats.filter((item) => item !== row)];
         }
         renderChat();
       } catch (error) {
@@ -310,22 +329,31 @@
         const code = errorCode(error);
         if (code === 'outcome_unknown') {
           // Keep the same identity: if the message was saved, sending again returns it unrepeated.
-          status('Sylvia could not confirm whether your message was saved. Send it again: if it was saved, it will not be repeated.', 'error');
+          status(
+            'Sylvia could not confirm whether your message was saved. Send it again: if it was saved, it will not be repeated.',
+            'error',
+          );
         } else if (code === 'character_chat_stale' || code === 'character_card_unavailable') {
           pendingSend = null;
           try {
             chat = await bridge().character_chat({ action: 'open', chat_id: chat.chat_id });
             renderChat();
-          } catch (_) { /* The message below still says what to do. */ }
-          status(code === 'character_chat_stale'
-            ? 'This chat changed in another window. It now shows the saved messages, and your text is still here.'
-            : 'This character card is no longer in your library, so the chat is read-only. Your text is still here.', 'error');
+          } catch (_) {
+            /* The message below still says what to do. */
+          }
+          status(
+            code === 'character_chat_stale'
+              ? 'This chat changed in another window. It now shows the saved messages, and your text is still here.'
+              : 'This character card is no longer in your library, so the chat is read-only. Your text is still here.',
+            'error',
+          );
         } else {
           fail('Your message was not sent. Your text is still here, so you can send it again', error);
         }
       } finally {
         node('character-chat-typing').hidden = true;
-        busy = false; lock();
+        busy = false;
+        lock();
         if (!input.disabled) input.focus();
       }
     }
@@ -334,35 +362,56 @@
       if (!dialog.open) dialog.showModal();
       layout();
       // Reopening shows the in-flight operation; only that operation may release its lock.
-      if (busy) { lock(); return; }
+      if (busy) {
+        lock();
+        return;
+      }
       status('Loading characters…');
-      busy = true; lock();
+      busy = true;
+      lock();
       try {
         await refresh();
         status(models().length ? '' : 'Connect a model in Settings before starting a character chat.');
       } catch (error) {
         fail('Could not load character cards', error);
       } finally {
-        busy = false; lock();
+        busy = false;
+        lock();
       }
     }
 
     node('character-chat-close').addEventListener('click', () => dialog.close());
     node('character-chat-back').addEventListener('click', () => {
-      chat = null; pendingSend = null; layout(); renderSaved(); lock();
+      chat = null;
+      pendingSend = null;
+      layout();
+      renderSaved();
+      lock();
     });
-    node('character-chat-card').addEventListener('change', () => { renderCardSummary(); lock(); });
+    node('character-chat-card').addEventListener('change', () => {
+      renderCardSummary();
+      lock();
+    });
     node('character-chat-model').addEventListener('change', lock);
-    node('character-chat-start').addEventListener('click', () => { void startChat(); });
-    node('character-chat-form').addEventListener('submit', event => { event.preventDefault(); void send(); });
-    node('character-chat-input').addEventListener('keydown', event => {
+    node('character-chat-start').addEventListener('click', () => {
+      void startChat();
+    });
+    node('character-chat-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      void send();
+    });
+    node('character-chat-input').addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         void send();
       }
     });
-    dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-    root.addEventListener?.('resize', () => { if (dialog.open) layout(); });
+    dialog.addEventListener('cancel', (event) => {
+      if (busy) event.preventDefault();
+    });
+    root.addEventListener?.('resize', () => {
+      if (dialog.open) layout();
+    });
 
     return { open, openChat, state: () => ({ cards, chats, chat, busy }) };
   }

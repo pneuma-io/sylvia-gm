@@ -6,34 +6,62 @@
   const { controllers, lateBound, state } = window.SylviaState;
   const { $, escapeHtml, friendlyCommandError, uploadCommandError } = window.SylviaDom;
   const {
-    activityIsWorking, beginSessionActivity, ensureSessionActivity, selectedActivity,
-    selectedActivityMatches, selectedSessionIsWorking, selectedStatus, setInlineStatus,
+    activityIsWorking,
+    beginSessionActivity,
+    ensureSessionActivity,
+    selectedActivity,
+    selectedActivityMatches,
+    selectedSessionIsWorking,
+    selectedStatus,
+    setInlineStatus,
   } = window.SylviaSessionActivity;
   const { currentDictation } = window.SylviaDictationControls;
   const { openSettings } = window.SylviaSettingsProviders;
   const {
-    chooseChatStart, defaultModelChoice, newChatModelChoice, refuseWithoutModel, selectedModelChoice,
+    chooseChatStart,
+    defaultModelChoice,
+    newChatModelChoice,
+    refuseWithoutModel,
+    selectedModelChoice,
     updateModelSwitchButtons,
   } = window.SylviaSettingsModels;
   const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex } = window.SylviaCampaignIndex;
   const { askInApp, gamePanels } = window.SylviaGamePanels;
-  const {
-    campaignDisplayPending, clearCampaignFrame, openCampaign, updateLifecycleControls,
-  } = window.SylviaSessionView;
+  const { campaignDisplayPending, clearCampaignFrame, openCampaign, updateLifecycleControls } =
+    window.SylviaSessionView;
   const { renderBuilderSession, renderPlayerProjection } = window.SylviaSessionRender;
   const {
-    campaignPartySelectionProblem, hideConstructionPanel, selectedCampaignPlan, showConstructionStepId,
-    updateCampaignPartyActionAvailability, updateConstructionCompatibility, usesBundledCampaignSetup,
+    campaignPartySelectionProblem,
+    hideConstructionPanel,
+    selectedCampaignPlan,
+    showConstructionStepId,
+    updateCampaignPartyActionAvailability,
+    updateConstructionCompatibility,
+    usesBundledCampaignSetup,
   } = window.SylviaCampaignConstruction;
   // Defined in scripts that load after this one: looked up when called.
   const {
-    finishSessionActivity, refreshActivityControls, renderActivityIndexes, restoreSelectedSessionDraft,
-    saveSelectedSessionDraft, startProjectionPolling, startStreamHeartbeat, stop, stopProjectionPolling,
+    finishSessionActivity,
+    refreshActivityControls,
+    renderActivityIndexes,
+    restoreSelectedSessionDraft,
+    saveSelectedSessionDraft,
+    startProjectionPolling,
+    startStreamHeartbeat,
+    stop,
+    stopProjectionPolling,
     stopStreamHeartbeat,
   } = lateBound('SylviaPlayLoop', [
-    'finishSessionActivity', 'refreshActivityControls', 'renderActivityIndexes',
-    'restoreSelectedSessionDraft', 'saveSelectedSessionDraft', 'startProjectionPolling',
-    'startStreamHeartbeat', 'stop', 'stopProjectionPolling', 'stopStreamHeartbeat',
+    'finishSessionActivity',
+    'refreshActivityControls',
+    'renderActivityIndexes',
+    'restoreSelectedSessionDraft',
+    'saveSelectedSessionDraft',
+    'startProjectionPolling',
+    'startStreamHeartbeat',
+    'stop',
+    'stopProjectionPolling',
+    'stopStreamHeartbeat',
   ]);
   // ---- End of imports ----
 
@@ -75,10 +103,14 @@
   async function openReadyCampaign(result) {
     let activity = null;
     const previousSelection = [state.view, state.activeCampaignId, state.activeSessionId];
-    const atPreviousSelection = () => previousSelection[0] === state.view &&
-      previousSelection[1] === state.activeCampaignId && previousSelection[2] === state.activeSessionId;
-    const atReadySelection = () => state.view === 'session' &&
-      state.activeCampaignId === result.campaign_id && state.activeSessionId === result.dm_session_id;
+    const atPreviousSelection = () =>
+      previousSelection[0] === state.view &&
+      previousSelection[1] === state.activeCampaignId &&
+      previousSelection[2] === state.activeSessionId;
+    const atReadySelection = () =>
+      state.view === 'session' &&
+      state.activeCampaignId === result.campaign_id &&
+      state.activeSessionId === result.dm_session_id;
     try {
       await refreshCampaignIndex();
       if (atPreviousSelection()) await openCampaign(result.campaign_id, result.dm_session_id);
@@ -87,16 +119,19 @@
         controllers.tutorials?.notify('ready-started', result.dm_session_id);
       }
       if (!state.bridge.start_dm_session) return;
-      activity = beginSessionActivity(ensureSessionActivity({
-        sessionId: result.dm_session_id, sessionRole: 'dm', campaignId: result.campaign_id,
-      }), result.dm_attempt_id);
+      activity = beginSessionActivity(
+        ensureSessionActivity({
+          sessionId: result.dm_session_id,
+          sessionRole: 'dm',
+          campaignId: result.campaign_id,
+        }),
+        result.dm_attempt_id,
+      );
       selectedStatus(activity, 'Campaign ready. Game Master is opening the adventure.');
       refreshActivityControls(activity);
       renderActivityIndexes();
       startProjectionPolling(activity);
-      const opening = state.bridge.start_dm_session(
-        result.campaign_id, result.dm_session_id, result.dm_turn_id,
-      );
+      const opening = state.bridge.start_dm_session(result.campaign_id, result.dm_session_id, result.dm_turn_id);
       startStreamHeartbeat(activity, true);
       const opened = await opening;
       if (opened?.interruption) throw new Error('The opening response was interrupted.');
@@ -107,12 +142,17 @@
       if (activity && selectedActivityMatches(activity)) {
         try {
           await renderPlayerProjection(activity.campaignId, activity.sessionId, { loadPanels: false });
-        } catch (_) { /* The saved opening failure still reports if history is unavailable. */ }
+        } catch (_) {
+          /* The saved opening failure still reports if history is unavailable. */
+        }
       }
       if (activity ? selectedActivityMatches(activity) : atPreviousSelection()) {
-        setInlineStatus(friendlyCommandError(
-          'Your prepared campaign is saved. The opening was interrupted; reopen it to continue', error,
-        ));
+        setInlineStatus(
+          friendlyCommandError(
+            'Your prepared campaign is saved. The opening was interrupted; reopen it to continue',
+            error,
+          ),
+        );
       }
     } finally {
       if (activity) {
@@ -148,10 +188,7 @@
       setInlineStatus('Choose a Ruleset to start your campaign.', 'construction');
       return draft;
     } catch (e) {
-      const message = friendlyCommandError(
-        'Campaign Draft could not be created',
-        e,
-      );
+      const message = friendlyCommandError('Campaign Draft could not be created', e);
       setInlineStatus(message);
     }
   }
@@ -177,7 +214,10 @@
     // The Game Master's opening follows this confirmation, so its settings are chosen
     // first. Cancelling here leaves the Interview exactly as it was.
     const gameMasterStart = await chooseChatStart({
-      role: 'dm', title: 'Start Game Master', action: 'Begin adventure', model: selected,
+      role: 'dm',
+      title: 'Start Game Master',
+      action: 'Begin adventure',
+      model: selected,
     });
     if (!gameMasterStart) {
       setInlineStatus('Not started. Nothing was sent to the model.', 'construction');
@@ -192,13 +232,13 @@
       $('construction-back-btn'),
     ].filter(Boolean);
     const confirmationControlStates = confirmationControls.map((control) => control.disabled);
-    confirmationControls.forEach((control) => { control.disabled = true; });
+    confirmationControls.forEach((control) => {
+      control.disabled = true;
+    });
     const nonce = Date.now();
     const boundaries = $('construction-boundaries').value.trim();
     const preferences = $('construction-preferences').value.trim();
-    const specificRequests = $('construction-no-requests').checked
-      ? ''
-      : $('construction-premise').value.trim();
+    const specificRequests = $('construction-no-requests').checked ? '' : $('construction-premise').value.trim();
     const customizationParts = [];
     if (boundaries) customizationParts.push(`Hard boundaries: ${boundaries}`);
     if (preferences) customizationParts.push(`Preferences: ${preferences}`);
@@ -206,18 +246,20 @@
     const premise = customizationParts.join('\n');
     // A No Ruleset party is the Interview's saved party step, which the owner reads itself (#571).
     const playerCharacterId = hasRuleset ? $('rift-archetype').value || null : null;
-    const companionIds = hasRuleset ? [...$('rift-companions').querySelectorAll(
-      'input[type="checkbox"]:checked'
-    )].map((input) => input.value) : [];
+    const companionIds = hasRuleset
+      ? [...$('rift-companions').querySelectorAll('input[type="checkbox"]:checked')].map((input) => input.value)
+      : [];
     const constructionIntent = {
       boundaries,
       preferences,
       specific_requests: specificRequests,
-      contributions: hasRuleset ? Object.fromEntries(
-        Object.entries(state.constructionAnswers)
-          .filter(([stepId]) => stepId.endsWith('_contribution'))
-          .map(([stepId, captured]) => [stepId, captured.value])
-      ) : {},
+      contributions: hasRuleset
+        ? Object.fromEntries(
+            Object.entries(state.constructionAnswers)
+              .filter(([stepId]) => stepId.endsWith('_contribution'))
+              .map(([stepId, captured]) => [stepId, captured.value]),
+          )
+        : {},
     };
     setInlineStatus('Confirming campaign…', 'construction');
     try {
@@ -246,10 +288,7 @@
       setInlineStatus('Guided campaign construction started · Builder active', 'construction');
       await finalizeSelectedConstruction(gameMasterStart);
     } catch (e) {
-      setInlineStatus(friendlyCommandError(
-        'Construction could not start',
-        e,
-      ), 'construction');
+      setInlineStatus(friendlyCommandError('Construction could not start', e), 'construction');
     } finally {
       state.campaignConfirmationPending = false;
       confirmationControls.forEach((control, index) => {
@@ -260,13 +299,12 @@
   }
   // `chosenStart` is the Game Master start already chosen for this handoff, if any.
   async function finalizeSelectedConstruction(chosenStart = null) {
-    if (!state.activeCampaignId || !state.bridge ||
-        !state.bridge.finalize_campaign_construction) return;
+    if (!state.activeCampaignId || !state.bridge || !state.bridge.finalize_campaign_construction) return;
     const openingCampaignId = state.activeCampaignId;
     const interviewSessionId = state.activeSessionId;
     let openingActivity = null;
-    const stillInInterview = () => state.activeCampaignId === openingCampaignId &&
-      state.activeSessionId === interviewSessionId;
+    const stillInInterview = () =>
+      state.activeCampaignId === openingCampaignId && state.activeSessionId === interviewSessionId;
     let selected = selectedModelChoice();
     if (!selected) {
       refuseWithoutModel('construction');
@@ -276,90 +314,106 @@
     state.campaignHandoffPending = true;
     const handoffControls = [$('finalize-construction-btn')].filter(Boolean);
     const handoffControlStates = handoffControls.map((control) => control.disabled);
-    handoffControls.forEach((control) => { control.disabled = true; });
+    handoffControls.forEach((control) => {
+      control.disabled = true;
+    });
     try {
-    // Settle the Game Master's model, effort and speed before anything is committed.
-    let start = chosenStart;
-    if (!start) {
-      start = await chooseChatStart({
-        role: 'dm', title: 'Start Game Master', action: 'Begin adventure', model: selected,
-      });
+      // Settle the Game Master's model, effort and speed before anything is committed.
+      let start = chosenStart;
       if (!start) {
-        if (stillInInterview()) setInlineStatus('Not started. Nothing was sent to the model.', 'construction');
-        return;
-      }
-    }
-    if (start?.provider_id) {
-      selected = state.modelChoices.find((choice) => choice.provider_id === start.provider_id &&
-        choice.model_id === start.model_id) || { provider_id: start.provider_id, model_id: start.model_id };
-    }
-    setInlineStatus('Admitting plan and handing off…', 'construction');
-    let handoffCommitted = false;
-    try {
-      const result = await state.bridge.finalize_campaign_construction(
-        openingCampaignId,
-        selected.provider_id,
-        selected.model_id,
-        start
-      );
-      handoffCommitted = true;
-      // The Ready panel is rendered inside chronology. Restore it before polling can
-      // clear chronology so later campaign refreshes never address a detached node.
-      if (stillInInterview()) {
-        hideConstructionPanel(false);
-        saveSelectedSessionDraft();
-        state.activeSessionId = result.handoff.dm_session_id;
-        state.activeSessionRole = 'dm';
-        restoreSelectedSessionDraft();
-      }
-      if (state.bridge.start_dm_session) {
-        const openingSessionId = result.handoff.dm_session_id;
-        const openingAttemptId = result.dm_attempt_id;
-        if (!openingAttemptId) throw new Error('Campaign opening attempt is unavailable');
-        openingActivity = beginSessionActivity(ensureSessionActivity({
-          sessionId: openingSessionId, sessionRole: 'dm', campaignId: openingCampaignId,
-        }), openingAttemptId);
-        selectedStatus(openingActivity, 'Game Master is opening the campaign…');
-        refreshActivityControls(openingActivity);
-        renderActivityIndexes();
-        startProjectionPolling(openingActivity);
-        try {
-          const opening = state.bridge.start_dm_session(
-            openingCampaignId,
-            openingSessionId,
-            result.dm_turn_id,
-          );
-          startStreamHeartbeat(openingActivity, true);
-          await opening;
-          finishSessionActivity(openingActivity, 'completed', 'Completed');
-        } catch (e) {
-          finishSessionActivity(openingActivity, 'interrupted', 'Generation was interrupted');
-          throw e;
-        } finally {
-          stopStreamHeartbeat(openingActivity);
-          stopProjectionPolling(openingActivity);
-          refreshActivityControls(openingActivity);
+        start = await chooseChatStart({
+          role: 'dm',
+          title: 'Start Game Master',
+          action: 'Begin adventure',
+          model: selected,
+        });
+        if (!start) {
+          if (stillInInterview()) setInlineStatus('Not started. Nothing was sent to the model.', 'construction');
+          return;
         }
       }
-      await refreshCampaignIndex();
-      if (selectedActivityMatches(openingActivity)) await refreshSelectedCampaign();
-      selectedStatus(openingActivity,
-        `Plan ${result.plan.plan_revision} admitted · DM started · Builder remains available · revision ` +
-        result.handoff.resulting_campaign_revision);
-    } catch (e) {
-      // Before handoff, the Ready panel is still the player's durable recovery surface. Re-rendering
-      // the session here resets the visible interview cursor even though preflight correctly left the
-      // Draft untouched. Only refresh after a committed handoff, where the DM projection owns recovery.
-      if (handoffCommitted && selectedActivityMatches(openingActivity)) {
-        try { await refreshSelectedCampaign(); } catch (refreshError) { /* preserve start failure */ }
+      if (start?.provider_id) {
+        selected = state.modelChoices.find(
+          (choice) => choice.provider_id === start.provider_id && choice.model_id === start.model_id,
+        ) || { provider_id: start.provider_id, model_id: start.model_id };
       }
-      if (stillInInterview() || selectedActivityMatches(openingActivity)) {
-        setInlineStatus(friendlyCommandError(
-          handoffCommitted ? 'Opening narration was interrupted' : 'Game Master could not start',
-          e,
-        ), 'construction');
+      setInlineStatus('Admitting plan and handing off…', 'construction');
+      let handoffCommitted = false;
+      try {
+        const result = await state.bridge.finalize_campaign_construction(
+          openingCampaignId,
+          selected.provider_id,
+          selected.model_id,
+          start,
+        );
+        handoffCommitted = true;
+        // The Ready panel is rendered inside chronology. Restore it before polling can
+        // clear chronology so later campaign refreshes never address a detached node.
+        if (stillInInterview()) {
+          hideConstructionPanel(false);
+          saveSelectedSessionDraft();
+          state.activeSessionId = result.handoff.dm_session_id;
+          state.activeSessionRole = 'dm';
+          restoreSelectedSessionDraft();
+        }
+        if (state.bridge.start_dm_session) {
+          const openingSessionId = result.handoff.dm_session_id;
+          const openingAttemptId = result.dm_attempt_id;
+          if (!openingAttemptId) throw new Error('Campaign opening attempt is unavailable');
+          openingActivity = beginSessionActivity(
+            ensureSessionActivity({
+              sessionId: openingSessionId,
+              sessionRole: 'dm',
+              campaignId: openingCampaignId,
+            }),
+            openingAttemptId,
+          );
+          selectedStatus(openingActivity, 'Game Master is opening the campaign…');
+          refreshActivityControls(openingActivity);
+          renderActivityIndexes();
+          startProjectionPolling(openingActivity);
+          try {
+            const opening = state.bridge.start_dm_session(openingCampaignId, openingSessionId, result.dm_turn_id);
+            startStreamHeartbeat(openingActivity, true);
+            await opening;
+            finishSessionActivity(openingActivity, 'completed', 'Completed');
+          } catch (e) {
+            finishSessionActivity(openingActivity, 'interrupted', 'Generation was interrupted');
+            throw e;
+          } finally {
+            stopStreamHeartbeat(openingActivity);
+            stopProjectionPolling(openingActivity);
+            refreshActivityControls(openingActivity);
+          }
+        }
+        await refreshCampaignIndex();
+        if (selectedActivityMatches(openingActivity)) await refreshSelectedCampaign();
+        selectedStatus(
+          openingActivity,
+          `Plan ${result.plan.plan_revision} admitted · DM started · Builder remains available · revision ` +
+            result.handoff.resulting_campaign_revision,
+        );
+      } catch (e) {
+        // Before handoff, the Ready panel is still the player's durable recovery surface. Re-rendering
+        // the session here resets the visible interview cursor even though preflight correctly left the
+        // Draft untouched. Only refresh after a committed handoff, where the DM projection owns recovery.
+        if (handoffCommitted && selectedActivityMatches(openingActivity)) {
+          try {
+            await refreshSelectedCampaign();
+          } catch (refreshError) {
+            /* preserve start failure */
+          }
+        }
+        if (stillInInterview() || selectedActivityMatches(openingActivity)) {
+          setInlineStatus(
+            friendlyCommandError(
+              handoffCommitted ? 'Opening narration was interrupted' : 'Game Master could not start',
+              e,
+            ),
+            'construction',
+          );
+        }
       }
-    }
     } finally {
       state.campaignHandoffPending = false;
       handoffControls.forEach((control, index) => {
@@ -379,7 +433,7 @@
     const campaignSession = selectedSessionEntry();
     if (campaignSession) return campaignSession;
     const chat = state.builderChats.find(
-      (entry) => entry.session && entry.session.session_id === state.activeSessionId
+      (entry) => entry.session && entry.session.session_id === state.activeSessionId,
     );
     return chat ? chat.session : null;
   }
@@ -387,31 +441,47 @@
   function refreshSessionInputAdmission() {
     const session = activeSessionEntry();
     const configured = Boolean(
-      state.bridge && state.bridge.submit_session_input && state.activeSessionId &&
-      session && session.status === 'active' && session.provider_id &&
-      session.provider_id !== 'preview.synthetic' && session.model_id
+      state.bridge &&
+      state.bridge.submit_session_input &&
+      state.activeSessionId &&
+      session &&
+      session.status === 'active' &&
+      session.provider_id &&
+      session.provider_id !== 'preview.synthetic' &&
+      session.model_id,
     );
     const activity = selectedActivity();
-    const unresolvedDmTurn = state.activeSessionRole === 'dm' &&
+    const unresolvedDmTurn =
+      state.activeSessionRole === 'dm' &&
       (activityIsWorking(activity) || Boolean(activity && activity.retryBasis && !activity.retryBasis.can_redirect));
-    const canSubmit = configured && !unresolvedDmTurn && !campaignDisplayPending() &&
-      !state.deletingBuilderChats.has(state.activeSessionId) && !state.archivingItems.has(state.activeSessionId);
-    if ($('compact-context-btn')) $('compact-context-btn').disabled = !configured ||
-      activityIsWorking(activity) || (state.activeSessionRole === 'builder' &&
-        state.activeCampaignId && state.constructionDraftId === state.activeCampaignId &&
-        !state.activeCreationSubflow);
+    const canSubmit =
+      configured &&
+      !unresolvedDmTurn &&
+      !campaignDisplayPending() &&
+      !state.deletingBuilderChats.has(state.activeSessionId) &&
+      !state.archivingItems.has(state.activeSessionId);
+    if ($('compact-context-btn'))
+      $('compact-context-btn').disabled =
+        !configured ||
+        activityIsWorking(activity) ||
+        (state.activeSessionRole === 'builder' &&
+          state.activeCampaignId &&
+          state.constructionDraftId === state.activeCampaignId &&
+          !state.activeCreationSubflow);
     $('campaign-sequel-btn').disabled = !configured || activityIsWorking(activity) || Boolean(activity?.retryBasis);
     $('player-input').disabled = !canSubmit;
-    $('player-input').setAttribute('aria-label', state.activeSessionRole === 'dm'
-      ? 'In-character message or action' : 'Message to Builder');
+    $('player-input').setAttribute(
+      'aria-label',
+      state.activeSessionRole === 'dm' ? 'In-character message or action' : 'Message to Builder',
+    );
     $('ooc-input').disabled = !canSubmit || state.activeSessionRole !== 'dm';
     $('ooc-note').hidden = state.activeSessionRole !== 'dm';
     $('send-btn').disabled = !canSubmit;
     $('stop-btn').disabled = !activityIsWorking(activity) || Boolean(activity.stopRequestedAttemptId);
     $('stop-btn').hidden = !activityIsWorking(activity);
     $('send-btn').hidden = activityIsWorking(activity);
-    $('composer-steering-hint').hidden = !canSubmit || !activityIsWorking(activity) ||
-      state.activeSessionRole !== 'builder';
+    $('composer-steering-hint').hidden =
+      !canSubmit || !activityIsWorking(activity) || state.activeSessionRole !== 'builder';
     $('ooc-note').classList.toggle('has-note', Boolean($('ooc-input').value.trim()));
     controllers.tutorials?.refresh();
     currentDictation()?.sync();
@@ -427,8 +497,13 @@
   let focusParkedOnTitle = false;
   const PLAY_CONTROLS = '#player-input, #send-btn, #stop-btn, #ooc-input, .retry-card, #home-view, #session-title';
   function focusUsable(element) {
-    return Boolean(element && element.isConnected && !element.disabled && !element.closest('[hidden]') &&
-      element.getClientRects().length > 0);
+    return Boolean(
+      element &&
+      element.isConnected &&
+      !element.disabled &&
+      !element.closest('[hidden]') &&
+      element.getClientRects().length > 0,
+    );
   }
   let lastPointerDown = -Infinity;
   function trackPlayFocus(event) {
@@ -449,8 +524,12 @@
     const restore = () => {
       const active = document.activeElement;
       // Focus that left the page itself (another window, the browser's own controls) is not taken back.
-      if (!playFocusTracked || !document.hasFocus() ||
-          (active && active !== document.body && active !== document.documentElement)) return;
+      if (
+        !playFocusTracked ||
+        !document.hasFocus() ||
+        (active && active !== document.body && active !== document.documentElement)
+      )
+        return;
       if (focusUsable(element) && element.closest(PLAY_CONTROLS) && state.view === 'session') {
         element.focus({ preventScroll: true });
       } else {
@@ -467,8 +546,9 @@
     const lost = !active || active === document.body || active === document.documentElement || !focusUsable(active);
     if (!lost && !(focusParkedOnTitle && active === title)) return;
     // Stop while the Game Master works, else the message box, else the turn's Manual Retry.
-    const target = [$('stop-btn'), $('player-input'), $('chronology')?.querySelector('.retry-card button')]
-      .find(focusUsable);
+    const target = [$('stop-btn'), $('player-input'), $('chronology')?.querySelector('.retry-card button')].find(
+      focusUsable,
+    );
     if (target) {
       target.focus({ preventScroll: true });
     } else if (lost && title) {
@@ -478,7 +558,13 @@
     }
   }
   function wirePlayFocus() {
-    document.addEventListener('pointerdown', () => { lastPointerDown = performance.now(); }, true);
+    document.addEventListener(
+      'pointerdown',
+      () => {
+        lastPointerDown = performance.now();
+      },
+      true,
+    );
     document.addEventListener('focusin', trackPlayFocus);
     document.addEventListener('focusout', trackPlayFocus);
   }
@@ -501,22 +587,29 @@
     const campaignId = state.activeCampaignId;
     const sessionId = state.activeSessionId;
     await refreshCampaignIndex();
-    if (state.activeCampaignId === campaignId && state.activeSessionId === sessionId &&
-        campaignId && state.campaigns.some((entry) => entry.campaign_id === campaignId)) {
+    if (
+      state.activeCampaignId === campaignId &&
+      state.activeSessionId === sessionId &&
+      campaignId &&
+      state.campaigns.some((entry) => entry.campaign_id === campaignId)
+    ) {
       await openCampaign(campaignId, sessionId);
     }
   }
   async function renameSelectedCampaign() {
     if (!state.activeSnapshot || !state.bridge || !state.bridge.rename_campaign) return;
-    const displayName = await askInApp({ title: 'Rename',
-      field: { label: 'Campaign name', value: state.activeSnapshot.display_name || '' }, confirmLabel: 'Rename' });
+    const displayName = await askInApp({
+      title: 'Rename',
+      field: { label: 'Campaign name', value: state.activeSnapshot.display_name || '' },
+      confirmLabel: 'Rename',
+    });
     if (displayName == null || !displayName.trim()) return;
     try {
       await state.bridge.rename_campaign(
         `rename-${Date.now()}`,
         state.activeCampaignId,
         displayName.trim(),
-        state.activeSnapshot.revision
+        state.activeSnapshot.revision,
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign renamed', 'campaign-management');
@@ -561,7 +654,7 @@
         `archive-${Date.now()}`,
         entry.campaign_id,
         state.activeSnapshot.revision,
-        state.activeSessionId
+        state.activeSessionId,
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign archived', 'campaign-management');
@@ -572,21 +665,21 @@
   async function restoreSelectedCampaign() {
     const entry = selectedIndexEntry();
     if (!entry || !state.activeSnapshot || !state.bridge) return;
-    const lifecycle = (state.activeSnapshot.lifecycle && state.activeSnapshot.lifecycle.value) ||
-      state.activeSnapshot.lifecycle;
+    const lifecycle =
+      (state.activeSnapshot.lifecycle && state.activeSnapshot.lifecycle.value) || state.activeSnapshot.lifecycle;
     try {
       if (lifecycle === 'archived') {
         await state.bridge.restore_archived_campaign(
           `restore-${Date.now()}`,
           entry.campaign_id,
           state.activeSnapshot.revision,
-          state.activeSessionId
+          state.activeSessionId,
         );
       } else {
         await state.bridge.restore_trashed_campaign(
           `restore-${Date.now()}`,
           entry.campaign_id,
-          state.activeSnapshot.revision
+          state.activeSnapshot.revision,
         );
       }
       await refreshSelectedCampaign();
@@ -602,7 +695,7 @@
         `trash-${Date.now()}`,
         state.activeCampaignId,
         state.activeSnapshot.revision,
-        state.activeSessionId
+        state.activeSessionId,
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign moved to Trash', 'campaign-management');
@@ -616,10 +709,15 @@
     // exact confirmation, which names the campaign by its ID.
     const campaignId = state.activeCampaignId;
     const name = selectedIndexEntry()?.display_name;
-    const confirmation = await askInApp({ title: 'Delete permanently',
-      message: `Permanently delete ${name ? `“${name}”` : 'this campaign'} and all its saved play? ` +
+    const confirmation = await askInApp({
+      title: 'Delete permanently',
+      message:
+        `Permanently delete ${name ? `“${name}”` : 'this campaign'} and all its saved play? ` +
         'This cannot be undone. Type DELETE to continue.',
-      field: { match: 'DELETE' }, confirmLabel: 'Delete permanently', danger: true });
+      field: { match: 'DELETE' },
+      confirmLabel: 'Delete permanently',
+      danger: true,
+    });
     if (confirmation !== 'DELETE' || state.activeCampaignId !== campaignId) {
       setInlineStatus('Permanent deletion cancelled', 'campaign-deletion');
       return;
@@ -629,7 +727,7 @@
         `purge-${Date.now()}`,
         campaignId,
         state.activeSnapshot.revision,
-        `permanently purge ${campaignId}`
+        `permanently purge ${campaignId}`,
       );
       state.activeCampaignId = null;
       state.activeSessionId = null;
@@ -639,7 +737,8 @@
       await refreshCampaignIndex();
       updateLifecycleControls(null, null);
       clearCampaignFrame();
-      $('chronology').innerHTML = '<div class="empty-state"><div class="empty-icon">◆</div><div>Campaign permanently deleted.</div></div>';
+      $('chronology').innerHTML =
+        '<div class="empty-state"><div class="empty-icon">◆</div><div>Campaign permanently deleted.</div></div>';
       setInlineStatus('Campaign permanently deleted', 'campaign-deletion');
     } catch (e) {
       setInlineStatus('Permanent deletion could not be completed', 'campaign-deletion');
@@ -648,30 +747,34 @@
   // ---- Start a no-rules campaign through the standard Builder construction path ----
   async function createNoRulesCampaign() {
     const draft = await startCampaignBuilder();
-    if (!draft || state.activeCampaignId !== draft.campaign_id ||
-        state.activeSessionId !== draft.builder_session_id) return;
+    if (!draft || state.activeCampaignId !== draft.campaign_id || state.activeSessionId !== draft.builder_session_id)
+      return;
     $('construction-package').value = '';
     updateConstructionCompatibility();
     state.constructionNameSuggested = true;
-    $('construction-name').value =
-      'No-Rules Campaign ' + new Date().toLocaleTimeString();
+    $('construction-name').value = 'No-Rules Campaign ' + new Date().toLocaleTimeString();
     showConstructionStepId('ruleset');
     setInlineStatus('Campaign Draft · narrative play', 'construction');
   }
   // Keep archive results visible in the Settings panel where the operation began.
   function setCampaignDataStatus(message) {
     $('campaign-data-status').textContent = message;
-
   }
   function sequelSelectionIsCurrent(dialog = state.sequelDialog) {
-    return dialog && state.sequelDialog === dialog && state.view === 'session' &&
-      state.activeCampaignId === dialog.campaign_id && state.activeSessionId === dialog.session_id;
+    return (
+      dialog &&
+      state.sequelDialog === dialog &&
+      state.view === 'session' &&
+      state.activeCampaignId === dialog.campaign_id &&
+      state.activeSessionId === dialog.session_id
+    );
   }
   function refreshSequelConfirmation() {
     const dialog = state.sequelDialog;
-    $('campaign-sequel-append').disabled = !dialog?.preview || dialog.busy ||
-      (!dialog.request && (!$('campaign-sequel-reviewed').checked ||
-        !$('campaign-sequel-connection').value.trim()));
+    $('campaign-sequel-append').disabled =
+      !dialog?.preview ||
+      dialog.busy ||
+      (!dialog.request && (!$('campaign-sequel-reviewed').checked || !$('campaign-sequel-connection').value.trim()));
   }
   function resetSequelReview() {
     if (state.sequelDialog) state.sequelDialog.preview = null;
@@ -682,9 +785,15 @@
   }
   async function openCampaignSequel() {
     if (selectedSessionIsWorking() || selectedActivity()?.retryBasis || state.activeSessionRole !== 'dm') return;
-    const dialog = { campaign_id: state.activeCampaignId, session_id: state.activeSessionId,
-      operation_id: `append-adventure-${crypto.randomUUID()}`, preview: null, request: null,
-      busy: false, context: null };
+    const dialog = {
+      campaign_id: state.activeCampaignId,
+      session_id: state.activeSessionId,
+      operation_id: `append-adventure-${crypto.randomUUID()}`,
+      preview: null,
+      request: null,
+      busy: false,
+      context: null,
+    };
     state.sequelDialog = dialog;
     resetSequelReview();
     $('campaign-sequel-connection').value = '';
@@ -696,19 +805,21 @@
     try {
       const [catalog, context] = await Promise.all([
         state.bridge.campaign_creation_catalog(),
-        state.bridge.campaign_sequel_context({ campaign_id: dialog.campaign_id,
-          session_id: dialog.session_id }),
+        state.bridge.campaign_sequel_context({ campaign_id: dialog.campaign_id, session_id: dialog.session_id }),
       ]);
       if (!sequelSelectionIsCurrent(dialog)) return;
       dialog.context = context;
-      $('campaign-sequel-source').innerHTML = '<option value="">Choose an adventure…</option>' +
-        catalog.filter(item => item.kind === 'campaign_plan').map(item =>
-          `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}</option>`).join('');
+      $('campaign-sequel-source').innerHTML =
+        '<option value="">Choose an adventure…</option>' +
+        catalog
+          .filter((item) => item.kind === 'campaign_plan')
+          .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}</option>`)
+          .join('');
       $('campaign-sequel-status').textContent =
         'Choose an adventure to check its exact world and rules. You can also author a compatible next adventure in Builder.';
     } catch (error) {
-      if (sequelSelectionIsCurrent(dialog)) $('campaign-sequel-status').textContent =
-        friendlyCommandError('Adventure library could not load', error);
+      if (sequelSelectionIsCurrent(dialog))
+        $('campaign-sequel-status').textContent = friendlyCommandError('Adventure library could not load', error);
     }
   }
   async function previewCampaignSequel() {
@@ -719,48 +830,79 @@
     dialog.busy = true;
     $('campaign-sequel-status').textContent = 'Checking this adventure against the campaign…';
     try {
-      const preview = await state.bridge.preview_campaign_sequel({ campaign_id: dialog.campaign_id,
-        session_id: dialog.session_id, source_id: sourceId });
+      const preview = await state.bridge.preview_campaign_sequel({
+        campaign_id: dialog.campaign_id,
+        session_id: dialog.session_id,
+        source_id: sourceId,
+      });
       if (!sequelSelectionIsCurrent(dialog) || sourceId !== $('campaign-sequel-source').value) return;
       dialog.preview = preview;
       const initial = preview.source_initial_state || {};
-      const facts = (initial.facts || []).map(item => typeof item === 'string' ? item : item.fact);
+      const facts = (initial.facts || []).map((item) => (typeof item === 'string' ? item : item.fact));
       $('campaign-sequel-review').innerHTML =
         `<h3>${escapeHtml(preview.title)}</h3><p>${escapeHtml(preview.summary)}</p>` +
         `<p>${escapeHtml(preview.warning)}</p>` +
-        `<p><strong>Retained characters:</strong> ${preview.participants.map(item => escapeHtml(item.name)).join(', ') || 'Current campaign party'}</p>` +
+        `<p><strong>Retained characters:</strong> ${preview.participants.map((item) => escapeHtml(item.name)).join(', ') || 'Current campaign party'}</p>` +
         (preview.ending.choice === 'finish' && preview.ending.has_after_story
-          ? '<p><strong>This campaign already chose its after-story.</strong> Review the saved future in history. The next adventure must follow those events.</p>' : '') +
-        '<h4>New sequence</h4><ol>' + preview.acts.map(item =>
-          `<li>Act ${item.number}: ${escapeHtml(item.title)}</li>`).join('') + '</ol>' +
+          ? '<p><strong>This campaign already chose its after-story.</strong> Review the saved future in history. The next adventure must follow those events.</p>'
+          : '') +
+        '<h4>New sequence</h4><ol>' +
+        preview.acts.map((item) => `<li>Act ${item.number}: ${escapeHtml(item.title)}</li>`).join('') +
+        '</ol>' +
         '<details><summary>Retained story for review</summary>' +
         '<p>This excerpt includes up to 64 recent history entries and current facts. The complete saved history remains authoritative.</p>' +
-        `<pre>${escapeHtml(JSON.stringify({ scene: preview.current_scene,
-          facts: preview.retained_facts, recent_history: dialog.context?.recent_history }, null, 2))}</pre></details>` +
+        `<pre>${escapeHtml(
+          JSON.stringify(
+            {
+              scene: preview.current_scene,
+              facts: preview.retained_facts,
+              recent_history: dialog.context?.recent_history,
+            },
+            null,
+            2,
+          ),
+        )}</pre></details>` +
         '<details><summary>Review preparation and setup assumptions (contains story spoilers)</summary>' +
         '<p>Authored starting facts are shown for compatibility review. They are not applied to the campaign.</p>' +
-        (facts.length ? '<ul>' + facts.map(item => `<li>${escapeHtml(item)}</li>`).join('') + '</ul>' : '') +
+        (facts.length ? '<ul>' + facts.map((item) => `<li>${escapeHtml(item)}</li>`).join('') + '</ul>' : '') +
         `<pre>${escapeHtml(preview.source_markdown)}</pre>` +
         '<details><summary>Exact authored setup</summary>' +
-        `<pre>${escapeHtml(JSON.stringify({ initial_state: initial,
-          starting_location: preview.source_plan?.starting_location,
-          starting_party: preview.source_plan?.starting_party }, null, 2))}</pre></details></details>` +
+        `<pre>${escapeHtml(
+          JSON.stringify(
+            {
+              initial_state: initial,
+              starting_location: preview.source_plan?.starting_location,
+              starting_party: preview.source_plan?.starting_party,
+            },
+            null,
+            2,
+          ),
+        )}</pre></details></details>` +
         '<details><summary>Review separate story identities</summary>' +
         '<p>These mappings keep new progress separate from earlier acts and objectives. World identities are retained.</p>' +
         '<table><thead><tr><th>Authored reference</th><th>Campaign reference</th></tr></thead><tbody>' +
-        Object.entries(preview.identity_mapping).map(([from, to]) =>
-          `<tr><td>${escapeHtml(from)}</td><td>${escapeHtml(to)}</td></tr>`).join('') +
+        Object.entries(preview.identity_mapping)
+          .map(([from, to]) => `<tr><td>${escapeHtml(from)}</td><td>${escapeHtml(to)}</td></tr>`)
+          .join('') +
         '</tbody></table></details>' +
-        `<details><summary>Exact source</summary><pre>${escapeHtml(JSON.stringify({
-          id: preview.basis.source_id, sha256: preview.basis.source_sha256,
-          bindings: preview.source_bindings }, null, 2))}</pre></details>`;
+        `<details><summary>Exact source</summary><pre>${escapeHtml(
+          JSON.stringify(
+            {
+              id: preview.basis.source_id,
+              sha256: preview.basis.source_sha256,
+              bindings: preview.source_bindings,
+            },
+            null,
+            2,
+          ),
+        )}</pre></details>`;
       $('campaign-sequel-review').hidden = false;
       $('campaign-sequel-confirmation').hidden = false;
       $('campaign-sequel-status').textContent =
         'Review the adventure against your history. Resolve incompatible assumptions in Builder before appending.';
     } catch (error) {
-      if (sequelSelectionIsCurrent(dialog)) $('campaign-sequel-status').textContent =
-        friendlyCommandError('This adventure cannot be appended', error);
+      if (sequelSelectionIsCurrent(dialog))
+        $('campaign-sequel-status').textContent = friendlyCommandError('This adventure cannot be appended', error);
     } finally {
       dialog.busy = false;
       if (sequelSelectionIsCurrent(dialog)) refreshSequelConfirmation();
@@ -768,15 +910,18 @@
   }
   async function appendCampaignSequel() {
     const dialog = state.sequelDialog;
-    if (!sequelSelectionIsCurrent(dialog) || !dialog.preview || dialog.busy ||
-        $('campaign-sequel-append').disabled) return;
-    if (!dialog.request) dialog.request = {
-      campaign_id: dialog.campaign_id, session_id: dialog.session_id,
-      operation_id: dialog.operation_id, source_id: dialog.preview.basis.source_id,
-      expected_revision: dialog.preview.basis.expected_revision,
-      preview_sha256: dialog.preview.preview_sha256,
-      review: { connection: $('campaign-sequel-connection').value.trim(), timeline: 'after', reviewed: true },
-    };
+    if (!sequelSelectionIsCurrent(dialog) || !dialog.preview || dialog.busy || $('campaign-sequel-append').disabled)
+      return;
+    if (!dialog.request)
+      dialog.request = {
+        campaign_id: dialog.campaign_id,
+        session_id: dialog.session_id,
+        operation_id: dialog.operation_id,
+        source_id: dialog.preview.basis.source_id,
+        expected_revision: dialog.preview.basis.expected_revision,
+        preview_sha256: dialog.preview.preview_sha256,
+        review: { connection: $('campaign-sequel-connection').value.trim(), timeline: 'after', reviewed: true },
+      };
     dialog.busy = true;
     for (const id of ['campaign-sequel-source', 'campaign-sequel-connection', 'campaign-sequel-reviewed'])
       $(id).disabled = true;
@@ -791,7 +936,9 @@
     } catch (error) {
       if (sequelSelectionIsCurrent(dialog)) {
         $('campaign-sequel-status').textContent = friendlyCommandError(
-          'Append was not confirmed. Retry this exact request to recover its result; if the review is stale, cancel and review again', error);
+          'Append was not confirmed. Retry this exact request to recover its result; if the review is stale, cancel and review again',
+          error,
+        );
         $('campaign-sequel-append').textContent = 'Retry append';
       }
     } finally {
@@ -804,28 +951,37 @@
     if (!sequelSelectionIsCurrent(dialog) || dialog.busy || dialog.request || !dialog.context) return;
     const context = dialog.context;
     const preparation = {
-      source_plan_id: context.accepted_plan?.id, source_references: context.source_references,
+      source_plan_id: context.accepted_plan?.id,
+      source_references: context.source_references,
       bindings: context.accepted_plan?.bindings,
-      boundaries: context.accepted_plan?.boundaries, current_scene: context.current_scene,
-      participants: context.participants.map(item => ({ id: item.id, name: item.data.name })),
-      recent_facts: context.facts.slice(-64), recent_history: context.recent_history,
+      boundaries: context.accepted_plan?.boundaries,
+      current_scene: context.current_scene,
+      participants: context.participants.map((item) => ({ id: item.id, name: item.data.name })),
+      recent_facts: context.facts.slice(-64),
+      recent_history: context.recent_history,
       ending: context.ending,
     };
     const fullContext = JSON.stringify(preparation, null, 2);
-    const contextExcerpt = fullContext.length <= 60000 ? fullContext :
-      fullContext.slice(0, 60000) + '\n\n[Context excerpt truncated at 60,000 characters. ' +
-      'It may end during a field. Complete saved history and boundaries remain authoritative. ' +
-      'Ask me for missing material rather than treating it as absent.]';
+    const contextExcerpt =
+      fullContext.length <= 60000
+        ? fullContext
+        : fullContext.slice(0, 60000) +
+          '\n\n[Context excerpt truncated at 60,000 characters. ' +
+          'It may end during a field. Complete saved history and boundaries remain authoritative. ' +
+          'Ask me for missing material rather than treating it as absent.]';
     $('campaign-sequel-dialog').close();
-    await startBuilderChat({ displayName: `Next adventure: ${context.campaign_name}`,
-      initialPrompt: 'Help me author or adapt a compatible next Campaign Plan for this existing campaign. ' +
+    await startBuilderChat({
+      displayName: `Next adventure: ${context.campaign_name}`,
+      initialPrompt:
+        'Help me author or adapt a compatible next Campaign Plan for this existing campaign. ' +
         'Keep its exact Setting and Ruleset snapshots, characters, boundaries, played events, ' +
         'unresolved consequences and already narrated future. This independent Builder may publish ' +
         'a reusable Plan; it cannot change the live campaign. Its starting setup will not reset ' +
         'the campaign. Ask about genuine narrative conflicts. I will review and append it separately. ' +
         'This context includes up to 64 recent facts and history excerpts (up to 4000 characters each); ' +
         'my complete saved history remains authoritative.\n\n' +
-        contextExcerpt });
+        contextExcerpt,
+    });
   }
   async function exportSelectedCampaign() {
     if (!state.activeCampaignId || !state.bridge || !state.bridge.export_campaign_file) return;
@@ -844,22 +1000,26 @@
       if (listen) {
         unlisten = await listen('campaign-export-writing', ({ payload }) => {
           if (finished || payload?.export_id !== exportId) return;
-          setCampaignDataStatus(`Exporting ${name ? `“${name}”` : 'the campaign'}… This can take a few ` +
-            'minutes on a slow disk. Keep Sylvia open until it finishes.');
+          setCampaignDataStatus(
+            `Exporting ${name ? `“${name}”` : 'the campaign'}… This can take a few ` +
+              'minutes on a slow disk. Keep Sylvia open until it finishes.',
+          );
         });
       }
-    } catch (_) { /* The export still runs; only the in-progress line is unavailable. */ }
+    } catch (_) {
+      /* The export still runs; only the in-progress line is unavailable. */
+    }
     try {
       const result = await state.bridge.export_campaign_file(
         exportId,
         `export-file-operation-${nonce}`,
         state.activeCampaignId,
-        includeThinking
+        includeThinking,
       );
       finished = true;
-      setCampaignDataStatus(result.status === 'cancelled'
-        ? 'Export cancelled'
-        : `Exported ${result.file_name || 'campaign archive'}`);
+      setCampaignDataStatus(
+        result.status === 'cancelled' ? 'Export cancelled' : `Exported ${result.file_name || 'campaign archive'}`,
+      );
     } catch (e) {
       finished = true;
       setCampaignDataStatus(friendlyCommandError('Export failed', e));
@@ -884,23 +1044,21 @@
     } catch (e) {
       // Read the owner's code from the raw rejection; the shown text no longer carries it.
       const collision = String(e?.message ?? e).includes('portable_recovery_campaign_collision');
-      setCampaignDataStatus(collision
-        ? 'This campaign already exists here. Your current campaign is unchanged.'
-        : uploadCommandError('Recovery', e));
+      setCampaignDataStatus(
+        collision
+          ? 'This campaign already exists here. Your current campaign is unchanged.'
+          : uploadCommandError('Recovery', e),
+      );
     }
   }
   async function attachBuilderSources() {
-    if (state.activeSessionRole !== 'builder' || selectedSessionIsWorking() ||
-        !state.activeSessionId) return;
+    if (state.activeSessionRole !== 'builder' || selectedSessionIsWorking() || !state.activeSessionId) return;
     if (!state.bridge || !state.bridge.ingest_builder_sources) return;
     const activity = selectedActivity();
     const sessionId = state.activeSessionId;
     setInlineStatus('Choose text or PDF sources…');
     try {
-      const result = await state.bridge.ingest_builder_sources(
-        sessionId,
-        'source-ingestion-' + Date.now()
-      );
+      const result = await state.bridge.ingest_builder_sources(sessionId, 'source-ingestion-' + Date.now());
       if (!selectedActivityMatches(activity)) return;
       if (result.status === 'cancelled') {
         setInlineStatus('Source attachment cancelled');
@@ -915,12 +1073,32 @@
 
   // ---- Public API ----
   window.SylviaCampaignActions = {
-    appendCampaignSequel, archiveSelectedCampaign, attachBuilderSources, authorCampaignSequel,
-    beginConstruction, createNoRulesCampaign, exportSelectedCampaign, finalizeSelectedConstruction,
-    openCampaignSequel, openReadyCampaign, previewCampaignSequel, purgeSelectedCampaign,
-    recoverCampaignFile, refreshSelectedCampaign, refreshSequelConfirmation,
-    refreshSessionInputAdmission, renameSelectedCampaign, resetSequelReview, restoreSelectedCampaign,
-    resumeSelectedSession, selectedIndexEntry, selectedSessionEntry, startBuilderChat,
-    startCampaignBuilder, stopSelectedSession, trashSelectedCampaign, wirePlayFocus,
+    appendCampaignSequel,
+    archiveSelectedCampaign,
+    attachBuilderSources,
+    authorCampaignSequel,
+    beginConstruction,
+    createNoRulesCampaign,
+    exportSelectedCampaign,
+    finalizeSelectedConstruction,
+    openCampaignSequel,
+    openReadyCampaign,
+    previewCampaignSequel,
+    purgeSelectedCampaign,
+    recoverCampaignFile,
+    refreshSelectedCampaign,
+    refreshSequelConfirmation,
+    refreshSessionInputAdmission,
+    renameSelectedCampaign,
+    resetSequelReview,
+    restoreSelectedCampaign,
+    resumeSelectedSession,
+    selectedIndexEntry,
+    selectedSessionEntry,
+    startBuilderChat,
+    startCampaignBuilder,
+    stopSelectedSession,
+    trashSelectedCampaign,
+    wirePlayFocus,
   };
 })();

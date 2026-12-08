@@ -1,0 +1,3 @@
+# Formatting-only commits: `git config blame.ignoreRevsFile .git-blame-ignore-revs` skips them.
+# Prettier on the page files.
+8a10afd559260a21710e8afe224bf944859ce3d5

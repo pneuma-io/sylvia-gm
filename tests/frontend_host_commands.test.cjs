@@ -154,7 +154,7 @@ test('the WebUI command mapping names listed commands and real bridge methods', 
     assert.ok(Object.hasOwn(COMMANDS, command), `webui-bridge.js maps ${command}, which is not a host command`);
   }
   const { methods } = bridgeCalls();
-  const removed = Array.from(text.match(/for \(const key of \[([\s\S]*?)\]\) delete bridge\[key\]/)[1].matchAll(/'([a-z_]+)'/g),
+  const removed = Array.from(text.match(/for \(const key of \[([\s\S]*?)\]\)\s*delete bridge\[key\]/)[1].matchAll(/'([a-z_]+)'/g),
     (match) => match[1]);
   for (const method of removed) assert.ok(methods.includes(method), `webui-bridge.js removes ${method}, which the bridge lacks`);
 });

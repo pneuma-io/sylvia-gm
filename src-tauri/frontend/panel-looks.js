@@ -10,15 +10,33 @@
   const BASES = Object.freeze({
     neutral: {
       theme: { accent: '#9db5d4', ally: '#4fd1b5', hostile: '#ff7b6e', resource: '#b39dff', heading: 'sans' },
-      widgets: { party: 'roster', unit_list: 'sheet', encounter: 'turn-list', coordinate_map: 'plain', tactical_grid: 'plain' },
+      widgets: {
+        party: 'roster',
+        unit_list: 'sheet',
+        encounter: 'turn-list',
+        coordinate_map: 'plain',
+        tactical_grid: 'plain',
+      },
     },
     tactical: {
       theme: { accent: '#b39dff', ally: '#4fd1b5', hostile: '#ff7b6e', resource: '#b39dff', heading: 'sans' },
-      widgets: { party: 'squad-strip', unit_list: 'operator', encounter: 'turn-list', coordinate_map: 'tactical-grid', tactical_grid: 'tactical-grid' },
+      widgets: {
+        party: 'squad-strip',
+        unit_list: 'operator',
+        encounter: 'turn-list',
+        coordinate_map: 'tactical-grid',
+        tactical_grid: 'tactical-grid',
+      },
     },
     fantasy: {
       theme: { accent: '#e2b45c', ally: '#4fd1b5', hostile: '#ff7b6e', resource: '#c9b6ff', heading: 'serif' },
-      widgets: { party: 'adventurer-cards', unit_list: 'character-sheet', encounter: 'initiative-ladder', coordinate_map: 'battlefield', tactical_grid: 'battlefield' },
+      widgets: {
+        party: 'adventurer-cards',
+        unit_list: 'character-sheet',
+        encounter: 'initiative-ladder',
+        coordinate_map: 'battlefield',
+        tactical_grid: 'battlefield',
+      },
     },
   });
 
@@ -34,7 +52,11 @@
   // Fields a style accepts, each a short list of identities (for example the order ability scores are shown in).
   const STYLE_FIELDS = Object.freeze({ 'character-sheet': ['abilities'] });
 
-  const HEADINGS = Object.freeze({ sans: 'var(--font-sans)', serif: 'var(--font-serif)', condensed: 'var(--font-number)' });
+  const HEADINGS = Object.freeze({
+    sans: 'var(--font-sans)',
+    serif: 'var(--font-serif)',
+    condensed: 'var(--font-number)',
+  });
   const COLOURS = ['accent', 'ally', 'hostile', 'resource'];
 
   // The declarations. Keys are Ruleset identities as projected in `ruleset_id`.
@@ -44,7 +66,10 @@
       version: 1,
       theme: { base: 'fantasy' },
       widgets: {
-        unit_list: { style: 'character-sheet', fields: { abilities: ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'] } },
+        unit_list: {
+          style: 'character-sheet',
+          fields: { abilities: ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'] },
+        },
       },
     },
     // Trigger Discipline: the tactical look it has had since the panel suite.
@@ -71,21 +96,32 @@
 
   // The complete look for a Ruleset: its declaration validated over its base, or the neutral look.
   function resolve(rulesetId) {
-    const declared = typeof rulesetId === 'string' && Object.prototype.hasOwnProperty.call(RULESET_LOOKS, rulesetId)
-      ? RULESET_LOOKS[rulesetId] : null;
+    const declared =
+      typeof rulesetId === 'string' && Object.prototype.hasOwnProperty.call(RULESET_LOOKS, rulesetId)
+        ? RULESET_LOOKS[rulesetId]
+        : null;
     return { rulesetId: declared ? rulesetId : null, ...fromDeclaration(declared) };
   }
 
   // Validate one version-1 declaration over its base. Anything unknown or unreadable falls back to the base, and a
   // declaration that is not version 1 is the neutral look.
   function fromDeclaration(declared) {
-    const valid = Boolean(declared && typeof declared === 'object' && declared.version === 1 && declared.theme && typeof declared.theme === 'object');
-    const baseName = valid && Object.prototype.hasOwnProperty.call(BASES, declared.theme.base) ? declared.theme.base : 'neutral';
+    const valid = Boolean(
+      declared &&
+      typeof declared === 'object' &&
+      declared.version === 1 &&
+      declared.theme &&
+      typeof declared.theme === 'object',
+    );
+    const baseName =
+      valid && Object.prototype.hasOwnProperty.call(BASES, declared.theme.base) ? declared.theme.base : 'neutral';
     const base = BASES[baseName];
     const theme = { ...base.theme };
     if (valid && baseName === declared.theme.base) {
-      for (const key of COLOURS) if (readableColour(declared.theme[key])) theme[key] = declared.theme[key].toLowerCase();
-      if (Object.prototype.hasOwnProperty.call(HEADINGS, declared.theme.heading)) theme.heading = declared.theme.heading;
+      for (const key of COLOURS)
+        if (readableColour(declared.theme[key])) theme[key] = declared.theme[key].toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(HEADINGS, declared.theme.heading))
+        theme.heading = declared.theme.heading;
     }
     const widgets = {};
     for (const [renderer, styles] of Object.entries(STYLES)) {
@@ -95,7 +131,12 @@
       const fields = {};
       for (const field of STYLE_FIELDS[chosen] || []) {
         const value = entry && typeof entry === 'object' && entry.fields ? entry.fields[field] : null;
-        if (Array.isArray(value) && value.length <= 16 && value.every((item) => typeof item === 'string' && identity.test(item))) fields[field] = value.slice();
+        if (
+          Array.isArray(value) &&
+          value.length <= 16 &&
+          value.every((item) => typeof item === 'string' && identity.test(item))
+        )
+          fields[field] = value.slice();
       }
       widgets[renderer] = { style: chosen, fields };
     }
@@ -114,5 +155,13 @@
     root.style.setProperty('--look-heading-font', HEADINGS[look.theme.heading]);
   }
 
-  globalThis.SylviaPanelLooks = Object.freeze({ resolve, fromDeclaration, widget, apply, BASES, STYLES, RULESET_LOOKS });
+  globalThis.SylviaPanelLooks = Object.freeze({
+    resolve,
+    fromDeclaration,
+    widget,
+    apply,
+    BASES,
+    STYLES,
+    RULESET_LOOKS,
+  });
 })();
