@@ -383,6 +383,7 @@ impl BundledPackages {
             interview_contribution: contribution,
             setup_id: (plan_id == RIFT_ID).then(|| RIFT_ID.to_owned()),
             package_snapshot: Some(sources.snapshot),
+            world: None,
         }))
     }
 

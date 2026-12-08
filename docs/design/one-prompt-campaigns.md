@@ -444,8 +444,8 @@ What it adds:
   again resumes from what the Draft has saved.
 - **The world at the Start:**
   - the world comes from the same source as the Plan: the Plan chat's `campaign-world.json` for
-    the Plan made in Builder, and none for Open story or a saved Plan (until PR 8 saves worlds
-    with Plans);
+    the Plan made in Builder, the saved Plan's own world file for a saved Plan (PR 8), and none
+    for Open story;
   - `read_builder_plan` reads it with the Plan (8 MiB limit) and checks them together: the world
     file's own rules, the Plan's references to world records, and no text that instructs the
     model. That happens when the Plan step is answered and again at the Start, before
@@ -480,13 +480,15 @@ library (PR 8):
   covers #571's 5c "Save as reusable" (`save_reusable_no_ruleset_plan` and the No Ruleset branch
   of `handle_save_reusable_campaign_plan`) for a Plan that has a world file. In the library
   (`reusable_plans.rs`):
-  - a new record format with `world` and `world_sha256` fields, used only when there is a world,
-    so format 2 entries, 5b's recorded session and its fixture stay valid;
+  - record format 4, format 2's fields plus `world` and `world_sha256`, used only when there is a
+    world, so format 2 entries, 5b's recorded session and its fixture stay valid;
   - `campaign-world.json` added to `OWNED_NAMES`, which deletion also uses;
-  - the world's bytes folded into `content_sha256`, so two saves that differ only in their world
-    get different ids;
-  - the catalogue checks the world's hash only, and the Start validates it in full, so listing up
-    to 256 entries stays quick.
+  - the world's canonical bytes folded into `content_sha256`, so two saves that differ only in
+    their world get different ids;
+  - every load checks the world's hash and then the world with its Plan, as the Start does. The
+    catalogue drops the parsed world after loading. (The first plan was a hash-only catalogue
+    check, but the Plan's references to world records can't be checked without the world's ids,
+    and a world file is at most 8 MiB.)
 
   Exporting saved No Ruleset Plans as files (#740) is separate; when it lands, the world file
   belongs in the bundle too.
