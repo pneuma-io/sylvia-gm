@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8'));
@@ -15,7 +16,7 @@ const td = fixture('td-delivered-map-controls.json');
 
 async function open(browser) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  page.setDefaultTimeout(5000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('https://sylvia-looks.test/**', async (route) => {
@@ -87,7 +88,7 @@ const read = (page) => page.evaluate(() => {
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
   channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
 
-test('SRD Lite panels use the fantasy look for casters and non-casters alike', { timeout: 60000 }, async () => {
+test('SRD Lite panels use the fantasy look for casters and non-casters alike', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await open(browser);
@@ -120,7 +121,7 @@ test('SRD Lite panels use the fantasy look for casters and non-casters alike', {
 // On an SRD adventurer card the party role shares the Details row with the Details control. With a wider font
 // (Linux desktops usually give DejaVu Sans) the two ran together as "DetailsPlayer Character". They need clear
 // space between them, and the role stays whole inside the card.
-test('SRD party card keeps Details and the party role apart', { timeout: 60000 }, async () => {
+test('SRD party card keeps Details and the party role apart', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await open(browser);
@@ -290,7 +291,7 @@ test('SRD Inventory hand drop-downs show their values whole', { timeout: 90000 }
 
 // Every panel redraw replaced the panels and lost where the player had scrolled: a hand choice in Inventory threw
 // the panel column and the Inventory panel back to the top, so equipping both hands meant scrolling down twice.
-test('a panel redraw keeps the panel column and each panel scrolled where the player left them', { timeout: 60000 }, async () => {
+test('a panel redraw keeps the panel column and each panel scrolled where the player left them', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await open(browser);
@@ -324,7 +325,7 @@ test('a panel redraw keeps the panel column and each panel scrolled where the pl
   } finally { await browser.close(); }
 });
 
-test('Trigger Discipline panels keep the tactical look', { timeout: 60000 }, async () => {
+test('Trigger Discipline panels keep the tactical look', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await open(browser);
@@ -342,7 +343,7 @@ test('Trigger Discipline panels keep the tactical look', { timeout: 60000 }, asy
   } finally { await browser.close(); }
 });
 
-test('a Ruleset with no declared look gets the neutral look, and switching Rulesets leaves nothing behind', { timeout: 60000 }, async () => {
+test('a Ruleset with no declared look gets the neutral look, and switching Rulesets leaves nothing behind', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await open(browser);

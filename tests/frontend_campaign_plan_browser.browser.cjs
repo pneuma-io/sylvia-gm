@@ -4,9 +4,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 
 test('Plan browsing keeps selection across filters and separates exact same-title copies',
-  { timeout: 30000 }, async () => {
+  { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await chromium.launch({ headless: true,
       channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
     try {

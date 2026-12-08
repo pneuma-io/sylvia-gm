@@ -3,12 +3,13 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 async function openShell(browser) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 950 } });
-  page.setDefaultTimeout(4000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('https://sylvia-settings.test/**', async route => {
@@ -145,7 +146,7 @@ test('model menu fits the composer with both sidebars at narrow desktop widths',
   } finally { await browser.close(); }
 });
 
-test('subscription setup saves automatic facts and retains manual caps until explicitly restored', { timeout: 30000 }, async () => {
+test('subscription setup saves automatic facts and retains manual caps until explicitly restored', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true,
     channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
@@ -189,7 +190,7 @@ test('subscription setup saves automatic facts and retains manual caps until exp
   } finally { await browser.close(); }
 });
 
-test('automatic model limits preserve overrides and reset for a different identity', { timeout: 30000 }, async () => {
+test('automatic model limits preserve overrides and reset for a different identity', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true,
     channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
@@ -307,7 +308,7 @@ test('service setup guidance and discovery failures preserve form values and sav
   } finally { await browser.close(); }
 });
 
-test('Models separates defaults, exact saved models, setup routes and deliberate tests', { timeout: 45000 }, async () => {
+test('Models separates defaults, exact saved models, setup routes and deliberate tests', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true,
     channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
@@ -399,7 +400,7 @@ test('Models separates defaults, exact saved models, setup routes and deliberate
   } finally { await browser.close(); }
 });
 
-test('first use and contextual session feedback remain visible without the status strip', { timeout: 30000 }, async () => {
+test('first use and contextual session feedback remain visible without the status strip', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true,
     channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
@@ -528,7 +529,7 @@ test('unavailable saved models never appear as a configured default for the curr
 // Issue 92: a custom server that reports only a model maximum leaves the usable limit unknown, and a
 // campaign's first turn can be refused. The editor says so and offers the reported maximum as the cap,
 // which the person confirms by saving; nothing is taken as the loaded limit by itself.
-test('an unknown context limit is explained and the reported maximum is offered as the cap', { timeout: 30000 }, async () => {
+test('an unknown context limit is explained and the reported maximum is offered as the cap', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true,
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {

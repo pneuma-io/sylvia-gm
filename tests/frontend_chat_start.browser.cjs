@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
@@ -16,7 +17,7 @@ async function screenshot(page, name) {
 
 async function openShell(browser, viewport = { width: 1400, height: 950 }) {
   const page = await browser.newPage({ viewport });
-  page.setDefaultTimeout(4000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('https://sylvia-chat-start.test/**', async route => {
@@ -104,7 +105,7 @@ const inViewport = async (page, selector) => {
   return box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width + 1 && box.y + box.height <= size.height + 1;
 };
 
-test('Settings saves and reopens the model, effort and speed new chats start from', { timeout: 30000 }, async () => {
+test('Settings saves and reopens the model, effort and speed new chats start from', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openShell(browser);
@@ -142,7 +143,7 @@ test('Settings saves and reopens the model, effort and speed new chats start fro
   } finally { await browser.close(); }
 });
 
-test('a refused default leaves the saved settings shown and explains why', { timeout: 30000 }, async () => {
+test('a refused default leaves the saved settings shown and explains why', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openShell(browser);
@@ -156,7 +157,7 @@ test('a refused default leaves the saved settings shown and explains why', { tim
   } finally { await browser.close(); }
 });
 
-test('the start choice is keyboard operable, cancellable and sends nothing by itself', { timeout: 30000 }, async () => {
+test('the start choice is keyboard operable, cancellable and sends nothing by itself', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openShell(browser);
@@ -199,7 +200,7 @@ test('the start choice is keyboard operable, cancellable and sends nothing by it
   } finally { await browser.close(); }
 });
 
-test('the chat footer shows this chat’s effort and speed and changes only this chat', { timeout: 30000 }, async () => {
+test('the chat footer shows this chat’s effort and speed and changes only this chat', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openShell(browser);

@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/td-delivered-map-controls.json'), 'utf8'));
@@ -19,7 +20,7 @@ const shot = (page, name) => evidence ? page.screenshot({ path: path.join(eviden
 
 async function scene(browser, viewport = { width: 1600, height: 1000 }) {
   const page = await browser.newPage({ viewport });
-  page.setDefaultTimeout(5000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('**/*', async (route) => {
@@ -111,7 +112,7 @@ async function backToSession(page, fixtureValue) {
   }, fixtureValue);
 }
 
-test('Home hides floating windows; character chat opens above them and leaves their arrangement alone', { timeout: 60000 }, async () => {
+test('Home hides floating windows; character chat opens above them and leaves their arrangement alone', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await scene(browser);
@@ -169,7 +170,7 @@ test('Home hides floating windows; character chat opens above them and leaves th
   }
 });
 
-test('narrow screens: inline panels in the campaign, and character chat fits on Home', { timeout: 60000 }, async () => {
+test('narrow screens: inline panels in the campaign, and character chat fits on Home', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await scene(browser);

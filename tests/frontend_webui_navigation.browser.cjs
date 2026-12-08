@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
@@ -12,7 +13,7 @@ test('Game panels to bottom Builder exposes conversation and composer at 390x844
   try {
     for (const viewport of [{ width: 390, height: 844 }, { width: 1600, height: 1000 }]) {
       const page = await browser.newPage({ viewport });
-      page.setDefaultTimeout(4000);
+      loadTolerant(page);
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.route('**/*', async route => {

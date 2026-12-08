@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/td-delivered-map-controls.json'), 'utf8'));
@@ -37,7 +38,7 @@ async function open(page) {
 
 async function scene(browser) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-  page.setDefaultTimeout(4000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('**/*', async (route) => {
@@ -95,7 +96,7 @@ async function assertSingleIdentity(page) {
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
   channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
 
-test('owner journey: detach and drag the map, cover it with the game view, restore and minimize from the dock', { timeout: 60000 }, async () => {
+test('owner journey: detach and drag the map, cover it with the game view, restore and minimize from the dock', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await scene(browser);
@@ -230,7 +231,7 @@ test('owner journey: detach and drag the map, cover it with the game view, resto
   } finally { await browser.close(); }
 });
 
-test('narrow WebUI screens show saved floating windows inline and offer no float control', { timeout: 30000 }, async () => {
+test('narrow WebUI screens show saved floating windows inline and offer no float control', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await scene(browser);
@@ -295,7 +296,7 @@ async function assertCoherent(page) {
   await assertSingleIdentity(page);
 }
 
-test('keyboard window controls keep focus and Tab brings a covered-by-window panel forward', { timeout: 60000 }, async () => {
+test('keyboard window controls keep focus and Tab brings a covered-by-window panel forward', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await scene(browser);
@@ -342,7 +343,7 @@ test('keyboard window controls keep focus and Tab brings a covered-by-window pan
   } finally { await browser.close(); }
 });
 
-test('viewport changes keep title bars reachable without saving clamped geometry', { timeout: 60000 }, async () => {
+test('viewport changes keep title bars reachable without saving clamped geometry', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await scene(browser);

@@ -6,13 +6,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/td-delivered-map-controls.json'), 'utf8'));
 
 async function open(browser, viewport, member = null) {
   const page = await browser.newPage({ viewport });
-  page.setDefaultTimeout(5000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('https://sylvia-strip.test/**', async (route) => {
@@ -62,7 +63,7 @@ const visibleShare = (locator) => locator.evaluate(async (element) => {
 });
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
-  test(`suite roster strip shows every card and Details at ${viewport.width}x${viewport.height}`, { timeout: 60000 }, async () => {
+  test(`suite roster strip shows every card and Details at ${viewport.width}x${viewport.height}`, { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
       channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
     try {
@@ -98,7 +99,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
 // compact strip; the tall window shows the roomier list, where the role has a line of its own.
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }, { width: 1440, height: 1700 }]) {
   for (const name of ['Tavin Bell', 'Tavin Bellweather of the Lantern Road']) {
-    test(`party card "${name}" keeps name, vitals and role apart at ${viewport.width}x${viewport.height}`, { timeout: 60000 }, async () => {
+    test(`party card "${name}" keeps name, vitals and role apart at ${viewport.width}x${viewport.height}`, { timeout: TEST_TIMEOUT_MS }, async () => {
       const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
         channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
       try {

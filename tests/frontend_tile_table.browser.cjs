@@ -2,9 +2,10 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const {chromium} = require('playwright');
+const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const {fixture, face} = require('./fixtures/tile-table.cjs');
-for (const width of [750,280]) test(`tile artwork, ponds and local keyboard selection at ${width}px`, {timeout:30000}, async()=>{
+for (const width of [750,280]) test(`tile artwork, ponds and local keyboard selection at ${width}px`, { timeout: TEST_TIMEOUT_MS }, async()=>{
   const browser=await chromium.launch({headless:true,channel:process.platform==='win32'?'msedge':undefined});
   try {
     const page=await browser.newPage({viewport:{width:Math.max(820,width+40),height:1000}});
@@ -62,7 +63,7 @@ for (const width of [750,280]) test(`tile artwork, ponds and local keyboard sele
   } finally {await browser.close();}
 });
 
-test('table follows existing theme tokens live in docked and pop-out documents, preserving tile faces and intent', {timeout:30000}, async()=>{
+test('table follows existing theme tokens live in docked and pop-out documents, preserving tile faces and intent', { timeout: TEST_TIMEOUT_MS }, async()=>{
   const browser=await chromium.launch({headless:true,channel:process.platform==='win32'?'msedge':undefined});
   try {
     const pages=[];
