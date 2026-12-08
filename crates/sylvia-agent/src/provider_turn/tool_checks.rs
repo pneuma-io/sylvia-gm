@@ -9,7 +9,7 @@
 //! wording, the fixed list's refusal record ([`record_fixed_tool_refusal`]), and on Sylvia's
 //! tool loader its own refusal ([`super::loader::reject_loader_call`]).
 
-use super::state::ProviderTurnState;
+use super::state::{chosen, ProviderTurnState};
 use crate::argument_contracts::{
     argument_contract, read_tool_arguments, selected_schema, unwrap_arguments, ContractTool, CONTRACT_KEY,
 };
@@ -53,17 +53,17 @@ pub fn record_fixed_tool_refusal(
     turn_id: &str,
     reason: &str,
 ) -> CodedResult<()> {
-    let assembly = state.locals.assembly.get()?.clone();
-    if let Some(result) = state.locals.local_tool_results.get_mut()?.get_mut(&assembly.call_id) {
+    let assembly = state.locals.assembly.clone();
+    if let Some(result) = state.locals.local_tool_results.get_mut(&assembly.call_id) {
         result.insert("fixed_tool_refusal".into(), json!(reason));
     }
     adapter.turn_owner()?.record_admin_full_audit(object(vec![
         ("kind", json!("gm_fixed_tool_refusal")),
         ("reason", json!(reason)),
-        ("campaign_id", json!(state.locals.campaign_id.value()?)),
+        ("campaign_id", json!(state.locals.campaign_id.clone())),
         ("session_id", json!(input.session.session_id())),
         ("turn_id", json!(turn_id)),
-        ("inference_id", json!(state.locals.inference_id.value()?)),
+        ("inference_id", json!(state.locals.inference_id.clone())),
         ("call_id", json!(assembly.call_id)),
         ("tool_name", json!(assembly.name)),
     ]))
@@ -84,10 +84,10 @@ pub fn tool_name_of(tool: &JsonMap) -> String {
 
 /// Record the current call's result and, for a refusal, its failure.
 fn leave_result(state: &mut ProviderTurnState, result: JsonMap, failed: bool) -> CodedResult<()> {
-    let call_id = state.locals.assembly.get()?.call_id.clone();
-    state.locals.local_tool_results.get_mut()?.insert(call_id.clone(), result);
+    let call_id = state.locals.assembly.call_id.clone();
+    state.locals.local_tool_results.insert(call_id.clone(), result);
     if failed {
-        state.locals.local_tool_failures.get_mut()?.insert(call_id);
+        state.locals.local_tool_failures.insert(call_id);
     }
     Ok(())
 }
@@ -102,17 +102,16 @@ pub fn reject_unavailable_tool(
 ) -> CodedResult<()> {
     if let Some(names) = super::loader::loader_mechanic_names(adapter, input) {
         super::loader::reject_loader_call(&names, state)?;
-        let call_id = state.locals.assembly.get()?.call_id.clone();
-        state.locals.local_tool_failures.get_mut()?.insert(call_id);
-        let invalid = state.locals.assembly.get()?.name == crate::tool_loader::MECHANIC_TOOL_NAME;
+        let call_id = state.locals.assembly.call_id.clone();
+        state.locals.local_tool_failures.insert(call_id);
+        let invalid = state.locals.assembly.name == crate::tool_loader::MECHANIC_TOOL_NAME;
         let reason = if invalid { "mechanic_call_invalid" } else { "not_callable" };
         return record_fixed_tool_refusal(adapter, state, input, turn_id, reason);
     }
-    let requested = state.locals.assembly.get()?.name.clone();
+    let requested = state.locals.assembly.name.clone();
     let available: Vec<Json> = state
         .locals
         .aliases
-        .get()?
         .iter()
         .map(|(alias, tool)| json!({"provider_tool_name": alias, "operation": tool.name}))
         .collect();
@@ -143,7 +142,7 @@ pub fn reject_unavailable_tool(
 /// argument contract, in alias order.
 pub fn contract_tools(state: &ProviderTurnState) -> CodedResult<Vec<ContractTool>> {
     let mut tools = Vec::new();
-    for (alias, tool) in state.locals.aliases.get()? {
+    for (alias, tool) in &state.locals.aliases {
         if !tool.input_schema.contains_key(CONTRACT_KEY) {
             continue;
         }
@@ -178,7 +177,7 @@ pub fn read_selected_arguments(
     if tools.is_empty() {
         return reject_unavailable_tool(adapter, state, input, turn_id);
     }
-    let parameters = match load_arguments(&state.locals.assembly.get()?.arguments)? {
+    let parameters = match load_arguments(&state.locals.assembly.arguments)? {
         Ok(parameters) => parameters,
         Err(error) => return reject_invalid_tool_json(state, &error),
     };
@@ -192,7 +191,7 @@ pub fn read_selected_arguments(
 /// against the selected value's inputs. `false` when the call is refused; the refusal carries
 /// the selected contract, so the model can correct it in one round without a separate read.
 pub fn unwrap_selected_arguments(state: &mut ProviderTurnState) -> CodedResult<bool> {
-    let tool = state.locals.catalog_tool.get()?;
+    let tool = chosen(&state.locals.catalog_tool, "tool")?;
     if !tool.input_schema.contains_key(CONTRACT_KEY) {
         return Ok(true);
     }
@@ -200,9 +199,9 @@ pub fn unwrap_selected_arguments(state: &mut ProviderTurnState) -> CodedResult<b
     let Some(contract) = argument_contract(&schema)? else {
         return Ok(true);
     };
-    let (parameters, issues) = unwrap_arguments(state.locals.parameters.get()?, &schema, &contract)?;
+    let (parameters, issues) = unwrap_arguments(&state.locals.parameters, &schema, &contract)?;
     let value = parameters.get(&contract.selector).cloned().unwrap_or(Json::Null);
-    state.locals.parameters.set(parameters);
+    state.locals.parameters = parameters;
     if issues.is_empty() {
         return Ok(true);
     }
@@ -227,11 +226,10 @@ pub fn reject_invalid_tool_json(state: &mut ProviderTurnState, error: &JsonDecod
     let finish = state
         .locals
         .round_finish_reason
-        .get()?
         .clone()
         .filter(|reason| !reason.is_empty())
         .unwrap_or_else(|| "stream_ended_without_finish_reason".to_owned());
-    let characters = text::len(&state.locals.assembly.get()?.arguments);
+    let characters = text::len(&state.locals.assembly.arguments);
     let result = object(vec![
         ("status", json!("rejected")),
         ("code", json!("provider_tool_arguments_invalid_json")),
@@ -255,15 +253,15 @@ pub fn record_missing_tool_fields(
     input: &SessionProviderInput,
     turn_id: &str,
 ) -> CodedResult<()> {
-    let missing = state.locals.missing.value()?;
-    let tool = state.locals.catalog_tool.get()?;
+    let missing = state.locals.missing.clone();
+    let tool = chosen(&state.locals.catalog_tool, "tool")?;
     if tool.category == "narrative_state" {
         let diagnostic = object(vec![
             ("kind", json!("mechanics_rejection")),
             ("privacy", json!("safe_metadata_only")),
             ("session_id", Json::String(input.session.session_id().to_owned())),
             ("turn_id", json!(turn_id)),
-            ("action_id", Json::String(state.locals.assembly.get()?.call_id.clone())),
+            ("action_id", Json::String(state.locals.assembly.call_id.clone())),
             ("tool_name", Json::String(tool.name.clone())),
             ("rejection_code", json!("missing_required_arguments")),
             ("validation_field_paths", json!(missing)),
@@ -302,19 +300,17 @@ pub async fn reject_ruleless_mechanics(
     if input.session.role() != WriterRole::Dm {
         return Ok(false);
     }
-    let campaign_id = state.locals.campaign_id.value()?;
+    let campaign_id = state.locals.campaign_id.clone();
     if !has_no_ruleset(&adapter.turn_owner()?.snapshot(&campaign_id).await?.state) {
         return Ok(false);
     }
-    let held_text = if !*state.locals.revised_narration_supplied.get()?
-        && state.locals.selected_raw_blocks.get()?.is_none()
+    let held_text = if !state.locals.revised_narration_supplied && state.locals.selected_raw_blocks.is_none()
     {
-        state.locals.buffered_narration.value()?
+        state.locals.buffered_narration.clone()
     } else {
         None
     };
-    let findings =
-        mechanics_in_response(state.locals.selected_raw_blocks.get()?.as_deref(), held_text.as_deref());
+    let findings = mechanics_in_response(state.locals.selected_raw_blocks.as_deref(), held_text.as_deref());
     if findings.is_empty() {
         return Ok(false);
     }
@@ -343,8 +339,8 @@ pub fn record_campaign_file_rejection(
         rejection.insert("state_changed".into(), json!(details.state_changed));
     }
     if matches!(error.code, "campaign_file_update_invalid" | "campaign_file_disposition_inconsistent") {
-        let held = state.locals.buffered_narration.get()?.is_some()
-            || state.locals.buffered_raw_response_blocks.get()?.is_some();
+        let held =
+            state.locals.buffered_narration.is_some() || state.locals.buffered_raw_response_blocks.is_some();
         let mut text = instruction("campaign_file_rejection").to_owned();
         if held {
             text.push_str(instruction("campaign_file_rejection_held"));
@@ -357,8 +353,8 @@ pub fn record_campaign_file_rejection(
 /// `restore_unchanged_narration(...)`: every supplied collection was already current; the
 /// call's attempt is undone and it is refused.
 pub fn restore_unchanged_narration(state: &mut ProviderTurnState) -> CodedResult<()> {
-    let attempted = *state.locals.mutation_attempted_before_call.get()?;
-    state.locals.campaign_file_mutation_attempted.set(attempted);
+    let attempted = state.locals.mutation_attempted_before_call;
+    state.locals.campaign_file_mutation_attempted = attempted;
     let result = object(vec![
         ("status", json!("rejected")),
         ("code", json!("campaign_file_duplicate_collections")),
@@ -371,14 +367,14 @@ pub fn restore_unchanged_narration(state: &mut ProviderTurnState) -> CodedResult
 /// The settled Campaign File result: `status`, the update, the settled response and, when
 /// there are blocks, the blocks.
 fn settled_result(state: &ProviderTurnState, status: &str, prefix: &str) -> CodedResult<JsonMap> {
-    let update = state.locals.update.value()?;
-    let settled = state.locals.settled_narration.value()?;
+    let update = state.locals.update.clone();
+    let settled = state.locals.settled_narration.clone();
     let mut result = object(vec![
         ("status", json!(status)),
         ("result", Json::Object(update)),
         ("player_facing_response", settled.clone().map_or(Json::Null, Json::String)),
     ]);
-    if let Some(blocks) = state.locals.buffered_response_blocks.get()? {
+    if let Some(blocks) = &state.locals.buffered_response_blocks {
         // The Game Master reads its settled lines by their labels; the speaker identities
         // the saved lines keep for the player's story are not part of its result.
         let mut blocks: Vec<Json> = blocks.iter().cloned().map(Json::Object).collect();
@@ -395,15 +391,15 @@ fn settled_result(state: &ProviderTurnState, status: &str, prefix: &str) -> Code
 /// The obligations a settled disposition leaves: with a settled response it is delivered;
 /// without one the narration is still owed.
 fn settle_obligations(state: &mut ProviderTurnState) -> CodedResult<()> {
-    match state.locals.settled_narration.value()? {
+    match state.locals.settled_narration.clone() {
         Some(settled) => {
-            state.locals.buffered_narration.set(Some(settled));
-            state.obligations.buffered_narration_needs_disposition.set(false);
-            state.obligations.campaign_file_narration_pending.set(false);
+            state.locals.buffered_narration = Some(settled);
+            state.obligations.buffered_narration_needs_disposition = false;
+            state.obligations.campaign_file_narration_pending = false;
         }
-        None => state.obligations.campaign_file_narration_pending.set(true),
+        None => state.obligations.campaign_file_narration_pending = true,
     }
-    state.obligations.force_campaign_file_update.set(false);
+    state.obligations.force_campaign_file_update = false;
     Ok(())
 }
 
@@ -411,7 +407,7 @@ fn settle_obligations(state: &mut ProviderTurnState) -> CodedResult<()> {
 pub fn record_unchanged_campaign_file(state: &mut ProviderTurnState) -> CodedResult<()> {
     let result = settled_result(state, "campaign_file_unchanged", "unchanged")?;
     leave_result(state, result, false)?;
-    state.progress.campaign_file_disposition_in_exchange.set(true);
+    state.progress.campaign_file_disposition_in_exchange = true;
     settle_obligations(state)
 }
 
@@ -419,9 +415,9 @@ pub fn record_unchanged_campaign_file(state: &mut ProviderTurnState) -> CodedRes
 pub fn record_updated_campaign_file(state: &mut ProviderTurnState) -> CodedResult<()> {
     let result = settled_result(state, "campaign_file_updated", "updated")?;
     leave_result(state, result, false)?;
-    state.progress.any_commit_in_exchange.set(true);
-    state.progress.campaign_file_commit_in_exchange.set(true);
-    state.progress.campaign_file_disposition_in_exchange.set(true);
+    state.progress.any_commit_in_exchange = true;
+    state.progress.campaign_file_commit_in_exchange = true;
+    state.progress.campaign_file_disposition_in_exchange = true;
     settle_obligations(state)
 }
 
@@ -431,38 +427,38 @@ pub async fn prepare_campaign_file_revision(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
 ) -> CodedResult<()> {
-    let parameters = state.locals.parameters.get_mut()?;
+    let parameters = &mut state.locals.parameters;
     let supplied = parameters.contains_key(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT);
     let revised = parameters.shift_remove(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT).unwrap_or(Json::Null);
-    state.locals.revised_narration_supplied.set(supplied);
-    state.locals.revised_narration.set(revised.clone());
-    state.locals.revised_raw_blocks.set(None);
+    state.locals.revised_narration_supplied = supplied;
+    state.locals.revised_narration = revised.clone();
+    state.locals.revised_raw_blocks = None;
     match &revised {
         Json::String(text) => {
-            state.locals.revised_narration.set(Json::String(adapter.filter_private_deliberation(text)))
+            state.locals.revised_narration = Json::String(adapter.filter_private_deliberation(text))
         }
         Json::Array(_) => match retained_blocks(adapter, &revised) {
             Ok(retained) => {
-                state.locals.revised_raw_blocks.set(Some(retained));
-                state.locals.revised_narration.set(json!(""));
+                state.locals.revised_raw_blocks = Some(retained);
+                state.locals.revised_narration = json!("");
             }
             Err(error) if error.error_type == Some("ValueError") => {
-                state.locals.revised_raw_blocks.set(None);
-                state.locals.revised_narration.set(Json::Null);
+                state.locals.revised_raw_blocks = None;
+                state.locals.revised_narration = Json::Null;
             }
             Err(error) => return Err(error),
         },
         _ => {}
     }
     let selected = if supplied {
-        state.locals.revised_raw_blocks.value()?
+        state.locals.revised_raw_blocks.clone()
     } else {
-        state.locals.buffered_raw_response_blocks.value()?
+        state.locals.buffered_raw_response_blocks.clone()
     };
-    state.locals.selected_raw_blocks.set(selected);
-    let campaign_id = state.locals.campaign_id.value()?;
+    state.locals.selected_raw_blocks = selected;
+    let campaign_id = state.locals.campaign_id.clone();
     let boundary = adapter.turn_owner()?.campaign_preparation_boundary(&campaign_id).await?;
-    state.locals.pending_boundary.set(boundary);
+    state.locals.pending_boundary = boundary;
     Ok(())
 }
 
@@ -502,71 +498,71 @@ pub async fn validate_revision_speakers(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
 ) -> CodedResult<()> {
-    let missing = *state.locals.ooc_ack_required.get()?
-        && !state.locals.selected_raw_blocks.get()?.as_ref().is_some_and(|blocks| {
+    let missing = state.locals.ooc_ack_required
+        && !state.locals.selected_raw_blocks.as_ref().is_some_and(|blocks| {
             blocks.iter().any(|block| block.get("kind").and_then(Json::as_str) == Some("ooc"))
         });
-    state.locals.ooc_ack_missing.set(missing);
+    state.locals.ooc_ack_missing = missing;
     if missing {
-        state.locals.revised_narration.set(Json::Null);
+        state.locals.revised_narration = Json::Null;
     }
-    let unsupported = match state.locals.selected_raw_blocks.value()? {
+    let unsupported = match state.locals.selected_raw_blocks.clone() {
         None => false,
         Some(blocks) => {
-            let campaign_id = state.locals.campaign_id.value()?;
+            let campaign_id = state.locals.campaign_id.clone();
             let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
             !unsupported_response_speaker_ids(
                 &blocks,
                 &snapshot.state.participants,
                 &snapshot.continuity,
-                state.locals.parameters.get()?,
+                &state.locals.parameters,
             )
             .is_empty()
         }
     };
-    state.locals.unsupported_speakers.set(unsupported);
+    state.locals.unsupported_speakers = unsupported;
     Ok(())
 }
 
 /// `settle_campaign_file_narration(...)`: select the response this disposition settles, and
 /// keep it held while a malformed state payload is corrected; then classify the arguments.
 pub fn settle_campaign_file_narration(state: &mut ProviderTurnState) -> CodedResult<()> {
-    let mut settled = state.locals.buffered_narration.value()?;
-    let revised_blocks = state.locals.revised_raw_blocks.value()?;
+    let mut settled = state.locals.buffered_narration.clone();
+    let revised_blocks = state.locals.revised_raw_blocks.clone();
     if revised_blocks.is_none() {
-        if let Json::String(revised) = state.locals.revised_narration.get()? {
+        if let Json::String(revised) = &state.locals.revised_narration {
             settled = Some(revised.clone());
         }
     }
-    state.locals.settled_narration.set(settled.clone());
+    state.locals.settled_narration = settled.clone();
     if let Some(settled) = settled {
         // Omission in a later tool call means these exact bytes remain selected.
-        state.locals.buffered_narration.set(Some(settled));
-        if *state.locals.revised_narration_supplied.get()? {
-            state.locals.buffered_response_blocks.set(None);
-            state.locals.buffered_raw_response_blocks.set(revised_blocks);
+        state.locals.buffered_narration = Some(settled);
+        if state.locals.revised_narration_supplied {
+            state.locals.buffered_response_blocks = None;
+            state.locals.buffered_raw_response_blocks = revised_blocks;
         }
-        state.obligations.buffered_narration_needs_disposition.set(true);
+        state.obligations.buffered_narration_needs_disposition = true;
     } else if revised_blocks.is_some() {
-        state.locals.buffered_raw_response_blocks.set(revised_blocks);
-        state.locals.buffered_response_blocks.set(None);
-        state.obligations.buffered_narration_needs_disposition.set(true);
+        state.locals.buffered_raw_response_blocks = revised_blocks;
+        state.locals.buffered_response_blocks = None;
+        state.obligations.buffered_narration_needs_disposition = true;
     }
-    let parameters = state.locals.parameters.get()?;
+    let parameters = &state.locals.parameters;
     let establish = campaign_file_arguments_establish_changes(parameters);
     let empty = campaign_file_empty_collection_paths(parameters);
-    state.locals.parameters_establish_changes.set(establish);
-    state.locals.empty_collection_paths.set(empty);
+    state.locals.parameters_establish_changes = establish;
+    state.locals.empty_collection_paths = empty;
     Ok(())
 }
 
 /// `retry_rejected_tool_call(...)`: count one correction and tell the model what to correct.
 pub fn retry_rejected_tool_call(state: &mut ProviderTurnState) -> CodedResult<()> {
-    let used = *state.locals.rejected_tool_corrections_used.get()? + 1;
-    state.locals.rejected_tool_corrections_used.set(used);
-    let held = state.locals.buffered_narration.get()?.is_some()
-        || state.locals.buffered_raw_response_blocks.get()?.is_some();
-    let maximum = *state.locals.max_rejected_tool_corrections.get()?;
+    let used = state.locals.rejected_tool_corrections_used + 1;
+    state.locals.rejected_tool_corrections_used = used;
+    let held =
+        state.locals.buffered_narration.is_some() || state.locals.buffered_raw_response_blocks.is_some();
+    let maximum = state.locals.max_rejected_tool_corrections;
     let mut content = instruction("tool_correction").to_owned();
     if held {
         content.push_str(instruction("tool_correction_held"));
@@ -579,7 +575,6 @@ pub fn retry_rejected_tool_call(state: &mut ProviderTurnState) -> CodedResult<()
     state
         .locals
         .current_application_controls
-        .get_mut()?
         .push(object(vec![("role", json!("system")), ("content", Json::String(content))]));
     Ok(())
 }

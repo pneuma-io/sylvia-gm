@@ -55,7 +55,7 @@ fn assistant_draft(narration: &str) -> JsonMap {
 /// `{"kind": kind, **state.context_fields, ...}`: an evidence payload's opening.
 fn with_context(state: &ProviderTurnState, kind: &str) -> CodedResult<JsonMap> {
     let mut payload = object(vec![("kind", json!(kind))]);
-    for (key, value) in state.locals.context_fields.get()? {
+    for (key, value) in &state.locals.context_fields {
         payload.insert(key.clone(), value.clone());
     }
     Ok(payload)
@@ -64,8 +64,8 @@ fn with_context(state: &ProviderTurnState, kind: &str) -> CodedResult<JsonMap> {
 /// The turn, inference and basis fields most payloads carry.
 fn identity(payload: &mut JsonMap, state: &ProviderTurnState, turn_id: &str) -> CodedResult<()> {
     payload.insert("turn_id".into(), json!(turn_id));
-    payload.insert("inference_id".into(), json!(state.locals.inference_id.value()?));
-    payload.insert("basis_message_id".into(), json!(state.locals.basis_message_id.value()?));
+    payload.insert("inference_id".into(), json!(state.locals.inference_id.clone()));
+    payload.insert("basis_message_id".into(), json!(state.locals.basis_message_id.clone()));
     Ok(())
 }
 
@@ -83,18 +83,18 @@ pub async fn record_empty_completion(
     let finish_reason = state
         .locals
         .round_finish_reason
-        .value()?
+        .clone()
         .filter(|reason| !reason.is_empty())
         .unwrap_or_else(|| "stream_ended_without_finish_reason".into());
-    state.locals.finish_reason.set(finish_reason.clone());
-    let next_correction = *state.locals.empty_completion_corrections_used.get()? + 1;
-    let inference_id = state.locals.inference_id.value()?;
+    state.locals.finish_reason = finish_reason.clone();
+    let next_correction = state.locals.empty_completion_corrections_used + 1;
+    let inference_id = state.locals.inference_id.clone();
     let mut payload = object(vec![("kind", json!("provider_empty_completion"))]);
     identity(&mut payload, state, turn_id)?;
     payload.insert("finish_reason".into(), json!(finish_reason));
-    payload.insert("tool_call_required".into(), json!(*state.locals.provider_tool_call_required.get()?));
+    payload.insert("tool_call_required".into(), json!(state.locals.provider_tool_call_required));
     payload.insert("correction_attempt".into(), json!(next_correction));
-    payload.insert("max_corrections".into(), json!(*state.locals.max_empty_completion_corrections.get()?));
+    payload.insert("max_corrections".into(), json!(state.locals.max_empty_completion_corrections));
     evidence(events, format!("{inference_id}-empty-completion"), payload).await
 }
 
@@ -104,11 +104,11 @@ pub async fn retry_repeated_response(
     turn_id: &str,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    let used = *state.locals.repeated_response_corrections_used.get()? + 1;
-    state.locals.repeated_response_corrections_used.set(used);
-    let maximum = *state.locals.max_repeated_response_corrections.get()?;
-    let narration = state.locals.narration.value()?;
-    let inference_id = state.locals.inference_id.value()?;
+    let used = state.locals.repeated_response_corrections_used + 1;
+    state.locals.repeated_response_corrections_used = used;
+    let maximum = state.locals.max_repeated_response_corrections;
+    let narration = state.locals.narration.clone();
+    let inference_id = state.locals.inference_id.clone();
     let mut payload = object(vec![("kind", json!("provider_repeated_player_facing_response"))]);
     identity(&mut payload, state, turn_id)?;
     payload.insert("response_sha256".into(), json!(sylvia_base::hash::sha256_hex(narration.as_bytes())));
@@ -118,7 +118,7 @@ pub async fn retry_repeated_response(
     evidence(events, format!("{inference_id}-repeated-response-{used}"), payload).await?;
     state
         .locals
-        .exchange_messages_mut()?
+        .messages
         .push(Tagged::plain(object(vec![("role", json!("assistant")), ("content", json!(narration))])));
     let text = control_text(
         "repeated_response",
@@ -127,7 +127,7 @@ pub async fn retry_repeated_response(
             ("state.max_repeated_response_corrections", maximum),
         ],
     );
-    state.locals.current_application_controls.get_mut()?.push(system(text));
+    state.locals.current_application_controls.push(system(text));
     Ok(())
 }
 
@@ -137,10 +137,10 @@ async fn forced_tool_call_missing(
     turn_id: &str,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<(i64, i64)> {
-    let used = *state.locals.missing_required_tool_corrections_used.get()? + 1;
-    state.locals.missing_required_tool_corrections_used.set(used);
-    let maximum = *state.locals.max_missing_required_tool_corrections.get()?;
-    let inference_id = state.locals.inference_id.value()?;
+    let used = state.locals.missing_required_tool_corrections_used + 1;
+    state.locals.missing_required_tool_corrections_used = used;
+    let maximum = state.locals.max_missing_required_tool_corrections;
+    let inference_id = state.locals.inference_id.clone();
     let mut payload = object(vec![("kind", json!("provider_forced_tool_call_missing"))]);
     identity(&mut payload, state, turn_id)?;
     payload.insert("correction_attempt".into(), json!(used));
@@ -163,20 +163,20 @@ pub async fn retry_missing_tool_call(
             ("state.max_missing_required_tool_corrections", maximum),
         ],
     );
-    state.locals.required_tool_call_correction_message.set(Some(system(text)));
+    state.locals.required_tool_call_correction_message = Some(system(text));
     Ok(())
 }
 
 /// `retry_private_deliberation(...)`: no events.
 pub fn retry_private_deliberation(state: &mut ProviderTurnState) -> CodedResult<()> {
-    let used = *state.locals.private_deliberation_corrections_used.get()? + 1;
-    state.locals.private_deliberation_corrections_used.set(used);
-    let narration = state.locals.narration.value()?;
+    let used = state.locals.private_deliberation_corrections_used + 1;
+    state.locals.private_deliberation_corrections_used = used;
+    let narration = state.locals.narration.clone();
     state
         .locals
-        .exchange_messages_mut()?
+        .messages
         .push(Tagged::plain(object(vec![("role", json!("assistant")), ("content", json!(narration))])));
-    let maximum = *state.locals.max_private_deliberation_corrections.get()?;
+    let maximum = state.locals.max_private_deliberation_corrections;
     let text = control_text(
         "private_deliberation",
         &[
@@ -184,7 +184,7 @@ pub fn retry_private_deliberation(state: &mut ProviderTurnState) -> CodedResult<
             ("state.max_private_deliberation_corrections", maximum),
         ],
     );
-    state.locals.private_deliberation_correction_message.set(Some(system(text)));
+    state.locals.private_deliberation_correction_message = Some(system(text));
     Ok(())
 }
 
@@ -195,21 +195,21 @@ pub async fn record_final_narration(
     input: &SessionProviderInput,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    let inference_id = state.locals.inference_id.value()?;
+    let inference_id = state.locals.inference_id.clone();
     let mut payload = with_context(state, "provider_final_response_reference")?;
     payload.insert("response_id".into(), json!(inference_id));
-    payload.insert("basis_message_id".into(), json!(state.locals.basis_message_id.value()?));
+    payload.insert("basis_message_id".into(), json!(state.locals.basis_message_id.clone()));
     payload.insert(
         "requirement".into(),
         json!({
             "provider_id": input.session.fields().provider_id,
             "model_id": input.session.fields().model_id,
-            "reasoning_required": !state.locals.assistant_reasoning.get()?.is_empty(),
-            "chat_completion_required": state.locals.native_chat_metadata.get()?.is_some(),
+            "reasoning_required": !state.locals.assistant_reasoning.is_empty(),
+            "chat_completion_required": state.locals.native_chat_metadata.is_some(),
         }),
     );
     evidence(events, format!("{inference_id}-final-response-reference"), payload).await?;
-    let text = state.locals.narration.value()?;
+    let text = state.locals.narration.clone();
     events.emit(ProviderEvent::Talk { text, response_blocks: None, response_id: None }).await
 }
 
@@ -229,8 +229,8 @@ pub async fn retry_missing_campaign_file_update(
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
     let (used, maximum) = forced_tool_call_missing(state, turn_id, events).await?;
-    let held = state.locals.buffered_narration.get()?.is_some()
-        || state.locals.buffered_raw_response_blocks.get()?.is_some();
+    let held =
+        state.locals.buffered_narration.is_some() || state.locals.buffered_raw_response_blocks.is_some();
     let opening = texts()[if held { "campaign_file_held" } else { "campaign_file_rejected" }]
         .as_str()
         .expect("an exported control");
@@ -241,7 +241,7 @@ pub async fn retry_missing_campaign_file_update(
             ("state.max_missing_required_tool_corrections", maximum),
         ],
     );
-    state.locals.current_application_controls.get_mut()?.push(system(format!("{opening}{count}")));
+    state.locals.current_application_controls.push(system(format!("{opening}{count}")));
     Ok(())
 }
 
@@ -253,9 +253,9 @@ async fn held_draft(
     kind: &str,
     suffix: &str,
 ) -> TurnResult<()> {
-    let draft = assistant_draft(&state.locals.narration.value()?);
-    state.locals.exchange_messages_mut()?.push(Tagged::plain(draft.clone()));
-    let inference_id = state.locals.inference_id.value()?;
+    let draft = assistant_draft(&state.locals.narration);
+    state.locals.messages.push(Tagged::plain(draft.clone()));
+    let inference_id = state.locals.inference_id.clone();
     let mut payload = with_context(state, kind)?;
     identity(&mut payload, state, turn_id)?;
     payload.insert("assistant".into(), Json::Object(draft));
@@ -271,7 +271,7 @@ pub async fn preserve_boundary_narration(
 ) -> TurnResult<()> {
     held_draft(state, turn_id, events, "provider_gm_boundary_draft", "gm-boundary-draft").await?;
     let text = control_text("ruleset_decision_active", &[]);
-    state.locals.current_application_controls.get_mut()?.push(system(text));
+    state.locals.current_application_controls.push(system(text));
     Ok(())
 }
 
@@ -285,7 +285,7 @@ pub async fn preserve_player_intent_narration(
     held_draft(state, turn_id, events, "provider_player_intent_pending_draft", "player-intent-pending-draft")
         .await?;
     let text = control_text("player_intent_pending", &[]);
-    state.locals.current_application_controls.get_mut()?.push(system(text));
+    state.locals.current_application_controls.push(system(text));
     Ok(())
 }
 
@@ -295,12 +295,12 @@ pub async fn retain_campaign_file_narration(
     turn_id: &str,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    let narration = state.locals.narration.value()?;
-    state.locals.buffered_narration.set(Some(narration));
-    state.locals.buffered_response_blocks.set(None);
-    state.locals.buffered_raw_response_blocks.set(None);
-    state.obligations.buffered_narration_needs_disposition.set(true);
-    state.progress.campaign_file_disposition_in_exchange.set(false);
-    state.obligations.force_campaign_file_update.set(true);
+    let narration = state.locals.narration.clone();
+    state.locals.buffered_narration = Some(narration);
+    state.locals.buffered_response_blocks = None;
+    state.locals.buffered_raw_response_blocks = None;
+    state.obligations.buffered_narration_needs_disposition = true;
+    state.progress.campaign_file_disposition_in_exchange = false;
+    state.obligations.force_campaign_file_update = true;
     held_draft(state, turn_id, events, "provider_held_narration", "held-narration").await
 }

@@ -7,7 +7,7 @@ use super::{boundary, map, maps, participant, session_message, strings, text, to
 use indexmap::{IndexMap, IndexSet};
 use serde_json::{json, Value as J};
 use sylvia_agent::provider_session::tagged::Tagged;
-use sylvia_agent::provider_turn::state::{ProviderTurnState, Slot, ToolCallAssembly};
+use sylvia_agent::provider_turn::state::{ProviderTurnState, ToolCallAssembly};
 use sylvia_agent::stateless_mcp::ModelMechanicsTool;
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{ModelDecisionBoundary, ModelToolBehavior};
@@ -70,7 +70,7 @@ pub fn load(dump: &J) -> ProviderTurnState {
             "provisional_tool_prose_pending" => &mut o.provisional_tool_prose_pending,
             other => panic!("unknown obligation {other}"),
         };
-        slot.set(flag(value));
+        *slot = flag(value);
     }
     for (name, value) in dump["progress"].as_object().unwrap() {
         let p = &mut state.progress;
@@ -83,7 +83,7 @@ pub fn load(dump: &J) -> ProviderTurnState {
             "sequence_execution_stopped" => &mut p.sequence_execution_stopped,
             other => panic!("unknown progress {other}"),
         };
-        slot.set(flag(value));
+        *slot = flag(value);
     }
     for (name, value) in dump["decisions"].as_object().unwrap() {
         let k = &mut state.decisions;
@@ -92,7 +92,7 @@ pub fn load(dump: &J) -> ProviderTurnState {
             "player_boundary_narration" => &mut k.player_boundary_narration,
             other => panic!("unknown decision {other}"),
         };
-        slot.set(flag(value));
+        *slot = flag(value);
     }
     let locals = dump["locals"].as_object().unwrap();
     let l = &mut state.locals;
@@ -104,13 +104,13 @@ pub fn load(dump: &J) -> ProviderTurnState {
             name if name.ends_with("__tags") || name.ends_with("__is_messages") => {}
             "actor_request" => {
                 assert!(value.is_null(), "an actor request is not loaded yet");
-                l.actor_request.set(None);
+                l.actor_request = None;
             }
             "aliases" => {
-                l.aliases.set(value.as_object().unwrap().iter().map(|(k, v)| (k.clone(), tool(v))).collect())
+                l.aliases = value.as_object().unwrap().iter().map(|(k, v)| (k.clone(), tool(v))).collect()
             }
-            "assemblies" => l.assemblies.set(
-                value
+            "assemblies" => {
+                l.assemblies = value
                     .as_object()
                     .unwrap()
                     .iter()
@@ -125,26 +125,26 @@ pub fn load(dump: &J) -> ProviderTurnState {
                             },
                         )
                     })
-                    .collect(),
-            ),
+                    .collect()
+            }
             "assembly" => {
                 let text = |key: &str| value[key].as_str().unwrap().to_owned();
-                l.assembly.set(ToolCallAssembly {
+                l.assembly = ToolCallAssembly {
                     call_id: text("call_id"),
                     name: text("name"),
                     arguments: text("arguments"),
-                });
+                };
             }
-            "catalog_tool" => l.catalog_tool.set(tool(value)),
-            "empty_collection_paths" => l.empty_collection_paths.set(strings(value)),
-            "facts" => l.facts.set(value.as_object().cloned()),
-            "finish_reason" => l.finish_reason.set(text()),
-            "missing" => l.missing.set(strings(value)),
-            "mutation_attempted_before_call" => l.mutation_attempted_before_call.set(flag(value)),
-            "narration" => l.narration.set(text()),
-            "ooc_ack_missing" => l.ooc_ack_missing.set(flag(value)),
-            "ordered" => l.ordered.set(
-                value
+            "catalog_tool" => l.catalog_tool = Some(tool(value)),
+            "empty_collection_paths" => l.empty_collection_paths = strings(value),
+            "facts" => l.facts = value.as_object().cloned(),
+            "finish_reason" => l.finish_reason = text(),
+            "missing" => l.missing = strings(value),
+            "mutation_attempted_before_call" => l.mutation_attempted_before_call = flag(value),
+            "narration" => l.narration = text(),
+            "ooc_ack_missing" => l.ooc_ack_missing = flag(value),
+            "ordered" => {
+                l.ordered = value
                     .as_array()
                     .unwrap()
                     .iter()
@@ -156,117 +156,117 @@ pub fn load(dump: &J) -> ProviderTurnState {
                             arguments: text("arguments"),
                         }
                     })
-                    .collect(),
-            ),
-            "parameters" => l.parameters.set(map(value)),
-            "parameters_establish_changes" => l.parameters_establish_changes.set(flag(value)),
-            "pending_boundary" => l.pending_boundary.set((!value.is_null()).then(|| boundary(value))),
-            "provider_tool_call_required" => l.provider_tool_call_required.set(flag(value)),
-            "required_tool_failures" => l.required_tool_failures.set(set_of(value)),
-            "revised_narration" => l.revised_narration.set(value.clone()),
-            "revised_narration_supplied" => l.revised_narration_supplied.set(flag(value)),
-            "revised_raw_blocks" => l.revised_raw_blocks.set(opt_maps(value)),
-            "round_has_non_narrative_call" => l.round_has_non_narrative_call.set(flag(value)),
-            "selected_raw_blocks" => l.selected_raw_blocks.set(opt_maps(value)),
-            "settled_narration" => l.settled_narration.set(value.as_str().map(str::to_owned)),
-            "unsupported_speakers" => l.unsupported_speakers.set(flag(value)),
-            "update" => l.update.set(map(value)),
-            "assistant_reasoning" => l.assistant_reasoning.set(strings(value)),
-            "assistant_text" => l.assistant_text.set(strings(value)),
-            "basis_message_id" => l.basis_message_id.set(value.as_str().map(str::to_owned)),
-            "behavior" => l.behavior.set(ModelToolBehavior::parse(value.as_str().unwrap()).unwrap()),
-            "buffered_narration" => l.buffered_narration.set(value.as_str().map(str::to_owned)),
-            "buffered_raw_response_blocks" => l.buffered_raw_response_blocks.set(opt_maps(value)),
-            "buffered_response_blocks" => l.buffered_response_blocks.set(opt_maps(value)),
-            "campaign_file_disposition_supported" => l.campaign_file_disposition_supported.set(flag(value)),
-            "campaign_file_mutation_attempted" => l.campaign_file_mutation_attempted.set(flag(value)),
-            "campaign_id" => l.campaign_id.set(text()),
-            "canonical_player_narration" => l.canonical_player_narration.set(maps(value)),
-            "committed_action_ids" => l.committed_action_ids.set(set_of(value)),
-            "context_fields" => l.context_fields.set(map(value)),
-            "context_owner" => l.context_owner.set(value.as_object().cloned()),
-            "current_application_controls" => l.current_application_controls.set(maps(value)),
-            "current_catalog" => l.current_catalog.set(tools(value)),
-            "current_player_action" => l.current_player_action.set(value.as_str().map(str::to_owned)),
-            "current_player_message" => {
-                l.current_player_message.set((!value.is_null()).then(|| session_message(value)));
+                    .collect()
             }
-            "current_user_wire_text" => l.current_user_wire_text.set(value.as_str().map(str::to_owned)),
-            "decision_boundary" => l.decision_boundary.set((!value.is_null()).then(|| boundary(value))),
-            "direct_response" => l.direct_response.set(flag(value)),
-            "discovery_id" => l.discovery_id.set(text()),
-            "empty_completion_corrections_used" => l.empty_completion_corrections_used.set(int()),
-            "entity_display_names" => l.entity_display_names.set(
-                value
+            "parameters" => l.parameters = map(value),
+            "parameters_establish_changes" => l.parameters_establish_changes = flag(value),
+            "pending_boundary" => l.pending_boundary = (!value.is_null()).then(|| boundary(value)),
+            "provider_tool_call_required" => l.provider_tool_call_required = flag(value),
+            "required_tool_failures" => l.required_tool_failures = set_of(value),
+            "revised_narration" => l.revised_narration = value.clone(),
+            "revised_narration_supplied" => l.revised_narration_supplied = flag(value),
+            "revised_raw_blocks" => l.revised_raw_blocks = opt_maps(value),
+            "round_has_non_narrative_call" => l.round_has_non_narrative_call = flag(value),
+            "selected_raw_blocks" => l.selected_raw_blocks = opt_maps(value),
+            "settled_narration" => l.settled_narration = value.as_str().map(str::to_owned),
+            "unsupported_speakers" => l.unsupported_speakers = flag(value),
+            "update" => l.update = map(value),
+            "assistant_reasoning" => l.assistant_reasoning = strings(value),
+            "assistant_text" => l.assistant_text = strings(value),
+            "basis_message_id" => l.basis_message_id = value.as_str().map(str::to_owned),
+            "behavior" => l.behavior = ModelToolBehavior::parse(value.as_str().unwrap()),
+            "buffered_narration" => l.buffered_narration = value.as_str().map(str::to_owned),
+            "buffered_raw_response_blocks" => l.buffered_raw_response_blocks = opt_maps(value),
+            "buffered_response_blocks" => l.buffered_response_blocks = opt_maps(value),
+            "campaign_file_disposition_supported" => l.campaign_file_disposition_supported = flag(value),
+            "campaign_file_mutation_attempted" => l.campaign_file_mutation_attempted = flag(value),
+            "campaign_id" => l.campaign_id = text(),
+            "canonical_player_narration" => l.canonical_player_narration = maps(value),
+            "committed_action_ids" => l.committed_action_ids = set_of(value),
+            "context_fields" => l.context_fields = map(value),
+            "context_owner" => l.context_owner = value.as_object().cloned(),
+            "current_application_controls" => l.current_application_controls = maps(value),
+            "current_catalog" => l.current_catalog = tools(value),
+            "current_player_action" => l.current_player_action = value.as_str().map(str::to_owned),
+            "current_player_message" => {
+                l.current_player_message = (!value.is_null()).then(|| session_message(value));
+            }
+            "current_user_wire_text" => l.current_user_wire_text = value.as_str().map(str::to_owned),
+            "decision_boundary" => l.decision_boundary = (!value.is_null()).then(|| boundary(value)),
+            "direct_response" => l.direct_response = flag(value),
+            "discovery_id" => l.discovery_id = text(),
+            "empty_completion_corrections_used" => l.empty_completion_corrections_used = int(),
+            "entity_display_names" => {
+                l.entity_display_names = value
                     .as_object()
                     .unwrap()
                     .iter()
                     .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_owned()))
-                    .collect(),
-            ),
+                    .collect()
+            }
             "exchange_messages" => {
                 assert_eq!(locals.get("exchange_messages__is_messages"), Some(&J::Bool(true)));
-                l.exchange_messages.set(());
             }
-            "inference_id" => l.inference_id.set(text()),
-            "inference_messages" => l.inference_messages.set(tagged_list(value, &tags("inference_messages"))),
-            "local_tool_failures" => l.local_tool_failures.set(set_of(value)),
-            "local_tool_results" => l
-                .local_tool_results
-                .set(value.as_object().unwrap().iter().map(|(k, v)| (k.clone(), map(v))).collect()),
-            "max_empty_completion_corrections" => l.max_empty_completion_corrections.set(int()),
-            "max_missing_required_tool_corrections" => l.max_missing_required_tool_corrections.set(int()),
-            "max_private_deliberation_corrections" => l.max_private_deliberation_corrections.set(int()),
-            "max_rejected_tool_corrections" => l.max_rejected_tool_corrections.set(int()),
-            "max_repeated_response_corrections" => l.max_repeated_response_corrections.set(int()),
-            "mechanics_action_ids" => l.mechanics_action_ids.set(text_map(value)),
-            "mechanics_parameters" => l.mechanics_parameters.set(map_map(value)),
-            "mechanics_pre_entities" => l.mechanics_pre_entities.set(map_map(value)),
+            "inference_id" => l.inference_id = text(),
+            "inference_messages" => l.inference_messages = tagged_list(value, &tags("inference_messages")),
+            "local_tool_failures" => l.local_tool_failures = set_of(value),
+            "local_tool_results" => {
+                l.local_tool_results =
+                    value.as_object().unwrap().iter().map(|(k, v)| (k.clone(), map(v))).collect()
+            }
+            "max_empty_completion_corrections" => l.max_empty_completion_corrections = int(),
+            "max_missing_required_tool_corrections" => l.max_missing_required_tool_corrections = int(),
+            "max_private_deliberation_corrections" => l.max_private_deliberation_corrections = int(),
+            "max_rejected_tool_corrections" => l.max_rejected_tool_corrections = int(),
+            "max_repeated_response_corrections" => l.max_repeated_response_corrections = int(),
+            "mechanics_action_ids" => l.mechanics_action_ids = text_map(value),
+            "mechanics_parameters" => l.mechanics_parameters = map_map(value),
+            "mechanics_pre_entities" => l.mechanics_pre_entities = map_map(value),
             "mechanics_preparation_scopes" => {
-                l.mechanics_preparation_scopes.set(map(value).into_iter().collect())
+                l.mechanics_preparation_scopes = map(value).into_iter().collect()
             }
-            "mechanics_tool_behaviors" => l.mechanics_tool_behaviors.set(
-                value
+            "mechanics_tool_behaviors" => {
+                l.mechanics_tool_behaviors = value
                     .as_object()
                     .unwrap()
                     .iter()
                     .map(|(k, v)| (k.clone(), ModelToolBehavior::parse(v.as_str().unwrap()).unwrap()))
-                    .collect(),
-            ),
-            "mechanics_tool_names" => l.mechanics_tool_names.set(text_map(value)),
-            "messages" => l.messages.set(tagged_list(value, &tags("messages"))),
-            "missing_required_tool_corrections_used" => l.missing_required_tool_corrections_used.set(int()),
-            "native_assistant_content" => l.native_assistant_content.set(opt_maps(value)),
-            "native_chat_metadata" => l.native_chat_metadata.set(value.as_object().cloned()),
-            "ooc_ack_required" => l.ooc_ack_required.set(flag(value)),
-            "opening_footing" => l.opening_footing.set(value.as_object().cloned()),
-            "opening_request" => l.opening_request.set(flag(value)),
-            "participant_ooc_only" => l.participant_ooc_only.set(flag(value)),
-            "participants" => l.participants.set(value.as_array().unwrap().iter().map(participant).collect()),
-            "pending_narration_facts" => l.pending_narration_facts.set(maps(value)),
-            "post_commit_tool_required" => l.post_commit_tool_required.set(flag(value)),
-            "post_mechanics_recovery" => l.post_mechanics_recovery.set(flag(value)),
-            "previous_player_action" => l.previous_player_action.set(value.as_str().map(str::to_owned)),
+                    .collect()
+            }
+            "mechanics_tool_names" => l.mechanics_tool_names = text_map(value),
+            "messages" => l.messages = tagged_list(value, &tags("messages")),
+            "missing_required_tool_corrections_used" => l.missing_required_tool_corrections_used = int(),
+            "native_assistant_content" => l.native_assistant_content = opt_maps(value),
+            "native_chat_metadata" => l.native_chat_metadata = value.as_object().cloned(),
+            "ooc_ack_required" => l.ooc_ack_required = flag(value),
+            "opening_footing" => l.opening_footing = value.as_object().cloned(),
+            "opening_request" => l.opening_request = flag(value),
+            "participant_ooc_only" => l.participant_ooc_only = flag(value),
+            "participants" => l.participants = value.as_array().unwrap().iter().map(participant).collect(),
+            "pending_narration_facts" => l.pending_narration_facts = maps(value),
+            "post_commit_tool_required" => l.post_commit_tool_required = flag(value),
+            "post_mechanics_recovery" => l.post_mechanics_recovery = flag(value),
+            "previous_player_action" => l.previous_player_action = value.as_str().map(str::to_owned),
             "previous_player_facing_response" => {
-                l.previous_player_facing_response.set(value.as_str().map(str::to_owned))
+                l.previous_player_facing_response = value.as_str().map(str::to_owned)
             }
             "private_deliberation_correction_message" => {
-                l.private_deliberation_correction_message.set(value.as_object().cloned())
+                l.private_deliberation_correction_message = value.as_object().cloned()
             }
-            "private_deliberation_corrections_used" => l.private_deliberation_corrections_used.set(int()),
-            "provider_round" => l.provider_round.set(int()),
-            "provider_tool_schemas" => l.provider_tool_schemas.set(map_map(value)),
-            "rejected_tool_corrections_used" => l.rejected_tool_corrections_used.set(int()),
-            "repeated_response_corrections_used" => l.repeated_response_corrections_used.set(int()),
+            "private_deliberation_corrections_used" => l.private_deliberation_corrections_used = int(),
+            "provider_round" => l.provider_round = int(),
+            "provider_tool_schemas" => l.provider_tool_schemas = map_map(value),
+            "rejected_tool_corrections_used" => l.rejected_tool_corrections_used = int(),
+            "repeated_response_corrections_used" => l.repeated_response_corrections_used = int(),
             "required_tool_call_correction_message" => {
-                l.required_tool_call_correction_message.set(value.as_object().cloned())
+                l.required_tool_call_correction_message = value.as_object().cloned()
             }
-            "required_transitions" => l.required_transitions.set(tools(value)),
-            "resumed_messages" => l.resumed_messages.set(tagged_list(value, &tags("resumed_messages"))),
-            "round_finish_reason" => l.round_finish_reason.set(value.as_str().map(str::to_owned)),
-            "saved_sequence_results" => l.saved_sequence_results.set(maps(value)),
-            "sequence_narration_facts" => l.sequence_narration_facts.set(maps(value)),
-            "tools" => l.tools.set(maps(value)),
+            "required_transitions" => l.required_transitions = tools(value),
+            "resumed_messages" => l.resumed_messages = tagged_list(value, &tags("resumed_messages")),
+            "round_finish_reason" => l.round_finish_reason = value.as_str().map(str::to_owned),
+            "saved_sequence_results" => l.saved_sequence_results = maps(value),
+            "sequence_narration_facts" => l.sequence_narration_facts = maps(value),
+            "tools" => l.tools = maps(value),
             other => panic!("the state reader does not read {other} yet"),
         }
     }
@@ -325,32 +325,22 @@ fn set_json(set: &IndexSet<String>) -> J {
     json!({"__set__": items})
 }
 
-fn put<T>(out: &mut JsonMap, name: &str, slot: &Slot<T>, write: impl FnOnce(&T) -> J) {
-    if let Ok(value) = slot.get() {
-        out.insert(name.into(), write(value));
-    }
+fn put<T>(out: &mut JsonMap, name: &str, value: &T, write: impl FnOnce(&T) -> J) {
+    out.insert(name.into(), write(value));
 }
 
-fn messages_json(out: &mut JsonMap, name: &str, slot: &Slot<Vec<Tagged>>) {
-    if let Ok(messages) = slot.get() {
-        out.insert(name.into(), J::Array(messages.iter().map(|m| J::Object(m.message.clone())).collect()));
-        out.insert(
-            format!("{name}__tags"),
-            J::Array(messages.iter().map(|m| J::Object(m.tags.clone())).collect()),
-        );
-    }
+fn messages_json(out: &mut JsonMap, name: &str, messages: &[Tagged]) {
+    out.insert(name.into(), J::Array(messages.iter().map(|m| J::Object(m.message.clone())).collect()));
+    out.insert(
+        format!("{name}__tags"),
+        J::Array(messages.iter().map(|m| J::Object(m.tags.clone())).collect()),
+    );
 }
 
 /// Write the turn locals in the dump's shape (the read-only ones are left out).
 pub fn dump(state: &ProviderTurnState) -> J {
-    let flags = |pairs: &[(&str, &Slot<bool>)]| -> J {
-        let mut out = JsonMap::new();
-        for (name, slot) in pairs {
-            if let Ok(value) = slot.get() {
-                out.insert((*name).into(), J::Bool(*value));
-            }
-        }
-        J::Object(out)
+    let flags = |pairs: &[(&str, &bool)]| -> J {
+        J::Object(pairs.iter().map(|(name, value)| ((*name).into(), J::Bool(**value))).collect())
     };
     let o = &state.obligations;
     let p = &state.progress;
@@ -378,7 +368,9 @@ pub fn dump(state: &ProviderTurnState) -> J {
         &l.assembly,
         |v| json!({"__class__": "_ToolCallAssembly", "call_id": v.call_id, "name": v.name, "arguments": v.arguments}),
     );
-    put(&mut out, "catalog_tool", &l.catalog_tool, tool_json);
+    if let Some(tool) = &l.catalog_tool {
+        out.insert("catalog_tool".into(), tool_json(tool));
+    }
     put(&mut out, "empty_collection_paths", &l.empty_collection_paths, |v| to(v));
     put(&mut out, "facts", &l.facts, |v| to(v));
     put(&mut out, "finish_reason", &l.finish_reason, |v| to(v));
@@ -413,7 +405,9 @@ pub fn dump(state: &ProviderTurnState) -> J {
     put(&mut out, "assistant_reasoning", &l.assistant_reasoning, |v| to(v));
     put(&mut out, "assistant_text", &l.assistant_text, |v| to(v));
     put(&mut out, "basis_message_id", &l.basis_message_id, |v| to(v));
-    put(&mut out, "behavior", &l.behavior, |v| J::from(v.as_str()));
+    if let Some(behavior) = l.behavior {
+        out.insert("behavior".into(), J::from(behavior.as_str()));
+    }
     put(&mut out, "buffered_narration", &l.buffered_narration, |v| to(v));
     put(&mut out, "buffered_raw_response_blocks", &l.buffered_raw_response_blocks, |v| to(v));
     put(&mut out, "buffered_response_blocks", &l.buffered_response_blocks, |v| to(v));
@@ -441,15 +435,11 @@ pub fn dump(state: &ProviderTurnState) -> J {
     put(&mut out, "entity_display_names", &l.entity_display_names, |v| {
         J::Object(v.iter().map(|(k, v)| (k.clone(), J::from(v.as_str()))).collect())
     });
-    if l.exchange_messages.get().is_ok() {
-        if let Ok(messages) = l.messages.get() {
-            out.insert(
-                "exchange_messages".into(),
-                J::Array(messages.iter().map(|m| J::Object(m.message.clone())).collect()),
-            );
-            out.insert("exchange_messages__is_messages".into(), J::Bool(true));
-        }
-    }
+    out.insert(
+        "exchange_messages".into(),
+        J::Array(l.messages.iter().map(|m| J::Object(m.message.clone())).collect()),
+    );
+    out.insert("exchange_messages__is_messages".into(), J::Bool(true));
     put(&mut out, "inference_id", &l.inference_id, |v| to(v));
     messages_json(&mut out, "inference_messages", &l.inference_messages);
     put(&mut out, "local_tool_failures", &l.local_tool_failures, set_json);
@@ -627,9 +617,6 @@ pub fn compare(name: &str, ours: &J, theirs: &J) {
                 ),
                 None => panic!("{name}: {group}.{key} is unassigned in Rust"),
             }
-        }
-        for key in a.keys() {
-            assert!(b.contains_key(key), "{name}: Rust assigned {group}.{key}, which Python left unassigned");
         }
     }
 }

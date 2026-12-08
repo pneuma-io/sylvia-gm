@@ -22,7 +22,6 @@ pub mod tool_checks;
 pub mod turn;
 
 use crate::session_loop::ProviderEvent;
-use state::Unbound;
 use sylvia_base::CodedError;
 use sylvia_provider::error::ProviderError;
 use sylvia_provider::BoxFuture;
@@ -44,12 +43,6 @@ impl From<CodedError> for TurnFailure {
 impl From<ProviderError> for TurnFailure {
     fn from(error: ProviderError) -> Self {
         Self::Provider(error)
-    }
-}
-
-impl From<Unbound> for TurnFailure {
-    fn from(error: Unbound) -> Self {
-        Self::Coded(error.into())
     }
 }
 

@@ -186,7 +186,7 @@ async fn helpers_match_python() {
             .map(|()| J::Null),
             "unwrap_selected_arguments" => unwrap_selected_arguments(&mut state).map(J::Bool),
             "reject_invalid_tool_json" => {
-                let arguments = state.locals.assembly.get().unwrap().arguments.clone();
+                let arguments = state.locals.assembly.arguments.clone();
                 let error = load_arguments(&arguments).unwrap().expect_err("the arguments are not JSON");
                 reject_invalid_tool_json(&mut state, &error).map(|()| J::Null)
             }
