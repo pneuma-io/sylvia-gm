@@ -36,6 +36,16 @@
 //! - `[file-as-text]` makes the stand-in write its Campaign File update as JSON text,
 //!   `{"name": <tool>, "arguments": {...}}`, instead of a tool call, as small local models
 //!   often do (#231). The marker is left out of the echoed narration.
+//! - `[full-context:<n>]` makes the first request answering that player message report `n`
+//!   prompt tokens, as a server that cut the prompt to fit an `n`-token window reports.
+//!   The marker is left out of the echoed narration.
+//! - `[think-only]` makes the first request answering that player message spend its whole reply
+//!   thinking: reasoning only, no text or call, cut off at its length limit, as a thinking model
+//!   does when its allowance is too small. The marker is left out of the echoed narration.
+//!
+//! A session can make the stand-in report usage as a real server would (`standin_usage:
+//! "measured"`, off by default): about one prompt token per four request bytes, so Sylvia's token
+//! estimate learns a real ratio. Otherwise every answer reports 10 prompt tokens.
 //!
 //! A session can also delay every answer (`standin_delay_ms`, off by default): the stand-in waits
 //! that long before the first byte of each completion it answers, after a `[late]` release too,
@@ -117,6 +127,8 @@ struct Holds {
 
 struct State {
     narration: Narration,
+    /// `standin_usage: "measured"`: report prompt tokens from the request's size.
+    measured_usage: AtomicBool,
     /// `standin_delay_ms`: the wait before each answer.
     delay: Duration,
     requests: Mutex<Vec<Json>>,
@@ -127,6 +139,9 @@ struct State {
     closing: AtomicBool,
     /// Every accepted connection, so `finish` can close the ones still held.
     connections: Mutex<Vec<TcpStream>>,
+    /// The window the model was last loaded with on the native route (`num_ctx`), as `/api/ps`
+    /// reports it.
+    loaded_context: Mutex<Option<i64>>,
 }
 
 /// A running stand-in.
@@ -146,6 +161,7 @@ impl Standin {
         let address = listener.local_addr().map_err(|error| format!("stand-in has no address: {error}"))?;
         let state = Arc::new(State {
             narration,
+            measured_usage: AtomicBool::new(false),
             delay,
             requests: Mutex::new(Vec::new()),
             failed: Mutex::new(HashSet::new()),
@@ -153,6 +169,7 @@ impl Standin {
             changed: Condvar::new(),
             closing: AtomicBool::new(false),
             connections: Mutex::new(Vec::new()),
+            loaded_context: Mutex::new(None),
         });
         let acceptor = {
             let state = Arc::clone(&state);
@@ -164,6 +181,11 @@ impl Standin {
             acceptor: Some(acceptor),
             url: format!("http://127.0.0.1:{}/v1", address.port()),
         })
+    }
+
+    /// `standin_usage: "measured"`: report about one prompt token per four request bytes.
+    pub fn measure_usage(&self) {
+        self.state.measured_usage.store(true, Ordering::SeqCst);
     }
 
     /// Wait until one more request is being held than earlier calls waited for.
@@ -347,6 +369,10 @@ fn respond(stream: &TcpStream, request: &Request, state: &State) -> bool {
         .unwrap_or(Json::Null);
 
     let trimmed = request.path.trim_end_matches('/');
+    // Ollama's own API, which has no keys: the Ollama preset's native route (D33).
+    if trimmed.ends_with("/api/chat") || trimmed.ends_with("/api/ps") || trimmed.ends_with("/api/show") {
+        return native::respond(stream, request, &body, state, trimmed);
+    }
     if !authorised {
         return write_json(stream, 401, &json!({"error": {"message": "stand-in: wrong or missing API key"}}));
     }
@@ -516,13 +542,63 @@ fn answer(stream: &TcpStream, body: &Json, player: &str, state: &State, streamin
     if !state.delay.is_zero() {
         std::thread::sleep(state.delay);
     }
+    if think_only(player, state) {
+        let usage = usage(PROMPT_TOKENS);
+        if streaming {
+            let mut events = vec![role_chunk()];
+            for piece in ["The player wants ", "the gate. I should ", "consider every rule first..."] {
+                events.push(chunk(json!({"reasoning_content": piece}), None));
+            }
+            events.push(chunk(json!({}), Some("length")));
+            events.push(json!({
+                "id": "standin-1", "object": "chat.completion.chunk", "created": CREATED, "model": MODEL,
+                "choices": [], "usage": usage,
+            }));
+            write_events(stream, &events);
+            return false;
+        }
+        return write_json(
+            stream,
+            200,
+            &json!({
+                "id": "standin-1", "object": "chat.completion", "created": CREATED, "model": MODEL,
+                "choices": [{"index": 0, "finish_reason": "length", "message": {
+                    "role": "assistant", "content": null,
+                    "reasoning_content": "The player wants the gate. I should consider every rule first...",
+                }}],
+                "usage": usage,
+            }),
+        );
+    }
     let reply = plan_reply(body, player, state.narration);
+    let measured =
+        state.measured_usage.load(Ordering::SeqCst).then(|| (body.to_string().len() as i64 + 3) / 4);
+    let prompt_tokens = full_context(player, state).or(measured).unwrap_or(PROMPT_TOKENS);
     if streaming {
-        write_stream(stream, &reply);
+        write_stream(stream, &reply, prompt_tokens);
         false
     } else {
-        write_json(stream, 200, &completion_body(&reply))
+        write_json(stream, 200, &completion_body(&reply, prompt_tokens))
     }
+}
+
+/// The prompt tokens every answer reports, unless the session measures usage or a player
+/// message says `[full-context:<n>]`.
+const PROMPT_TOKENS: i64 = 10;
+
+/// `[full-context:<n>]` in the player's message: `n`, for the first request answering it.
+fn full_context(player: &str, state: &State) -> Option<i64> {
+    static MARKER: OnceLock<Regex> = OnceLock::new();
+    let marker = MARKER.get_or_init(|| Regex::new(r"\[full-context:([0-9]+)\]").expect("static pattern"));
+    let captures = marker.captures(player)?;
+    let first = state.failed.lock().expect("failed lock").insert(captures[0].to_owned());
+    first.then(|| captures[1].parse().ok()).flatten()
+}
+
+/// `[think-only]` in the player's message, for the first request answering it.
+fn think_only(player: &str, state: &State) -> bool {
+    player.contains("[think-only]")
+        && state.failed.lock().expect("failed lock").insert("[think-only]".to_owned())
 }
 
 /// The player's text: the newest user message the application did not seal as its own
@@ -670,8 +746,10 @@ fn marker_call(request: &Json, player: &str) -> Option<Reply> {
 /// `scripted_reply`: Python's `str.strip()` also strips `\x1c`-`\x1f`.
 fn journey_reply(player: &str) -> String {
     static MARKERS: OnceLock<Regex> = OnceLock::new();
-    let markers =
-        MARKERS.get_or_init(|| Regex::new(r"\[(hold|fail|late|file-as-text)\]").expect("static pattern"));
+    let markers = MARKERS.get_or_init(|| {
+        Regex::new(r"\[(hold|fail|late|file-as-text|think-only|full-context:[0-9]+)\]")
+            .expect("static pattern")
+    });
     let player = without_call_markers(player);
     let without = markers.replace_all(&player, "");
     let stripped = without.trim_matches(|c: char| c.is_whitespace() || ('\x1c'..='\x1f').contains(&c));
@@ -755,11 +833,11 @@ fn file_reply(request: &Json, player: &str, narration: Narration) -> Reply {
     }
 }
 
-fn usage() -> Json {
-    json!({"prompt_tokens": 10, "completion_tokens": 30, "total_tokens": 40})
+fn usage(prompt_tokens: i64) -> Json {
+    json!({"prompt_tokens": prompt_tokens, "completion_tokens": 30, "total_tokens": prompt_tokens + 30})
 }
 
-fn completion_body(reply: &Reply) -> Json {
+fn completion_body(reply: &Reply, prompt_tokens: i64) -> Json {
     let (message, finish) = match reply {
         Reply::ToolCall { tool, arguments, id } => (
             json!({"role": "assistant", "content": null, "tool_calls": [{
@@ -773,7 +851,7 @@ fn completion_body(reply: &Reply) -> Json {
     json!({
         "id": "standin-1", "object": "chat.completion", "created": CREATED, "model": MODEL,
         "choices": [{"index": 0, "finish_reason": finish, "message": message}],
-        "usage": usage(),
+        "usage": usage(prompt_tokens),
     })
 }
 
@@ -792,7 +870,7 @@ fn content_chunk(text: &str) -> Json {
     chunk(json!({"content": text}), None)
 }
 
-fn stream_events(reply: &Reply) -> Vec<Json> {
+fn stream_events(reply: &Reply, prompt_tokens: i64) -> Vec<Json> {
     let mut events = vec![role_chunk()];
     match reply {
         Reply::ToolCall { tool, arguments, id } => {
@@ -825,7 +903,7 @@ fn stream_events(reply: &Reply) -> Vec<Json> {
     }
     events.push(json!({
         "id": "standin-1", "object": "chat.completion.chunk", "created": CREATED, "model": MODEL,
-        "choices": [], "usage": usage(),
+        "choices": [], "usage": usage(prompt_tokens),
     }));
     events
 }
@@ -843,7 +921,9 @@ fn event_text(events: &[Json]) -> String {
 fn reason(status: u16) -> &'static str {
     match status {
         200 => "OK",
+        400 => "Bad Request",
         401 => "Unauthorized",
+        500 => "Internal Server Error",
         _ => "Not Found",
     }
 }
@@ -864,8 +944,13 @@ fn write_json(stream: &TcpStream, status: u16, payload: &Json) -> bool {
 }
 
 /// A whole event stream with a length, then the connection closes.
-fn write_stream(stream: &TcpStream, reply: &Reply) {
-    let mut body = event_text(&stream_events(reply));
+fn write_stream(stream: &TcpStream, reply: &Reply, prompt_tokens: i64) {
+    write_events(stream, &stream_events(reply, prompt_tokens));
+}
+
+/// [`write_stream`] of the given events.
+fn write_events(stream: &TcpStream, events: &[Json]) {
+    let mut body = event_text(events);
     body.push_str("data: [DONE]\n\n");
     write_event_body(stream, &body);
 }
@@ -896,6 +981,202 @@ fn start_chunked_text(stream: &TcpStream, text: &str) {
                 Connection: close\r\nTransfer-Encoding: chunked\r\n\r\n";
     let framed = format!("{:x}\r\n{text}\r\n", text.len());
     let _ = write_all(stream, head.as_bytes()) && write_all(stream, framed.as_bytes());
+}
+
+/// Ollama's native API, as the Ollama preset speaks it (D33): `/api/chat` answers as the
+/// Chat Completions route does, in NDJSON lines, and takes `num_ctx`; `/api/ps` and `/api/show`
+/// answer discovery.
+///
+/// - `[load-limit:<n>]` anywhere in a request's messages (put it in a campaign's name): every
+///   request asking for a window above `n` fails as a model that does not fit in memory.
+/// - A request whose measured prompt (`standin_usage: "measured"`) exceeds its `num_ctx` is
+///   refused as Ollama refuses it with `truncate: false`.
+mod native {
+    use super::*;
+
+    pub(super) fn respond(
+        stream: &TcpStream,
+        request: &Request,
+        body: &Json,
+        state: &State,
+        path: &str,
+    ) -> bool {
+        if path.ends_with("/api/ps") {
+            let loaded = *state.loaded_context.lock().expect("loaded lock");
+            let models = loaded.map_or_else(Vec::new, |window| {
+                vec![json!({"name": MODEL, "model": MODEL, "context_length": window, "size_vram": 1})]
+            });
+            return write_json(stream, 200, &json!({"models": models}));
+        }
+        if path.ends_with("/api/show") {
+            return write_json(
+                stream,
+                200,
+                &json!({"capabilities": ["completion", "tools"],
+                        "model_info": {"standin.context_length": CONTEXT_LENGTH}}),
+            );
+        }
+        if request.method != "POST" {
+            return write_json(stream, 404, &json!({"error": "stand-in: unknown path"}));
+        }
+        let window = body.get("options").and_then(|options| options.get("num_ctx")).and_then(Json::as_i64);
+        let messages = body.get("messages").map(Json::to_string).unwrap_or_default();
+        if let (Some(limit), Some(window)) = (load_limit(&messages), window) {
+            if window > limit {
+                return write_json(
+                    stream,
+                    500,
+                    &json!({"error": format!(
+                        "model requires more system memory for a {window}-token context than is available (stand-in limit {limit})"
+                    )}),
+                );
+            }
+        }
+        *state.loaded_context.lock().expect("loaded lock") = Some(window.unwrap_or(4096));
+        let chat = chat_shaped(body);
+        let streaming = body.get("stream").and_then(Json::as_bool).unwrap_or(true);
+        let player = latest_player_message(&chat);
+        match opening_script(&chat, state).unwrap_or_else(|| script(&player, state)) {
+            Script::Hold => {
+                hold(stream, state, false);
+                false
+            }
+            Script::Fail => {
+                let _ = stream.shutdown(Shutdown::Both);
+                false
+            }
+            Script::Late => {
+                hold(stream, state, true) && answer(stream, &chat, &player, state, streaming, window)
+            }
+            Script::Answer => answer(stream, &chat, &player, state, streaming, window),
+        }
+    }
+
+    fn load_limit(messages: &str) -> Option<i64> {
+        static MARKER: OnceLock<Regex> = OnceLock::new();
+        let marker = MARKER.get_or_init(|| Regex::new(r"\[load-limit:([0-9]+)\]").expect("static pattern"));
+        marker.captures(messages).and_then(|captures| captures[1].parse().ok())
+    }
+
+    /// The request as Chat Completions writes it, so the stand-in plans the same reply: a call's
+    /// arguments as text.
+    fn chat_shaped(body: &Json) -> Json {
+        let mut chat = body.clone();
+        if let Some(messages) = chat.get_mut("messages").and_then(Json::as_array_mut) {
+            for message in messages {
+                for call in message.get_mut("tool_calls").and_then(Json::as_array_mut).into_iter().flatten() {
+                    if let Some(function) = call.get_mut("function").and_then(Json::as_object_mut) {
+                        if let Some(arguments) = function.get("arguments").filter(|value| !value.is_string())
+                        {
+                            let text = arguments.to_string();
+                            function.insert("arguments".into(), Json::String(text));
+                        }
+                    }
+                }
+            }
+        }
+        chat
+    }
+
+    fn line(message: Json, done: Option<(&str, i64)>) -> Json {
+        let mut line = json!({"model": MODEL, "created_at": "2023-11-14T22:13:20Z", "message": message,
+                              "done": done.is_some()});
+        if let Some((reason, prompt_tokens)) = done {
+            line["done_reason"] = json!(reason);
+            line["prompt_eval_count"] = json!(prompt_tokens);
+            line["eval_count"] = json!(30);
+        }
+        line
+    }
+
+    fn answer(
+        stream: &TcpStream,
+        chat: &Json,
+        player: &str,
+        state: &State,
+        streaming: bool,
+        window: Option<i64>,
+    ) -> bool {
+        if !state.delay.is_zero() {
+            std::thread::sleep(state.delay);
+        }
+        let measured =
+            state.measured_usage.load(Ordering::SeqCst).then(|| (chat.to_string().len() as i64 + 3) / 4);
+        let prompt_tokens = full_context(player, state).or(measured).unwrap_or(PROMPT_TOKENS);
+        if let (Some(window), Some(tokens)) = (window, measured) {
+            if tokens > window {
+                let inner = json!({"error": {"code": 400, "type": "exceed_context_size_error",
+                    "message": format!("request ({tokens} tokens) exceeds the available context size ({window} tokens), try increasing it"),
+                    "n_prompt_tokens": tokens, "n_ctx": window}});
+                return write_json(stream, 400, &json!({"error": inner.to_string()}));
+            }
+        }
+        let lines: Vec<Json> = if think_only(player, state) {
+            vec![
+                line(
+                    json!({"role": "assistant", "content": "", "thinking": "The player wants the gate."}),
+                    None,
+                ),
+                line(json!({"role": "assistant", "content": ""}), Some(("length", prompt_tokens))),
+            ]
+        } else {
+            match plan_reply(chat, player, state.narration) {
+                Reply::ToolCall { tool, arguments, id } => {
+                    let arguments: Json = serde_json::from_str(&arguments).unwrap_or_else(|_| json!({}));
+                    vec![
+                        line(
+                            json!({"role": "assistant", "content": "", "tool_calls": [
+                                {"id": id, "function": {"index": 0, "name": tool, "arguments": arguments}}]}),
+                            None,
+                        ),
+                        line(json!({"role": "assistant", "content": ""}), Some(("stop", prompt_tokens))),
+                    ]
+                }
+                Reply::Text(text) => {
+                    let words: Vec<&str> = text.split(' ').collect();
+                    let mut lines: Vec<Json> = words
+                        .iter()
+                        .enumerate()
+                        .map(|(position, word)| {
+                            let piece = if position == words.len() - 1 {
+                                (*word).to_owned()
+                            } else {
+                                format!("{word} ")
+                            };
+                            line(json!({"role": "assistant", "content": piece}), None)
+                        })
+                        .collect();
+                    lines.push(line(
+                        json!({"role": "assistant", "content": ""}),
+                        Some(("stop", prompt_tokens)),
+                    ));
+                    lines
+                }
+            }
+        };
+        if !streaming {
+            // One object: the whole reply in the final line's place.
+            let mut whole = lines.last().cloned().unwrap_or(Json::Null);
+            let content: String =
+                lines.iter().filter_map(|line| line["message"]["content"].as_str()).collect();
+            whole["message"]["content"] = json!(content);
+            if let Some(calls) = lines.iter().find_map(|line| line["message"].get("tool_calls").cloned()) {
+                whole["message"]["tool_calls"] = calls;
+            }
+            return write_json(stream, 200, &whole);
+        }
+        let mut body = String::new();
+        for line in &lines {
+            body.push_str(&line.to_string());
+            body.push('\n');
+        }
+        let head = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        );
+        let _ = write_all(stream, head.as_bytes()) && write_all(stream, body.as_bytes());
+        false
+    }
 }
 
 #[cfg(test)]
@@ -945,6 +1226,7 @@ mod tests {
     fn state(narration: Narration) -> State {
         State {
             narration,
+            measured_usage: AtomicBool::new(false),
             delay: Duration::ZERO,
             requests: Mutex::new(Vec::new()),
             failed: Mutex::new(HashSet::new()),
@@ -952,6 +1234,7 @@ mod tests {
             changed: Condvar::new(),
             closing: AtomicBool::new(false),
             connections: Mutex::new(Vec::new()),
+            loaded_context: Mutex::new(None),
         }
     }
 
@@ -1084,7 +1367,7 @@ mod tests {
 
     #[test]
     fn stream_ends_with_usage() {
-        let events = stream_events(&Reply::Text(NARRATION.into()));
+        let events = stream_events(&Reply::Text(NARRATION.into()), PROMPT_TOKENS);
         assert_eq!(events.last().unwrap()["usage"]["total_tokens"], 40);
         let text: String =
             events.iter().filter_map(|event| event["choices"][0]["delta"]["content"].as_str()).collect();

@@ -677,7 +677,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -693,7 +693,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "Your message was saved. The selected provider timed out while responding",
+      "message": "Your message was saved. The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -709,7 +709,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -725,7 +725,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -741,7 +741,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -757,7 +757,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "Your message was saved. The selected provider timed out while responding",
+      "message": "Your message was saved. The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -773,7 +773,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -789,7 +789,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -2597,7 +2597,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -2613,7 +2613,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "Your message was saved. The selected provider timed out while responding",
+      "message": "Your message was saved. The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -2629,7 +2629,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -2645,7 +2645,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -2661,7 +2661,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -2677,7 +2677,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "Your message was saved. The selected provider timed out while responding",
+      "message": "Your message was saved. The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -2693,7 +2693,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }
@@ -2709,7 +2709,7 @@
      "ok": false,
      "error": {
       "code": "provider_error",
-      "message": "The selected provider timed out while responding",
+      "message": "The selected provider timed out while responding. Saved work is kept, so Retry is safe.",
       "diagnostics": []
      }
     }

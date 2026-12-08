@@ -89,12 +89,19 @@ A session is a JSON file in `crates/sylvia-compare/sessions`:
   to record whatever happens, including errors: error codes and messages are behaviour.
 - `background` sends a request without waiting; a later `{"await": "<id>"}` collects its
   reply. Use it for Stop, interruption and anything else that needs two requests in flight.
+- `attach` (`{"campaign_id": ..., "attempt_id": ...}`, placeholders allowed) keeps that narration
+  stream attached while a foreground step's reply is awaited, as the renderer does while a turn
+  runs: `stream_heartbeat` every 2 s, and `reconnect_stream` if an established attachment's
+  heartbeat is refused. The heartbeats are not recorded. Give it to every GM turn that is not
+  testing the leases themselves: without it, a turn that runs past the owner's 120 s initial
+  attachment lease on a loaded machine is disconnected and its narration refused.
 - `summarise_tables` records matching tables as a row count and one hash of their rows. Use
   it for bulk content another session already records in full. `startup` records the installed
   package tables in full; other sessions summarise them.
 - `standin_narration` (session): `fixed` (default) narrates as below; `journey` answers
   "The Game Master answers: " and the player's message without its markers, as the Stop and
   resume fixtures do, so a recording shows which message each reply answered.
+- `standin_usage` (session): `measured` makes the stand-in report about one prompt token per four request bytes, as a real server would, so Sylvia's learned token estimate (and so its fit check and compaction) behaves as in play. Unset, every answer reports 10 prompt tokens. A player message carrying `[full-context:<n>]` makes the first request answering it report `n` prompt tokens, as a server that cut the prompt to fit an `n`-token window does.
 - `{"standin": "wait_held"}` waits until the stand-in holds one more request than earlier
   `wait_held` steps waited for: the owner is then inside that model stream. Use it between a
   background `[hold]` or `[late]` message and the Stop or read that needs it running, instead

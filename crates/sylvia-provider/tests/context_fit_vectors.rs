@@ -224,8 +224,7 @@ fn build(chain: &[J], fake: Arc<dyn Provider>) -> (Arc<dyn Provider>, Option<Arc
                 ));
             }
             "fit" => {
-                let wrapper =
-                    Arc::new(context_fitted_provider(provider, layer["gm_mode"].as_bool().unwrap()));
+                let wrapper = Arc::new(context_fitted_provider(provider));
                 if let Some(audit) = layer.get("audit").and_then(J::as_object) {
                     wrapper.set_audit_context(audit);
                 }

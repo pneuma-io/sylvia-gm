@@ -66,6 +66,8 @@
   // Code manage their own context, so an unknown limit there is not meant.
   function contextLimitUnknown(choice) {
     if (!choice || choice.output_budget_mode !== 'enforced') return false;
+    // Ollama's models: Sylvia sizes the window for each campaign and asks Ollama for it (D33).
+    if (choice.provider_id === 'ollama' && choice.transport === 'chat_completions') return false;
     const limit = choice.effective_context_window;
     return !(Number.isInteger(limit) && limit > 0);
   }

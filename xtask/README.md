@@ -91,7 +91,7 @@ on a copy (`--dictation-model` on Windows adds the two dictation checks). Withou
 | `standin` | A stand-in model service for that check | `scripts/qa/standin_model_endpoint.py` |
 | `srd-lite record\|tools\|version\|rebind\|check` | SRD Lite's package records, tool schemas, version and the bundled Plans bound to it (below) | `scripts/update_srd_lite_spell_repairs.py`, `_tool_schema` in `scripts/build_srd_5_2_1_mechanics.py`, `scripts/refresh_public_lite_plans.py` |
 | `cycles [--list]` | No new import cycle of more than three files | (new, #633) |
-| `ratchet [--update \| --show MEASURE AREA]` | The counts in `xtask/ratchet.txt` may only fall; every harness limit is in `docs/architecture/harness-limits.md` | (new, #789) |
+| `ratchet [--update \| --show MEASURE AREA]` | The counts in `xtask/ratchet.txt` may only fall; every harness limit is in `docs/architecture/harness-limits.md`; no difference row id repeats | (new, #789) |
 | `owner-features` | The shipped owner enables no test-only features or crates | the `cargo tree` checks in `check.sh` |
 
 The release library (`layout.rs`) and its tests replace `release_lib.py` and

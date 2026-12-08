@@ -12,7 +12,7 @@ use sylvia_base::text::repr;
 use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{
     response_blocks_text, validate_authority_identity, validate_response_blocks, CampaignContinuityView,
-    Participant,
+    Participant, UNKNOWN_SPEAKER_LABEL,
 };
 
 /// `_CAMPAIGN_FILE_ASSESSMENT_ARGUMENTS`.
@@ -309,7 +309,12 @@ pub fn project_response_blocks(
                 }
             }
             let label =
-                label.filter(|label| !label.is_empty()).unwrap_or_else(|| "Unknown speaker".to_owned());
+                label.filter(|label| !label.is_empty()).unwrap_or_else(|| UNKNOWN_SPEAKER_LABEL.to_owned());
+            // The line keeps who spoke it, so the player's story can relabel it when the
+            // speaker's visibility changes. The identity is never shown.
+            if speaker_id != "anonymous" {
+                safe.insert("speaker_id".into(), Json::String(speaker_id));
+            }
             safe.insert("speaker_label".into(), Json::String(label));
         }
         projected.push(Json::Object(safe));

@@ -333,6 +333,7 @@ impl RoundStream {
         let identity = match kind {
             crate::context_ledger::JOURNAL_KIND => format!("wire-journal-{}", field("journal_record_id")),
             crate::context_ledger::NATIVE_KIND => format!("claude-native-{}", field("native_record_id")),
+            super::local_window::LOCAL_WINDOW_KIND => format!("local-window-{}", field("record_id")),
             _ => format!("context-{}", field("checkpoint_id")),
         };
         self.adapter
@@ -724,7 +725,8 @@ impl ProviderSessionAdapter {
     /// history_allowed=...)`: one round's request through the session's working context.
     ///
     /// In ledger mode the session's context ledger plans, journals and sends the request
-    /// ([`Self::ledger_hooks`]); otherwise the legacy assembly adopts saved history.
+    /// ([`Self::ledger_hooks`]); otherwise the legacy assembly adopts saved history. With
+    /// `more_room`, the reply may use twice the model's allowance (a thinking model's retry).
     pub(crate) async fn stream_round(
         self: &Arc<Self>,
         messages: Vec<Tagged>,
@@ -732,6 +734,7 @@ impl ProviderSessionAdapter {
         input: &SessionProviderInput,
         tool_choice: Option<&str>,
         history_allowed: bool,
+        more_room: bool,
     ) -> TurnResult<RoundStream> {
         let session_id = input.session.session_id().to_owned();
         let previous =
@@ -804,9 +807,21 @@ impl ProviderSessionAdapter {
                 })
             })
         }));
+        // The tools the ledger sends, which the window is sized with (D33).
+        let mut wire_tools = None;
         if let Some(hooks) = hooks {
+            wire_tools = hooks.wire_tools.clone();
             options.ledger = hooks;
         }
+        // A compaction that dropped more than half the history means the campaign outgrew the
+        // window Sylvia chose for it (D33).
+        let hard_compaction = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let reached = Arc::clone(&hard_compaction);
+        options.compacted = Arc::new(move |covered, total| {
+            if covered * 2 > total {
+                reached.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+        });
         let working = Arc::new(WorkingContextProvider::new(Arc::clone(&self.provider), options));
         let _ = handle.set(Arc::downgrade(&working));
         working.set_history_retrieval_enabled(history_allowed);
@@ -814,7 +829,28 @@ impl ProviderSessionAdapter {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(session_id.clone(), Arc::clone(&working));
-        let request = self.round_request(messages, tools, tool_choice);
+        let request = self.round_request(messages, tools, tool_choice, more_room);
+        // The window Sylvia asks Ollama for, from the owner's saved session rather than this
+        // request's view, which a Retry builds without the failed attempt's evidence (D33).
+        let window_record = if sylvia_provider::ollama_native::speaks_native_provider(self.provider.as_ref())
+        {
+            let saved = match self.turn_owner()?.session_context(&session_id).await {
+                Ok(context) => context.messages,
+                Err(_) => input.history.messages.clone(),
+            };
+            // Sized with what the ledger will send: its tool list, not the whole catalog.
+            let mut sized = request.clone();
+            if let Some(wire) = &wire_tools {
+                if let Some(sent) = wire(request.tools.clone()) {
+                    sized.tools = Some(sent);
+                }
+            }
+            super::local_window::choose(self.provider.as_ref(), &saved, &sized, self.uuid_hex())
+        } else {
+            None
+        };
+        let window_saver = Arc::clone(&bridge);
+        let window_provider = Arc::clone(&self.provider);
         let (sender, chunks) = mpsc::unbounded_channel();
         let progress = Arc::clone(&control);
         let task = control.admit(move || {
@@ -825,6 +861,15 @@ impl ProviderSessionAdapter {
                 sylvia_provider::claude_native::with_native_route(None, async move {
                     // A request is marked only by its own ledger build, never by a copied one.
                     let _ = progress.progress.update("provider", None);
+                    // Durable before the request leaves, as the ledger's journal record is.
+                    if let Some(record) = window_record {
+                        if let Err(error) = window_saver.save(record).await {
+                            if error.kind != ErrorKind::Cancelled {
+                                let _ = sender.send(Err(error));
+                            }
+                            return;
+                        }
+                    }
                     let mut stream = working.generate_stream(request);
                     while let Some(item) = stream.next().await {
                         match item {
@@ -840,6 +885,9 @@ impl ProviderSessionAdapter {
                                 return;
                             }
                         }
+                    }
+                    if hard_compaction.load(std::sync::atomic::Ordering::SeqCst) {
+                        super::local_window::grow(window_provider.as_ref());
                     }
                 }),
             ))
@@ -868,7 +916,7 @@ impl ProviderSessionAdapter {
         session_id: &str,
         tool_choice: Option<&str>,
     ) -> TurnResult<RoundStream> {
-        let request = self.round_request(messages, tools, tool_choice);
+        let request = self.round_request(messages, tools, tool_choice, false);
         let (sender, chunks) = mpsc::unbounded_channel();
         let progress = Arc::clone(control);
         let task = control.admit(move || {
@@ -902,12 +950,20 @@ impl ProviderSessionAdapter {
         })
     }
 
+    /// Whether a reply that spent its allowance thinking may be asked once for twice the room
+    /// ([`reply_room_can_grow`](sylvia_provider::catalog::reply_room_can_grow); admission allows
+    /// it on the same terms).
+    pub(crate) fn reply_room_can_grow(&self) -> bool {
+        self.provider.model_info().is_some_and(sylvia_provider::catalog::reply_room_can_grow)
+    }
+
     /// The round's provider request (`consume`'s `output_budget` and call arguments).
     fn round_request(
         &self,
         messages: Vec<JsonMap>,
         tools: Vec<JsonMap>,
         tool_choice: Option<&str>,
+        more_room: bool,
     ) -> ProviderRequest {
         let model = self.provider.model_info();
         let transport = model.map(|model| model.transport.as_str());
@@ -915,6 +971,7 @@ impl ProviderSessionAdapter {
             Some(model) => output_allowance(model, false),
             None => Some(sylvia_provider::catalog::DEFAULT_OUTPUT_ALLOWANCE),
         };
+        let limit = limit.map(|limit| if more_room { limit.saturating_mul(2) } else { limit });
         let mut budget = JsonMap::new();
         if let Some(limit) = limit {
             let key = if transport.unwrap_or("chat_completions") == "responses" {

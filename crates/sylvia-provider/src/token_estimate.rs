@@ -18,11 +18,24 @@ fn size(value: &Json) -> usize {
     json::dump_bytes(value, Dump::CANONICAL).len()
 }
 
+/// The most bytes per token a reported usage may teach the estimate. Real tokenizers average
+/// about four bytes per token on English and JSON and stay well under this, so a higher ratio
+/// means the server's count is wrong, not that the text is cheap.
+pub const MAX_BYTES_PER_TOKEN: f64 = 8.0;
+
 /// `TokenEstimateHook`.
 #[derive(Debug, Default)]
 pub struct TokenEstimateHook {
     bytes_per_token: Mutex<HashMap<(String, String), f64>>,
+    /// The size, in the planner's own measure, of the request a planner is about to send.
+    planned: Mutex<HashMap<(String, String), usize>>,
+    /// Measured over estimated tokens for the last planned request the server reported.
+    calibration: Mutex<HashMap<(String, String), f64>>,
 }
+
+/// The least and most a measured calibration may scale an estimate: a server's count outside
+/// this range of Sylvia's estimate is not a real count of the same request.
+pub const CALIBRATION_RANGE: (f64, f64) = (0.5, 1.5);
 
 /// A reported prompt token count as the number Python divides by, or the `TypeError` its
 /// `<= 0` comparison raises.
@@ -43,6 +56,11 @@ impl TokenEstimateHook {
     /// `estimate(value, model)`: reserve 25% above measured usage; without a measurement, the
     /// offline estimate of three bytes per token. Both add 32.
     pub fn estimate(&self, value: &Json, model: Option<&ModelInfo>) -> i64 {
+        self.estimate_size(size(value), model)
+    }
+
+    /// [`estimate`](Self::estimate) of a value whose canonical JSON is `bytes` long.
+    pub fn estimate_size(&self, bytes: usize, model: Option<&ModelInfo>) -> i64 {
         let key = model
             .map_or((String::new(), String::new()), |model| (model.provider_key.clone(), model.id.clone()));
         let ratio = self.bytes_per_token.lock().expect("estimate lock").get(&key).copied();
@@ -51,7 +69,20 @@ impl TokenEstimateHook {
             _ => 3.0,
         };
         // `math.ceil` of a float quotient; sizes are far below 2^53.
-        ((size(value) as f64) / divisor).ceil() as i64 + 32
+        ((bytes as f64) / divisor).ceil() as i64 + 32
+    }
+
+    /// A request the server reported as filling `window`: its true size is at least the window,
+    /// so its bytes per token are at most `bytes / window`, kept if more conservative.
+    pub fn record_filled_window(&self, request: &Json, window: i64, model: &ModelInfo) {
+        if window <= 0 {
+            return;
+        }
+        let ratio = size(request) as f64 / window as f64;
+        let key = (model.provider_key.clone(), model.id.clone());
+        let mut ratios = self.bytes_per_token.lock().expect("estimate lock");
+        let kept = ratios.get(&key).copied().unwrap_or(ratio);
+        ratios.insert(key, if kept < ratio { kept } else { ratio });
     }
 
     fn observe(&self, context: &HookContext) -> Result<(), String> {
@@ -63,16 +94,72 @@ impl TokenEstimateHook {
             return Ok(());
         };
         let tokens = prompt_tokens(&response.usage.prompt_tokens.to_json())?;
-        if tokens <= 0.0 {
-            return Ok(());
-        }
-        let ratio = size(&Json::Object(request_json.clone())) as f64 / tokens;
-        let key = (context.provider_key.clone(), context.model_id.clone());
-        let mut ratios = self.bytes_per_token.lock().expect("estimate lock");
-        let kept = ratios.get(&key).copied().unwrap_or(ratio);
-        // `min(ratio, kept)`: the first argument wins a tie.
-        ratios.insert(key, if kept < ratio { kept } else { ratio });
+        self.learn(&Json::Object(request_json.clone()), tokens, &context.provider_key, &context.model_id);
         Ok(())
+    }
+
+    /// A count of the request's prompt tokens the server reported outside a reply (Ollama's
+    /// refusal of a prompt too large for the window says how many it counted).
+    pub fn record_prompt_tokens(&self, request: &Json, tokens: i64, model: &ModelInfo) {
+        self.learn(request, tokens as f64, &model.provider_key, &model.id);
+    }
+
+    fn learn(&self, request: &Json, tokens: f64, provider_key: &str, model_id: &str) {
+        if tokens <= 0.0 {
+            return;
+        }
+        let bytes = size(request);
+        let mut ratio = bytes as f64 / tokens;
+        if ratio > MAX_BYTES_PER_TOKEN {
+            // Usage this small for this much text is not a real count: a server that reports it
+            // must not switch the fit check off.
+            crate::log::warning(&format!(
+                "Reported usage of {tokens} prompt tokens for {bytes} request bytes is implausible; counting at most \
+                 {MAX_BYTES_PER_TOKEN} bytes per token for {model_id}"
+            ));
+            ratio = MAX_BYTES_PER_TOKEN;
+        }
+        let key = (provider_key.to_owned(), model_id.to_owned());
+        {
+            let mut ratios = self.bytes_per_token.lock().expect("estimate lock");
+            let kept = ratios.get(&key).copied().unwrap_or(ratio);
+            // `min(ratio, kept)`: the first argument wins a tie.
+            ratios.insert(key.clone(), if kept < ratio { kept } else { ratio });
+        }
+        // The planner's request this report counts: how far its estimate, at the ratio just
+        // learned, was from the server's count.
+        let planned = self.planned.lock().expect("planned lock").remove(&key);
+        if let Some(bytes) = planned {
+            let estimated = self.estimate_for_key(bytes, &key);
+            if estimated > 0 {
+                let (least, most) = CALIBRATION_RANGE;
+                let measured = (tokens / estimated as f64).clamp(least, most);
+                self.calibration.lock().expect("calibration lock").insert(key, measured);
+            }
+        }
+    }
+
+    fn estimate_for_key(&self, bytes: usize, key: &(String, String)) -> i64 {
+        let ratio = self.bytes_per_token.lock().expect("estimate lock").get(key).copied();
+        let divisor = match ratio {
+            Some(ratio) if ratio != 0.0 => ratio / 1.25,
+            _ => 3.0,
+        };
+        ((bytes as f64) / divisor).ceil() as i64 + 32
+    }
+
+    /// A planner is about to send a request whose estimate, in its own measure, came from
+    /// `bytes`: the server's report of it calibrates the planner's later estimates.
+    pub fn record_planned(&self, bytes: usize, model: &ModelInfo) {
+        let key = (model.provider_key.clone(), model.id.clone());
+        self.planned.lock().expect("planned lock").insert(key, bytes);
+    }
+
+    /// Measured over estimated tokens for this model's last reported planned request, if any.
+    pub fn calibration(&self, model: Option<&ModelInfo>) -> Option<f64> {
+        let model = model?;
+        let key = (model.provider_key.clone(), model.id.clone());
+        self.calibration.lock().expect("calibration lock").get(&key).copied()
     }
 }
 
@@ -98,6 +185,11 @@ impl TokenEstimator {
     /// [`TokenEstimateHook::estimate`].
     pub fn estimate(&self, value: &Json, model: Option<&ModelInfo>) -> i64 {
         self.hook().estimate(value, model)
+    }
+
+    /// [`TokenEstimateHook::estimate_size`].
+    pub fn estimate_size(&self, bytes: usize, model: Option<&ModelInfo>) -> i64 {
+        self.hook().estimate_size(bytes, model)
     }
 
     /// The hook itself.

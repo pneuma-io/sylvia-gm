@@ -491,53 +491,95 @@ pub async fn stream_provider_round(
     let required = d::round_requires_tool_call(state, atomic)?;
     state.locals.provider_tool_call_required.set(required);
     let history_allowed = d::round_allows_history_tool(state)?;
-    let mut stream = adapter
-        .stream_round(
-            state.locals.inference_messages.value()?,
-            state.locals.tools.value()?,
-            input,
-            required.then_some("required"),
-            history_allowed,
-        )
-        .await?;
-    while let Some(chunk) = stream.next().await? {
-        if let Some(reason) = &chunk.finish_reason {
-            let reason = reason.as_text().map_or_else(|| python_text(&reason.to_json()), str::to_owned);
-            state.locals.round_finish_reason.set(Some(reason));
-        }
-        if let Some(metadata) = &chunk.chat_completion_metadata {
-            state.locals.native_chat_metadata.set(Some(metadata.clone()));
-        }
-        if let Some(content) = &chunk.anthropic_content {
-            state.locals.native_assistant_content.set(Some(
-                content.iter().map(|block| block.as_object().cloned().unwrap_or_default()).collect(),
-            ));
-        }
-        if !chunk.reasoning_content.is_empty() {
-            state.locals.assistant_reasoning.get_mut()?.push(chunk.reasoning_content.clone());
-            // Only provider-classified reasoning enters the private inspection sink.
-            events
-                .emit(ProviderEvent::PrivateReasoning {
-                    text: chunk.reasoning_content.clone(),
-                    response_id: Some(state.locals.inference_id.value()?),
-                })
-                .await?;
-        }
-        if !chunk.content.is_empty() {
-            state.locals.assistant_text.get_mut()?.push(chunk.content.clone());
-        }
-        if let Some(delta) = &chunk.tool_call_delta {
-            let fragment = sylvia_provider::tool_delta::parse_tool_call_delta(delta);
-            let index = i64::try_from(fragment.index).unwrap_or(i64::MAX);
-            let assembly = state.locals.assemblies.get_mut()?.entry(index).or_default();
-            assembly.call_id.push_str(&fragment.call_id);
-            assembly.name.push_str(&fragment.name);
-            assembly.arguments.push_str(&fragment.arguments);
-            let current = assembly.clone();
-            state.locals.assembly.set(current);
+    // A reply that spends its whole allowance thinking, with nothing said or called, is asked
+    // once more with twice the room before it counts as the model's failure.
+    let mut more_room = false;
+    loop {
+        let mut stream = adapter
+            .stream_round(
+                state.locals.inference_messages.value()?,
+                state.locals.tools.value()?,
+                input,
+                required.then_some("required"),
+                history_allowed,
+                more_room,
+            )
+            .await?;
+        let streamed = loop {
+            let chunk = match stream.next().await {
+                Ok(Some(chunk)) => chunk,
+                Ok(None) => break Ok(()),
+                Err(failure) => break Err(failure),
+            };
+            if let Some(reason) = &chunk.finish_reason {
+                let reason = reason.as_text().map_or_else(|| python_text(&reason.to_json()), str::to_owned);
+                state.locals.round_finish_reason.set(Some(reason));
+            }
+            if let Some(metadata) = &chunk.chat_completion_metadata {
+                state.locals.native_chat_metadata.set(Some(metadata.clone()));
+            }
+            if let Some(content) = &chunk.anthropic_content {
+                state.locals.native_assistant_content.set(Some(
+                    content.iter().map(|block| block.as_object().cloned().unwrap_or_default()).collect(),
+                ));
+            }
+            if !chunk.reasoning_content.is_empty() {
+                state.locals.assistant_reasoning.get_mut()?.push(chunk.reasoning_content.clone());
+                // Only provider-classified reasoning enters the private inspection sink.
+                events
+                    .emit(ProviderEvent::PrivateReasoning {
+                        text: chunk.reasoning_content.clone(),
+                        response_id: Some(state.locals.inference_id.value()?),
+                    })
+                    .await?;
+            }
+            if !chunk.content.is_empty() {
+                state.locals.assistant_text.get_mut()?.push(chunk.content.clone());
+            }
+            if let Some(delta) = &chunk.tool_call_delta {
+                let fragment = sylvia_provider::tool_delta::parse_tool_call_delta(delta);
+                let index = i64::try_from(fragment.index).unwrap_or(i64::MAX);
+                let assembly = state.locals.assemblies.get_mut()?.entry(index).or_default();
+                assembly.call_id.push_str(&fragment.call_id);
+                assembly.name.push_str(&fragment.name);
+                assembly.arguments.push_str(&fragment.arguments);
+                let current = assembly.clone();
+                state.locals.assembly.set(current);
+            }
+        };
+        drop(stream);
+        match streamed {
+            Ok(()) => break,
+            Err(super::TurnFailure::Provider(error))
+                if !more_room
+                    && adapter.reply_room_can_grow()
+                    && error.is(sylvia_provider::error::ErrorKind::OutputLimit)
+                    && state.locals.assistant_text.get()?.is_empty()
+                    && state.locals.assemblies.get()?.is_empty()
+                    && !state.locals.assistant_reasoning.get()?.is_empty() =>
+            {
+                more_room = true;
+                state.locals.assistant_reasoning.get_mut()?.clear();
+                state.locals.round_finish_reason.set(None);
+                let inference_id = state.locals.inference_id.value()?;
+                let payload = [
+                    ("kind", Json::from("provider_reply_thinking_retry")),
+                    ("turn_id", Json::from(turn_id)),
+                    ("inference_id", Json::from(inference_id.as_str())),
+                ]
+                .into_iter()
+                .map(|(key, value)| (key.to_owned(), value))
+                .collect();
+                events
+                    .emit(ProviderEvent::Evidence {
+                        message_id: format!("{inference_id}-thinking-retry"),
+                        payload,
+                    })
+                    .await?;
+            }
+            Err(failure) => return Err(failure),
         }
     }
-    drop(stream);
     // The provider's original fields, before any application normalization: private owner
     // storage only, never canonical tool evidence.
     let mut native = JsonMap::new();

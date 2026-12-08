@@ -360,10 +360,7 @@ pub async fn handle_submit_session_input(
         saved_speed.as_str(),
     )?;
     let provider: Arc<dyn sylvia_provider::provider::Provider> =
-        Arc::new(sylvia_provider::context_fit::context_fitted_provider(
-            Arc::new(bound),
-            effective_fields.role == WriterRole::Dm,
-        ));
+        Arc::new(sylvia_provider::context_fit::context_fitted_provider(Arc::new(bound)));
     if sylvia_base::text::strip(&user_text) == "/compact" && ooc_text.is_none() {
         if role == WriterRole::Builder {
             if let Some(campaign_id) = context.session.campaign_id() {
@@ -563,10 +560,9 @@ async fn session_provider(
     ctx: &DispatchContext,
     session: &sylvia_domain::session::SessionRecord,
     selection_mode: &str,
-    gm_mode: bool,
 ) -> CodedResult<Arc<dyn sylvia_provider::provider::Provider>> {
     let provider = crate::commands::provider_config::providers(ctx)?.resolve(session).await?;
-    session_provider_from(ctx, session, provider, selection_mode, gm_mode)
+    session_provider_from(ctx, session, provider, selection_mode)
 }
 
 /// [`session_provider`] past the resolver: the Full Audit wrapper, the session's reasoning and
@@ -576,7 +572,6 @@ fn session_provider_from(
     session: &sylvia_domain::session::SessionRecord,
     mut provider: Arc<dyn sylvia_provider::provider::Provider>,
     selection_mode: &str,
-    gm_mode: bool,
 ) -> CodedResult<Arc<dyn sylvia_provider::provider::Provider>> {
     let fields = session.fields();
     let full_audit = {
@@ -609,7 +604,7 @@ fn session_provider_from(
         fields.reasoning_effort_once.as_deref(),
         saved_speed.as_str(),
     )?;
-    Ok(Arc::new(sylvia_provider::context_fit::context_fitted_provider(Arc::new(bound), gm_mode)))
+    Ok(Arc::new(sylvia_provider::context_fit::context_fitted_provider(Arc::new(bound))))
 }
 
 /// `ProviderSessionAdapter(application_owner, provider, owner_id=..., gm_system_prompt=...,
@@ -687,7 +682,7 @@ pub async fn handle_start_dm_session(
     let next_reply = take_next_reply_leftover(ctx, context.session.fields(), false).await?;
     let session = sylvia_domain::session::SessionRecord::new(next_reply.fields)
         .map_err(|error| sylvia_app::authority::actions::ActionError::Domain(error).into_coded())?;
-    let provider = session_provider(ctx, &session, "session", true).await?;
+    let provider = session_provider(ctx, &session, "session").await?;
     let (plan_text, plan) = admitted_dm_campaign_plan(ctx, &campaign_id, &session_id).await?;
     let adapter = dm_adapter(ctx, provider, plan_text, plan)?;
     let suffix = &sylvia_base::hash::sha256_hex(campaign_id.as_bytes())[..24];
@@ -779,8 +774,7 @@ pub async fn handle_manual_retry_session(
         .map_err(|error| sylvia_app::authority::actions::ActionError::Domain(error).into_coded())?;
     let selection_mode = if next_reply.model_applied { "once" } else { "session" };
     let resolved = crate::commands::provider_config::providers(ctx)?.resolve(&effective).await?;
-    let provider =
-        session_provider_from(ctx, &effective, resolved, selection_mode, fields.role == WriterRole::Dm)?;
+    let provider = session_provider_from(ctx, &effective, resolved, selection_mode)?;
     let control = Arc::new(sylvia_agent::session_loop::ProviderControl::new());
     let (mut plan_text, mut plan, mut knowledge) = (None, None, None);
     if fields.role == WriterRole::Dm {

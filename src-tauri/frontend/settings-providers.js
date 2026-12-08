@@ -265,6 +265,16 @@
     if (provider) beginModelConnection(provider.mode === 'local' ? 'local' : 'api', provider.provider_id);
   }
   // Model rows use their own identities, including when a connection has several saved models.
+  // Ollama's models: Sylvia asks Ollama for the context window, sized for each campaign up to the model's
+  // maximum, or the one set in Advanced model settings (D33).
+  function ollamaWindowDetail(provider, model, capacity) {
+    if (provider.preset_id !== 'ollama' || (model.transport || 'chat_completions') !== 'chat_completions') return '';
+    if (capacity.configured !== null) return `${formatTokenCapacity(capacity.configured)} context, asked of Ollama`;
+    return capacity.declared !== null
+      ? `Context sized by Sylvia for each campaign, up to ${formatTokenCapacity(capacity.declared)}`
+      : 'Context sized by Sylvia for each campaign';
+  }
+
   function renderConfiguredProviders() {
     const list = $('configured-provider-list');
     const configured = state.providerSettings && state.providerSettings.configured || [];
@@ -278,8 +288,8 @@
         const capacity = normalizeProviderCapacity(model);
         const isDefault = state.providerSettings.default_model?.provider_id === provider.provider_id &&
           state.providerSettings.default_model?.model_id === model.canonical_id;
-        const detail = capacity.effective === null ? 'Context limit not set' :
-          `${formatTokenCapacity(capacity.effective)} context${capacity.effectiveSource === 'legacy_unverified' ? ' · unverified limit' : ''}`;
+        const detail = ollamaWindowDetail(provider, model, capacity) || (capacity.effective === null ? 'Context limit not set' :
+          `${formatTokenCapacity(capacity.effective)} context${capacity.effectiveSource === 'legacy_unverified' ? ' · unverified limit' : ''}`);
         return `<div class="saved-model-row"><div><strong>${escapeHtml(name)}</strong>` +
           `${isDefault ? '<span class="model-default-label">Default for new chats</span>' : ''}` +
           `<div class="configured-provider-meta">Saved · ${escapeHtml(detail)}</div></div>` +

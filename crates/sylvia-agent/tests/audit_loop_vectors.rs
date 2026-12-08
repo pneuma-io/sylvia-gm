@@ -327,6 +327,43 @@ impl Probes {
     }
 }
 
+/// `activity_progress` with its wall-clock durations as the recordings hold them. `elapsed_ms`
+/// and `quiet_ms` are real time, so on a busy machine a probe can read a millisecond or more where
+/// the recording has 0. Each must be a whole, non-negative number of milliseconds with the quiet
+/// time inside the elapsed time; their values are not compared.
+fn durations_as_recorded(mut progress: sylvia_base::JsonMap) -> sylvia_base::JsonMap {
+    let read = |key: &str| {
+        progress
+            .get(key)
+            .and_then(J::as_i64)
+            .unwrap_or_else(|| panic!("activity_progress has no whole {key}"))
+    };
+    let (elapsed, quiet) = (read("elapsed_ms"), read("quiet_ms"));
+    assert!(0 <= quiet && quiet <= elapsed, "activity_progress: quiet_ms {quiet}, elapsed_ms {elapsed}");
+    for key in ["elapsed_ms", "quiet_ms"] {
+        progress.insert(key.into(), J::from(0));
+    }
+    progress
+}
+
+#[test]
+fn activity_durations_are_checked_not_compared() {
+    let progress = |elapsed: i64, quiet: i64| {
+        json!({"phase": "provider", "elapsed_ms": elapsed, "quiet_ms": quiet, "revision": 2})
+            .as_object()
+            .unwrap()
+            .clone()
+    };
+    let recorded = progress(0, 0);
+    assert_eq!(durations_as_recorded(progress(0, 0)), recorded);
+    assert_eq!(durations_as_recorded(progress(1, 0)), recorded, "a busy machine's millisecond");
+    assert_eq!(durations_as_recorded(progress(250, 250)), recorded);
+    for (elapsed, quiet) in [(0, 1), (-1, -1)] {
+        let refused = std::panic::catch_unwind(|| durations_as_recorded(progress(elapsed, quiet)));
+        assert!(refused.is_err(), "elapsed {elapsed} ms, quiet {quiet} ms");
+    }
+}
+
 /// A run's provider: answers `run` with its timeline.
 struct ReplayProvider(Player);
 
@@ -732,7 +769,7 @@ fn call<'a>(
                 }
             }
             "activity_progress" => match session_loop.activity_progress(&text(0, "session_id")).await {
-                Ok(progress) => json!({"result": progress}),
+                Ok(progress) => json!({"result": progress.map(durations_as_recorded)}),
                 Err(error) => coded(&error),
             },
             "builder_activity" => {

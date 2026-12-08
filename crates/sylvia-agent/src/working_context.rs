@@ -368,7 +368,12 @@ pub struct WorkingContextOptions {
     pub ledger: LedgerHooks,
     /// `uuid4().hex` for a new checkpoint's identity.
     pub checkpoint_id: CheckpointId,
+    /// Told after each compaction how many of the history's exchanges it covered, of how many.
+    pub compacted: Compacted,
 }
+
+/// `compacted(covered, total)`: a compaction's reach, for a route that sizes its window (D33).
+pub type Compacted = Arc<dyn Fn(usize, usize) + Send + Sync>;
 
 impl WorkingContextOptions {
     /// `save=...` with every other argument at its default.
@@ -384,6 +389,7 @@ impl WorkingContextOptions {
             pin_first_user: true,
             ledger: LedgerHooks::default(),
             checkpoint_id: Arc::new(uuid4_hex),
+            compacted: Arc::new(|_, _| {}),
         }
     }
 }
@@ -445,26 +451,13 @@ fn int_option(value: &Json) -> ProviderResult<i64> {
     }
 }
 
-/// `f"{value:,}"`.
-fn grouped(value: i64) -> String {
-    let digits = value.unsigned_abs().to_string();
-    let mut out = String::new();
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    if value < 0 {
-        format!("-{out}")
-    } else {
-        out
-    }
-}
-
 fn token_limit(message: impl Into<String>) -> ProviderError {
     ProviderError::new(ErrorKind::TokenLimit, message)
 }
+
+/// Planning keeps this much headroom over the server's measured count, as Codex compacts at 95%
+/// of the window on reported usage.
+pub const PLANNING_HEADROOM: f64 = 1.05;
 
 const CANNOT_SHORTEN: &str =
     "Context cannot be shortened further: instructions, tools or the latest exchange are too \
@@ -490,6 +483,7 @@ pub struct WorkingContextProvider {
     ledger: LedgerHooks,
     token_estimator: TokenEstimator,
     checkpoint_id: CheckpointId,
+    compacted: Compacted,
 }
 
 /// Clears the progress hint when compaction ends, however it ends (`finally`).
@@ -531,6 +525,7 @@ impl WorkingContextProvider {
             ledger: options.ledger,
             token_estimator,
             checkpoint_id: options.checkpoint_id,
+            compacted: options.compacted,
         }
     }
 
@@ -587,8 +582,15 @@ impl WorkingContextProvider {
         }
     }
 
+    /// The planner's estimate: the shared estimate, scaled by how the server's count of the
+    /// last planned request compared with it, with [`PLANNING_HEADROOM`]. Before the
+    /// first report, the estimate itself.
     fn estimate(&self, value: &Json) -> i64 {
-        self.token_estimator.estimate(value, self.model())
+        let raw = self.token_estimator.estimate(value, self.model());
+        match self.token_estimator.hook().calibration(self.model()) {
+            Some(measured) => ((raw as f64) * measured * PLANNING_HEADROOM).ceil() as i64,
+            None => raw,
+        }
     }
 
     /// `_context_options(compaction=False)`.
@@ -759,6 +761,10 @@ impl WorkingContextProvider {
         tools.map_or(Json::Null, |tools| Json::Array(tools.to_vec()))
     }
 
+    fn messages_json(messages: &[JsonMap]) -> Json {
+        Json::Array(messages.iter().cloned().map(Json::Object).collect())
+    }
+
     /// `budget_terms(projected, tools, options)`: the sizes behind the compaction and rebase
     /// decisions, each counted once.
     pub fn budget_terms(
@@ -771,13 +777,11 @@ impl WorkingContextProvider {
         let fixed = self.fixed_messages(projected)?;
         let request_tools = self.sent_tools(tools);
         let request_tools_json = Self::tools_json(request_tools.as_deref());
-        let messages_json =
-            |messages: Vec<JsonMap>| Json::Array(messages.into_iter().map(Json::Object).collect());
         let fixed_tokens =
-            self.estimate(&Json::Array(vec![messages_json(fixed.clone()), request_tools_json.clone()]));
+            self.estimate(&Json::Array(vec![Self::messages_json(&fixed), request_tools_json.clone()]));
         let history: Vec<JsonMap> =
             projected.iter().filter(|message| !fixed.contains(message)).cloned().collect();
-        let history_tokens = self.estimate(&messages_json(history));
+        let history_tokens = self.estimate(&Self::messages_json(&history));
         let remaining = 256.max(input_budget - fixed_tokens);
         let mut terms = BudgetTerms {
             capacity,
@@ -790,7 +794,8 @@ impl WorkingContextProvider {
         };
         if let (Some(measure), true) = (&self.ledger.measure_wire, self.model().is_some()) {
             let wire = measure(projected, tools)?;
-            let wire_tokens = self.estimate(&Json::Array(vec![messages_json(wire), request_tools_json]));
+            let wire_tokens =
+                self.estimate(&Json::Array(vec![Self::messages_json(&wire), request_tools_json]));
             terms.wire = Some((
                 wire_tokens,
                 0.max(wire_tokens - fixed_tokens),
@@ -816,17 +821,13 @@ impl WorkingContextProvider {
         let fixed = self.fixed_messages(&projected)?;
         let terms = self.budget_terms(&projected, tools, options)?;
         // Fixed instructions and schemas consume space, but cannot be improved by summarising.
+        // Their estimate never refuses a request: it is sent, and the server says if it is too
+        // large. After the server has refused one, nothing smaller can be made.
         if self.model().is_some() && terms.fixed_tokens >= input_budget {
-            if self.context_window().is_none_or(|window| window == 0) {
-                // The model may be large enough: what is missing is its limit (issue 92).
-                return Err(token_limit(format!(
-                    "Sylvia does not know this model's context limit, so it planned for {} tokens and this request \
-                     does not fit. Saved work is intact. To continue, enter the model's context limit as the Optional \
-                     Sylvia cap (Settings, Models, Model settings, Advanced model settings), then use Retry.",
-                    grouped(capacity)
-                )));
+            if force {
+                return Err(token_limit(CANNOT_SHORTEN));
             }
-            return Err(token_limit(CANNOT_SHORTEN));
+            return Ok(projected);
         }
         if !force && (self.model().is_none() || terms.history_tokens < terms.threshold) {
             // Legacy's rule says send. In ledger mode the wire decides only whether superseded
@@ -1011,6 +1012,7 @@ impl WorkingContextProvider {
         payload.insert("source_archive".into(), source_text.into());
         payload.insert("model_id".into(), self.model().map_or("unknown", |model| model.id.as_str()).into());
         payload.insert("covered_exchanges".into(), stop.into());
+        (self.compacted)(stop, groups.len());
         // The owner's atomic append must finish before this working copy becomes selectable.
         (self.save)(payload.clone()).await?;
         self.check_cancelled()?;
@@ -1167,6 +1169,12 @@ impl WorkingContextProvider {
         options: &JsonMap,
     ) -> ProviderResult<ProviderRequest> {
         let wire = self.wire(projected, tools).await?;
+        // The server's count of this request calibrates the next plans.
+        if let Some(model) = self.model() {
+            let planned = Json::Array(vec![Self::messages_json(projected), Self::tools_json(tools)]);
+            let bytes = sylvia_base::json::dump_bytes(&planned, sylvia_base::json::Dump::CANONICAL).len();
+            self.token_estimator.hook().record_planned(bytes, model);
+        }
         Ok(ProviderRequest {
             messages: crate::request_data::strip_data_markers(&wire).into_iter().map(Json::Object).collect(),
             tools: self.sent_tools(tools),

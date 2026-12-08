@@ -180,6 +180,15 @@ impl ProviderRegistry {
             .collect()
     }
 
+    /// Drop the cached provider of `model_id`, so the next `resolve` builds one from the entry as
+    /// it is now (a provider is cached from its first resolve and keeps that entry's facts).
+    pub fn forget_provider(&mut self, model_id: &str) {
+        if let Ok(index) = self.resolve_index(model_id) {
+            let key = (self.entries[index].provider_key.clone(), self.entries[index].id.clone());
+            self.providers.remove(&key);
+        }
+    }
+
     /// The catalogue entry `resolve(model_id)` answers with, for changing it in place (Python
     /// mutates the shared `ModelInfo`).
     pub fn model_mut(&mut self, model_id: &str) -> Option<&mut ModelInfo> {

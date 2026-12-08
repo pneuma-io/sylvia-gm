@@ -21,6 +21,30 @@ use sylvia_provider::types::{ModelInfo, ProviderConfig, RetryConfig, TimeoutConf
 use sylvia_provider::{Provider, ProviderRequest};
 
 /// The test's `event_stream(protocol, tools=...)`, byte for byte (`json.dumps` spacing).
+/// Ollama's native `/api/chat` reply, which the Ollama preset reads (D33).
+fn native_stream(tools: bool) -> String {
+    let message = if tools {
+        json!({"role": "assistant", "content": "",
+               "tool_calls": [{"id": "call-1", "function": {"index": 0, "name": "inspect", "arguments": {"target": "door"}}}]})
+    } else {
+        json!({"role": "assistant", "content": "ready"})
+    };
+    let lines = [
+        json!({"model": "future", "message": message, "done": false}),
+        json!({"model": "future", "message": {"role": "assistant", "content": ""}, "done": true,
+               "done_reason": "stop", "prompt_eval_count": 1, "eval_count": 2}),
+    ];
+    lines
+        .iter()
+        .map(|line| {
+            format!(
+                "{line}
+"
+            )
+        })
+        .collect()
+}
+
 fn event_stream(protocol: &str, tools: bool) -> String {
     let dumps = |value: &Value| sylvia_base::json::dumps(value, sylvia_base::json::Dump::DEFAULT);
     let events: Vec<Value> = match protocol {
@@ -119,10 +143,16 @@ async fn every_http_preset_automatic_allowance_stream_tool_result_and_continuati
     assert!(!http_presets.is_empty());
     for preset in http_presets {
         let protocol = preset.default_transport;
-        let transport = Arc::new(ScriptedTransport::new(vec![
-            ScriptedReply::ok("text/event-stream", vec![event_stream(protocol, true).into_bytes()]),
-            ScriptedReply::ok("text/event-stream", vec![event_stream(protocol, false).into_bytes()]),
-        ]));
+        // The Ollama preset speaks Ollama's native chat (D33).
+        let native = preset.id == "ollama";
+        let reply = |tools: bool| {
+            if native {
+                ScriptedReply::ok("application/x-ndjson", vec![native_stream(tools).into_bytes()])
+            } else {
+                ScriptedReply::ok("text/event-stream", vec![event_stream(protocol, tools).into_bytes()])
+            }
+        };
+        let transport = Arc::new(ScriptedTransport::new(vec![reply(true), reply(false)]));
         let shared = Arc::clone(&transport);
         let client: Arc<ClientBuilder> =
             Arc::new(move |_: &TimeoutConfig| Ok(Arc::clone(&shared) as Arc<dyn HttpTransport>));
@@ -139,7 +169,7 @@ async fn every_http_preset_automatic_allowance_stream_tool_result_and_continuati
         config.api_key = if preset.credential_required { "synthetic-key".into() } else { String::new() };
         config.retry_config = Some(RetryConfig { max_retries: 0, ..RetryConfig::default() });
         let raw = factory.create(config).unwrap_or_else(|error| panic!("{}: {error:?}", preset.id));
-        let provider = ContextFittingProvider::new(raw, None);
+        let provider = ContextFittingProvider::new(raw);
         let label = preset.id;
 
         let messages = vec![json!({"role": "user", "content": "Inspect the door."})];
@@ -187,6 +217,7 @@ async fn every_http_preset_automatic_allowance_stream_tool_result_and_continuati
         let sent = transport.requests();
         assert_eq!(sent.len(), 2, "{label}");
         let path = match protocol {
+            _ if native => "/api/chat",
             "chat_completions" => "/chat/completions",
             "responses" => "/responses",
             _ => "/messages",
@@ -196,7 +227,8 @@ async fn every_http_preset_automatic_allowance_stream_tool_result_and_continuati
             assert!(url_path.ends_with(path), "{label}: {}", request.url);
             let payload: Value = serde_json::from_slice(&request.body).unwrap();
             let key = if protocol == "responses" { "max_output_tokens" } else { "max_tokens" };
-            assert_eq!(payload[key], json!(4096), "{label}");
+            let allowance = if native { &payload["options"]["num_predict"] } else { &payload[key] };
+            assert_eq!(allowance, &json!(4096), "{label}");
             if preset.credential_required {
                 let (header, value) = if protocol == "anthropic_messages" {
                     ("x-api-key", "synthetic-key")

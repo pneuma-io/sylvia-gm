@@ -61,6 +61,7 @@ pub mod lifecycle;
 pub mod log;
 pub mod model_facts;
 pub mod net;
+pub mod ollama_native;
 pub mod openai_compat;
 pub mod provider;
 pub mod proxy;

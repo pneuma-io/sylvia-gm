@@ -6,7 +6,8 @@
 //! fake reads answer from the recording and check Rust makes the same reads in the same order;
 //! the resolver gives the same stand-in Chat Completions provider. The audit's context-fit
 //! record (the measurement, the request's SHA-256, the provider identity and the turn's
-//! selections) must then be Python's, byte for byte.
+//! selections) must then be Python's, byte for byte, except that the measurement is Sylvia's
+//! token estimate instead of one token per byte.
 
 use futures_util::future::BoxFuture;
 use futures_util::FutureExt;

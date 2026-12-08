@@ -445,6 +445,9 @@ test('an unknown context limit is named only for models whose context Sylvia bud
   assert.equal(chatStartModule.contextLimitUnknown(null), false);
   assert.match(chatStartModule.contextNote(unknownLimit), /does not know this model’s context limit.*first turn may be refused.*Advanced model settings/);
   assert.equal(chatStartModule.contextNote(knownLimit), '');
+  // Ollama's models: Sylvia sizes the window itself (D33).
+  const ollama = { ...unknownLimit, provider_id: 'ollama', transport: 'chat_completions' };
+  assert.equal(chatStartModule.contextLimitUnknown(ollama), false);
 });
 
 test('the start choice warns while a model with an unknown limit is selected', async () => {

@@ -110,8 +110,14 @@ impl OpenAICompatProvider {
         environment: SdkEnvironment,
         transport: Arc<dyn HttpTransport>,
     ) -> Result<Self, BuildError> {
-        let model_info =
+        let mut model_info =
             model_info.unwrap_or_else(|| ModelInfo::new("unknown", "Unknown", "BYOK", "byok", "byok"));
+        let native = crate::ollama_native::speaks_native(&model_info);
+        if native {
+            // The window Sylvia chooses for the session is written here and read by the fit
+            // check and by every request (`ollama_native`).
+            model_info.share_live_context();
+        }
         let hostname = crate::endpoints::endpoint(base_url).map_err(|error| BuildError::Value(error.0))?.host;
         let (preserve_reasoning, preserve_content) =
             chat::preserve_flags(hostname.as_deref(), &model_info.provider_key);
@@ -120,8 +126,12 @@ impl OpenAICompatProvider {
         } else {
             "/chat/completions"
         };
-        let endpoint = crate::request_url::sdk_endpoint(base_url, path)
-            .map_err(|error| BuildError::InvalidUrl(error.0))?;
+        let endpoint = if native {
+            crate::ollama_native::native_endpoint(base_url)
+        } else {
+            crate::request_url::sdk_endpoint(base_url, path)
+                .map_err(|error| BuildError::InvalidUrl(error.0))?
+        };
         Ok(Self {
             base_url: base_url.to_owned(),
             hostname,
@@ -236,6 +246,89 @@ impl OpenAICompatProvider {
     /// Whether this provider speaks the Responses API.
     fn is_responses(&self) -> bool {
         self.model_info.transport == crate::types::transport::RESPONSES
+    }
+
+    /// Ollama's native `/api/chat` (`ollama_native`).
+    fn is_native(&self) -> bool {
+        crate::ollama_native::speaks_native(&self.model_info)
+    }
+
+    /// A refused or failed request's error. On Ollama's native API, a prompt too large for the
+    /// window is a context overflow, and the estimate learns the size the server counted.
+    fn status_failure(
+        &self,
+        status: u16,
+        body: &[u8],
+        retry_after: Option<&str>,
+        retryable: Option<&std::collections::BTreeSet<u16>>,
+        request_json: &JsonMap,
+    ) -> ProviderError {
+        if self.is_native() {
+            if let Some(tokens) = crate::ollama_native::context_overflow(body) {
+                if let Some(tokens) = tokens {
+                    crate::token_estimate::token_estimator(self).hook().record_prompt_tokens(
+                        &Json::Object(request_json.clone()),
+                        tokens,
+                        &self.model_info,
+                    );
+                }
+                return ProviderError::token_limit_rejection();
+            }
+            if crate::ollama_native::load_failure(status, body) {
+                return ProviderError::new(
+                    ErrorKind::ModelCapacity,
+                    format!(
+                        "{} {}",
+                        crate::ollama_native::LOAD_FAILURE,
+                        chat::status_error_message(status, body)
+                    ),
+                );
+            }
+        }
+        let message = chat::status_error_message(status, body);
+        chat::status_error(status, &message, retry_after, retryable)
+    }
+
+    /// After the server could not load the model at the window Sylvia asked for: halve it, never
+    /// below what the session needs, and say why (the session records it as its window).
+    /// False when nothing smaller can help.
+    fn reduce_window_after_load_failure(&self) -> bool {
+        let Some(live) = self.model_info.live.as_ref() else { return false };
+        let figures = live.get();
+        let Some(window) = figures.requested_context_window else { return false };
+        let floor = figures.requested_context_floor.unwrap_or(window);
+        let Some(half) = crate::ollama_native::halved_window(window, floor) else { return false };
+        crate::log::warning(&format!(
+            "{} could not load with a {window}-token context window; asking for {half}",
+            self.model_info.id
+        ));
+        live.update(|figures| {
+            figures.requested_context_window = Some(half);
+            figures.context_window = Some(half);
+            figures.requested_context_source = "reduced_after_load_failure".into();
+            figures.requested_context_failed_at =
+                Some(figures.requested_context_failed_at.map_or(window, |failed| failed.min(window)));
+        });
+        true
+    }
+
+    /// The refusal when even the least window the session needs would not load: the numbers
+    /// and what to change.
+    fn load_refusal(&self, server: &str) -> ProviderError {
+        let figures = self.model_info.context_figures();
+        let window = figures.requested_context_window.unwrap_or(0);
+        let detail = server.strip_prefix(crate::ollama_native::LOAD_FAILURE).unwrap_or(server).trim();
+        ProviderError::new(
+            ErrorKind::ModelCapacity,
+            format!(
+                "Ollama could not load '{}' with a {}-token context window, the least this campaign needs \
+                 for its instructions, tools and the Game Master's reply. Free memory on the GPU (close other \
+                 models; `ollama ps` shows what is loaded), choose a smaller model, or set a smaller context \
+                 window in Settings > Models. Saved work is intact. ({detail})",
+                self.model_info.name,
+                crate::context_fit::grouped(window),
+            ),
+        )
     }
 
     /// `self._transport.format_request(...)`. Chat Completions cannot fail; the Responses
@@ -370,11 +463,25 @@ impl OpenAICompatProvider {
             // Sylvia never passes one; the SDK would merge it into the URL.
             return Err(Malformed("extra_query is not supported by the Rust provider".into()));
         }
+        let body = if self.is_native() {
+            let chat_body = sylvia_base::json::loads_bytes(&sdk.body_bytes())
+                .map_err(|error| Malformed(error.message))?;
+            if !chat_body.is_object() {
+                return Err(Malformed("the request body is not a JSON object".into()));
+            }
+            let window = self.model_info.context_figures().requested_context_window;
+            sylvia_base::json::dump_bytes(
+                &crate::ollama_native::native_body(&chat_body, window),
+                sylvia_base::json::Dump::WIRE.ascii(false),
+            )
+        } else {
+            sdk.body_bytes()
+        };
         Ok(HttpRequest {
             method: "POST".into(),
             url: self.endpoint.clone(),
             headers: self.headers(sdk.extra_headers.as_ref())?,
-            body: sdk.body_bytes(),
+            body,
         })
     }
 
@@ -412,15 +519,20 @@ impl OpenAICompatProvider {
             let mut response = self.transport.send(http).await.map_err(CallFailure::from_transport)?;
             let body = response.read_all().await.map_err(CallFailure::from_transport)?;
             if response.status >= 400 {
-                let message = chat::status_error_message(response.status, &body);
-                let error = chat::status_error(
+                let error = self.status_failure(
                     response.status,
-                    &message,
+                    &body,
                     response.header("retry-after"),
                     Some(&self.retry_config.retryable_statuses),
+                    request_json,
                 );
                 return Err(CallFailure::Provider(error));
             }
+            let body = if self.is_native() {
+                crate::ollama_native::completion_from_native(&body).map_err(CallFailure::Malformed)?
+            } else {
+                body
+            };
             sdk_completion_data(&response, &body).map_err(CallFailure::Malformed)
         })
         .await;
@@ -604,6 +716,8 @@ struct StreamRun<'a> {
     events: VecDeque<ServerSentEvent>,
     body_ended: bool,
     sdk_done: bool,
+    /// Ollama's native reply lines, turned into the events `decoder` reads.
+    native: Option<crate::ollama_native::NativeStream>,
     state: StreamState,
     out: VecDeque<ProviderStreamChunk>,
 }
@@ -622,6 +736,7 @@ impl<'a> StreamRun<'a> {
             events: VecDeque::new(),
             body_ended: false,
             sdk_done: false,
+            native: provider.is_native().then(crate::ollama_native::NativeStream::new),
             state: if provider.is_responses() {
                 StreamState::Responses(ResponsesStreamState::new())
             } else {
@@ -636,6 +751,17 @@ impl<'a> StreamRun<'a> {
 
     fn timeout(&self) -> Duration {
         Duration::from_secs_f64(self.request.timeout.max(0.0))
+    }
+
+    /// How long the server may stay silent, before its first byte or between chunks: a local
+    /// model server gets at least [`LOCAL_SILENCE_SECONDS`](crate::types::LOCAL_SILENCE_SECONDS),
+    /// as it reads the prompt and writes a tool call without sending anything.
+    fn silence_wait(&self) -> Duration {
+        if self.provider.model_info.local_server() {
+            self.timeout().max(Duration::from_secs_f64(crate::types::LOCAL_SILENCE_SECONDS))
+        } else {
+            self.timeout()
+        }
     }
 
     async fn next(&mut self) -> Option<ProviderResult<ProviderStreamChunk>> {
@@ -680,11 +806,61 @@ impl<'a> StreamRun<'a> {
                         ..self.context.clone()
                     };
                     self.provider.hooks.fire_on_response(&finished).await;
-                    return None;
+                    return self.filled_context().map(Err);
                 }
                 Phase::Finished => return None,
             }
         }
+    }
+
+    /// A reply to a prompt the server cut to fit: the reply is not trusted and nothing it asked
+    /// for runs. The token estimate learns the request was at least the window, so a
+    /// Retry compacts and fits.
+    ///
+    /// Two signs, from what servers report:
+    /// - a prompt as large as the model's whole window;
+    /// - on a local server, a prompt far smaller than its text: more than
+    ///   [`MAX_BYTES_PER_TOKEN`](crate::token_estimate::MAX_BYTES_PER_TOKEN) request bytes per
+    ///   reported token, which no tokenizer gives.
+    ///
+    /// Measured on Ollama 0.31.2 at an 8,192-token window, it cuts before evaluating and never
+    /// reports the whole window. Its `/v1` has no field saying so, and its usage counts the whole
+    /// prompt, cached prefix included.
+    /// - When several messages are too long, it drops the oldest non-system ones until the rest
+    ///   fit. A 92,910-byte request was reported as 7,515 tokens (12.4 bytes per token).
+    /// - When one message is too long, it keeps the first 4 tokens and the tail, about half the
+    ///   window. An 80,569-byte request was reported as 4,098 tokens (19.7 bytes per token).
+    ///
+    /// Sylvia's own requests run at 4 to 5 bytes per token. A cut that drops only one small
+    /// message can't be seen here. Admission's estimate, a quarter above the most conservative
+    /// measured ratio, is what keeps requests under the window. Hosted services refuse an
+    /// oversized prompt instead of cutting it.
+    fn filled_context(&self) -> Option<ProviderError> {
+        let model = self.provider.model_info()?;
+        let window = model.context_figures().context_window.filter(|&window| window > 0)?;
+        let (usage, _) = self.state.usage().as_ref()?;
+        let prompt = usage.prompt_tokens.to_json().as_i64()?;
+        let request = self.context.request_json.as_ref().map(|request| Json::from(request.clone()));
+        let local = matches!(model.provider_mode.as_str(), "local" | "ollama");
+        let cut = local
+            && prompt > 0
+            && request.as_ref().is_some_and(|request| {
+                sylvia_base::json::dump_bytes(request, sylvia_base::json::Dump::CANONICAL).len() as f64
+                    / prompt as f64
+                    > crate::token_estimate::MAX_BYTES_PER_TOKEN
+            });
+        if prompt < window && !cut {
+            return None;
+        }
+        if let Some(request) = &request {
+            crate::token_estimate::token_estimator(self.provider)
+                .hook()
+                .record_filled_window(request, window, model);
+        }
+        Some(ProviderError::new(
+            ErrorKind::TokenLimit,
+            format!("{} Saved work is intact; Retry will make room.", crate::reply::FILLED_CONTEXT),
+        ))
     }
 
     /// Everything up to the response headers: hooks, the request, and the initial failures.
@@ -693,26 +869,38 @@ impl<'a> StreamRun<'a> {
         self.context = context;
         self.provider.hooks.fire_on_request(&self.context).await;
         self.started = Instant::now();
-        // An unknown keyword is Python's TypeError, which escapes the provider unconverted.
-        let http = self
-            .provider
-            .http_request(&request_json)
-            .map_err(|Malformed(message)| ProviderError::new(ErrorKind::Internal, message))?;
-        let opened = tokio::time::timeout(self.timeout(), async {
-            let mut response = self.provider.transport.send(http).await.map_err(stream_open_error)?;
-            if response.status >= 400 {
-                let body = response.read_all().await.map_err(stream_open_error)?;
-                let message = chat::status_error_message(response.status, &body);
-                return Err(chat::status_error(
-                    response.status,
-                    &message,
-                    response.header("retry-after"),
-                    None,
-                ));
+        let opened = loop {
+            // An unknown keyword is Python's TypeError, which escapes the provider unconverted.
+            let http = self
+                .provider
+                .http_request(&request_json)
+                .map_err(|Malformed(message)| ProviderError::new(ErrorKind::Internal, message))?;
+            let attempt = tokio::time::timeout(self.silence_wait(), async {
+                let mut response = self.provider.transport.send(http).await.map_err(stream_open_error)?;
+                if response.status >= 400 {
+                    let body = response.read_all().await.map_err(stream_open_error)?;
+                    return Err(self.provider.status_failure(
+                        response.status,
+                        &body,
+                        response.header("retry-after"),
+                        None,
+                        &request_json,
+                    ));
+                }
+                Ok(response)
+            })
+            .await;
+            match &attempt {
+                // The model would not load at the window asked for: a smaller one may (D33).
+                Ok(Err(error)) if error.message.starts_with(crate::ollama_native::LOAD_FAILURE) => {
+                    if self.provider.reduce_window_after_load_failure() {
+                        continue;
+                    }
+                    break Ok(Err(self.provider.load_refusal(&error.message)));
+                }
+                _ => break attempt,
             }
-            Ok(response)
-        })
-        .await;
+        };
         match opened {
             Err(_) => {
                 let error = ProviderError::new(
@@ -735,7 +923,7 @@ impl<'a> StreamRun<'a> {
 
     /// One `wait_for(stream_iterator.__anext__(), timeout)` and the work on its chunk.
     async fn read_step(&mut self) -> ProviderResult<()> {
-        let wait = self.timeout();
+        let wait = self.silence_wait();
         let next = tokio::time::timeout(wait, self.next_sdk_chunk()).await;
         let result = match next {
             Err(_) => {
@@ -784,9 +972,14 @@ impl<'a> StreamRun<'a> {
             Err(failure) => {
                 let error = match failure {
                     StreamFailure::Chat(error) => error.into_provider_error(),
-                    StreamFailure::Transport(
-                        TransportError::Timeout(message) | TransportError::Connection(message),
-                    ) => ProviderError::connection(message, None),
+                    // A read that timed out is a timeout, not a lost connection: the player is
+                    // told it timed out and that Retry is safe.
+                    StreamFailure::Transport(TransportError::Timeout(message)) => {
+                        ProviderError::new(ErrorKind::Timeout, message)
+                    }
+                    StreamFailure::Transport(TransportError::Connection(message)) => {
+                        ProviderError::connection(message, None)
+                    }
                 };
                 let mut context = OpenAICompatProvider::error_context(&self.context, &error, self.started);
                 if let Some((usage, cache)) = self.state.usage() {
@@ -832,6 +1025,17 @@ impl<'a> StreamRun<'a> {
             match response.body.next_piece().await {
                 None => {
                     self.body_ended = true;
+                    if let Some(native) = self.native.as_mut() {
+                        let piece = native
+                            .finish()
+                            .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?;
+                        self.tracker.observe(&piece);
+                        let events = self
+                            .decoder
+                            .feed(&piece)
+                            .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?;
+                        self.events.extend(events);
+                    }
                     let events = self
                         .decoder
                         .finish()
@@ -840,6 +1044,12 @@ impl<'a> StreamRun<'a> {
                 }
                 Some(Err(error)) => return Err(StreamFailure::Transport(error)),
                 Some(Ok(piece)) => {
+                    let piece = match self.native.as_mut() {
+                        Some(native) => native
+                            .feed(&piece)
+                            .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?,
+                        None => piece,
+                    };
                     self.tracker.observe(&piece);
                     let events = self
                         .decoder

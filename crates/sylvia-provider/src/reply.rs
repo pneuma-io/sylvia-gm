@@ -34,6 +34,10 @@ pub struct ProviderErrorReply {
     pub message: String,
 }
 
+/// The filled-context refusal: with the player's message accepted, it says both are
+/// intact instead of adding "Your message was saved."
+pub const FILLED_CONTEXT: &str = "The model's context filled up, so Sylvia didn't trust its reply.";
+
 /// Build the reply for `error`.
 ///
 /// `submitted_message_id` is `params.get("message_id")` when the command is
@@ -70,7 +74,11 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
          Continue with a smaller step or increase the supported response budget."
             .into()
     } else if is(ErrorKind::Timeout) {
-        "The selected provider timed out while responding".into()
+        "The selected provider timed out while responding. Saved work is kept, so Retry is safe.".into()
+    } else if is(ErrorKind::ModelCapacity) && error.message.starts_with(crate::ollama_native::LOAD_REFUSAL) {
+        // The window Sylvia asked Ollama for would not load, even at the least the campaign
+        // needs: the numbers and what to change (D33).
+        error.message.clone()
     } else if is(ErrorKind::ModelCapacity) {
         "The selected model is at capacity. Saved work is kept. \
          Try again later or choose another model for this chat."
@@ -130,7 +138,11 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
     };
     if let (Some(accepted), Some(submitted)) = (error.accepted_message_id.as_deref(), submitted_message_id) {
         if accepted == submitted {
-            message = format!("Your message was saved. {message}");
+            message = if message.starts_with(FILLED_CONTEXT) {
+                message.replacen("Saved work is intact", "Your message and saved work are intact", 1)
+            } else {
+                format!("Your message was saved. {message}")
+            };
         }
     }
     ProviderErrorReply { code, message }

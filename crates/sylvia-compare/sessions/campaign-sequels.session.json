@@ -574,6 +574,10 @@
     },
     {
       "method": "submit_session_input",
+      "attach": {
+        "campaign_id": "${campaign_id}",
+        "attempt_id": "attempt-ending"
+      },
       "expect_ok": true,
       "timeout_s": 600,
       "params": {

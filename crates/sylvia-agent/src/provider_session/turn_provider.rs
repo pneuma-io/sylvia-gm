@@ -217,7 +217,7 @@ impl RetryProvider {
         let mut round_input = self.provider_input.clone();
         round_input.control = Arc::clone(&self.control);
         let mut round = adapter
-            .stream_round(messages, Vec::new(), &round_input, None, false)
+            .stream_round(messages, Vec::new(), &round_input, None, false, false)
             .await
             .map_err(SessionFailure::Turn)?;
         let mut parts = Vec::new();
