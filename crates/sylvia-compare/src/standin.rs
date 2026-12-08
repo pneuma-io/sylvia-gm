@@ -139,6 +139,9 @@ struct State {
     closing: AtomicBool,
     /// Every accepted connection, so `finish` can close the ones still held.
     connections: Mutex<Vec<TcpStream>>,
+    /// The window the model was last loaded with on the native route (`num_ctx`), as `/api/ps`
+    /// reports it.
+    loaded_context: Mutex<Option<i64>>,
 }
 
 /// A running stand-in.
@@ -166,6 +169,7 @@ impl Standin {
             changed: Condvar::new(),
             closing: AtomicBool::new(false),
             connections: Mutex::new(Vec::new()),
+            loaded_context: Mutex::new(None),
         });
         let acceptor = {
             let state = Arc::clone(&state);
@@ -365,6 +369,10 @@ fn respond(stream: &TcpStream, request: &Request, state: &State) -> bool {
         .unwrap_or(Json::Null);
 
     let trimmed = request.path.trim_end_matches('/');
+    // Ollama's own API, which has no keys: the Ollama preset's native route (D33).
+    if trimmed.ends_with("/api/chat") || trimmed.ends_with("/api/ps") || trimmed.ends_with("/api/show") {
+        return native::respond(stream, request, &body, state, trimmed);
+    }
     if !authorised {
         return write_json(stream, 401, &json!({"error": {"message": "stand-in: wrong or missing API key"}}));
     }
@@ -913,7 +921,9 @@ fn event_text(events: &[Json]) -> String {
 fn reason(status: u16) -> &'static str {
     match status {
         200 => "OK",
+        400 => "Bad Request",
         401 => "Unauthorized",
+        500 => "Internal Server Error",
         _ => "Not Found",
     }
 }
@@ -973,6 +983,202 @@ fn start_chunked_text(stream: &TcpStream, text: &str) {
     let _ = write_all(stream, head.as_bytes()) && write_all(stream, framed.as_bytes());
 }
 
+/// Ollama's native API, as the Ollama preset speaks it (D33): `/api/chat` answers as the
+/// Chat Completions route does, in NDJSON lines, and takes `num_ctx`; `/api/ps` and `/api/show`
+/// answer discovery.
+///
+/// - `[load-limit:<n>]` anywhere in a request's messages (put it in a campaign's name): every
+///   request asking for a window above `n` fails as a model that does not fit in memory.
+/// - A request whose measured prompt (`standin_usage: "measured"`) exceeds its `num_ctx` is
+///   refused as Ollama refuses it with `truncate: false`.
+mod native {
+    use super::*;
+
+    pub(super) fn respond(
+        stream: &TcpStream,
+        request: &Request,
+        body: &Json,
+        state: &State,
+        path: &str,
+    ) -> bool {
+        if path.ends_with("/api/ps") {
+            let loaded = *state.loaded_context.lock().expect("loaded lock");
+            let models = loaded.map_or_else(Vec::new, |window| {
+                vec![json!({"name": MODEL, "model": MODEL, "context_length": window, "size_vram": 1})]
+            });
+            return write_json(stream, 200, &json!({"models": models}));
+        }
+        if path.ends_with("/api/show") {
+            return write_json(
+                stream,
+                200,
+                &json!({"capabilities": ["completion", "tools"],
+                        "model_info": {"standin.context_length": CONTEXT_LENGTH}}),
+            );
+        }
+        if request.method != "POST" {
+            return write_json(stream, 404, &json!({"error": "stand-in: unknown path"}));
+        }
+        let window = body.get("options").and_then(|options| options.get("num_ctx")).and_then(Json::as_i64);
+        let messages = body.get("messages").map(Json::to_string).unwrap_or_default();
+        if let (Some(limit), Some(window)) = (load_limit(&messages), window) {
+            if window > limit {
+                return write_json(
+                    stream,
+                    500,
+                    &json!({"error": format!(
+                        "model requires more system memory for a {window}-token context than is available (stand-in limit {limit})"
+                    )}),
+                );
+            }
+        }
+        *state.loaded_context.lock().expect("loaded lock") = Some(window.unwrap_or(4096));
+        let chat = chat_shaped(body);
+        let streaming = body.get("stream").and_then(Json::as_bool).unwrap_or(true);
+        let player = latest_player_message(&chat);
+        match opening_script(&chat, state).unwrap_or_else(|| script(&player, state)) {
+            Script::Hold => {
+                hold(stream, state, false);
+                false
+            }
+            Script::Fail => {
+                let _ = stream.shutdown(Shutdown::Both);
+                false
+            }
+            Script::Late => {
+                hold(stream, state, true) && answer(stream, &chat, &player, state, streaming, window)
+            }
+            Script::Answer => answer(stream, &chat, &player, state, streaming, window),
+        }
+    }
+
+    fn load_limit(messages: &str) -> Option<i64> {
+        static MARKER: OnceLock<Regex> = OnceLock::new();
+        let marker = MARKER.get_or_init(|| Regex::new(r"\[load-limit:([0-9]+)\]").expect("static pattern"));
+        marker.captures(messages).and_then(|captures| captures[1].parse().ok())
+    }
+
+    /// The request as Chat Completions writes it, so the stand-in plans the same reply: a call's
+    /// arguments as text.
+    fn chat_shaped(body: &Json) -> Json {
+        let mut chat = body.clone();
+        if let Some(messages) = chat.get_mut("messages").and_then(Json::as_array_mut) {
+            for message in messages {
+                for call in message.get_mut("tool_calls").and_then(Json::as_array_mut).into_iter().flatten() {
+                    if let Some(function) = call.get_mut("function").and_then(Json::as_object_mut) {
+                        if let Some(arguments) = function.get("arguments").filter(|value| !value.is_string())
+                        {
+                            let text = arguments.to_string();
+                            function.insert("arguments".into(), Json::String(text));
+                        }
+                    }
+                }
+            }
+        }
+        chat
+    }
+
+    fn line(message: Json, done: Option<(&str, i64)>) -> Json {
+        let mut line = json!({"model": MODEL, "created_at": "2023-11-14T22:13:20Z", "message": message,
+                              "done": done.is_some()});
+        if let Some((reason, prompt_tokens)) = done {
+            line["done_reason"] = json!(reason);
+            line["prompt_eval_count"] = json!(prompt_tokens);
+            line["eval_count"] = json!(30);
+        }
+        line
+    }
+
+    fn answer(
+        stream: &TcpStream,
+        chat: &Json,
+        player: &str,
+        state: &State,
+        streaming: bool,
+        window: Option<i64>,
+    ) -> bool {
+        if !state.delay.is_zero() {
+            std::thread::sleep(state.delay);
+        }
+        let measured =
+            state.measured_usage.load(Ordering::SeqCst).then(|| (chat.to_string().len() as i64 + 3) / 4);
+        let prompt_tokens = full_context(player, state).or(measured).unwrap_or(PROMPT_TOKENS);
+        if let (Some(window), Some(tokens)) = (window, measured) {
+            if tokens > window {
+                let inner = json!({"error": {"code": 400, "type": "exceed_context_size_error",
+                    "message": format!("request ({tokens} tokens) exceeds the available context size ({window} tokens), try increasing it"),
+                    "n_prompt_tokens": tokens, "n_ctx": window}});
+                return write_json(stream, 400, &json!({"error": inner.to_string()}));
+            }
+        }
+        let lines: Vec<Json> = if think_only(player, state) {
+            vec![
+                line(
+                    json!({"role": "assistant", "content": "", "thinking": "The player wants the gate."}),
+                    None,
+                ),
+                line(json!({"role": "assistant", "content": ""}), Some(("length", prompt_tokens))),
+            ]
+        } else {
+            match plan_reply(chat, player, state.narration) {
+                Reply::ToolCall { tool, arguments, id } => {
+                    let arguments: Json = serde_json::from_str(&arguments).unwrap_or_else(|_| json!({}));
+                    vec![
+                        line(
+                            json!({"role": "assistant", "content": "", "tool_calls": [
+                                {"id": id, "function": {"index": 0, "name": tool, "arguments": arguments}}]}),
+                            None,
+                        ),
+                        line(json!({"role": "assistant", "content": ""}), Some(("stop", prompt_tokens))),
+                    ]
+                }
+                Reply::Text(text) => {
+                    let words: Vec<&str> = text.split(' ').collect();
+                    let mut lines: Vec<Json> = words
+                        .iter()
+                        .enumerate()
+                        .map(|(position, word)| {
+                            let piece = if position == words.len() - 1 {
+                                (*word).to_owned()
+                            } else {
+                                format!("{word} ")
+                            };
+                            line(json!({"role": "assistant", "content": piece}), None)
+                        })
+                        .collect();
+                    lines.push(line(
+                        json!({"role": "assistant", "content": ""}),
+                        Some(("stop", prompt_tokens)),
+                    ));
+                    lines
+                }
+            }
+        };
+        if !streaming {
+            // One object: the whole reply in the final line's place.
+            let mut whole = lines.last().cloned().unwrap_or(Json::Null);
+            let content: String =
+                lines.iter().filter_map(|line| line["message"]["content"].as_str()).collect();
+            whole["message"]["content"] = json!(content);
+            if let Some(calls) = lines.iter().find_map(|line| line["message"].get("tool_calls").cloned()) {
+                whole["message"]["tool_calls"] = calls;
+            }
+            return write_json(stream, 200, &whole);
+        }
+        let mut body = String::new();
+        for line in &lines {
+            body.push_str(&line.to_string());
+            body.push('\n');
+        }
+        let head = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        );
+        let _ = write_all(stream, head.as_bytes()) && write_all(stream, body.as_bytes());
+        false
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1028,6 +1234,7 @@ mod tests {
             changed: Condvar::new(),
             closing: AtomicBool::new(false),
             connections: Mutex::new(Vec::new()),
+            loaded_context: Mutex::new(None),
         }
     }
 

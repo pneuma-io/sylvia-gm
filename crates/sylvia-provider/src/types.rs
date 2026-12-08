@@ -284,6 +284,19 @@ pub struct ContextFigures {
     pub runtime_context_observed_at: Option<String>,
     pub context_observed_at: Option<String>,
     pub configured_runtime_mismatch: bool,
+    /// The window Sylvia asks the server to load the model with (Ollama's `num_ctx`), once it has
+    /// chosen one for the session; then also `context_window`.
+    pub requested_context_window: Option<i64>,
+    /// Where `requested_context_window` came from: `player_override`, `sylvia_sized`,
+    /// `reduced_after_load_failure` or `grown_after_compaction`.
+    pub requested_context_source: String,
+    /// The least window the session's opening and reply need; a window that fails to load is
+    /// halved, never below this.
+    pub requested_context_floor: Option<i64>,
+    /// The most the model takes (its `context_length`), when known.
+    pub requested_context_max: Option<i64>,
+    /// The smallest window the model failed to load with: growth stays below it.
+    pub requested_context_failed_at: Option<i64>,
 }
 
 /// A runtime's live context figures, shared by every clone of its `ModelInfo`.
@@ -473,6 +486,11 @@ impl ModelInfo {
             runtime_context_observed_at: self.runtime_context_observed_at.clone(),
             context_observed_at: self.context_observed_at.clone(),
             configured_runtime_mismatch: self.configured_runtime_mismatch,
+            requested_context_window: None,
+            requested_context_source: String::new(),
+            requested_context_floor: None,
+            requested_context_max: None,
+            requested_context_failed_at: None,
         }
     }
 
@@ -776,6 +794,33 @@ pub struct TimeoutConfig {
 impl Default for TimeoutConfig {
     fn default() -> Self {
         Self { connect: 15.0, read: 120.0, write: 30.0, pool: 5.0, stream_health_interval: 60.0 }
+    }
+}
+
+/// How long a local model server may stay silent while it is working.
+/// A local server sends nothing while it loads the model and reads the prompt, and Ollama holds a
+/// tool call back until the model has written all of it: measured on qwen3:14b, 60 s of silence
+/// for a 279-token call on the GPU, and 1.4 s a token with part of the model on the CPU, so a
+/// 1,000-token Campaign File update is about 23 minutes of silence in a healthy reply. Cline
+/// bounds only the wait for Ollama's response to start (5 minutes) and never interrupts a
+/// streaming body; OpenCode waits 15 minutes between chunks by default. Sylvia keeps a 30-minute
+/// bound as a safety net for a hung server; the player can Stop at any time.
+///
+/// "Local" is the connection's preset, not its address ([`ModelInfo::local_server`]): Ollama,
+/// LM Studio, llama.cpp, vLLM and LocalAI at whatever address they run (localhost, a LAN machine,
+/// `host.docker.internal`, a GPU box elsewhere). A custom or hosted connection keeps the hosted
+/// bounds even at a local address, as it may be a local proxy to a hosted service.
+pub const LOCAL_SILENCE_SECONDS: f64 = 1_800.0;
+
+impl TimeoutConfig {
+    /// The default timeouts, with a [`LOCAL_SILENCE_SECONDS`] read bound for a local model
+    /// server's model.
+    pub fn for_model(model: &ModelInfo) -> Self {
+        let mut timeouts = Self::default();
+        if model.local_server() {
+            timeouts.read = timeouts.read.max(LOCAL_SILENCE_SECONDS);
+        }
+        timeouts
     }
 }
 

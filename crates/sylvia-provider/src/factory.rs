@@ -161,7 +161,7 @@ impl DefaultProviderFactory {
             // `transport in {"chat_completions", "responses"}`: one provider, the transport chosen
             // inside it (Responses ported by lane 5).
             transport::CHAT_COMPLETIONS | transport::RESPONSES => {
-                let timeouts = TimeoutConfig::default();
+                let timeouts = TimeoutConfig::for_model(&model_info);
                 let client = (self.client)(&timeouts).map_err(|error| match error {
                     ProxyError::Value(message) => value_error(message),
                     ProxyError::Internal(message) => internal("InvalidURL", message),
@@ -185,7 +185,7 @@ impl DefaultProviderFactory {
             // Python also passes `timeout=config.timeout`, which the provider stores and never
             // reads.
             transport::ANTHROPIC_MESSAGES => {
-                let timeouts = TimeoutConfig::default();
+                let timeouts = TimeoutConfig::for_model(&model_info);
                 let client = (self.client)(&timeouts).map_err(|error| match error {
                     ProxyError::Value(message) => value_error(message),
                     ProxyError::Internal(message) => internal("InvalidURL", message),
