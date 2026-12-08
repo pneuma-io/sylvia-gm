@@ -37,7 +37,7 @@ fn admission(case: &Json) -> Json {
                     serde_json::from_str(include_str!("vectors/catalog_tool_vectors.json")).unwrap();
                 hex(catalog["riichi"]["runtime_hex"].as_str().unwrap())
             } else {
-                // Python recorded these with 0.4.1's shipped runtimes and their declarations.
+                // Recorded with 0.4.1's shipped runtimes and their declarations.
                 std::fs::read(recorded(reference["source"].as_str().unwrap())).unwrap()
             }
         }

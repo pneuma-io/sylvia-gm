@@ -1,7 +1,7 @@
 //! Compare sylvia_app::package_runtime::validate_package_runtime with the frozen Python.
 //!
 //! Regenerate with `tests/vectors/generate_package_runtime_vectors.py` (needs the snapshot's
-//! Python). The SRD Lite runtime is 0.4.1's, as Python recorded it (the frozen copy in
+//! Python). The SRD Lite runtime is 0.4.1's, as recorded (the frozen copy in
 //! `tests/fixtures/shipped-0.4.1`); the signal-and-static fixture is read from the repository.
 
 mod intended;

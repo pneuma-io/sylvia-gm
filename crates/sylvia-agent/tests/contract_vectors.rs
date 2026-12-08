@@ -34,7 +34,7 @@ fn small() -> JsonMap {
 }
 
 fn schemas() -> HashMap<String, (JsonMap, ArgumentContract)> {
-    // Python recorded these on 0.4.1's shipped SRD Lite record (the frozen copy; see its README).
+    // Recorded on 0.4.1's shipped SRD Lite record (the frozen copy; see its README).
     let record: J = serde_json::from_str(include_str!(
         "../../../tests/fixtures/shipped-0.4.1/rulesets/srd-lite/package-record.json"
     ))

@@ -182,7 +182,7 @@ fn builder_foundations_match_python() {
             let rust = outcome(load_builder_skill(name, chosen), python, |skill| {
                 json!(sha256_hex(skill.text.as_bytes()))
             });
-            // A value row 74 already maps to Rust's stays Python's: re-recording never rewrites it.
+            // Re-recording never rewrites a recorded value that `row_74` already maps to this one.
             if row_74(python) != rust {
                 recorded["skills"][index]["loads"][reference.as_str()] = rust.clone();
             }

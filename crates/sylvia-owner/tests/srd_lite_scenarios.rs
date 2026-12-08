@@ -331,7 +331,7 @@ fn sleep_resolves_with_the_ready_party_on_the_map() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #736: a spell's range to a point counts squares too. The bard casts Sleep at a point 12
+/// A spell's range to a point counts squares too. The bard casts Sleep at a point 12
 /// squares away diagonally: 60 ft on the grid, Sleep's range, where the straight line (84.9 ft)
 /// refused it.
 #[test]
@@ -412,7 +412,7 @@ fn the_player_bard_casts_sleep_on_her_turn() {
 /// A creature prepared with ability scores and no `*_save` inputs saves with its ability
 /// modifiers, as a creature that isn't proficient does (SRD 5.2.1). Before 0.3.30 its saving
 /// throw modifiers were empty: Sleep was accepted at begin, then its completion failed with the
-/// generic `tool_execution_failed` ("Mapping key 'wisdom' is unavailable"), a #291 accept-then-fail.
+/// generic `tool_execution_failed` ("Mapping key 'wisdom' is unavailable").
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_without_prepared_saves_uses_its_ability_modifiers() {
@@ -476,7 +476,7 @@ fn walled_fight(geometry: Vec<J>, zones: Vec<J>) -> J {
     )
 }
 
-/// #276: walls (and a zone) without `occupies_cells` and `metadata` start the fight. Before
+/// Walls (and a zone) without `occupies_cells` and `metadata` start the fight. Before
 /// 0.3.30 the scene failed deep inside `spatial_query` ("Spatial object uses a closed schema at
 /// $.geometry[0]") and the GM got the generic `tool_execution_failed`. The package now fills
 /// `occupies_cells` (the engine's own default, true) and `metadata` ({}) before the scene is
@@ -518,7 +518,7 @@ fn walls_without_occupies_cells_or_metadata_start_the_fight() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #276: a wall without its volume is refused before initiative (the scripted dice allow no
+/// A wall without its volume is refused before initiative (the scripted dice allow no
 /// roll), and the refusal names the field instead of the generic `tool_execution_failed`: the
 /// typed `combat_scenes` schema lets the host's input check name the path.
 #[test]
@@ -641,7 +641,7 @@ fn hostile(actor: &str, toward: &str) -> J {
 const LASTING: &str = "sylvia.srd-lite.bg3.state";
 const ENTITIES: &str = "sylvia.srd-lite.bg3.entities";
 
-/// #326: a failed Dissonant Whispers save spends the target's Reaction, and it moves as far from
+/// A failed Dissonant Whispers save spends the target's Reaction, and it moves as far from
 /// the caster as its Speed allows (SRD 5.2.1). Before 0.3.30 the wolf took the damage and stayed
 /// beside the bard. Now the failed save owes a retreat: the GM starts it, moves the wolf with the
 /// ordinary scene movement (so Opportunity Attacks apply), and finishes it; the bard's turn then
@@ -673,7 +673,7 @@ fn dissonant_whispers_makes_the_target_flee_with_its_reaction() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #326 with #291's resolve-first (Daniel, 5 Dec 2026): ending the bard's turn while the retreat
+/// Ending the bard's turn while the retreat
 /// is owed ends the retreat where the wolf is (`end_srd_reaction_retreat`) before the turn ends,
 /// and the turn's result lists it.
 #[test]
@@ -697,7 +697,7 @@ fn ending_the_turn_resolves_an_owed_retreat_first() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #326: the retreat can't stop short while the wolf has Speed left and a route away; the refusal
+/// The retreat can't stop short while the wolf has Speed left and a route away; the refusal
 /// says what is missing.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -726,9 +726,9 @@ fn the_retreat_cannot_stop_short() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #326: the retreating wolf leaves the bard's reach and provokes her Opportunity Attack, which
+/// The retreating wolf leaves the bard's reach and provokes her Opportunity Attack, which
 /// drops it. The retreat then ends where it fell, and the bard's turn resumes. Before 0.3.30 a
-/// character never had the Opportunity Attack Reaction (#695).
+/// character never had the Opportunity Attack Reaction.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_opportunity_attack_can_drop_the_retreating_target() {
@@ -768,7 +768,7 @@ fn an_opportunity_attack_can_drop_the_retreating_target() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #326: ending the fight while a retreat is owed releases it.
+/// Ending the fight while a retreat is owed releases it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn ending_the_fight_releases_an_owed_retreat() {
@@ -788,7 +788,7 @@ fn ending_the_fight_releases_an_owed_retreat() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #326: a wolf that already spent its Reaction (on an Opportunity Attack as the bard stepped
+/// A wolf that already spent its Reaction (on an Opportunity Attack as the bard stepped
 /// back) owes no retreat after failing its save; the damage still applies.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -830,7 +830,7 @@ fn a_target_without_its_reaction_owes_no_retreat() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #326: a target with Speed 0 can't move, so no retreat is owed and its Reaction is kept; the
+/// A target with Speed 0 can't move, so no retreat is owed and its Reaction is kept; the
 /// damage still applies.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -868,7 +868,7 @@ fn inspire(ally: &str, distance: f64) -> J {
     )
 }
 
-/// #281: the player bard gives Bram a Bardic Inspiration die with her Bonus Action in a fight.
+/// The player bard gives Bram a Bardic Inspiration die with her Bonus Action in a fight.
 /// Before 0.3.30 SRD Lite had no operation for it: the ready bard showed 3 uses, and the GM had to
 /// refuse.
 #[test]
@@ -908,7 +908,7 @@ fn the_bard_gives_bardic_inspiration_in_a_fight() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #281: a creature holds one die at a time, and the ally must be within 60 feet; each refusal
+/// A creature holds one die at a time, and the ally must be within 60 feet; each refusal
 /// says why and spends nothing.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -943,7 +943,7 @@ fn bardic_inspiration_refusals_name_the_rule() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #281: Bram fails a check while holding the die; as a character he is asked whether to roll it,
+/// Bram fails a check while holding the die; as a character he is asked whether to roll it,
 /// and the turn waits for the answer.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -975,7 +975,7 @@ fn a_character_holding_the_die_is_asked_after_a_failed_check() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #281: a creature that isn't a character uses its die by itself when it could turn a failure
+/// A creature that isn't a character uses its die by itself when it could turn a failure
 /// into a success. The bard (oddly, but by the rules) inspires the wolf, then casts Dissonant
 /// Whispers: its save of 10 + 1 misses DC 13 by 2, the d6 adds 4, and the save succeeds, so it
 /// takes half damage and owes no retreat.
@@ -1023,7 +1023,7 @@ fn a_creature_holding_the_die_uses_it_when_it_could_succeed() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #291, no accept-then-fail: Sleep begun without naming its material focus is refused before any
+/// Sleep begun without naming its material focus is refused before any
 /// casting window opens, with the reason the completion would give, and no slot is spent. SRD
 /// Lite's begin checks already reach every refusal its completion has; the host's dry run
 /// (action_guarantee_runs.rs proves it on a synthetic runtime) keeps it so for any later gap.
@@ -1108,7 +1108,7 @@ fn fissure_fight(after: Vec<J>, expect: J, id: &str) -> JsonMap {
     play(scenario)
 }
 
-/// #291 and #731: a turn end that drops a creature into a fall (an Earthquake fissure handed off
+/// A turn end that drops a creature into a fall (an Earthquake fissure handed off
 /// by `end_combat_turn`) lands it in the same call (`resolved_after`), so the next creature's turn
 /// starts with nothing open. Before, completing any fall in a mapped scene failed, and the dry
 /// run made the turn end itself fail; and a fall the turn end opened outlived the turn.
@@ -1177,7 +1177,7 @@ fn wolf_turn_at(id: &str, at: [f64; 3], after: Vec<J>, rolls: Vec<J>, expect: J)
     }))
 }
 
-/// #291: the wolf's Bite with its distance and both sight facts left out. On the map the engine
+/// The wolf's Bite with its distance and both sight facts left out. On the map the engine
 /// measures them (5 ft, gap between the two spaces; each can see the other), the result lists
 /// them, and the Bite lands (at Disadvantage: the bard is Dodging).
 #[test]
@@ -1211,7 +1211,7 @@ fn a_bite_measures_its_distance_and_sight_on_the_map() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #291: the GM says the wolf is 5 ft away, but on the map it is 30 ft away. The measured
+/// The GM says the wolf is 5 ft away, but on the map it is 30 ft away. The measured
 /// distance wins, so the Bite is refused as out of reach before anything is rolled or saved, and
 /// the refusal says what was measured (PR 3h): 30 ft from the map, where the GM gave 5.
 #[test]
@@ -1359,7 +1359,7 @@ fn oren_blesses(id: &str, extra: J, expect: J) -> JsonMap {
     }))
 }
 
-/// #291 part E2b2: Bless on a target list with its list facts left out. Sylvia measures each
+/// Bless on a target list with its list facts left out. Sylvia measures each
 /// target from the caster and combines them: the farthest is 20 ft (grid), the caster sees and has
 /// a clear path to all of them, can't touch them all, and none has cover. No single-target fact is
 /// measured, since this cast names no single target.
@@ -1383,7 +1383,7 @@ fn bless_measures_its_target_list_on_the_map() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #291 part E2b4: after a fight the map isn't kept current, so Sylvia doesn't measure from it.
+/// After a fight the map isn't kept current, so Sylvia doesn't measure from it.
 /// The fighter stood 30 ft away when the fight ended; the bard's Cure Wounds outside the fight
 /// goes by the GM's "within touch". Measured from the old map, it would be out of touch and
 /// refused.
@@ -1420,7 +1420,7 @@ fn after_a_fight_the_old_map_is_not_measured() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #291: `witness_state_ids` lists every placed creature, other than the target, that can see the
+/// `witness_state_ids` lists every placed creature, other than the target, that can see the
 /// target: here the fighter and the attacking wolf itself. Its one use, Calm Emotions ending when
 /// the calm creature witnesses damage to an ally, means "saw the damage happen", which the
 /// attacker does.
@@ -1487,7 +1487,7 @@ fn bard_attacks_wolf_at(id: &str, bard_at: [f64; 3], wolf_body: J, mode: &str, r
     }))
 }
 
-/// #736: a diagonal neighbour is within a 5-ft reach on the grid. The weapon attack checks reach
+/// A diagonal neighbour is within a 5-ft reach on the grid. The weapon attack checks reach
 /// with the relation node's distance: 5 ft on the grid, where the straight line (7.07 ft) refused
 /// it ("The actual weapon target is beyond range or lacks a clear path on this plane.").
 #[test]
@@ -1503,7 +1503,7 @@ fn a_dagger_reaches_a_diagonal_neighbour() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #736: a circle footprint's radius bounds its space. The wolf's body is a 5-ft circle (radius
+/// A circle footprint's radius bounds its space. The wolf's body is a 5-ft circle (radius
 /// 2.5 ft) centred 7.5 ft from the bard, so its space's edge is 5 ft away on the grid and the
 /// dagger reaches it. Measured from the circle's centre (10 ft on the grid) it was refused.
 #[test]
@@ -1521,7 +1521,7 @@ fn a_dagger_reaches_the_edge_of_a_circle_footprint() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #736 near a range limit: a dagger thrown at the wolf 12 squares away diagonally is 60 ft on the
+/// A dagger thrown at the wolf 12 squares away diagonally is 60 ft on the
 /// grid, exactly its long range (at Disadvantage); the straight line (84.9 ft) refused it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -1541,7 +1541,7 @@ fn a_thrown_dagger_reaches_its_long_range_diagonally() {
 }
 
 /// The bard's dagger attack on the wolf beside her, her saved state changed by `patch`, the
-/// attack's arguments by `arguments` (#291 E3: facts from the creatures' records).
+/// attack's arguments by `arguments`.
 fn bard_attacks_wolf_with(id: &str, patch: J, arguments: J, rolls: Vec<J>, expect: Vec<J>) -> JsonMap {
     let (bard, mut bard_state) = rift_member(0, "neri", None);
     for (key, value) in patch.as_object().unwrap() {
@@ -1680,7 +1680,7 @@ fn a_recorded_medicine_modifier_is_measured() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #750: a Combat map attack sends no distance or sight; the map measures them. On her turn the
+/// A Combat map attack sends no distance or sight; the map measures them. On her turn the
 /// player bard picks Melee (Dex) on the wolf beside her. The panel action's preview, which checks
 /// its inputs and the player's checks as execution does, is offered: the measured facts fill the
 /// inputs the panel leaves out. Without them it was refused for the missing `attack_distance`.
@@ -1720,8 +1720,8 @@ fn a_combat_map_attack_uses_the_measured_distance_and_sight() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #706: Font of Inspiration. A level 5 bard regains her Bardic Inspiration on a Short Rest; the
-/// rest reads her level from her classes, since no saved character has `bard_level`. Also #284:
+/// Font of Inspiration. A level 5 bard regains her Bardic Inspiration on a Short Rest; the
+/// rest reads her level from her classes, since no saved character has `bard_level`. Also:
 /// Creature Prepared names the creature without its internal ID, and Time Passed shows a duration.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -1753,7 +1753,7 @@ fn a_level_five_bard_regains_bardic_inspiration_on_a_short_rest() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #750 through the queue: the player queues a Combat map attack that sends no distance or sight,
+/// The player queues a Combat map attack that sends no distance or sight,
 /// and runs the queue. Composing it doesn't check required inputs (it binds the step without
 /// simulating it) and its warning check sees the measured facts; the step's run measures them as a
 /// direct panel action does, previews, confirms and commits. Before, the run's preview and
@@ -1797,7 +1797,7 @@ fn a_queued_combat_map_attack_measures_when_it_runs() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #750, confirmed directly: the player presses Combat map Melee (Dex) on the wolf beside her and
+/// Confirmed directly: the player presses Combat map Melee (Dex) on the wolf beside her and
 /// confirms it. The panel sends no distance or sight; the map measures them, and the preview and
 /// the confirmed execution bind the same selection, so the attack commits. Before, the
 /// confirmation never matched ("Preview and confirm the current action first").
@@ -1994,7 +1994,7 @@ fn ending_the_turn_resolves_an_open_cast_from_0_4_1_first() {
 }
 
 /// A GM turn that opens the companion bard's Vicious Mockery window (`action-1`) at the wolf and
-/// is stopped there (`stopped`: true, or "0.4.1" for owners before #779), then `after`.
+/// is stopped there (`stopped`: true, or "0.4.1" for owners before Stop Session settled it), then `after`.
 fn stopped_mid_cast(id: &str, stopped: J, after: Vec<J>) -> J {
     let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
     let mut steps =

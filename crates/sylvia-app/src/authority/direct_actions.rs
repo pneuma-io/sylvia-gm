@@ -456,7 +456,7 @@ pub(super) fn measured_parameters(
     }
 }
 
-/// `_check_player_action(tool, parameters, snapshot, player_view=...)`: the package's own checks,
+/// `check_player_action(tool, parameters, snapshot, player_view)`: the package's own checks,
 /// at projection and right before execution; a player's view sees only known geometry.
 pub(super) fn check_player_action(
     tool: &super::content_reads::CatalogTool,

@@ -474,7 +474,7 @@ fn admitted_tool(
     Ok(tool)
 }
 
-/// The facts the Ruleset measures, filled before the inputs are checked (#291), and the facts
+/// The facts the Ruleset measures, filled before the inputs are checked, and the facts
 /// it measured. A measuring refusal is the action's; any other measuring failure leaves the
 /// parameters as sent, for the input checks to judge.
 fn measured_inputs(

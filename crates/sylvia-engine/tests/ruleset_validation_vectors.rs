@@ -28,7 +28,7 @@ use sylvia_engine::ruleset::{
 };
 use sylvia_engine::EngineError;
 
-/// The SRD Lite runtime 0.4.1 shipped, which Python's record describes (parity on 0.4.1's inputs:
+/// The SRD Lite runtime 0.4.1 shipped, which the record describes (parity on 0.4.1's inputs:
 /// docs/rust-port/comparison-tool.md, "Re-recording a behaviour vector").
 const SRD_LITE: &str =
     include_str!("../../../tests/fixtures/shipped-0.4.1/rulesets/srd-lite/runtime/ruleset.yaml");
@@ -170,7 +170,7 @@ fn shipped_rulesets_validate_as_python() {
     }
 }
 
-/// The SRD Lite that ships now validates with no errors, its action guarantees included. Python's
+/// The SRD Lite that ships now validates with no errors, its action guarantees included. The
 /// record above is about 0.4.1's runtime; this is the check on the current one.
 #[test]
 fn the_shipped_srd_lite_validates_cleanly() {

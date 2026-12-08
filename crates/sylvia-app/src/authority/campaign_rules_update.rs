@@ -679,7 +679,7 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
         else {
             return None;
         };
-        // An input the model no longer sees is guidance, as long as an earlier call that left it
+        // An input now hidden from the model is guidance, as long as an earlier call that left it
         // out is still complete: it is optional, or it has a default the host fills.
         let hidden = |child: &JsonMap| child.get("x-sylvia-gm-model-hidden") == Some(&Json::Bool(true));
         if hidden(&right) && !hidden(&left) && now_required.contains(name) && !right.contains_key("default") {
@@ -853,7 +853,7 @@ fn surface_presentation_equal(a: &SurfaceDeclaration, b: &SurfaceDeclaration) ->
         && same_value(&actions(a), &actions(b))
 }
 
-/// The same panel whose actions now leave out fixed inputs their tool measures (#291, #750): each
+/// The same panel whose actions now leave out fixed inputs their tool measures: each
 /// action unchanged but for its `params`, which keep every value they still give, and every input
 /// left out is a measured fact (`x-sylvia-gm-fact`) of the action's tool in the new package. A
 /// saved button, pin or queued step names the action and re-resolves its inputs from the current
@@ -1525,7 +1525,7 @@ mod tests {
         }
     }
 
-    /// #750: a panel action may leave out fixed inputs its tool now measures; leaving out any
+    /// A panel action may leave out fixed inputs its tool now measures; leaving out any
     /// other input, or changing a value it still gives, is not reviewed.
     #[test]
     fn a_panel_may_leave_out_inputs_its_tool_measures() {

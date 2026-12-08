@@ -1,5 +1,5 @@
 //! What both package mechanic replays share: building a case's declaration, context and runtime,
-//! and running it into the generator's record shape. Python recorded them on 0.4.1's shipped
+//! and running it into the generator's record shape. They were recorded on 0.4.1's shipped
 //! runtimes, which are read from the frozen copy (`shipped::recorded`).
 
 #[path = "../shipped/mod.rs"]
