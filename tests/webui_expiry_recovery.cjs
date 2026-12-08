@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant } = require('./browser_timeouts.cjs');
 
 const backend = process.env.SYLVIA_TEST_WEBUI_BACKEND;
 const origin = 'https://sylvia.example.ts.net';
@@ -19,7 +20,7 @@ test('expired sessions recover active interview and Builder drafts without repla
         ? { width: 1280, height: 900 } : { width: 390, height: 844 } });
       try {
         const page = await context.newPage();
-        page.setDefaultTimeout(10000);
+        loadTolerant(page);
         const commands = [], requests = [], errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.route(`${origin}/**`, async route => {

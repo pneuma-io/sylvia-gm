@@ -2,10 +2,11 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {chromium} = require('playwright');
+const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
-test('negative-bounds empty maps focus arriving bodies and preserve user camera through refresh and reopen', {timeout: 45000}, async () => {
+test('negative-bounds empty maps focus arriving bodies and preserve user camera through refresh and reopen', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined,
     args: ['--disable-gpu']});
   try {
@@ -56,7 +57,7 @@ test('negative-bounds empty maps focus arriving bodies and preserve user camera 
 });
 
 for (const renderer of ['coordinate_map', 'tactical_grid']) {
-test(`zoom preserves the chosen world centre and visible bodies (${renderer})`, {timeout: 30000}, async () => {
+test(`zoom preserves the chosen world centre and visible bodies (${renderer})`, { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined,
     args: ['--disable-gpu']});
   try {

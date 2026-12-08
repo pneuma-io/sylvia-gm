@@ -14,7 +14,7 @@
   let totalCount = 0;
 
   const $ = (id) => document.getElementById(id);
-  const text = (value) => value == null ? '' : String(value);
+  const text = (value) => (value == null ? '' : String(value));
   const lowerJson = (value) => text(JSON.stringify(value)).toLowerCase();
 
   function clearRecords() {
@@ -27,7 +27,8 @@
 
   function privateReasoning(record) {
     const haystack = [record.kind, record.input_stage, record.output_stage, record.role]
-      .map((value) => text(value).toLowerCase()).join(' ');
+      .map((value) => text(value).toLowerCase())
+      .join(' ');
     return haystack.includes('reasoning') || haystack.includes('private');
   }
 
@@ -57,7 +58,7 @@
     const summary = document.createElement('summary');
     const kind = document.createElement('span');
     kind.className = 'record-kind';
-    kind.textContent = text(record && record.kind || 'audit_record');
+    kind.textContent = text((record && record.kind) || 'audit_record');
     if (privateReasoning(record)) {
       const badge = document.createElement('span');
       badge.className = 'private-badge';
@@ -72,27 +73,30 @@
     ordinal.textContent = `#${index + 1}`;
     summary.append(kind, meta, ordinal);
     details.append(summary);
-    details.addEventListener('toggle', () => {
-      if (!details.open || details.querySelector('pre')) return;
-      const pre = document.createElement('pre');
-      pre.textContent = JSON.stringify(record, null, 2);
-      details.append(pre);
-    }, {once: true});
+    details.addEventListener(
+      'toggle',
+      () => {
+        if (!details.open || details.querySelector('pre')) return;
+        const pre = document.createElement('pre');
+        pre.textContent = JSON.stringify(record, null, 2);
+        details.append(pre);
+      },
+      { once: true },
+    );
     return details;
   }
 
   function render() {
     const query = $('audit-search').value.trim().toLowerCase();
     const visible = query
-      ? records.map((record, index) => ({record, index}))
-        .filter(({record}) => lowerJson(record).includes(query))
-      : records.map((record, index) => ({record, index}));
+      ? records.map((record, index) => ({ record, index })).filter(({ record }) => lowerJson(record).includes(query))
+      : records.map((record, index) => ({ record, index }));
     const container = $('audit-records');
     const fragment = document.createDocumentFragment();
     if (!visible.length) {
       fragment.append($('empty-template').content.cloneNode(true));
     } else {
-      for (const {record, index} of visible) {
+      for (const { record, index } of visible) {
         fragment.append(makeRecord(record, nextIndex - records.length + index));
       }
     }
@@ -104,7 +108,7 @@
     $('newer-btn').disabled = polling || nextIndex >= totalCount;
     $('latest-btn').disabled = polling || pageEnd === null;
     if ($('auto-follow').checked && visible.length) {
-      container.lastElementChild?.scrollIntoView({block: 'end'});
+      container.lastElementChild?.scrollIntoView({ block: 'end' });
     }
   }
 
@@ -112,10 +116,9 @@
     if (!invoke || polling) return;
     polling = true;
     try {
-      const status = await invoke('admin_full_audit_status') || {};
+      const status = (await invoke('admin_full_audit_status')) || {};
       const nextEnabled = status.enabled === true;
-      const traceCount = Number.isSafeInteger(status.trace_count) && status.trace_count >= 0
-        ? status.trace_count : 0;
+      const traceCount = Number.isSafeInteger(status.trace_count) && status.trace_count >= 0 ? status.trace_count : 0;
       totalCount = traceCount;
       if (!nextEnabled) {
         enabled = false;
@@ -136,13 +139,17 @@
       if (nextIndex !== end || records.length !== end - start) {
         const page = [];
         for (let index = start; index < end; index += 1) {
-          const projection = await invoke('admin_full_audit_record', {index}) || {};
-          page.push(projection.trace != null ? projection.trace : {
-            kind: 'audit_record_export_only',
-            index,
-            reason: text(projection.unavailable_reason || 'live_view_unavailable'),
-            bytes: projection.bytes == null ? null : Number(projection.bytes),
-          });
+          const projection = (await invoke('admin_full_audit_record', { index })) || {};
+          page.push(
+            projection.trace != null
+              ? projection.trace
+              : {
+                  kind: 'audit_record_export_only',
+                  index,
+                  reason: text(projection.unavailable_reason || 'live_view_unavailable'),
+                  bytes: projection.bytes == null ? null : Number(projection.bytes),
+                },
+          );
         }
         records.splice(0, records.length, ...page);
         nextIndex = end;
@@ -195,5 +202,7 @@
   }
   render();
   void poll();
-  window.setInterval(() => { void poll(); }, 750);
+  window.setInterval(() => {
+    void poll();
+  }, 750);
 })();

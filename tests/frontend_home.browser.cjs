@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
@@ -35,7 +36,7 @@ function campaigns() {
 
 async function openHome(browser, viewport, { empty = false } = {}) {
   const page = await browser.newPage({ viewport });
-  page.setDefaultTimeout(4000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('https://sylvia-home.test/**', async (route) => {
@@ -99,7 +100,7 @@ const view = (page) => page.evaluate(() => {
 });
 const goHome = async (page) => { await page.locator('#home-btn').click(); assert.equal((await view(page)).view, 'home'); };
 
-test('Home Builder stays available to explain model setup after real model refresh', { timeout: 60000 }, async () => {
+test('Home Builder stays available to explain model setup after real model refresh', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openHome(browser, { width: 1400, height: 900 }, { empty: true });
@@ -120,7 +121,7 @@ test('Home Builder stays available to explain model setup after real model refre
   } finally { await browser.close(); }
 });
 
-test('Home groups campaigns by Ruleset and Setting and explains each state', { timeout: 60000 }, async () => {
+test('Home groups campaigns by Ruleset and Setting and explains each state', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openHome(browser, { width: 1400, height: 900 });
@@ -174,7 +175,7 @@ test('Home groups campaigns by Ruleset and Setting and explains each state', { t
   } finally { await browser.close(); }
 });
 
-test('Home navigation keeps session selection and drafts, and dialogs cancel cleanly', { timeout: 60000 }, async () => {
+test('Home navigation keeps session selection and drafts, and dialogs cancel cleanly', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openHome(browser, { width: 1400, height: 900 });
@@ -261,7 +262,7 @@ test('Home navigation keeps session selection and drafts, and dialogs cancel cle
   } finally { await browser.close(); }
 });
 
-test('Ready campaign start offers the default saved in Settings, not the open chat model (#280)', { timeout: 60000 }, async () => {
+test('Ready campaign start offers the default saved in Settings, not the open chat model (#280)', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openHome(browser, { width: 1280, height: 800 });
@@ -297,7 +298,7 @@ test('Ready campaign start offers the default saved in Settings, not the open ch
   } finally { await browser.close(); }
 });
 
-test('Home and Play return to a stopped Game Master before the campaign Builder', { timeout: 60000 }, async () => {
+test('Home and Play return to a stopped Game Master before the campaign Builder', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openHome(browser, { width: 1400, height: 900 });
@@ -328,7 +329,7 @@ test('Home and Play return to a stopped Game Master before the campaign Builder'
   } finally { await browser.close(); }
 });
 
-test('Campaign data offers no export or campaign actions on Home', { timeout: 60000 }, async () => {
+test('Campaign data offers no export or campaign actions on Home', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openHome(browser, { width: 1400, height: 900 });
@@ -356,7 +357,7 @@ test('Campaign data offers no export or campaign actions on Home', { timeout: 60
   } finally { await browser.close(); }
 });
 
-test('Home archive, restore, keyboard focus and narrow layout', { timeout: 60000 }, async () => {
+test('Home archive, restore, keyboard focus and narrow layout', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openHome(browser, { width: 1400, height: 900 });

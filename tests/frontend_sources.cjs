@@ -14,6 +14,9 @@
 //   frontendFile(name, options)     one frontend file's body for a browser route (parts patched)
 //   appText()                       the unpatched page script, for source guards
 //   section(start, end)             unpatched text from `start` up to `end`, within one part
+//   locate(text, snippet)           where `snippet` is in `text`, matched by its tokens: {at, length}
+//   hasCode(text, snippet)          whether `snippet` is in `text`, matched by its tokens
+//   withoutCode(text, snippet)      `text` with the first match of `snippet` taken out
 //   hostSource()                    the desktop host's Rust source, every file under src-tauri/src
 //
 // Options (all optional):
@@ -106,9 +109,31 @@ function appText() {
   return appParts().map(read).join('\n');
 }
 
+// Text a test names (a patch, a section bound, the start line) is found by its tokens, not its
+// layout: any run of whitespace in the source may stand between any two of its characters, and a
+// closing bracket may follow the trailing comma a formatter adds, so formatting the page scripts
+// leaves the tests' snippets valid.
+function pattern(find) {
+  if (typeof find !== 'string') return new RegExp(find.source, find.flags.replace('g', ''));
+  const characters = [...find.replace(/\s+/g, '')];
+  return new RegExp(characters.map((character, index) =>
+    `${index && ')]}'.includes(character) ? ',?\\s*' : ''}${escape(character)}`).join('\\s*'));
+}
+
+function locate(text, find) {
+  const match = pattern(find).exec(text);
+  return match ? { at: match.index, length: match[0].length } : null;
+}
+
+const hasCode = (text, find) => locate(text, find) !== null;
+
+function replaceOnce(text, find, replacement) {
+  const found = locate(text, find);
+  return found ? `${text.slice(0, found.at)}${replacement}${text.slice(found.at + found.length)}` : text;
+}
+
 function partContaining(texts, find, what) {
-  const found = [...texts.keys()].filter((name) => typeof find === 'string' ? texts.get(name).includes(find)
-    : new RegExp(find.source, find.flags.replace('g', '')).test(texts.get(name)));
+  const found = [...texts.keys()].filter((name) => pattern(find).test(texts.get(name)));
   if (found.length !== 1) {
     throw new Error(`${what} ${JSON.stringify(String(find)).slice(0, 120)} is in ${found.length ? found.join(', ') : 'no part'}`);
   }
@@ -118,10 +143,11 @@ function partContaining(texts, find, what) {
 function section(start, end) {
   const texts = new Map(appParts().map((name) => [name, read(name)]));
   const text = texts.get(partContaining(texts, start, 'section start'));
-  const from = text.indexOf(start);
-  const to = text.indexOf(end, from + start.length);
+  const from = locate(text, start);
+  const rest = locate(text.slice(from.at + from.length), end);
+  const to = rest ? from.at + from.length + rest.at : -1;
   if (to < 0) throw new Error(`section end ${JSON.stringify(end)} does not follow ${JSON.stringify(start)} in its part`);
-  return text.slice(from, to);
+  return text.slice(from.at, to);
 }
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -154,7 +180,8 @@ function buildAppFiles({ init = true, expose = {}, inject = [], patches = [] } =
   const texts = new Map(appParts().map((name) => [name, read(name)]));
   for (const [find, replacement] of patches) {
     const name = partContaining(texts, find, 'patch');
-    texts.set(name, texts.get(name).replace(find, replacement));
+    texts.set(name, typeof find === 'string' ? replaceOnce(texts.get(name), find, replacement)
+      : texts.get(name).replace(find, replacement));
   }
   for (const [binding, code] of inject) insertBeforeApi(texts, declaringPart(texts, binding), code);
   // Each part adds the bindings it can see. A name a part neither declares nor imports resolves to
@@ -173,7 +200,7 @@ function buildAppFiles({ init = true, expose = {}, inject = [], patches = [] } =
   }
   if (!init) {
     const name = partContaining(texts, INIT_LINE, 'start line');
-    texts.set(name, texts.get(name).replace(INIT_LINE, ''));
+    texts.set(name, replaceOnce(texts.get(name), INIT_LINE, ''));
   }
   return texts;
 }
@@ -205,5 +232,5 @@ function frontendFile(name, options) {
 
 module.exports = {
   FRONTEND, APP_PARTS, INIT_LINE, read, scripts, appParts, appText, section, appFiles, appSource, runFrontend,
-  frontendFile, hostSource,
+  frontendFile, hostSource, locate, hasCode, withoutCode: (text, find) => replaceOnce(text, find, ''),
 };

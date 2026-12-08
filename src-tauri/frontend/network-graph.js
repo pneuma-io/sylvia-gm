@@ -6,7 +6,11 @@
   const { lateBound, state } = window.SylviaState;
   const { escapeHtml } = window.SylviaDom;
   const {
-    actionBindsActor, gamePanels, panelActionCheckKey, panelIdentifierLabel, playerControlsActor,
+    actionBindsActor,
+    gamePanels,
+    panelActionCheckKey,
+    panelIdentifierLabel,
+    playerControlsActor,
     renderRulesetPanelProjection,
   } = window.SylviaGamePanels;
   // Defined in scripts that load after this one: looked up when called.
@@ -25,8 +29,10 @@
       if (current.actor && !networkControlsActor(current.actor)) current.actor = null;
       return current;
     }
-    const projected = surface.data && surface.data.selection &&
-      typeof surface.data.selection === 'object' ? surface.data.selection : {};
+    const projected =
+      surface.data && surface.data.selection && typeof surface.data.selection === 'object'
+        ? surface.data.selection
+        : {};
     const selection = {
       ...projected,
       ...(current?.actor ? { actor: current.actor } : {}),
@@ -34,19 +40,26 @@
       graph_revision: surface.data.graph_revision,
     };
     if (sameGraph) {
-      const node = surface.data.nodes.find(item => item.id === current.node);
+      const node = surface.data.nodes.find((item) => item.id === current.node);
       if (node) {
         selection.node = node.id;
-        selection.remote_function = node.functions?.some(item => item.id === current.remote_function)
-          ? current.remote_function : undefined;
+        selection.remote_function = node.functions?.some((item) => item.id === current.remote_function)
+          ? current.remote_function
+          : undefined;
       }
-      if (surface.data.links.some(item => item.id === current.link)) selection.link = current.link;
+      if (surface.data.links.some((item) => item.id === current.link)) selection.link = current.link;
       const route = current.route_step;
-      if (Array.isArray(route) && route.length === 3 &&
-          route.slice(0, 2).every(id => surface.data.nodes.some(item => item.id === id))) {
-        const link = surface.data.links.find(item => item.id === route[2]);
-        if (link && ((link.source === route[0] && link.target === route[1]) ||
-            (link.direction === 'bidirectional' && link.target === route[0] && link.source === route[1]))) {
+      if (
+        Array.isArray(route) &&
+        route.length === 3 &&
+        route.slice(0, 2).every((id) => surface.data.nodes.some((item) => item.id === id))
+      ) {
+        const link = surface.data.links.find((item) => item.id === route[2]);
+        if (
+          link &&
+          ((link.source === route[0] && link.target === route[1]) ||
+            (link.direction === 'bidirectional' && link.target === route[0] && link.source === route[1]))
+        ) {
           selection.route_step = [...route];
         }
       }
@@ -56,9 +69,7 @@
     return selection;
   }
   function openBoundSurface(surfaceId, selector) {
-    const target = state.panelProjection && state.panelProjection.surfaces.find(
-      (surface) => surface.id === surfaceId
-    );
+    const target = state.panelProjection && state.panelProjection.surfaces.find((surface) => surface.id === surfaceId);
     if (!target) return;
     void gamePanels().reveal(surfaceId);
     requestAnimationFrame(() => document.querySelector(selector)?.focus());
@@ -70,7 +81,8 @@
     if (!selection.actor) return '';
     const actions = surface.actions || [];
     const selectedFunction = selection.remote_function
-      ? actions.filter(action => Object.values(action.bindings || {}).includes('remote_function')) : [];
+      ? actions.filter((action) => Object.values(action.bindings || {}).includes('remote_function'))
+      : [];
     const candidates = selectedFunction.length ? selectedFunction : actions;
     let unavailableReason = '';
     for (const action of candidates) {
@@ -88,28 +100,32 @@
     if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.links)) {
       return '<div class="panel-empty">Network graph is unavailable.</div>';
     }
-    const surface = state.panelProjection && state.panelProjection.surfaces.find(
-      (entry) => entry.id === surfaceId
-    );
-    const selection = surface ? networkSelection(surface) : {
-      graph_revision: data.graph_revision,
-    };
+    const surface = state.panelProjection && state.panelProjection.surfaces.find((entry) => entry.id === surfaceId);
+    const selection = surface
+      ? networkSelection(surface)
+      : {
+          graph_revision: data.graph_revision,
+        };
     const playerControl = state.panelProjection && state.panelProjection.player_control;
-    const actorOptions = playerControl?.available === true && Array.isArray(playerControl.actors)
-      ? playerControl.actors.filter((actor) => typeof actor?.id === 'string' && actor.id)
-      : [];
+    const actorOptions =
+      playerControl?.available === true && Array.isArray(playerControl.actors)
+        ? playerControl.actors.filter((actor) => typeof actor?.id === 'string' && actor.id)
+        : [];
     const actorControl = surface?.actions?.some(actionBindsActor)
       ? `<label>Actor <select data-network-actor aria-label="Controlled network actor" ` +
         `${actorOptions.length ? '' : 'disabled'}><option value="">Select actor</option>` +
-        actorOptions.map((actor) => `<option value="${escapeHtml(actor.id)}" ` +
-          `${actor.id === selection.actor ? 'selected' : ''}>` +
-          `${escapeHtml(actor.name || actor.label || actor.id)}` +
-          `${playerControl.focused_actor_id === actor.id ? ' (current)' : ''}</option>`).join('') +
+        actorOptions
+          .map(
+            (actor) =>
+              `<option value="${escapeHtml(actor.id)}" ` +
+              `${actor.id === selection.actor ? 'selected' : ''}>` +
+              `${escapeHtml(actor.name || actor.label || actor.id)}` +
+              `${playerControl.focused_actor_id === actor.id ? ' (current)' : ''}</option>`,
+          )
+          .join('') +
         `</select></label>`
       : '';
-    const groupLabels = new Map(
-      Array.isArray(data.groups) ? data.groups.map((group) => [group.id, group.label]) : []
-    );
+    const groupLabels = new Map(Array.isArray(data.groups) ? data.groups.map((group) => [group.id, group.label]) : []);
     const diagram = networkTopologyMarkup(data, selection);
     const grouped = new Map();
     data.nodes.forEach((node) => {
@@ -118,64 +134,96 @@
       if (!grouped.has(groupId)) grouped.set(groupId, []);
       grouped.get(groupId).push(node);
     });
-    const groups = Array.from(grouped.entries()).map(([groupId, nodes]) => {
-      const cards = nodes.map((node) => {
-        const selected = selection.node === node.id;
-        const functions = Array.isArray(node.functions) ? node.functions.map((operation) => {
-          const functionSelected = selection.remote_function &&
-            selection.node === node.id && selection.remote_function === operation.id;
-          return `<button type="button" class="network-function${functionSelected ? ' selected' : ''}" ` +
-            `data-network-function="${escapeHtml(operation.id)}" ` +
-            `data-network-function-node="${escapeHtml(node.id)}" ` +
-            `aria-pressed="${functionSelected}" ${operation.enabled ? '' : 'disabled'}>` +
-            `${escapeHtml(operation.label)}${operation.state ? ` · ${escapeHtml(operation.state)}` : ''}` +
-            `</button>`;
-        }).join('') : '';
-        const binding = node.physical_binding;
-        const physical = binding
-          ? `<button type="button" class="network-physical-link" ` +
-            `data-network-physical-surface="${escapeHtml(binding.surface_id)}" ` +
-            `data-network-physical-entity="${escapeHtml(binding.entity_id)}">Locate on map</button>`
-          : '';
-        const states = ['status', 'access', 'control', 'detection']
-          .filter((field) => node[field])
-          .map((field) => `<div><dt>${escapeHtml(panelIdentifierLabel(field))}</dt>` +
-            `<dd data-network-state="${escapeHtml(String(node[field]).toLowerCase())}">${escapeHtml(panelIdentifierLabel(String(node[field])))}</dd></div>`).join('');
-        const heading = diagram ? `<div class="network-device-heading"><strong>${escapeHtml(node.label)}</strong></div>`
-          : `<button type="button" class="network-node-select" data-network-node="${escapeHtml(node.id)}" aria-pressed="${selected}">` +
-            `<strong>${escapeHtml(node.label)}</strong><small>${escapeHtml(panelIdentifierLabel(node.kind))}</small></button>`;
-        return `<article class="network-node${selected ? ' selected' : ''}" ` +
-          `data-network-node-card="${escapeHtml(node.id)}">` +
-          heading +
-          (states ? `<dl class="network-node-state">${states}</dl>` : '') +
-          (functions ? `<div class="network-functions" aria-label="Available functions">` +
-            `${functions}</div>` : '') + physical + `</article>`;
-      }).join('');
-      const label = groupId === '__ungrouped' ? 'Network' : groupLabels.get(groupId) || groupId;
-      return `<section class="network-segment" aria-label="${escapeHtml(label)}">` +
-        `<h4>${escapeHtml(label)}</h4><div class="network-node-list">${cards}</div></section>`;
-    }).join('');
-    const links = data.links.map((link) => {
-      const selected = selection.link === link.id;
-      const source = data.nodes.find((node) => node.id === link.source);
-      const target = data.nodes.find((node) => node.id === link.target);
-      const arrow = link.direction === 'directed' ? '→' : '↔';
-      return `<button type="button" class="network-link${selected ? ' selected' : ''}" ` +
-        `data-network-link="${escapeHtml(link.id)}" data-network-source="${escapeHtml(link.source)}" ` +
-        `data-network-target="${escapeHtml(link.target)}" aria-pressed="${selected}" ` +
-        `aria-label="${escapeHtml(source && source.label || link.source)} ${arrow} ` +
-        `${escapeHtml(target && target.label || link.target)}">` +
-        `${escapeHtml(source && source.label || link.source)} ${arrow} ` +
-        `${escapeHtml(target && target.label || link.target)}` +
-        `${link.label ? ` · ${escapeHtml(link.label)}` : ''}</button>`;
-    }).join('');
-    return `<div class="network-toolbar"><span>${escapeHtml(data.nodes.length)} known devices</span>` +
+    const groups = Array.from(grouped.entries())
+      .map(([groupId, nodes]) => {
+        const cards = nodes
+          .map((node) => {
+            const selected = selection.node === node.id;
+            const functions = Array.isArray(node.functions)
+              ? node.functions
+                  .map((operation) => {
+                    const functionSelected =
+                      selection.remote_function &&
+                      selection.node === node.id &&
+                      selection.remote_function === operation.id;
+                    return (
+                      `<button type="button" class="network-function${functionSelected ? ' selected' : ''}" ` +
+                      `data-network-function="${escapeHtml(operation.id)}" ` +
+                      `data-network-function-node="${escapeHtml(node.id)}" ` +
+                      `aria-pressed="${functionSelected}" ${operation.enabled ? '' : 'disabled'}>` +
+                      `${escapeHtml(operation.label)}${operation.state ? ` · ${escapeHtml(operation.state)}` : ''}` +
+                      `</button>`
+                    );
+                  })
+                  .join('')
+              : '';
+            const binding = node.physical_binding;
+            const physical = binding
+              ? `<button type="button" class="network-physical-link" ` +
+                `data-network-physical-surface="${escapeHtml(binding.surface_id)}" ` +
+                `data-network-physical-entity="${escapeHtml(binding.entity_id)}">Locate on map</button>`
+              : '';
+            const states = ['status', 'access', 'control', 'detection']
+              .filter((field) => node[field])
+              .map(
+                (field) =>
+                  `<div><dt>${escapeHtml(panelIdentifierLabel(field))}</dt>` +
+                  `<dd data-network-state="${escapeHtml(String(node[field]).toLowerCase())}">${escapeHtml(panelIdentifierLabel(String(node[field])))}</dd></div>`,
+              )
+              .join('');
+            const heading = diagram
+              ? `<div class="network-device-heading"><strong>${escapeHtml(node.label)}</strong></div>`
+              : `<button type="button" class="network-node-select" data-network-node="${escapeHtml(node.id)}" aria-pressed="${selected}">` +
+                `<strong>${escapeHtml(node.label)}</strong><small>${escapeHtml(panelIdentifierLabel(node.kind))}</small></button>`;
+            return (
+              `<article class="network-node${selected ? ' selected' : ''}" ` +
+              `data-network-node-card="${escapeHtml(node.id)}">` +
+              heading +
+              (states ? `<dl class="network-node-state">${states}</dl>` : '') +
+              (functions
+                ? `<div class="network-functions" aria-label="Available functions">` + `${functions}</div>`
+                : '') +
+              physical +
+              `</article>`
+            );
+          })
+          .join('');
+        const label = groupId === '__ungrouped' ? 'Network' : groupLabels.get(groupId) || groupId;
+        return (
+          `<section class="network-segment" aria-label="${escapeHtml(label)}">` +
+          `<h4>${escapeHtml(label)}</h4><div class="network-node-list">${cards}</div></section>`
+        );
+      })
+      .join('');
+    const links = data.links
+      .map((link) => {
+        const selected = selection.link === link.id;
+        const source = data.nodes.find((node) => node.id === link.source);
+        const target = data.nodes.find((node) => node.id === link.target);
+        const arrow = link.direction === 'directed' ? '→' : '↔';
+        return (
+          `<button type="button" class="network-link${selected ? ' selected' : ''}" ` +
+          `data-network-link="${escapeHtml(link.id)}" data-network-source="${escapeHtml(link.source)}" ` +
+          `data-network-target="${escapeHtml(link.target)}" aria-pressed="${selected}" ` +
+          `aria-label="${escapeHtml((source && source.label) || link.source)} ${arrow} ` +
+          `${escapeHtml((target && target.label) || link.target)}">` +
+          `${escapeHtml((source && source.label) || link.source)} ${arrow} ` +
+          `${escapeHtml((target && target.label) || link.target)}` +
+          `${link.label ? ` · ${escapeHtml(link.label)}` : ''}</button>`
+        );
+      })
+      .join('');
+    return (
+      `<div class="network-toolbar"><span>${escapeHtml(data.nodes.length)} known devices</span>` +
       actorControl +
       `</div><div data-network-access-preview aria-live="polite">${networkAccessPreview(surface)}</div>` +
-      `<div class="network-graph" aria-label="Visible network topology">${diagram}${groups ||
-        `<div class="panel-empty">${data.nodes.length ? 'Select a device to inspect its state and functions.' : 'No known devices yet.'}</div>`}</div>` +
+      `<div class="network-graph" aria-label="Visible network topology">${diagram}${
+        groups ||
+        `<div class="panel-empty">${data.nodes.length ? 'Select a device to inspect its state and functions.' : 'No known devices yet.'}</div>`
+      }</div>` +
       `<details class="network-connections"><summary>Connections</summary>` +
-      `<div class="network-link-list" aria-label="Visible network links">${links || 'No known connections'}</div></details>`;
+      `<div class="network-link-list" aria-label="Visible network links">${links || 'No known connections'}</div></details>`
+    );
   }
   // Lay out only the bounded public graph. Connections never imply access or privilege.
   function networkTopologyMarkup(data, selection) {
@@ -200,33 +248,49 @@
         }
       }
     }
-    const rows = new Map(), positions = new Map();
+    const rows = new Map(),
+      positions = new Map();
     for (const node of data.nodes) {
-      const column = levels.get(node.id), row = rows.get(column) || 0;
+      const column = levels.get(node.id),
+        row = rows.get(column) || 0;
       positions.set(node.id, { x: 12 + column * 194, y: 12 + row * 94 });
       rows.set(column, row + 1);
     }
     const width = Math.max(...levels.values()) * 194 + 194;
     const height = Math.max(...rows.values()) * 94 + 12;
-    const lines = data.links.map((link) => {
-      const from = positions.get(link.source), to = positions.get(link.target);
-      if (!from || !to) return '';
-      const forward = to.x > from.x;
-      const x1 = from.x + (forward ? 166 : 0), x2 = to.x + (forward ? 0 : 166);
-      const y1 = from.y + 35, y2 = to.y + 35;
-      return `<path d="M ${x1} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}" ` +
-        `class="${selection.link === link.id ? 'selected' : ''}"/>`;
-    }).join('');
-    const nodes = data.nodes.map((node) => {
-      const position = positions.get(node.id), selected = node.id === selection.node;
-      return `<button type="button" class="network-diagram-node${selected ? ' selected' : ''}" ` +
-        `data-network-node="${escapeHtml(node.id)}" aria-pressed="${selected}" title="${escapeHtml(node.label)}" ` +
-        `style="left:${position.x}px;top:${position.y}px">` +
-        `<strong>${escapeHtml(node.label)}</strong>` +
-        `<small>${escapeHtml(panelIdentifierLabel(node.kind))}</small></button>`;
-    }).join('');
-    return `<div class="network-diagram-scroll"><div class="network-diagram" style="width:${width}px;height:${height}px">` +
-      `<svg aria-hidden="true" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${lines}</svg>${nodes}</div></div>`;
+    const lines = data.links
+      .map((link) => {
+        const from = positions.get(link.source),
+          to = positions.get(link.target);
+        if (!from || !to) return '';
+        const forward = to.x > from.x;
+        const x1 = from.x + (forward ? 166 : 0),
+          x2 = to.x + (forward ? 0 : 166);
+        const y1 = from.y + 35,
+          y2 = to.y + 35;
+        return (
+          `<path d="M ${x1} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}" ` +
+          `class="${selection.link === link.id ? 'selected' : ''}"/>`
+        );
+      })
+      .join('');
+    const nodes = data.nodes
+      .map((node) => {
+        const position = positions.get(node.id),
+          selected = node.id === selection.node;
+        return (
+          `<button type="button" class="network-diagram-node${selected ? ' selected' : ''}" ` +
+          `data-network-node="${escapeHtml(node.id)}" aria-pressed="${selected}" title="${escapeHtml(node.label)}" ` +
+          `style="left:${position.x}px;top:${position.y}px">` +
+          `<strong>${escapeHtml(node.label)}</strong>` +
+          `<small>${escapeHtml(panelIdentifierLabel(node.kind))}</small></button>`
+        );
+      })
+      .join('');
+    return (
+      `<div class="network-diagram-scroll"><div class="network-diagram" style="width:${width}px;height:${height}px">` +
+      `<svg aria-hidden="true" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${lines}</svg>${nodes}</div></div>`
+    );
   }
   function wireNetworkGraph(container, projection) {
     container.querySelectorAll('[data-panel-id]').forEach((panel) => {
@@ -279,22 +343,17 @@
           };
           openBoundSurface(
             button.dataset.networkPhysicalSurface,
-            `[data-tactical-entity="${CSS.escape(button.dataset.networkPhysicalEntity)}"]`
+            `[data-tactical-entity="${CSS.escape(button.dataset.networkPhysicalEntity)}"]`,
           );
         });
       });
     });
     container.querySelectorAll('[data-network-return-surface]').forEach((button) => {
       button.addEventListener('click', () => {
-        const network = projection.surfaces.find(
-          (surface) => surface.id === button.dataset.networkReturnSurface
-        );
+        const network = projection.surfaces.find((surface) => surface.id === button.dataset.networkReturnSurface);
         if (!network) return;
         networkSelection(network).node = button.dataset.networkReturnNode;
-        openBoundSurface(
-          network.id,
-          `[data-network-node="${CSS.escape(button.dataset.networkReturnNode)}"]`
-        );
+        openBoundSurface(network.id, `[data-network-node="${CSS.escape(button.dataset.networkReturnNode)}"]`);
       });
     });
   }
@@ -311,7 +370,11 @@
 
   // ---- Public API ----
   window.SylviaNetworkGraph = {
-    networkAccessPreview, networkActionSelection, networkControlsActor, networkSelection,
-    renderNetworkGraphPanel, wireNetworkGraph,
+    networkAccessPreview,
+    networkActionSelection,
+    networkControlsActor,
+    networkSelection,
+    renderNetworkGraphPanel,
+    wireNetworkGraph,
   };
 })();

@@ -9,25 +9,27 @@
   const { requireTextLength } = window.SylviaSettingsProviders;
   const { chooseChatStart, newChatModelChoice, selectedModelChoice } = window.SylviaSettingsModels;
   const { rulesetPackageName } = window.SylviaRulesetBrowser;
-  const {
-    openBuilderChat, refreshBuilderChats, refreshCampaignIndex, showHome,
-  } = window.SylviaCampaignIndex;
+  const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex, showHome } = window.SylviaCampaignIndex;
   const { askInApp } = window.SylviaGamePanels;
   const { openCampaign } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
-  const { selectedIndexEntry, startBuilderChat } = lateBound('SylviaCampaignActions', ['selectedIndexEntry', 'startBuilderChat']);
+  const { selectedIndexEntry, startBuilderChat } = lateBound('SylviaCampaignActions', [
+    'selectedIndexEntry',
+    'startBuilderChat',
+  ]);
   const { submitInput } = lateBound('SylviaPlayLoop', ['submitInput']);
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
-  const { hideOnePrompt, resumeOnePrompt, updateOnePromptStart } =
-    lateBound('SylviaOnePrompt', ['hideOnePrompt', 'resumeOnePrompt', 'updateOnePromptStart']);
+  const { hideOnePrompt, resumeOnePrompt, updateOnePromptStart } = lateBound('SylviaOnePrompt', [
+    'hideOnePrompt',
+    'resumeOnePrompt',
+    'updateOnePromptStart',
+  ]);
   // ---- End of imports ----
 
   // ---- Campaign construction: confirm stable identity, then bind Builder lane ----
   function selectedCampaignPlan() {
     const planId = $('construction-template').value;
-    return state.campaignCreationCatalog.find(
-      (item) => item.kind === 'campaign_plan' && item.id === planId
-    ) || null;
+    return state.campaignCreationCatalog.find((item) => item.kind === 'campaign_plan' && item.id === planId) || null;
   }
   function updateConstructionNameSuggestion(plan = selectedCampaignPlan()) {
     if (!state.constructionNameSuggested || !plan?.title) return;
@@ -37,28 +39,36 @@
     const plan = selectedCampaignPlan();
     $('delete-reusable-plan-btn').hidden = !(plan?.reusable && plan.content_sha256);
     // A Plan file carries the Plan's packages; a No Ruleset Plan has none, so it isn't exported yet.
-    $('export-campaign-plan-btn').hidden = !(plan?.content_sha256) ||
-      (plan.ruleset == null && plan.campaign_setting == null);
+    $('export-campaign-plan-btn').hidden =
+      !plan?.content_sha256 || (plan.ruleset == null && plan.campaign_setting == null);
     const player = (state.campaignPartyOptions?.player_archetypes || []).find(
-      (item) => item.id === $('rift-archetype').value
+      (item) => item.id === $('rift-archetype').value,
     );
     $('delete-reusable-player-btn').hidden = !(player?.reusable && player.content_sha256 && !player.builtin_starter);
   }
   async function deleteReusableLibraryEntry(item) {
-    if (!item?.reusable || !item.id || !item.content_sha256 ||
-        !state.bridge?.delete_reusable_library_entry) return;
-    const typeLabel = item.kind === 'campaign_plan'
-      ? 'Campaign Plan' : item.kind === 'companion' ? 'Companion' : 'Character';
+    if (!item?.reusable || !item.id || !item.content_sha256 || !state.bridge?.delete_reusable_library_entry) return;
+    const typeLabel =
+      item.kind === 'campaign_plan' ? 'Campaign Plan' : item.kind === 'companion' ? 'Companion' : 'Character';
     const name = item.title || item.name || item.label || item.id;
-    if (!await askInApp({ title: `Delete Saved ${typeLabel}`,
-      message: `Permanently delete the saved ${typeLabel} “${name}”? ` +
-        'Its Builder chat and existing campaigns will remain.',
-      confirmLabel: 'Delete', danger: true })) return;
+    if (
+      !(await askInApp({
+        title: `Delete Saved ${typeLabel}`,
+        message:
+          `Permanently delete the saved ${typeLabel} “${name}”? ` +
+          'Its Builder chat and existing campaigns will remain.',
+        confirmLabel: 'Delete',
+        danger: true,
+      }))
+    )
+      return;
     const constructionGeneration = state.constructionPanelGeneration;
     const campaignId = state.activeCampaignId;
     const sessionId = state.activeSessionId;
-    const stillViewingSetup = () => constructionGeneration === state.constructionPanelGeneration &&
-      campaignId === state.activeCampaignId && sessionId === state.activeSessionId &&
+    const stillViewingSetup = () =>
+      constructionGeneration === state.constructionPanelGeneration &&
+      campaignId === state.activeCampaignId &&
+      sessionId === state.activeSessionId &&
       !$('construction-panel').hidden;
     let result;
     try {
@@ -70,29 +80,31 @@
       });
     } catch (e) {
       if (!stillViewingSetup()) return;
-      setInlineStatus(friendlyCommandError(
-        `Could not delete saved ${typeLabel}`, e
-      ), 'construction');
+      setInlineStatus(friendlyCommandError(`Could not delete saved ${typeLabel}`, e), 'construction');
       return;
     }
     if (stillViewingSetup()) {
-      setInlineStatus(result?.deleted
-        ? `Deleted saved ${typeLabel} “${name}”`
-        : `Saved ${typeLabel} “${name}” was already absent`, 'construction');
+      setInlineStatus(
+        result?.deleted ? `Deleted saved ${typeLabel} “${name}”` : `Saved ${typeLabel} “${name}” was already absent`,
+        'construction',
+      );
     }
     try {
-      const catalog = await state.bridge.campaign_creation_catalog() || [];
+      const catalog = (await state.bridge.campaign_creation_catalog()) || [];
       state.campaignCreationCatalog = catalog;
       state.reusableCampaignPlans = catalog.filter(
-        (entry) => entry.kind === 'campaign_plan' && entry.reusable === true
+        (entry) => entry.kind === 'campaign_plan' && entry.reusable === true,
       );
       if (!stillViewingSetup()) return;
       updateConstructionPlans();
     } catch (e) {
       if (!stillViewingSetup()) return;
-      setInlineStatus(result?.deleted
-        ? `Deleted saved ${typeLabel} “${name}”; refresh the library to update this list`
-        : `Saved ${typeLabel} “${name}” was already absent; library refresh failed`, 'construction');
+      setInlineStatus(
+        result?.deleted
+          ? `Deleted saved ${typeLabel} “${name}”; refresh the library to update this list`
+          : `Saved ${typeLabel} “${name}” was already absent; library refresh failed`,
+        'construction',
+      );
     }
   }
   async function deleteSelectedReusablePlan() {
@@ -103,17 +115,21 @@
     const plan = selectedCampaignPlan();
     if (!plan?.content_sha256 || !state.bridge?.export_campaign_plan_file) return;
     const sessionId = state.activeSessionId;
-    const stillSelected = () => sessionId === state.activeSessionId &&
-      selectedCampaignPlan()?.id === plan.id;
+    const stillSelected = () => sessionId === state.activeSessionId && selectedCampaignPlan()?.id === plan.id;
     $('export-campaign-plan-btn').disabled = true;
     try {
       const result = await state.bridge.export_campaign_plan_file(
-        `export-plan-${crypto.randomUUID()}`, plan.id, plan.content_sha256,
+        `export-plan-${crypto.randomUUID()}`,
+        plan.id,
+        plan.content_sha256,
       );
       if (stillSelected()) {
-        setInlineStatus(result.status === 'cancelled'
-          ? 'Campaign Plan export cancelled'
-          : `Exported ${result.file_name || plan.title} with its Setting and Ruleset`, 'construction');
+        setInlineStatus(
+          result.status === 'cancelled'
+            ? 'Campaign Plan export cancelled'
+            : `Exported ${result.file_name || plan.title} with its Setting and Ruleset`,
+          'construction',
+        );
       }
     } catch (error) {
       if (stillSelected()) setInlineStatus('Campaign Plan export failed', 'construction');
@@ -135,9 +151,10 @@
   function selectedPartySourceIdentity() {
     const plan = selectedCampaignPlan();
     if (!plan?.id || !plan.content_sha256) return null;
-    const binding = (source) => source && source.id && source.version && source.content_sha256
-      ? { id: source.id, version: source.version, content_sha256: source.content_sha256 }
-      : null;
+    const binding = (source) =>
+      source && source.id && source.version && source.content_sha256
+        ? { id: source.id, version: source.version, content_sha256: source.content_sha256 }
+        : null;
     return {
       plan_id: plan.id,
       plan_sha256: plan.content_sha256,
@@ -151,16 +168,21 @@
   // Persistence may reorder JSON keys; compare the exact identity values, not serialization order.
   function partySourceIdentityMatches(left, right) {
     if (!left || !right) return false;
-    const bindingMatches = (a, b) => !a || !b ? a === b :
-      a.id === b.id && a.version === b.version && a.content_sha256 === b.content_sha256;
-    return left.plan_id === right.plan_id && left.plan_sha256 === right.plan_sha256 &&
-      bindingMatches(left.ruleset, right.ruleset) && bindingMatches(left.setting, right.setting);
+    const bindingMatches = (a, b) =>
+      !a || !b ? a === b : a.id === b.id && a.version === b.version && a.content_sha256 === b.content_sha256;
+    return (
+      left.plan_id === right.plan_id &&
+      left.plan_sha256 === right.plan_sha256 &&
+      bindingMatches(left.ruleset, right.ruleset) &&
+      bindingMatches(left.setting, right.setting)
+    );
   }
   function pendingPartySelections(storage) {
     try {
       const saved = JSON.parse(storage.getItem(PENDING_PARTY_SELECTION_KEY) || '{}');
-      return saved && saved.version === 1 && saved.interviews &&
-        typeof saved.interviews === 'object' ? saved.interviews : {};
+      return saved && saved.version === 1 && saved.interviews && typeof saved.interviews === 'object'
+        ? saved.interviews
+        : {};
     } catch (_error) {
       return {};
     }
@@ -172,19 +194,19 @@
       source,
       selection: {
         archetype_id: String(selection.archetype_id || ''),
-        companion_ids: Array.isArray(selection.companion_ids)
-          ? selection.companion_ids.map(String) : [],
+        companion_ids: Array.isArray(selection.companion_ids) ? selection.companion_ids.map(String) : [],
       },
     };
     try {
       storage.setItem(PENDING_PARTY_SELECTION_KEY, JSON.stringify({ version: 1, interviews }));
-    } catch (_error) { /* best-effort UI draft persistence */ }
+    } catch (_error) {
+      /* best-effort UI draft persistence */
+    }
   }
   function loadPendingPartySelection(storage, campaignId, sessionId, source) {
     if (!storage || !campaignId || !sessionId || !source) return null;
     const saved = pendingPartySelections(storage)[pendingPartyStorageId(campaignId, sessionId)];
-    return saved && partySourceIdentityMatches(saved.source, source)
-      ? saved.selection : null;
+    return saved && partySourceIdentityMatches(saved.source, source) ? saved.selection : null;
   }
   function clearPendingPartySelection(storage, campaignId, sessionId) {
     if (!storage || !campaignId || !sessionId) return;
@@ -192,27 +214,31 @@
     delete interviews[pendingPartyStorageId(campaignId, sessionId)];
     try {
       storage.setItem(PENDING_PARTY_SELECTION_KEY, JSON.stringify({ version: 1, interviews }));
-    } catch (_error) { /* best-effort UI draft persistence */ }
+    } catch (_error) {
+      /* best-effort UI draft persistence */
+    }
   }
   function persistSelectedPendingParty() {
     const source = selectedPartySourceIdentity();
     if (!source || !state.constructionDraftId || !state.activeSessionId) return;
     savePendingPartySelection(
-      localStorage, state.constructionDraftId, state.activeSessionId, source,
+      localStorage,
+      state.constructionDraftId,
+      state.activeSessionId,
+      source,
       selectedCampaignParty(),
     );
   }
   function selectedCampaignParty() {
     return {
       archetype_id: $('rift-archetype').value,
-      companion_ids: [...$('rift-companions').querySelectorAll(
-        'input[type="checkbox"]:checked'
-      )].map((input) => input.value),
+      companion_ids: [...$('rift-companions').querySelectorAll('input[type="checkbox"]:checked')].map(
+        (input) => input.value,
+      ),
     };
   }
   function campaignPartyOptionsReady() {
-    return state.campaignPartyOptionsStatus === 'ready' &&
-      state.campaignPartyOptionsKey === campaignPartyRequestKey();
+    return state.campaignPartyOptionsStatus === 'ready' && state.campaignPartyOptionsKey === campaignPartyRequestKey();
   }
   function selectedPlanRequiresPartyOptions() {
     // A No Ruleset party comes from character cards, not a Ruleset's party options, even when the
@@ -229,35 +255,28 @@
     }
     const options = state.campaignPartyOptions || {};
     const policy = selectedStartingPartyPolicy();
-    const player = (options.player_archetypes || []).find(
-      (item) => item.id === $('rift-archetype').value
-    );
+    const player = (options.player_archetypes || []).find((item) => item.id === $('rift-archetype').value);
     if (!player || player.campaign_ready === false) {
       return 'A campaign-ready Player Character is required';
     }
-    const required = Array.isArray(policy.required_companions)
-      ? policy.required_companions : [];
+    const required = Array.isArray(policy.required_companions) ? policy.required_companions : [];
     const missingRequired = required.some((reference) => {
-      const item = (options.companions || []).find((candidate) =>
-        referenceMatches(candidate.source_ref, reference)
-      );
+      const item = (options.companions || []).find((candidate) => referenceMatches(candidate.source_ref, reference));
       return !item || item.campaign_ready === false;
     });
     if (missingRequired) return 'A required Companion is unavailable or incomplete';
     const minimum = Number(policy.custom_companions?.minimum ?? 0);
     const maximum = Number(policy.custom_companions?.maximum ?? 0);
     const count = selectedCustomCompanionInputs().length;
-    return count < minimum || count > maximum
-      ? `Choose between ${minimum} and ${maximum} custom companions`
-      : null;
+    return count < minimum || count > maximum ? `Choose between ${minimum} and ${maximum} custom companions` : null;
   }
   function updateCampaignPartyActionAvailability() {
     const repair = currentCampaignPartyRepair();
     $('construction-party-repair').hidden = !repair;
     $('construction-party-repair-message').textContent = repair?.message || '';
     updateCharacterProfileControls();
-    const ready = !selectedPlanRequiresPartyOptions() ||
-      (campaignPartyOptionsReady() && !campaignPartySelectionProblem());
+    const ready =
+      !selectedPlanRequiresPartyOptions() || (campaignPartyOptionsReady() && !campaignPartySelectionProblem());
     if (currentConstructionStepId() === 'participants') {
       $('construction-next-btn').disabled = !ready;
     }
@@ -268,17 +287,19 @@
   // Keep repair scoped to the selected Interview and content, never another open session.
   function currentCampaignPartyRepair() {
     const repair = state.campaignPartyRepair;
-    return repair && repair.campaignId === state.activeCampaignId &&
-      repair.sessionId === state.activeSessionId && repair.key === campaignPartyRequestKey()
-      ? repair : null;
+    return repair &&
+      repair.campaignId === state.activeCampaignId &&
+      repair.sessionId === state.activeSessionId &&
+      repair.key === campaignPartyRequestKey()
+      ? repair
+      : null;
   }
   // Reselection changes only the visible draft; the ordinary Continue action saves the answer.
   function reselectCampaignParty() {
     if (!currentCampaignPartyRepair() || !campaignPartyOptionsReady()) return;
     state.campaignPartyRepair = null;
     renderCampaignPartyOptions(state.campaignPartyOptions, null);
-    if (constructionStepIds.indexOf(currentConstructionStepId()) >
-        constructionStepIds.indexOf('participants')) {
+    if (constructionStepIds.indexOf(currentConstructionStepId()) > constructionStepIds.indexOf('participants')) {
       void navigateConstructionInterview('participants');
     }
     updateCampaignPartyActionAvailability();
@@ -293,15 +314,16 @@
     const campaignId = state.activeCampaignId;
     const sessionId = state.activeSessionId;
     const selection = preserveSelection || selectedCampaignParty();
-    const stillCurrent = () => generation === state.campaignPartyOptionsGeneration &&
-      key === campaignPartyRequestKey() && campaignId === state.activeCampaignId &&
+    const stillCurrent = () =>
+      generation === state.campaignPartyOptionsGeneration &&
+      key === campaignPartyRequestKey() &&
+      campaignId === state.activeCampaignId &&
       sessionId === state.activeSessionId;
     state.campaignPartyOptionsKey = key;
     state.campaignPartyOptionsStatus = 'loading';
     renderCampaignPartyOptions(null, selection, 'Loading campaign party choices…');
     updateCampaignPartyActionAvailability();
-    if (!state.bridge?.campaign_party_options || !rulesetSelection || !settingId ||
-        !planId || planId === 'custom') {
+    if (!state.bridge?.campaign_party_options || !rulesetSelection || !settingId || !planId || planId === 'custom') {
       if (!stillCurrent()) return null;
       state.campaignPartyOptionsStatus = 'error';
       renderCampaignPartyOptions(null, null, 'Choose a Ruleset, Setting, and Campaign Plan first.');
@@ -319,18 +341,26 @@
         throw new Error('Campaign party choices did not match the selected Campaign Plan');
       }
       state.campaignPartyOptionsStatus = 'ready';
-      const missingCompanions = (selection?.companion_ids || []).filter((id) =>
-        !(options.companions || []).some((item) => item.id === id && item.campaign_ready !== false));
-      const missingPlayer = selection?.archetype_id && !(options.player_archetypes || []).some(
-        (item) => item.id === selection.archetype_id && item.campaign_ready !== false);
-      const targetChanged = savedTarget &&
-        !partySourceIdentityMatches(savedTarget, selectedPartySourceIdentity());
+      const missingCompanions = (selection?.companion_ids || []).filter(
+        (id) => !(options.companions || []).some((item) => item.id === id && item.campaign_ready !== false),
+      );
+      const missingPlayer =
+        selection?.archetype_id &&
+        !(options.player_archetypes || []).some(
+          (item) => item.id === selection.archetype_id && item.campaign_ready !== false,
+        );
+      const targetChanged = savedTarget && !partySourceIdentityMatches(savedTarget, selectedPartySourceIdentity());
       if (targetChanged || missingCompanions.length || missingPlayer) {
         state.campaignPartyRepair = {
-          campaignId, sessionId, key,
-          message: (targetChanged ? 'The selected campaign content has changed since this Interview was saved. ' :
-            'A saved Player Character or companion is unavailable for the current content. ' +
-            'The selected content may have changed. ') + 'Your saved answers and character files are kept. ' +
+          campaignId,
+          sessionId,
+          key,
+          message:
+            (targetChanged
+              ? 'The selected campaign content has changed since this Interview was saved. '
+              : 'A saved Player Character or companion is unavailable for the current content. ' +
+                'The selected content may have changed. ') +
+            'Your saved answers and character files are kept. ' +
             'Choose Reselect party to select compatible characters or adapt a Universal character card.',
         };
       }
@@ -340,11 +370,7 @@
     } catch (e) {
       if (!stillCurrent()) return null;
       state.campaignPartyOptionsStatus = 'error';
-      renderCampaignPartyOptions(
-        null,
-        null,
-        friendlyCommandError('Campaign party choices are unavailable', e),
-      );
+      renderCampaignPartyOptions(null, null, friendlyCommandError('Campaign party choices are unavailable', e));
       updateCampaignPartyActionAvailability();
       return null;
     }
@@ -355,9 +381,15 @@
     if (!select) return;
     const previous = select.value;
     const profiles = (state.campaignCreationCatalog || []).filter((item) => item.kind === 'character_profile');
-    select.innerHTML = '<option value="">Choose a Universal character card</option>' +
-      profiles.map((item) => `<option value="${escapeHtml(item.id)}">` +
-        `${escapeHtml(item.name)} · ${escapeHtml(item.id.slice(-8))} — Needs adaptation</option>`).join('');
+    select.innerHTML =
+      '<option value="">Choose a Universal character card</option>' +
+      profiles
+        .map(
+          (item) =>
+            `<option value="${escapeHtml(item.id)}">` +
+            `${escapeHtml(item.name)} · ${escapeHtml(item.id.slice(-8))} — Needs adaptation</option>`,
+        )
+        .join('');
     select.value = profiles.some((item) => item.id === previous) ? previous : '';
     updateCharacterProfileControls();
     // A card made or imported while the No Ruleset party step is open appears in its lists.
@@ -365,8 +397,10 @@
   }
   // Match the Companion allowance and keep new-chat launch activity scoped to its Interview.
   function updateCharacterProfileControls() {
-    const group = $('character-profile-picker'), select = $('character-profile-select');
-    const button = $('adapt-character-profile-btn'), summary = $('character-profile-summary');
+    const group = $('character-profile-picker'),
+      select = $('character-profile-select');
+    const button = $('adapt-character-profile-btn'),
+      summary = $('character-profile-summary');
     if (!group || !select || !button || !summary) return;
     const profiles = (state.campaignCreationCatalog || []).filter((item) => item.kind === 'character_profile');
     const profile = profiles.find((item) => item.id === select.value);
@@ -377,15 +411,18 @@
     select.disabled = busy || !profiles.length;
     button.disabled = !allowed || busy || !profile;
     $('rift-create-companion').disabled = busy;
-    summary.textContent = profile ? `${profile.summary} — Needs adaptation to this campaign.` :
-      profiles.length ? 'Choose a source to adapt; the original will stay unchanged.' :
-        'Import a character card or create and save one in a Builder chat first.';
+    summary.textContent = profile
+      ? `${profile.summary} — Needs adaptation to this campaign.`
+      : profiles.length
+        ? 'Choose a source to adapt; the original will stay unchanged.'
+        : 'Import a character card or create and save one in a Builder chat first.';
   }
   async function adaptSelectedCharacterProfile() {
     updateCharacterProfileControls();
     if ($('adapt-character-profile-btn').disabled) return;
-    const profile = (state.campaignCreationCatalog || []).find((item) =>
-      item.kind === 'character_profile' && item.id === $('character-profile-select').value);
+    const profile = (state.campaignCreationCatalog || []).find(
+      (item) => item.kind === 'character_profile' && item.id === $('character-profile-select').value,
+    );
     if (profile) await startCreationSubflow('companion', `Adapt ${profile.name} as Companion`, null, profile);
   }
   function updateConstructionMode() {
@@ -404,31 +441,36 @@
     if ($('construction-panel').parentElement === $('chronology') && $('construction-panel').hidden) {
       setInlineStatus('Loading campaign Interview…', 'construction');
     } else if (!usesBundledCampaignSetup()) {
-      setInlineStatus('Create New opens a saved Builder chat. Return to this interview whenever you are ready.', 'construction');
+      setInlineStatus(
+        'Create New opens a saved Builder chat. Return to this interview whenever you are ready.',
+        'construction',
+      );
     }
     void refreshCampaignPartyOptions({ preserveSelection: selection });
   }
   function selectedStartingPartyPolicy() {
-    return state.campaignPartyOptions?.starting_party || selectedCampaignPlan()?.starting_party || {
-      player_character: { mode: 'compatible' },
-      required_companions: [],
-      custom_companions: { minimum: 0, maximum: 5 },
-    };
+    return (
+      state.campaignPartyOptions?.starting_party ||
+      selectedCampaignPlan()?.starting_party || {
+        player_character: { mode: 'compatible' },
+        required_companions: [],
+        custom_companions: { minimum: 0, maximum: 5 },
+      }
+    );
   }
   function referenceMatches(left, right) {
     return Boolean(left && right && left.id === right.id && left.path === right.path);
   }
   function selectedCustomCompanionInputs() {
-    return [...$('rift-companions').querySelectorAll('input[type="checkbox"]')]
-      .filter((input) => input.checked && input.dataset.required !== 'true');
+    return [...$('rift-companions').querySelectorAll('input[type="checkbox"]')].filter(
+      (input) => input.checked && input.dataset.required !== 'true',
+    );
   }
   function enforceCompanionMaximum() {
     const policy = selectedStartingPartyPolicy();
     const maximum = Number(policy.custom_companions?.maximum ?? 0);
     const inputs = [...$('rift-companions').querySelectorAll('input[type="checkbox"]')];
-    const selectedCustom = inputs.filter(
-      (input) => input.checked && input.dataset.required !== 'true'
-    );
+    const selectedCustom = inputs.filter((input) => input.checked && input.dataset.required !== 'true');
     inputs.forEach((input) => {
       if (input.dataset.profileRequired === 'true') {
         input.checked = false;
@@ -452,9 +494,7 @@
     const playerPolicy = policy.player_character || { mode: 'compatible' };
     const archetypes = state.campaignPartyOptions.player_archetypes || [];
     if (playerPolicy.mode === 'fixed') {
-      const fixed = archetypes.find((item) =>
-        referenceMatches(item.source_ref, playerPolicy.character)
-      );
+      const fixed = archetypes.find((item) => referenceMatches(item.source_ref, playerPolicy.character));
       [...$('rift-archetype').options].forEach((option) => {
         option.hidden = option.value !== fixed?.id;
       });
@@ -462,7 +502,9 @@
       $('rift-archetype').disabled = true;
       $('rift-create-player').hidden = true;
     } else {
-      [...$('rift-archetype').options].forEach((option) => { option.hidden = false; });
+      [...$('rift-archetype').options].forEach((option) => {
+        option.hidden = false;
+      });
       $('rift-archetype').disabled = false;
       $('rift-create-player').hidden = false;
       const current = archetypes.find((item) => item.id === $('rift-archetype').value);
@@ -471,23 +513,18 @@
       }
     }
 
-    const required = Array.isArray(policy.required_companions)
-      ? policy.required_companions : [];
+    const required = Array.isArray(policy.required_companions) ? policy.required_companions : [];
     const minimum = Number(policy.custom_companions?.minimum ?? 0);
     const maximum = Number(policy.custom_companions?.maximum ?? 0);
     const inputs = [...$('rift-companions').querySelectorAll('input[type="checkbox"]')];
     inputs.forEach((input) => {
-      const item = (state.campaignPartyOptions.companions || []).find(
-        (candidate) => candidate.id === input.value
-      );
-      const isRequired = required.some((reference) =>
-        referenceMatches(item?.source_ref, reference)
-      );
+      const item = (state.campaignPartyOptions.companions || []).find((candidate) => candidate.id === input.value);
+      const isRequired = required.some((reference) => referenceMatches(item?.source_ref, reference));
       input.dataset.required = isRequired ? 'true' : 'false';
       // A built-in starter is offered in both roles: hide the companion form of the chosen
       // Player Character (#573).
-      const starterTwin = Boolean(input.dataset.starterPlayer) &&
-        input.dataset.starterPlayer === $('rift-archetype').value;
+      const starterTwin =
+        Boolean(input.dataset.starterPlayer) && input.dataset.starterPlayer === $('rift-archetype').value;
       input.dataset.starterTwin = starterTwin ? 'true' : 'false';
       const profileRequired = input.dataset.profileRequired === 'true';
       input.disabled = isRequired || profileRequired || starterTwin;
@@ -495,24 +532,30 @@
       else if (isRequired) input.checked = true;
       const label = input.closest('label');
       if (label) {
-        label.hidden = starterTwin ||
-          (!isRequired && maximum === 0 && input.dataset.reusable !== 'true');
+        label.hidden = starterTwin || (!isRequired && maximum === 0 && input.dataset.reusable !== 'true');
       }
     });
     const custom = selectedCustomCompanionInputs();
-    custom.slice(maximum).forEach((input) => { input.checked = false; });
+    custom.slice(maximum).forEach((input) => {
+      input.checked = false;
+    });
     $('rift-companion-policy').textContent = required.length
       ? `(${required.length} required; choose ${minimum}–${maximum} additional)`
       : maximum === 0
         ? '(none allowed by this Campaign Plan)'
         : `(choose ${minimum}–${maximum})`;
     // With nothing to choose, say where companions come from instead of leaving an empty box (#573).
-    const choosable = inputs.filter((input) => input.dataset.required !== 'true' &&
-      input.dataset.profileRequired !== 'true' && input.dataset.starterTwin !== 'true');
+    const choosable = inputs.filter(
+      (input) =>
+        input.dataset.required !== 'true' &&
+        input.dataset.profileRequired !== 'true' &&
+        input.dataset.starterTwin !== 'true',
+    );
     const empty = $('rift-companions-empty');
     if (empty) {
       empty.hidden = maximum === 0 || choosable.length > 0;
-      empty.textContent = empty.hidden ? ''
+      empty.textContent = empty.hidden
+        ? ''
         : minimum > 0
           ? `This Campaign Plan needs at least ${minimum} companion${minimum === 1 ? '' : 's'}, and none is ` +
             'ready to choose yet. Use Create New Companion below: Builder makes one with you, and it then appears here.'
@@ -523,38 +566,52 @@
     updateCampaignPartyActionAvailability();
   }
   function exactBindingMatches(entry, binding) {
-    return Boolean(entry && binding &&
+    return Boolean(
+      entry &&
+      binding &&
       entry.package_id === binding.id &&
       entry.version === binding.version &&
-      entry.sha256 === binding.content_sha256);
+      entry.sha256 === binding.content_sha256,
+    );
   }
   function resolveCampaignCreationOptions(catalog, rulesetSelection, settingId = '') {
-    const rulesetChoice = catalog.find(
-      (item) => item.kind === 'ruleset' && (item.selection_id === rulesetSelection ||
-        item.selection_aliases?.includes(rulesetSelection))
-    ) || null;
-    const sourceRuleset = rulesetChoice ? {
-      id: rulesetChoice.id,
-      version: rulesetChoice.version,
-      content_sha256: rulesetChoice.content_sha256,
-    } : null;
+    const rulesetChoice =
+      catalog.find(
+        (item) =>
+          item.kind === 'ruleset' &&
+          (item.selection_id === rulesetSelection || item.selection_aliases?.includes(rulesetSelection)),
+      ) || null;
+    const sourceRuleset = rulesetChoice
+      ? {
+          id: rulesetChoice.id,
+          version: rulesetChoice.version,
+          content_sha256: rulesetChoice.content_sha256,
+        }
+      : null;
     const settings = rulesetChoice?.compatible_settings || [];
     const setting = settings.find((item) => item.id === settingId) || settings[0] || null;
     const ruleset = setting?.ruleset || sourceRuleset;
-    const plans = catalog.filter((item) =>
-      item.kind === 'campaign_plan' &&
-      (setting?.ruleset
-        ? item.ruleset?.id === ruleset?.id && item.campaign_setting?.id === setting.id
-        : exactBindingMatches({
-        package_id: ruleset?.id,
-        version: ruleset?.version,
-        sha256: ruleset?.content_sha256,
-      }, item.ruleset) &&
-      exactBindingMatches({
-        package_id: setting?.id,
-        version: setting?.version,
-        sha256: setting?.content_sha256,
-      }, item.campaign_setting))
+    const plans = catalog.filter(
+      (item) =>
+        item.kind === 'campaign_plan' &&
+        (setting?.ruleset
+          ? item.ruleset?.id === ruleset?.id && item.campaign_setting?.id === setting.id
+          : exactBindingMatches(
+              {
+                package_id: ruleset?.id,
+                version: ruleset?.version,
+                sha256: ruleset?.content_sha256,
+              },
+              item.ruleset,
+            ) &&
+            exactBindingMatches(
+              {
+                package_id: setting?.id,
+                version: setting?.version,
+                sha256: setting?.content_sha256,
+              },
+              item.campaign_setting,
+            )),
     );
     return { rulesetChoice, ruleset, settings, setting, plans };
   }
@@ -580,8 +637,9 @@
    */
   function savedPlanCopyLabel(plan, plans = state.campaignCreationCatalog || []) {
     if (!plan?.reusable) return '';
-    const sameTitle = plans.filter((item) => item?.kind === 'campaign_plan' && item.reusable &&
-      item.title === plan.title);
+    const sameTitle = plans.filter(
+      (item) => item?.kind === 'campaign_plan' && item.reusable && item.title === plan.title,
+    );
     const index = sameTitle.findIndex((item) => item.id === plan.id);
     return sameTitle.length > 1 && index > 0 ? `Saved copy ${index + 1}` : 'Saved';
   }
@@ -604,11 +662,13 @@
     $('construction-template').hidden = true;
     container.hidden = false;
     campaignPlanBrowser.update({
-      plans: resolveCampaignCreationOptions(state.campaignCreationCatalog,
-        $('construction-package').value, $('construction-setting').value).plans,
+      plans: resolveCampaignCreationOptions(
+        state.campaignCreationCatalog,
+        $('construction-package').value,
+        $('construction-setting').value,
+      ).plans,
       selectedId: $('construction-template').value,
-      contextKey: [state.activeSessionId, $('construction-package').value,
-        $('construction-setting').value].join('|'),
+      contextKey: [state.activeSessionId, $('construction-package').value, $('construction-setting').value].join('|'),
     });
   }
   function updateConstructionPlans() {
@@ -623,13 +683,17 @@
       $('construction-package').value,
       $('construction-setting').value,
     ).plans;
-    $('construction-template').innerHTML = '<option value="">Choose a Campaign Plan…</option>' +
-      compatiblePlans.map((item) =>
-      `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}` +
-      `${item.reusable ? ` · ${escapeHtml(savedPlanCopyLabel(item, compatiblePlans))}` : ''}</option>`
-    ).join('') +
+    $('construction-template').innerHTML =
+      '<option value="">Choose a Campaign Plan…</option>' +
+      compatiblePlans
+        .map(
+          (item) =>
+            `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}` +
+            `${item.reusable ? ` · ${escapeHtml(savedPlanCopyLabel(item, compatiblePlans))}` : ''}</option>`,
+        )
+        .join('') +
       '<option value="custom">Create a new Campaign Plan…</option>';
-    if (compatiblePlans.some(item => item.id === previous)) {
+    if (compatiblePlans.some((item) => item.id === previous)) {
       $('construction-template').value = previous;
     }
     updateConstructionMode();
@@ -638,25 +702,36 @@
     const catalogSettings = new Map(
       state.campaignCreationCatalog
         .filter((item) => item.kind === 'campaign_setting')
-        .map((item) => [`${item.id}|${item.version}`, item])
+        .map((item) => [`${item.id}|${item.version}`, item]),
     );
     const settings = selectedCandidateSettingBindings();
     $('construction-setting').innerHTML = settings.length
-      ? settings.map((binding) => {
-        const item = catalogSettings.get(`${binding.id}|${binding.version}`);
-        const label = item?.title || `${binding.id} ${binding.version}`;
-        return `<option value="${escapeHtml(binding.id)}">${escapeHtml(label)}</option>`;
-      }).join('')
+      ? settings
+          .map((binding) => {
+            const item = catalogSettings.get(`${binding.id}|${binding.version}`);
+            const label = item?.title || `${binding.id} ${binding.version}`;
+            return `<option value="${escapeHtml(binding.id)}">${escapeHtml(label)}</option>`;
+          })
+          .join('')
       : '<option value="">No compatible installed Setting</option>';
     updateConstructionPlans();
   }
   function constructionSections() {
     return [...$('construction-panel').querySelectorAll('[data-construction-step]')].filter(
-      (section) => ($('construction-package').value ||
-        ['ruleset', 'plan', 'plan_contribution', 'name', 'participants', 'boundaries_preferences',
-          'specific_requests', 'review'].includes(section.dataset.stepId)) &&
+      (section) =>
+        ($('construction-package').value ||
+          [
+            'ruleset',
+            'plan',
+            'plan_contribution',
+            'name',
+            'participants',
+            'boundaries_preferences',
+            'specific_requests',
+            'review',
+          ].includes(section.dataset.stepId)) &&
         (!section.hasAttribute('data-contribution-step') ||
-          Boolean(state.constructionContributions[section.dataset.stepId]))
+          Boolean(state.constructionContributions[section.dataset.stepId])),
     );
   }
   function activeConstructionStepIds() {
@@ -666,46 +741,45 @@
     return activeConstructionStepIds()[state.constructionStep] || 'ruleset';
   }
   function constructionReviewText() {
-    const companionCount = $('rift-companions').querySelectorAll(
-      'input[type="checkbox"]:checked'
-    ).length;
+    const companionCount = $('rift-companions').querySelectorAll('input[type="checkbox"]:checked').length;
     const ruleset = $('construction-package').selectedOptions[0]?.textContent || 'No Ruleset';
     const requests = $('construction-no-requests').checked
       ? 'No additional requests'
       : $('construction-premise').value.trim();
     return [
       `Ruleset: ${ruleset}`,
-      ...($('construction-package').value ? [
-        `Setting: ${$('construction-setting').selectedOptions[0]?.textContent || ''}`,
-        `Plan: ${$('construction-template').selectedOptions[0]?.textContent || ''}`,
-      ] : []),
-      ...(isNoRuleset() ? [
-        `Plan: ${$('construction-template').selectedOptions[0]?.textContent || ''}`,
-      ] : []),
+      ...($('construction-package').value
+        ? [
+            `Setting: ${$('construction-setting').selectedOptions[0]?.textContent || ''}`,
+            `Plan: ${$('construction-template').selectedOptions[0]?.textContent || ''}`,
+          ]
+        : []),
+      ...(isNoRuleset() ? [`Plan: ${$('construction-template').selectedOptions[0]?.textContent || ''}`] : []),
       `Campaign: ${$('construction-name').value.trim()}`,
-      ...(isNoRuleset() ? [
-        `Player Character: ${noRulesetPartyName()}`,
-        `Companions: ${noRulesetPartySelection().companion_ids.length}`,
-      ] : []),
-      ...($('construction-package').value ? [
-        `Player Character: ${selectedRiftPlayerName()}`,
-        `Companions: ${companionCount}`,
-      ] : []),
+      ...(isNoRuleset()
+        ? [`Player Character: ${noRulesetPartyName()}`, `Companions: ${noRulesetPartySelection().companion_ids.length}`]
+        : []),
+      ...($('construction-package').value
+        ? [`Player Character: ${selectedRiftPlayerName()}`, `Companions: ${companionCount}`]
+        : []),
       `Boundaries: ${$('construction-boundaries').value.trim() || 'None specified'}`,
       `Preferences: ${$('construction-preferences').value.trim() || 'None specified'}`,
       `Specific requests: ${requests || 'None'}`,
-    ].map((line) => `<div>${escapeHtml(line)}</div>`).join('');
+    ]
+      .map((line) => `<div>${escapeHtml(line)}</div>`)
+      .join('');
   }
   function showConstructionStep(step) {
     applyNoRulesetPartyMode();
     const sections = constructionSections();
-    $('construction-panel').querySelectorAll('[data-construction-step]').forEach(
-      (section) => { section.hidden = true; }
-    );
+    $('construction-panel')
+      .querySelectorAll('[data-construction-step]')
+      .forEach((section) => {
+        section.hidden = true;
+      });
     state.constructionStep = Math.max(0, Math.min(step, sections.length - 1));
     sections[state.constructionStep].hidden = false;
-    $('construction-progress').textContent =
-      `Step ${state.constructionStep + 1} of ${sections.length}`;
+    $('construction-progress').textContent = `Step ${state.constructionStep + 1} of ${sections.length}`;
     $('construction-back-btn').hidden = state.constructionStep === 0;
     $('construction-back-btn').disabled = false;
     $('construction-next-btn').hidden = state.constructionStep === sections.length - 1;
@@ -720,7 +794,7 @@
     // The one-prompt box shows on a new No Ruleset Interview's first step (#722).
     updateOnePromptStart();
     const focusable = sections[state.constructionStep].querySelector(
-      'select:not([hidden]), input:not([hidden]), textarea:not([hidden])'
+      'select:not([hidden]), input:not([hidden]), textarea:not([hidden])',
     );
     if (focusable) focusable.focus();
   }
@@ -739,9 +813,12 @@
       return false;
     }
     if (stepId === 'setting' && !$('construction-setting').value) {
-      setInlineStatus(selectedCandidateSettingBindings().length
+      setInlineStatus(
+        selectedCandidateSettingBindings().length
           ? 'Choose a Campaign Setting before continuing.'
-          : 'No compatible Setting is installed. Create one or go Back.', 'construction');
+          : 'No compatible Setting is installed. Create one or go Back.',
+        'construction',
+      );
       return false;
     }
     if (stepId === 'name' && !$('construction-name').value.trim()) {
@@ -749,8 +826,12 @@
       return false;
     }
     if (stepId === 'name') {
-      try { requireTextLength($('construction-name').value.trim(), 'Campaign name', 120); }
-      catch (error) { setInlineStatus(error.message, 'construction'); return false; }
+      try {
+        requireTextLength($('construction-name').value.trim(), 'Campaign name', 120);
+      } catch (error) {
+        setInlineStatus(error.message, 'construction');
+        return false;
+      }
     }
     if (stepId === 'participants' && isNoRuleset()) {
       const partyProblem = noRulesetPartyProblem();
@@ -773,8 +854,11 @@
         return false;
       }
     }
-    if (stepId === 'specific_requests' &&
-        !$('construction-no-requests').checked && !$('construction-premise').value.trim()) {
+    if (
+      stepId === 'specific_requests' &&
+      !$('construction-no-requests').checked &&
+      !$('construction-premise').value.trim()
+    ) {
       setInlineStatus('Enter a request or choose No additional requests', 'construction');
       return false;
     }
@@ -795,9 +879,17 @@
     return true;
   }
   const constructionStepIds = [
-    'ruleset', 'setting', 'plan', 'ruleset_contribution',
-    'setting_contribution', 'plan_contribution', 'name', 'participants',
-    'boundaries_preferences', 'specific_requests', 'review'
+    'ruleset',
+    'setting',
+    'plan',
+    'ruleset_contribution',
+    'setting_contribution',
+    'plan_contribution',
+    'name',
+    'participants',
+    'boundaries_preferences',
+    'specific_requests',
+    'review',
   ];
   function contributionAnswer(stepId) {
     const contribution = state.constructionContributions[stepId];
@@ -807,15 +899,14 @@
     contribution.questions.forEach((question) => {
       const input = document.querySelector(
         `[data-contribution-step-id="${CSS.escape(stepId)}"]` +
-        `[data-contribution-question-id="${CSS.escape(question.id)}"]`
+          `[data-contribution-question-id="${CSS.escape(question.id)}"]`,
       );
       if (!input || input.closest('[data-contribution-question]').hidden) return;
       const value = input.value.trim();
       if (!value) return;
       answers[question.id] = value;
-      const label = question.type === 'choice'
-        ? question.options.find((option) => option.id === value)?.label || value
-        : value;
+      const label =
+        question.type === 'choice' ? question.options.find((option) => option.id === value)?.label || value : value;
       visible.push(`${question.prompt} ${label}`);
     });
     return {
@@ -839,9 +930,7 @@
     const answers = contributionAnswer(stepId).value.answers;
     const section = document.querySelector(`[data-step-id="${stepId}"]`);
     contribution.questions.forEach((question) => {
-      const wrapper = section.querySelector(
-        `[data-contribution-question="${question.id}"]`
-      );
+      const wrapper = section.querySelector(`[data-contribution-question="${question.id}"]`);
       const condition = question.condition;
       wrapper.hidden = Boolean(condition) && answers[condition.question_id] !== condition.equals;
     });
@@ -851,20 +940,27 @@
     const section = document.querySelector(`[data-step-id="${stepId}"]`);
     section.querySelector('[data-contribution-title]').textContent = contribution.title;
     const container = section.querySelector('[data-contribution-questions]');
-    container.innerHTML = contribution.questions.map((question) => {
-      const required = question.required ? ' required' : '';
-      const control = question.type === 'choice'
-        ? `<select data-contribution-step-id="${escapeHtml(stepId)}" ` +
-          `data-contribution-question-id="${escapeHtml(question.id)}"${required}>` +
-          `<option value="">Choose…</option>` + question.options.map((option) =>
-            `<option value="${escapeHtml(option.id)}">${escapeHtml(option.label)}</option>`
-          ).join('') + '</select>'
-        : `<textarea rows="3" maxlength="2000" autocomplete="off" ` +
-          `data-contribution-step-id="${escapeHtml(stepId)}" ` +
-          `data-contribution-question-id="${escapeHtml(question.id)}"${required}></textarea>`;
-      return `<label data-contribution-question="${escapeHtml(question.id)}">` +
-        `${escapeHtml(question.prompt)}${control}</label>`;
-    }).join('');
+    container.innerHTML = contribution.questions
+      .map((question) => {
+        const required = question.required ? ' required' : '';
+        const control =
+          question.type === 'choice'
+            ? `<select data-contribution-step-id="${escapeHtml(stepId)}" ` +
+              `data-contribution-question-id="${escapeHtml(question.id)}"${required}>` +
+              `<option value="">Choose…</option>` +
+              question.options
+                .map((option) => `<option value="${escapeHtml(option.id)}">${escapeHtml(option.label)}</option>`)
+                .join('') +
+              '</select>'
+            : `<textarea rows="3" maxlength="2000" autocomplete="off" ` +
+              `data-contribution-step-id="${escapeHtml(stepId)}" ` +
+              `data-contribution-question-id="${escapeHtml(question.id)}"${required}></textarea>`;
+        return (
+          `<label data-contribution-question="${escapeHtml(question.id)}">` +
+          `${escapeHtml(question.prompt)}${control}</label>`
+        );
+      })
+      .join('');
     container.querySelectorAll('select, textarea').forEach((input) => {
       input.addEventListener('change', () => updateContributionConditions(stepId));
       input.addEventListener('input', () => updateContributionConditions(stepId));
@@ -872,17 +968,18 @@
     updateContributionConditions(stepId);
   }
   async function loadContribution(stepId) {
-    if (!stepId.endsWith('_contribution') ||
-        !state.bridge?.guided_campaign_contribution || !state.activeSessionId) return null;
+    if (!stepId.endsWith('_contribution') || !state.bridge?.guided_campaign_contribution || !state.activeSessionId)
+      return null;
     const sessionId = state.activeSessionId;
     const revision = state.constructionRevision;
     const generation = state.constructionPanelGeneration;
-    const contribution = await state.bridge.guided_campaign_contribution(
-      sessionId,
-      stepId,
-    );
-    if (state.activeSessionId !== sessionId || state.constructionRevision !== revision ||
-        state.constructionPanelGeneration !== generation) return null;
+    const contribution = await state.bridge.guided_campaign_contribution(sessionId, stepId);
+    if (
+      state.activeSessionId !== sessionId ||
+      state.constructionRevision !== revision ||
+      state.constructionPanelGeneration !== generation
+    )
+      return null;
     if (contribution) renderContribution(stepId, contribution);
     return contribution;
   }
@@ -894,7 +991,8 @@
       return {
         visible: selected?.textContent || 'No Ruleset — narrative play',
         // A No Ruleset answer asks for the structured Interview: a Plan and a party (#571).
-        value: $('construction-package').value ? { candidate_id: $('construction-package').value }
+        value: $('construction-package').value
+          ? { candidate_id: $('construction-package').value }
           : { candidate_id: null, setup: 'structured' },
       };
     }
@@ -904,9 +1002,9 @@
         visible: selected?.textContent || 'No Campaign Setting',
         value: {
           setting_id: $('construction-setting').value || null,
-          candidate_id: selectedCandidateSettingBindings().find(
-            (item) => item.id === $('construction-setting').value
-          )?.candidate_id || null,
+          candidate_id:
+            selectedCandidateSettingBindings().find((item) => item.id === $('construction-setting').value)
+              ?.candidate_id || null,
         },
       };
     }
@@ -923,7 +1021,8 @@
       const selected = $('construction-template').selectedOptions[0];
       return {
         visible: selected?.textContent || $('construction-template').value,
-        value: { plan_id: $('construction-template').value,
+        value: {
+          plan_id: $('construction-template').value,
           ...(selectedPartySourceIdentity() ? { target_identity: selectedPartySourceIdentity() } : {}),
         },
       };
@@ -942,9 +1041,9 @@
       };
     }
     if (stepId === 'participants') {
-      const companionIds = [...$('rift-companions').querySelectorAll(
-        'input[type="checkbox"]:checked'
-      )].map((input) => input.value);
+      const companionIds = [...$('rift-companions').querySelectorAll('input[type="checkbox"]:checked')].map(
+        (input) => input.value,
+      );
       const playerName = selectedRiftPlayerName();
       return {
         visible: `${playerName}; ${companionIds.length} companion${companionIds.length === 1 ? '' : 's'}`,
@@ -975,8 +1074,11 @@
     if (!constructionStepIsValid()) return;
     const currentStep = currentConstructionStepId();
     const captured = constructionStepAnswer();
-    if (currentStep === 'specific_requests' && $('construction-package').value &&
-        !captured.value.no_additional_requests) {
+    if (
+      currentStep === 'specific_requests' &&
+      $('construction-package').value &&
+      !captured.value.no_additional_requests
+    ) {
       await startCreationSubflow('campaign_customization', captured.visible);
       return;
     }
@@ -988,20 +1090,34 @@
       return;
     }
     const currentStepIndex = constructionStepIds.indexOf(currentStep);
-    const affectedSteps = constructionStepIds.slice(currentStepIndex + 1).filter(
-      (stepId) => state.constructionAnswers[stepId]
-    );
-    if (previous && affectedSteps.length && !await askInApp({
-      message: `Changing this answer will detach saved downstream work for: ${affectedSteps.join(', ')}. ` +
-        'Builder chats and reusable artifacts will be kept. Continue?',
-      confirmLabel: 'Continue' })) return;
-    if (!state.bridge || !state.bridge.advance_guided_campaign_draft ||
-        !state.constructionDraftId || !state.activeSessionId) return;
+    const affectedSteps = constructionStepIds
+      .slice(currentStepIndex + 1)
+      .filter((stepId) => state.constructionAnswers[stepId]);
+    if (
+      previous &&
+      affectedSteps.length &&
+      !(await askInApp({
+        message:
+          `Changing this answer will detach saved downstream work for: ${affectedSteps.join(', ')}. ` +
+          'Builder chats and reusable artifacts will be kept. Continue?',
+        confirmLabel: 'Continue',
+      }))
+    )
+      return;
+    if (
+      !state.bridge ||
+      !state.bridge.advance_guided_campaign_draft ||
+      !state.constructionDraftId ||
+      !state.activeSessionId
+    )
+      return;
     const campaignId = state.constructionDraftId;
     const sessionId = state.activeSessionId;
     const generation = state.constructionPanelGeneration;
-    const stillSelected = () => state.activeCampaignId === campaignId &&
-      state.activeSessionId === sessionId && state.constructionPanelGeneration === generation;
+    const stillSelected = () =>
+      state.activeCampaignId === campaignId &&
+      state.activeSessionId === sessionId &&
+      state.constructionPanelGeneration === generation;
     $('construction-next-btn').disabled = true;
     setInlineStatus('Saving answer…', 'construction');
     $('construction-back-btn').disabled = true;
@@ -1029,13 +1145,8 @@
       }
       await loadContribution(result.current_step);
       if (!stillSelected()) return;
-      if (currentStep.endsWith('_contribution') &&
-          contributionNeedsAdaptive(currentStep, captured)) {
-        await startCreationSubflow(
-          'adaptive_interpretation',
-          captured.visible,
-          result.answer_message_id,
-        );
+      if (currentStep.endsWith('_contribution') && contributionNeedsAdaptive(currentStep, captured)) {
+        await startCreationSubflow('adaptive_interpretation', captured.visible, result.answer_message_id);
         return;
       }
       showConstructionStepId(result.current_step);
@@ -1059,9 +1170,20 @@
       }
     }
   }
-  async function startCreationSubflow(purpose, visibleAnswer, triggerMessageId = null, profile = null, character = null) {
-    if (!state.bridge || !state.bridge.start_guided_creation_subflow ||
-        !state.constructionDraftId || !state.activeSessionId) return;
+  async function startCreationSubflow(
+    purpose,
+    visibleAnswer,
+    triggerMessageId = null,
+    profile = null,
+    character = null,
+  ) {
+    if (
+      !state.bridge ||
+      !state.bridge.start_guided_creation_subflow ||
+      !state.constructionDraftId ||
+      !state.activeSessionId
+    )
+      return;
     const parentSessionId = state.activeSessionId;
     if (state.builderLaunchPending.has(parentSessionId)) return;
     state.builderLaunchPending.add(parentSessionId);
@@ -1072,7 +1194,9 @@
       let start = null;
       if (['ruleset', 'setting', 'plan', 'player_character', 'companion'].includes(purpose)) {
         start = await chooseChatStart({
-          role: 'builder', title: 'Start Builder chat', action: 'Start Builder',
+          role: 'builder',
+          title: 'Start Builder chat',
+          action: 'Start Builder',
           model: selectedModelChoice() || newChatModelChoice(),
         });
         if (!start) {
@@ -1089,12 +1213,18 @@
         purpose,
         visible_answer: visibleAnswer,
         trigger_message_id: triggerMessageId,
-        ...(start?.provider_id ? { provider_id: start.provider_id, model_id: start.model_id,
-          reasoning_effort: start.reasoning_effort, speed: start.speed } : {}),
-        ...(profile ? { character_profile_id: profile.id,
-          character_profile_sha256: profile.content_sha256 } : {}),
-        ...(character ? { character_artifact_id: character.id,
-          character_artifact_sha256: character.content_sha256 } : {}),
+        ...(start?.provider_id
+          ? {
+              provider_id: start.provider_id,
+              model_id: start.model_id,
+              reasoning_effort: start.reasoning_effort,
+              speed: start.speed,
+            }
+          : {}),
+        ...(profile ? { character_profile_id: profile.id, character_profile_sha256: profile.content_sha256 } : {}),
+        ...(character
+          ? { character_artifact_id: character.id, character_artifact_sha256: character.content_sha256 }
+          : {}),
       });
       if (state.activeSessionId === parentSessionId) state.constructionRevision = result.construction_revision;
       if (result.status === 'independent') {
@@ -1115,9 +1245,7 @@
       setInlineStatus('Linked Builder chat · Campaign Interview suspended', 'construction');
     } catch (e) {
       if (state.activeSessionId !== parentSessionId) return;
-      setInlineStatus(friendlyCommandError(
-        'Creation Subflow could not open', e
-      ), 'construction');
+      setInlineStatus(friendlyCommandError('Creation Subflow could not open', e), 'construction');
     } finally {
       state.builderLaunchPending.delete(parentSessionId);
       updateCharacterProfileControls();
@@ -1126,9 +1254,10 @@
   async function returnCreationSubflow(useResult) {
     const subflow = state.activeCreationSubflow;
     if (!subflow || !state.bridge || !state.bridge.return_guided_creation_subflow) return;
-    setInlineStatus(useResult
-      ? 'Validating and using Builder result…'
-      : 'Returning to Campaign Interview…', 'construction');
+    setInlineStatus(
+      useResult ? 'Validating and using Builder result…' : 'Returning to Campaign Interview…',
+      'construction',
+    );
     try {
       const result = await state.bridge.return_guided_creation_subflow({
         operation_id: `guided-subflow-return-${crypto.randomUUID()}`,
@@ -1145,13 +1274,17 @@
       state.activeCreationSubflow = null;
       await refreshCampaignIndex();
       await openCampaign(result.campaign_id, result.parent_session_id);
-      setInlineStatus(useResult
-        ? 'Builder result selected · Campaign Draft saved'
-        : 'Campaign Interview resumed without using Builder work', 'construction');
+      setInlineStatus(
+        useResult
+          ? 'Builder result selected · Campaign Draft saved'
+          : 'Campaign Interview resumed without using Builder work',
+        'construction',
+      );
     } catch (e) {
-      setInlineStatus(friendlyCommandError(
-        useResult ? 'Builder result is not ready to use' : 'Could not return', e
-      ), 'construction');
+      setInlineStatus(
+        friendlyCommandError(useResult ? 'Builder result is not ready to use' : 'Could not return', e),
+        'construction',
+      );
     }
   }
   /**
@@ -1159,12 +1292,18 @@
    * Ruleset Plan made in this Interview's Builder chat (#571, #718), which the owner reads there.
    */
   function canSaveReusablePlan() {
-    return state.hasDerivedCampaignPlan ||
-      (isNoRuleset() && state.constructionAnswers.plan?.value?.plan_mode === 'builder');
+    return (
+      state.hasDerivedCampaignPlan || (isNoRuleset() && state.constructionAnswers.plan?.value?.plan_mode === 'builder')
+    );
   }
   async function saveReusableCampaignPlan() {
-    if (!canSaveReusablePlan() || !state.bridge?.save_reusable_campaign_plan ||
-        !state.constructionDraftId || !state.activeSessionId) return;
+    if (
+      !canSaveReusablePlan() ||
+      !state.bridge?.save_reusable_campaign_plan ||
+      !state.constructionDraftId ||
+      !state.activeSessionId
+    )
+      return;
     const suggested = `${$('construction-name').value.trim() || 'Campaign'} Plan`;
     // One dialog asks for the name and states what saving keeps and removes.
     // A No Ruleset Plan's party is never part of it (#718): the party is the Interview's own step.
@@ -1175,8 +1314,12 @@
       : 'Save a reusable sibling? Sylvia will remove the current party and known private ' +
         'Interview overlays while preserving reusable GM-only story secrets. The current ' +
         'campaign will not be changed.';
-    const title = await askInApp({ title: 'Save as New Campaign Plan', message,
-      field: { label: 'Name the reusable Campaign Plan', value: suggested }, confirmLabel: 'Save' });
+    const title = await askInApp({
+      title: 'Save as New Campaign Plan',
+      message,
+      field: { label: 'Name the reusable Campaign Plan', value: suggested },
+      confirmLabel: 'Save',
+    });
     if (title == null || !title.trim()) return;
     $('save-reusable-plan-btn').disabled = true;
     setInlineStatus('Reviewing and saving reusable Campaign Plan…', 'construction');
@@ -1191,15 +1334,13 @@
       const catalog = await state.bridge.campaign_creation_catalog();
       state.campaignCreationCatalog = catalog || [];
       state.reusableCampaignPlans = (catalog || []).filter(
-        (item) => item.kind === 'campaign_plan' && item.reusable === true
+        (item) => item.kind === 'campaign_plan' && item.reusable === true,
       );
       // The saved copy is offered in the No Ruleset Plan step at once; the choice stays as it was.
       if (isNoRuleset()) renderNoRulesetPlanChoices();
       setInlineStatus(`Saved ${saved.title} as a reusable Campaign Plan · current Draft unchanged`, 'construction');
     } catch (e) {
-      setInlineStatus(friendlyCommandError(
-        'Reusable Campaign Plan could not be saved', e
-      ), 'construction');
+      setInlineStatus(friendlyCommandError('Reusable Campaign Plan could not be saved', e), 'construction');
     } finally {
       $('save-reusable-plan-btn').disabled = false;
     }
@@ -1211,14 +1352,20 @@
   }
   // Cursor movement preserves answers; saving a changed answer owns downstream invalidation.
   async function navigateConstructionInterview(targetStep) {
-    if (!state.bridge?.navigate_guided_campaign_draft || !state.constructionDraftId ||
-        !state.activeSessionId ||
-        $('construction-back-btn').disabled) return;
+    if (
+      !state.bridge?.navigate_guided_campaign_draft ||
+      !state.constructionDraftId ||
+      !state.activeSessionId ||
+      $('construction-back-btn').disabled
+    )
+      return;
     const campaignId = state.constructionDraftId;
     const sessionId = state.activeSessionId;
     const generation = state.constructionPanelGeneration;
-    const stillSelected = () => state.activeSessionId === sessionId &&
-      state.constructionDraftId === campaignId && state.constructionPanelGeneration === generation;
+    const stillSelected = () =>
+      state.activeSessionId === sessionId &&
+      state.constructionDraftId === campaignId &&
+      state.constructionPanelGeneration === generation;
     $('construction-back-btn').disabled = true;
     $('construction-next-btn').disabled = true;
     setInlineStatus('Saving Interview position…', 'construction');
@@ -1249,74 +1396,96 @@
   // A Setting by its installed title, not its package ID; a pre-release version isn't shown.
   function settingDisplayLabel(id, version) {
     const settings = (state.campaignCreationCatalog || []).filter((entry) => entry.kind === 'campaign_setting');
-    const item = settings.find((entry) => entry.id === id && entry.version === version) ||
+    const item =
+      settings.find((entry) => entry.id === id && entry.version === version) ||
       settings.find((entry) => entry.id === id);
     const name = item?.title || id;
     return version.includes('-') ? name : `${name} ${version}`;
   }
   function reusableCharacterTargetLabel(item) {
     if (item?.reusable !== true) return '';
-    const binding = (label, value, format) => value && typeof value.id === 'string' &&
-      typeof value.version === 'string' && value.id && value.version
-      ? `${label}: ${format(value.id, value.version)}` : '';
+    const binding = (label, value, format) =>
+      value && typeof value.id === 'string' && typeof value.version === 'string' && value.id && value.version
+        ? `${label}: ${format(value.id, value.version)}`
+        : '';
     return [
       binding('Saved Ruleset', item.ruleset, (id, version) => `${rulesetPackageName(id)} ${version}`),
       binding('Setting', item.campaign_setting, settingDisplayLabel),
-    ].filter(Boolean).join(' · ');
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }
   function renderCampaignPartyOptions(template, selection = null, fallbackDescription = '') {
     state.campaignPartyOptions = template;
     $('complete-required-characters-btn').hidden = ![
-      ...(template?.player_archetypes || []), ...(template?.companions || []),
+      ...(template?.player_archetypes || []),
+      ...(template?.companions || []),
     ].some((item) => item.campaign_ready === false && item.source_ref);
     $('rift-description').textContent = template?.description || fallbackDescription;
-    $('rift-archetype').innerHTML = '<option value="">Choose a Player Character</option>' +
-      (template?.player_archetypes || []).map((item) => {
-      const profileRequired = item.campaign_ready === false;
-      const status = profileRequired
-        ? ` — ${escapeHtml(item.unavailable_reason || 'Complete Character File first')}` : '';
-      return `<option value="${escapeHtml(item.id)}"${profileRequired ? ' disabled' : ''}>` +
-        `${escapeHtml(item.label || item.name)} - ${escapeHtml(item.summary)}${status}` +
-        `${reusableCharacterTargetLabel(item) ? ` · ${escapeHtml(reusableCharacterTargetLabel(item))}` : ''}</option>`;
-    }).join('');
-    $('rift-companions').innerHTML = (template?.companions || []).map((item, index) => {
-      const profileRequired = item.campaign_ready === false;
-      const status = profileRequired
-        ? ` · ${escapeHtml(item.unavailable_reason || 'Complete Character File first')}` : '';
-      const deleteButton = item.reusable && item.content_sha256 && !item.builtin_starter
-        ? `<button type="button" class="btn btn-secondary btn-sm" ` +
-          `data-delete-reusable-companion="${escapeHtml(item.id)}">Delete Saved Companion</button>`
-        : '';
-      return `<label class="companion-choice" for="rift-companion-${index}">` +
-        `<input id="rift-companion-${index}" type="checkbox" value="${escapeHtml(item.id)}" ` +
-        `data-profile-required="${profileRequired ? 'true' : 'false'}"` +
-        ` data-reusable="${item.reusable ? 'true' : 'false'}"` +
-        ` data-starter-player="${escapeHtml(item.starter_player_character_id || '')}"` +
-        `${profileRequired ? ' disabled' : ''}>` +
-        `<strong>${escapeHtml(item.name)}</strong>` +
-        `<small>${escapeHtml(item.summary)}${status}` +
-        `${item.source_profile ? ` · Adapted from ${escapeHtml(item.source_profile.name)}` : ''}` +
-        `${reusableCharacterTargetLabel(item) ? `<br><span class="saved-character-target">${escapeHtml(reusableCharacterTargetLabel(item))}</span>` : ''}` +
-        `</small>${deleteButton}</label>`;
-    }).join('');
-    $('rift-companions').querySelectorAll('input[type="checkbox"]').forEach((input) => {
-      input.addEventListener('change', () => {
-        enforceCompanionMaximum();
-        persistSelectedPendingParty();
+    $('rift-archetype').innerHTML =
+      '<option value="">Choose a Player Character</option>' +
+      (template?.player_archetypes || [])
+        .map((item) => {
+          const profileRequired = item.campaign_ready === false;
+          const status = profileRequired
+            ? ` — ${escapeHtml(item.unavailable_reason || 'Complete Character File first')}`
+            : '';
+          return (
+            `<option value="${escapeHtml(item.id)}"${profileRequired ? ' disabled' : ''}>` +
+            `${escapeHtml(item.label || item.name)} - ${escapeHtml(item.summary)}${status}` +
+            `${reusableCharacterTargetLabel(item) ? ` · ${escapeHtml(reusableCharacterTargetLabel(item))}` : ''}</option>`
+          );
+        })
+        .join('');
+    $('rift-companions').innerHTML = (template?.companions || [])
+      .map((item, index) => {
+        const profileRequired = item.campaign_ready === false;
+        const status = profileRequired
+          ? ` · ${escapeHtml(item.unavailable_reason || 'Complete Character File first')}`
+          : '';
+        const deleteButton =
+          item.reusable && item.content_sha256 && !item.builtin_starter
+            ? `<button type="button" class="btn btn-secondary btn-sm" ` +
+              `data-delete-reusable-companion="${escapeHtml(item.id)}">Delete Saved Companion</button>`
+            : '';
+        return (
+          `<label class="companion-choice" for="rift-companion-${index}">` +
+          `<input id="rift-companion-${index}" type="checkbox" value="${escapeHtml(item.id)}" ` +
+          `data-profile-required="${profileRequired ? 'true' : 'false'}"` +
+          ` data-reusable="${item.reusable ? 'true' : 'false'}"` +
+          ` data-starter-player="${escapeHtml(item.starter_player_character_id || '')}"` +
+          `${profileRequired ? ' disabled' : ''}>` +
+          `<strong>${escapeHtml(item.name)}</strong>` +
+          `<small>${escapeHtml(item.summary)}${status}` +
+          `${item.source_profile ? ` · Adapted from ${escapeHtml(item.source_profile.name)}` : ''}` +
+          `${reusableCharacterTargetLabel(item) ? `<br><span class="saved-character-target">${escapeHtml(reusableCharacterTargetLabel(item))}</span>` : ''}` +
+          `</small>${deleteButton}</label>`
+        );
+      })
+      .join('');
+    $('rift-companions')
+      .querySelectorAll('input[type="checkbox"]')
+      .forEach((input) => {
+        input.addEventListener('change', () => {
+          enforceCompanionMaximum();
+          persistSelectedPendingParty();
+        });
       });
-    });
     $('rift-archetype').value = '';
-    if (selection?.archetype_id && (template?.player_archetypes || []).some(
-      (item) => item.id === selection.archetype_id && item.campaign_ready !== false
-    )) {
+    if (
+      selection?.archetype_id &&
+      (template?.player_archetypes || []).some(
+        (item) => item.id === selection.archetype_id && item.campaign_ready !== false,
+      )
+    ) {
       $('rift-archetype').value = selection.archetype_id;
     }
-    const companionIds = new Set(
-      Array.isArray(selection?.companion_ids) ? selection.companion_ids : []
-    );
-    $('rift-companions').querySelectorAll('input[type="checkbox"]').forEach((input) => {
-      input.checked = companionIds.has(input.value) && input.dataset.profileRequired !== 'true';
-    });
+    const companionIds = new Set(Array.isArray(selection?.companion_ids) ? selection.companion_ids : []);
+    $('rift-companions')
+      .querySelectorAll('input[type="checkbox"]')
+      .forEach((input) => {
+        input.checked = companionIds.has(input.value) && input.dataset.profileRequired !== 'true';
+      });
     applyStartingPartyPolicy();
     updateReusableLibraryDeleteControls();
     renderSelectedStarterCharacter();
@@ -1325,7 +1494,7 @@
     const panel = $('starter-character-preview');
     if (!panel) return;
     const item = (state.campaignPartyOptions?.player_archetypes || []).find(
-      (candidate) => candidate.id === $('rift-archetype').value && candidate.builtin_starter
+      (candidate) => candidate.id === $('rift-archetype').value && candidate.builtin_starter,
     );
     const preview = item?.starter_preview;
     panel.hidden = !preview;
@@ -1336,8 +1505,7 @@
     $('starter-character-heading').textContent =
       `${item.name} · ${className[0].toUpperCase() + className.slice(1)} · Level ${character.level}`;
     $('starter-character-guidance').textContent = item.summary;
-    $('starter-character-stats').textContent =
-      `HP ${actor.max_hp} · AC ${actor.armor_class} · Speed ${actor.speed} ft`;
+    $('starter-character-stats').textContent = `HP ${actor.max_hp} · AC ${actor.armor_class} · Speed ${actor.speed} ft`;
     $('starter-character-profile').textContent = preview.authored_profile;
     const label = (value) => String(value).replaceAll('_', ' ');
     const equipment = actor.inventory.map((item) => {
@@ -1348,7 +1516,9 @@
       .filter(([, maximum]) => maximum > 0)
       .map(([name, maximum]) => `${label(name)} ${maximum}`);
     $('starter-character-data').textContent = [
-      `Ability scores: ${Object.entries(character.abilities).map(([name, score]) => `${label(name)} ${score}`).join(', ')}`,
+      `Ability scores: ${Object.entries(character.abilities)
+        .map(([name, score]) => `${label(name)} ${score}`)
+        .join(', ')}`,
       `Saving throws: ${character.saving_throw_proficiencies.map(label).join(', ')}`,
       `Skills: ${(character.skill_proficiencies || []).map(label).join(', ')}`,
       `Equipment: ${equipment.join(', ')}`,
@@ -1361,17 +1531,14 @@
     $('rift-archetype').addEventListener('change', renderSelectedStarterCharacter);
     $('starter-edit-copy')?.addEventListener('click', () => {
       const item = (state.campaignPartyOptions?.player_archetypes || []).find(
-        (candidate) => candidate.id === $('rift-archetype').value && candidate.builtin_starter
+        (candidate) => candidate.id === $('rift-archetype').value && candidate.builtin_starter,
       );
-      if (item) void startCreationSubflow('player_character',
-        `Edit a copy of ${item.name}`, null, null, item);
+      if (item) void startCreationSubflow('player_character', `Edit a copy of ${item.name}`, null, null, item);
     });
   }
   function selectedRiftPlayerName() {
     const archetypeId = $('rift-archetype').value;
-    const selected = (state.campaignPartyOptions?.player_archetypes || []).find(
-      (item) => item.id === archetypeId
-    );
+    const selected = (state.campaignPartyOptions?.player_archetypes || []).find((item) => item.id === archetypeId);
     return selected?.name || selected?.label || '';
   }
 
@@ -1393,18 +1560,25 @@
     return card.summary && card.summary !== IMPORTED_CARD_SUMMARY ? card.summary : '';
   }
   function noRulesetCompanionInputs() {
-    return /** @type {HTMLInputElement[]} */ ([...$('no-ruleset-companions').querySelectorAll('input[type="checkbox"]')]);
+    return /** @type {HTMLInputElement[]} */ ([
+      ...$('no-ruleset-companions').querySelectorAll('input[type="checkbox"]'),
+    ]);
   }
   /** The party the No Ruleset step shows: the Start's `player_character_id`, `player_character` and `companion_ids`. */
   function noRulesetPartySelection() {
     const player = $('no-ruleset-player').value;
     return {
       player_character_id: player && player !== 'typed' ? player : null,
-      player_character: player === 'typed' ? {
-        name: $('no-ruleset-player-name').value.trim(),
-        description: $('no-ruleset-player-description').value.trim(),
-      } : null,
-      companion_ids: noRulesetCompanionInputs().filter((input) => input.checked).map((input) => input.value),
+      player_character:
+        player === 'typed'
+          ? {
+              name: $('no-ruleset-player-name').value.trim(),
+              description: $('no-ruleset-player-description').value.trim(),
+            }
+          : null,
+      companion_ids: noRulesetCompanionInputs()
+        .filter((input) => input.checked)
+        .map((input) => input.value),
     };
   }
   function noRulesetPartyProblem() {
@@ -1438,28 +1612,37 @@
     $('no-ruleset-companion-policy').textContent = `(optional, up to ${NO_RULESET_MAX_COMPANIONS})`;
     const empty = $('no-ruleset-companions-empty');
     empty.hidden = inputs.length > 0;
-    empty.textContent = empty.hidden ? '' : 'No character cards yet. Create one in Builder, or import a card ' +
-      'into your Library, and it appears here.';
+    empty.textContent = empty.hidden
+      ? ''
+      : 'No character cards yet. Create one in Builder, or import a card ' + 'into your Library, and it appears here.';
   }
   /** Fill the No Ruleset party step from the character cards, keeping `selection` when given. */
   function renderNoRulesetPartyOptions(selection = null) {
     const party = selection || noRulesetPartySelection();
     const cards = characterCards();
     const wanted = party.player_character ? 'typed' : party.player_character_id || '';
-    $('no-ruleset-player').innerHTML = '<option value="">Choose your Player Character…</option>' +
+    $('no-ruleset-player').innerHTML =
+      '<option value="">Choose your Player Character…</option>' +
       cards.map((card) => `<option value="${escapeHtml(card.id)}">${escapeHtml(card.name)}</option>`).join('') +
       '<option value="typed">Describe a new character here…</option>';
     $('no-ruleset-player').value = [...$('no-ruleset-player').options].some((option) => option.value === wanted)
-      ? wanted : '';
+      ? wanted
+      : '';
     if (party.player_character) {
       $('no-ruleset-player-name').value = party.player_character.name || '';
       $('no-ruleset-player-description').value = party.player_character.description || '';
     }
     const chosen = new Set(Array.isArray(party.companion_ids) ? party.companion_ids : []);
-    $('no-ruleset-companions').innerHTML = cards.map((card) => `<label class="companion-choice">` +
-      `<input type="checkbox" value="${escapeHtml(card.id)}"${chosen.has(card.id) ? ' checked' : ''}>` +
-      `<strong>${escapeHtml(card.name)}</strong>` +
-      (cardSummary(card) ? `<small>${escapeHtml(cardSummary(card))}</small>` : '') + '</label>').join('');
+    $('no-ruleset-companions').innerHTML = cards
+      .map(
+        (card) =>
+          `<label class="companion-choice">` +
+          `<input type="checkbox" value="${escapeHtml(card.id)}"${chosen.has(card.id) ? ' checked' : ''}>` +
+          `<strong>${escapeHtml(card.name)}</strong>` +
+          (cardSummary(card) ? `<small>${escapeHtml(cardSummary(card))}</small>` : '') +
+          '</label>',
+      )
+      .join('');
     updateNoRulesetParty();
   }
   /** Show the No Ruleset party block or the ruleset one, whichever the selected Ruleset uses. */
@@ -1472,9 +1655,7 @@
   /** The No Ruleset Plan step's choices: Open story, the Plan made in Builder, or make one. */
   /** Saved No Ruleset Plans (#718): reusable Plans with no Ruleset or Setting. */
   function savedNoRulesetPlans() {
-    return (state.reusableCampaignPlans || []).filter(
-      (plan) => plan.ruleset == null && plan.campaign_setting == null
-    );
+    return (state.reusableCampaignPlans || []).filter((plan) => plan.ruleset == null && plan.campaign_setting == null);
   }
   function renderNoRulesetPlanChoices() {
     const select = $('construction-template');
@@ -1482,17 +1663,23 @@
     const saved = savedNoRulesetPlans();
     // The Plan made in this Interview's independent Builder chat (#571). It is always offered: the
     // owner finds the chat and checks its Plan when this is chosen, and says so if there is none.
-    select.innerHTML = '<option value="">Choose a Campaign Plan…</option>' +
+    select.innerHTML =
+      '<option value="">Choose a Campaign Plan…</option>' +
       '<option value="builder-plan">The Campaign Plan made in Builder</option>' +
-      saved.map((plan) => `<option value="${escapeHtml(plan.id)}">${escapeHtml(plan.title)}` +
-        ` · ${escapeHtml(savedPlanCopyLabel(plan, saved))}</option>`).join('') +
+      saved
+        .map(
+          (plan) =>
+            `<option value="${escapeHtml(plan.id)}">${escapeHtml(plan.title)}` +
+            ` · ${escapeHtml(savedPlanCopyLabel(plan, saved))}</option>`,
+        )
+        .join('') +
       '<option value="open-story">Open story (no prepared Plan)</option>';
     // "Create New Campaign Plan" is the button below the list, as in a Ruleset Interview.
     // Keep only a No Ruleset choice; the ruleset path's "Create a new" default must not carry over,
     // or Continue would open a Builder chat the player didn't choose.
     const kept = ['open-story', 'builder-plan', ...saved.map((plan) => plan.id)];
-    select.value = kept.includes(previous) &&
-      [...select.options].some((option) => option.value === previous) ? previous : '';
+    select.value =
+      kept.includes(previous) && [...select.options].some((option) => option.value === previous) ? previous : '';
   }
   function initNoRulesetPartyControls() {
     $('no-ruleset-player').addEventListener('change', updateNoRulesetParty);
@@ -1523,9 +1710,12 @@
       answer: { candidate_id: null, setup: 'structured' },
     });
     state.constructionRevision = result.construction_revision;
-    constructionStepIds.slice(1).forEach((stepId) => { delete state.constructionAnswers[stepId]; });
+    constructionStepIds.slice(1).forEach((stepId) => {
+      delete state.constructionAnswers[stepId];
+    });
     state.constructionAnswers.ruleset = {
-      visible: 'No Ruleset — narrative play', value: { candidate_id: null, setup: 'structured' },
+      visible: 'No Ruleset — narrative play',
+      value: { candidate_id: null, setup: 'structured' },
     };
     return true;
   }
@@ -1533,8 +1723,10 @@
     const generation = ++state.constructionPanelGeneration;
     const campaignId = state.activeCampaignId;
     const sessionId = state.activeSessionId;
-    const stillSelected = () => generation === state.constructionPanelGeneration &&
-      campaignId === state.activeCampaignId && sessionId === state.activeSessionId;
+    const stillSelected = () =>
+      generation === state.constructionPanelGeneration &&
+      campaignId === state.activeCampaignId &&
+      sessionId === state.activeSessionId;
     const panel = $('construction-panel');
     if (!state.constructionPanelHome) {
       state.constructionPanelHome = panel.parentElement;
@@ -1557,59 +1749,76 @@
     if (!state.bridge) return;
     if (state.bridge.campaign_creation_catalog) {
       try {
-        const catalog = await state.bridge.campaign_creation_catalog(false) || [];
+        const catalog = (await state.bridge.campaign_creation_catalog(false)) || [];
         if (!stillSelected()) return;
         state.campaignCreationCatalog = catalog;
         renderCharacterProfiles();
-        state.reusableCampaignPlans = catalog.filter(
-          (item) => item.kind === 'campaign_plan' && item.reusable === true
-        );
+        state.reusableCampaignPlans = catalog.filter((item) => item.kind === 'campaign_plan' && item.reusable === true);
         const unavailable = catalog.filter((item) => item.kind === 'unavailable_content');
         $('construction-library-warnings').hidden = unavailable.length === 0;
-        $('construction-library-warning-items').innerHTML = unavailable.map((item) => {
-          const details = (item.validation_errors || []).map((error) =>
-            [error.file, error.path, error.message].filter(Boolean).join(' · ')
-          ).join('; ');
-          return `<li>${escapeHtml(item.title)} (${escapeHtml(String(item.id).slice(-12))}): ` +
-            `${escapeHtml(item.summary)}${details ? ` ${escapeHtml(details)}` : ''}</li>`;
-        }).join('');
+        $('construction-library-warning-items').innerHTML = unavailable
+          .map((item) => {
+            const details = (item.validation_errors || [])
+              .map((error) => [error.file, error.path, error.message].filter(Boolean).join(' · '))
+              .join('; ');
+            return (
+              `<li>${escapeHtml(item.title)} (${escapeHtml(String(item.id).slice(-12))}): ` +
+              `${escapeHtml(item.summary)}${details ? ` ${escapeHtml(details)}` : ''}</li>`
+            );
+          })
+          .join('');
       } catch (e) {
         if (!stillSelected()) return;
         setInlineStatus('Campaign Plan library unavailable', 'construction');
         $('construction-library-warnings').hidden = false;
         $('construction-library-warning-items').textContent = friendlyCommandError(
-          'The content library could not be loaded. Reopen this Interview to try again', e
+          'The content library could not be loaded. Reopen this Interview to try again',
+          e,
         );
       }
     }
     try {
       const select = $('construction-package');
-      const rulesets = state.campaignCreationCatalog.filter(
-        (item) => item.kind === 'ruleset' && item.selection_id
-      );
+      const rulesets = state.campaignCreationCatalog.filter((item) => item.kind === 'ruleset' && item.selection_id);
       const requestedPlan = state.campaignCreationCatalog.find(
-        (item) => item.kind === 'campaign_plan' && item.id === mode
+        (item) => item.kind === 'campaign_plan' && item.id === mode,
       );
       if (requestedPlan) updateConstructionNameSuggestion(requestedPlan);
-      const requestedRuleset = rulesets.find((item) => item.compatible_settings?.some(
-        (setting) => setting.ruleset?.id === requestedPlan?.ruleset?.id &&
-          setting.id === requestedPlan?.campaign_setting?.id
-      ) || exactBindingMatches({
-        package_id: item.id,
-        version: item.version,
-        sha256: item.content_sha256,
-      }, requestedPlan?.ruleset));
-      const requestedSetting = requestedRuleset?.compatible_settings?.find((item) =>
-        (item.ruleset && item.id === requestedPlan?.campaign_setting?.id) || exactBindingMatches({
-          package_id: item.id,
-          version: item.version,
-          sha256: item.content_sha256,
-        }, requestedPlan?.campaign_setting)
+      const requestedRuleset = rulesets.find(
+        (item) =>
+          item.compatible_settings?.some(
+            (setting) =>
+              setting.ruleset?.id === requestedPlan?.ruleset?.id && setting.id === requestedPlan?.campaign_setting?.id,
+          ) ||
+          exactBindingMatches(
+            {
+              package_id: item.id,
+              version: item.version,
+              sha256: item.content_sha256,
+            },
+            requestedPlan?.ruleset,
+          ),
       );
-      select.innerHTML = '<option value="">No Ruleset — narrative play</option>' +
-        rulesets.map((item) =>
-          `<option value="${escapeHtml(item.selection_id)}">${escapeHtml(rulesetPackageName(item.id, item.title))}</option>`
-        ).join('');
+      const requestedSetting = requestedRuleset?.compatible_settings?.find(
+        (item) =>
+          (item.ruleset && item.id === requestedPlan?.campaign_setting?.id) ||
+          exactBindingMatches(
+            {
+              package_id: item.id,
+              version: item.version,
+              sha256: item.content_sha256,
+            },
+            requestedPlan?.campaign_setting,
+          ),
+      );
+      select.innerHTML =
+        '<option value="">No Ruleset — narrative play</option>' +
+        rulesets
+          .map(
+            (item) =>
+              `<option value="${escapeHtml(item.selection_id)}">${escapeHtml(rulesetPackageName(item.id, item.title))}</option>`,
+          )
+          .join('');
       if (requestedRuleset) select.value = requestedRuleset.selection_id;
       updateConstructionCompatibility();
       if (requestedSetting) {
@@ -1625,22 +1834,23 @@
     }
     if (stillSelected() && !state.constructionRestoreInProgress) {
       panel.hidden = false;
-      if ([$('session-status-text').textContent, $('construction-status').textContent]
-          .includes('Loading campaign Interview…')) {
+      if (
+        [$('session-status-text').textContent, $('construction-status').textContent].includes(
+          'Loading campaign Interview…',
+        )
+      ) {
         setInlineStatus('Campaign Interview ready', 'construction');
       }
     }
   }
   function restoreConstructionAnswer(stepId, content) {
-    const value = content && content.interview_value || {};
+    const value = (content && content.interview_value) || {};
     state.constructionAnswers[stepId] = {
-      visible: String(content && content.text || ''),
+      visible: String((content && content.text) || ''),
       value,
     };
     if (stepId === 'ruleset') {
-      const choice = resolveCampaignCreationOptions(
-        state.campaignCreationCatalog, value.candidate_id
-      ).rulesetChoice;
+      const choice = resolveCampaignCreationOptions(state.campaignCreationCatalog, value.candidate_id).rulesetChoice;
       $('construction-package').value = choice?.selection_id || value.candidate_id || '';
       updateConstructionCompatibility();
       renderSidebarState();
@@ -1651,8 +1861,12 @@
     }
     if (stepId === 'plan' && isNoRuleset()) {
       renderNoRulesetPlanChoices();
-      $('construction-template').value = value.plan_mode === 'saved' ? value.saved_plan_id || ''
-        : value.plan_mode === 'open_story' ? 'open-story' : 'builder-plan';
+      $('construction-template').value =
+        value.plan_mode === 'saved'
+          ? value.saved_plan_id || ''
+          : value.plan_mode === 'open_story'
+            ? 'open-story'
+            : 'builder-plan';
       updateConstructionMode();
     }
     if (stepId === 'participants' && isNoRuleset()) {
@@ -1669,8 +1883,7 @@
     if (stepId.endsWith('_contribution')) {
       Object.entries(value.answers || {}).forEach(([questionId, answer]) => {
         const input = document.querySelector(
-          `[data-contribution-step-id="${stepId}"]` +
-          `[data-contribution-question-id="${questionId}"]`
+          `[data-contribution-step-id="${stepId}"]` + `[data-contribution-question-id="${questionId}"]`,
         );
         if (input) input.value = String(answer);
       });
@@ -1683,9 +1896,11 @@
     if (stepId === 'participants' && !isNoRuleset()) {
       if (value.archetype_id) $('rift-archetype').value = value.archetype_id;
       const selected = new Set(Array.isArray(value.companion_ids) ? value.companion_ids : []);
-      $('rift-companions').querySelectorAll('input[type="checkbox"]').forEach((input) => {
-        input.checked = selected.has(input.value);
-      });
+      $('rift-companions')
+        .querySelectorAll('input[type="checkbox"]')
+        .forEach((input) => {
+          input.checked = selected.has(input.value);
+        });
       applyStartingPartyPolicy();
     }
     if (stepId === 'boundaries_preferences') {
@@ -1700,8 +1915,8 @@
   }
   function latestCampaignInterviewState(messages) {
     const interviewStates = messages.filter(
-      (message) => message.kind === 'evidence' &&
-        message.content && message.content.kind === 'campaign_interview_state'
+      (message) =>
+        message.kind === 'evidence' && message.content && message.content.kind === 'campaign_interview_state',
     );
     const latest = interviewStates.reduce((selected, candidate) => {
       if (!selected) return candidate;
@@ -1710,17 +1925,15 @@
       if (candidateRevision !== selectedRevision) {
         return candidateRevision > selectedRevision ? candidate : selected;
       }
-      return Number(candidate.sequence || 0) > Number(selected.sequence || 0)
-        ? candidate
-        : selected;
+      return Number(candidate.sequence || 0) > Number(selected.sequence || 0) ? candidate : selected;
     }, null);
     return latest ? latest.content : null;
   }
   async function resumeGuidedCampaignDraft(campaignId, sessionId) {
     if (!state.bridge || !state.bridge.session_context || !sessionId) return;
     setInlineStatus('Loading campaign Interview…', 'construction');
-    const stillSelected = () => state.view === 'session' && state.activeCampaignId === campaignId &&
-      state.activeSessionId === sessionId;
+    const stillSelected = () =>
+      state.view === 'session' && state.activeCampaignId === campaignId && state.activeSessionId === sessionId;
     const context = await state.bridge.session_context(sessionId);
     if (!stillSelected()) return;
     const messages = context && Array.isArray(context.messages) ? context.messages : [];
@@ -1729,8 +1942,7 @@
     state.constructionNameSuggested = true;
     state.constructionDraftId = campaignId;
     state.constructionRevision = Number(interviewState.construction_revision || 0);
-    if (interviewState.active_subflow &&
-        interviewState.active_subflow.child_session_id !== sessionId) {
+    if (interviewState.active_subflow && interviewState.active_subflow.child_session_id !== sessionId) {
       await refreshCampaignIndex();
       if (!stillSelected()) return;
       await openCampaign(campaignId, interviewState.active_subflow.child_session_id);
@@ -1751,9 +1963,11 @@
       $('construction-no-requests').checked = true;
       $('construction-premise').value = '';
       $('construction-premise').disabled = true;
-      state.hasDerivedCampaignPlan = Array.isArray(interviewState.subflows) &&
-        interviewState.subflows.some((subflow) => subflow && subflow.used &&
-          ['plan', 'campaign_customization'].includes(subflow.purpose));
+      state.hasDerivedCampaignPlan =
+        Array.isArray(interviewState.subflows) &&
+        interviewState.subflows.some(
+          (subflow) => subflow && subflow.used && ['plan', 'campaign_customization'].includes(subflow.purpose),
+        );
       for (const stepId of constructionStepIds.filter((id) => id.endsWith('_contribution'))) {
         if ((interviewState.answers || {})[stepId] || interviewState.current_step === stepId) {
           await loadContribution(stepId);
@@ -1766,8 +1980,11 @@
         if (answer && answer.kind === 'user') restoreConstructionAnswer(stepId, answer.content || {});
       });
       // A refreshed library is not an answer to an unfinished Setting question.
-      if (interviewState.current_step === 'setting' && !state.constructionAnswers.setting &&
-          selectedCandidateSettingBindings().length) {
+      if (
+        interviewState.current_step === 'setting' &&
+        !state.constructionAnswers.setting &&
+        selectedCandidateSettingBindings().length
+      ) {
         const setting = $('construction-setting');
         setting.innerHTML = '<option value="">Choose a Campaign Setting</option>' + setting.innerHTML;
         setting.value = '';
@@ -1779,23 +1996,27 @@
     }
     if (!stillSelected()) return;
     const participantAnswer = byId.get((interviewState.answers || {}).participants);
-    const participantValue = participantAnswer?.kind === 'user'
-      ? participantAnswer.content?.interview_value || null
-      : null;
-    const pendingParty = participantValue ? null : loadPendingPartySelection(
-      localStorage, campaignId, sessionId, selectedPartySourceIdentity(),
-    );
-    const pendingRecord = participantValue ? null :
-      pendingPartySelections(localStorage)[pendingPartyStorageId(campaignId, sessionId)];
-    const savedTarget = participantValue?.target_identity || pendingRecord?.source ||
-      state.constructionAnswers.plan?.value?.target_identity || null;
+    const participantValue =
+      participantAnswer?.kind === 'user' ? participantAnswer.content?.interview_value || null : null;
+    const pendingParty = participantValue
+      ? null
+      : loadPendingPartySelection(localStorage, campaignId, sessionId, selectedPartySourceIdentity());
+    const pendingRecord = participantValue
+      ? null
+      : pendingPartySelections(localStorage)[pendingPartyStorageId(campaignId, sessionId)];
+    const savedTarget =
+      participantValue?.target_identity ||
+      pendingRecord?.source ||
+      state.constructionAnswers.plan?.value?.target_identity ||
+      null;
     await refreshCampaignPartyOptions({
       savedTarget,
-      preserveSelection: participantValue ? {
-        archetype_id: participantValue.archetype_id || '',
-        companion_ids: Array.isArray(participantValue.companion_ids)
-          ? participantValue.companion_ids : [],
-      } : pendingParty,
+      preserveSelection: participantValue
+        ? {
+            archetype_id: participantValue.archetype_id || '',
+            companion_ids: Array.isArray(participantValue.companion_ids) ? participantValue.companion_ids : [],
+          }
+        : pendingParty,
     });
     if (!stillSelected()) return;
     let resumeStep = interviewState.current_step;
@@ -1808,8 +2029,10 @@
         }
       } catch (e) {
         if (!stillSelected()) return;
-        setInlineStatus(friendlyCommandError('This Draft could not move to the new No Ruleset setup', e),
-          'construction');
+        setInlineStatus(
+          friendlyCommandError('This Draft could not move to the new No Ruleset setup', e),
+          'construction',
+        );
       }
     }
     showConstructionStepId(resumeStep);
@@ -1832,18 +2055,43 @@
 
   // ---- Public API ----
   window.SylviaCampaignConstruction = {
-    adaptSelectedCharacterProfile, advanceConstructionInterview, applyStartingPartyPolicy,
-    campaignPartySelectionProblem, initNoRulesetPartyControls, isNoRuleset, noRulesetPartySelection,
-    renderNoRulesetPartyOptions, upgradeNoRulesetDraft,
-    currentConstructionStepId, deleteReusableLibraryEntry, deleteSelectedReusablePlan,
-    navigateConstructionInterview, renderNoRulesetPlanChoices,
-    exportSelectedCampaignPlan, hideConstructionPanel, initStarterCharacterControls,
-    latestCampaignInterviewState, persistSelectedPendingParty, renderCharacterProfiles,
-    reselectCampaignParty, resolveCampaignCreationOptions, resumeGuidedCampaignDraft,
-    retreatConstructionInterview, returnCreationSubflow, saveReusableCampaignPlan, savedPlanCopyLabel,
-    selectedCampaignPlan, showConstructionPanel, showConstructionStepId, startCreationSubflow,
-    updateCampaignPartyActionAvailability, updateCharacterProfileControls,
-    updateConstructionCompatibility, updateConstructionMode, updateConstructionPlans,
-    updateReusableLibraryDeleteControls, usesBundledCampaignSetup,
+    adaptSelectedCharacterProfile,
+    advanceConstructionInterview,
+    applyStartingPartyPolicy,
+    campaignPartySelectionProblem,
+    initNoRulesetPartyControls,
+    isNoRuleset,
+    noRulesetPartySelection,
+    renderNoRulesetPartyOptions,
+    upgradeNoRulesetDraft,
+    currentConstructionStepId,
+    deleteReusableLibraryEntry,
+    deleteSelectedReusablePlan,
+    navigateConstructionInterview,
+    renderNoRulesetPlanChoices,
+    exportSelectedCampaignPlan,
+    hideConstructionPanel,
+    initStarterCharacterControls,
+    latestCampaignInterviewState,
+    persistSelectedPendingParty,
+    renderCharacterProfiles,
+    reselectCampaignParty,
+    resolveCampaignCreationOptions,
+    resumeGuidedCampaignDraft,
+    retreatConstructionInterview,
+    returnCreationSubflow,
+    saveReusableCampaignPlan,
+    savedPlanCopyLabel,
+    selectedCampaignPlan,
+    showConstructionPanel,
+    showConstructionStepId,
+    startCreationSubflow,
+    updateCampaignPartyActionAvailability,
+    updateCharacterProfileControls,
+    updateConstructionCompatibility,
+    updateConstructionMode,
+    updateConstructionPlans,
+    updateReusableLibraryDeleteControls,
+    usesBundledCampaignSetup,
   };
 })();

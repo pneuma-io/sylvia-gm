@@ -4,13 +4,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const shots = process.env.SYLVIA_CLAUDE_UI_SHOTS;
 
 async function openShell(browser, viewport = { width: 1400, height: 950 }) {
   const page = await browser.newPage({ viewport });
-  page.setDefaultTimeout(4000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('https://sylvia-claude.test/**', async route => {
@@ -96,7 +97,7 @@ function launch() {
   return chromium.launch({ headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined });
 }
 
-test('opening and switching the Claude view never contacts Claude Code', { timeout: 30000 }, async () => {
+test('opening and switching the Claude view never contacts Claude Code', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors, claudeCalls } = await openShell(browser);
@@ -118,7 +119,7 @@ test('opening and switching the Claude view never contacts Claude Code', { timeo
   } finally { await browser.close(); }
 });
 
-test('Sylvia installs its own copy with visible progress and offers an update when needed', { timeout: 30000 }, async () => {
+test('Sylvia installs its own copy with visible progress and offers an update when needed', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors, claudeCalls, setNext } = await openShell(browser);
@@ -183,7 +184,7 @@ test('Sylvia installs its own copy with visible progress and offers an update wh
   } finally { await browser.close(); }
 });
 
-test('sign-in polls read-only status, can be cancelled, and states billing exactly', { timeout: 30000 }, async () => {
+test('sign-in polls read-only status, can be cancelled, and states billing exactly', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors, claudeCalls, setNext } = await openShell(browser);
@@ -254,7 +255,7 @@ test('sign-in polls read-only status, can be cancelled, and states billing exact
   } finally { await browser.close(); }
 });
 
-test('models are saved by typed alias, edited in place and kept out of API discovery', { timeout: 30000 }, async () => {
+test('models are saved by typed alias, edited in place and kept out of API discovery', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors, claudeCalls, setNext } = await openShell(browser);
@@ -306,7 +307,7 @@ test('models are saved by typed alias, edited in place and kept out of API disco
   } finally { await browser.close(); }
 });
 
-test('the Claude view fits a phone-width Settings pane', { timeout: 30000 }, async () => {
+test('the Claude view fits a phone-width Settings pane', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     const { page, errors, setNext } = await openShell(browser, { width: 390, height: 844 });

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant } = require('./browser_timeouts.cjs');
 
 const backend = process.env.SYLVIA_TEST_WEBUI_BACKEND;
 const origin = 'https://sylvia.example.ts.net';
@@ -19,7 +20,7 @@ test('private login, owner workflows and sign-out at desktop and phone sizes',
         const context = await browser.newContext({ viewport });
         try {
           const page = await context.newPage();
-          page.setDefaultTimeout(10000);
+          loadTolerant(page);
           const errors = [], commands = [];
           let delayReloadDocument = false;
           page.on('pageerror', error => errors.push(error.message));

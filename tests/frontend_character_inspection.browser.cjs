@@ -2,6 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
+const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend=path.resolve(__dirname,'../src-tauri/frontend');
 
@@ -19,7 +20,7 @@ function fixture(){
  ]};
 }
 
-for(const width of [1440,960])test(`shared character inspection, keyboard and readable details at ${width}px`,{timeout:30000},async()=>{
+for(const width of [1440,960])test(`shared character inspection, keyboard and readable details at ${width}px`,{ timeout: TEST_TIMEOUT_MS },async()=>{
  const browser=await chromium.launch({headless:true,channel:process.platform==='win32'?'msedge':undefined});
  try{
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[];

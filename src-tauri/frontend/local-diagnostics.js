@@ -15,7 +15,7 @@
       let delay = 1000;
 
       function schedule() {
-        if (inFlight || scheduled || !counts.some(count => count > 0)) return;
+        if (inFlight || scheduled || !counts.some((count) => count > 0)) return;
         scheduled = true;
         window.setTimeout(drain, delay);
       }
@@ -37,12 +37,16 @@
         inFlight = true;
         try {
           // An unresolved request stays the sole request, even across further event storms.
-          void Promise.resolve(bridge.record_local_fault(categories[index], delta))
-            .then(() => settled(true), () => settled(false));
-        } catch (_) { settled(false); }
+          void Promise.resolve(bridge.record_local_fault(categories[index], delta)).then(
+            () => settled(true),
+            () => settled(false),
+          );
+        } catch (_) {
+          settled(false);
+        }
       }
 
-      const record = category => {
+      const record = (category) => {
         counts[category] = Math.min(maximumDelta, counts[category] + 1);
         schedule();
       };

@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
@@ -96,7 +97,7 @@ async function withPanel(failStartup, check, renderer = 'party') {
   } finally { await browser.close(); }
 }
 
-for (const failStartup of [false, true]) test(`detached panel startup ${failStartup ? 'shows a recovery error' : 'renders the first owner projection'}`, { timeout: 15000 }, async () => {
+for (const failStartup of [false, true]) test(`detached panel startup ${failStartup ? 'shows a recovery error' : 'renders the first owner projection'}`, { timeout: TEST_TIMEOUT_MS }, async () => {
   await withPanel(failStartup, async (page, status, content, errors) => {
     if (failStartup) {
       // The desktop host's "owner_code: " prefix is not shown to the player (#240).
@@ -109,7 +110,7 @@ for (const failStartup of [false, true]) test(`detached panel startup ${failStar
   });
 });
 
-test('detached inspection retains keyboard focus after the asynchronous owner presentation', { timeout: 15000 }, async () => {
+test('detached inspection retains keyboard focus after the asynchronous owner presentation', { timeout: TEST_TIMEOUT_MS }, async () => {
   await withPanel(false, async page => {
     await page.getByRole('button', { name: 'Inspect Bram', exact: true }).focus();
     await page.keyboard.press('Enter');
@@ -141,7 +142,7 @@ test('detached inspection retains keyboard focus after the asynchronous owner pr
   });
 });
 
-test('detached panel startup renders piece_table with per-piece availability', { timeout: 15000 }, async () => {
+test('detached panel startup renders piece_table with per-piece availability', { timeout: TEST_TIMEOUT_MS }, async () => {
   await withPanel(false, async (page, status, content) => {
     assert.ok(content.includes('Ghost route'));
         assert.match(content, /13 concealed pieces/);

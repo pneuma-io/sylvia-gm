@@ -13,12 +13,18 @@
     nav.className = 'webui-narrow-navigation';
     nav.setAttribute('aria-label', 'Workspace');
     const buttons = [];
-    for (const [pane, label] of [['chat', 'Chat'], ['panels', 'Game panels'], ['sessions', 'Sessions']]) {
+    for (const [pane, label] of [
+      ['chat', 'Chat'],
+      ['panels', 'Game panels'],
+      ['sessions', 'Sessions'],
+    ]) {
       const button = doc.createElement('button');
-      button.type = 'button'; button.textContent = label;
+      button.type = 'button';
+      button.textContent = label;
       button.className = 'btn btn-secondary btn-sm';
       button.onclick = () => selectPane(pane);
-      buttons.push([pane, button]); nav.appendChild(button);
+      buttons.push([pane, button]);
+      nav.appendChild(button);
     }
     function selectPane(pane) {
       // Home owns the existing campaign and Builder lists, including draft preservation.
@@ -26,13 +32,15 @@
       frame.dataset.browserPane = pane;
       for (const [id, button] of buttons) button.setAttribute('aria-pressed', String(id === pane));
     }
-    bar.appendChild(nav); selectPane('chat');
+    bar.appendChild(nav);
+    selectPane('chat');
     doc.getElementById('home-btn')?.addEventListener('click', () => selectPane('chat'));
     // Opening from Sessions or choosing Builder shows Chat. A keyboard activation (click detail 0) would leave
     // focus on the now-hidden row, so it moves to the pressed Chat pane button; pointer clicks keep their focus.
-    doc.addEventListener('click', event => {
-      const opensFromSessions = frame.dataset.browserPane === 'sessions' && event.target?.closest?.(
-        '[data-home-campaign-id], [data-builder-session-id]');
+    doc.addEventListener('click', (event) => {
+      const opensFromSessions =
+        frame.dataset.browserPane === 'sessions' &&
+        event.target?.closest?.('[data-home-campaign-id], [data-builder-session-id]');
       if (!opensFromSessions && !event.target?.closest?.('#rail-builder-btn')) return;
       selectPane('chat');
       const focused = doc.activeElement;
@@ -59,8 +67,12 @@
       });
     };
     doc.addEventListener('visibilitychange', visibility);
-    win.addEventListener('pageshow', (event) => { if (event.persisted) visibility(); });
-    win.addEventListener('online', () => { if (!doc.hidden) visibility(); });
+    win.addEventListener('pageshow', (event) => {
+      if (event.persisted) visibility();
+    });
+    win.addEventListener('online', () => {
+      if (!doc.hidden) visibility();
+    });
     return { selectPane, viewport };
   }
   return { install };

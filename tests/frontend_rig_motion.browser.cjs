@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const base = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/td-delivered-map-controls.json'), 'utf8'));
@@ -26,7 +27,7 @@ const PHASES = /Magazine release|Retain in dump pouch|Draw fresh magazine|Insert
 
 async function open(browser) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  page.setDefaultTimeout(5000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('https://sylvia-rigmotion.test/**', async (route) => {

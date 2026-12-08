@@ -4,15 +4,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
-test('migrated results, historical checks and Builder controls fit normal and narrow chat', { timeout: 30000 }, async () => {
+test('migrated results, historical checks and Builder controls fit normal and narrow chat', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
     const page = await browser.newPage();
-    page.setDefaultTimeout(3000);
+    loadTolerant(page);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://sylvia-results.test/**', async route => {

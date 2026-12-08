@@ -5,13 +5,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/td-delivered-map-controls.json'), 'utf8'));
 
 async function open(browser, viewport, { previewAvailable = false } = {}) {
   const page = await browser.newPage({ viewport });
-  page.setDefaultTimeout(4000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('https://sylvia-layout.test/**', async (route) => {
@@ -63,7 +64,7 @@ async function open(browser, viewport, { previewAvailable = false } = {}) {
 
 const box = (page, selector) => page.locator(selector).boundingBox();
 
-test('shell navigation, Story width presets, Board fold, divider keys and panel strip', { timeout: 60000 }, async () => {
+test('shell navigation, Story width presets, Board fold, divider keys and panel strip', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
@@ -194,8 +195,6 @@ test('Story keeps following the newest reply through layout changes; a player re
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
-    // Every wait below is on page state; a machine under load only makes each one slower (#623).
-    page.setDefaultTimeout(20000);
     await page.locator('[data-view-mode="story"]').click();
     await showReplies(page, 30);
     await settled(page);
@@ -246,7 +245,7 @@ test('Story keeps following the newest reply through layout changes; a player re
   } finally { await browser.close(); }
 });
 
-test('narrow windows switch between game panels and Story without horizontal overflow', { timeout: 60000 }, async () => {
+test('narrow windows switch between game panels and Story without horizontal overflow', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
@@ -269,7 +268,7 @@ test('narrow windows switch between game panels and Story without horizontal ove
   } finally { await browser.close(); }
 });
 
-test('queue badge truth and reveal, initial framing, map overview and preview-only language', { timeout: 60000 }, async () => {
+test('queue badge truth and reveal, initial framing, map overview and preview-only language', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
@@ -375,7 +374,7 @@ const reachable = (page, selector, bounds = '.ruleset-panel-content') => page.ev
 
 for (const [label, viewport, ratio] of [['ordinary 1600x1000', { width: 1600, height: 1000 }, 0.5],
   ['short split 1600x1000', { width: 1600, height: 1000 }, 0.32], ['200% zoom 800x500', { width: 800, height: 500 }, 0.5]]) {
-  test('restored wide queue keeps map tools and the selected preview reachable: ' + label, { timeout: 60000 }, async () => {
+  test('restored wide queue keeps map tools and the selected preview reachable: ' + label, { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
       channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
     try {
@@ -443,7 +442,7 @@ test('an unavailable preview keeps its refusal while Queue remains unvalidated a
   } finally { await browser.close(); }
 });
 
-test('map resize observers are replaced, not accumulated, across renders and leaving', { timeout: 60000 }, async () => {
+test('map resize observers are replaced, not accumulated, across renders and leaving', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
@@ -489,7 +488,7 @@ test('map resize observers are replaced, not accumulated, across renders and lea
   } finally { await browser.close(); }
 });
 
-test('one thin rail expands in place to Builder sessions, with no second sidebar or context block', { timeout: 60000 }, async () => {
+test('one thin rail expands in place to Builder sessions, with no second sidebar or context block', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
@@ -541,7 +540,7 @@ test('one thin rail expands in place to Builder sessions, with no second sidebar
   } finally { await browser.close(); }
 });
 
-test('navigating from Play through the rail keeps the open OOC note in the saved draft', { timeout: 60000 }, async () => {
+test('navigating from Play through the rail keeps the open OOC note in the saved draft', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
@@ -575,7 +574,7 @@ test('navigating from Play through the rail keeps the open OOC note in the saved
   } finally { await browser.close(); }
 });
 
-test('a click elsewhere in Play still closes the OOC note', { timeout: 60000 }, async () => {
+test('a click elsewhere in Play still closes the OOC note', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
@@ -589,7 +588,7 @@ test('a click elsewhere in Play still closes the OOC note', { timeout: 60000 }, 
   } finally { await browser.close(); }
 });
 
-test('at the native minimum window the open OOC note stays inside its composer and Story', { timeout: 60000 }, async () => {
+test('at the native minimum window the open OOC note stays inside its composer and Story', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
     const { page, errors } = await open(browser, { width: 960, height: 640 });
@@ -607,7 +606,7 @@ test('at the native minimum window the open OOC note stays inside its composer a
   } finally { await browser.close(); }
 });
 
-test('choosing or refreshing a Builder session keeps keyboard focus on its row', { timeout: 60000 }, async () => {
+test('choosing or refreshing a Builder session keeps keyboard focus on its row', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
@@ -646,7 +645,7 @@ test('choosing or refreshing a Builder session keeps keyboard focus on its row',
   } finally { await browser.close(); }
 });
 
-test('the tactical grid is one Tab stop; arrows move focus without selecting and Enter still selects', { timeout: 60000 }, async () => {
+test('the tactical grid is one Tab stop; arrows move focus without selecting and Enter still selects', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
@@ -698,7 +697,7 @@ test('the tactical grid is one Tab stop; arrows move focus without selecting and
   } finally { await browser.close(); }
 });
 
-test('the grid remembers its keyboard cell across a panel reset, per campaign and session', { timeout: 60000 }, async () => {
+test('the grid remembers its keyboard cell across a panel reset, per campaign and session', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
@@ -725,7 +724,7 @@ test('the grid remembers its keyboard cell across a panel reset, per campaign an
   } finally { await browser.close(); }
 });
 
-test('arrow travel keeps the focused grid cell wholly inside the visible map', { timeout: 60000 }, async () => {
+test('arrow travel keeps the focused grid cell wholly inside the visible map', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
     // About 200% zoom of a 1600x1000 window: the map shows only a few cells at a time.

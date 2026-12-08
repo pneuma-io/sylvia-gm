@@ -24,85 +24,184 @@ const SylviaGMFrontend = (() => {
 
   // ---- Imports ----
   const { controllers, state } = window.SylviaState;
-  const {
-    $, friendlyCommandError, narrationProjectionIdentity, ownerErrorText, renderNarrationMarkdown,
-  } = window.SylviaDom;
-  const {
-    anySessionIsWorking, setInlineStatus, setWebResearchPermission, webResearchPermission,
-  } = window.SylviaSessionActivity;
+  const { $, friendlyCommandError, narrationProjectionIdentity, ownerErrorText, renderNarrationMarkdown } =
+    window.SylviaDom;
+  const { anySessionIsWorking, setInlineStatus, setWebResearchPermission, webResearchPermission } =
+    window.SylviaSessionActivity;
   const { initDictation } = window.SylviaDictationControls;
   const {
-    beginModelConnection, chatgptAccountSnapshot, clearStaleDiscoveredProviderCapacity, closeSettings,
-    continueModelConnection, copyVisibleAdminAudit, detectLocalProviders,
-    discoverSelectedProviderModels, editConfiguredProvider, exportAdminAudit, initTheme,
-    openAdminAuditWindow, openClaudeTerms, openProviderSetup, openSettings, refreshAdminAudit,
-    refreshApplicationInfo, refreshProviderSettings, removeConfiguredProvider, renderAdminAuditTraces,
-    renderChatGPTCapacity, renderProviderCapacity, renderSelectedProviderPreset, resetModelsPage,
-    saveSelectedProvider, selectChatGPTModel, selectClaudeModel, selectDiscoveredProviderModel,
-    selectedChatGPTFacts, setTheme, showAccountView, showAddModelChoices, showModelEditorStep,
-    showModelsOverview, showSettingsTab, toggleAdminAudit, updateChatGPTConnection,
-    updateClaudeConnection, updateConfiguredProviderCapacity, useExistingModelConnection,
+    beginModelConnection,
+    chatgptAccountSnapshot,
+    clearStaleDiscoveredProviderCapacity,
+    closeSettings,
+    continueModelConnection,
+    copyVisibleAdminAudit,
+    detectLocalProviders,
+    discoverSelectedProviderModels,
+    editConfiguredProvider,
+    exportAdminAudit,
+    initTheme,
+    openAdminAuditWindow,
+    openClaudeTerms,
+    openProviderSetup,
+    openSettings,
+    refreshAdminAudit,
+    refreshApplicationInfo,
+    refreshProviderSettings,
+    removeConfiguredProvider,
+    renderAdminAuditTraces,
+    renderChatGPTCapacity,
+    renderProviderCapacity,
+    renderSelectedProviderPreset,
+    resetModelsPage,
+    saveSelectedProvider,
+    selectChatGPTModel,
+    selectClaudeModel,
+    selectDiscoveredProviderModel,
+    selectedChatGPTFacts,
+    setTheme,
+    showAccountView,
+    showAddModelChoices,
+    showModelEditorStep,
+    showModelsOverview,
+    showSettingsTab,
+    toggleAdminAudit,
+    updateChatGPTConnection,
+    updateClaudeConnection,
+    updateConfiguredProviderCapacity,
+    useExistingModelConnection,
     validateSelectedProvider,
   } = window.SylviaSettingsProviders;
   const {
-    chooseChatStart, closeChatModelPicker, closeReasoningPicker, defaultModelChoice, newChatModelChoice,
-    refreshModelChoices, renderChatDefaultChoices, renderChatModelPicker, selectedModelChoice,
-    setSelectedDefaultModel, switchSelectedSessionModel, switchSessionReasoning, switchSessionSpeed,
+    chooseChatStart,
+    closeChatModelPicker,
+    closeReasoningPicker,
+    defaultModelChoice,
+    newChatModelChoice,
+    refreshModelChoices,
+    renderChatDefaultChoices,
+    renderChatModelPicker,
+    selectedModelChoice,
+    setSelectedDefaultModel,
+    switchSelectedSessionModel,
+    switchSessionReasoning,
+    switchSessionSpeed,
     updateModelSwitchButtons,
   } = window.SylviaSettingsModels;
   const {
-    compareRulesetCandidates, confirmSelectedCharacterCard, exportRulesetCandidate,
-    inspectSelectedRulesetCandidate, installSelectedPackage, previewRulesetFile,
-    previewSelectedCharacterCard, refreshRulesetBrowser, selectRulesetPackage, startImportRepair,
+    compareRulesetCandidates,
+    confirmSelectedCharacterCard,
+    exportRulesetCandidate,
+    inspectSelectedRulesetCandidate,
+    installSelectedPackage,
+    previewRulesetFile,
+    previewSelectedCharacterCard,
+    refreshRulesetBrowser,
+    selectRulesetPackage,
+    startImportRepair,
     updateRulesetCompareButton,
   } = window.SylviaRulesetBrowser;
-  const {
-    openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome,
-  } = window.SylviaCampaignIndex;
+  const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
   const { openCampaign } = window.SylviaSessionView;
   const { toolResultMarkup } = window.SylviaResultCards;
+  const { groupedAgentActivity, renderPlayerProjection, withActMarkers, withCampaignEnding } =
+    window.SylviaSessionRender;
   const {
-    groupedAgentActivity, renderPlayerProjection, withActMarkers, withCampaignEnding,
-  } = window.SylviaSessionRender;
-  const {
-    adaptSelectedCharacterProfile, advanceConstructionInterview, applyStartingPartyPolicy,
+    adaptSelectedCharacterProfile,
+    advanceConstructionInterview,
+    applyStartingPartyPolicy,
     currentConstructionStepId,
-    deleteReusableLibraryEntry, deleteSelectedReusablePlan, exportSelectedCampaignPlan,
-    initNoRulesetPartyControls, initStarterCharacterControls, latestCampaignInterviewState, persistSelectedPendingParty,
-    reselectCampaignParty, resolveCampaignCreationOptions, retreatConstructionInterview,
-    saveReusableCampaignPlan, showConstructionPanel, startCreationSubflow,
-    updateCampaignPartyActionAvailability, updateCharacterProfileControls,
-    updateConstructionCompatibility, updateConstructionMode, updateConstructionPlans,
+    deleteReusableLibraryEntry,
+    deleteSelectedReusablePlan,
+    exportSelectedCampaignPlan,
+    initNoRulesetPartyControls,
+    initStarterCharacterControls,
+    latestCampaignInterviewState,
+    persistSelectedPendingParty,
+    reselectCampaignParty,
+    resolveCampaignCreationOptions,
+    retreatConstructionInterview,
+    saveReusableCampaignPlan,
+    showConstructionPanel,
+    startCreationSubflow,
+    updateCampaignPartyActionAvailability,
+    updateCharacterProfileControls,
+    updateConstructionCompatibility,
+    updateConstructionMode,
+    updateConstructionPlans,
     updateReusableLibraryDeleteControls,
   } = window.SylviaCampaignConstruction;
   const { initOnePromptControls } = window.SylviaOnePrompt;
   const {
-    appendCampaignSequel, archiveSelectedCampaign, attachBuilderSources, authorCampaignSequel,
-    beginConstruction, createNoRulesCampaign, exportSelectedCampaign, finalizeSelectedConstruction,
-    openCampaignSequel, openReadyCampaign, previewCampaignSequel, purgeSelectedCampaign,
-    recoverCampaignFile, refreshSelectedCampaign, refreshSequelConfirmation, renameSelectedCampaign,
-    resetSequelReview, restoreSelectedCampaign, resumeSelectedSession, selectedIndexEntry,
-    startBuilderChat, startCampaignBuilder, stopSelectedSession, trashSelectedCampaign, wirePlayFocus,
+    appendCampaignSequel,
+    archiveSelectedCampaign,
+    attachBuilderSources,
+    authorCampaignSequel,
+    beginConstruction,
+    createNoRulesCampaign,
+    exportSelectedCampaign,
+    finalizeSelectedConstruction,
+    openCampaignSequel,
+    openReadyCampaign,
+    previewCampaignSequel,
+    purgeSelectedCampaign,
+    recoverCampaignFile,
+    refreshSelectedCampaign,
+    refreshSequelConfirmation,
+    renameSelectedCampaign,
+    resetSequelReview,
+    restoreSelectedCampaign,
+    resumeSelectedSession,
+    selectedIndexEntry,
+    startBuilderChat,
+    startCampaignBuilder,
+    stopSelectedSession,
+    trashSelectedCampaign,
+    wirePlayFocus,
   } = window.SylviaCampaignActions;
   const {
-    reconnect, renderResponseBlocks, restoreDisconnectedStream, retry, saveSelectedSessionDraft,
-    setBrowserVisibility, signalActiveStreamDisconnect, startProjectionPolling, stop,
-    stopProjectionPolling, submitInput,
+    reconnect,
+    renderResponseBlocks,
+    restoreDisconnectedStream,
+    retry,
+    saveSelectedSessionDraft,
+    setBrowserVisibility,
+    signalActiveStreamDisconnect,
+    startProjectionPolling,
+    stop,
+    stopProjectionPolling,
+    submitInput,
   } = window.SylviaPlayLoop;
   const {
-    applySidebarWidth, initComposerResize, initSidebarResize, narrowShell, openBuilderMode,
-    playLatestCampaign, renderSidebarState, revealQueuedActions, selectViewMode, setSidebarCollapsed,
+    applySidebarWidth,
+    initComposerResize,
+    initSidebarResize,
+    narrowShell,
+    openBuilderMode,
+    playLatestCampaign,
+    renderSidebarState,
+    revealQueuedActions,
+    selectViewMode,
+    setSidebarCollapsed,
     toggleNarrowDrawer,
   } = window.SylviaShell;
   // ---- End of imports ----
 
-  document.addEventListener('pointerdown', () => {
-    if (!window.__sylviaPanelContext) gamePanels().effects.unlockAudio();
-  }, { capture: true });
-  document.addEventListener('keydown', () => {
-    if (!window.__sylviaPanelContext) gamePanels().effects.unlockAudio();
-  }, { capture: true });
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      if (!window.__sylviaPanelContext) gamePanels().effects.unlockAudio();
+    },
+    { capture: true },
+  );
+  document.addEventListener(
+    'keydown',
+    () => {
+      if (!window.__sylviaPanelContext) gamePanels().effects.unlockAudio();
+    },
+    { capture: true },
+  );
   let characterChat = null;
 
   // The main window's bridge to the desktop host (or the local WebUI): host-commands.js.
@@ -117,7 +216,10 @@ const SylviaGMFrontend = (() => {
       try {
         await gamePanels().init();
       } catch (error) {
-        setInlineStatus(`Could not load campaign panels: ${ownerErrorText(error)}. Close this window to return the panels to the sidebar, then try again.`, 'panels');
+        setInlineStatus(
+          `Could not load campaign panels: ${ownerErrorText(error)}. Close this window to return the panels to the sidebar, then try again.`,
+          'panels',
+        );
       }
       return;
     }
@@ -128,18 +230,22 @@ const SylviaGMFrontend = (() => {
     state.bridge = window.__sylviaGMBridge || createHostBridge();
     if (!state.bridge) {
       $('connecting-overlay').classList.remove('hidden');
-      $('connecting-overlay').querySelector('.connecting-text').textContent =
-        'Starting Sylvia GM…';
+      $('connecting-overlay').querySelector('.connecting-text').textContent = 'Starting Sylvia GM…';
       // Poll lightly — the host may inject the bridge shortly after load.
-      setTimeout(() => { void init(); }, 500);
+      setTimeout(() => {
+        void init();
+      }, 500);
       return;
     }
     let updateStartup = { pending: false };
     try {
       if (state.bridge.desktop_update_startup_state) {
         updateStartup = await state.bridge.desktop_update_startup_state();
-        if (!updateStartup || typeof updateStartup.pending !== 'boolean' ||
-            (updateStartup.pending && !/^[0-9a-f]{32}$/.test(updateStartup.operation_id || '')))
+        if (
+          !updateStartup ||
+          typeof updateStartup.pending !== 'boolean' ||
+          (updateStartup.pending && !/^[0-9a-f]{32}$/.test(updateStartup.operation_id || ''))
+        )
           throw new Error('Invalid startup state');
       }
     } catch (_error) {
@@ -153,12 +259,16 @@ const SylviaGMFrontend = (() => {
     try {
       // Load local text before wiring compose controls; restoration never submits it.
       state.desktopDrafts = window.SylviaDesktopDrafts?.mount(state.bridge, {
-        sessionDrafts: state.sessionDrafts, builderQuestionDrafts: state.builderQuestionDrafts,
+        sessionDrafts: state.sessionDrafts,
+        builderQuestionDrafts: state.builderQuestionDrafts,
         failed: () => {
-          $('desktop-draft-status').textContent = 'Unsent drafts could not be saved. Keep this window open until saving succeeds.';
+          $('desktop-draft-status').textContent =
+            'Unsent drafts could not be saved. Keep this window open until saving succeeds.';
           $('desktop-draft-status').hidden = false;
         },
-        saved: () => { $('desktop-draft-status').hidden = true; },
+        saved: () => {
+          $('desktop-draft-status').hidden = true;
+        },
       });
       const draftsLoaded = await state.desktopDrafts?.load();
       if (updateStartup.pending && draftsLoaded !== true) throw new Error('Draft restoration unavailable');
@@ -167,9 +277,12 @@ const SylviaGMFrontend = (() => {
       $('session-frame').style.display = 'flex';
       wireControls();
       window.SylviaLocalDiagnostics?.init(state.bridge);
-      state.desktopUpdater = window.SylviaDesktopUpdates?.mount($('desktop-updates'), state.bridge,
-        async operationId => {
-          const frame = $('session-frame'), wasInert = frame.inert;
+      state.desktopUpdater = window.SylviaDesktopUpdates?.mount(
+        $('desktop-updates'),
+        state.bridge,
+        async (operationId) => {
+          const frame = $('session-frame'),
+            wasInert = frame.inert;
           let closing = false;
           frame.inert = true;
           try {
@@ -188,8 +301,11 @@ const SylviaGMFrontend = (() => {
                 'Sylvia cannot continue using its data owner, and the update could not finish. Saved work and recovery files are retained. Close this window and use update recovery.';
             }
             return result;
-          } finally { if (!closing) frame.inert = wasInert; }
-        });
+          } finally {
+            if (!closing) frame.inert = wasInert;
+          }
+        },
+      );
       controllers.localSupportReport = window.SylviaSupportReport?.init(state.bridge);
       initTheme();
       initSidebarResize();
@@ -213,14 +329,16 @@ const SylviaGMFrontend = (() => {
           const confirmed = await state.bridge.desktop_update_confirm_startup();
           if (confirmed?.status === 'confirmed') break;
           if (confirmed?.status !== 'waiting_for_helper') throw new Error('Startup unconfirmed');
-          $('connecting-overlay').querySelector('.connecting-text').textContent =
-            'Finishing the application update.';
-          await new Promise(resolve => setTimeout(resolve, 250));
+          $('connecting-overlay').querySelector('.connecting-text').textContent = 'Finishing the application update.';
+          await new Promise((resolve) => setTimeout(resolve, 250));
         }
-        try { await restoreUpdateView(updateStartup.operation_id); }
-        catch (_error) {
+        try {
+          await restoreUpdateView(updateStartup.operation_id);
+        } catch (_error) {
           showHome();
-          setInlineStatus('The application updated, but the previous view could not load. Open it from Home; saved history is retained.');
+          setInlineStatus(
+            'The application updated, but the previous view could not load. Open it from Home; saved history is retained.',
+          );
         }
       } catch (error) {
         const rejection = typeof error === 'string' ? error : error?.message;
@@ -251,11 +369,18 @@ const SylviaGMFrontend = (() => {
     const saved = state.desktopDrafts?.updateView?.(operationId);
     if (saved?.kind !== 'session') return;
     if (saved.campaign_id) {
-      const campaign = state.campaigns.find(item => item.campaign_id === saved.campaign_id &&
-        item.lifecycle === 'active' && item.sessions?.some(session => session.session_id === saved.session_id));
+      const campaign = state.campaigns.find(
+        (item) =>
+          item.campaign_id === saved.campaign_id &&
+          item.lifecycle === 'active' &&
+          item.sessions?.some((session) => session.session_id === saved.session_id),
+      );
       if (campaign) await openCampaign(saved.campaign_id, saved.session_id, { restoreOnly: true });
-    } else if (state.builderChats.some(chat => chat.session?.session_id === saved.session_id &&
-        chat.session.status !== 'stopped')) {
+    } else if (
+      state.builderChats.some(
+        (chat) => chat.session?.session_id === saved.session_id && chat.session.status !== 'stopped',
+      )
+    ) {
       await openBuilderChat(saved.session_id);
     }
   }
@@ -285,11 +410,15 @@ const SylviaGMFrontend = (() => {
     document.querySelector('.settings-nav')?.addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
       const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'];
       if (!keys.includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
-      const tabs = [...document.querySelectorAll('[data-settings-tab]')].filter(tab => !tab.disabled);
+      const tabs = [...document.querySelectorAll('[data-settings-tab]')].filter((tab) => !tab.disabled);
       const current = tabs.indexOf(document.activeElement);
       if (current < 0) return;
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-        : (current + (['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1) + tabs.length) % tabs.length;
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? tabs.length - 1
+            : (current + (['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1) + tabs.length) % tabs.length;
       event.preventDefault();
       tabs[next].focus();
       tabs[next].click();
@@ -302,34 +431,54 @@ const SylviaGMFrontend = (() => {
       }
       if (event.key !== 'Tab') return;
       // Disclosure summaries are stops; controls inside a closed disclosure are not.
-      const focusable = [...$('settings-overlay').querySelectorAll(
-        'button:not(:disabled), select:not(:disabled), input:not(:disabled), ' +
-        'textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])'
-      )].filter((element) => element.offsetParent !== null &&
-        !element.closest('details:not([open]) > :not(summary)'));
+      const focusable = [
+        ...$('settings-overlay').querySelectorAll(
+          'button:not(:disabled), select:not(:disabled), input:not(:disabled), ' +
+            'textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])',
+        ),
+      ].filter((element) => element.offsetParent !== null && !element.closest('details:not([open]) > :not(summary)'));
       if (focusable.length === 0) return;
       const current = focusable.indexOf(document.activeElement);
       const next = event.shiftKey
-        ? (current <= 0 ? focusable.length - 1 : current - 1)
-        : (current === focusable.length - 1 ? 0 : current + 1);
+        ? current <= 0
+          ? focusable.length - 1
+          : current - 1
+        : current === focusable.length - 1
+          ? 0
+          : current + 1;
       event.preventDefault();
       focusable[next].focus();
     });
-    $('install-package-btn').addEventListener('click', () => { void installSelectedPackage(); });
-    $('import-character-card-btn').addEventListener('click', () => { void previewSelectedCharacterCard(); });
-    $('confirm-character-card-btn').addEventListener('click', () => { void confirmSelectedCharacterCard(); });
+    $('install-package-btn').addEventListener('click', () => {
+      void installSelectedPackage();
+    });
+    $('import-character-card-btn').addEventListener('click', () => {
+      void previewSelectedCharacterCard();
+    });
+    $('confirm-character-card-btn').addEventListener('click', () => {
+      void confirmSelectedCharacterCard();
+    });
     $('cancel-character-card-btn').addEventListener('click', () => {
       if (state.characterCardBusy) return;
-      state.pendingCharacterCard = null; $('character-card-preview').hidden = true;
+      state.pendingCharacterCard = null;
+      $('character-card-preview').hidden = true;
     });
-    $('repair-import-btn').addEventListener('click', () => { void startImportRepair(); });
-    $('ruleset-refresh-btn').addEventListener('click', () => { void refreshRulesetBrowser(); });
+    $('repair-import-btn').addEventListener('click', () => {
+      void startImportRepair();
+    });
+    $('ruleset-refresh-btn').addEventListener('click', () => {
+      void refreshRulesetBrowser();
+    });
     $('ruleset-candidate-select').addEventListener('change', () => {
       void inspectSelectedRulesetCandidate();
     });
     $('ruleset-compare-select').addEventListener('change', updateRulesetCompareButton);
-    $('ruleset-compare-btn').addEventListener('click', () => { void compareRulesetCandidates(); });
-    $('ruleset-export-btn').addEventListener('click', () => { void exportRulesetCandidate(); });
+    $('ruleset-compare-btn').addEventListener('click', () => {
+      void compareRulesetCandidates();
+    });
+    $('ruleset-export-btn').addEventListener('click', () => {
+      void exportRulesetCandidate();
+    });
     $('ruleset-package-list').addEventListener('click', (event) => {
       const button = event.target.closest('[data-ruleset-package-index]');
       if (button) selectRulesetPackage(Number(button.dataset.rulesetPackageIndex));
@@ -343,13 +492,19 @@ const SylviaGMFrontend = (() => {
       renderSelectedProviderPreset();
     });
     $('add-model-btn').addEventListener('click', showAddModelChoices);
-    document.querySelectorAll('[data-models-back]').forEach(button =>
-      button.addEventListener('click', () => showModelsOverview()));
-    document.querySelectorAll('[data-model-route]').forEach(button =>
-      button.addEventListener('click', () => beginModelConnection(button.dataset.modelRoute)));
+    document
+      .querySelectorAll('[data-models-back]')
+      .forEach((button) => button.addEventListener('click', () => showModelsOverview()));
+    document
+      .querySelectorAll('[data-model-route]')
+      .forEach((button) => button.addEventListener('click', () => beginModelConnection(button.dataset.modelRoute)));
     $('use-existing-provider-btn').addEventListener('click', useExistingModelConnection);
-    $('provider-continue-btn').addEventListener('click', () => { void continueModelConnection(); });
-    $('provider-setup-btn').addEventListener('click', () => { void openProviderSetup(); });
+    $('provider-continue-btn').addEventListener('click', () => {
+      void continueModelConnection();
+    });
+    $('provider-setup-btn').addEventListener('click', () => {
+      void openProviderSetup();
+    });
     $('provider-edit-connection-btn').addEventListener('click', () => showModelEditorStep('connection'));
     $('provider-manual-entry-btn').addEventListener('click', () => {
       showModelEditorStep('model');
@@ -358,8 +513,9 @@ const SylviaGMFrontend = (() => {
     });
     $('set-added-model-default-btn').addEventListener('click', () => {
       const saved = state.savedModelNotice;
-      const index = state.modelChoices.findIndex(choice => choice.provider_id === saved?.provider_id &&
-        choice.model_id === saved?.canonical_model_id);
+      const index = state.modelChoices.findIndex(
+        (choice) => choice.provider_id === saved?.provider_id && choice.model_id === saved?.canonical_model_id,
+      );
       if (index < 0) return;
       $('model-choice').value = String(index);
       renderChatDefaultChoices();
@@ -382,7 +538,9 @@ const SylviaGMFrontend = (() => {
       button.addEventListener('click', () => showAccountView(button.dataset.accountView));
     });
     document.querySelectorAll('[data-claude-action]').forEach((button) => {
-      button.addEventListener('click', () => updateClaudeConnection(button.dataset.claudeAction, button.dataset.claudeAccount));
+      button.addEventListener('click', () =>
+        updateClaudeConnection(button.dataset.claudeAction, button.dataset.claudeAccount),
+      );
     });
     document.querySelectorAll('[data-claude-alias]').forEach((button) => {
       button.addEventListener('click', () => {
@@ -392,20 +550,23 @@ const SylviaGMFrontend = (() => {
       });
     });
     $('claude-model-id').addEventListener('input', selectClaudeModel);
-    $('claude-terms-btn').addEventListener('click', () => { void openClaudeTerms(); });
+    $('claude-terms-btn').addEventListener('click', () => {
+      void openClaudeTerms();
+    });
     $('claude-api-route-btn').addEventListener('click', () => {
       resetModelsPage();
       showSettingsTab('models');
       beginModelConnection('api');
-      if ([...$('provider-preset').options].some(option => option.value === 'anthropic')) {
+      if ([...$('provider-preset').options].some((option) => option.value === 'anthropic')) {
         $('provider-preset').value = 'anthropic';
         $('provider-preset').dispatchEvent(new Event('change'));
       }
     });
     $('account-models-btn').addEventListener('click', () => showModelsOverview());
     $('chatgpt-model-choice').addEventListener('change', selectChatGPTModel);
-    ['chatgpt-model-context', 'chatgpt-model-output'].forEach(id =>
-      $(id).addEventListener('input', renderChatGPTCapacity));
+    ['chatgpt-model-context', 'chatgpt-model-output'].forEach((id) =>
+      $(id).addEventListener('input', renderChatGPTCapacity),
+    );
     $('chatgpt-automatic-limits-btn').addEventListener('click', () => {
       const facts = selectedChatGPTFacts();
       if (facts.context) $('chatgpt-model-context').value = '';
@@ -442,23 +603,44 @@ const SylviaGMFrontend = (() => {
     $('validate-provider-btn').addEventListener('click', () => {
       void validateSelectedProvider();
     });
-    $('save-provider-btn').addEventListener('click', () => { void saveSelectedProvider(); });
-    $('toggle-admin-audit-btn').addEventListener('click', () => { void toggleAdminAudit(); });
-    $('refresh-admin-audit-btn').addEventListener('click', () => { void refreshAdminAudit(); });
-    $('open-admin-audit-btn').addEventListener('click', () => { void openAdminAuditWindow(); });
+    $('save-provider-btn').addEventListener('click', () => {
+      void saveSelectedProvider();
+    });
+    $('toggle-admin-audit-btn').addEventListener('click', () => {
+      void toggleAdminAudit();
+    });
+    $('refresh-admin-audit-btn').addEventListener('click', () => {
+      void refreshAdminAudit();
+    });
+    $('open-admin-audit-btn').addEventListener('click', () => {
+      void openAdminAuditWindow();
+    });
     $('admin-audit-search').addEventListener('input', renderAdminAuditTraces);
-    $('copy-admin-audit-btn').addEventListener('click', () => { void copyVisibleAdminAudit(); });
-    $('export-admin-audit-btn').addEventListener('click', () => { void exportAdminAudit(); });
+    $('copy-admin-audit-btn').addEventListener('click', () => {
+      void copyVisibleAdminAudit();
+    });
+    $('export-admin-audit-btn').addEventListener('click', () => {
+      void exportAdminAudit();
+    });
     $('configured-provider-list').addEventListener('click', (event) => {
       const model = event.target.closest('[data-edit-model]');
       if (model) {
-        const provider = state.providerSettings?.configured?.find(item => item.provider_id === model.dataset.modelProvider);
-        if (provider) beginModelConnection(provider.mode === 'local' ? 'local' : 'api', provider.provider_id, model.dataset.editModel);
+        const provider = state.providerSettings?.configured?.find(
+          (item) => item.provider_id === model.dataset.modelProvider,
+        );
+        if (provider)
+          beginModelConnection(
+            provider.mode === 'local' ? 'local' : 'api',
+            provider.provider_id,
+            model.dataset.editModel,
+          );
         return;
       }
       const add = event.target.closest('[data-add-provider]');
       if (add) {
-        const provider = state.providerSettings?.configured?.find(item => item.provider_id === add.dataset.addProvider);
+        const provider = state.providerSettings?.configured?.find(
+          (item) => item.provider_id === add.dataset.addProvider,
+        );
         if (provider) beginModelConnection(provider.mode === 'local' ? 'local' : 'api', provider.provider_id);
         return;
       }
@@ -477,8 +659,9 @@ const SylviaGMFrontend = (() => {
     $('rail-settings-btn')?.addEventListener('click', () => openSettings());
     $('story-rail-btn')?.addEventListener('click', () => setSidebarCollapsed('story', false));
     $('queue-badge')?.addEventListener('click', revealQueuedActions);
-    document.querySelectorAll('[data-view-mode]').forEach((button) =>
-      button.addEventListener('click', () => selectViewMode(button.dataset.viewMode)));
+    document
+      .querySelectorAll('[data-view-mode]')
+      .forEach((button) => button.addEventListener('click', () => selectViewMode(button.dataset.viewMode)));
     for (const side of ['left', 'right']) {
       $(`toggle-${side}-sidebar-btn`).addEventListener('click', () => {
         if (side === 'left' && narrowShell()) toggleNarrowDrawer();
@@ -488,23 +671,32 @@ const SylviaGMFrontend = (() => {
     $('home-new-campaign-btn').addEventListener('click', () => {
       void startCampaignBuilder();
     });
-    controllers.chatStart = window.SylviaChatStart?.create({
-      document, models: () => state.modelChoices,
-      defaults: () => state.providerSettings?.chat_defaults || {},
-    }) || null;
+    controllers.chatStart =
+      window.SylviaChatStart?.create({
+        document,
+        models: () => state.modelChoices,
+        defaults: () => state.providerSettings?.chat_defaults || {},
+      }) || null;
     controllers.readyCampaigns = window.SylviaReadyCampaigns?.create({
-      document, storage: window.localStorage, uuid: () => crypto.randomUUID(),
+      document,
+      storage: window.localStorage,
+      uuid: () => crypto.randomUUID(),
       catalog: () => state.bridge.ready_campaign_catalog(),
-      start: command => state.bridge.start_ready_campaign(command),
-      customize: command => state.bridge.customize_ready_campaign(command),
+      start: (command) => state.bridge.start_ready_campaign(command),
+      customize: (command) => state.bridge.customize_ready_campaign(command),
       // The Game Master's opening follows the start, so its settings are chosen first. The dialog
       // starts from the defaults saved in Settings, not from whichever chat happens to be open.
       model: async () => {
         const model = defaultModelChoice() || selectedModelChoice() || newChatModelChoice();
         if (!model) return null;
-        return await chooseChatStart({
-          role: 'dm', title: 'Start Game Master', action: 'Start campaign', model,
-        }) || { cancelled: true };
+        return (
+          (await chooseChatStart({
+            role: 'dm',
+            title: 'Start Game Master',
+            action: 'Start campaign',
+            model,
+          })) || { cancelled: true }
+        );
       },
       customizationModel: () => newChatModelChoice(),
       error: friendlyCommandError,
@@ -512,33 +704,54 @@ const SylviaGMFrontend = (() => {
       onCustomize: async (row, result, draftRequest) => {
         const draft = await startCampaignBuilder(draftRequest);
         if (!draft) throw new Error('Party files are saved, but campaign setup did not open. Retry to resume it.');
-        setInlineStatus(`Choose ${row.title} and your saved party: ` +
-          result.characters.map(character => character.name).join(', ') +
-          '. Each character is an independent editable copy.', 'construction');
+        setInlineStatus(
+          `Choose ${row.title} and your saved party: ` +
+            result.characters.map((character) => character.name).join(', ') +
+            '. Each character is an independent editable copy.',
+          'construction',
+        );
       },
     });
-    $('home-ready-campaign-btn').addEventListener('click', () => { void controllers.readyCampaigns?.open(); });
+    $('home-ready-campaign-btn').addEventListener('click', () => {
+      void controllers.readyCampaigns?.open();
+    });
     // Character chat is created on first use, so startup does no extra work.
     $('home-character-chat-btn')?.addEventListener('click', () => {
-      characterChat ||= window.SylviaCharacterChat?.create({
-        document, uuid: () => crypto.randomUUID(), bridge: () => state.bridge,
-        models: () => state.modelChoices, defaultModel: defaultModelChoice,
-        error: friendlyCommandError,
-      }) || null;
+      characterChat ||=
+        window.SylviaCharacterChat?.create({
+          document,
+          uuid: () => crypto.randomUUID(),
+          bridge: () => state.bridge,
+          models: () => state.modelChoices,
+          defaultModel: defaultModelChoice,
+          error: friendlyCommandError,
+        }) || null;
       void characterChat?.open();
     });
-    $('home-build-btn').addEventListener('click', () => { void startBuilderChat(); });
-    $('campaign-sequel-btn').addEventListener('click', () => { void openCampaignSequel(); });
-    $('campaign-sequel-preview').addEventListener('click', () => { void previewCampaignSequel(); });
-    $('campaign-sequel-append').addEventListener('click', () => { void appendCampaignSequel(); });
-    $('campaign-sequel-author').addEventListener('click', () => { void authorCampaignSequel(); });
+    $('home-build-btn').addEventListener('click', () => {
+      void startBuilderChat();
+    });
+    $('campaign-sequel-btn').addEventListener('click', () => {
+      void openCampaignSequel();
+    });
+    $('campaign-sequel-preview').addEventListener('click', () => {
+      void previewCampaignSequel();
+    });
+    $('campaign-sequel-append').addEventListener('click', () => {
+      void appendCampaignSequel();
+    });
+    $('campaign-sequel-author').addEventListener('click', () => {
+      void authorCampaignSequel();
+    });
     $('campaign-sequel-cancel').addEventListener('click', () => {
       if (!state.sequelDialog?.busy) $('campaign-sequel-dialog').close();
     });
     $('campaign-sequel-dialog').addEventListener('cancel', (event) => {
       if (state.sequelDialog?.busy) event.preventDefault();
     });
-    $('campaign-sequel-dialog').addEventListener('close', () => { state.sequelDialog = null; });
+    $('campaign-sequel-dialog').addEventListener('close', () => {
+      state.sequelDialog = null;
+    });
     $('campaign-sequel-source').addEventListener('change', () => {
       if (!state.sequelDialog?.request) resetSequelReview();
     });
@@ -547,7 +760,9 @@ const SylviaGMFrontend = (() => {
     }
     $('home-settings-btn').addEventListener('click', () => openSettings());
     initTutorials();
-    $('new-builder-chat-btn').addEventListener('click', () => { void startBuilderChat(); });
+    $('new-builder-chat-btn').addEventListener('click', () => {
+      void startBuilderChat();
+    });
     $('open-campaign-setup-btn').addEventListener('click', () => {
       void showConstructionPanel();
     });
@@ -573,7 +788,7 @@ const SylviaGMFrontend = (() => {
     initOnePromptControls();
     $('delete-reusable-player-btn').addEventListener('click', () => {
       const item = (state.campaignPartyOptions?.player_archetypes || []).find(
-        (candidate) => candidate.id === $('rift-archetype').value
+        (candidate) => candidate.id === $('rift-archetype').value,
       );
       if (item) void deleteReusableLibraryEntry(item);
     });
@@ -583,16 +798,13 @@ const SylviaGMFrontend = (() => {
       event.preventDefault();
       event.stopPropagation();
       const item = (state.campaignPartyOptions?.companions || []).find(
-        (candidate) => candidate.id === button.dataset.deleteReusableCompanion
+        (candidate) => candidate.id === button.dataset.deleteReusableCompanion,
       );
       if (item) void deleteReusableLibraryEntry(item);
     });
     document.querySelectorAll('[data-start-creation-subflow]').forEach((button) => {
       button.addEventListener('click', () => {
-        void startCreationSubflow(
-          button.dataset.startCreationSubflow,
-          button.textContent.trim(),
-        );
+        void startCreationSubflow(button.dataset.startCreationSubflow, button.textContent.trim());
       });
     });
     $('character-profile-select').addEventListener('change', updateCharacterProfileControls);
@@ -605,21 +817,30 @@ const SylviaGMFrontend = (() => {
     });
     $('construction-next-btn').addEventListener('click', advanceConstructionInterview);
     $('construction-back-btn').addEventListener('click', retreatConstructionInterview);
-    $('begin-construction-btn').addEventListener('click', () => { void beginConstruction(); });
+    $('begin-construction-btn').addEventListener('click', () => {
+      void beginConstruction();
+    });
     $('save-reusable-plan-btn').addEventListener('click', () => {
       void saveReusableCampaignPlan();
     });
     $('cancel-construction-btn').addEventListener('click', showHome);
-    $('rename-campaign-btn').addEventListener('click', () => { void renameSelectedCampaign(); });
+    $('rename-campaign-btn').addEventListener('click', () => {
+      void renameSelectedCampaign();
+    });
     state.rulesUpdateController = window.SylviaCampaignRulesUpdate?.mount({
-      root: $('campaign-rules-update'), bridge: () => state.bridge,
-      campaign: () => state.activeSessionRole === 'dm' ? state.activeCampaignId : null,
+      root: $('campaign-rules-update'),
+      bridge: () => state.bridge,
+      campaign: () => (state.activeSessionRole === 'dm' ? state.activeCampaignId : null),
       adopted: async (campaignId) => {
         if (state.activeCampaignId === campaignId) await refreshSelectedCampaign();
       },
     });
-    $('stop-session-btn').addEventListener('click', () => { void stopSelectedSession(); });
-    $('resume-session-btn').addEventListener('click', () => { void resumeSelectedSession(); });
+    $('stop-session-btn').addEventListener('click', () => {
+      void stopSelectedSession();
+    });
+    $('resume-session-btn').addEventListener('click', () => {
+      void resumeSelectedSession();
+    });
     $('finalize-construction-btn').addEventListener('click', () => {
       void finalizeSelectedConstruction();
     });
@@ -690,18 +911,30 @@ const SylviaGMFrontend = (() => {
     $('set-default-model-btn').addEventListener('click', () => {
       void setSelectedDefaultModel();
     });
-    $('archive-campaign-btn').addEventListener('click', () => { void archiveSelectedCampaign(); });
+    $('archive-campaign-btn').addEventListener('click', () => {
+      void archiveSelectedCampaign();
+    });
     $('open-archived-items-btn').addEventListener('click', () => {
       showHome();
       $('archived-items').open = true;
       $('archived-items').scrollIntoView({ block: 'nearest' });
       $('archived-items').querySelector('summary').focus();
     });
-    $('restore-campaign-btn').addEventListener('click', () => { void restoreSelectedCampaign(); });
-    $('trash-campaign-btn').addEventListener('click', () => { void trashSelectedCampaign(); });
-    $('purge-campaign-btn').addEventListener('click', () => { void purgeSelectedCampaign(); });
-    $('export-campaign-btn').addEventListener('click', () => { void exportSelectedCampaign(); });
-    $('recover-campaign-btn').addEventListener('click', () => { void recoverCampaignFile(); });
+    $('restore-campaign-btn').addEventListener('click', () => {
+      void restoreSelectedCampaign();
+    });
+    $('trash-campaign-btn').addEventListener('click', () => {
+      void trashSelectedCampaign();
+    });
+    $('purge-campaign-btn').addEventListener('click', () => {
+      void purgeSelectedCampaign();
+    });
+    $('export-campaign-btn').addEventListener('click', () => {
+      void exportSelectedCampaign();
+    });
+    $('recover-campaign-btn').addEventListener('click', () => {
+      void recoverCampaignFile();
+    });
     $('attach-builder-sources-btn').addEventListener('click', () => {
       void attachBuilderSources();
     });
@@ -742,7 +975,9 @@ const SylviaGMFrontend = (() => {
       $('ooc-note').classList.toggle('has-note', Boolean($('ooc-input').value.trim()));
     });
     $('ooc-note').addEventListener('toggle', saveSelectedSessionDraft);
-    $('stop-btn').addEventListener('click', () => { void stop(); });
+    $('stop-btn').addEventListener('click', () => {
+      void stop();
+    });
     window.addEventListener('pagehide', signalActiveStreamDisconnect);
     const portrait = $('despilled-portrait');
     portrait.addEventListener('error', () => {
@@ -760,35 +995,54 @@ const SylviaGMFrontend = (() => {
         const campaign = state.view === 'session' && state.activeSessionRole === 'dm';
         const ruleset = state.panelProjection?.ruleset_id || selectedIndexEntry()?.ruleset_id;
         return {
-          view: state.view, loaded: state.campaignIndexStatus === 'ready',
+          view: state.view,
+          loaded: state.campaignIndexStatus === 'ready',
           hasContent: Boolean(state.campaigns.length || state.builderChats.length),
           sessionId: state.activeSessionId,
           campaign,
           combatGuide: campaign && window.SylviaTutorials.supportsCombat(ruleset),
-          interview: state.view === 'session' && Boolean(state.activeCampaignId) &&
-            state.activeCampaignId === state.constructionDraftId && state.activeSessionRole === 'builder',
+          interview:
+            state.view === 'session' &&
+            Boolean(state.activeCampaignId) &&
+            state.activeCampaignId === state.constructionDraftId &&
+            state.activeSessionRole === 'builder',
           builder: state.view === 'session' && state.activeSessionRole === 'builder' && !state.activeCampaignId,
           modelReady: Boolean(defaultModelChoice()),
           hasModels: state.modelChoices.length > 0,
           signedIn: chatgptAccountSnapshot().signed_in === true,
-          subscriptionModel: state.modelChoices.some(choice =>
-            state.providerSettings?.configured?.some(provider =>
-              provider.provider_id === choice.provider_id && provider.preset_id === 'chatgpt_subscription')),
+          subscriptionModel: state.modelChoices.some((choice) =>
+            state.providerSettings?.configured?.some(
+              (provider) =>
+                provider.provider_id === choice.provider_id && provider.preset_id === 'chatgpt_subscription',
+            ),
+          ),
           modelEditorReady: state.modelEditor.step === 'model',
-          interviewStep: state.activeCampaignId && state.activeCampaignId === state.constructionDraftId ? currentConstructionStepId() : null,
-          apiRoute: state.modelEditor.route !== 'local', localRoute: state.modelEditor.route === 'local',
+          interviewStep:
+            state.activeCampaignId && state.activeCampaignId === state.constructionDraftId
+              ? currentConstructionStepId()
+              : null,
+          apiRoute: state.modelEditor.route !== 'local',
+          localRoute: state.modelEditor.route === 'local',
         };
       },
-      navigate: async route => {
+      navigate: async (route) => {
         if ($('ready-campaign-dialog').open) $('ready-campaign-dialog').close();
-        if (route === 'home') { closeSettings(); showHome(); }
-        else if (route === 'session') closeSettings();
+        if (route === 'home') {
+          closeSettings();
+          showHome();
+        } else if (route === 'session') closeSettings();
         else if (route === 'interview') {
           closeSettings();
-          if (!state.activeCampaignId || state.activeCampaignId !== state.constructionDraftId ||
-              state.activeSessionRole !== 'builder') showHome();
-        } else if (route === 'ready') { closeSettings(); await controllers.readyCampaigns?.open(); }
-        else if (route === 'api' || route === 'local') {
+          if (
+            !state.activeCampaignId ||
+            state.activeCampaignId !== state.constructionDraftId ||
+            state.activeSessionRole !== 'builder'
+          )
+            showHome();
+        } else if (route === 'ready') {
+          closeSettings();
+          await controllers.readyCampaigns?.open();
+        } else if (route === 'api' || route === 'local') {
           openSettings('models');
           // Retain an already-open editor and anything the player has entered.
           if ($('provider-editor').hidden || state.modelEditor.route !== route) beginModelConnection(route);
@@ -835,4 +1089,6 @@ const SylviaGMFrontend = (() => {
 // Expose for inline onclick handlers in app.html
 window.SylviaGMFrontend = SylviaGMFrontend;
 
-document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });
+document.addEventListener('DOMContentLoaded', () => {
+  void SylviaGMFrontend.init();
+});

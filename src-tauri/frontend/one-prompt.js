@@ -9,8 +9,14 @@
   const { chooseChatStart, newChatModelChoice, selectedModelChoice } = window.SylviaSettingsModels;
   const { openBuilderChat, refreshBuilderChats } = window.SylviaCampaignIndex;
   const {
-    advanceConstructionInterview, currentConstructionStepId, isNoRuleset, navigateConstructionInterview,
-    renderCharacterProfiles, renderNoRulesetPartyOptions, renderNoRulesetPlanChoices, showConstructionStepId,
+    advanceConstructionInterview,
+    currentConstructionStepId,
+    isNoRuleset,
+    navigateConstructionInterview,
+    renderCharacterProfiles,
+    renderNoRulesetPartyOptions,
+    renderNoRulesetPlanChoices,
+    showConstructionStepId,
   } = window.SylviaCampaignConstruction;
   // Defined in scripts that load after this one: looked up when called.
   const { beginConstruction } = lateBound('SylviaCampaignActions', ['beginConstruction']);
@@ -47,21 +53,29 @@
     try {
       const saved = JSON.parse(localStorage.getItem(STEPWISE_KEY) || '{}');
       return saved && typeof saved === 'object' ? saved : {};
-    } catch (_) { return {}; }
+    } catch (_) {
+      return {};
+    }
   }
   /** @param {string} campaignId */
   function rememberStepwise(campaignId) {
     try {
       localStorage.setItem(STEPWISE_KEY, JSON.stringify({ ...stepwiseDrafts(), [campaignId]: true }));
-    } catch (_) { /* the Draft then reopens on its build screen, which offers the same choice */ }
+    } catch (_) {
+      /* the Draft then reopens on its build screen, which offers the same choice */
+    }
   }
 
   /** Show the prompt box on a new No Ruleset Interview's Ruleset step. */
   function updateOnePromptStart() {
     const box = $('one-prompt-start');
     if (!box) return;
-    box.hidden = !(isNoRuleset() && state.constructionDraftId && currentConstructionStepId() === 'ruleset' &&
-      !state.constructionAnswers.plan);
+    box.hidden = !(
+      isNoRuleset() &&
+      state.constructionDraftId &&
+      currentConstructionStepId() === 'ruleset' &&
+      !state.constructionAnswers.plan
+    );
   }
 
   /** @param {boolean} visible */
@@ -70,7 +84,9 @@
     if (!panel || !$('one-prompt-panel')) return;
     $('one-prompt-panel').hidden = !visible;
     if (visible) {
-      panel.querySelectorAll('[data-construction-step]').forEach((section) => { section.hidden = true; });
+      panel.querySelectorAll('[data-construction-step]').forEach((section) => {
+        section.hidden = true;
+      });
     }
     const actions = /** @type {HTMLElement | null} */ (panel.querySelector('.construction-actions'));
     if (actions) actions.hidden = visible;
@@ -81,8 +97,13 @@
     poll = null;
   }
   function stillShown(campaignId = shown?.campaignId, interviewId = shown?.interviewId) {
-    return Boolean(shown && shown.campaignId === campaignId && shown.interviewId === interviewId &&
-      state.activeSessionId === interviewId && !$('one-prompt-panel').hidden);
+    return Boolean(
+      shown &&
+      shown.campaignId === campaignId &&
+      shown.interviewId === interviewId &&
+      state.activeSessionId === interviewId &&
+      !$('one-prompt-panel').hidden,
+    );
   }
   /**
    * Show a Draft's one-prompt build in its Interview and keep it current.
@@ -90,15 +111,23 @@
    * @param {string} interviewId
    */
   function showBuild(campaignId, interviewId) {
-    shown = { campaignId, interviewId, sessionId: shown?.campaignId === campaignId ? shown.sessionId : null,
-      status: null };
+    shown = {
+      campaignId,
+      interviewId,
+      sessionId: shown?.campaignId === campaignId ? shown.sessionId : null,
+      status: null,
+    };
     setPanelVisible(true);
     $('one-prompt-building').hidden = false;
     $('one-prompt-review').hidden = true;
     stopPolling();
-    poll = setInterval(() => { void refreshBuildStatus(); }, POLL_MS);
-    setInlineStatus('Builder is building your campaign. You can leave; reopening this Draft comes back here.',
-      'construction');
+    poll = setInterval(() => {
+      void refreshBuildStatus();
+    }, POLL_MS);
+    setInlineStatus(
+      'Builder is building your campaign. You can leave; reopening this Draft comes back here.',
+      'construction',
+    );
     void refreshBuildStatus();
   }
   /** Leave the build screen for the Interview at `stepId`. */
@@ -131,8 +160,11 @@
     if (status.proposal && !(running && live)) {
       stopPolling();
       // Keep what the player has typed unless Builder proposed again.
-      if (!previous?.proposal || JSON.stringify(previous.proposal) !== JSON.stringify(status.proposal) ||
-          $('one-prompt-review').hidden) {
+      if (
+        !previous?.proposal ||
+        JSON.stringify(previous.proposal) !== JSON.stringify(status.proposal) ||
+        $('one-prompt-review').hidden
+      ) {
         renderReview(status.proposal);
       }
       return;
@@ -160,15 +192,16 @@
     if (status.acts) counts.push(`${status.acts} act${status.acts === 1 ? '' : 's'} written`);
     $('one-prompt-counts').textContent = counts.join(' · ');
     const minutes = build ? Math.floor((Date.now() - build.startedAt) / 60000) : null;
-    $('one-prompt-elapsed').textContent = minutes === null ? ''
-      : minutes < 1 ? 'Started less than a minute ago' : `Building for ${minutes} min`;
+    $('one-prompt-elapsed').textContent =
+      minutes === null ? '' : minutes < 1 ? 'Started less than a minute ago' : `Building for ${minutes} min`;
     let note = '';
     if (!status.session_id) note = 'This build has not started.';
     else if (running && !live) note = 'The build was interrupted. Builder keeps its files, so it carries on from them.';
     else if (!running && !starting && status.turn) {
-      note = status.turn.status === 'completed'
-        ? 'Builder stopped before proposing a setup. Open its work to see why, or ask it to carry on.'
-        : 'The build stopped. Builder keeps its files, so it carries on from them.';
+      note =
+        status.turn.status === 'completed'
+          ? 'Builder stopped before proposing a setup. Open its work to see why, or ask it to carry on.'
+          : 'The build stopped. Builder keeps its files, so it carries on from them.';
     }
     $('one-prompt-note').textContent = note;
     $('one-prompt-note').hidden = !note;
@@ -199,17 +232,27 @@
       ...alternatives.map((card, index) => [`proposal:alternatives/${index}`, card, 'Alternative']),
       ...ownCards().map((card) => [`card:${card.id}`, card, 'Your card']),
     ];
-    $('one-prompt-player').innerHTML = players.map(([value, card, label], index) =>
-      `<label class="companion-choice"><input type="radio" name="one-prompt-player" value="${escapeHtml(value)}"` +
-      `${index === 0 ? ' checked' : ''}>${cardLabel(card)}<small>${escapeHtml(label)}</small></label>`).join('') +
+    $('one-prompt-player').innerHTML =
+      players
+        .map(
+          ([value, card, label], index) =>
+            `<label class="companion-choice"><input type="radio" name="one-prompt-player" value="${escapeHtml(value)}"` +
+            `${index === 0 ? ' checked' : ''}>${cardLabel(card)}<small>${escapeHtml(label)}</small></label>`,
+        )
+        .join('') +
       '<label class="companion-choice"><input type="radio" name="one-prompt-player" value="typed">' +
       '<strong>Describe a new character here…</strong></label>';
     $('one-prompt-typed-player').hidden = true;
     $('one-prompt-companions').innerHTML = [
       ...companions.map((card, index) => [`proposal:companions/${index}`, card, true]),
       ...ownCards().map((card) => [`card:${card.id}`, card, false]),
-    ].map(([value, card, checked]) => `<label class="companion-choice"><input type="checkbox" ` +
-      `value="${escapeHtml(value)}"${checked ? ' checked' : ''}>${cardLabel(card)}</label>`).join('');
+    ]
+      .map(
+        ([value, card, checked]) =>
+          `<label class="companion-choice"><input type="checkbox" ` +
+          `value="${escapeHtml(value)}"${checked ? ' checked' : ''}>${cardLabel(card)}</label>`,
+      )
+      .join('');
     $('one-prompt-companion-policy').textContent = '(optional)';
     const notes = Array.isArray(proposal.content_notes) ? proposal.content_notes : [];
     $('one-prompt-notes').innerHTML = notes.map((note) => `<li>${escapeHtml(note)}</li>`).join('');
@@ -223,27 +266,33 @@
   function keepPlayerOutOfCompanions() {
     const player = reviewSelection().player;
     $('one-prompt-typed-player').hidden = player !== 'typed';
-    $('one-prompt-companions').querySelectorAll('input[type="checkbox"]').forEach((input) => {
-      const box = /** @type {HTMLInputElement} */ (input);
-      const chosen = box.value === player;
-      if (chosen) box.checked = false;
-      box.disabled = chosen;
-      const choice = /** @type {HTMLElement | null} */ (box.closest('.companion-choice'));
-      if (choice) choice.hidden = chosen;
-    });
+    $('one-prompt-companions')
+      .querySelectorAll('input[type="checkbox"]')
+      .forEach((input) => {
+        const box = /** @type {HTMLInputElement} */ (input);
+        const chosen = box.value === player;
+        if (chosen) box.checked = false;
+        box.disabled = chosen;
+        const choice = /** @type {HTMLElement | null} */ (box.closest('.companion-choice'));
+        if (choice) choice.hidden = chosen;
+      });
   }
 
   /** The setup the review screen shows: the Player Character and companions as choices, and the typed fields. */
   function reviewSelection() {
     const player = /** @type {HTMLInputElement | null} */ (
-      $('one-prompt-panel').querySelector('input[name="one-prompt-player"]:checked'));
-    const companions = /** @type {HTMLInputElement[]} */ (
-      [...$('one-prompt-companions').querySelectorAll('input[type="checkbox"]:checked')]).map((input) => input.value);
+      $('one-prompt-panel').querySelector('input[name="one-prompt-player"]:checked')
+    );
+    const companions = /** @type {HTMLInputElement[]} */ ([
+      ...$('one-prompt-companions').querySelectorAll('input[type="checkbox"]:checked'),
+    ]).map((input) => input.value);
     return {
       name: $('one-prompt-name').value.trim(),
       player: player?.value || '',
-      typed: { name: $('one-prompt-player-name').value.trim(),
-        description: $('one-prompt-player-description').value.trim() },
+      typed: {
+        name: $('one-prompt-player-name').value.trim(),
+        description: $('one-prompt-player-description').value.trim(),
+      },
       companions: companions.filter((value) => value !== player?.value),
       boundaries: $('one-prompt-boundaries').value.trim(),
       preferences: $('one-prompt-preferences').value.trim(),
@@ -273,7 +322,8 @@
     if (!shown) return false;
     const { campaignId, interviewId, status } = shown;
     const proposalChoices = [selection.player, ...selection.companions]
-      .filter((value) => value.startsWith('proposal:')).map((value) => value.slice('proposal:'.length));
+      .filter((value) => value.startsWith('proposal:'))
+      .map((value) => value.slice('proposal:'.length));
     /** @type {Record<string, string>} */
     const adopted = {};
     if (proposalChoices.length) {
@@ -285,12 +335,16 @@
       });
       for (const item of result.adopted || []) adopted[item.choice] = item.artifact_id;
       // The saved cards join the library the party step offers.
-      state.campaignCreationCatalog = await state.bridge.campaign_creation_catalog(false) || [];
+      state.campaignCreationCatalog = (await state.bridge.campaign_creation_catalog(false)) || [];
       renderCharacterProfiles();
     }
     /** @param {string} value */
-    const cardId = (value) => value.startsWith('proposal:') ? adopted[value.slice('proposal:'.length)]
-      : value.startsWith('card:') ? value.slice('card:'.length) : null;
+    const cardId = (value) =>
+      value.startsWith('proposal:')
+        ? adopted[value.slice('proposal:'.length)]
+        : value.startsWith('card:')
+          ? value.slice('card:'.length)
+          : null;
     // The No Ruleset Plan step always offers the Plan made in Builder; the owner checks it (#571).
     renderNoRulesetPlanChoices();
     $('construction-template').value = 'builder-plan';
@@ -324,7 +378,7 @@
     const interviewId = shown.interviewId;
     try {
       setInlineStatus('Saving your setup…', 'construction');
-      if (!await fillInterview(selection)) return;
+      if (!(await fillInterview(selection))) return;
       leaveBuild(currentConstructionStepId());
       if (currentConstructionStepId() !== 'plan' && currentConstructionStepId() !== 'review') {
         await navigateConstructionInterview('plan');
@@ -410,7 +464,9 @@
     if (!campaignId || !interviewId || !state.bridge?.start_guided_creation_subflow) return;
     if (state.builderLaunchPending.has(interviewId)) return;
     const start = await chooseChatStart({
-      role: 'builder', title: 'Start Builder', action: 'Build my campaign',
+      role: 'builder',
+      title: 'Start Builder',
+      action: 'Build my campaign',
       model: selectedModelChoice() || newChatModelChoice(),
     });
     if (!start) {
@@ -436,19 +492,26 @@
         purpose: 'plan',
         visible_answer: 'Build from one prompt',
         one_prompt: { text, research: $('one-prompt-research').checked },
-        ...(start.provider_id ? { provider_id: start.provider_id, model_id: start.model_id,
-          reasoning_effort: start.reasoning_effort, speed: start.speed } : {}),
+        ...(start.provider_id
+          ? {
+              provider_id: start.provider_id,
+              model_id: start.model_id,
+              reasoning_effort: start.reasoning_effort,
+              speed: start.speed,
+            }
+          : {}),
       });
       if (state.activeSessionId === interviewId) state.constructionRevision = result.construction_revision;
       const build = { live: true, startedAt: Date.now() };
       builds.set(result.child_session_id, build);
       void refreshBuilderChats();
       // Builder starts on the prompt the launch saved; this window streams it in the background.
-      void Promise.resolve(submitInput('', { builderStart: true, builderSessionId: result.child_session_id }))
-        .finally(() => {
+      void Promise.resolve(submitInput('', { builderStart: true, builderSessionId: result.child_session_id })).finally(
+        () => {
           build.live = false;
           if (shown?.sessionId === result.child_session_id) void refreshBuildStatus();
-        });
+        },
+      );
       if (state.activeSessionId === interviewId) showBuild(campaignId, interviewId);
     } catch (e) {
       if (state.activeSessionId === interviewId) {
@@ -472,7 +535,9 @@
     let status;
     try {
       status = await state.bridge.one_prompt_build_status(campaignId, interviewId);
-    } catch (_) { return false; }
+    } catch (_) {
+      return false;
+    }
     if (!status?.one_prompt || state.activeSessionId !== interviewId) return false;
     showBuild(campaignId, interviewId);
     return true;
@@ -488,7 +553,9 @@
   function initOnePromptControls() {
     if (!$('one-prompt-panel')) return;
     $('construction-package').addEventListener('change', updateOnePromptStart);
-    $('one-prompt-build-btn').addEventListener('click', () => { void buildFromPrompt(); });
+    $('one-prompt-build-btn').addEventListener('click', () => {
+      void buildFromPrompt();
+    });
     $('one-prompt-show-work').addEventListener('click', () => {
       const sessionId = shown?.sessionId;
       if (!sessionId) return;
@@ -496,11 +563,21 @@
       shown = null;
       void openBuilderChat(sessionId);
     });
-    $('one-prompt-stop').addEventListener('click', () => { void stopBuild(); });
-    $('one-prompt-continue').addEventListener('click', () => { void messageBuilder(CONTINUE_TEXT); });
-    $('one-prompt-stepwise').addEventListener('click', () => { void editStepByStep(); });
-    $('one-prompt-edit').addEventListener('click', () => { void editStepByStep(); });
-    $('one-prompt-begin').addEventListener('click', () => { void beginFromProposal(); });
+    $('one-prompt-stop').addEventListener('click', () => {
+      void stopBuild();
+    });
+    $('one-prompt-continue').addEventListener('click', () => {
+      void messageBuilder(CONTINUE_TEXT);
+    });
+    $('one-prompt-stepwise').addEventListener('click', () => {
+      void editStepByStep();
+    });
+    $('one-prompt-edit').addEventListener('click', () => {
+      void editStepByStep();
+    });
+    $('one-prompt-begin').addEventListener('click', () => {
+      void beginFromProposal();
+    });
     $('one-prompt-change-btn').addEventListener('click', () => {
       void messageBuilder($('one-prompt-change-text').value);
     });
@@ -509,6 +586,9 @@
 
   // ---- Public API ----
   window.SylviaOnePrompt = {
-    hideOnePrompt, initOnePromptControls, resumeOnePrompt, updateOnePromptStart,
+    hideOnePrompt,
+    initOnePromptControls,
+    resumeOnePrompt,
+    updateOnePromptStart,
   };
 })();

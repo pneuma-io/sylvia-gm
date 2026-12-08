@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant } = require('./browser_timeouts.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const { lessons, mainLessons, expressions } = require('../src-tauri/frontend/tutorials.js');
 const { frontendFile } = require('./frontend_sources.cjs');
@@ -27,7 +28,7 @@ test('every lesson expression resolves to preserved, explicitly packaged artwork
 async function fixture(browser, { legacy, saved, existing = false, configured = false, brokenStorage = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  page.setDefaultTimeout(4000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(({ legacy, saved, brokenStorage }) => {

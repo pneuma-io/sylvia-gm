@@ -7,13 +7,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'));
 
 async function open(browser, projection) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  page.setDefaultTimeout(5000);
+  loadTolerant(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('https://sylvia-order.test/**', async (route) => {
@@ -71,7 +72,7 @@ const fireBolt = (page) => page.evaluate(() => {
   return card && { category: card.dataset.spellCategory ?? null, line: card.querySelector('.grim-spell-main small')?.textContent ?? null };
 });
 
-test('real owner projection: the ladder shows each recorded order value and the place stays announced', { timeout: 60000 }, async () => {
+test('real owner projection: the ladder shows each recorded order value and the place stays announced', { timeout: TEST_TIMEOUT_MS }, async () => {
   const values = surface(fixture, 'dnd-encounter').data.order_values;
   assert.deepEqual(values, { hero: 39, guard: 13 }, 'fixture carries the committed totals');
   const browser = await launch();
@@ -85,7 +86,7 @@ test('real owner projection: the ladder shows each recorded order value and the 
   } finally { await browser.close(); }
 });
 
-test('an actor without a recorded value keeps its place number; no value is invented', { timeout: 60000 }, async () => {
+test('an actor without a recorded value keeps its place number; no value is invented', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     for (const [name, edit] of [['absent map', (data) => { delete data.order_values; }], ['guard missing', (data) => { delete data.order_values.guard; }],
@@ -101,7 +102,7 @@ test('an actor without a recorded value keeps its place number; no value is inve
 });
 
 // SRD Lite's fantasy character sheet reads the resource (level) first, as the sizzle reel does.
-test('spell cards show the projected category beside the resource, and only the resource without one', { timeout: 60000 }, async () => {
+test('spell cards show the projected category beside the resource, and only the resource without one', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
     let { page, errors } = await open(browser, fixture);

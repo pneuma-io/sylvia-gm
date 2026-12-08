@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { loadTolerant } = require('./browser_timeouts.cjs');
 const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const authored = JSON.parse(fs.readFileSync(path.join(__dirname,
@@ -23,7 +24,7 @@ for (const width of [1280, 640]) test(`Starter chooser, preview and editable cop
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
-    page.setDefaultTimeout(5000);
+    loadTolerant(page);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://sylvia-starter.test/**', async route => {
@@ -121,7 +122,7 @@ test('The chosen starter is not shown again as a companion', async () => {
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-    page.setDefaultTimeout(5000);
+    loadTolerant(page);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://sylvia-starter.test/**', async route => {

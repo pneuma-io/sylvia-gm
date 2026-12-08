@@ -2,12 +2,13 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 // Exercise real layout and delayed preview rendering; a DOM stub cannot model scroll clamping.
 for (const [pageName, width, height] of [['app.html', 1402, 932], ['panel.html', 500, 480]]) {
-test(`${pageName}: tactical camera survives pending and settled action previews`, { timeout: 30000 }, async () => {
+test(`${pageName}: tactical camera survives pending and settled action previews`, { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'], channel: process.platform === 'win32' ? 'msedge' : undefined });
   try {
     const page = await browser.newPage({ viewport: { width, height } });

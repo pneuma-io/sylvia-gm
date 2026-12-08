@@ -3,13 +3,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const root = path.resolve(__dirname, '..');
 const frontend = path.join(root, 'src-tauri/frontend');
 const record = JSON.parse(fs.readFileSync(path.join(root, 'rulesets/srd-lite/package-record.json'), 'utf8'));
 const declaration = record.ui_surfaces.find(surface => surface.renderer === 'inventory');
 
-test('saved physical copies and authored versatile grips render and bind without mechanics', { timeout:30000 }, async () => {
+test('saved physical copies and authored versatile grips render and bind without mechanics', { timeout: TEST_TIMEOUT_MS }, async () => {
  const browser = await chromium.launch({ headless:true, args:['--disable-gpu'], channel:process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform==='win32'?'msedge':undefined) });
  try {
   const page = await browser.newPage();

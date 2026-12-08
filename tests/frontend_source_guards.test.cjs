@@ -10,18 +10,18 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { appText, hostSource } = require('./frontend_sources.cjs');
+const { appText, hasCode, hostSource, locate, withoutCode } = require('./frontend_sources.cjs');
 
 const frontend = path.join(__dirname, '../src-tauri/frontend');
 const script = appText();
 
-// Python's text.split(start, 1)[1].split(end, 1)[0].
+// The text after `start` up to `end` (or to the end), both matched by their tokens.
 function between(text, start, end) {
-  const from = text.indexOf(start);
-  assert.notEqual(from, -1, `missing ${start}`);
-  const rest = text.slice(from + start.length);
-  const to = end === undefined ? -1 : rest.indexOf(end);
-  return to === -1 ? rest : rest.slice(0, to);
+  const from = locate(text, start);
+  assert.ok(from, `missing ${start}`);
+  const rest = text.slice(from.at + from.length);
+  const to = end === undefined ? null : locate(rest, end);
+  return to ? rest.slice(0, to.at) : rest;
 }
 
 test('the network graph renderer names no intrusion mechanics', () => {
@@ -40,13 +40,12 @@ test('cross-surface navigation escapes projected identities before selecting the
 });
 
 test('the tactical grid names no ruleset assumptions', () => {
-  const dispatch = between(script, 'function panelContent(', '\n  }\n');
-  assert.ok(dispatch.includes("if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) {"));
-  assert.ok(dispatch.includes('return renderTacticalGridPanel(surface.data, surface.id);'));
+  const dispatch = between(script, 'function panelContent(', 'function askInApp(');
+  assert.ok(hasCode(dispatch, "if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) {"));
+  assert.ok(hasCode(dispatch, 'return renderTacticalGridPanel(surface.data, surface.id);'));
   // Reviewed labels that show a selected package's own data; the grid itself names no rules.
-  const neutral = script
-    .replace("parameters.kind === 'saving_throw' ? 'Saving throw' :", '')
-    .replace('`Saving throws: ${character.saving_throw_proficiencies', '');
+  const neutral = withoutCode(withoutCode(script, "parameters.kind === 'saving_throw' ? 'Saving throw' :"),
+    '`Saving throws: ${character.saving_throw_proficiencies');
   for (const assumption of ['armor class', 'saving throw', 'spell slot', 'hit points']) {
     assert.ok(!neutral.toLowerCase().includes(assumption), assumption);
   }
@@ -70,12 +69,11 @@ test('a panel action rechecks authority and sends only its declared selection', 
   for (const fragment of ['Object.values(bindings)', 'selected[source]', "if (source === 'path') return", 'map_revision']) {
     assert.ok(binder.includes(fragment), fragment);
   }
-  const flat = handler.split(/\s+/).join(' ');
   for (const fragment of ['const campaignId = state.activeCampaignId', 'await state.bridge.snapshot(campaignId)',
     'const selection = JSON.parse(JSON.stringify(panelActionSelection(surface, action, '
       + 'button.dataset.panelActorId, button.dataset.panelPieceId)));',
     'expected_revision: actionSnapshot.revision', 'selection,', 'await renderRulesetPanels(campaignId, true)']) {
-    assert.ok(flat.includes(fragment), fragment);
+    assert.ok(hasCode(handler, fragment), fragment);
   }
 });
 
