@@ -285,6 +285,10 @@
     },
     {
       "method": "submit_session_input",
+      "attach": {
+        "campaign_id": "${campaign_id}",
+        "attempt_id": "party-practice"
+      },
       "timeout_s": 600,
       "params": {
         "session_id": "${session_id}",
