@@ -26,8 +26,10 @@ fn vectors() -> Json {
 }
 
 fn shipped() -> JsonMap {
-    let path =
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../sylvia-compare/recordings/windows/startup.recording.json");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/shipped-0.4.1/recordings/windows/startup.recording.json"
+    );
     let recording = json::loads(&std::fs::read_to_string(path).unwrap()).unwrap();
     recording["database"]["tables"]["package_manifests"]["rows"]
         .as_array()
