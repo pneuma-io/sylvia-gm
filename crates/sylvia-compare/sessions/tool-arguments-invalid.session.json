@@ -75,7 +75,8 @@
   "rules": {
     "ignore_keys": ["elapsed_ms", "quiet_ms"],
     "alias": [
-      {"name": "inference", "pattern": "inference-[0-9a-f]{32}", "keys": ["message_id", "inference_id"]}
+      {"name": "inference", "pattern": "inference-[0-9a-f]{32}", "keys": ["message_id", "inference_id"]},
+      {"name": "interruption", "pattern": "^interruption-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "keys": ["interruption_id", "redirect_interruption_id"]}
     ],
     "scrub": [
       {"pattern": "data: [A-Za-z0-9+/=]{40,}", "with": "data: <protected credential>"}
