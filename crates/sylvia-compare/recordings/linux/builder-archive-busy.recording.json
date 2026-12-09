@@ -156,7 +156,7 @@
      "code": "builder_chat_work_in_progress",
      "message": "Finish or stop this Builder's work before archiving it",
      "diagnostics": [],
-     "diagnostic_id": "b18bb718fb964fa9b66017233b1dffdd"
+     "diagnostic_id": "2e57b94c8ee14dc5ada4cdd616f75ce8"
     }
    }
   },
@@ -207,7 +207,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-02836499c13f43418499ac1083c76e02"
+        "provider_response_id": "provider-response-49741d6a9f9c443181758cefd4881001"
        },
        "canonical_sequence": null
       }
@@ -260,7 +260,7 @@
      "code": "command_rejected",
      "message": "Agent session is not active",
      "diagnostics": [],
-     "diagnostic_id": "92b9264e6efd44ca9b75b351310d7a92"
+     "diagnostic_id": "3f3f03c10558495b9c35d7bc9a462db4"
     }
    }
   },
@@ -305,7 +305,7 @@
        "message_id": "attempt-busy-segment-1",
        "kind": "talk",
        "content": {
-        "provider_response_id": "provider-response-02836499c13f43418499ac1083c76e02",
+        "provider_response_id": "provider-response-49741d6a9f9c443181758cefd4881001",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        },
        "canonical_sequence": null
@@ -317,11 +317,11 @@
        "kind": "evidence",
        "content": {
         "activity_timing": {
-         "elapsed_ms": 277,
+         "elapsed_ms": 252,
          "last_operation": null,
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 34,
+         "quiet_ms": 15,
          "revision": 29
         },
         "attempt_id": "attempt-busy",
@@ -471,7 +471,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:33273"
+     "127.0.0.1:39381"
     ],
     [
      "authorization",
@@ -2664,7 +2664,7 @@
      "data"
     ],
     "row_count": 342,
-    "rows_sha256": "43921dacaa9d34b18bfc193aea35335cf209bb29d73ac594481ff18384d50525"
+    "rows_sha256": "a67964fc2e25202f1745ed3c03d003b6919d22c335e0c779cb7de437bdf8adbb"
    },
    "package_blobs": {
     "columns": [
@@ -2673,7 +2673,7 @@
      "chunk_count"
     ],
     "row_count": 58,
-    "rows_sha256": "79f9572fc34912753f4f8e3d4bbeec9b8b3845c30be12984626d996cd943a626"
+    "rows_sha256": "ae5cde97b8fd14b86170bc80842bfce95f4777738ec3b9648fe9aba2c581ba98"
    },
    "package_candidate_memberships": {
     "columns": [
@@ -2684,7 +2684,7 @@
      "content_sha256"
     ],
     "row_count": 4,
-    "rows_sha256": "e202dfabafacdb736bf4e03badae73f266a501208b995a9eb9ec0d343ca6ea19"
+    "rows_sha256": "841194ebff4920fb23e3a65d7731cf33ccc2c837196fe9ea88e34a13aafedd71"
    },
    "package_candidates": {
     "columns": [
@@ -2695,7 +2695,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "eeba5ae78b85eb45da25f7f7a5c239b928fa86518cfdb879bee5bb9e605bf8ec"
+    "rows_sha256": "ef2735fe6ad57b4317ea3ad2422eca50b2f195e552b1aa925ea6d6c6574b3dd6"
    },
    "package_capabilities": {
     "columns": [
@@ -2706,7 +2706,7 @@
      "capability"
     ],
     "row_count": 16,
-    "rows_sha256": "8e76a9a2f02569895d768d8cbd6f4f252eab507a1e5dac6e08cc88d4794be839"
+    "rows_sha256": "72702b3bbd1e76a9651644628e5be6b477e1acd1efb50b54b046006684eb3042"
    },
    "package_dependencies": {
     "columns": [
@@ -2721,7 +2721,7 @@
      "dependency_namespace"
     ],
     "row_count": 2,
-    "rows_sha256": "51187f4b396b3d20aea0d3a7f9a23a154a0243f9c4f85f964e5f363160af5a3f"
+    "rows_sha256": "8be0b355965e74e7a6cfff4cb4b8686680ca099ec9faa5753e99a58d7c36ac86"
    },
    "package_exact_dependencies": {
     "columns": [
@@ -2736,7 +2736,7 @@
      "dependency_content_sha256"
     ],
     "row_count": 2,
-    "rows_sha256": "42707625df86dae8f07a5f7ac66cc53095c90e2a698ffbd05b8abc5a8bbd6ff4"
+    "rows_sha256": "115a545150316082af9d309e8976caadecefa4963a376e537a1bba9376a2b2af"
    },
    "package_manifest_files": {
     "columns": [
@@ -2749,7 +2749,7 @@
      "blob_sha256"
     ],
     "row_count": 64,
-    "rows_sha256": "feadf31c744a540536dfd7a93a0970820195d0c694280d910d3f546974962f97"
+    "rows_sha256": "b541e5c4213ee9193591966cf7c175d1add752eb295ef7932256329306ee3f50"
    },
    "package_manifests": {
     "columns": [
@@ -2764,7 +2764,7 @@
      "status"
     ],
     "row_count": 4,
-    "rows_sha256": "a73426a934c932c5179b379acc0771bbe68abb158bbb87a4dfc71624941522ed"
+    "rows_sha256": "431d6c6fd872c2f42013e9690a6a5cab3ad392d1efb3aa631c148a71fc1bdfb2"
    },
    "package_participant_artifacts": {
     "columns": [
@@ -2778,7 +2778,7 @@
      "schema_json"
     ],
     "row_count": 2,
-    "rows_sha256": "b4a813a9974dd850c7d30ea24317f489888252d3cd5ceb78304f995090ee63ba"
+    "rows_sha256": "520931be1c3141a8707bb42115fa75b814d5d1a4a94a5ebb22d0b571582771e0"
    },
    "package_prompt_fragments": {
     "columns": [
@@ -2790,7 +2790,7 @@
      "capability"
     ],
     "row_count": 2,
-    "rows_sha256": "30ace7f39c2c36bfd9406efaf73c8a25a78eff3f971307cac4005a4670312328"
+    "rows_sha256": "a60d257d4f196e97ddaafed130d4e5e961c73c296b7cd9cca799acc422dca101"
    },
    "package_read_leases": {
     "columns": [
@@ -2816,7 +2816,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "ab933f7ada6f89ecc6677a92d3c168d366c7529128b232c8e089aa60ed31feea"
+    "rows_sha256": "2160d38771ec5954c9b5ad37ec2f54e8cbf1dc237fbd3d3b9e93fa69108191f3"
    },
    "package_staging_chunks": {
     "columns": [
@@ -2831,7 +2831,7 @@
      "data"
     ],
     "row_count": 348,
-    "rows_sha256": "131839c6ed8cf115f34ffd5ec57b8591e200a25e4a211eb5632777d012cb7346"
+    "rows_sha256": "3d5264116abb45c3f2467ed82511c50761f9fa7312732c5caf4d05b346adfcc8"
    },
    "package_tools": {
     "columns": [
@@ -2847,7 +2847,7 @@
      "writers_json"
     ],
     "row_count": 190,
-    "rows_sha256": "78c5a780c0585256bbf5937cd6bea25f494ee03d024d110a025463c2155821dd"
+    "rows_sha256": "d68e83a79740c8df24382b5e2f5bd338c33a961a691df69b71ae0fb40b76cf41"
    },
    "package_ui_surfaces": {
     "columns": [
@@ -2859,7 +2859,7 @@
      "capability"
     ],
     "row_count": 6,
-    "rows_sha256": "c09c908fd9ac42c199ace3bfdb87dcc549049a8296568a0488c1f4eabb803a8c"
+    "rows_sha256": "cee77f726c6d76f06ee9b802b10549352b2d04efdd81b5485da679a68e4c1523"
    },
    "packages": {
     "columns": [
@@ -2869,7 +2869,7 @@
      "capabilities_json"
     ],
     "row_count": 4,
-    "rows_sha256": "bd3c4014b7dce0388d064de8d8eda78045d3673538d34eba7cecd4a61a7df73f"
+    "rows_sha256": "d7d8d48d7365bfffe901f2b859c30574f1c07fa9ee216cff465010f53bbcc573"
    },
    "participant_adaptations": {
     "columns": [
@@ -3075,7 +3075,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-02836499c13f43418499ac1083c76e02",
+        "provider_response_id": "provider-response-49741d6a9f9c443181758cefd4881001",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -3090,11 +3090,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 277,
+         "elapsed_ms": 252,
          "last_operation": null,
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 34,
+         "quiet_ms": 15,
          "revision": 29
         },
         "attempt_id": "attempt-busy",
@@ -3181,10 +3181,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "85a8a30747b84a87bd0c6e34c8b63e8f",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675659.0705316,
-     "last_seen": 1796675659.0705316,
+     "id": "22922e3ff17f4f5d908afa3d8766784d",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772892.686875,
+     "last_seen": 1796772892.686875,
      "count": 1
     },
     {
@@ -3201,11 +3201,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 199.0,
-     "id": "72305b15218f4c5f858c60ec9ec5ca62",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675659.0709143,
-     "last_seen": 1796675659.0709143,
+     "duration_ms": 164.1,
+     "id": "e3f2087dadc64ae18bccf1f01d560548",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772892.6870146,
+     "last_seen": 1796772892.6870146,
      "count": 1
     },
     {
@@ -3222,11 +3222,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 68.0,
-     "id": "69e0127afc374668956415500abb35dd",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675659.139082,
-     "last_seen": 1796675659.139082,
+     "duration_ms": 31.3,
+     "id": "d5034fb66dfc4895ab938a1349b9844d",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772892.7183955,
+     "last_seen": 1796772892.7183955,
      "count": 1
     },
     {
@@ -3243,11 +3243,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2118.1,
-     "id": "76140b56693742a7b5bcbccb5c01f3eb",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.2573605,
-     "last_seen": 1796675661.2573605,
+     "duration_ms": 1444.6,
+     "id": "d93039e2cefe44a0967d9149ec78a4c7",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.1630628,
+     "last_seen": 1796772894.1630628,
      "count": 1
     },
     {
@@ -3264,11 +3264,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.8,
-     "id": "6782f1701bd5472eb987860625e5daaa",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.2576876,
-     "last_seen": 1796675661.2576876,
+     "duration_ms": 1.4,
+     "id": "3eadbd2b665f4c828bcadea646b116b4",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.1631858,
+     "last_seen": 1796772894.1631858,
      "count": 1
     },
     {
@@ -3285,11 +3285,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 279.1,
-     "id": "8b73c33ff3914dcead370eb87872b193",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.5368016,
-     "last_seen": 1796675661.5368016,
+     "duration_ms": 105.1,
+     "id": "7fff24e329d644e69bef0e73af455ce1",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.26831,
+     "last_seen": 1796772894.26831,
      "count": 1
     },
     {
@@ -3306,11 +3306,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.9,
-     "id": "f68b695c5a4a4e33b41e8e002c7d135f",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.538898,
-     "last_seen": 1796675661.538898,
+     "duration_ms": 0.9,
+     "id": "6ceef080a724444f97257576b093fa2d",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.269275,
+     "last_seen": 1796772894.269275,
      "count": 1
     },
     {
@@ -3327,11 +3327,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.7,
-     "id": "92093b26daba4e99a270cdda86db59ec",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.5409067,
-     "last_seen": 1796675661.5409067,
+     "duration_ms": 0.8,
+     "id": "94a0eb141b194655ba53b260a8d2e11d",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.2701416,
+     "last_seen": 1796772894.2701416,
      "count": 1
     },
     {
@@ -3348,11 +3348,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2670.7,
-     "id": "b93b1e54be4f4be6b3bf6955cb1db5b1",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.541015,
-     "last_seen": 1796675661.541015,
+     "duration_ms": 1748.4,
+     "id": "70fd7c2eb33148a1bb78f619707fc78d",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.2701845,
+     "last_seen": 1796772894.2701845,
      "count": 1
     },
     {
@@ -3369,11 +3369,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 6.0,
-     "id": "5ca9deaf21b54ee28f1cc8a5be8a5bad",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.5475342,
-     "last_seen": 1796675661.5475342,
+     "duration_ms": 3.9,
+     "id": "5321d35a6b1047689229b7e3fe95034a",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.2744086,
+     "last_seen": 1796772894.2744086,
      "count": 1
     },
     {
@@ -3390,11 +3390,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.3,
-     "id": "aa3593e457dc41b4855ee67880324f81",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.5482311,
-     "last_seen": 1796675661.5482311,
+     "duration_ms": 0.2,
+     "id": "32a0f5cd52dc4e43b2c10f39b2889890",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.274858,
+     "last_seen": 1796772894.274858,
      "count": 1
     },
     {
@@ -3411,11 +3411,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.2,
-     "id": "50eface62a2f41f6bddbfbc7a260ab10",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.550687,
-     "last_seen": 1796675661.550687,
+     "duration_ms": 1.3,
+     "id": "7c980f12a84545e8bff89911c7a452be",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.2765172,
+     "last_seen": 1796772894.2765172,
      "count": 1
     },
     {
@@ -3432,11 +3432,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 52.9,
-     "id": "8b02ed94fade464c94fa51a4c241e1f4",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.6037865,
-     "last_seen": 1796675661.6037865,
+     "duration_ms": 32.5,
+     "id": "687b211bc5ff4b9694d1bdef502c9614",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.3097196,
+     "last_seen": 1796772894.3097196,
      "count": 1
     },
     {
@@ -3453,11 +3453,11 @@
      "severity": "error",
      "error_code": "other_rejection",
      "error_type": "CommandRejected",
-     "duration_ms": 0.8,
-     "id": "b18bb718fb964fa9b66017233b1dffdd",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.69942,
-     "last_seen": 1796675661.69942,
+     "duration_ms": 0.2,
+     "id": "2e57b94c8ee14dc5ada4cdd616f75ce8",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.351835,
+     "last_seen": 1796772894.351835,
      "count": 1
     },
     {
@@ -3474,11 +3474,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.3,
-     "id": "6671fc1f1c7d4922aa5737c29e3e814e",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.7072544,
-     "last_seen": 1796675662.060836,
+     "duration_ms": 3.1,
+     "id": "c905de8f42b74c85840183deff978afd",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.3551083,
+     "last_seen": 1796772894.653304,
      "count": 2
     },
     {
@@ -3495,11 +3495,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 381.1,
-     "id": "06e0fa4d828142a69955b5944c9430f7",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675661.9858117,
-     "last_seen": 1796675661.9858117,
+     "duration_ms": 295.6,
+     "id": "5663f0bc89284cd0b02f21970a7af2aa",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.6057184,
+     "last_seen": 1796772894.6057184,
      "count": 1
     },
     {
@@ -3516,11 +3516,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 29.3,
-     "id": "4aca4ae113df44cb8657ff37f4dd2b00",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675662.0168092,
-     "last_seen": 1796675662.0168092,
+     "duration_ms": 13.5,
+     "id": "d434e7b0dcb24644bf63a6edcfb33eb7",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.6195707,
+     "last_seen": 1796772894.6195707,
      "count": 1
     },
     {
@@ -3537,11 +3537,11 @@
      "severity": "error",
      "error_code": "command_rejected",
      "error_type": "CommandRejected",
-     "duration_ms": 14.0,
-     "id": "92b9264e6efd44ca9b75b351310d7a92",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675662.0327792,
-     "last_seen": 1796675662.0327792,
+     "duration_ms": 9.4,
+     "id": "3f3f03c10558495b9c35d7bc9a462db4",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.6293128,
+     "last_seen": 1796772894.6293128,
      "count": 1
     },
     {
@@ -3558,11 +3558,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 8.8,
-     "id": "1ba5b04009d043d4844acfde0cfb9e11",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675662.0421188,
-     "last_seen": 1796675662.0421188,
+     "duration_ms": 7.9,
+     "id": "42f53dbabca64dc0a12262d342765db9",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.6374128,
+     "last_seen": 1796772894.6374128,
      "count": 1
     },
     {
@@ -3579,11 +3579,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 15.1,
-     "id": "66fc9fb2b3d949769f8d6140783de7be",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675662.0577853,
-     "last_seen": 1796675662.0577853,
+     "duration_ms": 13.3,
+     "id": "427ef1c9862c46c99ebb0c71c950a900",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.6510851,
+     "last_seen": 1796772894.6510851,
      "count": 1
     },
     {
@@ -3601,10 +3601,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "56f7a2a0347e43189e57eeb6816e85ee",
-     "session": "392b15723c7d496a9363ccbc5469f578",
-     "first_seen": 1796675662.0661883,
-     "last_seen": 1796675662.0661883,
+     "id": "d5d9ba5ebd924b0ea0b58bc92cf3ec3a",
+     "session": "6a5e6cae2fd5414e86dbd52440b52bd0",
+     "first_seen": 1796772894.656525,
+     "last_seen": 1796772894.656525,
      "count": 1
     }
    ]
