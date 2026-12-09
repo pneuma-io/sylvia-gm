@@ -1,6 +1,6 @@
 {
   "name": "gm-rules-refused-attack",
-  "description": "#822 (#789 B1): fc-combat-attack with Dera Flint 70 ft away, beyond the spear's long range. Dera's adjudicated sling attack lands, then the player's spear attack, the call that resolves the player's declared intent, is refused by the Ruleset ('beyond the weapon's long range'). The refusal releases the pending intent, so the GM's Campaign File update that narrates it is accepted and the turn settles, instead of the Campaign File being withheld and the turn failing.",
+  "description": "#822 (#789 B1): fc-combat-attack with Dera Flint 70 ft away. The player wins initiative and throws a spear (range 20/60 ft) at her, the call that resolves the player's declared intent, and the Ruleset refuses it ('beyond the weapon's long range'). The refusal releases the pending intent, and the Campaign File update, offered beside the resolvers while the intent is pending, narrates it and settles the turn, instead of the Campaign File being withheld and the turn failing.",
   "standin": true,
   "env": {
     "SYLVIA_GM_FIXED_IDS": "fc-combat-1.15"

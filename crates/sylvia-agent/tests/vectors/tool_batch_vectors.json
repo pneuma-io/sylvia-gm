@@ -2452,7 +2452,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. Sylvia already holds the exact player-facing response. Do not repeat it in the corrected tool arguments. This is correction 2 of 2."
+       "content": "SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. Sylvia already holds the exact player-facing response. Do not repeat it in the corrected tool arguments. This is correction 2 of 5."
       }
      ],
      "max_rejected_tool_corrections": 5,
@@ -2498,7 +2498,7 @@
       },
       {
        "role": "system",
-       "content": "SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 2."
+       "content": "SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 5."
       }
      ],
      "max_rejected_tool_corrections": 5,

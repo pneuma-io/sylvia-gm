@@ -751,6 +751,35 @@ pub fn without_mistake_counts(value: &J) -> J {
     }
 }
 
+/// The held-prose control while the declared action is pending now tells the GM to update the
+/// Campaign File when the Ruleset refused the action or its next step is the player's, where the
+/// 0.4.1 recordings told it not to update the Campaign File first.
+const PENDING_INTENT_NOW: &str = concat!(
+    "If the Ruleset refused it, or its next step needs the player's decision or Reaction, update the ",
+    "Campaign File instead to narrate that and stop for the player. Do not ask the player to declare ",
+    "it again or choose a replacement action."
+);
+const PENDING_INTENT_BEFORE: &str = concat!(
+    "Do not ask the player to declare it again, choose a replacement action, end the turn, or update ",
+    "the Campaign File first."
+);
+
+/// A recorded value as compared with the 0.4.1 recordings: without the mistake counts and with
+/// the held-prose control's 0.4.1 wording.
+pub fn departed(value: &J) -> J {
+    fn reworded(value: &J) -> J {
+        match value {
+            J::String(text) => J::String(text.replace(PENDING_INTENT_NOW, PENDING_INTENT_BEFORE)),
+            J::Array(items) => J::Array(items.iter().map(reworded).collect()),
+            J::Object(map) => {
+                J::Object(map.iter().map(|(key, item)| (key.clone(), reworded(item))).collect())
+            }
+            other => other.clone(),
+        }
+    }
+    reworded(&without_mistake_counts(value))
+}
+
 /// `text` without its "This is (empty-completion )correction N of M." sentences.
 fn without_count_sentences(text: &str) -> String {
     let mut rest = text;

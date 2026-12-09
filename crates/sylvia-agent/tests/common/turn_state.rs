@@ -657,6 +657,7 @@ pub fn compare(name: &str, ours: &J, theirs: &J) {
             }
             match a.get(key) {
                 Some(ours) if text(ours) == text(value) => {}
+                Some(ours) if text(&super::departed(ours)) == text(&super::departed(value)) => {}
                 Some(ours) => panic!(
                     "{name}: {group}.{key} differs\n  expected {}\n  got      {}",
                     &text(value)[..text(value).len().min(2000)],

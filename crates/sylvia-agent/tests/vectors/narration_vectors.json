@@ -3552,7 +3552,7 @@
        "inference_id": "inference-f6fadfa7e5c14b629362da5cc13da58a",
        "basis_message_id": "message-campaign-start-b09f62ecc70c549a5e1e0115",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-f6fadfa7e5c14b629362da5cc13da58a-forced-tool-call-missing",
       "action_feedback": null,
@@ -3569,7 +3569,7 @@
      "missing_required_tool_corrections_used": 1,
      "required_tool_call_correction_message": {
       "role": "system",
-      "content": "SYLVIA_GM_REQUIRED_TOOL_CALL_CORRECTION (application-owned control, not player speech): The provider returned prose where this round required a tool call. That prose has been discarded, is not current fiction, and will never be shown or persisted. The exact unresolved player action remains the latest User message. Choose one operation from the complete tool surface still exposed. You may read a source, use a Ruleset operation, or call the Campaign File disposition directly when no mechanic is needed. Do not repeat or continue the discarded prose. This is correction 1 of 2."
+      "content": "SYLVIA_GM_REQUIRED_TOOL_CALL_CORRECTION (application-owned control, not player speech): The provider returned prose where this round required a tool call. That prose has been discarded, is not current fiction, and will never be shown or persisted. The exact unresolved player action remains the latest User message. Choose one operation from the complete tool surface still exposed. You may read a source, use a Ruleset operation, or call the Campaign File disposition directly when no mechanic is needed. Do not repeat or continue the discarded prose. This is correction 1 of 3."
      }
     }
    }
@@ -5342,7 +5342,7 @@
        "inference_id": "inference-f6fadfa7e5c14b629362da5cc13da58a",
        "basis_message_id": "message-campaign-start-b09f62ecc70c549a5e1e0115",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-f6fadfa7e5c14b629362da5cc13da58a-forced-tool-call-missing",
       "action_feedback": null,
@@ -5359,7 +5359,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_UPDATE_CORRECTION (application-owned control, not player speech): The prior Campaign File call was rejected, and your preceding prose completion is discarded and will never be shown to the player. Return only one corrected call to the exposed Campaign File update tool. Do not narrate until that call succeeds. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_UPDATE_CORRECTION (application-owned control, not player speech): The prior Campaign File call was rejected, and your preceding prose completion is discarded and will never be shown to the player. Return only one corrected call to the exposed Campaign File update tool. Do not narrate until that call succeeds. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -5855,7 +5855,7 @@
        "inference_id": "inference-f6fadfa7e5c14b629362da5cc13da58a",
        "basis_message_id": "message-campaign-start-b09f62ecc70c549a5e1e0115",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-f6fadfa7e5c14b629362da5cc13da58a-forced-tool-call-missing",
       "action_feedback": null,
@@ -5872,7 +5872,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -6373,7 +6373,7 @@
        "inference_id": "inference-f6fadfa7e5c14b629362da5cc13da58a",
        "basis_message_id": "message-campaign-start-b09f62ecc70c549a5e1e0115",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-f6fadfa7e5c14b629362da5cc13da58a-forced-tool-call-missing",
       "action_feedback": null,
@@ -6390,7 +6390,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -6733,7 +6733,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_PLAYER_INTENT_STILL_PENDING (application-owned control, not player speech): The preceding prose is held and has not been shown. The Ruleset says the player's declared action is still unresolved. Call one exposed Ruleset resolver for that exact action. If the Ruleset refused it, or its next step needs the player's decision or Reaction, update the Campaign File instead to narrate that and stop for the player. Do not ask the player to declare it again or choose a replacement action."
+       "content": "SYLVIA_GM_PLAYER_INTENT_STILL_PENDING (application-owned control, not player speech): The preceding prose is held and has not been shown. The Ruleset says the player's declared action is still unresolved. Call one exposed Ruleset resolver for that exact action. Do not ask the player to declare it again, choose a replacement action, end the turn, or update the Campaign File first."
       }
      ],
      "exchange_messages": {
@@ -9826,7 +9826,7 @@
        "inference_id": "inference-8a119b9e16bc47328f7b7676d015b0dc",
        "basis_message_id": "message-storm-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-8a119b9e16bc47328f7b7676d015b0dc-forced-tool-call-missing",
       "action_feedback": null,
@@ -9843,7 +9843,7 @@
      "missing_required_tool_corrections_used": 1,
      "required_tool_call_correction_message": {
       "role": "system",
-      "content": "SYLVIA_GM_REQUIRED_TOOL_CALL_CORRECTION (application-owned control, not player speech): The provider returned prose where this round required a tool call. That prose has been discarded, is not current fiction, and will never be shown or persisted. The exact unresolved player action remains the latest User message. Choose one operation from the complete tool surface still exposed. You may read a source, use a Ruleset operation, or call the Campaign File disposition directly when no mechanic is needed. Do not repeat or continue the discarded prose. This is correction 1 of 2."
+      "content": "SYLVIA_GM_REQUIRED_TOOL_CALL_CORRECTION (application-owned control, not player speech): The provider returned prose where this round required a tool call. That prose has been discarded, is not current fiction, and will never be shown or persisted. The exact unresolved player action remains the latest User message. Choose one operation from the complete tool surface still exposed. You may read a source, use a Ruleset operation, or call the Campaign File disposition directly when no mechanic is needed. Do not repeat or continue the discarded prose. This is correction 1 of 3."
      }
     }
    }
@@ -11751,7 +11751,7 @@
        "inference_id": "inference-8a119b9e16bc47328f7b7676d015b0dc",
        "basis_message_id": "message-storm-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-8a119b9e16bc47328f7b7676d015b0dc-forced-tool-call-missing",
       "action_feedback": null,
@@ -11768,7 +11768,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_UPDATE_CORRECTION (application-owned control, not player speech): The prior Campaign File call was rejected, and your preceding prose completion is discarded and will never be shown to the player. Return only one corrected call to the exposed Campaign File update tool. Do not narrate until that call succeeds. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_UPDATE_CORRECTION (application-owned control, not player speech): The prior Campaign File call was rejected, and your preceding prose completion is discarded and will never be shown to the player. Return only one corrected call to the exposed Campaign File update tool. Do not narrate until that call succeeds. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -12300,7 +12300,7 @@
        "inference_id": "inference-8a119b9e16bc47328f7b7676d015b0dc",
        "basis_message_id": "message-storm-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-8a119b9e16bc47328f7b7676d015b0dc-forced-tool-call-missing",
       "action_feedback": null,
@@ -12317,7 +12317,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -12854,7 +12854,7 @@
        "inference_id": "inference-8a119b9e16bc47328f7b7676d015b0dc",
        "basis_message_id": "message-storm-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-8a119b9e16bc47328f7b7676d015b0dc-forced-tool-call-missing",
       "action_feedback": null,
@@ -12871,7 +12871,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -13215,7 +13215,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_PLAYER_INTENT_STILL_PENDING (application-owned control, not player speech): The preceding prose is held and has not been shown. The Ruleset says the player's declared action is still unresolved. Call one exposed Ruleset resolver for that exact action. If the Ruleset refused it, or its next step needs the player's decision or Reaction, update the Campaign File instead to narrate that and stop for the player. Do not ask the player to declare it again or choose a replacement action."
+       "content": "SYLVIA_GM_PLAYER_INTENT_STILL_PENDING (application-owned control, not player speech): The preceding prose is held and has not been shown. The Ruleset says the player's declared action is still unresolved. Call one exposed Ruleset resolver for that exact action. Do not ask the player to declare it again, choose a replacement action, end the turn, or update the Campaign File first."
       }
      ],
      "exchange_messages": {
@@ -36507,7 +36507,7 @@
        "inference_id": "inference-f6fadfa7e5c14b629362da5cc13da58a",
        "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-f6fadfa7e5c14b629362da5cc13da58a-forced-tool-call-missing",
       "action_feedback": null,
@@ -36524,7 +36524,7 @@
      "missing_required_tool_corrections_used": 1,
      "required_tool_call_correction_message": {
       "role": "system",
-      "content": "SYLVIA_GM_REQUIRED_TOOL_CALL_CORRECTION (application-owned control, not player speech): The provider returned prose where this round required a tool call. That prose has been discarded, is not current fiction, and will never be shown or persisted. The exact unresolved player action remains the latest User message. Choose one operation from the complete tool surface still exposed. You may read a source, use a Ruleset operation, or call the Campaign File disposition directly when no mechanic is needed. Do not repeat or continue the discarded prose. This is correction 1 of 2."
+      "content": "SYLVIA_GM_REQUIRED_TOOL_CALL_CORRECTION (application-owned control, not player speech): The provider returned prose where this round required a tool call. That prose has been discarded, is not current fiction, and will never be shown or persisted. The exact unresolved player action remains the latest User message. Choose one operation from the complete tool surface still exposed. You may read a source, use a Ruleset operation, or call the Campaign File disposition directly when no mechanic is needed. Do not repeat or continue the discarded prose. This is correction 1 of 3."
      }
     }
    }
@@ -38324,7 +38324,7 @@
        "inference_id": "inference-f6fadfa7e5c14b629362da5cc13da58a",
        "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-f6fadfa7e5c14b629362da5cc13da58a-forced-tool-call-missing",
       "action_feedback": null,
@@ -38341,7 +38341,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -38833,7 +38833,7 @@
        "inference_id": "inference-f6fadfa7e5c14b629362da5cc13da58a",
        "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-f6fadfa7e5c14b629362da5cc13da58a-forced-tool-call-missing",
       "action_feedback": null,
@@ -38850,7 +38850,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -39190,7 +39190,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_PLAYER_INTENT_STILL_PENDING (application-owned control, not player speech): The preceding prose is held and has not been shown. The Ruleset says the player's declared action is still unresolved. Call one exposed Ruleset resolver for that exact action. If the Ruleset refused it, or its next step needs the player's decision or Reaction, update the Campaign File instead to narrate that and stop for the player. Do not ask the player to declare it again or choose a replacement action."
+       "content": "SYLVIA_GM_PLAYER_INTENT_STILL_PENDING (application-owned control, not player speech): The preceding prose is held and has not been shown. The Ruleset says the player's declared action is still unresolved. Call one exposed Ruleset resolver for that exact action. Do not ask the player to declare it again, choose a replacement action, end the turn, or update the Campaign File first."
       }
      ],
      "exchange_messages": {
@@ -43486,7 +43486,7 @@
        "inference_id": "inference-8a119b9e16bc47328f7b7676d015b0dc",
        "basis_message_id": "message-iron-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-8a119b9e16bc47328f7b7676d015b0dc-forced-tool-call-missing",
       "action_feedback": null,
@@ -43503,7 +43503,7 @@
      "missing_required_tool_corrections_used": 1,
      "required_tool_call_correction_message": {
       "role": "system",
-      "content": "SYLVIA_GM_REQUIRED_TOOL_CALL_CORRECTION (application-owned control, not player speech): The provider returned prose where this round required a tool call. That prose has been discarded, is not current fiction, and will never be shown or persisted. The exact unresolved player action remains the latest User message. Choose one operation from the complete tool surface still exposed. You may read a source, use a Ruleset operation, or call the Campaign File disposition directly when no mechanic is needed. Do not repeat or continue the discarded prose. This is correction 1 of 2."
+      "content": "SYLVIA_GM_REQUIRED_TOOL_CALL_CORRECTION (application-owned control, not player speech): The provider returned prose where this round required a tool call. That prose has been discarded, is not current fiction, and will never be shown or persisted. The exact unresolved player action remains the latest User message. Choose one operation from the complete tool surface still exposed. You may read a source, use a Ruleset operation, or call the Campaign File disposition directly when no mechanic is needed. Do not repeat or continue the discarded prose. This is correction 1 of 3."
      }
     }
    }
@@ -45628,7 +45628,7 @@
        "inference_id": "inference-8a119b9e16bc47328f7b7676d015b0dc",
        "basis_message_id": "message-iron-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-8a119b9e16bc47328f7b7676d015b0dc-forced-tool-call-missing",
       "action_feedback": null,
@@ -45645,7 +45645,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -46360,7 +46360,7 @@
        "inference_id": "inference-8a119b9e16bc47328f7b7676d015b0dc",
        "basis_message_id": "message-iron-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-8a119b9e16bc47328f7b7676d015b0dc-forced-tool-call-missing",
       "action_feedback": null,
@@ -46377,7 +46377,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -46718,7 +46718,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_PLAYER_INTENT_STILL_PENDING (application-owned control, not player speech): The preceding prose is held and has not been shown. The Ruleset says the player's declared action is still unresolved. Call one exposed Ruleset resolver for that exact action. If the Ruleset refused it, or its next step needs the player's decision or Reaction, update the Campaign File instead to narrate that and stop for the player. Do not ask the player to declare it again or choose a replacement action."
+       "content": "SYLVIA_GM_PLAYER_INTENT_STILL_PENDING (application-owned control, not player speech): The preceding prose is held and has not been shown. The Ruleset says the player's declared action is still unresolved. Call one exposed Ruleset resolver for that exact action. Do not ask the player to declare it again, choose a replacement action, end the turn, or update the Campaign File first."
       }
      ],
      "exchange_messages": {
@@ -51483,7 +51483,7 @@
        "inference_id": "inference-ac8efe121c5949f1ba2dde83458bfed0",
        "basis_message_id": "message-iron-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-ac8efe121c5949f1ba2dde83458bfed0-forced-tool-call-missing",
       "action_feedback": null,
@@ -51500,7 +51500,7 @@
      "missing_required_tool_corrections_used": 1,
      "required_tool_call_correction_message": {
       "role": "system",
-      "content": "SYLVIA_GM_REQUIRED_TOOL_CALL_CORRECTION (application-owned control, not player speech): The provider returned prose where this round required a tool call. That prose has been discarded, is not current fiction, and will never be shown or persisted. The exact unresolved player action remains the latest User message. Choose one operation from the complete tool surface still exposed. You may read a source, use a Ruleset operation, or call the Campaign File disposition directly when no mechanic is needed. Do not repeat or continue the discarded prose. This is correction 1 of 2."
+      "content": "SYLVIA_GM_REQUIRED_TOOL_CALL_CORRECTION (application-owned control, not player speech): The provider returned prose where this round required a tool call. That prose has been discarded, is not current fiction, and will never be shown or persisted. The exact unresolved player action remains the latest User message. Choose one operation from the complete tool surface still exposed. You may read a source, use a Ruleset operation, or call the Campaign File disposition directly when no mechanic is needed. Do not repeat or continue the discarded prose. This is correction 1 of 3."
      }
     }
    }
@@ -54112,7 +54112,7 @@
        "inference_id": "inference-ac8efe121c5949f1ba2dde83458bfed0",
        "basis_message_id": "message-iron-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-ac8efe121c5949f1ba2dde83458bfed0-forced-tool-call-missing",
       "action_feedback": null,
@@ -54129,7 +54129,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -54806,7 +54806,7 @@
        "inference_id": "inference-ac8efe121c5949f1ba2dde83458bfed0",
        "basis_message_id": "message-iron-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-ac8efe121c5949f1ba2dde83458bfed0-forced-tool-call-missing",
       "action_feedback": null,
@@ -54823,7 +54823,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_CORRECTION (application-owned control, not player speech): Your preceding completion did not call the required Campaign File tool. That completion is discarded and will never be shown to the player. Do not rewrite or continue the held player-facing response. Return only one call to the exposed Campaign File tool. Declare state_change as 'changed' and supply every lasting change, or declare it 'unchanged' and omit state collections only when the held response changes no durable truth. The held response is already selected. Do not repeat it in the tool arguments. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -55193,7 +55193,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_PLAYER_INTENT_STILL_PENDING (application-owned control, not player speech): The preceding prose is held and has not been shown. The Ruleset says the player's declared action is still unresolved. Call one exposed Ruleset resolver for that exact action. If the Ruleset refused it, or its next step needs the player's decision or Reaction, update the Campaign File instead to narrate that and stop for the player. Do not ask the player to declare it again or choose a replacement action."
+       "content": "SYLVIA_GM_PLAYER_INTENT_STILL_PENDING (application-owned control, not player speech): The preceding prose is held and has not been shown. The Ruleset says the player's declared action is still unresolved. Call one exposed Ruleset resolver for that exact action. Do not ask the player to declare it again, choose a replacement action, end the turn, or update the Campaign File first."
       }
      ],
      "exchange_messages": {
@@ -57282,7 +57282,7 @@
        "inference_id": "inference-f6fadfa7e5c14b629362da5cc13da58a",
        "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-f6fadfa7e5c14b629362da5cc13da58a-forced-tool-call-missing",
       "action_feedback": null,
@@ -57299,7 +57299,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_UPDATE_CORRECTION (application-owned control, not player speech): The prior Campaign File call was rejected, and your preceding prose completion is discarded and will never be shown to the player. Return only one corrected call to the exposed Campaign File update tool. Do not narrate until that call succeeds. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_UPDATE_CORRECTION (application-owned control, not player speech): The prior Campaign File call was rejected, and your preceding prose completion is discarded and will never be shown to the player. Return only one corrected call to the exposed Campaign File update tool. Do not narrate until that call succeeds. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -58173,7 +58173,7 @@
        "inference_id": "inference-8a119b9e16bc47328f7b7676d015b0dc",
        "basis_message_id": "message-iron-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-8a119b9e16bc47328f7b7676d015b0dc-forced-tool-call-missing",
       "action_feedback": null,
@@ -58190,7 +58190,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_UPDATE_CORRECTION (application-owned control, not player speech): The prior Campaign File call was rejected, and your preceding prose completion is discarded and will never be shown to the player. Return only one corrected call to the exposed Campaign File update tool. Do not narrate until that call succeeds. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_UPDATE_CORRECTION (application-owned control, not player speech): The prior Campaign File call was rejected, and your preceding prose completion is discarded and will never be shown to the player. Return only one corrected call to the exposed Campaign File update tool. Do not narrate until that call succeeds. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
@@ -59070,7 +59070,7 @@
        "inference_id": "inference-ac8efe121c5949f1ba2dde83458bfed0",
        "basis_message_id": "message-iron-1",
        "correction_attempt": 1,
-       "max_corrections": 2
+       "max_corrections": 3
       },
       "message_id": "inference-ac8efe121c5949f1ba2dde83458bfed0-forced-tool-call-missing",
       "action_feedback": null,
@@ -59087,7 +59087,7 @@
      "current_application_controls": [
       {
        "role": "system",
-       "content": "SYLVIA_GM_CAMPAIGN_FILE_UPDATE_CORRECTION (application-owned control, not player speech): The prior Campaign File call was rejected, and your preceding prose completion is discarded and will never be shown to the player. Return only one corrected call to the exposed Campaign File update tool. Do not narrate until that call succeeds. This is correction 1 of 2."
+       "content": "SYLVIA_GM_CAMPAIGN_FILE_UPDATE_CORRECTION (application-owned control, not player speech): The prior Campaign File call was rejected, and your preceding prose completion is discarded and will never be shown to the player. Return only one corrected call to the exposed Campaign File update tool. Do not narrate until that call succeeds. This is correction 1 of 3."
       }
      ],
      "missing_required_tool_corrections_used": 1
