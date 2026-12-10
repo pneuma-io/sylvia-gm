@@ -1,17 +1,13 @@
-//! `agent/_provider_turn_phases.py`, one round's tool batch (T3b-1): its calls admitted and
-//! recorded (`prepare_tool_batch`), then each one checked and run (`execute_tool_batch`): a
-//! history or argument read, a reference read or knowledge search, an action-sequence operation
-//! (`execute_action_sequence_call`), the Campaign File disposition, or a mechanic, which is
-//! handed to the session loop as an action (`submit_mechanics_call`). Reconciling the batch's
-//! results is T3b-2.
-//!
-//! Legacy routes only, as [`super::tool_checks`]: the fixed tool list and the tool loader act
-//! only in context-ledger mode.
+//! One round's tool batch: its calls admitted and recorded (`prepare_tool_batch`), then each one
+//! checked and run (`execute_tool_batch`): a history or argument read, a reference read or
+//! knowledge search, an action-sequence operation (`execute_action_sequence_call`), the Campaign
+//! File disposition, or a mechanic, which is handed to the session loop as an action
+//! (`submit_mechanics_call`); then the batch's results reconciled (`reconcile_tool_batch`).
 
 use super::loader::{
     loader_mechanic_names, read_loader_mechanic, refuse_unread_mechanic, unwrap_loader_call,
 };
-use super::state::{ProviderTurnState, ToolCallAssembly};
+use super::state::{chosen, ProviderTurnState, ToolCallAssembly};
 use super::tool_checks::{
     load_arguments, prepare_campaign_file_revision, read_selected_arguments, record_campaign_file_rejection,
     record_fixed_tool_refusal, record_missing_tool_fields, record_unchanged_campaign_file,
@@ -65,12 +61,23 @@ fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
     pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
+/// Whether the Ruleset refused a call for a game reason no argument can fix: a precondition that
+/// names no field to correct, such as a target out of range. `code` and `validation` are the
+/// call result's.
+fn refused_by_the_rules(code: Option<&Json>, validation: Option<&Json>) -> bool {
+    code.and_then(Json::as_str) == Some("ruleset_precondition_failed")
+        && validation
+            .and_then(|validation| validation.get("field_paths"))
+            .and_then(Json::as_array)
+            .is_none_or(Vec::is_empty)
+}
+
 /// Record the current call's result and, for a refusal, its failure.
 fn leave(state: &mut ProviderTurnState, result: JsonMap, failed: bool) -> CodedResult<()> {
-    let call_id = state.locals.assembly.get()?.call_id.clone();
-    state.locals.local_tool_results.get_mut()?.insert(call_id.clone(), result);
+    let call_id = state.locals.assembly.call_id.clone();
+    state.locals.local_tool_results.insert(call_id.clone(), result);
     if failed {
-        state.locals.local_tool_failures.get_mut()?.insert(call_id);
+        state.locals.local_tool_failures.insert(call_id);
     }
     Ok(())
 }
@@ -81,21 +88,21 @@ fn reject_code(state: &mut ProviderTurnState, code: &str) -> CodedResult<()> {
 }
 
 /// `state.assembly = assembly`, with the same assembly kept in `assemblies` (under `key`) and in
-/// `ordered` (at `position`), as Python's one object is.
+/// `ordered` (at `position`), kept as one value.
 fn set_assembly(
     state: &mut ProviderTurnState,
     key: i64,
     position: usize,
     assembly: ToolCallAssembly,
 ) -> CodedResult<()> {
-    state.locals.ordered.get_mut()?[position] = assembly.clone();
-    state.locals.assemblies.get_mut()?.insert(key, assembly.clone());
-    state.locals.assembly.set(assembly);
+    state.locals.ordered[position] = assembly.clone();
+    state.locals.assemblies.insert(key, assembly.clone());
+    state.locals.assembly = assembly;
     Ok(())
 }
 
-/// `prepare_tool_batch(...)`: order the round's calls, give each an identity and its resolved
-/// name, record the assistant's tool-call message in the exchange and emit it as evidence.
+/// Order the round's calls, give each an identity and its resolved name, record the assistant's
+/// tool-call message in the exchange and emit it as evidence.
 pub async fn prepare_tool_batch(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -103,16 +110,14 @@ pub async fn prepare_tool_batch(
     turn_id: &str,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    let mut keys: Vec<i64> = state.locals.assemblies.get()?.keys().copied().collect();
+    let mut keys: Vec<i64> = state.locals.assemblies.keys().copied().collect();
     keys.sort_unstable();
-    let ordered: Vec<ToolCallAssembly> = keys
-        .iter()
-        .map(|key| state.locals.assemblies.get().map(|map| map[key].clone()))
-        .collect::<Result<_, _>>()?;
-    let has_text = !state.locals.assistant_text.get()?.is_empty();
-    state.locals.ordered.set(ordered.clone());
+    let ordered: Vec<ToolCallAssembly> =
+        keys.iter().map(|key| state.locals.assemblies[key].clone()).collect();
+    let has_text = !state.locals.assistant_text.is_empty();
+    state.locals.ordered = ordered.clone();
     if !ordered.is_empty() && has_text {
-        state.obligations.provisional_tool_prose_pending.set(true);
+        state.obligations.provisional_tool_prose_pending = true;
     }
     for (position, assembly) in ordered.iter().enumerate() {
         let mut assembly = assembly.clone();
@@ -126,27 +131,27 @@ pub async fn prepare_tool_batch(
     let mut sent_calls = None;
     // `unwrap_loader_calls(...)`: on the loader, a `call_mechanic` call as the mechanic it names.
     if let Some(names) = loader_mechanic_names(adapter, input) {
-        sent_calls = Some(state.locals.ordered.value()?);
+        sent_calls = Some(state.locals.ordered.clone());
         for (position, key) in keys.iter().enumerate() {
-            let assembly = state.locals.ordered.get()?[position].clone();
-            let unwrapped = unwrap_loader_call(&names, state, &assembly)?;
+            let assembly = &state.locals.ordered[position].clone();
+            let unwrapped = unwrap_loader_call(&names, state, assembly)?;
             set_assembly(state, *key, position, unwrapped)?;
         }
     }
     for (position, key) in keys.iter().enumerate() {
-        let mut assembly = state.locals.ordered.get()?[position].clone();
-        if let Some((name, _)) = resolve_provider_tool_alias(&assembly.name, state.locals.aliases.get()?) {
+        let mut assembly = state.locals.ordered[position].clone();
+        if let Some((name, _)) = resolve_provider_tool_alias(&assembly.name, &state.locals.aliases) {
             assembly.name = name.to_owned();
         }
         set_assembly(state, *key, position, assembly)?;
     }
-    let aliases = state.locals.aliases.get()?;
-    let ordered = state.locals.ordered.value()?;
+    let aliases = &state.locals.aliases;
+    let ordered = state.locals.ordered.clone();
     let non_narrative = ordered.iter().any(|assembly| {
         resolve_provider_tool_alias(&assembly.name, aliases)
             .is_none_or(|(_, tool)| tool.category != "narrative_state")
     });
-    state.locals.round_has_non_narrative_call.set(non_narrative);
+    state.locals.round_has_non_narrative_call = non_narrative;
     let call_list = |assemblies: &[ToolCallAssembly]| -> Vec<Json> {
         assemblies
             .iter()
@@ -162,16 +167,16 @@ pub async fn prepare_tool_batch(
             .collect()
     };
     let raw_calls = call_list(&ordered);
-    let text: String = state.locals.assistant_text.get()?.concat();
+    let text: String = state.locals.assistant_text.concat();
     let content = if non_narrative || text.is_empty() { Json::Null } else { Json::String(text) };
     let assistant_message = object(vec![
         ("role", json!("assistant")),
         ("content", content),
         ("tool_calls", Json::Array(raw_calls)),
     ]);
-    let native_content = state.locals.native_assistant_content.value()?;
-    let chat_metadata = state.locals.native_chat_metadata.value()?;
-    let reasoning = state.locals.assistant_reasoning.value()?;
+    let native_content = state.locals.native_assistant_content.clone();
+    let chat_metadata = state.locals.native_chat_metadata.clone();
+    let reasoning = state.locals.assistant_reasoning.clone();
     let native_requirement = object(vec![
         ("provider_id", json!(input.session.fields().provider_id)),
         ("model_id", json!(input.session.fields().model_id)),
@@ -200,29 +205,29 @@ pub async fn prepare_tool_batch(
     let in_turn = attach_chat_metadata(&in_turn, metadata.as_ref(), false)?;
     // The context ledger journals this exchange in its saved form and reattaches the native
     // blocks by reference, exactly as for the canonical evidence after the turn. Host-only tag.
-    let inference_id = state.locals.inference_id.value()?;
+    let inference_id = state.locals.inference_id.clone();
     let mut entry = assistant_message.clone();
     entry.insert(
         "_native_reference".into(),
         json!({"response_id": inference_id, "requirement": native_requirement.clone()}),
     );
-    state.locals.exchange_messages_mut()?.push(Tagged::with(in_turn, LEDGER_ENTRY_KEY, Json::Object(entry)));
+    state.locals.messages.push(Tagged::with(in_turn, LEDGER_ENTRY_KEY, Json::Object(entry)));
     let mut payload = object(vec![("kind", json!("provider_tool_calls"))]);
-    for (key, value) in state.locals.context_fields.get()? {
+    for (key, value) in &state.locals.context_fields {
         payload.insert(key.clone(), value.clone());
     }
     payload.insert("turn_id".into(), json!(turn_id));
     payload.insert("inference_id".into(), json!(inference_id));
     payload.insert(
         "basis_message_id".into(),
-        state.locals.basis_message_id.value()?.map_or(Json::Null, Json::String),
+        state.locals.basis_message_id.clone().map_or(Json::Null, Json::String),
     );
     payload.insert("assistant".into(), Json::Object(assistant_message));
     payload.insert("native_continuation".into(), Json::Object(native_requirement));
     events
         .emit(ProviderEvent::Evidence { message_id: format!("{inference_id}-assistant-tools"), payload })
         .await?;
-    state.progress.state_changing_call_submitted.set(false);
+    state.progress.state_changing_call_submitted = false;
     Ok(())
 }
 
@@ -239,7 +244,7 @@ fn read_session_history(
         Unavailable,
         Invalid,
     }
-    let arguments = state.locals.assembly.get()?.arguments.clone();
+    let arguments = state.locals.assembly.arguments.clone();
     let read = match load_arguments(&arguments)? {
         Ok(Json::Object(parameters)) => {
             let working = adapter.working.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -261,7 +266,7 @@ fn read_session_history(
     }
 }
 
-/// Python integer arguments: a JSON integer, never a bool or a float.
+/// Integer arguments: a JSON integer, never a bool or a float.
 fn integer(value: &Json) -> Option<i64> {
     match value {
         Json::Number(number) if !number.is_f64() => number.as_i64(),
@@ -271,8 +276,8 @@ fn integer(value: &Json) -> Option<i64> {
 
 /// A reference tool: the knowledge search or an exact reference read.
 async fn run_reference_tool(state: &mut ProviderTurnState, input: &SessionProviderInput) -> CodedResult<()> {
-    let tool = state.locals.catalog_tool.value()?;
-    let parameters = state.locals.parameters.value()?;
+    let tool = chosen(&state.locals.catalog_tool, "tool")?.clone();
+    let parameters = state.locals.parameters.clone();
     if tool.capability == "context.search" {
         let query =
             parameters.get("query").and_then(Json::as_str).filter(|query| !text::strip(query).is_empty());
@@ -335,12 +340,12 @@ async fn run_campaign_file_tool(
         result.insert("instruction".into(), json!(batch_instruction(code)));
         leave(state, result, true)
     };
-    if state.locals.ordered.get()?.len() != 1 {
+    if state.locals.ordered.len() != 1 {
         return refuse(state, "campaign_file_update_must_be_only_tool", Vec::new());
     }
-    state.progress.state_changing_call_submitted.set(true);
-    let attached = if buffered_narration_can_be_replaced(state)? {
-        state.locals.assistant_text.get()?.concat()
+    state.progress.state_changing_call_submitted = true;
+    let attached = if buffered_narration_can_be_replaced(state) {
+        state.locals.assistant_text.concat()
     } else {
         String::new()
     };
@@ -354,31 +359,30 @@ async fn run_campaign_file_tool(
             ]);
             return leave(state, result, true);
         }
-        state.locals.buffered_narration.set(Some(attached));
-        state.locals.buffered_response_blocks.set(None);
-        state.locals.buffered_raw_response_blocks.set(None);
-        state.obligations.buffered_narration_needs_disposition.set(true);
-        state.progress.campaign_file_disposition_in_exchange.set(false);
+        state.locals.buffered_narration = Some(attached);
+        state.locals.buffered_response_blocks = None;
+        state.locals.buffered_raw_response_blocks = None;
+        state.obligations.buffered_narration_needs_disposition = true;
+        state.progress.campaign_file_disposition_in_exchange = false;
     }
     prepare_campaign_file_revision(adapter, state).await?;
     let preparing =
-        state.locals.pending_boundary.get()?.as_ref().is_some_and(|boundary| boundary.preparation.is_some());
+        state.locals.pending_boundary.as_ref().is_some_and(|boundary| boundary.preparation.is_some());
     if preparing {
-        let not_only_ooc = match state.locals.selected_raw_blocks.get()? {
+        let not_only_ooc = match &state.locals.selected_raw_blocks {
             None => true,
             Some(blocks) => {
                 blocks.iter().any(|block| block.get("kind").and_then(Json::as_str) != Some("ooc"))
             }
         };
-        if not_only_ooc || campaign_file_arguments_establish_changes(state.locals.parameters.get()?) {
+        if not_only_ooc || campaign_file_arguments_establish_changes(&state.locals.parameters) {
             return refuse(state, "campaign_preparation_pending", Vec::new());
         }
     }
     validate_revision_speakers(adapter, state).await?;
-    if *state.locals.ooc_ack_missing.get()?
-        || *state.locals.unsupported_speakers.get()?
-        || (*state.locals.revised_narration_supplied.get()?
-            && state.locals.revised_raw_blocks.get()?.is_none())
+    if state.locals.ooc_ack_missing
+        || state.locals.unsupported_speakers
+        || (state.locals.revised_narration_supplied && state.locals.revised_raw_blocks.is_none())
     {
         return reject_invalid_revision(state);
     }
@@ -386,23 +390,23 @@ async fn run_campaign_file_tool(
         return Ok(());
     }
     settle_campaign_file_narration(state)?;
-    let empty = state.locals.empty_collection_paths.value()?;
+    let empty = state.locals.empty_collection_paths.clone();
     if !empty.is_empty() {
         return refuse(state, "campaign_file_empty_collections", vec![("field_paths", json!(empty))]);
     }
-    let establishes = *state.locals.parameters_establish_changes.get()?;
-    let attempted = *state.locals.campaign_file_mutation_attempted.get()?;
+    let establishes = state.locals.parameters_establish_changes;
+    let attempted = state.locals.campaign_file_mutation_attempted;
     if !establishes && attempted {
         return refuse(state, "campaign_file_unchanged_after_rejected_update", Vec::new());
     }
-    state.locals.mutation_attempted_before_call.set(attempted);
+    state.locals.mutation_attempted_before_call = attempted;
     if establishes {
-        state.locals.campaign_file_mutation_attempted.set(true);
+        state.locals.campaign_file_mutation_attempted = true;
     }
     let Some(writer) = &input.narrative_writer else {
         return reject_code(state, "campaign_narrative_state_unavailable");
     };
-    let update = match writer(state.locals.parameters.value()?).await {
+    let update = match writer(state.locals.parameters.clone()).await {
         Ok(update) => update,
         Err(error) => match error.refusal() {
             Some(refusal) if error.is_command_rejected() => {
@@ -411,10 +415,10 @@ async fn run_campaign_file_tool(
             _ => return Err(error.into_coded()),
         },
     };
-    state.locals.update.set(update);
-    if let Some(raw) = state.locals.buffered_raw_response_blocks.value()? {
+    state.locals.update = update;
+    if let Some(raw) = state.locals.buffered_raw_response_blocks.clone() {
         let owner = adapter.turn_owner()?;
-        let campaign_id = state.locals.campaign_id.value()?;
+        let campaign_id = state.locals.campaign_id.clone();
         let snapshot = owner.snapshot(&campaign_id).await?;
         let roles = persisted_selected_party_roles(owner, &campaign_id, &snapshot.state.participants).await?;
         let (settled, blocks) = project_response_blocks(
@@ -423,11 +427,11 @@ async fn run_campaign_file_tool(
             &snapshot.continuity,
             roles.as_ref(),
         )?;
-        state.locals.settled_narration.set(Some(settled.clone()));
-        state.locals.buffered_response_blocks.set(Some(blocks));
-        state.locals.buffered_narration.set(Some(settled));
+        state.locals.settled_narration = Some(settled.clone());
+        state.locals.buffered_response_blocks = Some(blocks);
+        state.locals.buffered_narration = Some(settled);
     }
-    let status = match state.locals.update.get()?.get("status") {
+    let status = match state.locals.update.get("status") {
         None => "campaign_file_updated".to_owned(),
         Some(Json::String(status)) => status.clone(),
         Some(other) => text::repr_json(other),
@@ -441,7 +445,7 @@ async fn run_campaign_file_tool(
     record_updated_campaign_file(state)
 }
 
-/// `execute_tool_batch(...)`: check and run each of the round's calls in order.
+/// Check and run each of the round's calls in order.
 pub async fn execute_tool_batch(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -449,10 +453,10 @@ pub async fn execute_tool_batch(
     turn_id: &str,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    let count = state.locals.ordered.get()?.len();
+    let count = state.locals.ordered.len();
     for position in 0..count {
-        let assembly = state.locals.ordered.get()?[position].clone();
-        state.locals.assembly.set(assembly.clone());
+        let assembly = &state.locals.ordered[position].clone();
+        state.locals.assembly = assembly.clone();
         input.control.progress.update("tool", Some(&assembly.name))?;
         if assembly.name == "read_session_history" {
             read_session_history(adapter, state, input, turn_id)?;
@@ -469,17 +473,16 @@ pub async fn execute_tool_batch(
             read_selected_arguments(adapter, state, input, turn_id)?;
             continue;
         }
-        let Some((alias, tool)) = resolve_provider_tool_alias(&assembly.name, state.locals.aliases.get()?)
-        else {
+        let Some((alias, tool)) = resolve_provider_tool_alias(&assembly.name, &state.locals.aliases) else {
             reject_unavailable_tool(adapter, state, input, turn_id)?;
             continue;
         };
         let (alias, tool): (String, _) = (alias.to_string(), tool.clone());
-        state.locals.catalog_tool.set(tool.clone());
+        state.locals.catalog_tool = Some(tool.clone());
         if refuse_unread_mechanic(adapter, state, input, &alias, turn_id)? {
             continue;
         }
-        if tool_call_needs_fresh_catalog(state, position as i64)? {
+        if tool_call_needs_fresh_catalog(state, position as i64) {
             let result = object(vec![
                 ("status", json!("superseded_by_catalog_refresh")),
                 ("state_changed", json!(false)),
@@ -491,8 +494,7 @@ pub async fn execute_tool_batch(
         let parameters = match load_arguments(&assembly.arguments)? {
             Ok(Json::Object(parameters)) => parameters,
             Ok(_) => {
-                // Python assigns the non-object value to `state.parameters` first; the Rust
-                // local is an object, so it is left as it was. Nothing reads it for this call.
+                // The parameters stay as they were: nothing reads them for this call.
                 let result = object(vec![
                     ("status", json!("rejected")),
                     ("code", json!("provider_tool_arguments_not_object")),
@@ -507,7 +509,7 @@ pub async fn execute_tool_batch(
                 continue;
             }
         };
-        state.locals.parameters.set(parameters);
+        state.locals.parameters = parameters;
         if !unwrap_selected_arguments(state)? {
             continue;
         }
@@ -526,7 +528,7 @@ pub async fn execute_tool_batch(
                 })
                 .unwrap_or_else(|| Json::Object(JsonMap::new()));
             let issues = crate::fixed_tool_projection::unavailable_values(
-                &Json::Object(state.locals.parameters.value()?),
+                &Json::Object(state.locals.parameters.clone()),
                 &Json::Object(tool.input_schema.clone()),
                 &fixed_schema,
             )
@@ -551,7 +553,7 @@ pub async fn execute_tool_batch(
                 continue;
             }
         }
-        let scope = state.locals.parameters.get_mut()?.shift_remove(PREPARATION_INTENT_ARGUMENT);
+        let scope = state.locals.parameters.shift_remove(PREPARATION_INTENT_ARGUMENT);
         if let Some(scope) = scope {
             let checked = if tool.model_behavior != ModelToolBehavior::LeavesPlayerIntentPending {
                 Err(CodedError::new(
@@ -560,16 +562,13 @@ pub async fn execute_tool_batch(
                 )
                 .with_error_type("CommandRejected"))
             } else {
-                preparation_keeps_intent_pending(
-                    Some(&scope),
-                    *state.obligations.player_intent_pending.get()?,
-                )
-                .map(|_| ())
+                preparation_keeps_intent_pending(Some(&scope), state.obligations.player_intent_pending)
+                    .map(|_| ())
             };
             match checked {
                 Ok(()) => {
-                    let call_id = state.locals.assembly.get()?.call_id.clone();
-                    state.locals.mechanics_preparation_scopes.get_mut()?.insert(call_id, scope);
+                    let call_id = state.locals.assembly.call_id.clone();
+                    state.locals.mechanics_preparation_scopes.insert(call_id, scope);
                 }
                 Err(error) if is_command_rejected(&error) => {
                     let result = object(vec![
@@ -585,17 +584,14 @@ pub async fn execute_tool_batch(
                 Err(error) => return Err(error.into()),
             }
         }
-        let campaign_id = state.locals.campaign_id.value()?;
+        let campaign_id = state.locals.campaign_id.clone();
         let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
         let derivations = tool.parameter_derivations.clone().unwrap_or_default();
-        let derived = derive_mechanics_parameters(
-            state.locals.parameters.get()?,
-            &derivations,
-            &snapshot.state.participants,
-        );
-        state.locals.snapshot.set(snapshot);
+        let derived =
+            derive_mechanics_parameters(&state.locals.parameters, &derivations, &snapshot.state.participants);
+        state.locals.snapshot = Some(snapshot);
         match derived {
-            Ok(derived) => state.locals.parameters.set(derived),
+            Ok(derived) => state.locals.parameters = derived,
             Err(DerivationError::Rejected { code, message, field_paths }) => {
                 let result = object(vec![
                     ("status", json!("rejected")),
@@ -611,24 +607,23 @@ pub async fn execute_tool_batch(
             Err(DerivationError::Fault(error)) => return Err(error.into()),
         }
         let normalized = normalize_state_references(
-            state.locals.parameters.get()?,
+            &state.locals.parameters,
             &tool.input_schema,
-            &state.locals.snapshot.get()?.state.state,
+            &chosen(&state.locals.snapshot, "snapshot")?.state.state,
         )?;
-        state.locals.parameters.set(normalized);
-        let call_id = state.locals.assembly.get()?.call_id.clone();
-        state.locals.mechanics_tool_names.get_mut()?.insert(call_id.clone(), tool.name.clone());
-        state.locals.mechanics_tool_behaviors.get_mut()?.insert(call_id, tool.model_behavior);
+        state.locals.parameters = normalized;
+        let call_id = state.locals.assembly.call_id.clone();
+        state.locals.mechanics_tool_names.insert(call_id.clone(), tool.name.clone());
+        state.locals.mechanics_tool_behaviors.insert(call_id, tool.model_behavior);
         let validation_schema = state
             .locals
             .provider_tool_schemas
-            .get()?
             .get(&assembly.name)
             .cloned()
             .unwrap_or_else(|| tool.input_schema.clone());
-        let missing = missing_required_arguments(state.locals.parameters.get()?, &validation_schema);
+        let missing = missing_required_arguments(&state.locals.parameters, &validation_schema);
         let has_missing = !missing.is_empty();
-        state.locals.missing.set(missing);
+        state.locals.missing = missing;
         if has_missing {
             record_missing_tool_fields(adapter, state, input, turn_id)?;
             continue;
@@ -650,8 +645,8 @@ pub async fn execute_tool_batch(
     Ok(())
 }
 
-/// `submit_mechanics_call(...)`: hand one mechanic to the session loop as an action, after its
-/// contract evidence; a rejection the loop writes back becomes the call's result.
+/// Hand one mechanic to the session loop as an action, after its contract evidence; a rejection the
+/// loop writes back becomes the call's result.
 pub async fn submit_mechanics_call(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -661,11 +656,11 @@ pub async fn submit_mechanics_call(
 ) -> TurnResult<()> {
     let action_id = format!("action-{}", adapter.uuid_hex());
     let idempotency_key = format!("provider-{}", adapter.uuid_hex());
-    let tool = state.locals.catalog_tool.value()?;
-    let parameters = state.locals.parameters.value()?;
-    let snapshot = state.locals.snapshot.get()?;
+    let tool = chosen(&state.locals.catalog_tool, "tool")?.clone();
+    let parameters = state.locals.parameters.clone();
+    let snapshot = chosen(&state.locals.snapshot, "snapshot")?;
     let command = ActionCommand {
-        campaign_id: state.locals.campaign_id.value()?,
+        campaign_id: state.locals.campaign_id.clone(),
         action_id: action_id.clone(),
         idempotency_key,
         owner_id: adapter.owner_id().to_owned(),
@@ -678,27 +673,26 @@ pub async fn submit_mechanics_call(
         initiating_session_id: Some(input.session.session_id().to_owned()),
     };
     let pre_entities = current_referenced_entities(&parameters, &snapshot.state.state);
-    let call_id = state.locals.assembly.get()?.call_id.clone();
-    state.locals.mechanics_action_ids.get_mut()?.insert(call_id.clone(), action_id.clone());
-    state.locals.mechanics_parameters.get_mut()?.insert(call_id.clone(), parameters);
-    state.locals.mechanics_pre_entities.get_mut()?.insert(call_id.clone(), pre_entities);
-    state.progress.state_changing_call_submitted.set(true);
+    let call_id = state.locals.assembly.call_id.clone();
+    state.locals.mechanics_action_ids.insert(call_id.clone(), action_id.clone());
+    state.locals.mechanics_parameters.insert(call_id.clone(), parameters);
+    state.locals.mechanics_pre_entities.insert(call_id.clone(), pre_entities);
+    state.progress.state_changing_call_submitted = true;
     let feedback = ProviderActionFeedback::new();
-    let inference_id = state.locals.inference_id.value()?;
+    let inference_id = state.locals.inference_id.clone();
     let mut payload = object(vec![
         ("kind", json!("provider_mechanics_action_contract")),
         ("turn_id", json!(turn_id)),
         ("inference_id", json!(inference_id)),
-        ("basis_message_id", state.locals.basis_message_id.value()?.map_or(Json::Null, Json::String)),
+        ("basis_message_id", state.locals.basis_message_id.clone().map_or(Json::Null, Json::String)),
         ("action_id", json!(action_id)),
         ("operation", json!(tool.name)),
         ("model_behavior", json!(tool.model_behavior.as_str())),
     ]);
-    if let Some(scope) = state.locals.mechanics_preparation_scopes.get()?.get(&call_id) {
+    if let Some(scope) = state.locals.mechanics_preparation_scopes.get(&call_id) {
         payload.insert(PREPARATION_INTENT_ARGUMENT.into(), scope.clone());
     }
-    let owner =
-        state.locals.decision_boundary.get()?.as_ref().map(|boundary| boundary.owner.as_str().to_owned());
+    let owner = state.locals.decision_boundary.as_ref().map(|boundary| boundary.owner.as_str().to_owned());
     payload.insert("decision_owner".into(), owner.map_or(Json::Null, Json::String));
     events
         .emit(ProviderEvent::Evidence {
@@ -713,17 +707,17 @@ pub async fn submit_mechanics_call(
     Ok(())
 }
 
-/// `execute_action_sequence_call(...)`: an action-sequence operation through the shared queue
-/// service, with its saved outcomes as narration facts; when execution's reply fails, the saved
-/// queue is recovered by reading, never by executing again.
+/// An action-sequence operation through the shared queue service, with its saved outcomes as
+/// narration facts; when execution's reply fails, the saved queue is recovered by reading, never by
+/// executing again.
 pub async fn execute_action_sequence_call(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
     input: &SessionProviderInput,
 ) -> CodedResult<()> {
-    let tool = state.locals.catalog_tool.value()?;
-    let submitted = *state.progress.state_changing_call_submitted.get()?;
-    state.progress.state_changing_call_submitted.set(submitted || tool.category != "reference");
+    let tool = chosen(&state.locals.catalog_tool, "tool")?.clone();
+    let submitted = state.progress.state_changing_call_submitted;
+    state.progress.state_changing_call_submitted = submitted || tool.category != "reference";
     let failure = match sequence_call(adapter, state, input, &tool.name).await {
         Ok(()) => return Ok(()),
         Err(failure) => failure,
@@ -737,8 +731,8 @@ pub async fn execute_action_sequence_call(
     if tool.name == "execute_action_sequence" {
         // The service may have persisted a prefix before its reply failed. Recover receipts by
         // reading; never retry execution implicitly.
-        state.progress.sequence_execution_stopped.set(true);
-        let sequence_id = state.locals.parameters.get()?.get("sequence_id").cloned();
+        state.progress.sequence_execution_stopped = true;
+        let sequence_id = state.locals.parameters.get("sequence_id").cloned();
         let saved = owner
             .action_sequence(input.session.session_id(), sequence_id.as_ref())
             .await
@@ -753,11 +747,11 @@ pub async fn execute_action_sequence_call(
         ]);
         leave(state, result, false)?;
         if let Json::Object(saved) = &saved {
-            let campaign_id = state.locals.campaign_id.value()?;
+            let campaign_id = state.locals.campaign_id.clone();
             let facts = action_sequence_narration_facts(owner, &campaign_id, saved).await?;
-            state.locals.facts.set(facts.clone());
+            state.locals.facts = facts.clone();
             if let Some(facts) = facts {
-                state.locals.sequence_narration_facts.get_mut()?.push(facts);
+                state.locals.sequence_narration_facts.push(facts);
             }
         }
         push_stop(state, "undelivered")?;
@@ -783,8 +777,8 @@ async fn sequence_call(
     name: &str,
 ) -> Result<(), AuthorityFailure> {
     let owner = adapter.turn_owner()?;
-    let campaign_id = state.locals.campaign_id.value().map_err(CodedError::from)?;
-    let parameters = state.locals.parameters.value().map_err(CodedError::from)?;
+    let campaign_id = state.locals.campaign_id.clone();
+    let parameters = state.locals.parameters.clone();
     let result =
         call_action_sequence_tool(owner, &campaign_id, input.session.session_id(), name, &parameters).await?;
     leave(state, result.clone(), false)?;
@@ -795,12 +789,12 @@ async fn sequence_call(
                 .into());
         };
         let facts = action_sequence_narration_facts(owner, &campaign_id, saved).await?;
-        state.locals.facts.set(facts.clone());
+        state.locals.facts = facts.clone();
         if let Some(facts) = facts {
-            state.locals.sequence_narration_facts.get_mut().map_err(CodedError::from)?.push(facts);
+            state.locals.sequence_narration_facts.push(facts);
         }
         if matches!(saved.get("status").and_then(Json::as_str), Some("paused" | "failed" | "stale")) {
-            state.progress.sequence_execution_stopped.set(true);
+            state.progress.sequence_execution_stopped = true;
             push_stop(state, "stopped")?;
         }
     }
@@ -813,19 +807,17 @@ fn push_stop(state: &mut ProviderTurnState, key: &str) -> CodedResult<()> {
     state
         .locals
         .current_application_controls
-        .get_mut()?
         .push(object(vec![("role", json!("system")), ("content", json!(content))]));
     Ok(())
 }
 
-/// `mapping[key]` on a turn local without it: Python's `KeyError`, an internal fault.
+/// A turn value without `key`: an internal fault.
 fn entry<'a, T>(map: &'a indexmap::IndexMap<String, T>, key: &str) -> CodedResult<&'a T> {
     map.get(key).ok_or_else(|| {
         CodedError::new("internal_error", text::repr_json(&Json::from(key))).with_error_type("KeyError")
     })
 }
 
-/// `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
 fn canonical_text(value: &Json) -> String {
     sylvia_base::json::dumps(value, sylvia_base::json::Dump::CANONICAL)
 }
@@ -840,10 +832,10 @@ fn tool_message(assembly: &ToolCallAssembly, content: &Json) -> Tagged {
     ]))
 }
 
-/// `reconcile_tool_batch(...)`: the round's results back into the exchange, in call order. A
-/// failed optional reference read is marked correctable; each mechanic's canonical result is
-/// read back from the owner (its terminal event and tool result), with its narration facts and
-/// what it settles about the player's intent; the results are emitted as one evidence message.
+/// The round's results back into the exchange, in call order. A failed optional reference read is
+/// marked correctable; each mechanic's canonical result is read back from the owner (its terminal
+/// event and tool result), with its narration facts and what it settles about the player's intent;
+/// the results are emitted as one evidence message.
 pub async fn reconcile_tool_batch(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -853,51 +845,57 @@ pub async fn reconcile_tool_batch(
 ) -> TurnResult<()> {
     let reference_failure_instruction =
         texts()["reference_failure_instruction"].as_str().expect("the exported reference instruction");
-    let ordered = state.locals.ordered.get()?.clone();
+    let ordered = state.locals.ordered.clone();
     let mut optional_reference_failures: indexmap::IndexSet<String> = indexmap::IndexSet::new();
     for assembly in &ordered {
-        state.locals.assembly.set(assembly.clone());
-        if !state.locals.local_tool_failures.get()?.contains(&assembly.call_id) {
+        state.locals.assembly = assembly.clone();
+        if !state.locals.local_tool_failures.contains(&assembly.call_id) {
             continue;
         }
-        let reference = resolve_provider_tool_alias(&assembly.name, state.locals.aliases.get()?)
+        let reference = resolve_provider_tool_alias(&assembly.name, &state.locals.aliases)
             .is_some_and(|(_, tool)| tool.category == "reference");
         if !reference {
             continue;
         }
         optional_reference_failures.insert(assembly.call_id.clone());
-        let results = state.locals.local_tool_results.get_mut()?;
+        let results = &mut state.locals.local_tool_results;
         entry(results, &assembly.call_id)?;
         let result = results.get_mut(&assembly.call_id).expect("checked above");
         result.insert("correction_optional".into(), Json::Bool(true));
         result.insert("instruction".into(), json!(reference_failure_instruction));
     }
-    let failures = state.locals.local_tool_failures.get()?.clone();
-    state.locals.required_tool_failures.set(
-        failures.iter().filter(|call_id| !optional_reference_failures.contains(*call_id)).cloned().collect(),
-    );
-    state.progress.round_failed.set(!failures.is_empty());
-    let sequence_facts = state.locals.sequence_narration_facts.get()?.clone();
+    let failures = state.locals.local_tool_failures.clone();
+    state.locals.required_tool_failures =
+        failures.iter().filter(|call_id| !optional_reference_failures.contains(*call_id)).cloned().collect();
+    state.progress.round_failed = !failures.is_empty();
+    let sequence_facts = state.locals.sequence_narration_facts.clone();
     let mut round_has_any_commit = !sequence_facts.is_empty();
     let mut round_leaves_player_intent_pending = false;
     let mut round_resolves_player_intent = false;
+    let mut round_refuses_player_intent = false;
     let mut round_narration_facts: Vec<JsonMap> = sequence_facts;
-    let tool_messages_start = state.locals.exchange_messages_mut()?.len();
+    let tool_messages_start = state.locals.messages.len();
     for assembly in &ordered {
-        state.locals.assembly.set(assembly.clone());
-        let local_result = state.locals.local_tool_results.get()?.get(&assembly.call_id).cloned();
+        state.locals.assembly = assembly.clone();
+        let local_result = state.locals.local_tool_results.get(&assembly.call_id).cloned();
         if let Some(local_result) = local_result {
-            if state.locals.local_tool_failures.get()?.contains(&assembly.call_id) {
-                state.progress.round_failed.set(true);
+            if state.locals.local_tool_failures.contains(&assembly.call_id) {
+                state.progress.round_failed = true;
+                let behavior = state.locals.mechanics_tool_behaviors.get(&assembly.call_id);
+                if behavior == Some(&ModelToolBehavior::ResolvesPlayerIntent)
+                    && refused_by_the_rules(local_result.get("code"), local_result.get("validation"))
+                {
+                    round_refuses_player_intent = true;
+                }
             }
-            state.locals.exchange_messages_mut()?.push(tool_message(assembly, &Json::Object(local_result)));
+            state.locals.messages.push(tool_message(assembly, &Json::Object(local_result)));
             continue;
         }
-        let campaign_id = state.locals.campaign_id.value()?;
+        let campaign_id = state.locals.campaign_id.clone();
         let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
-        state.locals.snapshot.set(snapshot);
-        let action_id = entry(state.locals.mechanics_action_ids.get()?, &assembly.call_id)?.clone();
-        let snapshot = state.locals.snapshot.get()?;
+        state.locals.snapshot = Some(snapshot);
+        let action_id = entry(&state.locals.mechanics_action_ids, &assembly.call_id)?.clone();
+        let snapshot = chosen(&state.locals.snapshot, "snapshot")?;
         let latest = |kinds: &[CanonicalEventType]| {
             snapshot
                 .events
@@ -924,20 +922,20 @@ pub async fn reconcile_tool_batch(
         let committed = terminal_event.event_type == CanonicalEventType::ActionCommitted;
         if committed {
             round_has_any_commit = true;
-            let behavior = *entry(state.locals.mechanics_tool_behaviors.get()?, &assembly.call_id)?;
-            state.locals.behavior.set(behavior);
+            let behavior = *entry(&state.locals.mechanics_tool_behaviors, &assembly.call_id)?;
+            state.locals.behavior = Some(behavior);
             if behavior == ModelToolBehavior::LeavesPlayerIntentPending {
-                let scope = state.locals.mechanics_preparation_scopes.get()?.get(&assembly.call_id).cloned();
+                let scope = state.locals.mechanics_preparation_scopes.get(&assembly.call_id).cloned();
                 round_leaves_player_intent_pending = preparation_keeps_intent_pending(
                     scope.as_ref(),
-                    *state.obligations.player_intent_pending.get()?,
+                    state.obligations.player_intent_pending,
                 )?;
-            } else if committed_tool_resolves_player_boundary(state)? {
+            } else if committed_tool_resolves_player_boundary(state) {
                 round_resolves_player_intent = true;
             }
         } else {
-            state.progress.round_failed.set(true);
-            state.locals.required_tool_failures.get_mut()?.insert(assembly.call_id.clone());
+            state.progress.round_failed = true;
+            state.locals.required_tool_failures.insert(assembly.call_id.clone());
         }
         let result_payload =
             tool_result_event.safe_payload.get("result").cloned().unwrap_or_else(|| json!({}));
@@ -960,7 +958,7 @@ pub async fn reconcile_tool_batch(
             ("turn_id", json!(turn_id)),
             ("result", result_payload.clone()),
         ]))?;
-        let parameters = entry(state.locals.mechanics_parameters.get()?, &assembly.call_id)?.clone();
+        let parameters = entry(&state.locals.mechanics_parameters, &assembly.call_id)?.clone();
         let current_entities = current_referenced_entities(&parameters, &snapshot_state);
         let round_result = object(vec![
             ("status", json!(terminal_event.event_type.as_str())),
@@ -971,13 +969,13 @@ pub async fn reconcile_tool_batch(
             ("current_entities", Json::Object(current_entities.clone())),
         ]);
         if committed {
-            let tool_name = entry(state.locals.mechanics_tool_names.get()?, &assembly.call_id)?.clone();
+            let tool_name = entry(&state.locals.mechanics_tool_names, &assembly.call_id)?.clone();
             let transition = tool_name == "end_combat_encounter"
-                || state.locals.required_transitions.get()?.iter().any(|tool| tool.name == tool_name);
+                || state.locals.required_transitions.iter().any(|tool| tool.name == tool_name);
             if transition {
-                state.obligations.engine_transition_review_pending.set(false);
+                state.obligations.engine_transition_review_pending = false;
             }
-            let previous = entry(state.locals.mechanics_pre_entities.get()?, &assembly.call_id)?.clone();
+            let previous = entry(&state.locals.mechanics_pre_entities, &assembly.call_id)?.clone();
             let combat = current_combat_state(&snapshot_state);
             round_narration_facts.push(mechanics_narration_facts(
                 &tool_name,
@@ -986,26 +984,26 @@ pub async fn reconcile_tool_batch(
                 &previous,
                 Some(&parameters),
                 Some(&combat),
-                Some(state.locals.entity_display_names.get()?),
+                Some(&state.locals.entity_display_names),
             )?);
         }
-        state.locals.exchange_messages_mut()?.push(tool_message(assembly, &Json::Object(round_result)));
+        state.locals.messages.push(tool_message(assembly, &Json::Object(round_result)));
     }
-    let tool_messages: Vec<Json> = state.locals.exchange_messages_mut()?[tool_messages_start..]
+    let tool_messages: Vec<Json> = state.locals.messages[tool_messages_start..]
         .iter()
         .map(|message| Json::Object(message.message.clone()))
         .collect();
     if !tool_messages.is_empty() {
-        let inference_id = state.locals.inference_id.value()?;
+        let inference_id = state.locals.inference_id.clone();
         let mut payload = object(vec![("kind", json!("provider_tool_results"))]);
-        for (key, value) in state.locals.context_fields.get()? {
+        for (key, value) in &state.locals.context_fields {
             payload.insert(key.clone(), value.clone());
         }
         payload.insert("turn_id".into(), json!(turn_id));
         payload.insert("inference_id".into(), json!(inference_id));
         payload.insert(
             "basis_message_id".into(),
-            state.locals.basis_message_id.value()?.map_or(Json::Null, Json::String),
+            state.locals.basis_message_id.clone().map_or(Json::Null, Json::String),
         );
         payload.insert("results".into(), Json::Array(tool_messages));
         // Model results omit engine context; a resumed turn restores these exact facts. This
@@ -1021,22 +1019,27 @@ pub async fn reconcile_tool_batch(
             .await?;
     }
     input.control.progress.update("working", None)?;
+    // The rules refused the player's action itself: the declared intent cannot resolve as
+    // stated, so it stops holding the turn open, and the GM can narrate why and settle it.
+    if round_refuses_player_intent && !round_resolves_player_intent {
+        state.obligations.player_intent_pending = false;
+    }
     if round_has_any_commit {
-        state.progress.any_commit_in_exchange.set(true);
+        state.progress.any_commit_in_exchange = true;
         if round_leaves_player_intent_pending {
-            state.obligations.player_intent_pending.set(true);
+            state.obligations.player_intent_pending = true;
         }
         if round_resolves_player_intent {
-            state.obligations.player_intent_pending.set(false);
+            state.obligations.player_intent_pending = false;
         }
         if input.session.role() == sylvia_domain::authority::WriterRole::Dm {
-            state.progress.campaign_file_disposition_in_exchange.set(false);
+            state.progress.campaign_file_disposition_in_exchange = false;
         }
-        state.locals.buffered_narration.set(None);
-        state.locals.buffered_response_blocks.set(None);
-        state.locals.buffered_raw_response_blocks.set(None);
-        state.obligations.buffered_narration_needs_disposition.set(false);
-        state.locals.pending_narration_facts.get_mut()?.extend(round_narration_facts);
+        state.locals.buffered_narration = None;
+        state.locals.buffered_response_blocks = None;
+        state.locals.buffered_raw_response_blocks = None;
+        state.obligations.buffered_narration_needs_disposition = false;
+        state.locals.pending_narration_facts.extend(round_narration_facts);
     }
     Ok(())
 }

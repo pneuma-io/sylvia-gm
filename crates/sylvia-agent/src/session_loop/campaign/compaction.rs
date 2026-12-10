@@ -49,8 +49,7 @@ impl CampaignSessionLoop {
         }
         let owner = self.owner.as_ref();
         let mut started = false;
-        // The role is read inside the released block, so a failed read frees the reservation
-        // (#496; Python read it first and kept the session busy until restart).
+        // The role is read inside the released block, so a failed read frees the reservation.
         let outcome = async {
             let role = owner.session_context(session_id).await.map_err(failure)?.session.role();
             let held = if role == WriterRole::Builder {

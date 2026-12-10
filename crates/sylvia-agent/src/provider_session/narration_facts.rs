@@ -1,7 +1,5 @@
-//! `agent/_provider_session.py`, the exact facts a GM narrates from after committed work: an
-//! executed action sequence's saved outcomes (`_action_sequence_narration_facts`), one
-//! mechanic's receipt (`_mechanics_narration_facts`) and the public result of a participant's
-//! isolated action (`_public_action_result`).
+//! The exact facts a GM narrates from after committed work: an executed action sequence's saved
+//! outcomes, one mechanic's receipt and the public result of a participant's isolated action.
 
 use crate::owner_port::TurnOwner;
 use indexmap::IndexMap;
@@ -13,9 +11,8 @@ fn rejected(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("CommandRejected")
 }
 
-/// `_action_sequence_narration_facts(owner, campaign_id, result)`: the exact committed queue
-/// outcomes, read back (their stored rolls and costs are never executed here). `None` when the
-/// sequence committed nothing.
+/// The exact committed queue outcomes, read back (their stored rolls and costs are never executed
+/// here). `None` when the sequence committed nothing.
 pub async fn action_sequence_narration_facts(
     owner: &dyn TurnOwner,
     campaign_id: &str,
@@ -67,7 +64,7 @@ pub async fn action_sequence_narration_facts(
     Ok(Some(facts))
 }
 
-/// The context keys a mechanic's receipt exposes to post-tool narration, in Python's order;
+/// The context keys a mechanic's receipt exposes to post-tool narration, in order;
 /// each is written without its leading `_`.
 const CONTEXT_KEYS: [&str; 25] = [
     "_test_kind",
@@ -97,7 +94,7 @@ const CONTEXT_KEYS: [&str; 25] = [
     "_weapon_damage_type",
 ];
 
-/// `isinstance(value, int)`: a JSON integer, or a boolean (a Python `int` subclass).
+/// A JSON integer, or a boolean counted as one.
 fn python_int(value: Option<&Json>) -> Option<i64> {
     match value? {
         Json::Bool(flag) => Some(i64::from(*flag)),
@@ -111,7 +108,7 @@ fn nonempty(value: Option<&Json>) -> Option<&str> {
     value.and_then(Json::as_str).filter(|text| !text.is_empty())
 }
 
-/// `{first_actor: ..., second_actor: ...}`: building the dict refuses an unhashable key.
+/// Building the dict refuses an unhashable key.
 fn hashable_key(value: &Json) -> CodedResult<()> {
     let name = match value {
         Json::Object(_) => "dict",
@@ -121,9 +118,7 @@ fn hashable_key(value: &Json) -> CodedResult<()> {
     Err(CodedError::new("internal_error", format!("unhashable type: '{name}'")).with_error_type("TypeError"))
 }
 
-/// `_mechanics_narration_facts(tool_name, result, current_entities, previous_entities,
-/// parameters, current_combat, entity_display_names)`: a compact exact basis for post-tool
-/// narration.
+/// A compact exact basis for post-tool narration.
 pub fn mechanics_narration_facts(
     tool_name: &str,
     result: &Json,
@@ -231,8 +226,7 @@ pub fn mechanics_narration_facts(
     Ok(facts)
 }
 
-/// `_public_action_result(action_id, result)`: a participant's private engine receipt kept out
-/// of GM recovery context.
+/// A participant's private engine receipt kept out of GM recovery context.
 pub fn public_action_result(action_id: Option<&str>, result: &Json) -> CodedResult<Json> {
     if action_id.is_some_and(|action_id| action_id.starts_with("actor-action-")) {
         let Some(Json::Object(public)) = result.as_object().and_then(|result| result.get("context")) else {

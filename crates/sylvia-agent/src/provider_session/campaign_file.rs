@@ -1,7 +1,7 @@
-//! `agent/_provider_session.py`, the Campaign File and response-block helpers the tool batch uses:
-//! which call arguments establish a change, the provider's response blocks admitted into held
-//! blocks, the speakers a disposition can name, the entities a mechanic's arguments name, and
-//! the held blocks projected with player-visible speaker labels (`_project_response_blocks`).
+//! The Campaign File and response-block helpers the tool batch uses: which call arguments
+//! establish a change, the provider's response blocks admitted into held blocks, the speakers a
+//! disposition can name, the entities a mechanic's arguments name, and the held blocks projected
+//! with player-visible speaker labels.
 
 use super::request::contains_serialized_tool_call;
 use super::tools::CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT;
@@ -15,23 +15,20 @@ use sylvia_domain::authority::{
     Participant, UNKNOWN_SPEAKER_LABEL,
 };
 
-/// `_CAMPAIGN_FILE_ASSESSMENT_ARGUMENTS`.
 pub const CAMPAIGN_FILE_ASSESSMENT_ARGUMENTS: [&str; 2] = ["state_change", "state_change_summary"];
-/// `_SPEAKER_NAME_MAX_LENGTH`.
 const SPEAKER_NAME_MAX_LENGTH: usize = 80;
 
 fn value_error(message: impl Into<String>) -> CodedError {
     CodedError::rejected(message).with_error_type("ValueError")
 }
 
-/// `name in _CAMPAIGN_FILE_PROVIDER_ONLY_ARGUMENTS`.
 fn provider_only(name: &str) -> bool {
     name == CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT
 }
 
-/// `_campaign_file_arguments_establish_changes(arguments)`: whether a call attempted a durable
-/// Campaign File mutation, rather than an unchanged review. A non-empty collection, or any
-/// supplied non-array (malformed, but still an attempt), establishes one.
+/// Whether a call attempted a durable Campaign File mutation, rather than an unchanged review. A
+/// non-empty collection, or any supplied non-array (malformed, but still an attempt), establishes
+/// one.
 pub fn campaign_file_arguments_establish_changes(arguments: &JsonMap) -> bool {
     arguments.iter().any(|(name, value)| {
         !(provider_only(name) || CAMPAIGN_FILE_ASSESSMENT_ARGUMENTS.contains(&name.as_str()))
@@ -42,8 +39,7 @@ pub fn campaign_file_arguments_establish_changes(arguments: &JsonMap) -> bool {
     })
 }
 
-/// `_campaign_file_empty_collection_paths(arguments)`: the empty collections supplied; an
-/// unchanged review is narration with no state collections.
+/// The empty collections supplied; an unchanged review is narration with no state collections.
 pub fn campaign_file_empty_collection_paths(arguments: &JsonMap) -> Vec<String> {
     arguments
         .iter()
@@ -54,8 +50,8 @@ pub fn campaign_file_empty_collection_paths(arguments: &JsonMap) -> Vec<String> 
         .collect()
 }
 
-/// `_current_referenced_entities(parameters, state)`: the current state of each entity a
-/// completed call names by a text argument, from every `*.entities` collection.
+/// The current state of each entity a completed call names by a text argument, from every
+/// `*.entities` collection.
 pub fn current_referenced_entities(parameters: &JsonMap, state: &JsonMap) -> JsonMap {
     let referenced: BTreeSet<&str> = parameters.values().filter_map(Json::as_str).collect();
     let mut current = JsonMap::new();
@@ -73,7 +69,7 @@ pub fn current_referenced_entities(parameters: &JsonMap, state: &JsonMap) -> Jso
     current
 }
 
-/// `_validated_speaker_name(value)`: one short single-line speaker name, its spacing collapsed.
+/// One short single-line speaker name, its spacing collapsed.
 pub fn validated_speaker_name(value: &Json) -> CodedResult<String> {
     let Json::String(text) = value else {
         return Err(value_error("speaker_name must be a string"));
@@ -89,9 +85,9 @@ pub fn validated_speaker_name(value: &Json) -> CodedResult<String> {
     Ok(name)
 }
 
-/// `_validated_raw_response_blocks(value, allow_legacy_dialogue_text=...)`: admit the
-/// provider's block shape into held blocks. `npc_utterance` blocks become `npc_dialogue` with
-/// their `spoken_words` as `text`; legacy `npc_dialogue` text is only for saved native history.
+/// Admit the provider's block shape into held blocks. `npc_utterance` blocks become `npc_dialogue`
+/// with their `spoken_words` as `text`; legacy `npc_dialogue` text is only for saved native
+/// history.
 pub fn validated_raw_response_blocks(
     value: &Json,
     allow_legacy_dialogue_text: bool,
@@ -160,9 +156,8 @@ pub fn validated_raw_response_blocks(
     Ok(blocks)
 }
 
-/// `_unsupported_response_speaker_ids(blocks, snapshot, parameters)`: the dialogue speakers the
-/// disposition cannot establish: not a participant, an active Campaign Entity, an entity this
-/// update admits, or `anonymous`. Sorted.
+/// The dialogue speakers the disposition cannot establish: not a participant, an active Campaign
+/// Entity, an entity this update admits, or `anonymous`. Sorted.
 pub fn unsupported_response_speaker_ids(
     blocks: &[JsonMap],
     participants: &[Participant],
@@ -202,18 +197,16 @@ pub fn unsupported_response_speaker_ids(
     unsupported.into_iter().collect()
 }
 
-/// `" ".join(name.casefold().split())`.
 fn speaker_key(name: &str) -> String {
     text::casefold(name).split(text::is_space).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
-/// Python's `\w` for a `str` pattern: `str.isalnum()` or `_`.
+/// A word character: alphanumeric or `_`.
 fn is_word(character: char) -> bool {
     character == '_' || text::is_alnum(character)
 }
 
-/// `re.search(rf"(?<!\w){re.escape(inner)}(?!\w)", outer) is not None`: `inner` occurs in
-/// `outer` with no word character on either side.
+/// `inner` occurs in `outer` with no word character on either side.
 fn contains_as_words(outer: &str, inner: &str) -> bool {
     // Every start position, as `re.search` tries them (occurrences may overlap).
     outer.char_indices().map(|(start, _)| start).chain(std::iter::once(outer.len())).any(|start| {
@@ -225,8 +218,7 @@ fn contains_as_words(outer: &str, inner: &str) -> bool {
     })
 }
 
-/// `_speaker_names_overlap(first, second)`: whether either casefolded name contains the other
-/// as whole words.
+/// Whether either casefolded name contains the other as whole words.
 pub fn speaker_names_overlap(first: &str, second: &str) -> bool {
     let (first, second) = (speaker_key(first), speaker_key(second));
     !first.is_empty()
@@ -234,9 +226,8 @@ pub fn speaker_names_overlap(first: &str, second: &str) -> bool {
         && (contains_as_words(&first, &second) || contains_as_words(&second, &first))
 }
 
-/// `_project_response_blocks(blocks, snapshot, party_roles=...)`: the held blocks with each
-/// speaker resolved to the label fresh player-visible campaign authority gives it, and their
-/// text.
+/// The held blocks with each speaker resolved to the label fresh player-visible campaign authority
+/// gives it, and their text.
 pub fn project_response_blocks(
     blocks: &[JsonMap],
     participants: &[Participant],

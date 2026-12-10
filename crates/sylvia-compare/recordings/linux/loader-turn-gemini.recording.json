@@ -62,7 +62,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-12-07T20:37:31.102402+00:00",
+      "configured_context_observed_at": "2026-12-09T00:22:57.909895+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -926,9 +926,9 @@
        "sequence": 2,
        "event_type": "action_declared",
        "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-       "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+       "action_id": "action-3e07c26c051e4280a378ff667736eaab",
        "safe_payload": {
-        "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+        "action_id": "action-3e07c26c051e4280a378ff667736eaab",
         "writer": "dm"
        },
        "visibility": "internal_safe",
@@ -939,7 +939,7 @@
        "sequence": 3,
        "event_type": "tool_call",
        "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-       "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+       "action_id": "action-3e07c26c051e4280a378ff667736eaab",
        "safe_payload": {
         "package_id": "sylvia.srd-lite.bg3",
         "package_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
@@ -965,14 +965,14 @@
        "sequence": 4,
        "event_type": "tool_result",
        "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-       "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+       "action_id": "action-3e07c26c051e4280a378ff667736eaab",
        "safe_payload": {
         "result": {
          "context": {
           "_ability_modifier": 0,
           "_actor_id": "participant-ea75078be7d24b5219d86dea",
           "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-          "_adjusted_total": 13,
+          "_adjusted_total": 18,
           "_attack_outcome": null,
           "_automatic_failure_reason": "none",
           "_bane_roll": null,
@@ -995,10 +995,10 @@
            "count": 1,
            "modifier": 0,
            "results": [
-            13
+            18
            ],
            "sides": 20,
-           "total": 13
+           "total": 18
           },
           "_disciplined_focus_spent": 0,
           "_disciplined_original_total": null,
@@ -1217,7 +1217,7 @@
             "emphasis": false,
             "label": "D20 results",
             "value": [
-             13
+             18
             ]
            }
           ],
@@ -1225,8 +1225,8 @@
           "equation": {
            "die_sides": 20,
            "modifier": 0,
-           "roll": 13,
-           "total": 13
+           "roll": 18,
+           "total": 18
           },
           "footprint": "compact",
           "subtitle": "Ability check",
@@ -1268,7 +1268,7 @@
        "sequence": 5,
        "event_type": "action_committed",
        "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-       "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+       "action_id": "action-3e07c26c051e4280a378ff667736eaab",
        "safe_payload": {
         "resulting_revision": 5,
         "status": "committed"
@@ -1299,7 +1299,7 @@
      "receipts": [
       {
        "campaign_id": "campaign-draft-ed87b3e5209a14cf8efd6e89",
-       "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+       "action_id": "action-3e07c26c051e4280a378ff667736eaab",
        "status": "committed",
        "result": {
         "status": "committed",
@@ -1532,12 +1532,12 @@
           "sides": 20,
           "count": 1,
           "results": [
-           13
+           18
           ],
-          "total": 13,
+          "total": 18,
           "modifier": 0
          },
-         "_adjusted_total": 13,
+         "_adjusted_total": 18,
          "_combined_modifier": 0,
          "_outcome": "success",
          "_bardic_inspiration_roll": 0,
@@ -1574,7 +1574,7 @@
           {
            "label": "D20 results",
            "value": [
-            13
+            18
            ],
            "emphasis": false
           }
@@ -1583,9 +1583,9 @@
          "subtitle": "Ability check",
          "equation": {
           "die_sides": 20,
-          "roll": 13,
+          "roll": 18,
           "modifier": 0,
-          "total": 13
+          "total": 18
          },
          "footprint": "compact",
          "details_label": "Calculation",
@@ -1639,7 +1639,7 @@
          "_ability_modifier": 0,
          "_actor_id": "participant-ea75078be7d24b5219d86dea",
          "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-         "_adjusted_total": 13,
+         "_adjusted_total": 18,
          "_attack_outcome": null,
          "_automatic_failure_reason": "none",
          "_bane_roll": null,
@@ -1662,10 +1662,10 @@
           "count": 1,
           "modifier": 0,
           "results": [
-           13
+           18
           ],
           "sides": 20,
-          "total": 13
+          "total": 18
          },
          "_disciplined_focus_spent": 0,
          "_disciplined_original_total": null,
@@ -1884,7 +1884,7 @@
            "emphasis": false,
            "label": "D20 results",
            "value": [
-            13
+            18
            ]
           }
          ],
@@ -1892,8 +1892,8 @@
          "equation": {
           "die_sides": 20,
           "modifier": 0,
-          "roll": 13,
-          "total": 13
+          "roll": 18,
+          "total": 18
          },
          "footprint": "compact",
          "subtitle": "Ability check",
@@ -1938,13 +1938,13 @@
         "skill": "investigation",
         "target_number": 1
        },
-       "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+       "action_id": "action-3e07c26c051e4280a378ff667736eaab",
        "result_card_action_availability": [],
        "result_card_action_reasons": []
       },
       "collapsed_by_default": true,
       "provisional": false,
-      "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+      "action_id": "action-3e07c26c051e4280a378ff667736eaab",
       "attempt_id": null
      },
      {
@@ -2042,11 +2042,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 4,
-       "message_id": "wire-journal-73d85fb72b5346aeb336cad88a1a1dcb",
+       "message_id": "wire-journal-a0eea0ff676f4f9990434d8c80c71df2",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "73d85fb72b5346aeb336cad88a1a1dcb",
+        "journal_record_id": "a0eea0ff676f4f9990434d8c80c71df2",
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
         "base_count": 0,
@@ -2057,7 +2057,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 5,
-       "message_id": "inference-00f0ec1d89ee44b2bf5d6f81c770e7ac-assistant-tools",
+       "message_id": "inference-d09f0607aab2400abae9e9b71b92671f-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2080,7 +2080,7 @@
          ]
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-00f0ec1d89ee44b2bf5d6f81c770e7ac",
+        "inference_id": "inference-d09f0607aab2400abae9e9b71b92671f",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2096,7 +2096,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 6,
-       "message_id": "inference-00f0ec1d89ee44b2bf5d6f81c770e7ac-tool-results",
+       "message_id": "inference-d09f0607aab2400abae9e9b71b92671f-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2105,7 +2105,7 @@
          "source_order": 3
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-00f0ec1d89ee44b2bf5d6f81c770e7ac",
+        "inference_id": "inference-d09f0607aab2400abae9e9b71b92671f",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2127,11 +2127,11 @@
        "content": {
         "activity": "campaign_opened",
         "activity_timing": {
-         "elapsed_ms": 2428,
+         "elapsed_ms": 1180,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 55,
+         "quiet_ms": 19,
          "revision": 6
         },
         "attempt_id": "attempt-campaign-start-790c4c479b2818ddd235a525",
@@ -2179,11 +2179,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 10,
-       "message_id": "wire-journal-d5801fc482cd4a809e04e10f17285737",
+       "message_id": "wire-journal-1cc69dad8d36414797ef8bb40eaa4c08",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "d5801fc482cd4a809e04e10f17285737",
+        "journal_record_id": "1cc69dad8d36414797ef8bb40eaa4c08",
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
         "base_count": 8,
@@ -2194,7 +2194,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 11,
-       "message_id": "inference-fb9e68f0370446f987cbd26dc65644eb-assistant-tools",
+       "message_id": "inference-d55f0c5c40b14c0a95f35006b7b2faa9-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2217,7 +2217,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-fb9e68f0370446f987cbd26dc65644eb",
+        "inference_id": "inference-d55f0c5c40b14c0a95f35006b7b2faa9",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2233,7 +2233,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 12,
-       "message_id": "inference-fb9e68f0370446f987cbd26dc65644eb-tool-results",
+       "message_id": "inference-d55f0c5c40b14c0a95f35006b7b2faa9-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2242,7 +2242,7 @@
          "source_order": 2
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-fb9e68f0370446f987cbd26dc65644eb",
+        "inference_id": "inference-d55f0c5c40b14c0a95f35006b7b2faa9",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2259,11 +2259,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 13,
-       "message_id": "wire-journal-a648d28b6e8d420ca4c408379da87f5e",
+       "message_id": "wire-journal-f9b75b47334148e79fc7ff29e2350863",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "a648d28b6e8d420ca4c408379da87f5e",
+        "journal_record_id": "f9b75b47334148e79fc7ff29e2350863",
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
         "base_count": 11,
@@ -2274,7 +2274,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 14,
-       "message_id": "inference-c19c1f366f81479f8c2458304d25a1a2-assistant-tools",
+       "message_id": "inference-cd658bbc90234c788dfc2cb9968e9248-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2297,7 +2297,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-c19c1f366f81479f8c2458304d25a1a2",
+        "inference_id": "inference-cd658bbc90234c788dfc2cb9968e9248",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2313,7 +2313,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 15,
-       "message_id": "inference-c19c1f366f81479f8c2458304d25a1a2-tool-results",
+       "message_id": "inference-cd658bbc90234c788dfc2cb9968e9248-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2322,7 +2322,7 @@
          "source_order": 5
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-c19c1f366f81479f8c2458304d25a1a2",
+        "inference_id": "inference-cd658bbc90234c788dfc2cb9968e9248",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2339,11 +2339,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 16,
-       "message_id": "wire-journal-bdd4a2fd81a04aef943803b5b41b86a7",
+       "message_id": "wire-journal-26012d638d4f4f4080769f7d22853d1f",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "bdd4a2fd81a04aef943803b5b41b86a7",
+        "journal_record_id": "26012d638d4f4f4080769f7d22853d1f",
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
         "base_count": 14,
@@ -2354,7 +2354,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 17,
-       "message_id": "inference-8f2476203f4c4416bb5a302ea101e164-assistant-tools",
+       "message_id": "inference-71e48a8efb05482daf153d39a5ce14b8-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2377,7 +2377,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-8f2476203f4c4416bb5a302ea101e164",
+        "inference_id": "inference-71e48a8efb05482daf153d39a5ce14b8",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2393,7 +2393,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 18,
-       "message_id": "inference-8f2476203f4c4416bb5a302ea101e164-tool-results",
+       "message_id": "inference-71e48a8efb05482daf153d39a5ce14b8-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2402,7 +2402,7 @@
          "source_order": 8
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-8f2476203f4c4416bb5a302ea101e164",
+        "inference_id": "inference-71e48a8efb05482daf153d39a5ce14b8",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2419,11 +2419,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 19,
-       "message_id": "wire-journal-cd4a80f7791544d2893080fd16709bf4",
+       "message_id": "wire-journal-8b28fbf2e2934cf29aac632dc4ff1d28",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "cd4a80f7791544d2893080fd16709bf4",
+        "journal_record_id": "8b28fbf2e2934cf29aac632dc4ff1d28",
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
         "base_count": 17,
@@ -2434,7 +2434,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 20,
-       "message_id": "inference-ec53438810384e3f8e56759d2a320a98-assistant-tools",
+       "message_id": "inference-1d54e45d642b4b0eb51bddb16c13803a-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2457,7 +2457,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-ec53438810384e3f8e56759d2a320a98",
+        "inference_id": "inference-1d54e45d642b4b0eb51bddb16c13803a",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2473,7 +2473,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 21,
-       "message_id": "inference-ec53438810384e3f8e56759d2a320a98-tool-results",
+       "message_id": "inference-1d54e45d642b4b0eb51bddb16c13803a-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2482,7 +2482,7 @@
          "source_order": 11
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-ec53438810384e3f8e56759d2a320a98",
+        "inference_id": "inference-1d54e45d642b4b0eb51bddb16c13803a",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2499,11 +2499,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 22,
-       "message_id": "wire-journal-e84c937012e14d0eba688faca6483079",
+       "message_id": "wire-journal-9219b43134c048d5afa3d83f8ae40140",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "e84c937012e14d0eba688faca6483079",
+        "journal_record_id": "9219b43134c048d5afa3d83f8ae40140",
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
         "base_count": 20,
@@ -2514,7 +2514,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 23,
-       "message_id": "inference-3bb946bff9f84909880be8e8a1c802c6-assistant-tools",
+       "message_id": "inference-02935f4a402e46ce8d340c99fac88eda-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2537,7 +2537,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-3bb946bff9f84909880be8e8a1c802c6",
+        "inference_id": "inference-02935f4a402e46ce8d340c99fac88eda",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2553,10 +2553,10 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 24,
-       "message_id": "inference-3bb946bff9f84909880be8e8a1c802c6-standin-mechanic-6-mechanics-contract",
+       "message_id": "inference-02935f4a402e46ce8d340c99fac88eda-standin-mechanic-6-mechanics-contract",
        "kind": "evidence",
        "content": {
-        "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+        "action_id": "action-3e07c26c051e4280a378ff667736eaab",
         "activity": {
          "attempt_id": "attempt-iron-1",
          "basis_message_id": "message-iron-1",
@@ -2564,7 +2564,7 @@
         },
         "basis_message_id": "message-iron-1",
         "decision_owner": null,
-        "inference_id": "inference-3bb946bff9f84909880be8e8a1c802c6",
+        "inference_id": "inference-02935f4a402e46ce8d340c99fac88eda",
         "kind": "provider_mechanics_action_contract",
         "model_behavior": "optional",
         "operation": "d20_test",
@@ -2575,10 +2575,10 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 25,
-       "message_id": "mechanics-activity-attempt-iron-1-action-a15894284d584c5198ee4efa8f8abfa8",
+       "message_id": "mechanics-activity-attempt-iron-1-action-3e07c26c051e4280a378ff667736eaab",
        "kind": "evidence",
        "content": {
-        "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+        "action_id": "action-3e07c26c051e4280a378ff667736eaab",
         "activity": {
          "attempt_id": "attempt-iron-1",
          "basis_message_id": "message-iron-1",
@@ -2591,7 +2591,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 26,
-       "message_id": "inference-3bb946bff9f84909880be8e8a1c802c6-tool-results",
+       "message_id": "inference-02935f4a402e46ce8d340c99fac88eda-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2600,13 +2600,13 @@
          "source_order": 16
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-3bb946bff9f84909880be8e8a1c802c6",
+        "inference_id": "inference-02935f4a402e46ce8d340c99fac88eda",
         "kind": "provider_tool_results",
         "narration_facts": [
          {
           "ability": "intelligence",
           "ability_modifier": 0,
-          "adjusted_total": 13,
+          "adjusted_total": 18,
           "attack_outcome": null,
           "automatic_failure_reason": "none",
           "current_entities": {
@@ -2707,10 +2707,10 @@
            "count": 1,
            "modifier": 0,
            "results": [
-            13
+            18
            ],
            "sides": 20,
-           "total": 13
+           "total": 18
           },
           "effective_advantage": false,
           "effective_disadvantage": false,
@@ -2731,7 +2731,7 @@
         ],
         "results": [
          {
-          "content": "{\"action_id\":\"action-a15894284d584c5198ee4efa8f8abfa8\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
+          "content": "{\"action_id\":\"action-3e07c26c051e4280a378ff667736eaab\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
           "name": "tool_005cd596f8e4_d20_test",
           "role": "tool",
           "tool_call_id": "standin-mechanic-6"
@@ -2744,11 +2744,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 27,
-       "message_id": "wire-journal-c53f817d40164e608d1e3c34fd95f9ce",
+       "message_id": "wire-journal-4685860443f24e0fa77bd6150583a183",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "c53f817d40164e608d1e3c34fd95f9ce",
+        "journal_record_id": "4685860443f24e0fa77bd6150583a183",
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
         "base_count": 22,
@@ -2759,7 +2759,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 28,
-       "message_id": "inference-0312c4650e1d41d8ad6039f0200a98ca-assistant-tools",
+       "message_id": "inference-3e4f0469a5eb4a6d8cd3be757839ab9e-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2782,7 +2782,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-0312c4650e1d41d8ad6039f0200a98ca",
+        "inference_id": "inference-3e4f0469a5eb4a6d8cd3be757839ab9e",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2798,7 +2798,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 29,
-       "message_id": "inference-0312c4650e1d41d8ad6039f0200a98ca-tool-results",
+       "message_id": "inference-3e4f0469a5eb4a6d8cd3be757839ab9e-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2807,7 +2807,7 @@
          "source_order": 19
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-0312c4650e1d41d8ad6039f0200a98ca",
+        "inference_id": "inference-3e4f0469a5eb4a6d8cd3be757839ab9e",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2829,11 +2829,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 12306,
+         "elapsed_ms": 4242,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 199,
+         "quiet_ms": 19,
          "revision": 25
         },
         "attempt_id": "attempt-iron-1",
@@ -2851,7 +2851,7 @@
        "content": {
         "event_type": "action_declared",
         "safe_payload": {
-         "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+         "action_id": "action-3e07c26c051e4280a378ff667736eaab",
          "writer": "dm"
         },
         "visibility": "internal_safe"
@@ -2899,7 +2899,7 @@
            "_ability_modifier": 0,
            "_actor_id": "participant-ea75078be7d24b5219d86dea",
            "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-           "_adjusted_total": 13,
+           "_adjusted_total": 18,
            "_attack_outcome": null,
            "_automatic_failure_reason": "none",
            "_bane_roll": null,
@@ -2922,10 +2922,10 @@
             "count": 1,
             "modifier": 0,
             "results": [
-             13
+             18
             ],
             "sides": 20,
-            "total": 13
+            "total": 18
            },
            "_disciplined_focus_spent": 0,
            "_disciplined_original_total": null,
@@ -3144,7 +3144,7 @@
              "emphasis": false,
              "label": "D20 results",
              "value": [
-              13
+              18
              ]
             }
            ],
@@ -3152,8 +3152,8 @@
            "equation": {
             "die_sides": 20,
             "modifier": 0,
-            "roll": 13,
-            "total": 13
+            "roll": 18,
+            "total": 18
            },
            "footprint": "compact",
            "subtitle": "Ability check",
@@ -3647,7 +3647,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:38455"
+     "127.0.0.1:41607"
     ],
     [
      "accept",
@@ -4477,7 +4477,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:38455"
+     "127.0.0.1:41607"
     ],
     [
      "accept",
@@ -5359,7 +5359,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:38455"
+     "127.0.0.1:41607"
     ],
     [
      "accept",
@@ -5379,7 +5379,7 @@
     ],
     [
      "content-length",
-     "121117"
+     "121090"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -5505,7 +5505,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom."
        }
       ]
      }
@@ -6284,7 +6284,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:38455"
+     "127.0.0.1:41607"
     ],
     [
      "accept",
@@ -6304,7 +6304,7 @@
     ],
     [
      "content-length",
-     "125010"
+     "124983"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -6430,7 +6430,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom."
        }
       ]
      },
@@ -6561,7 +6561,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 2 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 2."
        }
       ]
      }
@@ -7340,7 +7340,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:38455"
+     "127.0.0.1:41607"
     ],
     [
      "accept",
@@ -7360,7 +7360,7 @@
     ],
     [
      "content-length",
-     "128774"
+     "128747"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -7486,7 +7486,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom."
        }
       ]
      },
@@ -7617,7 +7617,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 2 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 2."
        }
       ]
      },
@@ -7747,7 +7747,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 3 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 2 of 2."
        }
       ]
      }
@@ -8526,7 +8526,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:38455"
+     "127.0.0.1:41607"
     ],
     [
      "accept",
@@ -8546,7 +8546,7 @@
     ],
     [
      "content-length",
-     "130983"
+     "130956"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -8672,7 +8672,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom."
        }
       ]
      },
@@ -8803,7 +8803,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 2 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 2."
        }
       ]
      },
@@ -8933,7 +8933,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 3 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 2 of 2."
        }
       ]
      },
@@ -9745,7 +9745,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:38455"
+     "127.0.0.1:41607"
     ],
     [
      "accept",
@@ -9765,7 +9765,7 @@
     ],
     [
      "content-length",
-     "134818"
+     "134791"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -9891,7 +9891,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom."
        }
       ]
      },
@@ -10022,7 +10022,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 2 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 2."
        }
       ]
      },
@@ -10152,7 +10152,7 @@
         }
        },
        {
-        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 3 of 5."
+        "text": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 2 of 2."
        }
       ]
      },
@@ -10216,7 +10216,7 @@
         "functionResponse": {
          "name": "call_mechanic",
          "response": {
-          "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+          "action_id": "action-3e07c26c051e4280a378ff667736eaab",
           "campaign_revision": 5,
           "current_entities": {
            "participant-ea75078be7d24b5219d86dea": {
@@ -10323,7 +10323,7 @@
               "emphasis": false,
               "label": "D20 results",
               "value": [
-               13
+               18
               ]
              }
             ],
@@ -10331,8 +10331,8 @@
             "equation": {
              "die_sides": 20,
              "modifier": 0,
-             "roll": 13,
-             "total": 13
+             "roll": 18,
+             "total": 18
             },
             "footprint": "compact",
             "subtitle": "Ability check",
@@ -12060,7 +12060,7 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-ed87b3e5209a14cf8efd6e89",
-      "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+      "action_id": "action-3e07c26c051e4280a378ff667736eaab",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "expected_revision": 4,
       "resulting_revision": 5,
@@ -12084,7 +12084,7 @@
         "target_number": 1
        }
       },
-      "payload_hash": "de26863df3c29ac88368e7d654311e8a975bb38b8c25b8d695468f0908c0a50d",
+      "payload_hash": "2de8a04957d638d4633e98760c3fc9384be9d99e70e3270334c9ef1827eaf20e",
       "result_json": {
        "$encoding": "canonical",
        "$json": {
@@ -12092,7 +12092,7 @@
          "_ability_modifier": 0,
          "_actor_id": "participant-ea75078be7d24b5219d86dea",
          "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-         "_adjusted_total": 13,
+         "_adjusted_total": 18,
          "_attack_outcome": null,
          "_automatic_failure_reason": "none",
          "_bane_roll": null,
@@ -12115,10 +12115,10 @@
           "count": 1,
           "modifier": 0,
           "results": [
-           13
+           18
           ],
           "sides": 20,
-          "total": 13
+          "total": 18
          },
          "_disciplined_focus_spent": 0,
          "_disciplined_original_total": null,
@@ -12337,7 +12337,7 @@
            "emphasis": false,
            "label": "D20 results",
            "value": [
-            13
+            18
            ]
           }
          ],
@@ -12345,8 +12345,8 @@
          "equation": {
           "die_sides": 20,
           "modifier": 0,
-          "roll": 13,
-          "total": 13
+          "roll": 18,
+          "total": 18
          },
          "footprint": "compact",
          "subtitle": "Ability check",
@@ -12948,7 +12948,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 4,
-      "message_id": "wire-journal-73d85fb72b5346aeb336cad88a1a1dcb",
+      "message_id": "wire-journal-a0eea0ff676f4f9990434d8c80c71df2",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13174,7 +13174,7 @@
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
         "head": "4a7d169f1eb2668b127d423d448de1f205b68e16673bf720f4d37860a2c03a64",
-        "journal_record_id": "73d85fb72b5346aeb336cad88a1a1dcb",
+        "journal_record_id": "a0eea0ff676f4f9990434d8c80c71df2",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
@@ -13961,7 +13961,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 5,
-      "message_id": "inference-00f0ec1d89ee44b2bf5d6f81c770e7ac-assistant-tools",
+      "message_id": "inference-d09f0607aab2400abae9e9b71b92671f-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13986,7 +13986,7 @@
          ]
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-00f0ec1d89ee44b2bf5d6f81c770e7ac",
+        "inference_id": "inference-d09f0607aab2400abae9e9b71b92671f",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -14003,7 +14003,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 6,
-      "message_id": "inference-00f0ec1d89ee44b2bf5d6f81c770e7ac-tool-results",
+      "message_id": "inference-d09f0607aab2400abae9e9b71b92671f-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14014,7 +14014,7 @@
          "source_order": 3
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-00f0ec1d89ee44b2bf5d6f81c770e7ac",
+        "inference_id": "inference-d09f0607aab2400abae9e9b71b92671f",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -14039,11 +14039,11 @@
        "$json": {
         "activity": "campaign_opened",
         "activity_timing": {
-         "elapsed_ms": 2428,
+         "elapsed_ms": 1180,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 55,
+         "quiet_ms": 19,
          "revision": 6
         },
         "attempt_id": "attempt-campaign-start-790c4c479b2818ddd235a525",
@@ -14098,7 +14098,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 10,
-      "message_id": "wire-journal-d5801fc482cd4a809e04e10f17285737",
+      "message_id": "wire-journal-1cc69dad8d36414797ef8bb40eaa4c08",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14122,7 +14122,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-00f0ec1d89ee44b2bf5d6f81c770e7ac"
+            "response_id": "inference-d09f0607aab2400abae9e9b71b92671f"
            },
            "content": null,
            "role": "assistant",
@@ -14159,8 +14159,8 @@
         ],
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
-        "head": "42456eaf6b8146be4fc858bc053b4fe7f34ddfab0b3fd7ac5dc504f67a36c84d",
-        "journal_record_id": "d5801fc482cd4a809e04e10f17285737",
+        "head": "525b814f2264085f4e100673f1aac449c2847686f1345c98e33d4e7da4115cd8",
+        "journal_record_id": "1cc69dad8d36414797ef8bb40eaa4c08",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
@@ -14180,7 +14180,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 11,
-      "message_id": "inference-fb9e68f0370446f987cbd26dc65644eb-assistant-tools",
+      "message_id": "inference-d55f0c5c40b14c0a95f35006b7b2faa9-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14205,7 +14205,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-fb9e68f0370446f987cbd26dc65644eb",
+        "inference_id": "inference-d55f0c5c40b14c0a95f35006b7b2faa9",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -14222,7 +14222,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 12,
-      "message_id": "inference-fb9e68f0370446f987cbd26dc65644eb-tool-results",
+      "message_id": "inference-d55f0c5c40b14c0a95f35006b7b2faa9-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14233,7 +14233,7 @@
          "source_order": 2
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-fb9e68f0370446f987cbd26dc65644eb",
+        "inference_id": "inference-d55f0c5c40b14c0a95f35006b7b2faa9",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -14251,7 +14251,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 13,
-      "message_id": "wire-journal-a648d28b6e8d420ca4c408379da87f5e",
+      "message_id": "wire-journal-f9b75b47334148e79fc7ff29e2350863",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14275,7 +14275,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-fb9e68f0370446f987cbd26dc65644eb"
+            "response_id": "inference-d55f0c5c40b14c0a95f35006b7b2faa9"
            },
            "content": null,
            "role": "assistant",
@@ -14303,23 +14303,23 @@
          },
          {
           "c": "event",
-          "h": "2c6e512e462ec60ddd565d15fe8a20a133ce57b3e1a9fca2a5f6c440e0cee975",
+          "h": "ce2cf1355df0c39075d92c81fb6f643217c4e00251c7f9814616beee09b31adc",
           "l": "SYLVIA_GM_TOOL_CORRECTION",
           "m": {
-           "content": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 5.",
+           "content": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom.",
            "role": "user"
           }
          }
         ],
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
-        "head": "379bb8df80cfcdc135465f1bf8595d8a69808c1d83588ab2eb48dcc8a04807ca",
-        "journal_record_id": "a648d28b6e8d420ca4c408379da87f5e",
+        "head": "ca65f177b95ccdbea26a713a513490c43d9205bec7ff6993990129f216280368",
+        "journal_record_id": "f9b75b47334148e79fc7ff29e2350863",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "42456eaf6b8146be4fc858bc053b4fe7f34ddfab0b3fd7ac5dc504f67a36c84d",
+        "previous_head": "525b814f2264085f4e100673f1aac449c2847686f1345c98e33d4e7da4115cd8",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 10,
@@ -14334,7 +14334,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 14,
-      "message_id": "inference-c19c1f366f81479f8c2458304d25a1a2-assistant-tools",
+      "message_id": "inference-cd658bbc90234c788dfc2cb9968e9248-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14359,7 +14359,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-c19c1f366f81479f8c2458304d25a1a2",
+        "inference_id": "inference-cd658bbc90234c788dfc2cb9968e9248",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -14376,7 +14376,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 15,
-      "message_id": "inference-c19c1f366f81479f8c2458304d25a1a2-tool-results",
+      "message_id": "inference-cd658bbc90234c788dfc2cb9968e9248-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14387,7 +14387,7 @@
          "source_order": 5
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-c19c1f366f81479f8c2458304d25a1a2",
+        "inference_id": "inference-cd658bbc90234c788dfc2cb9968e9248",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -14405,7 +14405,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 16,
-      "message_id": "wire-journal-bdd4a2fd81a04aef943803b5b41b86a7",
+      "message_id": "wire-journal-26012d638d4f4f4080769f7d22853d1f",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14429,7 +14429,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-c19c1f366f81479f8c2458304d25a1a2"
+            "response_id": "inference-cd658bbc90234c788dfc2cb9968e9248"
            },
            "content": null,
            "role": "assistant",
@@ -14457,23 +14457,23 @@
          },
          {
           "c": "event",
-          "h": "b3ae37cd10a14cae484d7388ed68a23fda25ff1aef6bee78a186c47a5c926f72",
+          "h": "f0fca985a1045c23998624299911cc7db0eb576e0e60c40cd589ada4e3f0fdde",
           "l": "SYLVIA_GM_TOOL_CORRECTION",
           "m": {
-           "content": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 2 of 5.",
+           "content": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 1 of 2.",
            "role": "user"
           }
          }
         ],
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
-        "head": "57356b597b6d9425afd3d30ad958fddb5c53b6435bb37439e06a9b1db136b411",
-        "journal_record_id": "bdd4a2fd81a04aef943803b5b41b86a7",
+        "head": "57f6fd354a1a8e04105afcdd2957aada8cd00cb9d86d4ed3a9cbe9d86b90151b",
+        "journal_record_id": "26012d638d4f4f4080769f7d22853d1f",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "379bb8df80cfcdc135465f1bf8595d8a69808c1d83588ab2eb48dcc8a04807ca",
+        "previous_head": "ca65f177b95ccdbea26a713a513490c43d9205bec7ff6993990129f216280368",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 10,
@@ -14488,7 +14488,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 17,
-      "message_id": "inference-8f2476203f4c4416bb5a302ea101e164-assistant-tools",
+      "message_id": "inference-71e48a8efb05482daf153d39a5ce14b8-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14513,7 +14513,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-8f2476203f4c4416bb5a302ea101e164",
+        "inference_id": "inference-71e48a8efb05482daf153d39a5ce14b8",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -14530,7 +14530,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 18,
-      "message_id": "inference-8f2476203f4c4416bb5a302ea101e164-tool-results",
+      "message_id": "inference-71e48a8efb05482daf153d39a5ce14b8-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14541,7 +14541,7 @@
          "source_order": 8
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-8f2476203f4c4416bb5a302ea101e164",
+        "inference_id": "inference-71e48a8efb05482daf153d39a5ce14b8",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -14559,7 +14559,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 19,
-      "message_id": "wire-journal-cd4a80f7791544d2893080fd16709bf4",
+      "message_id": "wire-journal-8b28fbf2e2934cf29aac632dc4ff1d28",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14583,7 +14583,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-8f2476203f4c4416bb5a302ea101e164"
+            "response_id": "inference-71e48a8efb05482daf153d39a5ce14b8"
            },
            "content": null,
            "role": "assistant",
@@ -14611,23 +14611,23 @@
          },
          {
           "c": "event",
-          "h": "91cc7bef4cbcc704d9fe1ea60b523b84a66a2f537fdccc632f04570309689d83",
+          "h": "b1ef178c541ba4fb75a34827732e0fcc4f06442eb09588327182ed79394167f4",
           "l": "SYLVIA_GM_TOOL_CORRECTION",
           "m": {
-           "content": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 3 of 5.",
+           "content": "[host-seal 556c9ae36f38] SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. This is correction 2 of 2.",
            "role": "user"
           }
          }
         ],
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
-        "head": "7592f803895af6d141b3939329418228dedbbaaf8e98444d10d359b59c19ce0a",
-        "journal_record_id": "cd4a80f7791544d2893080fd16709bf4",
+        "head": "6caa61c78d604126833d1e0c2c2db3370af348adb2e3aa7353f21bb99682e0b8",
+        "journal_record_id": "8b28fbf2e2934cf29aac632dc4ff1d28",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "57356b597b6d9425afd3d30ad958fddb5c53b6435bb37439e06a9b1db136b411",
+        "previous_head": "57f6fd354a1a8e04105afcdd2957aada8cd00cb9d86d4ed3a9cbe9d86b90151b",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 10,
@@ -14642,7 +14642,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 20,
-      "message_id": "inference-ec53438810384e3f8e56759d2a320a98-assistant-tools",
+      "message_id": "inference-1d54e45d642b4b0eb51bddb16c13803a-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14667,7 +14667,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-ec53438810384e3f8e56759d2a320a98",
+        "inference_id": "inference-1d54e45d642b4b0eb51bddb16c13803a",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -14684,7 +14684,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 21,
-      "message_id": "inference-ec53438810384e3f8e56759d2a320a98-tool-results",
+      "message_id": "inference-1d54e45d642b4b0eb51bddb16c13803a-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14695,7 +14695,7 @@
          "source_order": 11
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-ec53438810384e3f8e56759d2a320a98",
+        "inference_id": "inference-1d54e45d642b4b0eb51bddb16c13803a",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -14713,7 +14713,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 22,
-      "message_id": "wire-journal-e84c937012e14d0eba688faca6483079",
+      "message_id": "wire-journal-9219b43134c048d5afa3d83f8ae40140",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14737,7 +14737,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-ec53438810384e3f8e56759d2a320a98"
+            "response_id": "inference-1d54e45d642b4b0eb51bddb16c13803a"
            },
            "content": null,
            "role": "assistant",
@@ -14766,13 +14766,13 @@
         ],
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
-        "head": "027b94f44b35984ca56fd7d7b014e88262939d54a692f426036295111c513495",
-        "journal_record_id": "e84c937012e14d0eba688faca6483079",
+        "head": "aada89c95d7641f322990de5150bec95925fc47ea3ca5aa8fd941ae34cb89c50",
+        "journal_record_id": "9219b43134c048d5afa3d83f8ae40140",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "7592f803895af6d141b3939329418228dedbbaaf8e98444d10d359b59c19ce0a",
+        "previous_head": "6caa61c78d604126833d1e0c2c2db3370af348adb2e3aa7353f21bb99682e0b8",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 10,
@@ -14787,7 +14787,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 23,
-      "message_id": "inference-3bb946bff9f84909880be8e8a1c802c6-assistant-tools",
+      "message_id": "inference-02935f4a402e46ce8d340c99fac88eda-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14812,7 +14812,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-3bb946bff9f84909880be8e8a1c802c6",
+        "inference_id": "inference-02935f4a402e46ce8d340c99fac88eda",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -14829,12 +14829,12 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 24,
-      "message_id": "inference-3bb946bff9f84909880be8e8a1c802c6-standin-mechanic-6-mechanics-contract",
+      "message_id": "inference-02935f4a402e46ce8d340c99fac88eda-standin-mechanic-6-mechanics-contract",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+        "action_id": "action-3e07c26c051e4280a378ff667736eaab",
         "activity": {
          "attempt_id": "attempt-iron-1",
          "basis_message_id": "message-iron-1",
@@ -14842,7 +14842,7 @@
         },
         "basis_message_id": "message-iron-1",
         "decision_owner": null,
-        "inference_id": "inference-3bb946bff9f84909880be8e8a1c802c6",
+        "inference_id": "inference-02935f4a402e46ce8d340c99fac88eda",
         "kind": "provider_mechanics_action_contract",
         "model_behavior": "optional",
         "operation": "d20_test",
@@ -14854,12 +14854,12 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 25,
-      "message_id": "mechanics-activity-attempt-iron-1-action-a15894284d584c5198ee4efa8f8abfa8",
+      "message_id": "mechanics-activity-attempt-iron-1-action-3e07c26c051e4280a378ff667736eaab",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+        "action_id": "action-3e07c26c051e4280a378ff667736eaab",
         "activity": {
          "attempt_id": "attempt-iron-1",
          "basis_message_id": "message-iron-1",
@@ -14873,7 +14873,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 26,
-      "message_id": "inference-3bb946bff9f84909880be8e8a1c802c6-tool-results",
+      "message_id": "inference-02935f4a402e46ce8d340c99fac88eda-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -14884,13 +14884,13 @@
          "source_order": 16
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-3bb946bff9f84909880be8e8a1c802c6",
+        "inference_id": "inference-02935f4a402e46ce8d340c99fac88eda",
         "kind": "provider_tool_results",
         "narration_facts": [
          {
           "ability": "intelligence",
           "ability_modifier": 0,
-          "adjusted_total": 13,
+          "adjusted_total": 18,
           "attack_outcome": null,
           "automatic_failure_reason": "none",
           "current_entities": {
@@ -14991,10 +14991,10 @@
            "count": 1,
            "modifier": 0,
            "results": [
-            13
+            18
            ],
            "sides": 20,
-           "total": 13
+           "total": 18
           },
           "effective_advantage": false,
           "effective_disadvantage": false,
@@ -15015,7 +15015,7 @@
         ],
         "results": [
          {
-          "content": "{\"action_id\":\"action-a15894284d584c5198ee4efa8f8abfa8\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
+          "content": "{\"action_id\":\"action-3e07c26c051e4280a378ff667736eaab\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
           "name": "tool_005cd596f8e4_d20_test",
           "role": "tool",
           "tool_call_id": "standin-mechanic-6"
@@ -15029,7 +15029,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 27,
-      "message_id": "wire-journal-c53f817d40164e608d1e3c34fd95f9ce",
+      "message_id": "wire-journal-4685860443f24e0fa77bd6150583a183",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -15053,7 +15053,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-3bb946bff9f84909880be8e8a1c802c6"
+            "response_id": "inference-02935f4a402e46ce8d340c99fac88eda"
            },
            "content": null,
            "role": "assistant",
@@ -15073,7 +15073,7 @@
           "c": "conversation",
           "k": "result:standin-mechanic-6@user:message-iron-1",
           "m": {
-           "content": "{\"action_id\":\"action-a15894284d584c5198ee4efa8f8abfa8\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
+           "content": "{\"action_id\":\"action-3e07c26c051e4280a378ff667736eaab\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
            "name": "call_mechanic",
            "role": "tool",
            "tool_call_id": "standin-mechanic-6"
@@ -15081,7 +15081,7 @@
          },
          {
           "c": "event",
-          "h": "44e0c69842a35dc71fc2fb7018b6a266612729532ddd29b6d47128855f772837",
+          "h": "f65bce51500e038d602ed850ba9d161e103c25830a507ce300b38f841445425a",
           "l": "SYLVIA_GM_EXACT_NARRATION_FACTS",
           "m": {
            "content": "[host-seal 556c9ae36f38] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control):\n[{\"ability\":\"intelligence\",\"ability_modifier\":0,\"adjusted_total\":<roll>,\"attack_outcome\":null,\"automatic_failure_reason\":\"none\",\"d20_test\":{\"count\":1,\"modifier\":0,\"results\":[<roll>],\"sides\":20,\"total\":<roll>},\"effective_advantage\":false,\"effective_disadvantage\":false,\"exhaustion_penalty\":0,\"guidance_bonus\":0,\"kind\":\"ability_check\",\"lasting_d20_modifier\":0,\"modifier\":0,\"outcome\":\"success\",\"proficiency_bonus\":2,\"proficiency_modifier\":0,\"skill\":\"investigation\",\"status\":\"committed\",\"target_number\":1,\"test_kind\":\"ability_check\",\"tool\":\"d20_test\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
@@ -15100,13 +15100,13 @@
         ],
         "epoch": "08548c61ac0a75be1b913c93",
         "generation": 0,
-        "head": "64e2ad7353117665a88033aea9a645280765710a4e14a3d1f36eab6479adad9d",
-        "journal_record_id": "c53f817d40164e608d1e3c34fd95f9ce",
+        "head": "bad5e396ab50d3d3e7e6363bab54c7bfed0e8cec7ac7ac3acb13f018023acb13",
+        "journal_record_id": "4685860443f24e0fa77bd6150583a183",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "027b94f44b35984ca56fd7d7b014e88262939d54a692f426036295111c513495",
+        "previous_head": "aada89c95d7641f322990de5150bec95925fc47ea3ca5aa8fd941ae34cb89c50",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 10,
@@ -15121,7 +15121,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 28,
-      "message_id": "inference-0312c4650e1d41d8ad6039f0200a98ca-assistant-tools",
+      "message_id": "inference-3e4f0469a5eb4a6d8cd3be757839ab9e-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -15146,7 +15146,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-0312c4650e1d41d8ad6039f0200a98ca",
+        "inference_id": "inference-3e4f0469a5eb4a6d8cd3be757839ab9e",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -15163,7 +15163,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 29,
-      "message_id": "inference-0312c4650e1d41d8ad6039f0200a98ca-tool-results",
+      "message_id": "inference-3e4f0469a5eb4a6d8cd3be757839ab9e-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -15174,7 +15174,7 @@
          "source_order": 19
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-0312c4650e1d41d8ad6039f0200a98ca",
+        "inference_id": "inference-3e4f0469a5eb4a6d8cd3be757839ab9e",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -15199,11 +15199,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 12306,
+         "elapsed_ms": 4242,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 199,
+         "quiet_ms": 19,
          "revision": 25
         },
         "attempt_id": "attempt-iron-1",
@@ -15224,7 +15224,7 @@
        "$json": {
         "event_type": "action_declared",
         "safe_payload": {
-         "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+         "action_id": "action-3e07c26c051e4280a378ff667736eaab",
          "writer": "dm"
         },
         "visibility": "internal_safe"
@@ -15278,7 +15278,7 @@
            "_ability_modifier": 0,
            "_actor_id": "participant-ea75078be7d24b5219d86dea",
            "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-           "_adjusted_total": 13,
+           "_adjusted_total": 18,
            "_attack_outcome": null,
            "_automatic_failure_reason": "none",
            "_bane_roll": null,
@@ -15301,10 +15301,10 @@
             "count": 1,
             "modifier": 0,
             "results": [
-             13
+             18
             ],
             "sides": 20,
-            "total": 13
+            "total": 18
            },
            "_disciplined_focus_spent": 0,
            "_disciplined_original_total": null,
@@ -15523,7 +15523,7 @@
              "emphasis": false,
              "label": "D20 results",
              "value": [
-              13
+              18
              ]
             }
            ],
@@ -15531,8 +15531,8 @@
            "equation": {
             "die_sides": 20,
             "modifier": 0,
-            "roll": 13,
-            "total": 13
+            "roll": 18,
+            "total": 18
            },
            "footprint": "compact",
            "subtitle": "Ability check",
@@ -17397,7 +17397,7 @@
      {
       "campaign_id": "campaign-draft-ed87b3e5209a14cf8efd6e89",
       "revision": 5,
-      "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+      "action_id": "action-3e07c26c051e4280a378ff667736eaab",
       "activation_id": null,
       "plan_id": null,
       "handoff_id": null,
@@ -17642,11 +17642,11 @@
       "sequence": 2,
       "event_type": "action_declared",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-      "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+      "action_id": "action-3e07c26c051e4280a378ff667736eaab",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+        "action_id": "action-3e07c26c051e4280a378ff667736eaab",
         "writer": "dm"
        }
       },
@@ -17659,7 +17659,7 @@
       "sequence": 3,
       "event_type": "tool_call",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-      "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+      "action_id": "action-3e07c26c051e4280a378ff667736eaab",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -17689,7 +17689,7 @@
       "sequence": 4,
       "event_type": "tool_result",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-      "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+      "action_id": "action-3e07c26c051e4280a378ff667736eaab",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -17698,7 +17698,7 @@
           "_ability_modifier": 0,
           "_actor_id": "participant-ea75078be7d24b5219d86dea",
           "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-          "_adjusted_total": 13,
+          "_adjusted_total": 18,
           "_attack_outcome": null,
           "_automatic_failure_reason": "none",
           "_bane_roll": null,
@@ -17721,10 +17721,10 @@
            "count": 1,
            "modifier": 0,
            "results": [
-            13
+            18
            ],
            "sides": 20,
-           "total": 13
+           "total": 18
           },
           "_disciplined_focus_spent": 0,
           "_disciplined_original_total": null,
@@ -17943,7 +17943,7 @@
             "emphasis": false,
             "label": "D20 results",
             "value": [
-             13
+             18
             ]
            }
           ],
@@ -17951,8 +17951,8 @@
           "equation": {
            "die_sides": 20,
            "modifier": 0,
-           "roll": 13,
-           "total": 13
+           "roll": 18,
+           "total": 18
           },
           "footprint": "compact",
           "subtitle": "Ability check",
@@ -17996,7 +17996,7 @@
       "sequence": 5,
       "event_type": "action_committed",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-      "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+      "action_id": "action-3e07c26c051e4280a378ff667736eaab",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -18056,9 +18056,9 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-ed87b3e5209a14cf8efd6e89",
-      "idempotency_key": "provider-d6059c303a2040ba9c96c6e09bd8cbef",
-      "payload_hash": "de26863df3c29ac88368e7d654311e8a975bb38b8c25b8d695468f0908c0a50d",
-      "action_id": "action-a15894284d584c5198ee4efa8f8abfa8",
+      "idempotency_key": "provider-bea4cefacd014d1d94a99c1277d0a45d",
+      "payload_hash": "2de8a04957d638d4633e98760c3fc9384be9d99e70e3270334c9ef1827eaf20e",
+      "action_id": "action-3e07c26c051e4280a378ff667736eaab",
       "status": "committed",
       "result_json": {
        "$encoding": "canonical",
@@ -18067,7 +18067,7 @@
          "_ability_modifier": 0,
          "_actor_id": "participant-ea75078be7d24b5219d86dea",
          "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-         "_adjusted_total": 13,
+         "_adjusted_total": 18,
          "_attack_outcome": null,
          "_automatic_failure_reason": "none",
          "_bane_roll": null,
@@ -18090,10 +18090,10 @@
           "count": 1,
           "modifier": 0,
           "results": [
-           13
+           18
           ],
           "sides": 20,
-          "total": 13
+          "total": 18
          },
          "_disciplined_focus_spent": 0,
          "_disciplined_original_total": null,
@@ -18312,7 +18312,7 @@
            "emphasis": false,
            "label": "D20 results",
            "value": [
-            13
+            18
            ]
           }
          ],
@@ -18320,8 +18320,8 @@
          "equation": {
           "die_sides": 20,
           "modifier": 0,
-          "roll": 13,
-          "total": 13
+          "roll": 18,
+          "total": 18
          },
          "footprint": "compact",
          "subtitle": "Ability check",
@@ -18812,7 +18812,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-campaign-start-790c4c479b2818ddd235a525",
-      "response_id": "inference-00f0ec1d89ee44b2bf5d6f81c770e7ac",
+      "response_id": "inference-d09f0607aab2400abae9e9b71b92671f",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
       "source_order": 1,
@@ -18854,7 +18854,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-fb9e68f0370446f987cbd26dc65644eb",
+      "response_id": "inference-d55f0c5c40b14c0a95f35006b7b2faa9",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 0,
@@ -18895,7 +18895,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-c19c1f366f81479f8c2458304d25a1a2",
+      "response_id": "inference-cd658bbc90234c788dfc2cb9968e9248",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 3,
@@ -18931,7 +18931,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-8f2476203f4c4416bb5a302ea101e164",
+      "response_id": "inference-71e48a8efb05482daf153d39a5ce14b8",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 6,
@@ -18966,7 +18966,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-ec53438810384e3f8e56759d2a320a98",
+      "response_id": "inference-1d54e45d642b4b0eb51bddb16c13803a",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 9,
@@ -19001,7 +19001,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-3bb946bff9f84909880be8e8a1c802c6",
+      "response_id": "inference-02935f4a402e46ce8d340c99fac88eda",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 12,
@@ -19042,7 +19042,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-0312c4650e1d41d8ad6039f0200a98ca",
+      "response_id": "inference-3e4f0469a5eb4a6d8cd3be757839ab9e",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 17,
@@ -19409,7 +19409,7 @@
   {
    "path": "config.yaml",
    "bytes": 1357,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-07T20:37:31.102402+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: gemini_generate_content\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-09T00:22:57.909895+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: gemini_generate_content\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -19429,10 +19429,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "799614fae1e24768b9d0e447699a9ce9",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675846.9776506,
-     "last_seen": 1796675846.9776506,
+     "id": "441aa3f3a1e34344858d836b7134f2ae",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775775.6731248,
+     "last_seen": 1796775775.6731248,
      "count": 1
     },
     {
@@ -19449,11 +19449,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 276.0,
-     "id": "4524a3eeabff49efb33163b7e31738d6",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675846.9779155,
-     "last_seen": 1796675846.9779155,
+     "duration_ms": 254.2,
+     "id": "a17ac55f41c545a0948813dc60bd31f6",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775775.6733136,
+     "last_seen": 1796775775.6733136,
      "count": 1
     },
     {
@@ -19470,11 +19470,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 103.6,
-     "id": "745e9266f6fc410d8d376745e4cf6da2",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675847.081662,
-     "last_seen": 1796675847.081662,
+     "duration_ms": 45.3,
+     "id": "0256d66e504f46f8a24c74bf3499b484",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775775.7186902,
+     "last_seen": 1796775775.7186902,
      "count": 1
     },
     {
@@ -19491,11 +19491,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3695.3,
-     "id": "3f66c2528ef44799b92e9fb4a949aeb9",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675850.7771313,
-     "last_seen": 1796675850.7771313,
+     "duration_ms": 2036.5,
+     "id": "d439b5d5e9294588b7887637b43a072f",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775777.7552657,
+     "last_seen": 1796775777.7552657,
      "count": 1
     },
     {
@@ -19512,11 +19512,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.8,
-     "id": "7b34c910a7734471a192d10dd804dd2d",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675850.7773998,
-     "last_seen": 1796675850.7773998,
+     "duration_ms": 1.7,
+     "id": "cf16985e9c3444fc835e28d8f687ff42",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775777.755373,
+     "last_seen": 1796775777.755373,
      "count": 1
     },
     {
@@ -19533,11 +19533,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 319.6,
-     "id": "7e67fa9183b748738ee3b8a5bf1a39a8",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675851.0969896,
-     "last_seen": 1796675851.0969896,
+     "duration_ms": 150.6,
+     "id": "d61839681f3c4df696d087212a5a5f86",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775777.9059784,
+     "last_seen": 1796775777.9059784,
      "count": 1
     },
     {
@@ -19554,11 +19554,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.6,
-     "id": "12d31ea36cc744af9d97930e08222e55",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675851.0987563,
-     "last_seen": 1796675851.0987563,
+     "duration_ms": 1.4,
+     "id": "3356aa2495b24b219200aa92f31a0af7",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775777.907422,
+     "last_seen": 1796775777.907422,
      "count": 1
     },
     {
@@ -19575,11 +19575,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.2,
-     "id": "71376ad7e6eb4a8e80fb3d5de76b6357",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675851.1001265,
-     "last_seen": 1796675851.1001265,
+     "duration_ms": 1.4,
+     "id": "5085a15dd4d640ca84ff15d4de884162",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775777.908953,
+     "last_seen": 1796775777.908953,
      "count": 1
     },
     {
@@ -19596,11 +19596,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4400.8,
-     "id": "c06d36d4cd8b4915ac9ae9f7a671bd03",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675851.100211,
-     "last_seen": 1796675851.100211,
+     "duration_ms": 2491.4,
+     "id": "ac690bf64cba496da0a470bddcb52a23",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775777.9090064,
+     "last_seen": 1796775777.9090064,
      "count": 1
     },
     {
@@ -19617,11 +19617,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 31.3,
-     "id": "c829074b0e384c3f826da04b20887e4e",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675851.1323464,
-     "last_seen": 1796675851.1323464,
+     "duration_ms": 4.8,
+     "id": "f51783c8d15f4296a350a022c65c0708",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775777.9143403,
+     "last_seen": 1796775777.9143403,
      "count": 1
     },
     {
@@ -19639,10 +19639,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.3,
-     "id": "55d69ccf2b6a4ec1b94b75e01145955a",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675851.1333492,
-     "last_seen": 1796675851.1333492,
+     "id": "a31002d4bf8b4e0597006322395f9f59",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775777.9150307,
+     "last_seen": 1796775777.9150307,
      "count": 1
     },
     {
@@ -19659,11 +19659,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 20474.3,
-     "id": "1094f102db8942d38100fa0b7b2a3d1d",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675871.6079679,
-     "last_seen": 1796675871.6079679,
+     "duration_ms": 10180.4,
+     "id": "2cf4fc98f2fd428bb499d8ed02e4f0b5",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775788.0957363,
+     "last_seen": 1796775788.0957363,
      "count": 1
     },
     {
@@ -19680,11 +19680,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 640.1,
-     "id": "ecc779b169a242f4b9fc7664cb6903b8",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675872.249289,
-     "last_seen": 1796675872.249289,
+     "duration_ms": 335.8,
+     "id": "20e01b32c6be45a6a775108bae8891ba",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775788.431978,
+     "last_seen": 1796775788.431978,
      "count": 1
     },
     {
@@ -19701,11 +19701,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 185.8,
-     "id": "cf609973a1b84f4fbfbf0fd3af1d6d95",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675872.2873378,
-     "last_seen": 1796675872.923229,
+     "duration_ms": 79.9,
+     "id": "80b3ce6e71db4048a486647c8469c70a",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775788.4620776,
+     "last_seen": 1796775788.715248,
      "count": 7
     },
     {
@@ -19722,11 +19722,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1638.2,
-     "id": "e63bd4c34d5a4d8c97de6a26ac45cef5",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675874.5649364,
-     "last_seen": 1796675874.5649364,
+     "duration_ms": 762.3,
+     "id": "df0dc8fac8b94be8ad8a33133635cd95",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775789.4778833,
+     "last_seen": 1796775789.4778833,
      "count": 1
     },
     {
@@ -19743,11 +19743,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 974.0,
-     "id": "9d164f20fc1444c5b9a544dc45587e75",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675875.5402834,
-     "last_seen": 1796675875.5402834,
+     "duration_ms": 556.6,
+     "id": "7ae8a84341e2455d9085cb24633bd4de",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775790.0348697,
+     "last_seen": 1796775790.0348697,
      "count": 1
     },
     {
@@ -19764,12 +19764,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.0,
-     "id": "18b608cde3ef4cea976528925674e136",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675875.5443752,
-     "last_seen": 1796675878.1443813,
-     "count": 2
+     "duration_ms": 3.3,
+     "id": "90a824a83baf4a56825ac19f3ff94f6e",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775790.0383017,
+     "last_seen": 1796775795.784566,
+     "count": 3
     },
     {
      "format": 1,
@@ -19785,12 +19785,33 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2590.7,
-     "id": "99218d3dace14c8b9127eaa76abe6955",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675878.1353626,
-     "last_seen": 1796675878.1353626,
+     "duration_ms": 1260.3,
+     "id": "aac7f57fef8f47baafbf3b3a6a43331f",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775791.2989023,
+     "last_seen": 1796775791.2989023,
      "count": 1
+    },
+    {
+     "format": 1,
+     "event": "command_completed",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "stream_heartbeat",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 6.1,
+     "id": "acfa42001eeb436b8dad3b746299be04",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775791.3091846,
+     "last_seen": 1796775795.3034465,
+     "count": 3
     },
     {
      "format": 1,
@@ -19806,11 +19827,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 12693.5,
-     "id": "98903bb0f90742a29862d8409214cdde",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675890.838599,
-     "last_seen": 1796675890.838599,
+     "duration_ms": 4367.2,
+     "id": "d6b691e7fee741ee9021696ac93085ff",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775795.6703289,
+     "last_seen": 1796775795.6703289,
      "count": 1
     },
     {
@@ -19827,11 +19848,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 178.7,
-     "id": "83c14407eda9461e85d0db8252781e7d",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675891.0187342,
-     "last_seen": 1796675891.0187342,
+     "duration_ms": 67.3,
+     "id": "6c7557ba92994f94842459c34cbe5592",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775795.7382812,
+     "last_seen": 1796775795.7382812,
      "count": 1
     },
     {
@@ -19848,11 +19869,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 100.4,
-     "id": "674ee936accf41db938bcfec19924bd3",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675891.1207192,
-     "last_seen": 1796675891.1207192,
+     "duration_ms": 23.1,
+     "id": "3188dfc9130244b5b1763c2047f2ad6f",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775795.7627425,
+     "last_seen": 1796775795.7627425,
      "count": 1
     },
     {
@@ -19869,32 +19890,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 135.5,
-     "id": "2c191ed6800c46dbbe0cffe4d005c1db",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675891.2608206,
-     "last_seen": 1796675891.2608206,
-     "count": 1
-    },
-    {
-     "format": 1,
-     "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
-     "runtime": "source",
-     "platform": {
-      "os": "linux"
-     },
-     "operation": "campaign_index",
-     "outcome": "ok",
-     "severity": "info",
-     "error_code": "none",
-     "error_type": "none",
-     "duration_ms": 25.9,
-     "id": "1d14b0013e124b8694aaafa5e0d290a5",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675891.2875488,
-     "last_seen": 1796675891.2875488,
+     "duration_ms": 17.5,
+     "id": "b95ac39b353f4c9fa7925803ce449346",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775795.7813656,
+     "last_seen": 1796775795.7813656,
      "count": 1
     },
     {
@@ -19912,10 +19912,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "25eac07b4e274866b354fb92289547d2",
-     "session": "d5713df022b54104b2fd6ad67f8357a8",
-     "first_seen": 1796675891.369915,
-     "last_seen": 1796675891.369915,
+     "id": "dd5000179a214800b187da048fc1f840",
+     "session": "b68574387c254cfdb2f7d93d3cfa2578",
+     "first_seen": 1796775795.8017323,
+     "last_seen": 1796775795.8017323,
      "count": 1
     }
    ]

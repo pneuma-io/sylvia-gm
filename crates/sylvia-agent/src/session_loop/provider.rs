@@ -1,6 +1,5 @@
-//! `SessionProvider = Callable[[SessionProviderInput], Iterable[ProviderEvent]]`
-//! (`agent/_session_loop.py`): what the session loop runs for one provider turn. Both the GM's
-//! provider session adapter and the Builder's session (lane 1's `builder`) are session providers.
+//! What the session loop runs for one provider turn. Both the GM's provider session adapter and
+//! the Builder's session are session providers.
 //!
 //! Python's provider is a generator the loop iterates. Here the provider is given the loop's
 //! [`SessionEvents`] and awaits [`SessionEvents::emit`] where Python yields, so each event is
@@ -42,8 +41,7 @@ pub struct SessionProviderError {
 pub enum SessionFailure {
     /// A refusal or a provider failure, as the turn phases report them.
     Turn(TurnFailure),
-    /// `AgentLoopError(reason)` itself (lane 1's `builder::runner`): `str(error)` is `message`,
-    /// the reason's user message.
+    /// The Builder runner's own failure: `message` is the reason's user message.
     AgentLoop { reason: String, message: String },
 }
 

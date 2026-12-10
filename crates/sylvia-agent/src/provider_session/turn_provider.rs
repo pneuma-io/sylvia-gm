@@ -1,10 +1,9 @@
-//! `ProviderSessionAdapter.for_turn(turn_id)` and `for_retry(model_id, provider_input=...,
-//! control=...)`: the session provider a DM turn runs and the narrator a manual retry runs.
+//! The session provider a GM turn runs, and the narrator a manual Retry runs.
 //!
-//! - **`for_turn`** runs `_turn_events` (`provider_turn::turn`, T5a-1) with the loop's events.
-//! - **`for_retry`** (T6a) is the narration-only Retry: one tool-free request from the GM's
-//!   messages and the canonical Retry data, its player-visible prose emitted as TALK. Its controls
-//!   are `retry_texts.json`, exported by `generate_retry_texts.py`.
+//! - **A turn** runs [`crate::provider_turn::turn`] with the loop's events.
+//! - **Retry** is narration only: one tool-free request from the GM's messages and the
+//!   canonical Retry data, its player-visible prose emitted as TALK. Its controls are
+//!   `retry_texts.json`.
 
 use super::context::ProviderSessionAdapter;
 use super::request::{contains_serialized_tool_call, release_provider_idle_soon};
@@ -33,9 +32,9 @@ struct TurnProvider {
     turn_id: String,
 }
 
-/// The loop's events, as the turn phases emit them. Python's loop raises its own exception and
-/// closes the generator; here the phase stops at the failed emit, and the loop is given back
-/// exactly the error its handler raised (an `AgentLoopError` and its reason included).
+/// The loop's events, as the turn phases emit them. The phase stops at a failed emit, and the
+/// loop is given back exactly the error its handler raised (an `AgentLoopError` and its reason
+/// included).
 struct LoopEvents<'a> {
     events: &'a mut dyn SessionEvents,
     raised: Option<SessionProviderError>,
@@ -83,7 +82,7 @@ impl SessionProvider for TurnProvider {
 /// The narrator `for_retry` gives.
 struct RetryProvider {
     adapter: Arc<ProviderSessionAdapter>,
-    /// `model_id`: checked nonempty, as `for_retry` refuses an empty one.
+    /// Checked nonempty, as `for_retry` refuses an empty one.
     model_id: String,
     provider_input: SessionProviderInput,
     control: Arc<ProviderControl>,
@@ -129,7 +128,6 @@ fn system(content: String) -> Tagged {
 }
 
 impl RetryProvider {
-    /// `narrate(retry_input, stream)`.
     async fn narrate_retry(
         &self,
         input: RetryNarrationInput,
@@ -213,7 +211,6 @@ impl RetryProvider {
             retry_text("retry_data_prefix"),
             json::dumps(&safe_basis, Dump::CANONICAL)
         )));
-        // `_stream_round(messages, [], control=retry_control, provider_input=provider_input)`.
         let mut round_input = self.provider_input.clone();
         round_input.control = Arc::clone(&self.control);
         let mut round = adapter
@@ -251,12 +248,12 @@ impl RetryProvider {
 }
 
 impl ProviderSessionAdapter {
-    /// `for_turn(turn_id)`: the session provider for one DM turn.
+    /// The session provider for one DM turn.
     pub fn for_turn(self: &Arc<Self>, turn_id: &str) -> Arc<dyn SessionProvider> {
         Arc::new(TurnProvider { adapter: Arc::clone(self), turn_id: turn_id.to_owned() })
     }
 
-    /// `for_retry(model_id, provider_input=..., control=...)`: the narrator for one manual retry.
+    /// The narrator for one manual retry.
     pub fn for_retry(
         self: &Arc<Self>,
         model_id: &str,

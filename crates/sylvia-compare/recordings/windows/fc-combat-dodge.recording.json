@@ -61,7 +61,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-12-07T20:41:11.497082+00:00",
+      "configured_context_observed_at": "2026-12-09T00:26:32.976551+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -2887,7 +2887,7 @@
         "tool_name": "publish_participant_artifact",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
-        "provider_response_id": "provider-response-b516179ffad4409c9961ded0f49f4271",
+        "provider_response_id": "provider-response-adac4e3cbbb14d9d980a697307715730",
         "result": {
          "success": true,
          "status": "published",
@@ -2931,7 +2931,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-4e1e4f0d64ba48da8ce59610f40b273d"
+        "provider_response_id": "provider-response-dae7403c65af44f4b298aad260f6047f"
        },
        "canonical_sequence": null
       }
@@ -18455,11 +18455,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 10097,
+         "elapsed_ms": 19892,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 53,
+         "quiet_ms": 96,
          "revision": 18
         },
         "attempt_id": "journey-combat",
@@ -21172,7 +21172,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:57310"
+     "127.0.0.1:60787"
     ],
     [
      "authorization",
@@ -23855,7 +23855,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:57310"
+     "127.0.0.1:60787"
     ],
     [
      "authorization",
@@ -26557,7 +26557,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:57310"
+     "127.0.0.1:60787"
     ],
     [
      "authorization",
@@ -33814,7 +33814,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:57310"
+     "127.0.0.1:60787"
     ],
     [
      "authorization",
@@ -41095,7 +41095,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:57310"
+     "127.0.0.1:60787"
     ],
     [
      "authorization",
@@ -41115,7 +41115,7 @@
     ],
     [
      "content-length",
-     "124743"
+     "139672"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -42570,6 +42570,469 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_33d7d96b1812_update_campaign_file",
+       "description": "Use character_updates for Ruleset-declared ordinary inventory/currency bookkeeping. Read the participant campaign reference for current fields, exact schema and revision first; submit complete replacement field values preserving unrelated holdings. Narrative attributes/facts alone never change equipment or money. Send related character changes and transaction facts together; rejection saves neither. Do not narrate success before acceptance or call failure a stale panel. Combat outcomes require their mechanics. When inventory_updates is offered, it is the active fallback for this campaign. Read campaign_state path inventory for its current holdings and revision; establish owner/holder entities in the same call when needed. Use holdings to establish or correct counts and transfers to move existing quantities. Loans, storage and returns preserve ownership; only explicit gifts/sales change it. Never infer currency exchange rates or use the fallback to bypass a Ruleset rejection. Update your durable Campaign File to the complete decided post-action truth in effect when control returns to the player. If Sylvia is holding a player-facing response, review it against that truth before committing. Store every lasting truth the response establishes or changes, including newly introduced people, places, objects, clues, relationships, promises, knowledge, scene state, and Plan Progress together in one call. Record the GM-owned outcome, not a summary of the player's request and not transient atmosphere. Use Ruleset tools for mechanics. The whole update is validated and committed together before the player sees the response. Any player-facing response and this disposition must describe the same post-action truth. Sylvia releases a settled response only after this call succeeds; it must not advance beyond or contradict the admitted durable state. Set state_change to 'unchanged' and omit all state collections only when the response changes no durable Campaign File truth; that records an unchanged decision without creating a database revision. An unchanged assessment asserts that location, scene, time, physical positions, player or NPC decisions, knowledge, relationships, people, places, objects, reveals, and Plan status are all exactly unchanged from the supplied pre-action State. An unsuccessful outcome can still change location, time, knowledge, or scene facts; record those consequences even when the player's goal remains unmet. Restating supplied Campaign State is not a change. Omit unchanged collections; an included collection must contain at least one change. Use only the declared top-level fields; do not invent convenience keys.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "state_change": {
+          "type": "string",
+          "enum": [
+           "changed",
+           "unchanged"
+          ],
+          "description": "After you compare the complete response with pre-action Campaign State, declare whether any durable truth changed. Use 'changed' when any supplied collection records new post-action truth, otherwise use 'unchanged'."
+         },
+         "state_change_summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Brief private accounting of what durably changed, or why the response leaves Campaign State exactly unchanged. This assessment is audited but is not itself stored as campaign truth. Maximum 1000 characters, including spaces and newlines. Aim for one or two short sentences well below the maximum; put full facts in their own records instead of repeating them here."
+         },
+         "entities": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+           "type": "object",
+           "properties": {
+            "entity_id": {
+             "type": "string",
+             "description": "Stable campaign identity. Reuse it when the same person, place, creature, or object changes later."
+            },
+            "entity_kind": {
+             "type": "string",
+             "description": "Plain entity kind, such as person, place, creature, or object."
+            },
+            "name": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 300,
+             "description": "Current name, 1-300 characters, appropriate to this record's visibility. An unrevealed true name from Plan or Setting preparation belongs in a gm_private entity record, not a player_known one."
+            },
+            "attributes": {
+             "type": "object",
+             "description": "Current campaign-specific facts, such as location, condition, allegiance, or status. Include the complete current values that should remain true. For a player character, never infer posture, alertness, equipment use, or another action from inventory alone."
+            },
+            "visibility": {
+             "type": "string",
+             "enum": [
+              "player_known",
+              "gm_private"
+             ],
+             "description": "Knowledge boundary for the entire entity record, including its name and attributes. Use player_known only when every included detail has been established for the player; otherwise use gm_private."
+            },
+            "known_by": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "Exact identities that have actually learned this entity state in the fiction. Do not include the player merely because the GM knows it or plans a future reveal."
+            },
+            "source_ref": {
+             "type": "string",
+             "minLength": 1,
+             "description": "Optional admitted Setting or participant source path for this identity. Omit when there is no admitted source; never send an empty string."
+            }
+           },
+           "required": [
+            "attributes",
+            "entity_id",
+            "entity_kind",
+            "known_by",
+            "name",
+            "visibility"
+           ],
+           "additionalProperties": false
+          },
+          "description": "Every change of this kind established by the current GM response. Omit this collection when none changed."
+         },
+         "facts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+           "type": "object",
+           "properties": {
+            "fact_id": {
+             "type": "string",
+             "description": "A stable identifier for this lasting campaign fact. Reuse it when a plan is completed, an obligation fulfilled, or this truth corrected. Write the complete current truth, including the outcome; earlier versions remain in history. If separate records already describe the old plan and its outcome, update the old plan record to say it is completed or superseded instead of leaving it as a current instruction."
+            },
+            "category": {
+             "type": "string",
+             "enum": [
+              "decision",
+              "relationship",
+              "discovery",
+              "promise",
+              "consequence",
+              "continuity"
+             ],
+             "description": "The kind of lasting fact established by play."
+            },
+            "text": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 2000,
+             "description": "The concise campaign-specific truth to remember (1-2000 characters). Keep separate lasting facts in separate records."
+            },
+            "visibility": {
+             "type": "string",
+             "enum": [
+              "player_known",
+              "gm_private"
+             ],
+             "description": "Knowledge boundary for the entire fact as written. Use player_known only when released play, player-authored text, or prior player-known Campaign State establishes every detail; otherwise use gm_private."
+            },
+            "known_by": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "Exact identities that have actually learned this truth in the fiction. Do not include the player merely because the GM knows it or plans a future reveal."
+            },
+            "subjects": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "Optional stable entity identifiers this fact is about."
+            }
+           },
+           "required": [
+            "category",
+            "fact_id",
+            "known_by",
+            "text",
+            "visibility"
+           ],
+           "additionalProperties": false
+          },
+          "description": "Every change of this kind established by the current GM response. Omit this collection when none changed."
+         },
+         "scenes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+           "type": "object",
+           "properties": {
+            "summary": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 2000,
+             "description": "The concise current scene situation established by play (1-2000 characters). Never add a player action or equipment posture that player text, the participant artifact, or existing Campaign State did not establish."
+            },
+            "location_id": {
+             "type": "string",
+             "description": "Optional stable current location identifier."
+            },
+            "act_id": {
+             "type": "string",
+             "enum": [
+              "act-1"
+             ],
+             "description": "Optional Campaign Plan preparation item associated with what play reached."
+            }
+           },
+           "required": [
+            "summary"
+           ],
+           "additionalProperties": false
+          },
+          "description": "Every change of this kind established by the current GM response. Omit this collection when none changed."
+         },
+         "reveals": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+           "type": "object",
+           "properties": {
+            "secret_id": {
+             "type": "string",
+             "enum": [
+              "anchor-doors-are-life-support",
+              "rift-is-one-way",
+              "v-preserved-the-lie"
+             ],
+             "description": "An established secret currently eligible to be revealed."
+            },
+            "audience": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "Exact identities that learned the secret in play."
+            }
+           },
+           "required": [
+            "audience",
+            "secret_id"
+           ],
+           "additionalProperties": false
+          },
+          "description": "Every change of this kind established by the current GM response. Omit this collection when none changed."
+         },
+         "plan_progress": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+           "type": "object",
+           "properties": {
+            "plan_item_id": {
+             "type": "string",
+             "description": "Exact private Campaign Plan item identity from this enum.",
+             "enum": [
+              "objective-1",
+              "act-1",
+              "ending:adventure-settled"
+             ]
+            },
+            "progress_status": {
+             "type": "string",
+             "enum": [
+              "introduced",
+              "engaged",
+              "deferred",
+              "resolved",
+              "retired"
+             ],
+             "description": "What play has actually done with this prepared item, never what the Plan hoped would happen. 'Introduced' means the GM made it available while the player's response remains unresolved; 'engaged' requires a player choice that interacts with it; 'deferred' means the player clearly declined, avoided, or left the introduced material behind. Deferred material remains possible but is not a current obligation. 'Resolved' means play has met all authored completion conditions and the closing event, including an explicitly allowed failure outcome. An act requires all of its linked objectives; side work cannot replace them. 'Retired' means play has made the item inapplicable, not that the act was completed. For ending:<id>, read the final act/structured/ending and resolve only after required acts/objectives and the selected immediate aftermath. This opens the player's continue/finish card; leave the after-story for their explicit Finish choice. Plan Progress is a bookmark, not a turn log: omit it when the status and practical meaning have not changed."
+            },
+            "progress_summary": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 2000,
+             "description": "Short private reason, 1-2000 characters, grounded only in what play established. Describe what was offered or changed, and record an express player choice when it changes the status. Refresh a superseded summary when the outcome, evidence, or remaining obligation changes even if the status stays engaged. Do not rewrite an existing summary merely to mention the current turn when its status and practical meaning are unchanged. Otherwise leave the player's response unresolved. Never infer the player's interest, intent, acceptance, route, or next action. Do not describe the player as weighing, considering, interested in, or drawn to an option unless player text establishes it; use neutral no-choice-yet wording instead."
+            }
+           },
+           "required": [
+            "plan_item_id",
+            "progress_status",
+            "progress_summary"
+           ],
+           "additionalProperties": false
+          },
+          "description": "Every change of this kind established by the current GM response. Omit this collection when none changed."
+         },
+         "character_updates": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+           "additionalProperties": false,
+           "properties": {
+            "fields": {
+             "additionalProperties": false,
+             "properties": {
+              "inventory": {
+               "items": {
+                "minLength": 1,
+                "type": "string"
+               },
+               "type": "array",
+               "uniqueItems": true
+              },
+              "inventory_quantities": {
+               "items": {
+                "additionalProperties": false,
+                "properties": {
+                 "inventory_item": {
+                  "minLength": 1,
+                  "type": "string"
+                 },
+                 "quantity": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer"
+                 },
+                 "removed_copies": {
+                  "items": {
+                   "minimum": 1,
+                   "type": "integer"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                 }
+                },
+                "required": [
+                 "inventory_item",
+                 "quantity"
+                ],
+                "type": "object"
+               },
+               "type": "array"
+              },
+              "spell_materials": {
+               "items": {
+                "additionalProperties": false,
+                "properties": {
+                 "attuned_plane": {
+                  "minLength": 1,
+                  "type": "string"
+                 },
+                 "components": {
+                  "items": {
+                   "minLength": 1,
+                   "type": "string"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                 },
+                 "id": {
+                  "type": "string"
+                 },
+                 "inventory_item": {
+                  "minLength": 1,
+                  "type": "string"
+                 },
+                 "kind": {
+                  "enum": [
+                   "specific",
+                   "component_pouch",
+                   "arcane_focus",
+                   "druidic_focus",
+                   "holy_symbol",
+                   "musical_instrument"
+                  ],
+                  "type": "string"
+                 },
+                 "quantity": {
+                  "maximum": 1000000,
+                  "minimum": 0,
+                  "type": "integer"
+                 },
+                 "value_cp": {
+                  "maximum": 1000000000,
+                  "minimum": 0,
+                  "type": "integer"
+                 }
+                },
+                "required": [
+                 "id",
+                 "inventory_item",
+                 "kind",
+                 "components",
+                 "quantity",
+                 "value_cp"
+                ],
+                "type": "object"
+               },
+               "type": "array"
+              }
+             },
+             "required": [
+              "inventory"
+             ],
+             "type": "object"
+            },
+            "participant_id": {
+             "minLength": 1,
+             "type": "string"
+            },
+            "expected_revision": {
+             "type": "integer",
+             "minimum": 0
+            }
+           },
+           "required": [
+            "participant_id",
+            "fields",
+            "expected_revision"
+           ],
+           "type": "object"
+          },
+          "description": "Every change of this kind established by the current GM response. Omit this collection when none changed."
+         },
+         "revised_player_facing_response": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "oneOf": [
+            {
+             "type": "object",
+             "properties": {
+              "kind": {
+               "const": "narration"
+              },
+              "text": {
+               "type": "string",
+               "minLength": 1,
+               "description": "Scene description, actions and speech attribution. Keep NPC spoken words in separate npc_utterance blocks."
+              }
+             },
+             "required": [
+              "kind",
+              "text"
+             ],
+             "additionalProperties": false
+            },
+            {
+             "type": "object",
+             "properties": {
+              "kind": {
+               "const": "npc_utterance"
+              },
+              "speaker_id": {
+               "type": "string",
+               "minLength": 1,
+               "description": "Exact current Campaign Entity or visible non-player participant ID, or an entity_id this same update records in entities. Record a named NPC as an entity and use its ID. Use anonymous only for a speaker without an ID."
+              },
+              "speaker_name": {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 80,
+               "description": "With speaker_id anonymous: the name or short description the player knows this speaker by, as the narration calls them. It labels the speech box."
+              },
+              "spoken_words": {
+               "type": "string",
+               "minLength": 1,
+               "description": "Only the words this NPC says aloud, without enclosing quotation marks. No actions, gestures, speaker names or 'she says' attribution. End this utterance when narration interrupts, then resume speech in a new npc_utterance block, even for the same speaker."
+              }
+             },
+             "required": [
+              "kind",
+              "speaker_id",
+              "spoken_words"
+             ],
+             "additionalProperties": false
+            },
+            {
+             "type": "object",
+             "properties": {
+              "kind": {
+               "const": "ooc"
+              },
+              "text": {
+               "type": "string",
+               "minLength": 1
+              }
+             },
+             "required": [
+              "kind",
+              "text"
+             ],
+             "additionalProperties": false
+            }
+           ]
+          },
+          "description": "One complete ordered response. Put scene prose in narration blocks, each NPC's spoken words only in npc_utterance.spoken_words, and any OOC reply in a separate ooc block. NPC dialogue uses an exact current Campaign Entity or visible non-player participant speaker_id, an entity_id this same update records, or the anonymous sentinel with a speaker_name. Use one narration block for a response without dialogue. Sylvia holds the response until this Campaign File disposition succeeds. The collections and response must describe the same post-action truth. If an earlier response is already held, return its complete corrected replacement or an exact copy when it is already right; never return an edit note."
+         }
+        },
+        "required": [
+         "state_change",
+         "state_change_summary",
+         "revised_player_facing_response"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -42609,7 +43072,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:57310"
+     "127.0.0.1:60787"
     ],
     [
      "authorization",
@@ -52318,11 +52781,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 10097,
+         "elapsed_ms": 19892,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 53,
+         "quiet_ms": 96,
          "revision": 18
         },
         "attempt_id": "journey-combat",
@@ -64733,7 +65196,7 @@
         },
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-b516179ffad4409c9961ded0f49f4271",
+        "provider_response_id": "provider-response-adac4e3cbbb14d9d980a697307715730",
         "result": {
          "campaign_ready": true,
          "campaign_setting": {
@@ -64776,7 +65239,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-4e1e4f0d64ba48da8ce59610f40b273d",
+        "provider_response_id": "provider-response-dae7403c65af44f4b298aad260f6047f",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -64791,11 +65254,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 474,
+         "elapsed_ms": 810,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 57,
+         "quiet_ms": 87,
          "revision": 63
         },
         "attempt_id": "sparring-build",
@@ -65245,7 +65708,7 @@
   {
    "path": "config.yaml",
    "bytes": 1609,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-07T20:41:11.497082+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: windows-dpapi-user\n      data: <protected credential>\n"
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-09T00:26:32.976551+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: windows-dpapi-user\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -65268,10 +65731,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "ad311b4c3b6843fea07b208b15ac2dc7",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676066.974646,
-     "last_seen": 1796676066.974646,
+     "id": "66d2da538c1f4ee7b56431f0dd281fb4",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775985.9550996,
+     "last_seen": 1796775985.9550996,
      "count": 1
     },
     {
@@ -65291,11 +65754,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 395.2,
-     "id": "7a3706c4cf074fcb8684afbd510ca5f7",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676066.9747612,
-     "last_seen": 1796676066.9747612,
+     "duration_ms": 680.3,
+     "id": "d6b7297f33324bb5b6355b6bfeb5985c",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775985.9552803,
+     "last_seen": 1796775985.9552803,
      "count": 1
     },
     {
@@ -65315,11 +65778,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 64.4,
-     "id": "f1c8030dbe3c4bfbac8dbe3862132894",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676067.0392325,
-     "last_seen": 1796676067.0392325,
+     "duration_ms": 117.9,
+     "id": "baf641a2749a4b59a7672e4c436fd106",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775986.0733566,
+     "last_seen": 1796775986.0733566,
      "count": 1
     },
     {
@@ -65339,11 +65802,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4140.7,
-     "id": "c58299e507af42f28e20b2d224ec0964",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676071.180007,
-     "last_seen": 1796676071.180007,
+     "duration_ms": 6366.3,
+     "id": "bdf728eb0d334f5597b2319bb8263b81",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775992.4397612,
+     "last_seen": 1796775992.4397612,
      "count": 1
     },
     {
@@ -65363,11 +65826,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 12.3,
-     "id": "751f77f616cd4851a2b353bc30ca7ca7",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676071.1800535,
-     "last_seen": 1796676071.1800535,
+     "duration_ms": 22.9,
+     "id": "ed633dc21bf348acb87e1c9234888924",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775992.439843,
+     "last_seen": 1796775992.439843,
      "count": 1
     },
     {
@@ -65387,11 +65850,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 310.7,
-     "id": "3592c5b3a1ee4fb787994683fc98af74",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676071.4908266,
-     "last_seen": 1796676071.4908266,
+     "duration_ms": 523.2,
+     "id": "dfa345a6a8ca4f188646403e8f65f9de",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775992.9630957,
+     "last_seen": 1796775992.9630957,
      "count": 1
     },
     {
@@ -65411,11 +65874,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.5,
-     "id": "27eb31435863460081b58cca2f6719ba",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676071.4933927,
-     "last_seen": 1796676071.4933927,
+     "duration_ms": 5.0,
+     "id": "00502922051a4205a37be8ef709f21a3",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775992.9681673,
+     "last_seen": 1796775992.9681673,
      "count": 1
     },
     {
@@ -65435,11 +65898,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.4,
-     "id": "d1995251d8fb420cac14b9770a7d2150",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676071.49591,
-     "last_seen": 1796676071.49591,
+     "duration_ms": 5.1,
+     "id": "71fbd5bc7719428380d82cc84683e551",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775992.9734924,
+     "last_seen": 1796775992.9734924,
      "count": 1
     },
     {
@@ -65459,11 +65922,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4918.6,
-     "id": "314d91a556134cbba9018186ceca598e",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676071.4959526,
-     "last_seen": 1796676071.4959526,
+     "duration_ms": 7703.2,
+     "id": "8b481cb3f1d84f9dae665d1a63a0a167",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775992.9736314,
+     "last_seen": 1796775992.9736314,
      "count": 1
     },
     {
@@ -65483,11 +65946,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 14.2,
-     "id": "4f4cf459f676447b8a58368aca6699fb",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676071.5105124,
-     "last_seen": 1796676071.5105124,
+     "duration_ms": 14.4,
+     "id": "3d36b889424a4165b26620d48b40a2e3",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775992.9887314,
+     "last_seen": 1796775992.9887314,
      "count": 1
     },
     {
@@ -65508,10 +65971,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.2,
-     "id": "5591184faa3b472e92b9f31005f44be4",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676071.5109594,
-     "last_seen": 1796676071.5109594,
+     "id": "17c1917af267434e9e90abafbb652ada",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775992.9895422,
+     "last_seen": 1796775992.9895422,
      "count": 1
     },
     {
@@ -65531,11 +65994,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1192.5,
-     "id": "86cd95ae3b5d49db8a920b72f8391f6b",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676072.7037516,
-     "last_seen": 1796676072.7037516,
+     "duration_ms": 1992.8,
+     "id": "856d8a51353443d8b0812c549543ed27",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775994.9827006,
+     "last_seen": 1796775994.9827006,
      "count": 1
     },
     {
@@ -65555,12 +66018,36 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 17342.1,
-     "id": "b960a668b439448798d7beb3d78f7891",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676072.7969103,
-     "last_seen": 1796676106.7655456,
-     "count": 7
+     "duration_ms": 157.6,
+     "id": "792485c9b6654cd2ab411b58f85f9c3f",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796775995.121964,
+     "last_seen": 1796775995.2800012,
+     "count": 2
+    },
+    {
+     "format": 1,
+     "event": "command_completed",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "advance_guided_campaign_draft",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 27583.1,
+     "id": "95aff7c5098d4fb0852a8377c370d323",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776022.8636022,
+     "last_seen": 1796776051.0631888,
+     "count": 5
     },
     {
      "format": 1,
@@ -65579,11 +66066,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 5438.3,
-     "id": "cf7d9941c0874992aab01836856d0fc9",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676095.7851799,
-     "last_seen": 1796676106.3227727,
+     "duration_ms": 9729.6,
+     "id": "fbba09fe90ba47d28166899bb19c837c",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776032.7893348,
+     "last_seen": 1796776050.2498548,
      "count": 2
     },
     {
@@ -65603,11 +66090,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 9367.5,
-     "id": "229fba5734954808a91955d710b23b12",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676105.155589,
-     "last_seen": 1796676105.155589,
+     "duration_ms": 15438.7,
+     "id": "2432afda6e7a4ef19326084adee32dc1",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776048.231768,
+     "last_seen": 1796776048.231768,
      "count": 1
     },
     {
@@ -65627,11 +66114,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 828.0,
-     "id": "ea3b4869eb4f47ddb21574efa8adb9fd",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676105.98402,
-     "last_seen": 1796676105.98402,
+     "duration_ms": 1444.1,
+     "id": "0970abbccdaf4bad89cd8c0afd19fa89",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776049.6763773,
+     "last_seen": 1796776049.6763773,
      "count": 1
     },
     {
@@ -65651,11 +66138,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3661.1,
-     "id": "9456dc0f545d48b894798bd99ce436d4",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676110.4268384,
-     "last_seen": 1796676110.4268384,
+     "duration_ms": 6422.4,
+     "id": "6186178f0e61476abfada0d3026b2663",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776057.4859886,
+     "last_seen": 1796776057.4859886,
      "count": 1
     },
     {
@@ -65675,11 +66162,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3089.5,
-     "id": "47005d5c7b454475aa91ac08cd56e023",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676113.5166807,
-     "last_seen": 1796676113.5166807,
+     "duration_ms": 5735.5,
+     "id": "2a1de3e3503843ec8eae679b15ab1878",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776063.221825,
+     "last_seen": 1796776063.221825,
      "count": 1
     },
     {
@@ -65699,12 +66186,60 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 33.1,
-     "id": "eb7591ec6ea642708a64f2e1d3427aaa",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676113.5507152,
-     "last_seen": 1796676113.5507152,
+     "duration_ms": 71.6,
+     "id": "b63e888e418646f4883c18346a6717b6",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776063.2947848,
+     "last_seen": 1796776063.2947848,
      "count": 1
+    },
+    {
+     "format": 1,
+     "event": "command_completed",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "stream_heartbeat",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 20.1,
+     "id": "9bccfc71240c4becb432ef6ca4ff348f",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776063.3160725,
+     "last_seen": 1796776079.3609724,
+     "count": 9
+    },
+    {
+     "format": 1,
+     "event": "command_completed",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "stream_heartbeat",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 9.0,
+     "id": "a5a234e3c40b44919fbe73a10ca2b8c5",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776081.3686545,
+     "last_seen": 1796776083.3875177,
+     "count": 2
     },
     {
      "format": 1,
@@ -65723,11 +66258,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 10356.4,
-     "id": "b320f3d63ede4f808ea2b6e820d3001c",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676123.9076138,
-     "last_seen": 1796676123.9076138,
+     "duration_ms": 20385.3,
+     "id": "f293e8db78c14ecfa6d7f0dee1ae9d20",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776083.6813512,
+     "last_seen": 1796776083.6813512,
      "count": 1
     },
     {
@@ -65747,11 +66282,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 43.8,
-     "id": "36175e8e99d745bd8bce9ec5a4bfd028",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676123.9534469,
-     "last_seen": 1796676123.9534469,
+     "duration_ms": 96.7,
+     "id": "d7ce45b87f1647d6a3585fdeaca52620",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776083.7826931,
+     "last_seen": 1796776083.7826931,
      "count": 1
     },
     {
@@ -65771,11 +66306,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 232.8,
-     "id": "235fe3a07d4f46bfa9e11af4df0ac120",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676124.1900215,
-     "last_seen": 1796676124.1900215,
+     "duration_ms": 514.8,
+     "id": "4db5184c0f464df4a5eab154ddd9451d",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776084.304599,
+     "last_seen": 1796776084.304599,
      "count": 1
     },
     {
@@ -65795,11 +66330,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 32.3,
-     "id": "d781e99ca5a3462390ba9df035efb88f",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676124.2235534,
-     "last_seen": 1796676124.2235534,
+     "duration_ms": 88.2,
+     "id": "60e6a09e001e474d94f1a4b41e015b98",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776084.3951974,
+     "last_seen": 1796776084.3951974,
      "count": 1
     },
     {
@@ -65819,11 +66354,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 30.5,
-     "id": "e84cb70c4aea42b7a163d594b3ddff2d",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676124.256793,
-     "last_seen": 1796676124.256793,
+     "duration_ms": 75.7,
+     "id": "66ff8748e94e46febf7d3cf8652d6e45",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776084.4760003,
+     "last_seen": 1796776084.4760003,
      "count": 1
     },
     {
@@ -65844,10 +66379,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "2374261c6afc4e1aaf009031bec3bf3c",
-     "session": "ea13b58bceb84788980b2cc150a24c19",
-     "first_seen": 1796676124.2710822,
-     "last_seen": 1796676124.2710822,
+     "id": "7c3630cbdf034bce965150a3d9145097",
+     "session": "522ab918e5ab4f5b8ceab9ad322a5c8d",
+     "first_seen": 1796776084.5123699,
+     "last_seen": 1796776084.5123699,
      "count": 1
     }
    ]

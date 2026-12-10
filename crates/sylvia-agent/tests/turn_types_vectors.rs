@@ -2,7 +2,7 @@
 //!
 //! Regenerate with `tests/vectors/generate_turn_types_vectors.py`. Every expected value was
 //! produced by the Python functions: the turn decisions over seeded random states (each local
-//! assigned or not, so `UnboundLocalError` is compared too), `_activity`, `ProviderControl`,
+//! assigned or not; Python's `UnboundLocalError` cases are skipped), `_activity`, `ProviderControl`,
 //! the turn's control messages, `_preparation_keeps_intent_pending`,
 //! `_mechanics_rejection_feedback` and `ProviderEvent.private_continuation`.
 
@@ -13,7 +13,7 @@ use std::time::Duration;
 use sylvia_agent::activity::{operation_category, AttemptProgress, Clock};
 use sylvia_agent::provider_session::control_texts as texts;
 use sylvia_agent::provider_turn::decisions as d;
-use sylvia_agent::provider_turn::state::{Local, ProviderTurnState};
+use sylvia_agent::provider_turn::state::ProviderTurnState;
 use sylvia_agent::session_loop::{
     mechanics_rejection_feedback, ProviderControl, ProviderEvent, SessionProviderInput,
 };
@@ -84,49 +84,45 @@ fn assign(state: &mut ProviderTurnState, name: &str, value: &J, sample_boundary:
     let flag = || value.as_bool().unwrap();
     let (o, p, k, l) = (&mut state.obligations, &mut state.progress, &mut state.decisions, &mut state.locals);
     match name {
-        "obligations.buffered_narration_needs_disposition" => {
-            o.buffered_narration_needs_disposition.set(flag())
-        }
-        "obligations.campaign_file_narration_pending" => o.campaign_file_narration_pending.set(flag()),
-        "obligations.force_campaign_file_update" => o.force_campaign_file_update.set(flag()),
-        "obligations.pending_failed_tool_call" => o.pending_failed_tool_call.set(flag()),
-        "obligations.player_intent_pending" => o.player_intent_pending.set(flag()),
-        "obligations.player_intent_resolution_required" => o.player_intent_resolution_required.set(flag()),
-        "obligations.engine_transition_review_pending" => o.engine_transition_review_pending.set(flag()),
-        "obligations.provisional_tool_prose_pending" => o.provisional_tool_prose_pending.set(flag()),
-        "progress.campaign_file_disposition_in_exchange" => {
-            p.campaign_file_disposition_in_exchange.set(flag())
-        }
-        "progress.any_commit_in_exchange" => p.any_commit_in_exchange.set(flag()),
-        "progress.campaign_file_commit_in_exchange" => p.campaign_file_commit_in_exchange.set(flag()),
-        "progress.state_changing_call_submitted" => p.state_changing_call_submitted.set(flag()),
-        "progress.round_failed" => p.round_failed.set(flag()),
-        "decisions.gm_boundary_decision" => k.gm_boundary_decision.set(flag()),
-        "decisions.player_boundary_narration" => k.player_boundary_narration.set(flag()),
-        "buffered_narration" => l.buffered_narration.set(opt(value)),
-        "required_transitions" => l.required_transitions.set(
-            (0..value.as_i64().unwrap())
+        "obligations.buffered_narration_needs_disposition" => o.buffered_narration_needs_disposition = flag(),
+        "obligations.campaign_file_narration_pending" => o.campaign_file_narration_pending = flag(),
+        "obligations.force_campaign_file_update" => o.force_campaign_file_update = flag(),
+        "obligations.pending_failed_tool_call" => o.pending_failed_tool_call = flag(),
+        "obligations.player_intent_pending" => o.player_intent_pending = flag(),
+        "obligations.player_intent_resolution_required" => o.player_intent_resolution_required = flag(),
+        "obligations.engine_transition_review_pending" => o.engine_transition_review_pending = flag(),
+        "obligations.provisional_tool_prose_pending" => o.provisional_tool_prose_pending = flag(),
+        "progress.campaign_file_disposition_in_exchange" => p.campaign_file_disposition_in_exchange = flag(),
+        "progress.any_commit_in_exchange" => p.any_commit_in_exchange = flag(),
+        "progress.campaign_file_commit_in_exchange" => p.campaign_file_commit_in_exchange = flag(),
+        "progress.state_changing_call_submitted" => p.state_changing_call_submitted = flag(),
+        "progress.round_failed" => p.round_failed = flag(),
+        "decisions.gm_boundary_decision" => k.gm_boundary_decision = flag(),
+        "decisions.player_boundary_narration" => k.player_boundary_narration = flag(),
+        "buffered_narration" => l.buffered_narration = opt(value),
+        "required_transitions" => {
+            l.required_transitions = (0..value.as_i64().unwrap())
                 .map(|index| {
                     tool(&format!("transition_{index}"), "required_engine_transition", "mechanic", "")
                 })
-                .collect(),
-        ),
-        "participant_ooc_only" => l.participant_ooc_only.set(flag()),
-        "round_has_non_narrative_call" => l.round_has_non_narrative_call.set(flag()),
-        "narration" => l.narration.set(value.as_str().unwrap().into()),
-        "provider_tool_call_required" => l.provider_tool_call_required.set(flag()),
-        "current_player_action" => l.current_player_action.set(opt(value)),
-        "previous_player_action" => l.previous_player_action.set(opt(value)),
-        "previous_player_facing_response" => l.previous_player_facing_response.set(opt(value)),
-        "campaign_file_disposition_supported" => l.campaign_file_disposition_supported.set(flag()),
-        "opening_request" => l.opening_request.set(flag()),
-        "decision_boundary" => l.decision_boundary.set((!value.is_null()).then(|| boundary(sample_boundary))),
-        "post_commit_tool_required" => l.post_commit_tool_required.set(flag()),
-        "ooc_ack_required" => l.ooc_ack_required.set(flag()),
-        "buffered_response_blocks" => l.buffered_response_blocks.set(blocks(value)),
-        "buffered_raw_response_blocks" => l.buffered_raw_response_blocks.set(blocks(value)),
-        "catalog_tool" => l.catalog_tool.set(tool("lookup", "optional", value.as_str().unwrap(), "")),
-        "behavior" => l.behavior.set(ModelToolBehavior::parse(value.as_str().unwrap()).unwrap()),
+                .collect()
+        }
+        "participant_ooc_only" => l.participant_ooc_only = flag(),
+        "round_has_non_narrative_call" => l.round_has_non_narrative_call = flag(),
+        "narration" => l.narration = value.as_str().unwrap().into(),
+        "provider_tool_call_required" => l.provider_tool_call_required = flag(),
+        "current_player_action" => l.current_player_action = opt(value),
+        "previous_player_action" => l.previous_player_action = opt(value),
+        "previous_player_facing_response" => l.previous_player_facing_response = opt(value),
+        "campaign_file_disposition_supported" => l.campaign_file_disposition_supported = flag(),
+        "opening_request" => l.opening_request = flag(),
+        "decision_boundary" => l.decision_boundary = (!value.is_null()).then(|| boundary(sample_boundary)),
+        "post_commit_tool_required" => l.post_commit_tool_required = flag(),
+        "ooc_ack_required" => l.ooc_ack_required = flag(),
+        "buffered_response_blocks" => l.buffered_response_blocks = blocks(value),
+        "buffered_raw_response_blocks" => l.buffered_raw_response_blocks = blocks(value),
+        "catalog_tool" => l.catalog_tool = Some(tool("lookup", "optional", value.as_str().unwrap(), "")),
+        "behavior" => l.behavior = ModelToolBehavior::parse(value.as_str().unwrap()),
         other => panic!("unknown local {other}"),
     }
 }
@@ -147,13 +143,6 @@ fn provider_input(role: &str) -> SessionProviderInput {
     SessionProviderInput::new(session, history, Vec::new(), Arc::new(ProviderControl::new()))
 }
 
-fn outcome(result: Local<bool>) -> J {
-    match result {
-        Ok(value) => J::Bool(value),
-        Err(error) => serde_json::json!({"unbound": error.message()}),
-    }
-}
-
 #[test]
 fn decisions_match_python() {
     let vectors = vectors();
@@ -169,7 +158,7 @@ fn decisions_match_python() {
         let atomic = case["atomic"].as_bool().unwrap();
         let position = case["position"].as_i64().unwrap();
         let s = &state;
-        let results: Vec<(&str, Local<bool>)> = vec![
+        let results: Vec<(&str, bool)> = vec![
             ("buffered_narration_is_settled", d::buffered_narration_is_settled(s)),
             ("required_transition_can_run", d::required_transition_can_run(s)),
             ("actor_decision_can_be_requested", d::actor_decision_can_be_requested(s)),
@@ -214,24 +203,18 @@ fn decisions_match_python() {
         let expected = case["results"].as_object().unwrap();
         assert_eq!(results.len(), expected.len(), "every Python predicate is checked");
         for (name, result) in results {
+            // Python raised `UnboundLocalError` for a field its phase had not assigned yet; every
+            // field now has a value, so only Python's answered cases compare.
+            if expected[name].get("unbound").is_some() {
+                continue;
+            }
             assert_same_json(
-                &outcome(result),
+                &J::Bool(result),
                 &expected[name],
                 format!("case {index}, {name}, state {}", case["assigned"]),
             );
         }
     }
-}
-
-#[test]
-fn an_unbound_local_reaches_the_owner_as_python_s_error() {
-    let error: CodedError = d::round_needs_gm_decision(&ProviderTurnState::default()).unwrap_err().into();
-    assert_eq!(error.code, "internal_error");
-    assert_eq!(error.error_type, Some("UnboundLocalError"));
-    assert_eq!(
-        error.message,
-        "cannot access local variable 'gm_boundary_decision' where it is not associated with a value"
-    );
 }
 
 #[test]
