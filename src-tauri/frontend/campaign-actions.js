@@ -544,10 +544,12 @@
     const active = document.activeElement;
     const lost = !active || active === document.body || active === document.documentElement || !focusUsable(active);
     if (!lost && !(focusParkedOnTitle && active === title)) return;
-    // Stop while the Game Master works, else the message box, else the turn's Manual Retry.
-    const target = [$('stop-btn'), $('player-input'), $('chronology')?.querySelector('.retry-card button')].find(
-      focusUsable,
-    );
+    // Stop while the Game Master works, then the message box, then the turn's Retry; Retry comes
+    // first while the interrupted turn needs it to continue.
+    const retry = $('chronology')?.querySelector('.retry-card button');
+    const basis = selectedActivity()?.retryBasis;
+    const order = basis && !basis.can_redirect ? [retry, $('player-input')] : [$('player-input'), retry];
+    const target = [$('stop-btn'), ...order].find(focusUsable);
     if (target) {
       target.focus({ preventScroll: true });
     } else if (lost && title) {
