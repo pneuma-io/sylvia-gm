@@ -119,15 +119,7 @@ impl ProviderSessionAdapter {
         let model = provider.model_info();
         let (transport, provider_key) =
             (model.map(|model| model.transport.as_str()), model.map(|model| model.provider_key.as_str()));
-        // A connection whose model chose the Classic Game Master context (#117): 0.4.1's request
-        // assembly with the tool list of each round, unless the engineering settings
-        // (`SYLVIA_GM_CONTEXT_MODE`, `SYLVIA_GM_TOOL_LIST`) name a mode or a list.
-        let classic = model.and_then(|model| model.gm_context.as_deref()) == Some("classic");
-        let context_mode = match sylvia_provider::context_mode::context_mode_setting(environment) {
-            None if classic => LEGACY_MODE.to_owned(),
-            _ => context_mode(environment, transport, provider_key),
-        };
-        let classic_list = classic && !crate::context_ledger::tool_list_named(environment);
+        let context_mode = context_mode(environment, transport, provider_key);
         // `deferred` declares the fixed catalog once with Ruleset mechanics deferred: `native`
         // where the route's provider defers tools itself, else Sylvia's `loader`.
         let deferred_tool_list = crate::context_ledger::deferred_tool_list(
@@ -135,12 +127,10 @@ impl ProviderSessionAdapter {
             transport,
             provider_key,
             model.map(|model| model.wire_model_id()),
-        )
-        .filter(|_| !classic_list);
-        let fixed_tool_list = !classic_list
-            && (crate::context_ledger::fixed_tool_list(environment) || deferred_tool_list.is_some());
-        let one_tool_list =
-            !classic_list && crate::context_ledger::stable_tool_list(environment, transport, provider_key);
+        );
+        let fixed_tool_list =
+            crate::context_ledger::fixed_tool_list(environment) || deferred_tool_list.is_some();
+        let one_tool_list = crate::context_ledger::stable_tool_list(environment, transport, provider_key);
         let loader_by_room = deferred_tool_list == Some(crate::context_ledger::LOADER_DEFERRAL)
             && !crate::context_ledger::tool_list_named(environment);
         if let Some(plan_text) = &campaign_plan_text {

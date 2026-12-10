@@ -1313,17 +1313,12 @@ impl AnthropicEnvironment {
         headers
     }
 
-    /// `context_mode(transport="anthropic_messages", provider_key=...) == LEDGER_MODE`, read
-    /// from this environment's `SYLVIA_GM_CONTEXT_MODE`. A model whose connection chose the
-    /// Classic Game Master context (#117) uses the legacy assembly unless the setting names a mode.
-    fn ledger(&self, provider_key: &str, classic: bool) -> bool {
+    /// Whether this environment's `SYLVIA_GM_CONTEXT_MODE` leaves the Claude API on the ledger.
+    fn ledger(&self, provider_key: &str) -> bool {
         let environment = crate::config::env::Environment::from_vars(
             vec![(crate::context_mode::MODE_ENV.to_owned(), self.context_mode.clone())],
             cfg!(windows),
         );
-        if classic && crate::context_mode::context_mode_setting(&environment).is_none() {
-            return false;
-        }
         crate::context_mode::context_mode(
             &environment,
             Some(crate::types::transport::ANTHROPIC_MESSAGES),
@@ -1387,9 +1382,8 @@ impl AnthropicProvider {
         let sdk_base = trimmed.strip_suffix("/v1").unwrap_or(trimmed);
         let endpoint = crate::request_url::sdk_endpoint(sdk_base, "/v1/messages")
             .map_err(|error| BuildError::InvalidUrl(error.0))?;
-        let classic = model_info.gm_context.as_deref() == Some("classic");
         let cache_breakpoints =
-            model_info.provider_key == "anthropic" && environment.ledger(&model_info.provider_key, classic);
+            model_info.provider_key == "anthropic" && environment.ledger(&model_info.provider_key);
         Ok(Self {
             base_url: base_url.to_owned(),
             opencode: crate::routes::is_opencode_inference(base_url).map_err(|error| error.0),

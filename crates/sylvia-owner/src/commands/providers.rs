@@ -129,7 +129,6 @@ pub async fn handle_save_provider_settings(ctx: &DispatchContext, params: &JsonM
         headers: param(params, "headers")?,
         supports_streaming: param(params, "supports_streaming")?,
         supports_tools: param(params, "supports_tools")?,
-        gm_context: param(params, "gm_context")?,
         ..SaveProvider::default()
     };
     let path = config_path(ctx);

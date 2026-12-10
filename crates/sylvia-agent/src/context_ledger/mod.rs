@@ -190,8 +190,7 @@ pub fn stable_tool_list(
     ))
 }
 
-/// Whether `SYLVIA_GM_TOOL_LIST` names a tool list, which then applies whatever the route or
-/// the connection's Game Master context says.
+/// Whether `SYLVIA_GM_TOOL_LIST` names a tool list, which then applies whatever the route says.
 pub fn tool_list_named(environment: &Environment) -> bool {
     TOOL_LISTS.contains(&tool_list_value(environment).as_str())
 }
