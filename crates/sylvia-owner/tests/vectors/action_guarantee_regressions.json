@@ -1,0 +1,183 @@
+{
+  "purpose": "Minimized cases the action guarantee test found (crates/sylvia-owner/tests/action_guarantee.rs), each replayed on every run by saved_regressions_keep_the_promise. A case is a setting (a fixture of the test), its calls in order, and optionally an open state its last calls must close.",
+  "cases": [
+    {
+      "found": "accepted_then_failed: spending a resource the target doesn't have",
+      "setting": "mapped",
+      "steps": [
+        {
+          "tool": "spend_srd_resource",
+          "parameters": {
+            "amount": 8,
+            "resource": "spell_slot_5",
+            "target": "wolf-1"
+          }
+        }
+      ]
+    },
+    {
+      "found": "accepted_then_failed: spending more of a resource than the target has",
+      "setting": "mapped",
+      "steps": [
+        {
+          "tool": "spend_srd_resource",
+          "parameters": {
+            "amount": 7,
+            "hit_die_class": "the north gate",
+            "resource": "spell_slot_7",
+            "target": "neri"
+          }
+        }
+      ]
+    },
+    {
+      "found": "accepted_then_failed: an advancement award with free-text evidence",
+      "setting": "mapped",
+      "steps": [
+        {
+          "tool": "award_srd_advancement",
+          "parameters": {
+            "award_id": "the north gate",
+            "character": "neri",
+            "character_state": "neri",
+            "evidence": "a quiet word",
+            "xp": 1
+          }
+        }
+      ]
+    },
+    {
+      "found": "accepted_then_failed: a move whose entry choice names a source the scene doesn't have",
+      "setting": "mapped",
+      "steps": [
+        {
+          "tool": "move_srd_scene_creature",
+          "parameters": {
+            "actor_state": "neri",
+            "celestial_entry_choices": [
+              {
+                "light": "searing",
+                "source_id": "a quiet word"
+              }
+            ],
+            "destination": [
+              9.0,
+              7.0,
+              26.0
+            ],
+            "difficult_terrain": false,
+            "known_spell_effect": true
+          }
+        }
+      ]
+    },
+    {
+      "found": "accepted_then_failed: a scene whose map id isn't a valid identity (a spatial query refusing a path inside the scene input)",
+      "setting": "exploring",
+      "steps": [
+        {
+          "tool": "start_combat_encounter_entities",
+          "parameters": {
+            "combat_scenes": [
+              {
+                "entities": [
+                  {
+                    "active": true,
+                    "facing": [
+                      3.0
+                    ],
+                    "footprint": {
+                      "kind": "box"
+                    },
+                    "height": 29.0,
+                    "id": "the north gate",
+                    "map_id": "moonlit",
+                    "metadata": {},
+                    "movement": "blocking",
+                    "position": [
+                      12.0
+                    ],
+                    "visibility": "opaque"
+                  }
+                ],
+                "format": 1,
+                "geometry": [
+                  {
+                    "active": false,
+                    "destroyed": {
+                      "active": true,
+                      "movement": "passable",
+                      "visibility": "opaque"
+                    },
+                    "id": "moonlit",
+                    "map_id": "moonlit",
+                    "movement": "passable",
+                    "visibility": "opaque",
+                    "volume": {
+                      "kind": "box",
+                      "max": [
+                        28.0
+                      ],
+                      "min": [
+                        8.0
+                      ]
+                    }
+                  }
+                ],
+                "map": {
+                  "bounds": {
+                    "max": [
+                      20.0
+                    ],
+                    "min": [
+                      16.0
+                    ]
+                  },
+                  "grid": {
+                    "cell_size": 9.0,
+                    "origin": [
+                      4.0
+                    ],
+                    "unit": "ft"
+                  },
+                  "id": "a quiet word",
+                  "layers": [
+                    {
+                      "id": "a quiet word",
+                      "max_elevation": 10.0,
+                      "min_elevation": 17.0
+                    }
+                  ],
+                  "revision": 20
+                },
+                "terrain": [
+                  {
+                    "cell": [
+                      10
+                    ],
+                    "cost": 21.0,
+                    "layer_id": "the north gate"
+                  }
+                ],
+                "zones": [
+                  {
+                    "id": "moonlit",
+                    "map_id": "the north gate",
+                    "shape": {
+                      "kind": "cylinder"
+                    }
+                  }
+                ]
+              }
+            ],
+            "first_actor": "neri",
+            "first_surprised": false,
+            "second_actor": "wolf-1",
+            "second_surprised": false,
+            "tie_winner": "second"
+          }
+        }
+      ]
+    }
+  ]
+}

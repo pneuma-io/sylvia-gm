@@ -1,22 +1,46 @@
 //! The guarantee test over every action tool (docs/design/engine-actions.md, section 9): generated
 //! calls of every public SRD Lite tool against the real owner and SQLite, checked against a small
-//! model of the promise. A refusal saves nothing and is never `tool_execution_failed`; an accepted
-//! call leaves no guarantee gap and no failed execution; and after any calls, ending the turn and
-//! the fight succeed and leave nothing pending.
+//! model of the promise that knows nothing of the Ruleset:
 //!
-//! Each tool starts from the same fixture: the bundled Rift Awakening party in a mapped fight with
-//! a wolf, the bard's turn begun. The fixture's database is built once and copied for each tool.
+//! 1. a refusal leaves the revision unchanged, has a code and a reason, names the input it
+//!    blames in its field paths, and is never `tool_execution_failed`;
+//! 2. an accepted call leaves no guarantee gap and no failed execution, and a choice it asks can
+//!    be answered;
+//! 3. every pending state an accepted call opens can be completed, and abandoned where its kind
+//!    declares an abandon exit (the Ruleset's own `action_guarantees` declarations);
+//! 4. after any calls, ending the turn and the fight succeed and leave nothing open.
+//!
+//! The calls come in five shapes: choices only, with every fact omitted; facts that contradict the
+//! map; the target out of range; random schema-valid values; and theatre of the mind, where no
+//! map answers a fact. They run in four fixtures built once each: the bundled Rift Awakening bard
+//! in a mapped fight with a wolf 30 ft away, the same with the wolf 300 ft away, the map after the
+//! fight (mapped exploration), and the two with no map and no fight (SRD Lite fights always have a
+//! map, so theatre of the mind is out of combat).
+//!
+//! Each tool's calls come from its own seeded stream, so a run of some tools
+//! (`SYLVIA_ACTION_GUARANTEE_TOOLS`) repeats the full run's calls. `SYLVIA_ACTION_GUARANTEE_CASES`
+//! sets the calls per tool and shape (2 by default), `SYLVIA_ACTION_GUARANTEE_SHARD=i/n` runs a
+//! share of the tools, `SYLVIA_ACTION_GUARANTEE_JOBS` the tools checked at once, and
+//! `SYLVIA_ACTION_GUARANTEE_VERBOSE` prints every call. A failing case is shrunk (steps, then
+//! optional inputs, then values) and printed as a `REGRESSION` line; once fixed, it goes in
+//! `tests/vectors/action_guarantee_regressions.json`, which `saved_regressions_keep_the_promise`
+//! replays on every run.
 
 use serde_json::{json, Value as J};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use sylvia_agent::builder::ruleset_tests::prepare_campaign;
-use sylvia_app::authority::actions::{execute_action, ActionError, ActionExecution};
+use sylvia_app::authority::actions::{
+    execute_action, resolve_mechanics_choice, ActionError, ActionExecution,
+};
 use sylvia_app::authority::campaign_creation::create_campaign;
 use sylvia_app::authority::{snapshots, turns};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::initial_character_state::verify_initial_character_state;
 use sylvia_base::JsonMap;
-use sylvia_domain::authority::{ActionCommand, ActionStatus, WriterRole};
+use sylvia_domain::authority::{ActionCommand, ActionStatus, ResolveMechanicsChoiceCommand, WriterRole};
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
 const CAMPAIGN: &str = "guarantee-campaign";
@@ -24,6 +48,7 @@ const OWNER: &str = "guarantee-owner";
 /// The turn `prepare_campaign`'s campaign opens with.
 const TURN: &str = "scenario-turn-0";
 const PACKAGE: &str = "sylvia.srd-lite.bg3";
+const REGRESSIONS: &str = "crates/sylvia-owner/tests/vectors/action_guarantee_regressions.json";
 
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -31,6 +56,10 @@ fn repository() -> PathBuf {
 
 fn read_json(path: &str) -> J {
     serde_json::from_slice(&std::fs::read(repository().join(path)).unwrap()).unwrap()
+}
+
+fn verbose() -> bool {
+    std::env::var_os("SYLVIA_ACTION_GUARANTEE_VERBOSE").is_some()
 }
 
 /// One member of the shipped Rift Awakening party, and its SRD entity state as a ready campaign
@@ -103,48 +132,163 @@ async fn close(store: StoreHandle, thread: StoreThread) {
     let _ = tokio::task::spawn_blocking(move || thread.join()).await;
 }
 
-/// One call: the owner's answer, as the model reads it.
-enum Answer {
-    Refused { code: String, message: String },
-    Committed { result: JsonMap },
-    Failed { result: JsonMap },
-    Awaiting,
+async fn revision(store: &StoreHandle) -> i64 {
+    snapshots::snapshot(store, CAMPAIGN).await.unwrap().state.revision
 }
 
-async fn call(store: &StoreHandle, sequence: &mut usize, tool: &str, parameters: J) -> Answer {
+/// Where a case runs: the fixtures, each built once.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+enum Setting {
+    /// A mapped fight, the wolf 30 ft from the bard, the bard's turn begun.
+    Mapped,
+    /// The same, the wolf 300 ft away.
+    Far,
+    /// The bard and the wolf with no map and no fight: theatre of the mind.
+    Theatre,
+    /// The map after the fight ended: mapped exploration.
+    Exploring,
+}
+
+impl Setting {
+    const ALL: [Setting; 4] = [Setting::Mapped, Setting::Far, Setting::Theatre, Setting::Exploring];
+
+    fn name(self) -> &'static str {
+        match self {
+            Setting::Mapped => "mapped",
+            Setting::Far => "far",
+            Setting::Theatre => "theatre",
+            Setting::Exploring => "exploring",
+        }
+    }
+
+    fn named(name: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|setting| setting.name() == name)
+            .unwrap_or_else(|| panic!("setting {name}"))
+    }
+}
+
+/// The calls' shapes (section 9), each with the setting it runs in.
+#[derive(Clone, Copy, Debug)]
+enum Shape {
+    ChoicesOnly,
+    ContradictingFacts,
+    OutOfRange,
+    Random,
+    TheatreOfTheMind,
+}
+
+/// Each setting's shapes, run as one sequence of calls: a sequence copies its fixture once.
+const RUNS: [(Setting, &[Shape]); 4] = [
+    (Setting::Mapped, &[Shape::ChoicesOnly, Shape::ContradictingFacts, Shape::Random]),
+    (Setting::Exploring, &[Shape::ChoicesOnly, Shape::ContradictingFacts]),
+    (Setting::Far, &[Shape::OutOfRange]),
+    (Setting::Theatre, &[Shape::TheatreOfTheMind]),
+];
+
+/// One call: the owner's answer, as the model reads it.
+enum Answer {
+    Refused {
+        code: String,
+        message: String,
+        paths: Vec<String>,
+    },
+    Committed {
+        result: JsonMap,
+    },
+    Failed {
+        result: JsonMap,
+    },
+    /// A choice the owner couldn't take an answer for.
+    Unanswerable {
+        message: String,
+    },
+}
+
+impl Answer {
+    fn describe(&self) -> String {
+        match self {
+            Answer::Refused { code, message, paths } => {
+                format!("refused {code} {paths:?}: {}", message.chars().take(200).collect::<String>())
+            }
+            Answer::Committed { .. } => "committed".into(),
+            Answer::Failed { result } => format!("FAILED {}", J::Object(result.clone())),
+            Answer::Unanswerable { message } => format!("UNANSWERABLE {message}"),
+        }
+    }
+}
+
+fn refused(error: ActionError) -> Answer {
+    match error {
+        ActionError::Domain(error) => Answer::Refused {
+            code: error.code().unwrap_or_default().to_owned(),
+            message: error.message().to_owned(),
+            paths: error.mechanics().map(|details| details.field_paths.clone()).unwrap_or_default(),
+        },
+        ActionError::Store(error) => {
+            Answer::Refused { code: "store".into(), message: error.to_string(), paths: Vec::new() }
+        }
+    }
+}
+
+/// Runs one call; a choice it asks is answered with its first option, as many times as it asks.
+async fn call(store: &StoreHandle, sequence: &mut usize, tool: &str, parameters: &J) -> Answer {
     *sequence += 1;
-    let revision = snapshots::snapshot(store, CAMPAIGN).await.unwrap().state.revision;
     let command = ActionCommand {
         campaign_id: CAMPAIGN.into(),
         action_id: format!("action-{sequence}"),
         idempotency_key: format!("key-{sequence}"),
         owner_id: OWNER.into(),
         writer: WriterRole::Dm,
-        expected_revision: revision,
+        expected_revision: revision(store).await,
         turn_id: TURN.into(),
         package_id: PACKAGE.into(),
         tool_name: tool.into(),
         parameters: parameters.as_object().cloned().unwrap_or_default(),
         initiating_session_id: None,
     };
-    match execute_action(store, OWNER, &command).await {
-        Ok(ActionExecution::Receipt(receipt)) if receipt.status == ActionStatus::Committed => {
-            Answer::Committed { result: receipt.result }
-        }
-        Ok(ActionExecution::Receipt(receipt)) => Answer::Failed { result: receipt.result },
-        Ok(ActionExecution::AwaitingChoice(_)) => Answer::Awaiting,
-        Err(ActionError::Domain(error)) => Answer::Refused {
-            code: error.code().unwrap_or_default().to_owned(),
-            message: error.message().to_owned(),
-        },
-        Err(ActionError::Store(error)) => {
-            Answer::Refused { code: "store".into(), message: error.to_string() }
+    let mut execution = execute_action(store, OWNER, &command).await;
+    for answer in 0.. {
+        match execution {
+            Ok(ActionExecution::Receipt(receipt)) if receipt.status == ActionStatus::Committed => {
+                return Answer::Committed { result: receipt.result }
+            }
+            Ok(ActionExecution::Receipt(receipt)) => return Answer::Failed { result: receipt.result },
+            Err(error) => return refused(error),
+            Ok(ActionExecution::AwaitingChoice(awaiting)) => {
+                let Some(option) = awaiting.choice.options.first() else {
+                    return Answer::Unanswerable {
+                        message: format!("{} offers no option", awaiting.choice.choice_id),
+                    };
+                };
+                if answer == 16 {
+                    return Answer::Unanswerable { message: "it asks more than 16 choices".into() };
+                }
+                let resolution = ResolveMechanicsChoiceCommand {
+                    campaign_id: CAMPAIGN.into(),
+                    action_id: awaiting.action_id.clone(),
+                    resolution_id: format!("resolution-{sequence}-{answer}"),
+                    owner_id: OWNER.into(),
+                    expected_revision: revision(store).await,
+                    choice_id: awaiting.choice.choice_id.clone(),
+                    option_id: option.option_id.clone(),
+                    session_id: None,
+                    choice_sequence: awaiting.choice_sequence,
+                };
+                execution = resolve_mechanics_choice(store, OWNER, &resolution).await;
+                if let Err(error) = execution {
+                    let refusal = refused(error);
+                    return Answer::Unanswerable { message: refusal.describe() };
+                }
+            }
         }
     }
+    unreachable!()
 }
 
-/// The fixture: the party and a wolf 30 ft away on a mapped field, the bard's turn begun.
-async fn fixture(directory: &Path) -> PathBuf {
+/// The fixture for one setting.
+async fn fixture(directory: &Path, setting: Setting) -> PathBuf {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
     let archive = bundled.bundled_srd_archive().unwrap();
     let (bard, bard_state) = rift_member(0, "neri");
@@ -152,48 +296,338 @@ async fn fixture(directory: &Path) -> PathBuf {
         "participants": [bard],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
     });
-    let path = directory.join("fixture.sqlite3");
+    let path = directory.join(format!("fixture-{}.sqlite3", setting.name()));
     let (store, thread) = open(&path).await;
     let mut create = prepare_campaign(&store, &archive, scenario.as_object().unwrap()).await.unwrap();
     create.campaign_id = Some(CAMPAIGN.into());
     create_campaign(&store, &create).await.unwrap();
     assert_eq!(turns::current_open_turn(&store, CAMPAIGN).await.unwrap().as_deref(), Some(TURN));
+    let (reach, wolf_x) = if setting == Setting::Far { (400, 300.0) } else { (60, 30.0) };
+    let start = json!({"first_actor": "neri", "second_actor": "wolf-1",
+        "first_surprised": false, "second_surprised": false, "tie_winner": "first",
+        "combat_scenes": [{"format": 1,
+            "map": {"id": "field", "revision": 1, "bounds": {"min": [-reach, -reach, 0], "max": [reach, reach, 20]},
+                    "grid": {"cell_size": 5, "unit": "ft", "origin": [-reach, -reach]},
+                    "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 20}]},
+            "entities": [body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [wolf_x, 0.0, 0.0], "beast")],
+            "geometry": [], "zones": [], "terrain": []}]});
+    let mut steps = vec![(
+        "prepare_srd_creature",
+        json!({"creature_id": "wolf-1", "name": "Wolf", "source": "SRD 5.2.1 Wolf stat block.",
+        "armor_class": 12, "hit_points": 11, "speed": 40, "size_rank": 2, "initiative_modifier": 2,
+        "creature_type": "beast", "strength_score": 14, "dexterity_score": 15, "constitution_score": 12,
+        "intelligence_score": 3, "wisdom_score": 12, "charisma_score": 6}),
+    )];
+    if setting != Setting::Theatre {
+        steps.push(("start_combat_encounter_entities", start));
+        steps.push(("begin_combat_turn", json!({})));
+    }
     let mut sequence = 0;
-    for (tool, parameters) in [
-        (
-            "prepare_srd_creature",
-            json!({"creature_id": "wolf-1", "name": "Wolf", "source": "SRD 5.2.1 Wolf stat block.",
-            "armor_class": 12, "hit_points": 11, "speed": 40, "size_rank": 2, "initiative_modifier": 2,
-            "creature_type": "beast", "strength_score": 14, "dexterity_score": 15, "constitution_score": 12,
-            "intelligence_score": 3, "wisdom_score": 12, "charisma_score": 6}),
-        ),
-        (
-            "start_combat_encounter_entities",
-            json!({"first_actor": "neri", "second_actor": "wolf-1",
-            "first_surprised": false, "second_surprised": false, "tie_winner": "first",
-            "combat_scenes": [{"format": 1,
-                "map": {"id": "field", "revision": 1, "bounds": {"min": [-60, -60, 0], "max": [60, 60, 20]},
-                        "grid": {"cell_size": 5, "unit": "ft", "origin": [-60, -60]},
-                        "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 20}]},
-                "entities": [body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")],
-                "geometry": [], "zones": [], "terrain": []}]}),
-        ),
-        ("begin_combat_turn", json!({})),
-    ] {
-        match call(&store, &mut sequence, tool, parameters).await {
+    for (tool, parameters) in steps {
+        match call(&store, &mut sequence, tool, &parameters).await {
             Answer::Committed { .. } => {}
-            Answer::Refused { message, .. } => panic!("fixture {tool}: {message}"),
-            _ => panic!("fixture {tool} did not commit"),
+            other => panic!("fixture {} {tool}: {}", setting.name(), other.describe()),
         }
+    }
+    // The bard acts in every fight fixture, whichever way initiative fell.
+    let active = |state: &JsonMap| {
+        state.get(&format!("{PACKAGE}.combat")).map(|combat| combat["active_actor"].clone())
+    };
+    if setting != Setting::Theatre
+        && active(&snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.state) != Some(json!("neri"))
+    {
+        for tool in ["end_combat_turn", "advance_combat_encounter_turn", "begin_combat_turn"] {
+            let parameters = json!({});
+            match call(&store, &mut sequence, tool, &parameters).await {
+                Answer::Committed { .. } => {}
+                other => panic!("fixture {} {tool}: {}", setting.name(), other.describe()),
+            }
+        }
+    }
+    if setting == Setting::Exploring {
+        match call(&store, &mut sequence, "end_combat_encounter", &json!({"end_reason": "fighting_stopped"}))
+            .await
+        {
+            Answer::Committed { .. } => {}
+            other => panic!("fixture exploring end_combat_encounter: {}", other.describe()),
+        }
+        let state = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state;
+        assert!(
+            state
+                .state
+                .get(&format!("{PACKAGE}.state"))
+                .is_some_and(|lasting| lasting["spatial_scene"].is_object()),
+            "the map outlasts the fight"
+        );
     }
     close(store, thread).await;
     path
+}
+
+/// A pending kind the Ruleset declares (`action_guarantees.pending`), as the model reads it.
+struct Kind {
+    kind: String,
+    collection: String,
+    kind_field: String,
+    open_when: Option<(String, String)>,
+    id_field: Option<String>,
+    complete: (String, String),
+    abandon: Option<(String, String)>,
+}
+
+fn kinds() -> Vec<Kind> {
+    let text = std::fs::read_to_string(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
+    let runtime = sylvia_base::yaml::safe_load(&text).unwrap().to_json().unwrap();
+    let exit = |exit: &J| {
+        (exit["tool"].as_str().unwrap().to_owned(), exit["id_parameter"].as_str().unwrap().to_owned())
+    };
+    let text = |value: &J| value.as_str().map(str::to_owned);
+    runtime["action_guarantees"]["pending"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|kind| Kind {
+            kind: text(&kind["kind"]).unwrap(),
+            collection: text(&kind["collection"]).unwrap(),
+            kind_field: text(&kind["kind_field"]).unwrap(),
+            open_when: kind["open_when"]
+                .as_object()
+                .map(|open| (text(&open["field"]).unwrap(), text(&open["equals"]).unwrap())),
+            id_field: text(&kind["id_field"]),
+            complete: exit(&kind["complete"]),
+            abandon: kind["abandon"].is_object().then(|| exit(&kind["abandon"])),
+        })
+        .collect()
+}
+
+/// The open states, as (kind, id), in the package's saved state.
+async fn open_states(store: &StoreHandle, kinds: &[Kind]) -> Vec<(String, J)> {
+    let state = snapshots::snapshot(store, CAMPAIGN).await.unwrap().state.state;
+    let mut open = Vec::new();
+    for kind in kinds {
+        let mut parts = kind.collection.split('.');
+        let mut value =
+            state.get(&format!("{PACKAGE}.{}", parts.next().unwrap())).cloned().unwrap_or(J::Null);
+        for part in parts {
+            value = value.get(part).cloned().unwrap_or(J::Null);
+        }
+        let is_open = |entry: &J| {
+            entry.get(&kind.kind_field).and_then(J::as_str) == Some(kind.kind.as_str())
+                && kind.open_when.as_ref().is_none_or(|(field, equals)| {
+                    entry.get(field).and_then(J::as_str) == Some(equals.as_str())
+                })
+        };
+        match &kind.id_field {
+            Some(field) if is_open(&value) && !value[field].is_null() => {
+                open.push((kind.kind.clone(), value[field].clone()))
+            }
+            Some(_) => {}
+            None => {
+                for (id, entry) in value.as_object().into_iter().flatten() {
+                    if is_open(entry) {
+                        open.push((kind.kind.clone(), J::String(id.clone())));
+                    }
+                }
+            }
+        }
+    }
+    open
+}
+
+/// A sequence of calls in one setting. With `exit`, the named open state must be gone after the
+/// calls: the case checks that exit (section 9, model rules 2 and 3).
+#[derive(Clone, Debug)]
+struct Case {
+    setting: Setting,
+    steps: Vec<(String, J)>,
+    exit: Option<(String, J)>,
+}
+
+impl Case {
+    fn to_json(&self) -> J {
+        let mut case = json!({
+            "setting": self.setting.name(),
+            "steps": self.steps.iter().map(|(tool, parameters)| json!({"tool": tool, "parameters": parameters}))
+                .collect::<Vec<_>>(),
+        });
+        if let Some((kind, id)) = &self.exit {
+            case["exit_closes"] = json!({"kind": kind, "id": id});
+        }
+        case
+    }
+
+    fn from_json(case: &J) -> Self {
+        Case {
+            setting: Setting::named(case["setting"].as_str().unwrap()),
+            steps: case["steps"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|step| (step["tool"].as_str().unwrap().to_owned(), step["parameters"].clone()))
+                .collect(),
+            exit: case
+                .get("exit_closes")
+                .map(|exit| (exit["kind"].as_str().unwrap().to_owned(), exit["id"].clone())),
+        }
+    }
+}
+
+/// What the model found wrong, by kind, so shrinking keeps the same kind of failure.
+#[derive(Clone, Debug)]
+struct Problem {
+    kind: &'static str,
+    text: String,
+}
+
+/// What everything shares: the fixtures, the tools' schemas and the declared pending kinds.
+struct Shared {
+    directory: PathBuf,
+    fixtures: BTreeMap<Setting, PathBuf>,
+    schemas: BTreeMap<String, J>,
+    kinds: Vec<Kind>,
+    copies: AtomicUsize,
+}
+
+/// The input names a refusal blames: each `input 'NAME'` in its reason that is an input of the tool.
+fn blamed(message: &str, schema: &J) -> Vec<String> {
+    let lower = message.to_lowercase();
+    let mut names = Vec::new();
+    let mut rest = lower.as_str();
+    while let Some(at) = rest.find("input '") {
+        rest = &rest[at + 7..];
+        if let Some(end) = rest.find('\'') {
+            let name = &rest[..end];
+            if schema["properties"].get(name).is_some() && !names.iter().any(|known| known == name) {
+                names.push(name.to_owned());
+            }
+            rest = &rest[end..];
+        }
+    }
+    names
+}
+
+/// The model's verdict on one answer.
+fn judge(tool: &str, step: usize, answer: &Answer, moved: bool, schema: &J, problems: &mut Vec<Problem>) {
+    let mut problem =
+        |kind, text: String| problems.push(Problem { kind, text: format!("{tool} step {step}: {text}") });
+    match answer {
+        Answer::Refused { code, message, paths } => {
+            if moved {
+                problem("refusal_saved", format!("refused ({code}) but the revision moved"));
+            }
+            if code == "tool_execution_failed" {
+                problem("refused_as_defect", format!("refused as tool_execution_failed: {message}"));
+            }
+            if code.is_empty() || message.trim().is_empty() {
+                problem(
+                    "refusal_unexplained",
+                    format!("a refusal without a code or reason: {code:?} {message:?}"),
+                );
+            }
+            for name in blamed(message, schema) {
+                let named = paths.iter().any(|path| {
+                    path == &name
+                        || path.starts_with(&format!("{name}."))
+                        || path.starts_with(&format!("{name}["))
+                });
+                if !named {
+                    problem(
+                        "refusal_without_path",
+                        format!("blames input '{name}' but its field paths are {paths:?}: {message}"),
+                    );
+                }
+            }
+        }
+        Answer::Failed { result } => {
+            problem("accepted_then_failed", format!("accepted, then failed: {}", J::Object(result.clone())))
+        }
+        Answer::Committed { result } => {
+            if serde_json::to_string(result).unwrap().contains(sylvia_app::action_guarantees::GAP) {
+                problem("guarantee_gap", format!("a guarantee gap: {}", J::Object(result.clone())));
+            }
+        }
+        Answer::Unanswerable { message } => {
+            problem("choice_unanswerable", format!("asks a choice it can't take: {message}"))
+        }
+    }
+}
+
+/// Runs a case from its fixture and returns the model's problems, and the states each step opened.
+async fn run_case(shared: &Shared, case: &Case) -> (Vec<Problem>, Vec<(usize, String, J)>) {
+    let copy = shared.copies.fetch_add(1, Ordering::Relaxed);
+    let path = shared.directory.join(format!("case-{copy}.sqlite3"));
+    std::fs::copy(&shared.fixtures[&case.setting], &path).unwrap();
+    let (store, thread) = open(&path).await;
+    let mut problems = Vec::new();
+    let mut opened = Vec::new();
+    let mut sequence = 100;
+    let mut seen = open_states(&store, &shared.kinds).await;
+    for (step, (tool, parameters)) in case.steps.iter().enumerate() {
+        let before = revision(&store).await;
+        let answer = call(&store, &mut sequence, tool, parameters).await;
+        if verbose() {
+            println!("CALL {} {tool} {parameters} -> {}", case.setting.name(), answer.describe());
+        }
+        let moved = revision(&store).await != before;
+        judge(tool, step, &answer, moved, &shared.schemas[tool], &mut problems);
+        if matches!(answer, Answer::Committed { .. }) {
+            for state in open_states(&store, &shared.kinds).await {
+                if !seen.contains(&state) {
+                    opened.push((step, state.0.clone(), state.1.clone()));
+                    seen.push(state);
+                }
+            }
+        }
+    }
+    if let Some((kind, id)) = &case.exit {
+        if open_states(&store, &shared.kinds).await.contains(&(kind.clone(), id.clone())) {
+            problems.push(Problem {
+                kind: "exit_left_open",
+                text: format!("{kind} {id} is still open after its exit"),
+            });
+        }
+    }
+    for (boundary, parameters) in
+        [("end_combat_turn", json!({})), ("end_combat_encounter", json!({"end_reason": "fighting_stopped"}))]
+    {
+        let answer = call(&store, &mut sequence, boundary, &parameters).await;
+        if verbose() {
+            println!("CALL {} {boundary} -> {}", case.setting.name(), answer.describe());
+        }
+        match answer {
+            Answer::Committed { .. } => {}
+            // A boundary refused because no fight is running (the tool isn't offered, or says so)
+            // is not a lock.
+            Answer::Refused { code, message, .. }
+                if code == "tool_unavailable"
+                    || message.contains("not active")
+                    || message.contains("No combat") => {}
+            other => problems.push(Problem {
+                kind: "boundary_refused",
+                text: format!("then {boundary}: {}", other.describe()),
+            }),
+        }
+    }
+    let left = open_states(&store, &shared.kinds).await;
+    if !left.is_empty() {
+        problems
+            .push(Problem { kind: "left_open", text: format!("still open after the fight ended: {left:?}") });
+    }
+    close(store, thread).await;
+    let _ = std::fs::remove_file(&path);
+    (problems, opened)
 }
 
 /// A small deterministic generator (xorshift64*).
 struct Rng(u64);
 
 impl Rng {
+    fn seeded(name: &str, run: usize) -> Self {
+        let hash = name
+            .bytes()
+            .fold(0x5eed_0291_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3));
+        Rng((hash ^ (run as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)) | 1)
+    }
     fn next(&mut self) -> u64 {
         self.0 ^= self.0 >> 12;
         self.0 ^= self.0 << 25;
@@ -207,36 +641,44 @@ impl Rng {
 
 const IDS: [&str; 2] = ["neri", "wolf-1"];
 
-/// A schema-valid value for one input, choosing among the fixture's ids where it names one.
-fn value(schema: &J, rng: &mut Rng) -> J {
+/// A schema-valid value for one input. `wide` spreads further: any integer in range, optional
+/// fields, longer arrays and an id nothing is saved under.
+fn value(schema: &J, rng: &mut Rng, wide: bool) -> J {
     if let Some(options) = schema["enum"].as_array() {
         return options[rng.below(options.len())].clone();
     }
     if schema.get("x-sylvia-gm-reference").is_some() {
+        if wide && rng.below(5) == 0 {
+            return json!("nobody");
+        }
         return json!(IDS[rng.below(IDS.len())]);
     }
     match schema["type"].as_str() {
         Some("boolean") => json!(rng.below(2) == 0),
         Some("integer") => {
-            let low = schema["minimum"].as_i64().unwrap_or(0);
-            let high = schema["maximum"].as_i64().unwrap_or(low + 10).min(low + 20);
+            let low = schema["minimum"].as_i64().unwrap_or(if wide { -5 } else { 0 });
+            let span = if wide { 200 } else { 20 };
+            let high = schema["maximum"].as_i64().unwrap_or(low + span).min(low + span);
             json!(low + rng.below((high - low + 1) as usize) as i64)
         }
-        Some("number") => json!(schema["minimum"].as_f64().unwrap_or(0.0) + rng.below(30) as f64),
+        Some("number") => {
+            json!(schema["minimum"].as_f64().unwrap_or(0.0) + rng.below(if wide { 400 } else { 30 }) as f64)
+        }
         Some("array") => {
             let minimum = schema["minItems"].as_u64().unwrap_or(0) as usize;
-            J::Array((0..minimum.max(1)).map(|_| value(&schema["items"], rng)).collect())
+            let maximum = schema["maxItems"].as_u64().map_or(usize::MAX, |most| most as usize);
+            let count = if wide { minimum + rng.below(4) } else { minimum.max(1) }.min(maximum);
+            J::Array((0..count).map(|_| value(&schema["items"], rng, wide)).collect())
         }
         Some("object") => {
             let required: Vec<&str> =
                 schema["required"].as_array().into_iter().flatten().filter_map(J::as_str).collect();
-            let fields: JsonMap = schema["properties"]
-                .as_object()
-                .into_iter()
-                .flatten()
-                .filter(|(name, _)| required.contains(&name.as_str()))
-                .map(|(name, child)| (name.clone(), value(child, rng)))
-                .collect();
+            let mut fields = JsonMap::new();
+            for (name, child) in schema["properties"].as_object().into_iter().flatten() {
+                if required.contains(&name.as_str()) || (wide && rng.below(3) == 0) {
+                    fields.insert(name.clone(), value(child, rng, wide));
+                }
+            }
             J::Object(fields)
         }
         // Free text that is no saved id: the engine reads a value naming an entity as that entity.
@@ -244,134 +686,274 @@ fn value(schema: &J, rng: &mut Rng) -> J {
     }
 }
 
-/// The "choices only" shape: every required choice, a few optional ones, and no fact.
-fn choices_only(schema: &J, rng: &mut Rng) -> J {
+/// A value for a fact that the mapped fixtures contradict (the bard and the wolf 30 ft apart, in
+/// bright light, on open ground, neither mounted nor charmed), where the input's type allows one.
+fn contradiction(fact: &str, schema: &J, rng: &mut Rng) -> J {
+    let wrong = match fact {
+        "distance" | "space_distance" => json!(5),
+        "touch"
+        | "within_5_feet"
+        | "unseen"
+        | "unseen_by"
+        | "cover"
+        | "half_cover"
+        | "three_quarters_cover"
+        | "mounted"
+        | "charmed_by" => json!(true),
+        "sight" | "seen_by" | "seen_or_heard_by" | "hearing" | "same_plane" | "clear_path" => json!(false),
+        "medicine_modifier" => json!(9),
+        _ => return value(schema, rng, false),
+    };
+    let fits = match schema["type"].as_str() {
+        Some("boolean") => wrong.is_boolean(),
+        Some("integer") | Some("number") => wrong.is_number(),
+        _ => false,
+    };
+    if fits {
+        wrong
+    } else {
+        value(schema, rng, false)
+    }
+}
+
+/// One generated call of `schema` in `shape`.
+fn generate(schema: &J, shape: Shape, rng: &mut Rng) -> J {
     let required: Vec<&str> =
         schema["required"].as_array().into_iter().flatten().filter_map(J::as_str).collect();
     let mut call = JsonMap::new();
     for (name, property) in schema["properties"].as_object().into_iter().flatten() {
         let hidden = property.get("x-sylvia-gm-model-hidden") == Some(&J::Bool(true))
             || property.get("x-sylvia-gm-derived").is_some();
-        let fact = property.get("x-sylvia-gm-fact").is_some();
-        if hidden || fact {
+        if hidden {
             continue;
         }
-        if required.contains(&name.as_str()) || rng.below(4) == 0 {
-            call.insert(name.clone(), value(property, rng));
+        let needed = required.contains(&name.as_str());
+        let given = match property.get("x-sylvia-gm-fact") {
+            Some(fact) => match shape {
+                Shape::ContradictingFacts => {
+                    Some(contradiction(fact["fact"].as_str().unwrap_or_default(), property, rng))
+                }
+                Shape::Random if needed || rng.below(2) == 0 => Some(value(property, rng, true)),
+                _ => None,
+            },
+            None => match shape {
+                Shape::Random if needed || rng.below(2) == 0 => Some(value(property, rng, true)),
+                Shape::Random => None,
+                _ if needed || rng.below(4) == 0 => Some(value(property, rng, false)),
+                _ => None,
+            },
+        };
+        if let Some(given) = given {
+            call.insert(name.clone(), given);
         }
     }
     J::Object(call)
 }
 
-/// What the model finds wrong with one tool's calls, from the fixture.
-async fn check_tool(fixture: &Path, directory: &Path, tool: &J, rng: &mut Rng) -> Vec<String> {
-    let name = tool["name"].as_str().unwrap();
-    let path = directory.join(format!("{name}.sqlite3"));
-    std::fs::copy(fixture, &path).unwrap();
-    let (store, thread) = open(&path).await;
+/// The cases that check each state a case opened: its completion, and its abandon exit if it has one.
+fn exit_cases(shared: &Shared, case: &Case, opened: &[(usize, String, J)], rng: &mut Rng) -> Vec<Case> {
+    let mut cases = Vec::new();
+    for (step, kind, id) in opened {
+        let declared = shared.kinds.iter().find(|declared| &declared.kind == kind).unwrap();
+        let prefix = case.steps[..=*step].to_vec();
+        let mut exits = vec![(declared.complete.clone(), true)];
+        exits.extend(declared.abandon.clone().map(|abandon| (abandon, false)));
+        for ((tool, id_parameter), complete) in exits {
+            let mut steps = prefix.clone();
+            // A completion may need the GM's choices: a few tries, each refused one saving nothing.
+            for _ in 0..if complete { 3 } else { 1 } {
+                let mut parameters = generate(&shared.schemas[&tool], Shape::ChoicesOnly, rng);
+                parameters[&id_parameter] = id.clone();
+                steps.push((tool.clone(), parameters));
+            }
+            cases.push(Case { setting: case.setting, steps, exit: Some((kind.clone(), id.clone())) });
+        }
+    }
+    cases
+}
+
+/// Shrinks a failing case: steps first, then optional inputs, then values; it keeps any change
+/// that still fails with a problem of the same kind.
+async fn shrink(shared: &Shared, case: Case, kind: &str) -> Case {
+    let fails = |problems: &[Problem]| problems.iter().any(|problem| problem.kind == kind);
+    let mut best = case;
+    let mut index = 0;
+    while index < best.steps.len() && best.steps.len() > 1 {
+        let mut smaller = best.clone();
+        smaller.steps.remove(index);
+        if fails(&run_case(shared, &smaller).await.0) {
+            best = smaller;
+        } else {
+            index += 1;
+        }
+    }
+    for step in 0..best.steps.len() {
+        let (tool, parameters) = best.steps[step].clone();
+        let required: Vec<String> = shared.schemas[&tool]["required"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|name| name.as_str().map(str::to_owned))
+            .collect();
+        for name in parameters.as_object().into_iter().flatten().map(|(name, _)| name.clone()) {
+            let mut smaller = best.clone();
+            let J::Object(inputs) = &mut smaller.steps[step].1 else { continue };
+            if !required.contains(&name) {
+                inputs.remove(&name);
+            } else {
+                let plain = value(&shared.schemas[&tool]["properties"][&name], &mut Rng(1), false);
+                if inputs.get(&name) == Some(&plain) {
+                    continue;
+                }
+                inputs.insert(name.clone(), plain);
+            }
+            if fails(&run_case(shared, &smaller).await.0) {
+                best = smaller;
+            }
+        }
+    }
+    best
+}
+
+/// Checks one tool in every run: its problems, and a shrunk case for the first of each kind.
+/// One tool's problems, and a shrunk case for each failing sequence.
+type Checked = (Vec<String>, Vec<J>);
+
+async fn check_tool(shared: &Shared, name: &str, cases_per_run: usize) -> Checked {
     let mut problems = Vec::new();
-    let mut sequence = 100;
-    for attempt in 0..3 {
-        let parameters = choices_only(&tool["input_schema"], rng);
-        let before = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
-        let answer = call(&store, &mut sequence, name, parameters.clone()).await;
-        if std::env::var_os("SYLVIA_ACTION_GUARANTEE_VERBOSE").is_some() {
-            println!(
-                "CALL {name} #{attempt} {}",
-                match &answer {
-                    Answer::Refused { code, message } =>
-                        format!("refused {code}: {}", message.chars().take(160).collect::<String>()),
-                    Answer::Committed { .. } => "committed".into(),
-                    Answer::Failed { .. } => "FAILED".into(),
-                    Answer::Awaiting => "awaiting".into(),
-                }
-            );
+    let mut regressions = Vec::new();
+    for (run, (setting, shapes)) in RUNS.into_iter().enumerate() {
+        let mut rng = Rng::seeded(name, run);
+        let mut steps: Vec<(String, J)> = Vec::new();
+        for shape in shapes {
+            for _ in 0..cases_per_run {
+                steps.push((name.to_owned(), generate(&shared.schemas[name], *shape, &mut rng)));
+            }
         }
-        match answer {
-            Answer::Refused { code, message } => {
-                let after = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
-                if after != before {
-                    problems.push(format!("{name} #{attempt}: refused ({code}) but the revision moved"));
-                }
-                if code == "tool_execution_failed" {
-                    problems.push(format!("{name} #{attempt}: refused as tool_execution_failed: {message}"));
-                }
+        let case = Case { setting, steps, exit: None };
+        let (found, opened) = run_case(shared, &case).await;
+        let mut failing: Vec<(Case, Vec<Problem>)> = vec![(case.clone(), found)];
+        for exit in exit_cases(shared, &case, &opened, &mut rng) {
+            let (found, _) = run_case(shared, &exit).await;
+            failing.push((exit, found));
+        }
+        for (case, found) in failing {
+            let Some(first) = found.first() else { continue };
+            for problem in &found {
+                problems.push(format!("{name} in {}: {}", setting.name(), problem.text));
             }
-            Answer::Failed { result } => problems.push(format!(
-                "{name} #{attempt}: accepted, then failed: {} ({parameters})",
-                J::Object(result)
-            )),
-            Answer::Committed { result } => {
-                if serde_json::to_string(&result).unwrap().contains(sylvia_app::action_guarantees::GAP) {
-                    problems.push(format!("{name} #{attempt}: a guarantee gap ({parameters})"));
-                }
-            }
-            Answer::Awaiting => problems.push(format!("{name} #{attempt}: awaits a choice ({parameters})")),
+            let small = shrink(shared, case, first.kind).await;
+            let mut saved = small.to_json();
+            saved["found"] = json!(format!("{}: {}", first.kind, first.text));
+            regressions.push(saved);
         }
     }
-    for (boundary, parameters) in
-        [("end_combat_turn", json!({})), ("end_combat_encounter", json!({"end_reason": "fighting_stopped"}))]
-    {
-        match call(&store, &mut sequence, boundary, parameters).await {
-            Answer::Committed { .. } => {}
-            Answer::Refused { code, message } if code != "tool_execution_failed" => {
-                // A boundary refused because the fight already ended (the boundary tool is no
-                // longer offered, or says so) is not a lock.
-                if code != "tool_unavailable"
-                    && !message.contains("not active")
-                    && !message.contains("No combat")
-                {
-                    problems.push(format!("{name}: then {boundary} was refused ({code}): {message}"));
-                }
-            }
-            Answer::Refused { message, .. } => {
-                problems.push(format!("{name}: then {boundary} failed: {message}"))
-            }
-            Answer::Failed { result } => {
-                problems.push(format!("{name}: then {boundary} failed: {}", J::Object(result)))
-            }
-            Answer::Awaiting => problems.push(format!("{name}: then {boundary} awaits a choice")),
-        }
+    (problems, regressions)
+}
+
+fn environment(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|value| !value.is_empty())
+}
+
+/// Builds the shared fixtures; `settings` limits them to what a run needs.
+async fn shared(directory: &Path, settings: &[Setting]) -> Shared {
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let schemas = record["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| (tool["name"].as_str().unwrap().to_owned(), tool["input_schema"].clone()))
+        .collect();
+    let mut fixtures = BTreeMap::new();
+    for setting in settings {
+        fixtures.insert(*setting, fixture(directory, *setting).await);
     }
-    let state = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state;
-    let pending = state
-        .state
-        .get(&format!("{PACKAGE}.state"))
-        .map_or(J::Null, |lasting| lasting["pending_srd_actions"].clone());
-    if pending.as_object().is_some_and(|open| !open.is_empty()) {
-        problems.push(format!("{name}: something is still pending after the fight ended: {pending}"));
-    }
-    close(store, thread).await;
-    let _ = std::fs::remove_file(&path);
-    problems
+    Shared { directory: directory.to_owned(), fixtures, schemas, kinds: kinds(), copies: AtomicUsize::new(0) }
+}
+
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
 }
 
 #[test]
 #[ignore = "a long SRD Lite sweep: docs/rust-port/check.sh runs it"]
 fn every_tool_keeps_the_promise() {
     let scratch = Scratch::new("every-tool");
-    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
-    let record = read_json("rulesets/srd-lite/package-record.json");
-    let only = std::env::var("SYLVIA_ACTION_GUARANTEE_TOOLS").ok();
-    let problems: Vec<String> = runtime.block_on(async {
-        let fixture = fixture(&scratch.0).await;
-        let mut problems = Vec::new();
-        for tool in record["tools"].as_array().unwrap() {
-            let name = tool["name"].as_str().unwrap();
-            if only.as_deref().is_some_and(|only| !only.split(',').any(|item| item == name)) {
-                continue;
-            }
-            // Each tool's own stream, so a run of some tools repeats the full run's calls.
-            let seed = name
-                .bytes()
-                .fold(0x5eed_0291_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3));
-            let mut rng = Rng(seed | 1);
-            problems.extend(check_tool(&fixture, &scratch.0, tool, &mut rng).await);
+    let shared = Arc::new(runtime().block_on(shared(&scratch.0, &Setting::ALL)));
+    let only = environment("SYLVIA_ACTION_GUARANTEE_TOOLS");
+    let cases_per_run: usize =
+        environment("SYLVIA_ACTION_GUARANTEE_CASES").map_or(2, |cases| cases.parse().unwrap());
+    let (share, shares): (usize, usize) =
+        environment("SYLVIA_ACTION_GUARANTEE_SHARD").map_or((1, 1), |shard| {
+            let (share, shares) = shard.split_once('/').unwrap();
+            (share.parse().unwrap(), shares.parse().unwrap())
+        });
+    let tools: Vec<String> = shared
+        .schemas
+        .keys()
+        .enumerate()
+        .filter(|(index, _)| index % shares == share - 1)
+        .map(|(_, name)| name.clone())
+        .filter(|name| only.as_deref().is_none_or(|only| only.split(',').any(|item| item == name)))
+        .collect();
+    let jobs = environment("SYLVIA_ACTION_GUARANTEE_JOBS")
+        .map_or_else(
+            || std::thread::available_parallelism().map_or(4, |count| count.get()),
+            |jobs| jobs.parse().unwrap(),
+        )
+        .clamp(1, 16);
+    let next = Arc::new(AtomicUsize::new(0));
+    let tools = Arc::new(tools);
+    let workers: Vec<_> = (0..jobs)
+        .map(|_| {
+            let (shared, next, tools) = (shared.clone(), next.clone(), tools.clone());
+            std::thread::spawn(move || {
+                let runtime = runtime();
+                let mut found = Vec::new();
+                while let Some(name) = tools.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let started = std::time::Instant::now();
+                    let checked = runtime.block_on(check_tool(&shared, name, cases_per_run));
+                    println!("TOOL {name} {:.1} s", started.elapsed().as_secs_f64());
+                    found.push((name.clone(), checked));
+                }
+                found
+            })
+        })
+        .collect();
+    let mut results: Vec<(String, Checked)> =
+        workers.into_iter().flat_map(|worker| worker.join().unwrap()).collect();
+    results.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut count = 0;
+    for (_, (problems, regressions)) in &results {
+        for problem in problems {
+            println!("PROBLEM {problem}");
+            count += 1;
         }
-        problems
-    });
-    for problem in &problems {
-        println!("PROBLEM {problem}");
+        for regression in regressions {
+            println!("REGRESSION {regression}");
+        }
     }
-    assert!(problems.is_empty(), "{} problems", problems.len());
+    println!("checked {} tools, {cases_per_run} calls per tool and shape", tools.len());
+    assert_eq!(count, 0, "{count} problems; each REGRESSION line is a shrunk case for {REGRESSIONS}");
+}
+
+/// Every saved regression, replayed: each was a broken promise once, and keeps it now.
+#[test]
+fn saved_regressions_keep_the_promise() {
+    let saved = read_json(REGRESSIONS);
+    let cases: Vec<Case> = saved["cases"].as_array().unwrap().iter().map(Case::from_json).collect();
+    assert!(!cases.is_empty());
+    let mut settings: Vec<Setting> = cases.iter().map(|case| case.setting).collect();
+    settings.sort();
+    settings.dedup();
+    let scratch = Scratch::new("regressions");
+    let runtime = runtime();
+    let shared = runtime.block_on(shared(&scratch.0, &settings));
+    let mut problems = Vec::new();
+    for (index, case) in cases.iter().enumerate() {
+        for problem in runtime.block_on(run_case(&shared, case)).0 {
+            problems.push(format!("case {index} ({}): {}", saved["cases"][index]["found"], problem.text));
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
 }
