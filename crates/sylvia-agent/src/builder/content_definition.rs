@@ -1,5 +1,4 @@
-//! `agent/_content_definition_tool.py`: read installed authoring definitions without inspecting
-//! user files or changing a session (B5).
+//! Read installed authoring definitions without inspecting user files or changing a session.
 //!
 //! With the chat's participant declarations, the catalog also offers `character_creation`: the
 //! exact requirements of this Setting's contained Ruleset, with each declaration's authored
@@ -46,7 +45,7 @@ fn character_creation(
             ("initial_state_calculations", Json::Array(calculations.clone())),
         ]);
         if let Some(validation) = &declaration.initial_state_validation {
-            // `initial_state_validation["description"]`: Python's `KeyError` without one.
+            // A validation without a description fails as `KeyError`.
             let description = validation.get("description").ok_or_else(|| "'description'".to_owned())?;
             entry.insert("validation_requirements".into(), description.clone());
         }
@@ -130,12 +129,11 @@ fn decimal_index(token: &str) -> Option<usize> {
     if token.is_empty() || !token.chars().all(|c| text::decimal(c).is_some()) {
         return None;
     }
-    // Out of `i64` is Python's `IndexError` too: the index cannot exist.
+    // Out of `i64` is an `IndexError` too: the index cannot exist.
     text::parse_int(token).ok().and_then(|index| usize::try_from(index).ok())
 }
 
-/// One JSON Pointer `section` of `definition`, or `None` where Python raises `KeyError`,
-/// `IndexError` or `ValueError`.
+/// One JSON Pointer `section` of `definition`, or `None` where it names nothing.
 fn pointer<'a>(definition: &'a Json, section: &str) -> Option<&'a Json> {
     let mut value = definition;
     for token in section[1..].split('/') {

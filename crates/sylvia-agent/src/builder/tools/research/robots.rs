@@ -1,4 +1,4 @@
-//! robots.txt (RFC 9309) for Builder's research fetches (#722): the groups for Builder's product
+//! robots.txt (RFC 9309) for Builder's research fetches: the groups for Builder's product
 //! token, else the `*` group; `*` and `$` in paths; the longest matching rule wins, and `Allow`
 //! wins a tie.
 
@@ -12,7 +12,7 @@ struct Group {
 /// The rules that apply to one user agent on one host.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Robots {
-    /// `(allow, pattern)`.
+    /// Whether each rule allows, and its path pattern.
     rules: Vec<(bool, String)>,
 }
 

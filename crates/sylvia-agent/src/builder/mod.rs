@@ -1,11 +1,6 @@
-//! The Builder agent (lane 1, handed over from lane 4): `agent/_builder_session.py`, the
-//! Builder half of `agent/_runner.py`, `_mode`, `_skills`, `_builder_title`,
-//! `_builder_question_answers` and the Builder tools.
-//!
-//! B1, the foundations: the mode, the tracked skills, the first-reply title, the question form,
-//! the provider history projection and native continuation, the Builder prompt and the tool
-//! evidence. The texts the model reads are exported from Python into `builder_texts.json` by
-//! `generate_builder_texts.py`, never retyped.
+//! The Builder agent: its session turn, runner, mode, tracked skills, first-reply title,
+//! question form, provider history projection, prompt, tool evidence and tools. The texts the
+//! model reads live in `builder_texts.json`, so a change to one is a reviewed data change.
 
 pub mod character_profile_tools;
 pub mod character_tools;
@@ -40,28 +35,28 @@ pub(crate) fn texts() -> &'static Json {
     })
 }
 
-/// Python's `CommandRejected(message)`.
+/// A `CommandRejected` refusal.
 pub(crate) fn rejected(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("CommandRejected")
 }
 
-/// Python's `CommandRejected(message, code=code)`.
+/// A `CommandRejected` refusal with its own code.
 pub(crate) fn rejected_code(message: &str, code: &str) -> CodedError {
     CodedError::new(code, message).with_error_type("CommandRejected")
 }
 
-/// Python's `ValueError(message)`.
+/// A `ValueError` failure.
 pub(crate) fn value_error(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("ValueError")
 }
 
-/// Python's `TypeError(message)`.
+/// A `TypeError` failure.
 pub(crate) fn type_error(message: String) -> CodedError {
     CodedError::rejected(message).with_error_type("TypeError")
 }
 
-/// `type(value).__name__` for saved session content, which Python keeps frozen: lists and
-/// mappings are `FrozenJsonList` and `FrozenJsonDict`.
+/// The type name an error reports for saved session content: lists and mappings are
+/// `FrozenJsonList` and `FrozenJsonDict`.
 pub(crate) fn frozen_type_name(value: &Json) -> &'static str {
     match value {
         Json::Array(_) => "FrozenJsonList",
@@ -78,8 +73,8 @@ pub(crate) fn frozen_in(value: &Json, names: &[&str]) -> sylvia_base::CodedResul
     Ok(names.iter().any(|name| value == &Json::from(*name)))
 }
 
-/// Whether Python's `type(error).__name__` is an `AuthorityError`: the class whose refusals
-/// carry a `code` and that the Builder tools catch (`except AuthorityError`).
+/// Whether an error class is an `AuthorityError`: the class whose refusals carry a `code` and
+/// that the Builder tools catch.
 pub(crate) fn is_authority_error(class: &str) -> bool {
     matches!(
         class,
@@ -99,7 +94,7 @@ pub(crate) fn is_authority_error(class: &str) -> bool {
     )
 }
 
-/// Which `except` clause of a Builder tool catches an error, by Python's class.
+/// Which of a Builder tool's handlers catches an error, by its class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PyFamily {
     /// `CommandRejected` and its subclasses.
@@ -113,13 +108,11 @@ pub(crate) enum PyFamily {
     /// Another `ValueError` (`json.JSONDecodeError`, `StaleWorkspaceFileError`,
     /// `ContentShapeError`, `ParticipantValidationError`, ...).
     Value,
-    /// `TypeError`.
     Type,
     /// Anything else (`KeyError`, `RuntimeError`, ...): no Builder tool catches it.
     Other,
 }
 
-/// The family of `error`'s Python class.
 pub(crate) fn py_family(error: &sylvia_domain::DomainError) -> PyFamily {
     let class = error.python_class();
     match class {

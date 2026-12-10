@@ -1,4 +1,4 @@
-//! A web page's readable article as Markdown, for Builder's `web_fetch` (#722).
+//! A web page's readable article as Markdown, for Builder's `web_fetch`.
 //!
 //! The article is the page's main content: a MediaWiki article's parser output (Fandom and most
 //! fan wikis, Wikipedia), else `<article>`, `<main>` or the `main` role, else the body. Inside

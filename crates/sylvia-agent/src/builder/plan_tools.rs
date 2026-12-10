@@ -1,13 +1,9 @@
-//! The Builder's Plan, import repair and subflow tools (B7): `_builder_session.py`'s
-//! `_campaign_plan_example`, `_campaign_source_tool`, `_campaign_plan_diagnostic`,
-//! `_campaign_plan_tool`, `_campaign_plan_draft_tool`, `_campaign_plan_tools` and
-//! `_creation_subflow_completion_tool`, `_plan_draft_check_tool.py` and `_import_repair_tools.py`.
+//! The Builder's Plan, import repair and subflow tools.
 //!
-//! The Plan's exact package closure and Setting reader come from the owner as a [`PlanAuthority`]
-//! (Python's `CampaignPlanToolAuthority`), fixed or chosen later ([`PlanAuthoritySource`]). The
-//! publication, check and repair callbacks answer Python's classes as a [`DomainError`]. Every
-//! definition is Python's: the Plan tools' from `sylvia_app::builder_tools`, the others from
-//! `builder_tool_specs.json`.
+//! The Plan's exact package closure and Setting reader come from the owner as a [`PlanAuthority`],
+//! fixed or chosen later ([`PlanAuthoritySource`]). The publication, check and repair callbacks
+//! answer their refusals as a [`DomainError`]. The Plan tools' definitions come from
+//! `sylvia_app::builder_tools`, the others from `builder_tool_specs.json`.
 
 use super::context::exported_definition;
 use super::skills::load_builder_skill;
@@ -78,7 +74,7 @@ fn rejected(code: &str) -> Json {
     ]))
 }
 
-/// `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
+/// Sorted, compact JSON text.
 fn canonical_text(value: &Json) -> String {
     json::dumps(value, Dump::CANONICAL)
 }
@@ -170,7 +166,7 @@ pub fn import_repair_tools(checker: OwnerCheck, publisher: OwnerCheck) -> CodedR
     Ok(vec![tool("check_import_repair", checker)?, tool("publish_import_repair", publisher)?])
 }
 
-/// `_creation_subflow_completion_tool()`: `complete_creation_subflow`, semantic readiness with
+/// `complete_creation_subflow`: semantic readiness with
 /// no campaign authority.
 pub fn creation_subflow_completion_tool() -> CodedResult<ToolSpec> {
     let handler: ToolHandler = Arc::new(|params: &JsonMap| {
@@ -207,10 +203,8 @@ pub fn creation_subflow_completion_tool() -> CodedResult<ToolSpec> {
 
 // ── The Plan tools ─────────────────────────────────────────────────────────────────────────
 
-/// `_campaign_plan_example(authority)`: one small package-bound example that satisfies the
-/// closed Plan schema, as canonical JSON text.
-///
-/// An authority with no Setting paths is Python's `ValueError` from `min()`.
+/// One small package-bound example that satisfies the closed Plan schema, as canonical JSON
+/// text. An authority with no Setting paths is refused as a `ValueError`.
 pub fn campaign_plan_example(authority: &PlanAuthority) -> Result<String, DomainError> {
     let source_path = authority
         .setting_paths
@@ -320,7 +314,7 @@ pub fn campaign_plan_example(authority: &PlanAuthority) -> Result<String, Domain
     Ok(canonical_text(&payload))
 }
 
-/// Python truthiness of a JSON value.
+/// Whether a JSON value is set: not null, false, zero or empty.
 fn truthy(value: &Json) -> bool {
     match value {
         Json::Null => false,
@@ -343,8 +337,8 @@ fn integer(params: &JsonMap, key: &str, default: i64) -> Option<i64> {
     }
 }
 
-/// One `read` of the Plan source tool, or `None` where Python's `OSError`, `UnicodeError` or
-/// `ValueError` makes the source unavailable.
+/// One `read` of the Plan source tool, or `None` where a read, decoding or value failure makes
+/// the source unavailable.
 fn read_source(authority: &PlanAuthority, path: &str) -> Result<Option<String>, String> {
     let content = match path {
         "campaign-plan/example/plan.json" => campaign_plan_example(authority),
@@ -372,7 +366,7 @@ fn read_source(authority: &PlanAuthority, path: &str) -> Result<Option<String>, 
     }
 }
 
-/// `_campaign_source_tool(authority)`'s answer to one call.
+/// The Plan source tool's answer to one call.
 fn campaign_source(authority: &PlanAuthority, params: &JsonMap) -> Result<Json, String> {
     let action = params.get("action").and_then(Json::as_str);
     let path = params.get("path");
@@ -434,7 +428,7 @@ fn campaign_source(authority: &PlanAuthority, params: &JsonMap) -> Result<Json, 
     Ok(rejected("source_action_invalid"))
 }
 
-/// `_campaign_plan_diagnostic(diagnostic, authority)`: publication errors pointed at the Plan's
+/// Publication errors pointed at the Plan's
 /// editable files, keeping package identity.
 fn plan_diagnostic(diagnostic: &RulesetDiagnostic, authority: &PlanAuthority) -> Json {
     let keys = ["code", "message", "file", "path", "guidance", "package_id"];
@@ -466,7 +460,7 @@ const INHERITED_EDITS: [&str; 6] = [
     "setting-source.json",
 ];
 
-/// `_campaign_plan_tool(workspace, authority, publisher)`'s answer to one call.
+/// The Plan publication tool's answer to one call.
 fn publish_plan(
     workspace: &Path,
     authority: &PlanAuthority,
@@ -555,12 +549,11 @@ fn publish_plan(
     Ok(Json::Object(answer))
 }
 
-/// `text.removeprefix("setting/")`.
 fn without_setting_prefix(text: &str) -> String {
     text.strip_prefix("setting/").unwrap_or(text).to_owned()
 }
 
-/// A JSON integer (never a boolean), Python's `int`.
+/// A JSON integer (never a boolean).
 fn py_int(value: Option<&Json>) -> Option<i128> {
     match value {
         Some(Json::Number(number)) if number.is_i64() => number.as_i64().map(i128::from),
@@ -569,7 +562,7 @@ fn py_int(value: Option<&Json>) -> Option<i128> {
     }
 }
 
-/// `_campaign_plan_draft_tool(workspace, authority)`'s answer to one call: a bound Plan scaffold
+/// The Plan draft tool's answer to one call: a bound Plan scaffold
 /// with explicitly authored objective endings.
 fn create_draft(workspace: &Path, authority: &PlanAuthority, params: &JsonMap) -> Result<Json, String> {
     const REQUIRED: [&str; 10] = [
@@ -760,7 +753,7 @@ fn selected(source: &PlanAuthoritySource) -> Result<Option<PlanAuthority>, Strin
     }
 }
 
-/// `_campaign_plan_tools(workspace, authority, publisher, checker)`: the Plan tools, for a chat
+/// The Plan tools, for a chat
 /// with an exact Setting or one that selects it later (`builder_setting_selection_required`
 /// until then).
 pub fn campaign_plan_tools(

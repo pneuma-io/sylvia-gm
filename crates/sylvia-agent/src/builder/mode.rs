@@ -1,7 +1,7 @@
-//! `agent/_mode.py`: the operating mode of the agent runner.
+//! The operating mode of the agent runner.
 
-/// `AgentMode`. The Rust runner runs only `BuilderFreeform`; `DmSession` is still representable
-/// so construction can refuse it with Python's text.
+/// The runner runs only Builder modes; `DmSession` is still representable so construction can
+/// refuse it by name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AgentMode {
     /// `BUILDER_INTERVIEW`: rigid system prompt, widget markers.
@@ -22,7 +22,6 @@ impl AgentMode {
         }
     }
 
-    /// `AgentMode(value)`.
     pub fn parse(value: &str) -> Option<Self> {
         [Self::BuilderInterview, Self::BuilderFreeform, Self::DmSession]
             .into_iter()

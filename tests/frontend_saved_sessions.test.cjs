@@ -168,7 +168,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
       'setSidebarCollapsed', 'initSidebarResize', 'wireControls', 'savePanelLayout',
       'saveSelectedProvider',
       'renderSessionModelState', 'renderReasoningPicker', 'switchSessionReasoning', 'switchSelectedSessionModel',
-      'wireBuilderQuestionForms',
+      'wireBuilderQuestionForms', 'wireBuilderStopCard',
     ] } });
   const api = context.window.sessionTest;
   api.state.campaignIndexStatus = 'ready';
@@ -2486,21 +2486,70 @@ test('a saved Builder step limit explains continuation without exposing an error
   assert.equal(h.calls.submissions.length, 0);
 });
 
-test('repeated Builder failures explain the interruption and keep input usable', async () => {
+const builderStop = (reason_code, later = []) => async () => ({
+  activity: { attempt_id: 'failed', status: 'interrupted' },
+  messages: [{ message_id: 'terminal', kind: 'evidence', content: {
+    kind: 'builder_attempt_terminal', status: 'interrupted', attempt_id: 'failed',
+    reason_code, error: 'private provider detail',
+  } }, ...later],
+});
+
+test('a Builder turn that kept failing asks to keep trying or stop here, and Keep trying sends Builder its message', async () => {
   const h = harness();
-  h.state.bridge.session_context = async () => ({
-    activity: { attempt_id: 'failed', status: 'interrupted' },
-    messages: [{ message_id: 'terminal', kind: 'evidence', content: {
-      kind: 'builder_attempt_terminal', status: 'interrupted', attempt_id: 'failed',
-      reason_code: 'repeated_tool_failure', error: 'private provider detail',
-    } }],
-  });
+  h.state.bridge.session_context = builderStop('repeated_tool_failure');
   await h.openBuilderChat('a');
-  assert.match(h.node('chronology').dataset.chronologyHtml, /repeated identical tool failures/);
-  assert.match(h.node('chronology').dataset.chronologyHtml, /Review the last tool error/);
-  assert.doesNotMatch(h.node('chronology').dataset.chronologyHtml, /private provider detail/);
+  let html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Builder kept hitting the same tool failure\. Everything already saved stays saved\. Keep trying, or stop here\?/);
+  assert.match(html, /data-action="builder-keep-trying" data-message="Keep trying, with a different approach\."[^>]*>Keep trying/);
+  assert.match(html, /data-action="builder-stop-here" data-attempt-id="failed"[^>]*>Stop here/);
+  assert.doesNotMatch(html, /private provider detail/);
+  assert.equal(h.node('send-btn').disabled, false);
+  assert.equal(h.calls.submissions.length, 0, 'nothing is sent until the player chooses');
+
+  const keep = h.makeElement();
+  keep.dataset = { action: 'builder-keep-trying', message: 'Keep trying, with a different approach.' };
+  const container = h.makeElement();
+  container.querySelectorAll = (selector) => selector === '[data-action="builder-keep-trying"]' ? [keep] : [];
+  h.wireBuilderStopCard(container, h.state.sessionActivities.get('a'), null);
+  keep.dispatchEvent({ type: 'click' });
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 1);
+  assert.equal(h.calls.submissions[0].user_text, 'Keep trying, with a different approach.');
+});
+
+test('Stop here closes the Builder question and leaves the message box open', async () => {
+  const h = harness();
+  h.state.bridge.session_context = builderStop('repeated_step');
+  await h.openBuilderChat('a');
+  assert.match(h.node('chronology').dataset.chronologyHtml, /kept repeating the same step without making progress/);
+  h.state.sessionActivities.get('a').builderStoppedAttemptId = 'failed';
+  await h.openBuilderChat('a');
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Stopped here\. Everything already saved stays saved\. Your next message continues the work\./);
+  assert.doesNotMatch(html, /builder-keep-trying|builder-stop-here/);
   assert.equal(h.node('send-btn').disabled, false);
   assert.equal(h.calls.submissions.length, 0);
+});
+
+test('the Builder limit stops ask at the limit, and an older stop only explains', async () => {
+  const h = harness();
+  for (const [reason, said, keep] of [
+    ['output_limit', /kept reaching the model(?:'|&#39;)s response limit/, 'Keep going, in smaller steps.'],
+    ['provider_paused', /web search kept pausing/, 'Keep going.'],
+  ]) {
+    h.state.bridge.session_context = builderStop(reason);
+    await h.openBuilderChat('a');
+    const html = h.node('chronology').dataset.chronologyHtml;
+    assert.match(html, said);
+    assert.match(html, new RegExp(`data-message="${keep.replaceAll('.', '\\.')}"`));
+  }
+  h.state.bridge.session_context = builderStop('repeated_step', [
+    { message_id: 'later', kind: 'user', content: { text: 'Try the other file.' } },
+  ]);
+  await h.openBuilderChat('a');
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /kept repeating the same step/);
+  assert.doesNotMatch(html, /builder-keep-trying|Keep trying, or stop here/);
 });
 
 for(const reason_code of ['required_reference_unavailable','repeated_reference_failure']){

@@ -1,6 +1,4 @@
-//! `_creation_subflow_purpose`, `_effective_tracked_skill` and `_builder_prompt` from
-//! `agent/_builder_session.py`. The prompt's texts are Python's, exported into
-//! `builder_texts.json`.
+//! The Builder's per-chat prompt. Its texts live in `builder_texts.json`.
 
 use super::skills::load_builder_skill;
 use super::texts;
@@ -12,7 +10,7 @@ fn is(content: &JsonMap, key: &str, text: &str) -> bool {
     content.get(key).is_some_and(|value| value == &Json::from(text))
 }
 
-/// `_creation_subflow_purpose(context)`: the owner-recorded creation purpose from a saved launch
+/// The owner-recorded creation purpose from a saved launch
 /// or legacy link.
 pub fn creation_subflow_purpose(context: &SessionContext) -> Option<String> {
     for message in &context.messages {
@@ -33,7 +31,7 @@ fn character_purpose(purpose: Option<&str>) -> bool {
     matches!(purpose, Some("player_character" | "companion"))
 }
 
-/// `_effective_tracked_skill(context)`: character and companion work stays general despite the
+/// The tracked skill: character and companion work stays general despite the
 /// legacy session storage field.
 pub fn effective_tracked_skill(context: &SessionContext) -> Option<String> {
     if character_purpose(creation_subflow_purpose(context).as_deref()) {
@@ -42,7 +40,7 @@ pub fn effective_tracked_skill(context: &SessionContext) -> Option<String> {
     context.session.fields().selected_skill.clone()
 }
 
-/// A text the exporter read from `_builder_prompt`.
+/// One of the prompt's texts.
 fn text(name: &str) -> &'static str {
     texts()["prompt"][name].as_str().unwrap_or_default()
 }
@@ -60,7 +58,6 @@ fn fill(name: &str, value: impl Fn(&str) -> String) -> String {
         .collect()
 }
 
-/// `_builder_prompt(context)`.
 pub fn builder_prompt(context: &SessionContext) -> CodedResult<String> {
     let skill = effective_tracked_skill(context);
     let mut blocks = Vec::new();
@@ -89,13 +86,13 @@ pub fn builder_prompt(context: &SessionContext) -> CodedResult<String> {
     let purpose = creation_subflow_purpose(context);
     let subflow =
         when(context.session.campaign_id().is_some() && evidence_kind("creation_subflow_link"), "subflow");
-    // A No Ruleset Interview's Plan chat writes its Plan into its workspace instead of publishing (#571).
+    // A No Ruleset Interview's Plan chat writes its Plan into its workspace instead of publishing.
     let no_ruleset_plan = messages.iter().any(|message| {
         let content = message.content();
         is(content, "kind", "builder_launch_context")
             && content.get("no_ruleset_plan") == Some(&Json::Bool(true))
     });
-    // A one-prompt build of that Plan (#722).
+    // A one-prompt build of that Plan.
     let one_prompt = no_ruleset_plan
         && messages.iter().any(|message| {
             let content = message.content();

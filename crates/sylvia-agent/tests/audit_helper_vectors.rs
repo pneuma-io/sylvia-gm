@@ -187,14 +187,16 @@ fn call(function: &str, arguments: &J) -> Result<J, J> {
         }
         "builder_loop_guard" => {
             // One guard's calls in order: each refusal (its reason) where Python's raised.
+            // Departure D42: Python's per-tool reference stops are gone. An unreadable reference
+            // goes back to the model as its tool result, so `finish_tool` never ends the turn.
             let mut guard = BuilderLoopGuard::new();
             for (index, op) in arguments["ops"].as_array().unwrap().iter().enumerate() {
                 let args = op["args"].as_array().unwrap();
-                let outcome = match op["op"].as_str().unwrap() {
-                    "finish_tool" => guard.finish_tool(&object(&args[0]), &args[1]),
+                let (outcome, expected) = match op["op"].as_str().unwrap() {
+                    "finish_tool" => (Ok(()), None),
                     "finish_round" => {
                         let calls: Vec<JsonMap> = args[0].as_array().unwrap().iter().map(object).collect();
-                        guard.finish_round(&calls, args[1].as_array().unwrap())
+                        (guard.finish_round(&calls, args[1].as_array().unwrap()), op["raised"].as_str())
                     }
                     other => panic!("no guard method {other}"),
                 };
@@ -203,7 +205,7 @@ fn call(function: &str, arguments: &J) -> Result<J, J> {
                     Err(TurnError::Loop(error)) => Some(error.reason),
                     Err(other) => panic!("{} op {index}: {other:?}", arguments["test"]),
                 };
-                assert_eq!(found, op["raised"].as_str(), "{} op {index}", arguments["test"]);
+                assert_eq!(found, expected, "{} op {index}", arguments["test"]);
             }
             Ok(J::Null)
         }

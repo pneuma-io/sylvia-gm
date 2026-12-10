@@ -1,9 +1,9 @@
-//! The Ruleset test worker's scenario half (B4a): `agent/_ruleset_test_coverage.py`,
-//! `agent/_ruleset_test_runner.py` and `agent/_ruleset_test_provider.py`.
+//! The Ruleset test worker's scenario half: coverage, the scenario runner and its scripted
+//! provider.
 //!
 //! The parent that runs the worker in its own process is `sylvia_app::ruleset_testing`; the
 //! worker mode that admits the archive and calls [`run_scenario`] for each saved scenario, then
-//! [`summarize_coverage`], is lane 5's (`interfaces/ruleset_test_worker.py`).
+//! [`summarize_coverage`], is the owner's.
 //!
 //! [`run_scenario`] plays a saved scenario through the production campaign loop over the owner
 //! the worker passes in ([`runner::OwnerFactory`]). See [`runner`].

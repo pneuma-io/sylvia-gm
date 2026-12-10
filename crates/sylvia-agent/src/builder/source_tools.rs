@@ -1,13 +1,10 @@
-//! The Builder's source, reference, library, Setting and campaign content tools (B6):
-//! `_builder_source_tool.py`, `_builder_reference_copy_tool.py`, `_library_source_tool.py`,
-//! `_library_source_copy_tool.py`, and `_builder_session.py`'s `_builder_reference_tool`,
-//! `_campaign_setting_tool` and `_campaign_content_tools`.
+//! The Builder's source, reference, library, Setting and campaign content tools.
 //!
-//! Every definition is Python's, exported into `builder_tool_specs.json`. The library and
-//! selection work stays with the owner behind the types here ([`SourceSelection`],
-//! [`References`], [`LibrarySources`], [`SettingPublisher`], [`CampaignContent`]); each answers
-//! Python's own exception classes as a [`DomainError`], and each tool catches what Python's
-//! catches. Paging and searches count code points, as Python's `str` does.
+//! Every definition comes from `builder_tool_specs.json`. The library and selection work stays
+//! with the owner behind the types here ([`SourceSelection`], [`References`], [`LibrarySources`],
+//! [`SettingPublisher`], [`CampaignContent`]); each answers its refusals as a [`DomainError`],
+//! and each tool catches the failures it reports. Paging and searches count code points, so
+//! offsets the model sees stay the same whatever the text's encoding.
 
 use super::context::exported_definition;
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
@@ -22,9 +19,7 @@ use sylvia_domain::DomainError;
 
 /// `BuilderSourceSelection`: binds this chat to an exact discovered Ruleset or Setting.
 pub trait SourceSelection: Send + Sync {
-    /// `selection.select(ruleset_id)`.
     fn select(&self, ruleset_id: &str) -> Result<Json, DomainError>;
-    /// `selection.select_setting(candidate_id=..., setting_id=...)`.
     fn select_setting(&self, candidate_id: Option<&str>, setting_id: &str) -> Result<Json, DomainError>;
 }
 
@@ -38,7 +33,7 @@ pub struct References {
     pub read: ReferenceReader,
 }
 
-/// `ReferenceSource`: the chat's references when it has them (Python's fixed value or callable).
+/// The chat's references when it has them.
 pub type ReferenceSource = Arc<dyn Fn() -> Result<Option<References>, DomainError> + Send + Sync>;
 
 /// `LibrarySourceReader`: installed sources the user asked to inspect.
@@ -63,7 +58,6 @@ pub struct CampaignContent {
 }
 
 impl CampaignContent {
-    /// `current_items()`.
     fn current_items(&self) -> Result<Vec<JsonMap>, DomainError> {
         match &self.refresh {
             Some(refresh) => refresh(),
@@ -88,8 +82,7 @@ fn tool(name: &str, handler: ToolHandler) -> CodedResult<ToolSpec> {
     ToolSpec::from_openai_schema(exported_definition(name), handler, &[ToolsetName::BUILDER_TOOLS])
 }
 
-/// `params.get(key, default)` as a page bound: an integer (never a boolean) of at least
-/// `minimum`.
+/// A page bound from `params`, or `default`: an integer (never a boolean), at least `minimum`.
 fn bound(params: &JsonMap, key: &str, default: i64, minimum: i64) -> Option<usize> {
     let value = match params.get(key) {
         None => default,
@@ -115,7 +108,6 @@ fn next_offset(end: usize, total: usize) -> Json {
     }
 }
 
-/// `str.casefold()`.
 fn casefold(text: &str) -> String {
     text::casefold(text)
 }
@@ -132,7 +124,7 @@ fn chars_to_string(chars: &[char]) -> String {
     chars.iter().collect()
 }
 
-/// `str(path.relative_to(guardrail.allowed_root).as_posix())`.
+/// A path inside the workspace, relative and with `/` separators.
 fn workspace_path(guardrail: &PathGuardrail, target: &Path) -> String {
     platform::relative_parts(&target.to_string_lossy(), guardrail.allowed_root())
         .map(|parts| if parts.is_empty() { ".".to_owned() } else { parts.join("/") })
@@ -193,7 +185,7 @@ pub fn builder_setting_source_tool(selection: Arc<dyn SourceSelection>) -> Coded
 // ── References ─────────────────────────────────────────────────────────────────────────────
 
 /// A failed reference read: `reference_unavailable` (or the copy's code), with the package
-/// reason of an `AuthorityError`; `None` when Python lets the error escape.
+/// reason of an `AuthorityError`; `None` when the failure is not the tool's to report.
 fn reference_failure(code: &str, error: &DomainError) -> Option<Json> {
     match py_family(error) {
         PyFamily::CommandRejected | PyFamily::Authority => {
@@ -208,7 +200,6 @@ fn reference_failure(code: &str, error: &DomainError) -> Option<Json> {
     }
 }
 
-/// `inspect_page(params, references)`.
 fn inspect_page(params: &JsonMap, references: &References) -> Result<Json, String> {
     let action = params.get("action").and_then(Json::as_str);
     let default = match action {
@@ -332,7 +323,7 @@ fn read_many(params: &JsonMap, references: &References) -> Result<Json, String> 
     Ok(Json::Object(object(vec![("success", Json::Bool(true)), ("pages", Json::Array(results))])))
 }
 
-/// `_builder_reference_tool(source_reader)`: `inspect_builder_references`, paging through the
+/// `inspect_builder_references`: paging through the
 /// selected snapshots without machine paths or live parent state.
 pub fn builder_reference_tool(source: ReferenceSource) -> CodedResult<ToolSpec> {
     tool(
@@ -421,7 +412,8 @@ pub fn builder_reference_copy_tool(source: ReferenceSource, workspace: &Path) ->
 
 // ── Library sources ────────────────────────────────────────────────────────────────────────
 
-/// `except (AuthorityError, OSError, UnicodeError, ValueError)`.
+/// The failures a library tool reports: an authority refusal, or a read, decoding or value
+/// failure.
 fn library_caught(error: &DomainError) -> bool {
     matches!(
         py_family(error),
@@ -429,7 +421,7 @@ fn library_caught(error: &DomainError) -> bool {
     )
 }
 
-/// `source[key]` of a reader's answer: Python's `KeyError` without it.
+/// A required field of a reader's answer; a `KeyError` without it.
 fn required<'a>(source: &'a JsonMap, key: &str) -> Result<&'a Json, String> {
     source.get(key).ok_or_else(|| format!("'{key}'"))
 }
@@ -674,7 +666,7 @@ pub fn library_source_copy_tool(reader: Arc<dyn LibrarySources>, workspace: &Pat
 /// The diagnostic fields a Setting refusal reports.
 const SETTING_DIAGNOSTIC_KEYS: [&str; 6] = ["code", "phase", "message", "file", "path", "guidance"];
 
-/// `_campaign_setting_tool(publisher, checking=...)`: `publish_campaign_setting`, or
+/// `publish_campaign_setting`, or
 /// `check_campaign_setting_draft`, sharing the Setting's parameters.
 pub fn campaign_setting_tool(publisher: SettingPublisher, checking: bool) -> CodedResult<ToolSpec> {
     let name = if checking { "check_campaign_setting_draft" } else { "publish_campaign_setting" };
@@ -745,7 +737,7 @@ pub fn campaign_setting_tool(publisher: SettingPublisher, checking: bool) -> Cod
     )
 }
 
-/// `_campaign_content_tools(authority)`: `discover_campaign_content` and the non-mutating
+/// `discover_campaign_content` and the non-mutating
 /// `prepare_campaign_setup` handoff.
 pub fn campaign_content_tools(authority: CampaignContent) -> CodedResult<Vec<ToolSpec>> {
     let discover_authority = authority.clone();

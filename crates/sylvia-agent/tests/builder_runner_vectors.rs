@@ -156,6 +156,34 @@ fn fresh_work(name: &str) -> std::path::PathBuf {
     work
 }
 
+/// D42: the turn ends normally, every scripted call ran with its own result (none skipped as
+/// `not_executed`), and the last request carried the failed reference's result to the model.
+fn reference_failure_went_back_to_the_model(
+    name: &str,
+    result: &Json,
+    history: &[JsonMap],
+    requests: &[Json],
+) {
+    assert_eq!(result, &json!(["ok"]), "{name}");
+    let tools: Vec<&str> = history
+        .iter()
+        .filter(|message| message["role"] == "tool")
+        .map(|message| message["content"].as_str().unwrap())
+        .collect();
+    let expected = if name == "reference_failure" { 4 } else { 2 };
+    assert_eq!(tools.len(), expected, "{name}: every call ran");
+    assert!(tools.iter().all(|content| !content.contains("not_executed")), "{name}");
+    assert!(
+        tools
+            .iter()
+            .any(|content| content.contains("reference_unavailable") || content.contains("package_corrupt")),
+        "{name}"
+    );
+    let last = requests.last().unwrap()["messages"].as_array().unwrap();
+    assert_eq!(last.last().unwrap()["role"], "tool", "{name}: the model saw the round's results");
+    assert_eq!(history.last().unwrap()["content"], "I'll work without that source.", "{name}");
+}
+
 #[test]
 fn builder_runner_matches_python() {
     let vectors = vectors();
@@ -184,12 +212,20 @@ fn builder_runner_matches_python() {
             sylvia_app::path_guardrail::PathGuardrail::new(&work).allowed_root().to_owned(),
             work.display().to_string(),
         ];
-        let responses: VecDeque<Json> = scenario["script"]
+        // Departure D42: Python stopped these turns at an unreadable reference. Now the failure
+        // goes back to the model as the tool's result, every call in the round runs, and the
+        // model answers once more.
+        let departed = matches!(name, "reference_failure" | "reference_corrupt");
+        let mut responses: VecDeque<Json> = scenario["script"]
             .as_array()
             .unwrap()
             .iter()
             .flat_map(|script| script.as_array().unwrap().clone())
             .collect();
+        if departed {
+            responses
+                .push_back(json!([{"content": "I'll work without that source."}, {"finish_reason": "stop"}]));
+        }
         let provider = Arc::new(Scripted {
             responses: Mutex::new(responses),
             requests: Mutex::new(Vec::new()),
@@ -264,6 +300,15 @@ fn builder_runner_matches_python() {
                 ]));
             }
             let requests = provider.requests.lock().unwrap()[before..].to_vec();
+            if departed {
+                reference_failure_went_back_to_the_model(
+                    name,
+                    &result,
+                    &runner.history_snapshot(),
+                    &requests,
+                );
+                continue;
+            }
             let label = |what: &str| format!("{name} turn {index} {what}");
             check(label("outcome"), &turn["outcome"], result);
             check(label("requests"), &turn["requests"], mask(&Json::Array(requests), &roots));
@@ -273,7 +318,9 @@ fn builder_runner_matches_python() {
             check(label("history"), &turn["history"], mask(&history, &roots));
         }
         let definitions = provider.definitions.lock().unwrap().clone().unwrap_or(Json::Null);
-        check(format!("{name} definitions"), &scenario["definitions"], mask(&definitions, &roots));
+        if !departed {
+            check(format!("{name} definitions"), &scenario["definitions"], mask(&definitions, &roots));
+        }
         let _ = std::fs::remove_dir_all(&work);
     }
 

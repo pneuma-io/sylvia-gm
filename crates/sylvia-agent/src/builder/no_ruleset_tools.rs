@@ -1,4 +1,4 @@
-//! Builder's tools in a linked No Ruleset Plan chat (#722, design section 7): check the Plan
+//! Builder's tools in a linked No Ruleset Plan chat (`docs/design/one-prompt-campaigns.md` section 7): check the Plan
 //! with its world file, build the world file in batches, and propose the campaign setup the
 //! player confirms on one screen.
 //!

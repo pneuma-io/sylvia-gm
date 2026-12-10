@@ -380,19 +380,7 @@ impl CampaignSessionLoop {
                 // Shutdown may already have closed storage: the saved input without a terminal
                 // still identifies the interrupted work after a restart.
                 let cancelled = active.control.cancelled();
-                let reason_code = if cancelled {
-                    None
-                } else if let Some(reason) = loop_reason {
-                    Some(reason)
-                } else if matches!(
-                    &error,
-                    SessionFailure::Turn(TurnFailure::Provider(provider_error))
-                        if provider_error.kind.is_a(sylvia_provider::error::ErrorKind::OutputLimit)
-                ) {
-                    Some("output_limit".to_owned())
-                } else {
-                    None
-                };
+                let reason_code = if cancelled { None } else { interrupted_reason(&error, loop_reason) };
                 let status = if cancelled { "stopped" } else { "interrupted" };
                 let _ = events.record_terminal(status, reason_code.as_deref()).await;
                 Err(error)
@@ -405,5 +393,49 @@ impl CampaignSessionLoop {
         }
         self.state().active.remove(&request.session_id);
         outcome
+    }
+}
+
+/// The interrupted terminal's `reason_code`: the loop guard's reason, or a provider limit the
+/// page asks the player about.
+fn interrupted_reason(error: &SessionFailure, loop_reason: Option<String>) -> Option<String> {
+    use sylvia_provider::error::ErrorKind;
+    if loop_reason.is_some() {
+        return loop_reason;
+    }
+    let SessionFailure::Turn(TurnFailure::Provider(error)) = error else { return None };
+    if error.kind.is_a(ErrorKind::OutputLimit) {
+        Some("output_limit".to_owned())
+    } else if error.kind.is_a(ErrorKind::Paused) {
+        Some("provider_paused".to_owned())
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sylvia_provider::error::{ErrorKind, ProviderError};
+
+    fn provider(kind: ErrorKind) -> SessionFailure {
+        SessionFailure::Turn(TurnFailure::Provider(ProviderError::new(kind, "stopped")))
+    }
+
+    #[test]
+    fn each_builder_stop_the_page_asks_about_has_its_reason() {
+        assert_eq!(
+            interrupted_reason(&provider(ErrorKind::Paused), None).as_deref(),
+            Some("provider_paused")
+        );
+        assert_eq!(
+            interrupted_reason(&provider(ErrorKind::OutputLimit), None).as_deref(),
+            Some("output_limit")
+        );
+        assert_eq!(
+            interrupted_reason(&provider(ErrorKind::Connection), Some("repeated_step".into())).as_deref(),
+            Some("repeated_step")
+        );
+        assert_eq!(interrupted_reason(&provider(ErrorKind::Connection), None), None);
     }
 }

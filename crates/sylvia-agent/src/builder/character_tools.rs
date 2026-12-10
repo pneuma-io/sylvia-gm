@@ -1,14 +1,12 @@
-//! The Builder's character tools (B5): `_builder_session.py`'s `_participant_entity_state`,
-//! `_participant_artifact_tool` and `_participant_draft_check_tool`, `_participant_file_tool.py`,
-//! `_character_draft_tool.py` and `_character_reuse_tool.py`.
+//! The Builder's character tools.
 //!
-//! The library and campaign work stays with the owner: each tool takes the callback Python's
-//! takes ([`ParticipantPublisher`], [`ParticipantReader`], [`SourceProfileResolver`]), which
-//! answers Python's own exception classes as a [`DomainError`]. Each tool catches what Python's
-//! catches; anything else is the tool's error.
+//! The library and campaign work stays with the owner: each tool takes a callback
+//! ([`ParticipantPublisher`], [`ParticipantReader`], [`SourceProfileResolver`]), which answers
+//! its refusals as a [`DomainError`]. Each tool catches the failures it reports; anything else is
+//! the tool's error.
 //!
-//! The definitions depend on the chat's declarations, schemas and role, so they are built here
-//! as Python builds them, and the vectors compare each one whole.
+//! The definitions depend on the chat's declarations, schemas and role, so they are built here,
+//! and the vectors compare each one whole.
 
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
@@ -42,7 +40,7 @@ pub struct ParticipantInput {
     /// Present only when the model gave one.
     pub schema_id: Option<String>,
     pub setting_data: Option<JsonMap>,
-    /// The model's value as given (Python passes it through unchecked).
+    /// The model's value as given, unchecked.
     pub source_profile: Option<Json>,
 }
 
@@ -62,12 +60,11 @@ fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
     pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
-/// `re.fullmatch(r"[0-9a-f]{n}", text)`.
 fn lower_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// `re.fullmatch(r"participant-[0-9a-f]{24}-[0-9a-f]{16}", text)`.
+/// Whether `text` is a participant id, `participant-<24 hex>-<16 hex>`.
 fn is_participant_id(text: &str) -> bool {
     text.strip_prefix("participant-")
         .and_then(|rest| rest.split_once('-'))
@@ -94,24 +91,23 @@ fn merged(head: JsonMap, result: JsonMap) -> Json {
     Json::Object(merged)
 }
 
-/// `str(path.relative_to(guardrail.allowed_root).as_posix())`.
+/// A path inside the workspace, relative and with `/` separators.
 fn workspace_path(guardrail: &PathGuardrail, target: &Path) -> String {
     platform::relative_parts(&target.to_string_lossy(), guardrail.allowed_root())
         .map(|parts| if parts.is_empty() { ".".to_owned() } else { parts.join("/") })
         .unwrap_or_default()
 }
 
-/// `json.dumps(dict(draft), ensure_ascii=False, indent=2) + "\n"`.
+/// A draft as the file it is saved in: indented JSON and a final newline.
 fn draft_text(draft: &JsonMap) -> String {
     let mut text = json::dumps(&Json::Object(draft.clone()), Dump::INDENT2.ascii(false));
     text.push('\n');
     text
 }
 
-/// `_participant_entity_state(value)`: opaque Ruleset state (or Setting data) parsed from JSON
-/// object text without losing types: at most 256 KiB, unique members, 32 nested levels and
-/// finite values. Python raises a `ValueError` (or `RecursionError`) for anything else, which
-/// every caller turns into its own refusal, so the reason is not kept.
+/// Opaque Ruleset state (or Setting data) parsed from JSON object text without losing types: at
+/// most 256 KiB, unique members, 32 nested levels and finite values. Every caller turns anything
+/// else into its own refusal, so the reason is not kept.
 pub fn participant_entity_state(value: &Json) -> Option<JsonMap> {
     let Json::String(text) = value else { return None };
     if text.len() > MAX_DRAFT_BYTES {
@@ -124,7 +120,7 @@ pub fn participant_entity_state(value: &Json) -> Option<JsonMap> {
         Ok(_) | Err(HookFailure::Decode(_) | HookFailure::Duplicate(_) | HookFailure::Constant(_)) => {
             return None
         }
-        // Text Python reads but Rust cannot hold (differences rows 1, 3 and 4).
+        // A lone surrogate, an integer past 64 bits, or nesting too deep to read.
         Err(HookFailure::Unsupported(_)) => return None,
     };
     let Json::Object(parsed) = parsed else { return None };
@@ -151,7 +147,6 @@ fn artifact_invalid() -> Json {
     ]))
 }
 
-/// `_participant_artifact_tool`'s definition.
 fn artifact_definition(role: Option<&str>, schemas: &IndexMap<String, JsonMap>, checking: bool) -> Json {
     let description = if checking {
         "Check the character draft and compute its declared starting values without saving a library entry, \
@@ -251,7 +246,7 @@ fn push_required(parameters: &mut Json, name: &str) {
     }
 }
 
-/// `_participant_artifact_tool(role=..., publisher=..., schemas=..., checking=...)`: typed
+/// Typed
 /// character inputs shared by publication and an independently bound draft check.
 pub fn participant_artifact_tool(
     role: Option<&str>,
@@ -381,8 +376,7 @@ fn command_rejected(message: &str) -> DomainError {
     DomainError::command_rejected_with(message, "command_rejected", Vec::new())
 }
 
-/// `_participant_draft_check_tool(role, declarations, setting_character_schema,
-/// resolve_source_profile)`: the shared validation path, with no storage or publication.
+/// The shared validation path, with no storage or publication.
 pub fn participant_draft_check_tool(
     role: Option<&str>,
     declarations: &[ParticipantArtifactDeclaration],

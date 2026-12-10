@@ -1,4 +1,4 @@
-//! Builder's campaign research tools (#722, `docs/design/one-prompt-campaigns.md` section 3):
+//! Builder's campaign research tools (`docs/design/one-prompt-campaigns.md` section 3):
 //! `web_fetch` reads a public page as Markdown in parts, `wiki_search` searches a MediaWiki wiki
 //! through its API, and `web_search` is the DuckDuckGo search Builder already has, with its
 //! results marked as untrusted.
