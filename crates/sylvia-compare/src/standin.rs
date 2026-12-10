@@ -1051,6 +1051,16 @@ mod native {
                 false
             }
             Script::Fail => {
+                // A partial line, then the connection lost mid-body, as on the other wires: the
+                // stream fails after its first chunk, so it ends the turn rather than being
+                // opened again.
+                if streaming {
+                    let partial = line(json!({"role": "assistant", "content": PARTIAL}), None);
+                    let head =
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nConnection: close\r\n\r\n";
+                    let _ = write_all(stream, head.as_bytes())
+                        && write_all(stream, format!("{partial}\n").as_bytes());
+                }
                 let _ = stream.shutdown(Shutdown::Both);
                 false
             }
