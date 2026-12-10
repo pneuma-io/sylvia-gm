@@ -152,6 +152,7 @@
       'playerActionId?',
       'automaticResponse?',
       'redirectInterruptionId?',
+      'discardInterruption?',
       'campaignEndingChoice?',
       'builderQuestionAnswers?',
     ],
@@ -635,6 +636,7 @@
    * @property {string | null} [player_action_id]
    * @property {boolean | null} [automatic_response]
    * @property {string | null} [redirect_interruption_id]
+   * @property {boolean | null} [discard_interruption]
    * @property {unknown} [campaign_ending_choice]
    * @property {unknown} [builder_question_answers]
    */
@@ -1313,6 +1315,7 @@
           playerActionId: command.player_action_id || null,
           automaticResponse: Boolean(command.automatic_response),
           redirectInterruptionId: command.redirect_interruption_id || null,
+          discardInterruption: Boolean(command.discard_interruption),
           campaignEndingChoice: command.campaign_ending_choice || null,
           ...(command.builder_question_answers ? { builderQuestionAnswers: command.builder_question_answers } : {}),
         }),

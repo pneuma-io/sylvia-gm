@@ -255,3 +255,31 @@ test('retained activity status follows live announcements without replacing keyb
   assert.deepEqual(Object.keys(status.attributes), ['aria-live']);
   assert.equal(time.textContent, '2s');
 });
+
+test('a request waiting to be retried names the provider and why, while the attempt stays live', () => {
+  const app = sandbox.window.SylviaGMFrontend;
+  const { state } = sandbox.window.SylviaState;
+  const saved = state.modelChoices;
+  state.modelChoices = [{ provider_id: 'prov-internal-id', provider_name: 'Example Cloud', model_id: 'm' }];
+  try {
+    const live = { attemptId: 'a', phase: 'working' };
+    const waiting = (operation, session = { provider_id: 'prov-internal-id' }) => app.groupedAgentActivity(
+      [input], ['USER'],
+      { session, activity_progress: { attempt_id: 'a', phase: 'waiting_to_retry', operation, elapsed_ms: 4000 } },
+      'dm', live,
+    ).join('');
+    for (const reason of ['unreachable', 'failed']) {
+      const html = waiting(reason);
+      assert.match(html, /agent-activity-status">Can&#39;t reach Example Cloud, retrying…</);
+      assert.match(html, /data-activity-phase="waiting_to_retry"/);
+      assert.match(html, /aria-live="polite"/);
+    }
+    assert.match(waiting('rate_limited'), /Example Cloud asked Sylvia to slow down, retrying…/);
+    // A provider not configured here is never named by its internal ID.
+    const unknown = waiting('unreachable', { provider_id: 'other-internal-id' });
+    assert.match(unknown, /Can&#39;t reach the model provider, retrying…/);
+    assert.doesNotMatch(unknown, /internal-id/);
+  } finally {
+    state.modelChoices = saved;
+  }
+});

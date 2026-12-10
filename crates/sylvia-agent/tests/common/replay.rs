@@ -419,6 +419,11 @@ impl Scripted {
         *self.control.lock().unwrap() = Some(Arc::clone(control));
     }
 
+    /// The requests sent so far (messages, tools, timeout, options).
+    pub fn sent(&self) -> Vec<J> {
+        self.requests.lock().unwrap().clone()
+    }
+
     /// Rust sent Python's requests (messages, tools, timeout, options), all of them.
     pub fn check(&self, name: &str, events: &[J]) {
         let sent: Vec<J> = events

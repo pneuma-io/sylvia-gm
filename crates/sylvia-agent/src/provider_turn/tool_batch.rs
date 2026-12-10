@@ -72,6 +72,11 @@ fn refused_by_the_rules(code: Option<&Json>, validation: Option<&Json>) -> bool 
             .is_none_or(Vec::is_empty)
 }
 
+/// A Ruleset that could not complete the operation, rather than one that refused its inputs.
+fn failed_in_the_ruleset(code: Option<&Json>) -> bool {
+    code.and_then(Json::as_str) == Some("tool_execution_failed")
+}
+
 /// Record the current call's result and, for a refusal, its failure.
 fn leave(state: &mut ProviderTurnState, result: JsonMap, failed: bool) -> CodedResult<()> {
     let call_id = state.locals.assembly.call_id.clone();
@@ -868,6 +873,13 @@ pub async fn reconcile_tool_batch(
     state.locals.required_tool_failures =
         failures.iter().filter(|call_id| !optional_reference_failures.contains(*call_id)).cloned().collect();
     state.progress.round_failed = !failures.is_empty();
+    state.progress.ruleset_failed = failures.iter().any(|call_id| {
+        state
+            .locals
+            .local_tool_results
+            .get(call_id)
+            .is_some_and(|result| failed_in_the_ruleset(result.get("code")))
+    });
     let sequence_facts = state.locals.sequence_narration_facts.clone();
     let mut round_has_any_commit = !sequence_facts.is_empty();
     let mut round_leaves_player_intent_pending = false;
@@ -933,12 +945,14 @@ pub async fn reconcile_tool_batch(
             } else if committed_tool_resolves_player_boundary(state) {
                 round_resolves_player_intent = true;
             }
-        } else {
-            state.progress.round_failed = true;
-            state.locals.required_tool_failures.insert(assembly.call_id.clone());
         }
         let result_payload =
             tool_result_event.safe_payload.get("result").cloned().unwrap_or_else(|| json!({}));
+        if !committed {
+            state.progress.round_failed = true;
+            state.progress.ruleset_failed |= failed_in_the_ruleset(result_payload.get("code"));
+            state.locals.required_tool_failures.insert(assembly.call_id.clone());
+        }
         // Narration facts use the full receipt; model history needs the outcome and card.
         let model_result = match (&result_payload, committed) {
             (Json::Object(result), true) => Json::Object(

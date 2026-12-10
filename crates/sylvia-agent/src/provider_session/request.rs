@@ -18,6 +18,13 @@ use crate::request_data::{
 use crate::session_loop::ProviderControl;
 use crate::working_context::{CheckpointBridge, WorkingContextOptions, WorkingContextProvider};
 use futures_util::StreamExt;
+use sylvia_provider::retry::{with_retry_notice, RetryNotice};
+
+/// The player's view of a request's retry waits: the attempt's progress shows each wait.
+pub(crate) fn retry_notice(control: &Arc<ProviderControl>) -> RetryNotice {
+    let control = Arc::clone(control);
+    Arc::new(move |reason| control.progress.waiting_to_retry(reason.map(|reason| reason.as_str())))
+}
 use indexmap::IndexMap;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -840,43 +847,47 @@ impl ProviderSessionAdapter {
         let window_provider = Arc::clone(&self.provider);
         let (sender, chunks) = mpsc::unbounded_channel();
         let progress = Arc::clone(&control);
+        let notice = retry_notice(&control);
         let task = control.admit(move || {
             // The ledger's finalize and the provider stream run in this one task, so the marks
             // the ledger sets for its request (the ChatGPT request, Claude Code's native route)
             // reach exactly that request.
             tokio::spawn(sylvia_provider::context_mode::with_ledger_request_scope(
-                sylvia_provider::claude_native::with_native_route(None, async move {
-                    // A request is marked only by its own ledger build, never by a copied one.
-                    let _ = progress.progress.update("provider", None);
-                    // Durable before the request leaves, as the ledger's journal record is.
-                    if let Some(record) = window_record {
-                        if let Err(error) = window_saver.save(record).await {
-                            if error.kind != ErrorKind::Cancelled {
-                                let _ = sender.send(Err(error));
-                            }
-                            return;
-                        }
-                    }
-                    let mut stream = working.generate_stream(request);
-                    while let Some(item) = stream.next().await {
-                        match item {
-                            Ok(chunk) => {
-                                if sender.send(Ok(chunk)).is_err() {
-                                    return;
+                sylvia_provider::claude_native::with_native_route(
+                    None,
+                    with_retry_notice(notice, async move {
+                        // A request is marked only by its own ledger build, never by a copied one.
+                        let _ = progress.progress.update("provider", None);
+                        // Durable before the request leaves, as the ledger's journal record is.
+                        if let Some(record) = window_record {
+                            if let Err(error) = window_saver.save(record).await {
+                                if error.kind != ErrorKind::Cancelled {
+                                    let _ = sender.send(Err(error));
                                 }
-                            }
-                            // `asyncio.CancelledError` ends the request quietly.
-                            Err(error) if error.kind == ErrorKind::Cancelled => return,
-                            Err(error) => {
-                                let _ = sender.send(Err(error));
                                 return;
                             }
                         }
-                    }
-                    if hard_compaction.load(std::sync::atomic::Ordering::SeqCst) {
-                        super::local_window::grow(window_provider.as_ref());
-                    }
-                }),
+                        let mut stream = working.generate_stream(request);
+                        while let Some(item) = stream.next().await {
+                            match item {
+                                Ok(chunk) => {
+                                    if sender.send(Ok(chunk)).is_err() {
+                                        return;
+                                    }
+                                }
+                                // `asyncio.CancelledError` ends the request quietly.
+                                Err(error) if error.kind == ErrorKind::Cancelled => return,
+                                Err(error) => {
+                                    let _ = sender.send(Err(error));
+                                    return;
+                                }
+                            }
+                        }
+                        if hard_compaction.load(std::sync::atomic::Ordering::SeqCst) {
+                            super::local_window::grow(window_provider.as_ref());
+                        }
+                    }),
+                ),
             ))
         })?;
         Ok(RoundStream {
@@ -905,25 +916,29 @@ impl ProviderSessionAdapter {
         let request = self.round_request(messages, tools, tool_choice, false);
         let (sender, chunks) = mpsc::unbounded_channel();
         let progress = Arc::clone(control);
+        let notice = retry_notice(control);
         let task = control.admit(move || {
-            tokio::spawn(sylvia_provider::context_mode::with_ledger_request_scope(async move {
-                let _ = progress.progress.update("provider", None);
-                let mut stream = provider.generate_stream(request);
-                while let Some(item) = stream.next().await {
-                    match item {
-                        Ok(chunk) => {
-                            if sender.send(Ok(chunk)).is_err() {
+            tokio::spawn(sylvia_provider::context_mode::with_ledger_request_scope(with_retry_notice(
+                notice,
+                async move {
+                    let _ = progress.progress.update("provider", None);
+                    let mut stream = provider.generate_stream(request);
+                    while let Some(item) = stream.next().await {
+                        match item {
+                            Ok(chunk) => {
+                                if sender.send(Ok(chunk)).is_err() {
+                                    return;
+                                }
+                            }
+                            Err(error) if error.kind == ErrorKind::Cancelled => return,
+                            Err(error) => {
+                                let _ = sender.send(Err(error));
                                 return;
                             }
                         }
-                        Err(error) if error.kind == ErrorKind::Cancelled => return,
-                        Err(error) => {
-                            let _ = sender.send(Err(error));
-                            return;
-                        }
                     }
-                }
-            }))
+                },
+            )))
         })?;
         Ok(RoundStream {
             adapter: Arc::clone(self),

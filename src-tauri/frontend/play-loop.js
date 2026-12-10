@@ -6,6 +6,7 @@
   const { DISCONNECTED_STREAM_KEY, controllers, lateBound, state } = window.SylviaState;
   const { $, escapeHtml, friendlyCommandError, renderNarrationMarkdown } = window.SylviaDom;
   const {
+    activityForSession,
     activityIsWorking,
     beginSessionActivity,
     currentActivity,
@@ -186,28 +187,31 @@
       playerAction = null,
       campaignEndingChoice = null,
       builderQuestionAnswers = null,
+      discardInterruption = false,
+      queued = null,
     } = {},
   ) {
     if (builderSessionId && !builderStart) return;
-    const sessionId = playerAction?.sessionId || builderSessionId || state.activeSessionId;
+    // A queued message goes to the session it was written in, whichever chat is open now.
+    const sessionId = queued?.sessionId || playerAction?.sessionId || builderSessionId || state.activeSessionId;
     if (state.deletingBuilderChats.has(sessionId)) return;
-    const sessionRole = playerAction ? 'dm' : builderSessionId ? 'builder' : state.activeSessionRole;
-    const campaignId = playerAction?.campaignId || (builderSessionId ? null : state.activeCampaignId);
+    const sessionRole = queued || playerAction ? 'dm' : builderSessionId ? 'builder' : state.activeSessionRole;
+    const campaignId =
+      queued?.campaignId || playerAction?.campaignId || (builderSessionId ? null : state.activeCampaignId);
     const queueLane = sequenceLanes.get(JSON.stringify([campaignId, sessionId]));
-    if (!playerAction && sessionRole === 'dm' && queueLane?.pending) {
-      setInlineStatus('Wait for the queued actions to finish saving or executing, then send your message.');
-      return;
-    }
-    const compact = text.trim() === '/compact' && !playerAction && !builderStart;
-    const oocText =
-      !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm' ? $('ooc-input').value : '';
+    const compact = text.trim() === '/compact' && !playerAction && !builderStart && !queued;
+    const oocText = queued
+      ? queued.oocText
+      : !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
+        ? $('ooc-input').value
+        : '';
     if ((!playerAction && !builderStart && !campaignEndingChoice && !text.trim() && !oocText.trim()) || !sessionId)
       return;
     if (!state.bridge || !state.bridge.submit_session_input) {
       setInlineStatus('Model session configuration required');
       return;
     }
-    if (!oocText.trim() && /^\/model(?:\s|$)/i.test(text.trim())) {
+    if (!queued && !oocText.trim() && /^\/model(?:\s|$)/i.test(text.trim())) {
       if (
         (await handleModelSlashCommand(text.trim())) &&
         state.activeSessionId === sessionId &&
@@ -248,21 +252,42 @@
       }
       return;
     }
+    // Plain input may leave an interrupted turn behind it once the player chooses to, and waits
+    // its turn while the Game Master works or queued actions save (sent when they end).
+    const plainDmInput = sessionRole === 'dm' && !compact && !playerAction && !campaignEndingChoice;
+    if (plainDmInput && (activityIsWorking(activity) || queueLane?.pending)) {
+      queueSend(activity, text, oocText, Boolean(queueLane?.pending) && !activityIsWorking(activity));
+      return;
+    }
     if (activityIsWorking(activity)) {
       selectedStatus(activity, 'Stop or finish the current model turn first');
       return;
     }
     const campaign = state.campaigns.find((entry) => entry.campaign_id === campaignId);
+    const discarding =
+      plainDmInput &&
+      Boolean(activity.retryBasis) &&
+      (discardInterruption || activity.discardInterruptionId === activity.retryBasis.interruption_id);
     if (
       !compact &&
       sessionRole !== 'builder' &&
       (!campaign ||
         !campaign.turn_id ||
-        (activity.retryBasis && (!activity.retryBasis.can_redirect || playerAction || campaignEndingChoice)))
+        (activity.retryBasis &&
+          ((!activity.retryBasis.can_redirect && !discarding) || playerAction || campaignEndingChoice)))
     ) {
+      if (activity.retryBasis && plainDmInput && campaign?.turn_id) {
+        // Ask on the interrupted turn's card: Retry it, or discard it and send this message.
+        activity.heldSend = { text };
+        selectedStatus(activity, 'Retry the interrupted turn, or discard it and send your message.');
+        if (selectedActivityMatches(activity))
+          await renderPlayerProjection(campaignId, sessionId, { loadPanels: false });
+        return;
+      }
       selectedStatus(activity, activity.retryBasis ? 'Retry or resolve the interrupted turn first' : 'No active turn');
       return;
     }
+    activity.heldSend = null;
     const command = {
       session_id: sessionId,
       turn_id: campaign ? campaign.turn_id : null,
@@ -280,8 +305,16 @@
         !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
           ? activity.retryBasis?.interruption_id || null
           : null,
+      discard_interruption: discarding,
     };
-    if (!playerAction && !builderStart && !campaignEndingChoice && !compact && state.activeSessionId === sessionId) {
+    if (
+      !queued &&
+      !playerAction &&
+      !builderStart &&
+      !campaignEndingChoice &&
+      !compact &&
+      state.activeSessionId === sessionId
+    ) {
       currentDictation()?.cancel('', { announce: false });
     }
     if (state.activeSessionId === sessionId) {
@@ -291,8 +324,9 @@
     activity = beginSessionActivity(activity, command.attempt_id);
     activity.contextCompaction = compact;
     activity.ownerId = compact || sessionRole === 'builder' ? sessionId : campaignId;
+    // A queued message already left the message box, which may hold the player's next one.
     activity.pendingInput =
-      playerAction || compact || campaignEndingChoice || builderQuestionAnswers
+      queued || playerAction || compact || campaignEndingChoice || builderQuestionAnswers
         ? null
         : { sessionId, messageId: command.message_id, text, oocText };
     refreshActivityControls(activity);
@@ -366,7 +400,79 @@
         refreshActivityControls(activity);
         renderActivityIndexes();
       }
+      releaseQueuedSend(sessionId);
     }
+  }
+  // ---- Messages queued while the Game Master works (G22) or queued actions save (G23) ----
+  const joinedText = (...parts) => parts.filter((part) => part && part.trim()).join('\n\n');
+  function queueSend(activity, text, oocText, behindActions) {
+    const queued = activity.queuedSend;
+    activity.queuedSend = {
+      sessionId: activity.sessionId,
+      campaignId: activity.campaignId,
+      text: joinedText(queued?.text, text),
+      oocText: joinedText(queued?.oocText, oocText),
+    };
+    if (state.activeSessionId === activity.sessionId) {
+      currentDictation()?.cancel('', { announce: false });
+      if ($('player-input').value === text) $('player-input').value = '';
+      if ($('ooc-input').value === oocText) {
+        $('ooc-input').value = '';
+        $('ooc-note').open = false;
+      }
+      saveSelectedSessionDraft();
+    }
+    selectedStatus(
+      activity,
+      behindActions
+        ? 'Message queued · it is sent when the queued actions finish'
+        : 'Message queued · it is sent when this turn ends',
+    );
+    refreshActivityControls(activity);
+  }
+  // Put a queued message back in its session's message box, ahead of anything typed since.
+  function returnQueuedSend(queued) {
+    if (state.activeSessionId === queued.sessionId) {
+      $('player-input').value = joinedText(queued.text, $('player-input').value);
+      $('ooc-input').value = joinedText(queued.oocText, $('ooc-input').value);
+      if (queued.oocText.trim()) $('ooc-note').open = true;
+      saveSelectedSessionDraft();
+      return;
+    }
+    const draft = state.sessionDrafts.get(queued.sessionId) || {};
+    state.sessionDrafts.set(queued.sessionId, {
+      text: joinedText(queued.text, draft.text),
+      oocText: joinedText(queued.oocText, draft.oocText),
+      oocOpen: Boolean(draft.oocOpen || queued.oocText.trim()),
+    });
+    state.desktopDrafts?.changed();
+  }
+  /** Send a session's queued message once nothing is ahead of it: after a completed turn; after a
+   * Stop or an interruption it goes back to the message box for the player to decide. */
+  function releaseQueuedSend(sessionId) {
+    const activity = activityForSession(sessionId);
+    const queued = activity?.queuedSend;
+    if (!queued || activityIsWorking(activity)) return;
+    if (sequenceLanes.get(JSON.stringify([queued.campaignId, queued.sessionId]))?.pending) return;
+    activity.queuedSend = null;
+    if (['stopped', 'interrupted'].includes(activity.phase)) {
+      returnQueuedSend(queued);
+      selectedStatus(activity, 'Your queued message is back in the message box');
+      refreshActivityControls(activity);
+      return;
+    }
+    void submitInput(queued.text, { queued });
+  }
+  /** Take the selected session's queued message back into the message box to edit. */
+  function editQueuedSend() {
+    const activity = selectedActivity();
+    const queued = activity?.queuedSend;
+    if (!queued) return;
+    activity.queuedSend = null;
+    returnQueuedSend(queued);
+    selectedStatus(activity, '');
+    refreshActivityControls(activity);
+    $('player-input').focus();
   }
   function renderActivityIndexes() {
     renderBuilderChatRail();
@@ -571,6 +677,8 @@
       return;
     }
     const retryId = interruption.resolving_retry_id || 'retry-' + crypto.randomUUID();
+    activity.heldSend = null;
+    activity.discardInterruptionId = null;
     activity = beginSessionActivity(activity, retryId);
     activity.activityPhase = 'retrying';
     refreshActivityControls(activity);
@@ -609,6 +717,7 @@
         await renderPlayerProjection(campaignId, sessionId);
         refreshActivityControls(activity);
       }
+      releaseQueuedSend(sessionId);
     }
   }
   // ---- Reconnect/replay (G-RECOVER) through authority command ----
@@ -772,10 +881,12 @@
   // ---- Public API ----
   window.SylviaPlayLoop = {
     clearAcceptedInput,
+    editQueuedSend,
     finishSessionActivity,
     persistDisconnectedActivities,
     reconnect,
     refreshActivityControls,
+    releaseQueuedSend,
     renderActivityIndexes,
     renderResponseBlocks,
     respondToPlayerAction,

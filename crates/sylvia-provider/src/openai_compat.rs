@@ -1126,11 +1126,13 @@ impl Provider for OpenAICompatProvider {
     }
 
     fn generate_stream(&self, request: ProviderRequest) -> ChunkStream<'_> {
-        let run = StreamRun::new(self, request);
-        Box::pin(futures_util::stream::unfold(run, |mut run| async move {
-            let item = run.next().await?.map_err(|error| run.provider.located(error));
-            Some((item, run))
-        }))
+        crate::retry::retry_stream_opening(self.retry_config.clone(), move || {
+            let run = StreamRun::new(self, request.clone());
+            Box::pin(futures_util::stream::unfold(run, |mut run| async move {
+                let item = run.next().await?.map_err(|error| run.provider.located(error));
+                Some((item, run))
+            }))
+        })
     }
 
     fn close(&self) -> BoxFuture<'_, ()> {

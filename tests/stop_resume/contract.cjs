@@ -11,7 +11,7 @@
 const assert = require('node:assert/strict');
 
 // The campaigns the fixtures use; the harness starts each as a No Ruleset campaign.
-const CAMPAIGNS = ['Contract Stop', 'Contract Retry', 'Contract Apart', 'Contract Beside'];
+const CAMPAIGNS = ['Contract Stop', 'Contract Retry', 'Contract Discard', 'Contract Apart', 'Contract Beside'];
 
 const reply = text => 'The Game Master answers: ' + text.replace(/\[(hold|fail|late)\]/g, '').trim();
 const keys = value => Object.keys(value).sort();
@@ -36,10 +36,11 @@ function client(invoke) {
       return row;
     },
     // Start a message; returns its identities and the pending result, which is settled later.
-    submit(row, text, redirectInterruptionId = null) {
+    submit(row, text, redirectInterruptionId = null, discardInterruption = false) {
       const command = { sessionId: row.session_id, turnId: row.turn_id, attemptId: id('attempt'),
         messageId: id('message'), userText: text, oocText: null, allowPublicWeb: false, builderStart: false,
-        playerActionId: null, automaticResponse: false, redirectInterruptionId, campaignEndingChoice: null };
+        playerActionId: null, automaticResponse: false, redirectInterruptionId, discardInterruption,
+        campaignEndingChoice: null };
       const result = invoke('submit_session_input', command);
       result.catch(() => {});
       return { ...command, result };
@@ -150,6 +151,24 @@ const FIXTURES = [
       assert.deepEqual(again.canonical, retried.canonical);
       assert.deepEqual(talk(await owner.projection(row)), [reply('[fail] I open the door.')]);
       assert.equal(users(await owner.history(row)).length, 1, 'Retry did not save the message again');
+    },
+  },
+  {
+    name: 'a failed reply the player discards takes their new message instead of Retry',
+    async run(owner) {
+      const row = await owner.campaign('Contract Discard');
+      const failed = owner.submit(row, '[fail] I force the gate.');
+      assert.match(await rejection(failed.result), /^provider_error: /);
+      const [offer] = await owner.projection(row);
+      assert.equal(offer.safe_payload.can_redirect, false, 'a failure cannot be redirected unasked');
+      const interruptionId = offer.safe_payload.interruption_id;
+      const discarded = owner.submit(row, 'I walk away.', interruptionId, true);
+      assert.deepEqual((await discarded.result).canonical.map(event => event.safe_payload.text),
+        [reply('I walk away.')]);
+      assert.equal((await owner.projection(row)).some(entry => entry.kind === 'retry'), false);
+      const sent = users(await owner.history(row)).at(-1).content;
+      assert.equal(sent.redirect_interruption_id, interruptionId);
+      assert.equal(sent.discarded_interruption, true, 'the message names the player\'s choice');
     },
   },
   {

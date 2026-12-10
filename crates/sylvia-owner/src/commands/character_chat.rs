@@ -3,7 +3,9 @@
 //! lane 4's `sylvia_agent::character_chat::collect_reply` on the chat's own provider.
 
 use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use sylvia_agent::character_chat::ReplyControl;
 use sylvia_app::character_chat::{
     chat_catalog, chat_projection, create_chat, load_chat, send_message, validate_model_choice, ChatFailure,
     CreateChat, ReplyFuture, SendMessage,
@@ -35,10 +37,64 @@ fn optional_text(params: &JsonMap, key: &str) -> Result<Option<String>, Failure>
     crate::commands::params::optional_text(params, key).map_err(Failure::from)
 }
 
-/// `handle_character_chat`: list cards and chats, open a saved chat, or start a new one.
+/// The character replies in progress, by chat (a chat has one at a time): the message's operation
+/// and the reply's control, so the page can show a retry wait and stop the reply.
+static REPLIES: LazyLock<Mutex<Replies>> = LazyLock::new(Mutex::default);
+
+/// Each chat's reply in progress: its message's operation and its control.
+type Replies = HashMap<String, (String, Arc<ReplyControl>)>;
+
+fn replies() -> std::sync::MutexGuard<'static, Replies> {
+    REPLIES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A reply's place in [`REPLIES`] while it runs.
+struct InProgress(String);
+
+impl InProgress {
+    fn start(chat_id: &str, operation_id: &str) -> (Self, Arc<ReplyControl>) {
+        let control = Arc::new(ReplyControl::default());
+        replies().insert(chat_id.to_owned(), (operation_id.to_owned(), Arc::clone(&control)));
+        (Self(chat_id.to_owned()), control)
+    }
+}
+
+impl Drop for InProgress {
+    fn drop(&mut self) {
+        replies().remove(&self.0);
+    }
+}
+
+/// The reply in progress for `chat_id`'s message `operation_id`, if it is that one.
+fn reply_for(chat_id: &str, operation_id: &str) -> Option<Arc<ReplyControl>> {
+    replies()
+        .get(chat_id)
+        .filter(|(operation, _)| operation == operation_id)
+        .map(|(_, control)| Arc::clone(control))
+}
+
+/// `reply_status`: whether the message's reply is running and why it is waiting to be tried
+/// again, if it is. `stop_reply`: stop it. Either answers for that message's reply only.
+fn reply_action(action: &str, chat_id: &str, operation_id: &str) -> DispatchResult {
+    let reply = reply_for(chat_id, operation_id);
+    if action == "stop_reply" {
+        if let Some(reply) = &reply {
+            reply.stop();
+        }
+        return Ok(serde_json::json!({"stopped": reply.is_some()}));
+    }
+    let retrying = reply.as_ref().and_then(|reply| reply.waiting()).map(|reason| reason.as_str());
+    Ok(serde_json::json!({"replying": reply.is_some(), "retrying": retrying}))
+}
+
+/// `handle_character_chat`: list cards and chats, open a saved chat, or start a new one; while a
+/// reply runs, report whether it is waiting to be tried again, or stop it.
 pub async fn handle_character_chat(ctx: &DispatchContext, params: &JsonMap) -> DispatchResult {
     let action = required(params, "action")?;
     match action.as_str() {
+        "reply_status" | "stop_reply" => {
+            reply_action(&action, &required(params, "chat_id")?, &required(params, "operation_id")?)
+        }
         "catalog" => chat_catalog(&ctx.storage_root).map_err(|error| domain(&error)),
         "open" => {
             let chat = load_chat(&ctx.storage_root, &required(params, "chat_id")?)
@@ -106,6 +162,8 @@ fn request_options(provider: &dyn sylvia_provider::provider::Provider) -> JsonMa
 /// `handle_send_character_chat_message`: one message, and the character's reply on the chat's own
 /// provider. The reply has no deadline: it ends when the provider stops streaming or falls silent.
 pub async fn handle_send_character_chat_message(ctx: &DispatchContext, params: &JsonMap) -> DispatchResult {
+    let chat_id = required(params, "chat_id")?;
+    let operation_id = required(params, "operation_id")?;
     let generate = |chat: &sylvia_app::character_chat::CharacterChat,
                     _profile: &sylvia_app::character_profiles::CharacterProfile,
                     messages: Vec<JsonMap>|
@@ -120,6 +178,7 @@ pub async fn handle_send_character_chat_message(ctx: &DispatchContext, params: &
             model_id: chat.model_id.clone(),
             ..SessionRecordFields::default()
         };
+        let (chat_id, operation_id) = (chat_id.clone(), operation_id.clone());
         Box::pin(async move {
             let session = SessionRecord::new(fields).map_err(|error| domain(&error))?;
             let Some(providers) = ctx.providers.as_ref() else {
@@ -130,13 +189,18 @@ pub async fn handle_send_character_chat_message(ctx: &DispatchContext, params: &
             };
             let provider: Arc<dyn sylvia_provider::provider::Provider> = providers.resolve(&session).await?;
             let options = request_options(provider.as_ref());
-            sylvia_agent::character_chat::collect_reply(provider, messages, options)
-                .await
-                .map_err(Failure::Provider)
+            let (_in_progress, control) = InProgress::start(&chat_id, &operation_id);
+            sylvia_agent::character_chat::collect_reply(provider, messages, options, &control).await.map_err(
+                |error| match error.kind {
+                    sylvia_provider::error::ErrorKind::Cancelled => Failure::from(CodedError::new(
+                        "character_chat_stopped",
+                        "You stopped the reply. Nothing was saved",
+                    )),
+                    _ => Failure::Provider(error),
+                },
+            )
         })
     };
-    let chat_id = required(params, "chat_id")?;
-    let operation_id = required(params, "operation_id")?;
     let sent = send_message(
         &ctx.storage_root,
         &SendMessage {
@@ -154,4 +218,29 @@ pub async fn handle_send_character_chat_message(ctx: &DispatchContext, params: &
         Err(ChatFailure::Reply(failure)) => return Err(failure),
     };
     chat_projection(&ctx.storage_root, &chat).map_err(|error| domain(&error))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn a_running_reply_shows_its_wait_and_stops_for_its_own_message_only() {
+        let (in_progress, control) = InProgress::start("chat-reply-test", "message-1");
+        let status = reply_action("reply_status", "chat-reply-test", "message-1").unwrap();
+        assert_eq!(status, json!({"replying": true, "retrying": null}));
+        // Another message's Stop (a stale page) leaves this reply alone.
+        let other = reply_action("stop_reply", "chat-reply-test", "message-0").unwrap();
+        assert_eq!(other, json!({"stopped": false}));
+        let stopped = reply_action("stop_reply", "chat-reply-test", "message-1").unwrap();
+        assert_eq!(stopped, json!({"stopped": true}));
+        let provider = std::sync::Arc::new(sylvia_provider::FakeProvider::new(Vec::new(), Vec::new()));
+        let reply =
+            sylvia_agent::character_chat::collect_reply(provider, Vec::new(), JsonMap::new(), &control).await;
+        assert_eq!(reply.unwrap_err().kind, sylvia_provider::error::ErrorKind::Cancelled);
+        drop(in_progress);
+        let ended = reply_action("reply_status", "chat-reply-test", "message-1").unwrap();
+        assert_eq!(ended, json!({"replying": false, "retrying": null}));
+    }
 }

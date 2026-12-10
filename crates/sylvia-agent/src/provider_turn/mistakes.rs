@@ -5,6 +5,7 @@
 //! Cline does (`CLI_DEFAULT_MAX_CONSECUTIVE_MISTAKES = 3` and `MistakeTracker`, cline/cline
 //! 1abc0b82). Retry starts the turn again with a clear count; leaving it keeps what is saved.
 
+use serde_json::json;
 use sylvia_base::CodedError;
 
 /// The mistakes in a row that stop the turn and ask the player.
@@ -19,6 +20,7 @@ pub enum Mistake {
     PrivatePlanning,
     CampaignFileUnsettled,
     RejectedCall,
+    RulesetFailure,
     AbandonedCorrection,
     ToolSyntaxAsText,
 }
@@ -33,8 +35,26 @@ impl Mistake {
             Self::PrivatePlanning => "it wrote its private planning instead of the scene",
             Self::CampaignFileUnsettled => "it did not update the Campaign File",
             Self::RejectedCall => "the rules rejected its tool call",
+            Self::RulesetFailure => {
+                "the Ruleset could not complete its tool call, which may be a fault in the Ruleset"
+            }
             Self::AbandonedCorrection => "it did not correct a rejected tool call",
             Self::ToolSyntaxAsText => "it wrote a tool call as text instead of making it",
+        }
+    }
+
+    /// The mistake's stable name, saved with the stopped turn for the player's question.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::EmptyReply => "empty_reply",
+            Self::RepeatedResponse => "repeated_response",
+            Self::ProseInsteadOfToolCall => "prose_instead_of_tool_call",
+            Self::PrivatePlanning => "private_planning",
+            Self::CampaignFileUnsettled => "campaign_file_unsettled",
+            Self::RejectedCall => "rejected_call",
+            Self::RulesetFailure => "ruleset_failure",
+            Self::AbandonedCorrection => "abandoned_correction",
+            Self::ToolSyntaxAsText => "tool_syntax_as_text",
         }
     }
 }
@@ -79,9 +99,10 @@ impl Mistakes {
     }
 }
 
-/// The turn's ending at the limit: a question for the player, until B2 gives it its own prompt.
+/// The turn's ending at the limit. Its diagnostic names the last mistake, which the stopped turn
+/// keeps so the player's question can say what went wrong.
 pub fn ask_player(mistake: Mistake) -> CodedError {
-    CodedError::new(
+    let mut error = CodedError::new(
         "provider_turn_needs_player",
         format!(
             "The model made {MISTAKE_LIMIT} mistakes in a row on this turn (the last time, {}). \
@@ -89,5 +110,15 @@ pub fn ask_player(mistake: Mistake) -> CodedError {
             mistake.describe()
         ),
     )
-    .with_error_type("CommandRejected")
+    .with_error_type("CommandRejected");
+    error.diagnostics.push(json!({"mistake": mistake.name(), "in_a_row": MISTAKE_LIMIT}));
+    error
+}
+
+/// The last mistake named by a turn that stopped to ask the player.
+pub fn asked_player_about(error: &CodedError) -> Option<&str> {
+    if error.code != "provider_turn_needs_player" {
+        return None;
+    }
+    error.diagnostics.iter().find_map(|diagnostic| diagnostic.get("mistake")?.as_str())
 }

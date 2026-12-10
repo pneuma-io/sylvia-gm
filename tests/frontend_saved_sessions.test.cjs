@@ -157,7 +157,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
     inject: [['dictation', 'window.sessionTest = { getDictation: () => dictation };']],
     expose: { sessionTest: [
       'state', 'openBuilderChat', 'openCampaign', 'openReadyCampaign', 'showHome', 'refreshSelectedCampaign', 'submitInput',
-      'stop', 'retry', 'reconnect', 'initDictation', 'createHostBridge',
+      'stop', 'retry', 'reconnect', 'initDictation', 'createHostBridge', 'editQueuedSend',
       'signalActiveStreamDisconnect', 'restoreDisconnectedStream', 'renderBuilderSession',
       'renderDMSession', 'ensureSessionActivity', 'finalizeSelectedConstruction', 'renameBuilderChat',
       'deleteBuilderChat', 'setBuilderArchived', 'setCampaignArchived', 'renderHome', 'renderBuilderChatRail',
@@ -2231,6 +2231,58 @@ test('stopped GM accepts replacement input while preserving its saved continuati
   assert.equal(h.state.sessionActivities.get('gm').retryBasis, null);
 });
 
+test('sending past a failed GM turn asks to Retry it or discard it and send', async () => {
+  const h = harness();
+  configureGM(h);
+  h.state.bridge.player_projection = async () => [{ kind: 'retry', safe_payload: {
+    failed_attempt_id: 'failed', interruption_id: 'failed-turn', saved_changes: false, can_redirect: false,
+  } }];
+  await h.openCampaign('campaign', 'gm');
+  assert.equal(h.node('send-btn').disabled, false);
+  await h.submitInput('I walk away');
+  assert.equal(h.calls.submissions.length, 0, 'nothing is sent before the player chooses');
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Your message is waiting/);
+  assert.match(html, /data-action="manual-retry"/);
+  assert.match(html, /data-action="discard-and-send"[^>]*>Discard and send/);
+  const sending = h.submitInput('I walk away', { discardInterruption: true });
+  assert.equal(h.calls.submissions.length, 1);
+  const sent = h.calls.submissions[0];
+  assert.equal(sent.redirect_interruption_id, 'failed-turn');
+  assert.equal(sent.discard_interruption, true);
+  h.state.bridge.player_projection = async () => [];
+  h.pending.get(sent.attempt_id).resolve({ status: 'completed' });
+  await sending;
+  assert.equal(h.state.sessionActivities.get('gm').retryBasis, null);
+});
+
+test('a GM turn that stopped to ask the player offers Keep trying or Stop here, naming the mistake', async () => {
+  const h = harness();
+  configureGM(h);
+  h.state.bridge.player_projection = async () => [{ kind: 'retry', safe_payload: {
+    failed_attempt_id: 'failed', interruption_id: 'asked-turn', saved_changes: true, can_redirect: false,
+    failure_category: 'provider_turn_needs_player', mistake: 'ruleset_failure',
+  } }];
+  await h.openCampaign('campaign', 'gm');
+  let html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /3 mistakes in a row, the last time because the Ruleset could not complete its tool call/);
+  assert.doesNotMatch(html, /rules rejected/);
+  assert.match(html, /data-action="manual-retry"[^>]*>Keep trying/);
+  assert.match(html, /data-action="leave-interrupted-turn"[^>]*>Stop here/);
+  // Stop here: the card says so, and the next message continues the game without asking.
+  h.state.sessionActivities.get('gm').discardInterruptionId = 'asked-turn';
+  await h.openCampaign('campaign', 'gm');
+  html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Stopped here\. Everything already saved stays saved\./);
+  const sending = h.submitInput('I try the door instead');
+  assert.equal(h.calls.submissions.length, 1);
+  assert.equal(h.calls.submissions[0].discard_interruption, true);
+  assert.equal(h.calls.submissions[0].redirect_interruption_id, 'asked-turn');
+  h.state.bridge.player_projection = async () => [];
+  h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
+  await sending;
+});
+
 test('reasoning stays unavailable while a campaign has no selected session projection', () => {
   const h = harness(new Map(), { shippedDom: true });
   h.state.activeSessionId = undefined;
@@ -2245,7 +2297,9 @@ test('GM input and retry stay with the campaign while another Builder works', as
   configureGM(h);
   await h.openCampaign('campaign', 'gm');
   const turn = h.submitInput('Search the room');
-  assert.equal(h.node('send-btn').disabled, true);
+  // While the GM works, Stop replaces Send and the box stays open to queue a message (G22).
+  assert.equal(h.node('send-btn').hidden, true);
+  assert.equal(h.node('player-input').disabled, false);
   await h.openBuilderChat('a');
   assert.equal(h.node('send-btn').disabled, false);
   const building = h.submitInput('Create a character');
@@ -2258,13 +2312,14 @@ test('GM input and retry stay with the campaign while another Builder works', as
     failed_attempt_id: gmCommand.attempt_id, interruption_id: 'interruption', saved_changes: true,
   } }];
   await h.openCampaign('campaign', 'gm');
-  assert.equal(h.node('send-btn').disabled, true);
+  // The interrupted turn leaves the box open: sending asks on its card first.
+  assert.equal(h.node('send-btn').disabled, false);
   assert.match(h.node('chronology').dataset.chronologyHtml, /data-action="manual-retry"/);
   const retryWait = deferred();
   let retryArgs;
   h.state.bridge.manual_retry_session = (...args) => { retryArgs = args; return retryWait.promise; };
   const retrying = h.retry();
-  assert.equal(h.node('send-btn').disabled, true);
+  assert.equal(h.node('send-btn').hidden, true);
   await h.openBuilderChat('a');
   retryWait.resolve({ status: 'completed' });
   await retrying;
@@ -2973,4 +3028,94 @@ test('the chat offers no next-reply-only model or effort (Daniel, 2 Dec 2026)', 
   assert.doesNotMatch(html, /data-chat-model-mode="once"/);
   assert.doesNotMatch(html, /chat-reasoning-once/);
   assert.doesNotMatch(html, /next reply only/i);
+});
+
+// G22: a message sent while the GM works waits for the turn's end instead of being refused.
+async function queuedBehindATurn() {
+  const h = harness();
+  configureGM(h);
+  await h.openCampaign('campaign', 'gm');
+  const turn = h.submitInput('Search the room');
+  for (const text of ['Then I leave', 'and lock the door']) {
+    h.node('player-input').value = text;
+    await h.submitInput(text);
+  }
+  return { h, turn, first: h.calls.submissions[0] };
+}
+
+test('a GM message sent during a turn queues and is sent to its session when the turn completes', async () => {
+  const { h, turn, first } = await queuedBehindATurn();
+  assert.equal(h.calls.submissions.length, 1, 'nothing is sent while the turn runs');
+  assert.equal(h.node('player-input').value, '');
+  assert.equal(h.node('composer-queued').hidden, false);
+  assert.equal(h.node('composer-queued-text').textContent, 'Then I leave\n\nand lock the door');
+  assert.equal(h.node('session-status-text').textContent, 'Message queued · it is sent when this turn ends');
+  // The player moves to a Builder chat; the queued message still goes to the GM session.
+  await h.openBuilderChat('a');
+  h.pending.get(first.attempt_id).resolve({ status: 'completed' });
+  await turn;
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 2);
+  const queued = h.calls.submissions[1];
+  assert.equal(queued.session_id, 'gm');
+  assert.equal(queued.turn_id, 'turn');
+  assert.equal(queued.user_text, 'Then I leave\n\nand lock the door');
+  assert.equal(h.state.sessionActivities.get('gm').queuedSend, null);
+  assert.equal(h.state.activeSessionId, 'a');
+  h.pending.get(queued.attempt_id).resolve({ status: 'completed' });
+  await h.flush();
+});
+
+for (const ending of ['interrupted', 'stopped']) {
+  test(`a queued GM message goes back to the message box when the turn is ${ending}`, async () => {
+    const { h, turn, first } = await queuedBehindATurn();
+    h.node('player-input').value = 'typed since';
+    if (ending === 'stopped') {
+      const stopping = h.stop();
+      await h.flush();
+      h.pending.get(first.attempt_id).resolve({ status: 'stopped' });
+      await stopping;
+    } else {
+      h.pending.get(first.attempt_id).resolve({ interruption: { interruption_id: 'interruption' } });
+    }
+    await turn;
+    await h.flush();
+    assert.equal(h.calls.submissions.length, 1, 'the player decides what to send next');
+    assert.equal(h.node('player-input').value, 'Then I leave\n\nand lock the door\n\ntyped since');
+    assert.equal(h.node('composer-queued').hidden, true);
+    assert.equal(h.node('session-status-text').textContent, 'Your queued message is back in the message box');
+  });
+}
+
+test('Edit takes a queued GM message back into the message box', async () => {
+  const { h, turn, first } = await queuedBehindATurn();
+  h.editQueuedSend();
+  assert.equal(h.node('player-input').value, 'Then I leave\n\nand lock the door');
+  assert.equal(h.node('composer-queued').hidden, true);
+  h.pending.get(first.attempt_id).resolve({ status: 'completed' });
+  await turn;
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 1);
+});
+
+test('a GM message sent while queued actions save is sent when they finish (G23)', async () => {
+  const h = harness();
+  configureGM(h);
+  await h.openCampaign('campaign', 'gm');
+  const lane = { tail: Promise.resolve(), flushing: false, operations: new Map(), pending: 1 };
+  h.window.SylviaActionQueue.sequenceLanes.set(JSON.stringify(['campaign', 'gm']), lane);
+  h.node('player-input').value = 'I wait by the door';
+  await h.submitInput('I wait by the door');
+  assert.equal(h.calls.submissions.length, 0);
+  assert.equal(h.node('session-status-text').textContent, 'Message queued · it is sent when the queued actions finish');
+  h.window.SylviaPlayLoop.releaseQueuedSend('gm');
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 0, 'not while the actions still save');
+  lane.pending = 0;
+  h.window.SylviaPlayLoop.releaseQueuedSend('gm');
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 1);
+  assert.equal(h.calls.submissions[0].user_text, 'I wait by the door');
+  h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
+  await h.flush();
 });

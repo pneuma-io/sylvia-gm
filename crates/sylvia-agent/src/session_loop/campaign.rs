@@ -325,6 +325,16 @@ fn failure_category(error: &SessionFailure, cancelled: bool) -> String {
     }
 }
 
+/// The last mistake of a turn that stopped to ask the player, which its terminal keeps.
+fn asked_player_about(error: &SessionFailure) -> Option<String> {
+    match error {
+        SessionFailure::Turn(TurnFailure::Coded(error)) => {
+            crate::provider_turn::mistakes::asked_player_about(error).map(str::to_owned)
+        }
+        _ => None,
+    }
+}
+
 /// `"Application authority owner is closed"`: the owner's `RuntimeError` once it has shut down.
 fn owner_closed(error: &CodedError) -> bool {
     error.message == "Application authority owner is closed"
@@ -524,9 +534,15 @@ impl CampaignSessionLoop {
                 };
             if let Some(interruption) = interruption {
                 self.state().last_interruption.insert(session_id.to_owned(), interruption.clone());
-                self.record_interrupted_terminal(session_id, &interruption, "user_cancelled", Some(&active))
-                    .await
-                    .map_err(coded)?;
+                self.record_interrupted_terminal(
+                    session_id,
+                    &interruption,
+                    "user_cancelled",
+                    None,
+                    Some(&active),
+                )
+                .await
+                .map_err(coded)?;
             }
         }
         self.owner.stop_agent_session(session_id).await.map_err(AuthorityFailure::into_coded)
@@ -541,7 +557,7 @@ impl CampaignSessionLoop {
             .await
             .map_err(AuthorityFailure::into_coded)?;
         self.state().last_interruption.insert(session_id.to_owned(), interruption.clone());
-        self.record_interrupted_terminal(session_id, &interruption, "user_cancelled", Some(&active))
+        self.record_interrupted_terminal(session_id, &interruption, "user_cancelled", None, Some(&active))
             .await
             .map_err(coded)?;
         self.owner.stop_agent_session(session_id).await.map_err(AuthorityFailure::into_coded)?;

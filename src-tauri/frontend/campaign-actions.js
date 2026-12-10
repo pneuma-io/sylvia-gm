@@ -451,12 +451,10 @@
       session.model_id,
     );
     const activity = selectedActivity();
-    const unresolvedDmTurn =
-      state.activeSessionRole === 'dm' &&
-      (activityIsWorking(activity) || Boolean(activity && activity.retryBasis && !activity.retryBasis.can_redirect));
+    // The message box stays open while the Game Master works (a message queues for the turn's
+    // end) and after an interrupted turn (sending asks to Retry or discard it).
     const canSubmit =
       configured &&
-      !unresolvedDmTurn &&
       !campaignDisplayPending() &&
       !state.deletingBuilderChats.has(state.activeSessionId) &&
       !state.archivingItems.has(state.activeSessionId);
@@ -480,8 +478,16 @@
     $('stop-btn').disabled = !activityIsWorking(activity) || Boolean(activity.stopRequestedAttemptId);
     $('stop-btn').hidden = !activityIsWorking(activity);
     $('send-btn').hidden = activityIsWorking(activity);
-    $('composer-steering-hint').hidden =
-      !canSubmit || !activityIsWorking(activity) || state.activeSessionRole !== 'builder';
+    $('composer-steering-hint').hidden = !canSubmit || !activityIsWorking(activity);
+    $('composer-steering-hint').textContent =
+      state.activeSessionRole === 'builder'
+        ? 'Enter to send a follow-up while the Builder works · Shift+Enter for a new line'
+        : 'Enter to queue a message for when the Game Master finishes · Shift+Enter for a new line';
+    const queued = activity?.queuedSend;
+    if ($('composer-queued')) {
+      $('composer-queued').hidden = !queued;
+      $('composer-queued-text').textContent = queued ? queued.text || queued.oocText : '';
+    }
     $('ooc-note').classList.toggle('has-note', Boolean($('ooc-input').value.trim()));
     controllers.tutorials?.refresh();
     currentDictation()?.sync();
