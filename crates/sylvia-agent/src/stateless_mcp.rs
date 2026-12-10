@@ -234,7 +234,7 @@ pub fn sequence_selection_contract(surface: &JsonMap, action: &JsonMap) -> JsonM
 /// becomes its items' `id`, with their `label`, `actor_ref` and `position` where they have one;
 /// everything else is named in `omitted` and is read from campaign state. The full projections
 /// (every creature's record, the inventory's catalogue) overran a provider's tool-result limit.
-fn selectable_surface(surface: &Json) -> Json {
+pub fn selectable_surface(surface: &Json) -> Json {
     let data = surface.get("data").and_then(Json::as_object);
     let (mut values, mut choices, mut omitted) = (Vec::new(), Vec::new(), Vec::new());
     let item = |id: &Json, record: &Json| {
@@ -256,17 +256,18 @@ fn selectable_surface(surface: &Json) -> Json {
     for (key, value) in data.into_iter().flatten() {
         // An empty list says there are none (no zones on the map), so it is kept.
         let identified = |items: &[Json]| items.iter().all(|i| i.get("id").is_some());
-        let listed: Option<Vec<Json>> = if let Some(items) =
-            value.as_array().filter(|items| identified(items))
-        {
-            Some(items.iter().map(|record| item(&record["id"], record)).collect())
-        } else if let Some(records) =
-            value.as_object().filter(|records| !records.is_empty() && records.values().all(Json::is_object))
-        {
-            Some(records.iter().map(|(id, record)| item(&Json::from(id.as_str()), record)).collect())
-        } else {
-            None
-        };
+        let listed: Option<Vec<Json>> = value
+            .as_array()
+            .filter(|items| identified(items))
+            .map(|items| items.iter().map(|record| item(&record["id"], record)).collect())
+            .or_else(|| {
+                value
+                    .as_object()
+                    .filter(|records| !records.is_empty() && records.values().all(Json::is_object))
+                    .map(|records| {
+                        records.iter().map(|(id, record)| item(&Json::from(id.as_str()), record)).collect()
+                    })
+            });
         match (listed, value) {
             (Some(items), _) => choices.push((key.clone(), Json::Array(items))),
             (None, Json::String(_) | Json::Number(_) | Json::Bool(_) | Json::Null) => {
