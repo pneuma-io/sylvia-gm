@@ -563,6 +563,7 @@ impl Recorded {
         if name == "append_agent_message" {
             self.claude_floor_departure(&args, &mut recorded);
             self.mistake_count_departure(&args, &mut recorded);
+            builder_pause_departure(&args, &mut recorded);
         }
         // The tracer's `__class__` markers are its own metadata; the values are compared.
         if read["name"].as_str() != Some(name)
@@ -726,6 +727,20 @@ pub fn unmarked(value: &J) -> J {
         ),
         J::Array(items) => J::Array(items.iter().map(unmarked).collect()),
         other => other.clone(),
+    }
+}
+
+/// Departure D42: a Builder turn the provider's pause limit stopped records
+/// `reason_code: "provider_paused"`, so the page can ask whether to keep going; the 0.4.1 record
+/// had no reason. Only that missing reason is taken from Rust's record.
+fn builder_pause_departure(args: &J, recorded: &mut [J]) {
+    let (ours, theirs) = (&args[3], recorded.get(3).cloned().unwrap_or(J::Null));
+    if ours["kind"] == "builder_attempt_terminal"
+        && theirs["kind"] == "builder_attempt_terminal"
+        && ours["reason_code"] == "provider_paused"
+        && theirs.get("reason_code").is_none()
+    {
+        recorded[3]["reason_code"] = ours["reason_code"].clone();
     }
 }
 

@@ -1,16 +1,15 @@
-//! The model's `search_files` pattern: Python's `re.compile(pattern)` then `regex.search(line)`,
-//! spelled for `fancy_regex`.
+//! The model's `search_files` pattern, in the regular-expression dialect Builder's tool
+//! definition promises, spelled for `fancy_regex`.
 //!
-//! `search_files` searches one line at a time, and `str.splitlines()` leaves no line break in a
-//! line, so `$` is the end of the text and `.` any character but `\n` in both dialects. The
-//! classes keep Python's meaning: `\w` is `str.isalnum()` or `_`, `\s` is `str.isspace()`, and
-//! `\b`/`\B` are boundaries of that `\w`. Python's own errors (an unbalanced group, nothing to
-//! repeat, a repeated repeat, a bad escape) refuse the pattern here too, worded differently.
+//! `search_files` searches one line at a time, with no line break left in a line, so `$` is the
+//! end of the text and `.` any character but `\n`. `\w` is any alphanumeric character or `_`,
+//! `\s` the wider whitespace class (U+001C to U+001F among it), and `\b`/`\B` are boundaries of
+//! that `\w`. An unbalanced group, nothing to repeat, a repeated repeat or a bad escape refuses
+//! the pattern.
 //!
-//! Some Python constructs have no `fancy_regex` spelling or a different meaning there, and this
-//! port refuses them although Python accepts them (differences row, `search_files`): verbose and
-//! ASCII flags, `\N{...}` names, conditionals, possessive repeats, octal escapes and back
-//! references above `\99`.
+//! Some constructs have no `fancy_regex` spelling or a different meaning there, and are refused
+//! (`docs/rust-port/differences.md`, `search_files`): verbose and ASCII flags, `\N{...}` names,
+//! conditionals, possessive repeats, octal escapes and back references above `\99`.
 
 use std::sync::OnceLock;
 use sylvia_base::text::{is_alnum, is_space};
@@ -18,9 +17,9 @@ use sylvia_base::text::{is_alnum, is_space};
 /// Why a pattern cannot be searched with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PatternError {
-    /// Python's `re` refuses it too.
+    /// Not a valid pattern.
     Invalid(String),
-    /// Python accepts it, but this port does not translate it.
+    /// A valid pattern this tool does not translate.
     Unsupported(String),
 }
 
@@ -64,13 +63,13 @@ fn ranges(member: impl Fn(char) -> bool) -> String {
     out
 }
 
-/// Python's `\w` members.
+/// The members of `\w`.
 fn word() -> &'static str {
     static WORD: OnceLock<String> = OnceLock::new();
     WORD.get_or_init(|| ranges(|c| c == '_' || is_alnum(c)))
 }
 
-/// Python's `\s` members.
+/// The members of `\s`.
 fn space() -> &'static str {
     static SPACE: OnceLock<String> = OnceLock::new();
     SPACE.get_or_init(|| ranges(is_space))
@@ -189,7 +188,8 @@ impl Translator {
                     out.push_str(&escaped);
                 }
                 '-' => out.push('-'),
-                // Literal in Python; a nested class, a set operation or an escape in Rust.
+                // Literal in the pattern; a nested class, a set operation or an escape in
+                // `fancy_regex`.
                 '[' | ']' | '&' | '~' | '|' => out.push_str(&hex(c)),
                 other => out.push(other),
             }
@@ -200,7 +200,7 @@ impl Translator {
     }
 
     /// A `{` at the current position, after its brace: the quantifier text or `None` when
-    /// Python reads the brace literally.
+    /// the brace is literal.
     fn braces(&mut self) -> Option<(Option<u64>, Option<u64>)> {
         let rest: String = self.chars[self.at..].iter().collect();
         let close = rest.find('}')?;
@@ -373,7 +373,7 @@ pub fn translate(pattern: &str) -> Result<String, PatternError> {
                 let anchor = matches!(me.peek(), Some('b' | 'B' | 'A' | 'Z'));
                 let text = me.escape(false)?;
                 me.item(text);
-                // Python cannot repeat a position (`nothing to repeat`).
+                // A position cannot be repeated (`nothing to repeat`).
                 me.repeatable = !anchor;
             }
             '[' => {
@@ -428,7 +428,6 @@ pub fn translate(pattern: &str) -> Result<String, PatternError> {
 pub struct SearchPattern(fancy_regex::Regex);
 
 impl SearchPattern {
-    /// `re.compile(pattern)`.
     pub fn new(pattern: &str) -> Result<Self, PatternError> {
         let translated = translate(pattern)?;
         fancy_regex::Regex::new(&translated)

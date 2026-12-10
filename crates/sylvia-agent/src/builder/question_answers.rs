@@ -1,5 +1,4 @@
-//! `agent/_builder_question_answers.py`: genuine Builder form input bound to its immutable saved
-//! question evidence.
+//! Genuine Builder form input bound to its immutable saved question evidence.
 
 use super::rejected;
 use indexmap::IndexMap;
@@ -9,12 +8,12 @@ use sylvia_domain::authority::WriterRole;
 use sylvia_domain::json_read::is_set;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 
-/// `isinstance(value, str) and value.strip()`.
+/// Text with something besides whitespace.
 fn genuine_text(value: Option<&Json>) -> bool {
     matches!(value, Some(Json::String(text)) if !strip(text).is_empty())
 }
 
-/// `isinstance(value, str) and value`.
+/// Nonempty text.
 fn nonempty_text(value: Option<&Json>) -> Option<&str> {
     match value {
         Some(Json::String(text)) if !text.is_empty() => Some(text),

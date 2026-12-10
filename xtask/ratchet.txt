@@ -3,7 +3,7 @@
 # and say why in the pull request.
 
 # python-comments: comment lines naming Python or its libraries
-python-comments crates/sylvia-agent 854
+python-comments crates/sylvia-agent 579
 python-comments crates/sylvia-app 1204
 python-comments crates/sylvia-base 120
 python-comments crates/sylvia-compare 26
@@ -16,7 +16,7 @@ python-comments xtask 22
 python-comments tests 17
 
 # history-comments: comment lines citing issues, port rows, lanes or what code used to do
-history-comments crates/sylvia-agent 112
+history-comments crates/sylvia-agent 82
 history-comments crates/sylvia-app 187
 history-comments crates/sylvia-base 24
 history-comments crates/sylvia-compare 8
@@ -32,7 +32,7 @@ history-comments src-tauri/frontend 41
 history-comments tests 41
 
 # name-only-docs: doc comments that only repeat a name
-name-only-docs crates/sylvia-agent 268
+name-only-docs crates/sylvia-agent 181
 name-only-docs crates/sylvia-app 318
 name-only-docs crates/sylvia-base 27
 name-only-docs crates/sylvia-compare 1
@@ -44,7 +44,7 @@ name-only-docs crates/sylvia-store 345
 name-only-docs xtask 5
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
-json-maps crates/sylvia-agent 1785
+json-maps crates/sylvia-agent 1775
 json-maps crates/sylvia-app 1875
 json-maps crates/sylvia-base 12
 json-maps crates/sylvia-compare 81

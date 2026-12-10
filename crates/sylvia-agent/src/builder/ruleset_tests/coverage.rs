@@ -1,11 +1,10 @@
-//! `agent/_ruleset_test_coverage.py`: count observed, asserted scenario outcomes rather than
-//! authored coverage labels.
+//! Count observed, asserted scenario outcomes rather than authored coverage labels.
 //!
 //! The records read here are the scenario suite (`sylvia_domain::ruleset_tests` admitted it, so
 //! every assertion has a string `subject` and a `path` of strings and integers) and what
 //! [`super::run_scenario`] built: each tool result is `{"tool", "result"}` with the result an
 //! object, and each receipt the plain projection of an action receipt. Values of another shape
-//! simply do not match, where Python would raise on a record no caller builds.
+//! simply do not match.
 
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
@@ -114,14 +113,12 @@ pub(super) fn is_int(value: &Json) -> bool {
     matches!(value, Json::Number(number) if number.is_i64() || number.is_u64())
 }
 
-/// `summarize_coverage(required, results, scenarios, *, required_rejections=None,
-/// required_preconditions=None, requires_handoff=False)`: a coverage label only counts after
-/// its scenario successfully checks the action.
+/// A coverage label only counts after its scenario successfully checks the action.
 ///
 /// # Panics
 ///
-/// When `results` and `scenarios` differ in length: Python's `zip(..., strict=True)` raises
-/// `ValueError`, a fault no caller reaches (one result per scenario).
+/// When `results` and `scenarios` differ in length, a fault no caller reaches (one result per
+/// scenario).
 pub fn summarize_coverage(
     required: &BTreeSet<String>,
     results: &[JsonMap],

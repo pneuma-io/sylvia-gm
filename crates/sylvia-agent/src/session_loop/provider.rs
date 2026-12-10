@@ -152,20 +152,20 @@ mod tests {
 
     #[test]
     fn an_agent_loop_failure_carries_its_reason_raised_or_as_the_cause() {
-        let provider = Scripted { reason: Some("repeated_reference_failure") };
+        let provider = Scripted { reason: Some("repeated_step") };
         let mut sink = Kept { events: Vec::new(), limit: 8 };
         let error = block_on(provider.turn(&mut sink)).expect_err("the loop error");
-        assert_eq!(error.loop_reason.as_deref(), Some("repeated_reference_failure"));
+        assert_eq!(error.loop_reason.as_deref(), Some("repeated_step"));
         assert!(matches!(
             &error.error,
             SessionFailure::AgentLoop { reason, message }
-                if reason == "repeated_reference_failure" && message == "Builder stopped."
+                if reason == "repeated_step" && message == "Builder stopped."
         ));
         let caused = SessionProviderError::caused_by_loop(
             CodedError::rejected("Builder stopped."),
-            "required_reference_unavailable",
+            "repeated_tool_failure",
         );
-        assert_eq!(caused.loop_reason.as_deref(), Some("required_reference_unavailable"));
+        assert_eq!(caused.loop_reason.as_deref(), Some("repeated_tool_failure"));
         assert!(matches!(caused.error, SessionFailure::Turn(TurnFailure::Coded(_))));
     }
 }

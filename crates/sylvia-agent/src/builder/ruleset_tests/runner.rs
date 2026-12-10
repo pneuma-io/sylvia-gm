@@ -1,13 +1,11 @@
-//! `agent/_ruleset_test_runner.py`: execute one saved scenario in a disposable worker.
-//!
-//! `_failure_message`, `ScenarioDice`, `_assertions` and `run_scenario`: under the scenario's
-//! scripted dice (lane 2's `install_roll_source`), a fresh owner store in the worker's folder,
+//! Execute one saved scenario in a disposable worker: under the scenario's scripted dice
+//! (`install_roll_source`), a fresh owner store in the worker's folder,
 //! the exact archive installed, each scripted participant built against its primary Ruleset's
 //! declarations, the campaign (`create_campaign`) and its DM session (`create_agent_session`),
 //! then each step: a campaign turn (`gm_turn`, `player_action_response`) through the production
 //! `CampaignSessionLoop` and `ProviderSessionAdapter` with the scripted provider, or a
-//! `player_action` through the owner's command, and its observations (`_plain`,
-//! `_with_engine_results`) against the step's expectations. The owner is closed and its store
+//! `player_action` through the owner's command, and its observations against the step's
+//! expectations. The owner is closed and its store
 //! thread joined before the result is returned.
 
 use super::coverage::{checked_outcomes, is_int};
@@ -71,7 +69,7 @@ impl ScenarioError {
 }
 
 impl From<CodedError> for ScenarioError {
-    /// A coded refusal: its Python class (`CommandRejected` when the port names none).
+    /// A coded refusal: its error class (`CommandRejected` when none is named).
     fn from(error: CodedError) -> Self {
         let class = error.error_type.unwrap_or("CommandRejected");
         let code = is_authority_error(class).then_some(error.code);
@@ -88,9 +86,8 @@ impl From<DomainError> for ScenarioError {
 }
 
 impl From<StoreError> for ScenarioError {
-    /// A store failure. A `sqlite3.Error` is named by its base class and any other uncoded
-    /// exception as `Exception`, where Python names the exact class (`differences.md`, the row
-    /// for `run_scenario`'s store faults).
+    /// A store failure. A database error is named `sqlite3.Error` and any other uncoded failure
+    /// `Exception`, the class names saved results carry.
     fn from(error: StoreError) -> Self {
         match error {
             StoreError::Coded(error) => error.into(),
@@ -104,7 +101,7 @@ impl From<StoreError> for ScenarioError {
     }
 }
 
-/// `re.fullmatch(r"[a-z][a-z0-9_]{0,79}", code)`.
+/// A code a failure message may show: `[a-z][a-z0-9_]{0,79}`.
 fn is_safe_code(code: &str) -> bool {
     let bytes = code.as_bytes();
     matches!(bytes.first(), Some(b'a'..=b'z'))
@@ -112,7 +109,7 @@ fn is_safe_code(code: &str) -> bool {
         && bytes.iter().all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_'))
 }
 
-/// `_failure_message(error)`: expose the error's type and authority code, never raw runtime
+/// Expose the error's type and authority code, never raw runtime
 /// messages. A `ScenarioScriptError` is the script's own message.
 pub fn failure_message(error: &ScenarioError) -> String {
     match error {
@@ -179,7 +176,7 @@ impl ScenarioDice {
     }
 }
 
-/// A JSON integer as Python's `int`, for the arithmetic `randint` does on it.
+/// A JSON integer, wide enough for the arithmetic a scripted roll does on it.
 fn integer(value: &Json) -> Option<i128> {
     is_int(value).then(|| value.as_i64().map(i128::from).or_else(|| value.as_u64().map(i128::from))).flatten()
 }
@@ -206,7 +203,7 @@ impl RollSource for ScenarioDice {
     }
 }
 
-/// Python's `type(value)` for a JSON value.
+/// A JSON value's type, for the exact top-level comparison.
 fn python_type(value: &Json) -> u8 {
     match value {
         Json::Null => 0,
@@ -219,7 +216,7 @@ fn python_type(value: &Json) -> u8 {
     }
 }
 
-/// `actual[part]` for the parts `_assertions` follows: a key of an object, or an in-range
+/// The part an assertion's path follows: a key of an object, or an in-range
 /// integer index of a list.
 fn child<'a>(actual: &'a Json, part: &Json) -> Option<&'a Json> {
     match (actual, part) {
@@ -231,11 +228,11 @@ fn child<'a>(actual: &'a Json, part: &Json) -> Option<&'a Json> {
     }
 }
 
-/// `_assertions(expected, observations)`: compare exact saved expectations; missing paths never
-/// compare equal to null. The top-level type must match exactly; within it Python's `==`
-/// applies (`1 == 1.0` and `True == 1` inside a list or object).
+/// Compare exact saved expectations; missing paths never compare equal to null. The top-level
+/// type must match exactly; within it numbers compare by value (`1 == 1.0` and `true == 1`
+/// inside a list or object), as saved Ruleset tests expect.
 ///
-/// An assertion naming no observation raises `KeyError`, as `observations[subject]` does.
+/// An assertion naming no observation fails as `KeyError`.
 pub fn assertions(expected: &[Json], observations: &JsonMap) -> Result<Vec<Json>, ScenarioError> {
     let mut failures = Vec::new();
     for assertion in expected {
@@ -275,8 +272,8 @@ pub fn assertions(expected: &[Json], observations: &JsonMap) -> Result<Vec<Json>
 }
 
 /// The owner a scenario's turns read and act through, over the scenario's own store and under
-/// `owner_id`: the worker passes lane 5's `OwnerReads::for_owner` (`sylvia-agent` cannot name
-/// `sylvia-owner`). Python's one `AuthorityOwner` is both this and the owner commands.
+/// `owner_id`: the worker passes `OwnerReads::for_owner` (`sylvia-agent` cannot name
+/// `sylvia-owner`).
 pub type OwnerFactory = dyn Fn(StoreHandle, &str) -> Arc<dyn TurnOwner> + Sync;
 
 const OWNER_ID: &str = "scenario-owner";
@@ -288,7 +285,7 @@ fn required<'a>(record: &'a JsonMap, key: &str) -> Result<&'a Json, ScenarioErro
     record.get(key).ok_or_else(|| ScenarioError::raised("KeyError"))
 }
 
-/// The items of a list the suite admitted; anything else is Python's `TypeError` on iterating.
+/// The items of a list the suite admitted; anything else fails as `TypeError`.
 fn items(value: &Json) -> Result<&[Json], ScenarioError> {
     value.as_array().map(Vec::as_slice).ok_or_else(|| ScenarioError::raised("TypeError"))
 }
@@ -319,9 +316,8 @@ impl From<ActionError> for ScenarioError {
     }
 }
 
-/// `knowledge_search.rank_references`, the ranker the adapter's opening preflight uses (as
-/// `sylvia-owner`'s `preflight::rank_references` does). A reference missing a field is
-/// Python's internal fault.
+/// The ranker the adapter's opening preflight uses (as `sylvia-owner`'s
+/// `preflight::rank_references` does). A reference missing a field is an internal fault.
 fn rank_references(query: &str, references: &[KnowledgeReference]) -> CodedResult<Vec<JsonMap>> {
     let candidates: Vec<knowledge_search::KnowledgeReference> = references
         .iter()
@@ -404,7 +400,7 @@ pub async fn run_scenario_with(
             outcome
         }
         Ok(Err(error)) => Err(error.into()),
-        // The store panicked: Python's exception escapes as a failed scenario.
+        // The store panicked: the scenario fails.
         Err(_) => Err(ScenarioError::raised("Exception")),
     };
     drop(dice);
@@ -594,7 +590,8 @@ async fn play_turn(
         .collect::<Result<_, _>>()?;
     // `stopped` (Sylvia's own scenarios, not the Ruleset test format): where the script ends, the
     // model is still working and the player presses Stop Session. What the turn committed stays;
-    // nothing else happens in it. `"stopped": "0.4.1"` stops as owners before #779 did.
+    // nothing else happens in it. `"stopped": "0.4.1"` stops as 0.4.1 owners did, leaving the
+    // DM's turn open.
     let stopped = step.get("stopped").filter(|value| value.as_bool() != Some(false)).cloned();
     let stop = stopped.is_some().then(|| Arc::new(tokio::sync::Notify::new()));
     let scripted = RulesetTestProvider::stopping(&replies, decision_owner, stop.clone());
@@ -609,8 +606,8 @@ async fn play_turn(
             None,
             None,
             None,
-            // A scenario's scripted replies call mechanics directly, as Python's legacy default
-            // let them; they run on the Classic Game Master context (differences row 74).
+            // A scenario's scripted replies call mechanics directly, so they run on the Classic
+            // Game Master context.
             &crate::context_ledger::with_classic_defaults(Environment::current()),
         )?
         .with_turn_owner(Arc::clone(context.turn_owner), Arc::new(rank_references)),
@@ -672,7 +669,7 @@ async fn play_turn(
 
 /// The owner's Stop Session (`handle_stop_agent_session`): the loop stops the session's provider
 /// work, then the DM's open TURN ends through `turns::stop_turn` (or, `as_041`, is only
-/// completed, as owners before #779 did).
+/// completed, as 0.4.1 owners did).
 async fn stop_session(context: &StepContext<'_>, as_041: bool) -> Result<(), ScenarioError> {
     context.session_loop.stop_agent_session(SESSION_ID).await?;
     if let Some(open_turn) = turns::current_open_turn(context.store, CAMPAIGN_ID).await? {
@@ -922,8 +919,7 @@ async fn play_step(
         content_reads::catalog(store, CAMPAIGN_ID, false).await?.into_iter().map(|tool| tool.name).collect();
     available_tools.sort();
     let mut observations = JsonMap::new();
-    // `_plain(owner.snapshot(campaign_id).state)`: Python's snapshot is a `CampaignState`, so its
-    // `state` is the campaign's state mapping, `snapshot.state.state` here.
+    // The observed `state` is the campaign's state mapping.
     observations.insert("state".into(), Json::Object(state.state));
     observations.insert("receipt".into(), played.receipt.clone().map_or(Json::Null, Json::Object));
     let tool_results = played.tool_results.iter().cloned().map(Json::Object).collect();
@@ -999,7 +995,7 @@ pub async fn prepare_campaign(
         let item = item.as_object().ok_or_else(|| ScenarioError::raised("AttributeError"))?;
         let namespace = match item.get("namespace") {
             None => package_id.clone(),
-            // A namespace that is not text fails the identity check, as Python's does.
+            // A namespace that is not text fails the identity check.
             Some(namespace) => namespace.as_str().unwrap_or_default().to_owned(),
         };
         let key = required(item, "key")?.as_str().unwrap_or_default().to_owned();

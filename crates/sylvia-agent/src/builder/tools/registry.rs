@@ -1,12 +1,11 @@
-//! `tools/_registry.py`: the tool registry with toolset gating and dynamic availability.
+//! The tool registry with toolset gating and dynamic availability.
 
 use super::super::mode::AgentMode;
 use super::spec::{resolve_mode_toolsets, tool_spec_to_openai, ToolSpec, ToolsetName};
 use indexmap::IndexMap;
 use sylvia_base::{Json, JsonMap};
 
-/// `ToolRegistry`. Gating applies to the model's definitions only; `execute` dispatches any
-/// registered tool, as in Python.
+/// Gating applies to the model's definitions only; `execute` dispatches any registered tool.
 #[derive(Debug, Clone)]
 pub struct ToolRegistry {
     tools: IndexMap<String, ToolSpec>,
@@ -46,12 +45,10 @@ impl ToolRegistry {
         self.tools.insert(tool.name.clone(), tool);
     }
 
-    /// `unregister(name)`.
     pub fn unregister(&mut self, name: &str) {
         self.tools.shift_remove(name);
     }
 
-    /// `get_tool(name)`.
     pub fn get_tool(&self, name: &str) -> Option<&ToolSpec> {
         self.tools.get(name)
     }
@@ -75,7 +72,6 @@ impl ToolRegistry {
             .collect()
     }
 
-    /// `list_tools(mode)`.
     pub fn list_tools(&self, mode: Option<AgentMode>) -> Vec<&ToolSpec> {
         let Some(mode) = mode else { return self.tools.values().collect() };
         let enabled = self.enabled(mode);
@@ -90,26 +86,22 @@ impl ToolRegistry {
         }
     }
 
-    /// `enable_toolset(name)`.
     pub fn enable_toolset(&mut self, name: &str) {
         if let Some(enabled) = self.toolsets.get_mut(name) {
             *enabled = true;
         }
     }
 
-    /// `disable_toolset(name)`.
     pub fn disable_toolset(&mut self, name: &str) {
         if let Some(enabled) = self.toolsets.get_mut(name) {
             *enabled = false;
         }
     }
 
-    /// `is_toolset_enabled(name)`.
     pub fn is_toolset_enabled(&self, name: &str) -> bool {
         self.toolsets.get(name) == Some(&true)
     }
 
-    /// `validate_result(name, result)`.
     pub fn validate_result(&self, name: &str, result: &JsonMap) -> bool {
         self.tools
             .get(name)
@@ -118,8 +110,7 @@ impl ToolRegistry {
     }
 }
 
-/// `ToolRegistry.execute` for one registered tool: its handler, Python's result shape, then the
-/// validator, which only logs.
+/// One registered tool run: its handler, the result's shape, then the validator, which only logs.
 pub fn execute_tool(tool: &ToolSpec, params: &JsonMap) -> JsonMap {
     let result = match (tool.handler)(params) {
         Ok(result) => result,
@@ -135,7 +126,7 @@ pub fn execute_tool(tool: &ToolSpec, params: &JsonMap) -> JsonMap {
         }
         _ => failure("Handler returned non-dict result".into()),
     };
-    // The custom validator only logs in Python; it never changes the result.
+    // The custom validator only logs; it never changes the result.
     if let Some(validator) = &tool.result_validator {
         let _ = validator(&result);
     }

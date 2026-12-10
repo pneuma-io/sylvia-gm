@@ -1,11 +1,9 @@
-//! `agent/_skills.py`: the tracked construction skills and their packaged references, as
-//! exported into `builder_texts.json`.
+//! The tracked construction skills and their packaged references, from `builder_texts.json`.
 
 use super::{texts, value_error};
 use sylvia_base::{CodedResult, Json};
 use sylvia_domain::session::BUILDER_SKILLS;
 
-/// `LoadedSkill`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadedSkill {
     pub name: String,

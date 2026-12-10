@@ -1,10 +1,8 @@
-//! `agent/_character_profile_tools.py`: guarded Builder draft operations for unbound character
-//! sources (B5).
+//! Guarded Builder draft operations for unbound character sources.
 //!
 //! Library reads and writes stay with the owner ([`ProfileSave`], [`ProfileRead`]); Builder only
-//! sees workspace copies. The card-import contract is Python's answer itself, exported into
-//! `character_card_contract.json` by `generate_character_card_contract.py` (the constants of
-//! `application/character_card_import.py`), never retyped. Previewing and importing a card use
+//! sees workspace copies. The card-import contract lives in `character_card_contract.json`, so a
+//! change to it is a reviewed data change. Previewing and importing a card use
 //! `sylvia_app::character_card_import`; storing an import is the owner's [`ProfileImport`].
 
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
@@ -47,7 +45,7 @@ const SECTIONS: [&str; 12] = [
     "authored_profile",
 ];
 
-/// `get_character_card_import_contract`'s answer, exported from Python.
+/// `get_character_card_import_contract`'s answer.
 fn contract() -> &'static Json {
     static CONTRACT: OnceLock<Json> = OnceLock::new();
     CONTRACT.get_or_init(|| match json::loads(include_str!("character_card_contract.json")) {
@@ -58,9 +56,7 @@ fn contract() -> &'static Json {
 
 /// Why one profile operation stopped, by the `except` clause that catches it.
 enum Stop {
-    /// `GuardrailBlockedError`.
     PathDenied,
-    /// `StaleWorkspaceFileError`.
     Stale,
     /// `ValueError(message)` raised by the tool itself (no diagnostics).
     Invalid(String),
@@ -146,7 +142,6 @@ fn card(owner: &Owner, params: &JsonMap, importing: bool) -> Result<Json, Stop> 
     Ok(Json::Object(answer))
 }
 
-/// `read_character_profile_section`.
 fn read_section(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
     let source = (owner.read)(text(params, "artifact_id"), text(params, "expected_content_sha256"))?;
     let section = text(params, "section");
@@ -165,7 +160,7 @@ fn read_section(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
         };
         let mut found = Json::Null;
         for entry in entries {
-            // `entry.get("id")` on an entry that is not an object is Python's `AttributeError`.
+            // An entry that is not an object fails as `AttributeError`.
             let Json::Object(fields) = &entry else {
                 return Err(Stop::Raised(DomainError::uncaught(
                     "AttributeError",
@@ -208,7 +203,6 @@ fn python_type(value: &Json) -> &'static str {
     }
 }
 
-/// `open_character_profile`.
 fn open_profile(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
     let artifact_id = text(params, "artifact_id");
     if !is_profile_id(artifact_id) {
@@ -359,8 +353,7 @@ fn tool(
     ToolSpec::from_openai_schema(&definition, handler, &[ToolsetName::BUILDER_TOOLS])
 }
 
-/// `character_profile_tools(workspace, save=..., read=..., import_source=...)`: the seven
-/// profile tools, in Python's order. Library I/O stays owner-bound; Builder sees only workspace
+/// The seven profile tools, in their fixed order. Library I/O stays owner-bound; Builder sees only workspace
 /// copies. Without `import_source`, an import is refused as unavailable in the session.
 pub fn character_profile_tools(
     workspace: &Path,

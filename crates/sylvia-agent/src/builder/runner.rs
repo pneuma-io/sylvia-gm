@@ -1,16 +1,6 @@
-//! The Builder half of `agent/_runner.py`: `AgentRunner` in a Builder mode, its streaming turn,
-//! the loop guard, and the widget-answer conversion.
-//!
-//! - **Builder only:** `DM_SESSION` construction refuses with Python's text; every DM branch is
-//!   retired (no live caller in the 0.4.1 snapshot).
-//! - **Streaming only:** the owner reaches the Builder through `turn_stream`. The non-streaming
-//!   `turn`/`_turn_impl`, `AgentTurnResult`, the overflow and compression helpers and
-//!   `ContextExhaustedError` serve only `run_builder_turn` (called by Python tests alone) and the
-//!   DM branches, and are retired (manager, 24 Nov 2026).
-//! - **No history file:** the Builder's runners are built with `history_path=None`, so no history
-//!   file is ever read or written; the history is the `initial_history` given plus this
-//!   runner's turns.
-//! - **Usage:** Python keeps a `SessionUsageTracker` the Builder never reads; it is not ported.
+//! The Builder's agent runner: its streaming turn, the loop guard, and the widget-answer
+//! conversion. It runs only Builder modes and keeps no history file: the history is the one it
+//! was given plus its own turns.
 
 use super::mode::AgentMode;
 use super::tools::handlers::{builder_workspace_tools, Workspace};
@@ -19,7 +9,6 @@ use super::tools::{ToolRegistry, ToolSpec, ToolsetName};
 use super::{type_error, value_error};
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
 use futures_util::StreamExt;
-use indexmap::IndexMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -33,7 +22,14 @@ use sylvia_provider::tool_delta::parse_tool_call_delta;
 use sylvia_provider::types::PyValue;
 use tokio::sync::mpsc::UnboundedSender;
 
-/// `AgentLoopError`: a Builder turn that stopped progressing, its completed work kept.
+/// Why the loop guard ended a Builder turn that stopped progressing. Saved work is kept, and the
+/// page asks the player whether to keep trying.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoopStop {
+    RepeatedToolFailure,
+    RepeatedStep,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentLoopError {
     pub reason: &'static str,
@@ -41,25 +37,16 @@ pub struct AgentLoopError {
 }
 
 impl AgentLoopError {
-    /// `AgentLoopError(reason)`.
-    pub fn new(reason: &'static str) -> Self {
-        let user_message = match reason {
-            "required_reference_unavailable" => {
-                "Builder stopped because a selected source file is too large or damaged. Saved work was kept. Check the selected source content before continuing."
-            }
-            "repeated_reference_failure" => {
-                "Builder stopped because the same source could not be read after several attempts. Saved work was kept. Review the source error before continuing."
-            }
-            "repeated_tool_failure" => {
-                "Builder stopped after repeated identical tool failures; saved work was kept. Review the last tool error before continuing."
-            }
-            "repeated_step" => {
-                "Builder stopped because it kept repeating the same step without making progress; saved work was kept. Send a message to redirect it."
-            }
-            "empty_response" => {
-                "Builder stopped because the model kept returning empty responses; saved work was kept. Send a message to continue."
-            }
-            other => panic!("unknown Builder loop reason {other}"),
+    pub fn new(stop: LoopStop) -> Self {
+        let (reason, user_message) = match stop {
+            LoopStop::RepeatedToolFailure => (
+                "repeated_tool_failure",
+                "Builder stopped after repeated identical tool failures; saved work was kept. Review the last tool error before continuing.",
+            ),
+            LoopStop::RepeatedStep => (
+                "repeated_step",
+                "Builder stopped because it kept repeating the same step without making progress; saved work was kept. Send a message to redirect it.",
+            ),
         };
         Self { reason, user_message }
     }
@@ -74,11 +61,10 @@ impl std::fmt::Display for AgentLoopError {
 /// What ends a streaming turn early.
 #[derive(Debug, Clone)]
 pub enum TurnError {
-    /// `AgentLoopError`.
     Loop(AgentLoopError),
-    /// A provider error (`ProviderOutputLimitError` after the continuations, among others).
+    /// A provider error, an output limit after the continuations among them.
     Provider(ProviderError),
-    /// Any other Python exception, as its class, message and code.
+    /// Any other failure, as its class, message and code.
     Coded(CodedError),
 }
 
@@ -100,7 +86,8 @@ impl From<ProviderError> for TurnError {
     }
 }
 
-/// `x in {...}` over a tool's own (plain) JSON: the set hashes `x`.
+/// Whether a tool's JSON value is one of `names`; a list or an object is refused as unhashable,
+/// as the tool's error has always reported it.
 fn plain_in(value: Option<&Json>, names: &[&str]) -> Result<bool, CodedError> {
     match value {
         Some(Json::Array(_)) => Err(type_error("unhashable type: 'list'".into())),
@@ -110,13 +97,13 @@ fn plain_in(value: Option<&Json>, names: &[&str]) -> Result<bool, CodedError> {
     }
 }
 
-/// `_BuilderLoopGuard`: a Builder turn runs until its work is done, stopping only when it stops
-/// progressing. There is no round allowance.
+/// A Builder turn runs until its work is done; it stops only when it stops progressing. There is
+/// no round allowance. A failed tool, an unreadable reference among them, goes back to the model
+/// as its result; only the same round repeated ends the turn.
 #[derive(Debug, Default, Clone)]
 pub struct BuilderLoopGuard {
     previous_round: Option<String>,
     repeated_rounds: u32,
-    unreadable_references: IndexMap<String, u32>,
 }
 
 impl BuilderLoopGuard {
@@ -129,69 +116,7 @@ impl BuilderLoopGuard {
         Self::default()
     }
 
-    /// `finish_tool(call, result)`: blocked source work stopped before another tool acts on it.
-    pub fn finish_tool(&mut self, call: &JsonMap, result: &Json) -> Result<(), TurnError> {
-        let function = call.get("function").and_then(Json::as_object);
-        let name = function.and_then(|f| f.get("name")).and_then(Json::as_str).unwrap_or_default();
-        if !matches!(name, "inspect_builder_references" | "copy_builder_reference") {
-            return Ok(());
-        }
-        let raw = function.and_then(|f| f.get("arguments")).cloned().unwrap_or(Json::Null);
-        let arguments = match &raw {
-            Json::String(text) => {
-                let text = if text.is_empty() { "{}" } else { text.as_str() };
-                match json::loads(text) {
-                    Ok(value) => value,
-                    Err(_) => return Ok(()),
-                }
-            }
-            other => other.clone(),
-        };
-        let (Json::Object(arguments), Json::Object(result)) = (&arguments, result) else { return Ok(()) };
-        let action = arguments.get("action");
-        if name == "inspect_builder_references" && action.is_some_and(|a| a.as_str() == Some("read_many")) {
-            if let (Some(Json::Array(pages)), Some(Json::Array(results))) =
-                (arguments.get("pages"), result.get("pages"))
-            {
-                for (page, page_result) in pages.iter().zip(results) {
-                    if let Json::Object(page) = page {
-                        let mut read = page.clone();
-                        read.insert("action".into(), Json::from("read"));
-                        let mut function = JsonMap::new();
-                        function.insert("name".into(), Json::from(name));
-                        function.insert("arguments".into(), Json::Object(read));
-                        let mut call = JsonMap::new();
-                        call.insert("function".into(), Json::Object(function));
-                        self.finish_tool(&call, page_result)?;
-                    }
-                }
-            }
-            return Ok(());
-        }
-        if name == "inspect_builder_references" && !plain_in(action, &["read", "find"])? {
-            return Ok(());
-        }
-        let key = if name == "copy_builder_reference" { "source_path" } else { "path" };
-        let Some(Json::String(path)) = arguments.get(key) else { return Ok(()) };
-        if result.get("success") == Some(&Json::Bool(false))
-            && plain_in(result.get("reason"), &["package_file_oversized", "package_corrupt"])?
-        {
-            return Err(AgentLoopError::new("required_reference_unavailable").into());
-        }
-        if result.get("success") == Some(&Json::Bool(true)) {
-            self.unreadable_references.shift_remove(path);
-        } else if plain_in(result.get("code"), &["reference_unavailable", "reference_copy_unavailable"])? {
-            let count = self.unreadable_references.entry(path.clone()).or_insert(0);
-            *count += 1;
-            if *count >= 3 {
-                return Err(AgentLoopError::new("repeated_reference_failure").into());
-            }
-        }
-        Ok(())
-    }
-
-    /// `finish_round(calls, results)`: consecutive rounds whose calls and results are exactly the
-    /// same, counted.
+    /// Counts consecutive rounds whose calls and results are exactly the same.
     pub fn finish_round(&mut self, calls: &[JsonMap], results: &[Json]) -> Result<(), TurnError> {
         if results.is_empty() {
             self.previous_round = None;
@@ -225,16 +150,15 @@ impl BuilderLoopGuard {
             |result| matches!(result, Json::Object(map) if map.get("success") == Some(&Json::Bool(false))),
         );
         if failed && self.repeated_rounds >= Self::IDENTICAL_FAILURES {
-            return Err(AgentLoopError::new("repeated_tool_failure").into());
+            return Err(AgentLoopError::new(LoopStop::RepeatedToolFailure).into());
         }
         if self.repeated_rounds >= Self::IDENTICAL_ROUNDS {
-            return Err(AgentLoopError::new("repeated_step").into());
+            return Err(AgentLoopError::new(LoopStop::RepeatedStep).into());
         }
         Ok(())
     }
 }
 
-/// `StreamEvent`'s `type`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StreamEventKind {
     Reasoning,
@@ -258,7 +182,7 @@ impl StreamEventKind {
     }
 }
 
-/// `StreamEvent`: one event of a streaming turn.
+/// One event of a streaming turn.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StreamEvent {
     pub kind: StreamEventKind,
@@ -266,7 +190,7 @@ pub struct StreamEvent {
     pub meta: Option<JsonMap>,
 }
 
-/// `_OUTPUT_LIMIT_NOTICE`: follows a response cut off at its output allowance.
+/// Follows a response cut off at its output allowance.
 fn output_limit_notice() -> JsonMap {
     let mut notice = JsonMap::new();
     notice.insert("role".into(), Json::from("user"));
@@ -283,10 +207,9 @@ fn output_limit_notice() -> JsonMap {
     notice
 }
 
-/// `activity_progress(phase, tool)`.
 pub type ActivityProgress = Arc<dyn Fn(&str, Option<&str>) + Send + Sync>;
 
-/// The Builder branch of `AgentRunner.__init__`'s keyword arguments.
+/// How a Builder runner is set up.
 #[derive(Clone)]
 pub struct RunnerOptions {
     pub ruleset_name: Option<String>,
@@ -301,12 +224,12 @@ pub struct RunnerOptions {
     pub available_companions: Json,
     pub builder_application_tools: Vec<ToolSpec>,
     pub allow_public_web: bool,
-    /// A campaign-creation research chat's tools (#722): `web_search`, `web_fetch` and
+    /// A campaign-creation research chat's tools: `web_search`, `web_fetch` and
     /// `wiki_search` for the whole turn, in place of the per-message public web search.
     pub research: Option<super::tools::research::Research>,
     pub activity_progress: Option<ActivityProgress>,
-    /// Told of every message the turn appends to its outgoing list after sending it. Python's
-    /// provider keeps that very list, so its view of the conversation grows with it.
+    /// Told of every message the turn appends to its outgoing list after sending it, so a
+    /// provider's view of the conversation grows with it.
     pub outgoing: Option<OutgoingHook>,
 }
 
@@ -335,15 +258,15 @@ impl Default for RunnerOptions {
     }
 }
 
-/// `between_iterations()`: steering taken after a round of tools (the control's steering is
+/// Steering taken after a round of tools (the control's steering is
 /// awaited, so the callback returns a future).
 pub type BetweenIterations<'a> = &'a mut (dyn FnMut() -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<String>> + Send + 'a>>
              + Send);
 
-/// Where a turn's `provider-response-<hex>` identities come from (`uuid4().hex`).
+/// Where a turn's `provider-response-<hex>` identities come from.
 pub type ResponseIds = Box<dyn FnMut() -> String + Send + Sync>;
 
-/// For testing only (#722's live check): `SYLVIA_NATIVE_WEB_SEARCH=off` makes a research chat
+/// For testing only: `SYLVIA_NATIVE_WEB_SEARCH=off` makes a research chat
 /// use Sylvia's own `web_search`, `wiki_search` and `web_fetch` even on a provider with its own
 /// search, so the two can be compared on the same model. It is not a setting: players never see
 /// it, and any other value, or none, leaves the provider's search on.
@@ -354,12 +277,10 @@ pub fn native_web_search_allowed(switch: Option<&str>) -> bool {
     switch.map(str::trim) != Some("off")
 }
 
-/// `AgentRunner` in a Builder mode.
 pub struct AgentRunner {
     mode: AgentMode,
     provider: Arc<dyn Provider>,
-    /// Shared so the turn's consumer can read it at each point the turn waits, as Python's
-    /// bridge reads `history_snapshot()` beside each batch of events.
+    /// Shared so the turn's consumer can read it beside each batch of events.
     history: SharedHistory,
     registry: ToolRegistry,
     system_prompt: String,
@@ -371,9 +292,9 @@ pub struct AgentRunner {
     busy: Arc<AtomicBool>,
     response_ids: ResponseIds,
     /// The history before a turn whose future was dropped before it ended; the next use of the
-    /// runner restores it (Python's `CancelledError` rollback).
+    /// runner restores it.
     interrupted: Option<Vec<JsonMap>>,
-    /// Builder research with the provider's own web search (#722): requests mark `web_fetch`
+    /// Builder research with the provider's own web search: requests mark `web_fetch`
     /// so the provider adds its search, and Sylvia's DuckDuckGo search is not offered.
     native_web_search: bool,
 }
@@ -381,13 +302,15 @@ pub struct AgentRunner {
 /// The runner's history, readable while a turn holds the runner.
 pub type SharedHistory = Arc<Mutex<Vec<JsonMap>>>;
 
-/// `MAX_OUTPUT_LIMIT_CONTINUATIONS`.
+/// How many times in a row a response may be cut off at its output allowance and continued
+/// before the turn stops and the page asks whether to keep going.
 pub const MAX_OUTPUT_LIMIT_CONTINUATIONS: u32 = 3;
 
-/// How many times in a row a provider's own tool loop may pause before the turn stops (#722).
+/// How many times in a row a provider's own tool loop may pause before the turn stops and the
+/// page asks whether to keep going.
 pub const MAX_PAUSE_CONTINUATIONS: u32 = 8;
 
-/// `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)`.
+/// Sorted, compact JSON, the form a round's calls are compared in.
 fn compact(value: &Json) -> String {
     json::dumps(value, Dump::DEFAULT.sorted(true).separators(",", ":").ascii(false))
 }
@@ -400,7 +323,7 @@ fn or_empty(value: &Json, empty: Json) -> Json {
     }
 }
 
-/// `type(value).__name__` for a tool's decoded arguments.
+/// The type name a tool's error reports for its decoded arguments.
 fn argument_type(value: &Json) -> &'static str {
     match value {
         Json::Null => "NoneType",
@@ -413,7 +336,7 @@ fn argument_type(value: &Json) -> &'static str {
     }
 }
 
-/// `os.path.basename(path)` on this platform.
+/// A path's last part, as this platform splits it.
 fn basename(path: &str) -> &str {
     let separators: &[char] = if cfg!(windows) { &['\\', '/'] } else { &['/'] };
     let tail = path.rsplit(separators).next().unwrap_or(path);
@@ -423,7 +346,7 @@ fn basename(path: &str) -> &str {
     tail
 }
 
-/// `if chunk.finish_reason:`.
+/// Whether a chunk's finish reason is set.
 fn value_truthy(value: &PyValue) -> bool {
     match value {
         PyValue::Text(text) => !text.is_empty(),
@@ -431,7 +354,7 @@ fn value_truthy(value: &PyValue) -> bool {
     }
 }
 
-/// `finish_reason in {"length", "max_tokens"}`: the set hashes the reason.
+/// Whether a finish reason says the response reached its length limit.
 fn limit_reached(value: &PyValue) -> Result<bool, CodedError> {
     match value {
         PyValue::Text(text) => Ok(matches!(text.as_str(), "length" | "max_tokens")),
@@ -439,14 +362,13 @@ fn limit_reached(value: &PyValue) -> Result<bool, CodedError> {
     }
 }
 
-/// The tools `_execute_tool` runs with `asyncio.to_thread`: "The worker owns its state; waiting
-/// for it must not stall other agent sessions."
+/// The tools that run on a blocking thread: the worker owns its state, and waiting for it must
+/// not stall other agent sessions.
 const OFF_LOOP_TOOLS: [&str; 2] = ["test_ruleset_draft", "publish_ruleset_candidate"];
 
-/// `_execute_tool`'s dispatch. The Ruleset worker's two tools run on a blocking thread and are
-/// awaited, as `asyncio.to_thread` runs them, so the turn's event batches go on while they do.
-/// Every other tool runs as Python's do, synchronously on the turn, so no batch is taken while
-/// one runs; on a multi-threaded runtime the wait leaves this worker (`block_in_place`) so other
+/// The Ruleset worker's two tools run on a blocking thread and are awaited, so the turn's event
+/// batches go on while they do. Every other tool runs synchronously on the turn, so no batch is
+/// taken while one runs; on a multi-threaded runtime the wait leaves this worker (`block_in_place`) so other
 /// work goes on. A tool must not make an owner write that needs the session work the turn holds
 /// (an `append_agent_message`); such writes go back to the turn, as checkpoints do.
 async fn execute_registered(registry: &ToolRegistry, name: &str, params: &JsonMap) -> JsonMap {
@@ -476,7 +398,6 @@ impl Drop for Busy {
 }
 
 impl AgentRunner {
-    /// `AgentRunner(mode, provider, history_path=None, initial_history=..., project_root=..., ...)`.
     pub fn new(
         mode: AgentMode,
         provider: Arc<dyn Provider>,
@@ -561,12 +482,12 @@ impl AgentRunner {
         })
     }
 
-    /// Where `provider-response-<hex>` identities come from; `uuid4().hex` unless replaced.
+    /// Where `provider-response-<hex>` identities come from; random unless replaced.
     pub fn set_response_ids(&mut self, ids: ResponseIds) {
         self.response_ids = ids;
     }
 
-    /// `history_snapshot()`: an owned copy for canonical session persistence.
+    /// An owned copy for canonical session persistence.
     pub fn history_snapshot(&self) -> Vec<JsonMap> {
         self.interrupted.clone().unwrap_or_else(|| self.lock().clone())
     }
@@ -575,8 +496,7 @@ impl AgentRunner {
         self.history.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// The live history, for a consumer reading it while a turn runs (Python's
-    /// `history_snapshot()` beside each batch of events).
+    /// The live history, for a consumer reading it beside each batch of events while a turn runs.
     pub fn shared_history(&self) -> SharedHistory {
         Arc::clone(&self.history)
     }
@@ -588,12 +508,11 @@ impl AgentRunner {
         }
     }
 
-    /// `revoke_public_web()`.
     pub fn revoke_public_web(&mut self) {
         self.registry.unregister("web_search");
     }
 
-    /// `close()`: the provider's resources released.
+    /// Releases the provider's resources.
     pub async fn close(&self) {
         self.provider.close().await;
     }
@@ -622,7 +541,7 @@ impl AgentRunner {
         }
     }
 
-    /// `_activity_provider_started`: a correction becomes Retrying only when the next request
+    /// A correction becomes Retrying only when the next request
     /// starts.
     fn provider_started(&mut self) {
         let phase = if self.activity_retry { "retrying" } else { "provider" };
@@ -630,7 +549,6 @@ impl AgentRunner {
         self.activity_retry = false;
     }
 
-    /// `_activity_tool_finished(result)`.
     fn tool_finished(&mut self, result: &JsonMap) -> Result<(), CodedError> {
         let failed = result.get("success") == Some(&Json::Bool(false))
             || plain_in(result.get("status"), &["rejected", "failed", "error"])?;
@@ -639,12 +557,11 @@ impl AgentRunner {
         Ok(())
     }
 
-    /// `_build_system_prompt()`.
     pub fn system_prompt(&self) -> &str {
         &self.system_prompt
     }
 
-    /// `_build_messages_builder()`: the system prompt, the Builder options, then the history
+    /// The system prompt, the Builder options, then the history
     /// without reasoning.
     pub fn build_messages(&self) -> Vec<JsonMap> {
         let mut messages = Vec::new();
@@ -670,7 +587,7 @@ impl AgentRunner {
         messages
     }
 
-    /// `_build_tools()`: the definitions the mode offers, or none.
+    /// The definitions the mode offers, or none.
     pub fn build_tools(&self) -> Option<Vec<Json>> {
         let mut definitions = self.registry.get_definitions(self.mode);
         if self.native_web_search {
@@ -686,7 +603,7 @@ impl AgentRunner {
         (!definitions.is_empty()).then_some(definitions)
     }
 
-    /// `_builder_stream_options()`: the visible Builder budget and the selected model's
+    /// The visible Builder budget and the selected model's
     /// reasoning options.
     fn stream_options(&self) -> JsonMap {
         let mut options = JsonMap::new();
@@ -703,8 +620,8 @@ impl AgentRunner {
         options
     }
 
-    /// `_execute_tool(name, params)`: through the registry; the Ruleset worker's two tools run
-    /// off the async runtime, as Python's `asyncio.to_thread` does.
+    /// Runs a tool through the registry; the Ruleset worker's two tools run off the async
+    /// runtime.
     async fn execute_tool(&self, name: &str, params: &Json) -> JsonMap {
         let Json::Object(params) = params else {
             if self.registry.get_tool(name).is_none() {
@@ -727,7 +644,7 @@ impl AgentRunner {
         execute_registered(&self.registry, name, params).await
     }
 
-    /// `_convert_widget_answer(user_message)`: a `WIDGET_ANSWER|id|value` answer recorded as the
+    /// A `WIDGET_ANSWER|id|value` answer recorded as the
     /// question's tool result.
     fn convert_widget_answer(&mut self, user_message: &str) -> Result<String, CodedError> {
         let stripped = sylvia_base::text::strip(user_message);
@@ -747,7 +664,6 @@ impl AgentRunner {
         Ok(format!("The user answered the question '{widget_id}' with: {answer}"))
     }
 
-    /// `_replace_single_widget(widget_id, answer)`.
     fn replace_single_widget(&mut self, widget_id: &Json, answer: &Json) -> Result<(), CodedError> {
         if matches!(widget_id, Json::Array(_) | Json::Object(_)) {
             let kind = if widget_id.is_array() { "list" } else { "dict" };
@@ -779,7 +695,6 @@ impl AgentRunner {
         Ok(())
     }
 
-    /// `_process_batch_widget(answers)`.
     fn process_batch_widget(&mut self, answers: &[Json]) -> Result<String, CodedError> {
         if answers.is_empty() {
             return Ok("The user submitted no answers.".into());
@@ -811,10 +726,8 @@ impl AgentRunner {
         Ok(format!("The user answered: {}", summaries.join(", ")))
     }
 
-    /// `turn_stream(user_message, event_queue, between_iterations=..., application_prompt=...)`:
-    /// one streaming Builder turn. If the turn's future is dropped before it ends, the history
-    /// returns to what it was before the turn, as Python's `CancelledError` handler does; an
-    /// error keeps what the turn had added.
+    /// One streaming Builder turn. If the turn's future is dropped before it ends, the history
+    /// returns to what it was before the turn; an error keeps what the turn had added.
     pub async fn turn_stream(
         &mut self,
         user_message: &str,
@@ -901,8 +814,8 @@ impl AgentRunner {
                         // A native continuation Sylvia cannot perform is not an ordinary cut-off.
                         Err(error) if error.is(ErrorKind::ContinuationRequired) => return Err(error.into()),
                         Err(error) if error.is(ErrorKind::OutputLimit) => {
-                            // `_builder_stream` ends the stream with one `length` chunk, which the
-                            // loop handles like any other.
+                            // The stream ends with one `length` chunk, which the loop handles like
+                            // any other.
                             self.progress("working", None);
                             finish_reason = Some(PyValue::Text("length".into()));
                             break;
@@ -1002,7 +915,7 @@ impl AgentRunner {
             }
             let paused = matches!(&finish_reason, Some(PyValue::Text(reason)) if reason == sylvia_provider::anthropic::PAUSE_TURN);
             if paused && accumulated.is_empty() {
-                // The provider's own tool loop (its web search, #722) paused: send the
+                // The provider's own tool loop (its web search) paused: send the
                 // conversation again, ending with what it has so far, and it resumes.
                 pause_continuations += 1;
                 if pause_continuations > MAX_PAUSE_CONTINUATIONS {
@@ -1160,27 +1073,6 @@ impl AgentRunner {
                     meta.insert("file_op".into(), Json::Object(file_op));
                 }
                 send(StreamEventKind::ToolCall, name.clone(), Some(meta));
-                if let Err(error) = guard.finish_tool(call, &Json::Object(result)) {
-                    if let TurnError::Loop(loop_error) = &error {
-                        // Complete the provider protocol without running the rest of this batch.
-                        for pending in &accumulated[round_results.len()..] {
-                            let content = serde_json::json!({
-                                "success": false, "code": "not_executed", "reason": loop_error.reason,
-                            });
-                            let mut skipped = JsonMap::new();
-                            skipped.insert("role".into(), Json::from("tool"));
-                            skipped.insert(
-                                "tool_call_id".into(),
-                                pending.get("id").cloned().unwrap_or(Json::Null),
-                            );
-                            skipped
-                                .insert("content".into(), Json::from(json::dumps(&content, Dump::DEFAULT)));
-                            self.lock().push(skipped.clone());
-                            self.outgoing(&mut messages, skipped);
-                        }
-                    }
-                    return Err(error);
-                }
             }
             guard.finish_round(&accumulated, &round_results)?;
             if let Some(steer) = between_iterations.as_deref_mut() {

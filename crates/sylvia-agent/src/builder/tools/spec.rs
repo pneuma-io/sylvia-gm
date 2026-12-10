@@ -1,4 +1,4 @@
-//! `tools/_spec.py`, `tools/_toolsets.py` and `tools/_converter.py`.
+//! Tool specs, toolsets, and their model-facing JSON.
 
 use super::super::frozen_type_name;
 use super::super::mode::AgentMode;
@@ -7,17 +7,16 @@ use std::sync::Arc;
 use sylvia_base::CodedError;
 use sylvia_base::{CodedResult, Json, JsonMap};
 
-/// `ToolHandler`: `(params) -> dict`. An `Err` is the exception the Python handler raised, as
-/// `str(exception)`; the registry reports it as a tool execution error.
+/// A tool's handler. An `Err` is the handler's failure text; the registry reports it as a tool
+/// execution error.
 pub type ToolHandler = Arc<dyn Fn(&JsonMap) -> Result<Json, String> + Send + Sync>;
 
 /// `precondition`: whether the tool is available now.
 pub type Precondition = Arc<dyn Fn() -> bool + Send + Sync>;
 
-/// `result_validator`: a soft check of a result (it only logs in Python).
+/// A soft check of a result; it only logs.
 pub type ResultValidator = Arc<dyn Fn(&JsonMap) -> bool + Send + Sync>;
 
-/// `ToolsetName`.
 pub struct ToolsetName;
 
 impl ToolsetName {
@@ -28,7 +27,6 @@ impl ToolsetName {
     pub const COMMON_TOOLS: &'static str = "common_tools";
 }
 
-/// `resolve_mode_toolsets(mode)`.
 pub fn resolve_mode_toolsets(mode: AgentMode) -> &'static [&'static str] {
     match mode {
         AgentMode::DmSession => &[ToolsetName::DM_TOOLS, ToolsetName::CAMPAIGN_TOOLS],
@@ -89,7 +87,7 @@ fn plain_type_name(value: &Json) -> &'static str {
     }
 }
 
-/// `mapping.get(key, default)`, refusing a non-mapping as Python's attribute lookup does.
+/// `mapping[key]` or `default`, refusing a non-mapping.
 fn get_or<'a>(mapping: &'a Json, key: &str, default: &'a Json) -> CodedResult<&'a Json> {
     match mapping {
         Json::Object(map) => Ok(map.get(key).unwrap_or(default)),
@@ -97,7 +95,7 @@ fn get_or<'a>(mapping: &'a Json, key: &str, default: &'a Json) -> CodedResult<&'
     }
 }
 
-/// `_json_type_to_tool_param_type(json_type)`: the type map hashes its key first.
+/// A JSON Schema type as a tool parameter type; a list or object is refused as unhashable.
 fn tool_param_type(json_type: &Json) -> CodedResult<String> {
     if matches!(json_type, Json::Array(_) | Json::Object(_)) {
         return Err(CodedError::rejected(format!("unhashable type: '{}'", plain_type_name(json_type)))
@@ -175,7 +173,6 @@ impl ToolSpec {
     }
 }
 
-/// `_param_to_json_schema(param)`.
 fn parameter_schema(parameter: &ToolParameter) -> Json {
     let mut schema = JsonMap::new();
     schema.insert("type".into(), Json::from(parameter.type_.as_str()));

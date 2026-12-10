@@ -1,4 +1,4 @@
-//! `agent/_ruleset_test_provider.py`: scripted model replies for saved scenarios, through the
+//! Scripted model replies for saved scenarios, through the
 //! ordinary campaign session adapter.
 //!
 //! [`RulesetTestProvider`] supplies the scenario's authored choices while discovery and turn
@@ -25,7 +25,7 @@ use crate::session_loop::{
     SessionProviderInput,
 };
 
-/// `CALLABLE_LABEL` (`agent/_context_ledger.py`): the label of the record saying which listed
+/// The label of the context record saying which listed
 /// tools can be called at this step.
 pub const CALLABLE_LABEL: &str = "SYLVIA_GM_CALLABLE_TOOLS";
 
@@ -34,7 +34,7 @@ pub type DecisionOwner = Arc<dyn Fn() -> BoxFuture<'static, CodedResult<String>>
 
 #[derive(Default)]
 struct State {
-    /// `_aliases`: provider name to Ruleset tool name, from the latest discovery.
+    /// Provider name to Ruleset tool name, from the latest discovery.
     aliases: IndexMap<String, String>,
     requests: Vec<JsonMap>,
     tool_results: Vec<JsonMap>,
@@ -44,7 +44,6 @@ struct State {
     escaped: Option<CodedError>,
 }
 
-/// `RulesetTestProvider(replies, decision_owner=...)`.
 pub struct RulesetTestProvider {
     replies: Vec<JsonMap>,
     decision_owner: DecisionOwner,
@@ -116,8 +115,8 @@ impl RulesetTestProvider {
         self.state().failure.clone()
     }
 
-    /// The owner refusal `decision_owner()` raised mid-stream, if any: in Python it escapes the
-    /// turn as itself, so it is the step's exception (the stream carries only its message).
+    /// The owner refusal `decision_owner()` raised mid-stream, if any: it is the step's
+    /// exception, though the stream carries only its message.
     pub fn escaped(&self) -> Option<CodedError> {
         self.state().escaped.clone()
     }
@@ -143,7 +142,7 @@ impl RulesetTestProvider {
         ObservedProvider { provider: Arc::clone(self), driver }
     }
 
-    /// `_fail(message)`: keep a concise failure, then raise `ScenarioScriptError`.
+    /// Keep a concise failure, then fail as `ScenarioScriptError`.
     fn fail(&self, message: &str) -> ProviderError {
         self.state().failure = Some(message.to_owned());
         raised(message)
@@ -330,7 +329,7 @@ struct Observing<'a> {
     events: &'a mut dyn SessionEvents,
 }
 
-/// `mapping[key]` on evidence without it: Python's `KeyError`.
+/// Evidence without a required key fails as `KeyError`.
 fn key_error(key: &str) -> CodedError {
     CodedError::new("internal_error", format!("'{key}'")).with_error_type("KeyError")
 }

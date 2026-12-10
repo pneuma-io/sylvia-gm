@@ -1,13 +1,11 @@
-//! `web_search`'s reading of a result page (`tools/_builder_handlers.py`): `_SearchResultParser`
-//! over Python 3.12's `html.parser.HTMLParser` (with `convert_charrefs=True`, fed the page once
-//! and never closed) in the tokenizer each platform's 0.4.1 owner shipped ([`Tokenizer`]), `html.unescape` over the exported HTML5 tables (`html_entities.json`, from
-//! `generate_html_entities.py`), and `_search_result_url` with the parts of `urllib.parse` it
-//! reaches (`urlparse(...).query` and `parse_qs`).
+//! `web_search`'s reading of a result page: the bounded result fields, read with the HTML
+//! tokenizer each platform's 0.4.1 owner shipped ([`Tokenizer`]), entities unescaped from the
+//! HTML5 tables (`html_entities.json`), and each result's own address taken out of its redirect
+//! link. Search results reach the model, so the same page must read the same on every release.
 //!
-//! Python's `re` reads `\s` as `str.isspace()`, which is wider than Unicode `White_Space`
-//! (it has U+001C to U+001F), so every pattern here spells that class out. A parse that Python
-//! ends with an exception (`_markupbase`'s `AssertionError`s, `urlsplit`'s `ValueError`s)
-//! answers that exception's text, which the tool raises.
+//! Whitespace (`\s`) here is the wider class those tokenizers used, which has U+001C to U+001F
+//! beyond Unicode `White_Space`, so every pattern spells it out. A page the tokenizer refuses
+//! answers the refusal's text, which the tool raises.
 
 use fancy_regex::Regex;
 use std::collections::{HashMap, HashSet};
@@ -46,10 +44,10 @@ fn entities() -> &'static Entities {
     })
 }
 
-/// `_replace_charref`'s numeric branch for the digits after `#` (or `#x`).
+/// A numeric character reference, for the digits after `#` (or `#x`).
 fn numeric_reference(digits: &str, radix: u32) -> String {
     let tables = entities();
-    // Python's `int` has no limit; anything past U+10FFFF answers U+FFFD all the same.
+    // Anything past U+10FFFF answers U+FFFD, however long the digits.
     let number = u64::from_str_radix(digits, radix).ok().filter(|number| *number <= 0x10_FFFF);
     let Some(number) = number.and_then(|number| u32::try_from(number).ok()) else {
         return "\u{FFFD}".into();
@@ -134,7 +132,7 @@ pub fn unescape(text: &str) -> String {
     out
 }
 
-/// Python's `\s` as a character-class body: every `str.isspace()` character.
+/// The tokenizer's whitespace as a character-class body.
 fn space_class() -> &'static str {
     static CLASS: OnceLock<String> = OnceLock::new();
     CLASS.get_or_init(|| {
@@ -226,12 +224,12 @@ fn search_from(pattern: &Regex, text: &str, at: usize) -> Option<(usize, usize)>
     Some((found.start(), found.end()))
 }
 
-/// `" ".join(text.split())`.
+/// Runs of whitespace as single spaces, trimmed.
 fn normalized(text: &str) -> String {
     text.split(is_space).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
-/// Python's `str.lower()`.
+/// Full Unicode lowercase.
 fn lower(text: &str) -> String {
     text.to_lowercase()
 }
@@ -336,7 +334,7 @@ fn html5_cdata_end(text: &str, at: usize, element: &str) -> Option<usize> {
     None
 }
 
-/// `_SearchResultParser`: the bounded result fields of one page.
+/// The bounded result fields of one page.
 struct ResultParser {
     tokenizer: Tokenizer,
     results: Vec<JsonMap>,
@@ -345,7 +343,7 @@ struct ResultParser {
     field: Option<usize>,
     parts: Vec<String>,
     cdata_elem: Option<String>,
-    /// The HTML5 tokenizer's `_escapable`: data is unescaped outside raw text.
+    /// Under the HTML5 tokenizer, whether data is unescaped: it is outside raw text.
     escapable: bool,
 }
 
@@ -478,7 +476,6 @@ impl ResultParser {
         Ok(())
     }
 
-    /// `parse_starttag(i)`.
     fn parse_starttag(&mut self, raw: &str, i: usize) -> Result<isize, String> {
         let endpos = check_for_whole_start_tag(raw, i);
         if endpos < 0 {
@@ -535,7 +532,6 @@ impl ResultParser {
         Ok(endpos as isize)
     }
 
-    /// `parse_endtag(i)`.
     fn parse_endtag(&mut self, raw: &str, i: usize) -> isize {
         let Some(offset) = raw[i + 1..].find('>') else { return -1 };
         let gtpos = i + 1 + offset + 1;
@@ -571,8 +567,8 @@ impl ResultParser {
 }
 
 impl ResultParser {
-    /// The HTML5 tokenizer's `goahead(0)`. Only `_search_result_url` raises here: `<![` and
-    /// comments are the tokenizer's own, never `_markupbase`'s.
+    /// The HTML5 tokenizer's pass over the page. Only a result's address can be refused here:
+    /// `<![` and comments are the tokenizer's own.
     fn goahead_html5(&mut self, raw: &str) -> Result<(), String> {
         let n = raw.len();
         let mut i = 0;
@@ -741,7 +737,7 @@ fn parse_comment_html5(raw: &str, i: usize) -> isize {
         .unwrap_or(-1)
 }
 
-/// The HTML5 tokenizer's `parse_html_declaration(i)` (`_support_cdata` is never turned off).
+/// An HTML5 `<!` declaration: a comment, CDATA or a bogus comment.
 fn parse_html_declaration_html5(raw: &str, i: usize) -> isize {
     let at = &raw[i..];
     let find = |needle: &str, from: usize| raw[from..].find(needle).map(|offset| from + offset);
@@ -791,12 +787,10 @@ fn check_for_whole_start_tag(raw: &str, i: usize) -> isize {
     }
 }
 
-/// `_markupbase.parse_comment(i)`.
 fn parse_comment(raw: &str, i: usize) -> isize {
     search_from(&patterns().commentclose, raw, i + 4).map_or(-1, |(_, end)| end as isize)
 }
 
-/// `parse_html_declaration(i)`.
 fn parse_html_declaration(raw: &str, i: usize) -> Result<isize, String> {
     let at = &raw[i..];
     if at.starts_with("<!--") {
@@ -814,7 +808,7 @@ fn parse_html_declaration(raw: &str, i: usize) -> Result<isize, String> {
     Ok(raw[i + 2..].find('>').map_or(-1, |offset| (i + 2 + offset + 1) as isize))
 }
 
-/// `_markupbase.parse_marked_section(i)`, with `_scan_name`.
+/// A `<![` marked section.
 fn parse_marked_section(raw: &str, i: usize) -> Result<isize, String> {
     let start = i + 3;
     if start == raw.len() {
@@ -841,12 +835,12 @@ fn parse_marked_section(raw: &str, i: usize) -> Result<isize, String> {
     Ok(search_from(close, raw, start).map_or(-1, |(_, end)| end as isize))
 }
 
-/// `_WHATWG_C0_CONTROL_OR_SPACE`.
+/// A C0 control or space, which URL parsing strips.
 fn c0_or_space(c: char) -> bool {
     c <= ' '
 }
 
-/// `ipaddress.ip_address(hostname)`: whether it is an IPv4 address, or Python's refusal.
+/// Whether a bracketed host is an IPv4 address, or the refusal's text.
 fn ip_address(hostname: &str) -> Result<bool, String> {
     let refusal = || format!("{} does not appear to be an IPv4 or IPv6 address", repr(hostname));
     if hostname.parse::<std::net::Ipv4Addr>().is_ok() {
@@ -866,7 +860,7 @@ fn ip_address(hostname: &str) -> Result<bool, String> {
     Err(refusal())
 }
 
-/// `urlsplit`'s `_check_bracketed_netloc(netloc)`.
+/// A bracketed host must be a valid IPv6 or IPvFuture address.
 fn check_bracketed_netloc(netloc: &str) -> Result<(), String> {
     let invalid = || "Invalid IPv6 URL".to_owned();
     let host_and_port = netloc.rsplit_once('@').map_or(netloc, |(_, rest)| rest);
@@ -883,7 +877,6 @@ fn check_bracketed_netloc(netloc: &str) -> Result<(), String> {
         }
         None => host_and_port.split_once(':').map_or(host_and_port, |(hostname, _)| hostname),
     };
-    // `_check_bracketed_host(hostname)`.
     if let Some(future) = hostname.strip_prefix('v') {
         let future = future.split_once('.').is_some_and(|(digits, rest)| {
             !digits.is_empty()
@@ -902,7 +895,7 @@ fn check_bracketed_netloc(netloc: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `urlsplit`'s `_checknetloc(netloc)`: no character that NFKC turns into a delimiter.
+/// No character in a host that NFKC turns into a delimiter.
 fn check_netloc(netloc: &str) -> Result<(), String> {
     use unicode_normalization::UnicodeNormalization;
     if netloc.is_empty() || netloc.is_ascii() {
@@ -1002,14 +995,14 @@ fn first_query_value(query: &str, wanted: &str) -> Option<String> {
     None
 }
 
-/// `_search_result_url(raw_url)`: the result's own address, out of a redirect link.
+/// The result's own address, out of a redirect link.
 pub fn search_result_url(raw_url: &str) -> Result<String, String> {
     let decoded = unescape(raw_url);
     let query = url_query(&decoded)?;
     Ok(first_query_value(&query, "uddg").unwrap_or(decoded))
 }
 
-/// `_SearchResultParser().feed(text)` and its `results`, or the text of the exception it raises.
+/// A page's results, or the text of the refusal that ended its reading.
 pub fn search_results(page: &str) -> Result<Vec<JsonMap>, String> {
     search_results_with(page, Tokenizer::shipped())
 }
@@ -1049,8 +1042,7 @@ pub fn tool_web_search_at(params: &JsonMap, endpoint: &str, tokenizer: Tokenizer
         return Ok(failure("Web search limit must be an integer from 1 to 10".into()));
     };
     let query = strip(query).to_owned();
-    // `httpx.get(..., timeout=15.0, follow_redirects=True)`: a client of its own, from the
-    // environment's proxies and certificates.
+    // A client of its own, from the environment's proxies and certificates.
     let settings = sylvia_provider::net::ClientSettings {
         follow_redirects: true,
         ..sylvia_provider::net::ClientSettings::plain(15.0)

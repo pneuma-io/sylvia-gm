@@ -1,21 +1,20 @@
-//! `Path.rglob(pattern)` as Python 3.12's `pathlib` runs it: the same selectors, in the same
-//! order, so that a capped search sees the same files first.
+//! A recursive glob in the order 0.4.1's tools walked, so that a capped search sees the same
+//! files first.
 //!
-//! The order is the directory listing's (`os.scandir`, like `std::fs::read_dir`, reads the
-//! platform's own order) through `pathlib`'s selectors: the recursive selector visits the start
-//! directory, then every directory `Path.walk()` lists, each directory's children listed when
-//! the walk reaches their parent. Names match as `fnmatch.translate` patterns, without regard to
-//! case on Windows (`pathlib`'s default there).
+//! The order is the directory listing's (`std::fs::read_dir` reads the platform's own order):
+//! the recursive selector visits the start directory, then every directory a top-down walk
+//! lists, each directory's children listed when the walk reaches their parent. Names match as
+//! shell patterns, without regard to case on Windows.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-/// A failure Python raises while building the selector.
+/// A pattern refused while building the selector.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GlobError {
-    /// `ValueError("Invalid pattern: '**' can only be an entire path component")`.
+    /// `**` that is not an entire path component.
     InvalidPattern,
-    /// `NotImplementedError("Non-relative patterns are unsupported")`.
+    /// An absolute pattern.
     NonRelative,
 }
 
@@ -49,7 +48,7 @@ enum Token {
 #[derive(Debug, Clone)]
 pub struct NamePattern(Vec<Token>);
 
-/// Python's `[...]` handling in `fnmatch.translate`, as the regular-expression class it builds.
+/// A pattern's `[...]`, as the regular-expression class it becomes.
 fn class(chars: &[char], start: usize, end: usize) -> Token {
     let stuff: Vec<char> = chars[start..end].to_vec();
     let mut parts: Vec<Vec<char>> = Vec::new();
@@ -74,7 +73,7 @@ fn class(chars: &[char], start: usize, end: usize) -> Token {
         } else if let Some(last) = parts.last_mut() {
             last.push('-');
         }
-        // Remove empty ranges, as Python does.
+        // Remove empty ranges.
         let mut k = parts.len();
         while k > 1 {
             k -= 1;
@@ -89,7 +88,7 @@ fn class(chars: &[char], start: usize, end: usize) -> Token {
             }
         }
     }
-    // The class text Python builds: chunks joined by range hyphens, every other character literal.
+    // The class text: chunks joined by range hyphens, every other character literal.
     let flat: Vec<char> = parts.iter().flatten().copied().collect();
     if flat.is_empty() {
         return Token::Never;
@@ -295,7 +294,7 @@ fn listing(path: &Path, follow: bool) -> Vec<(String, bool)> {
         .collect()
 }
 
-/// `_RecursiveWildcardSelector._iterate_directories(parent)`.
+/// `parent` and every directory below it, in walk order.
 fn directories(parent: &Path) -> Vec<PathBuf> {
     let mut found = vec![parent.to_path_buf()];
     let mut stack = vec![parent.to_path_buf()];
@@ -337,7 +336,7 @@ fn select(selector: &Selector, parent: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// `root.rglob(pattern)`: every match, in Python's order.
+/// Every match, in walk order.
 pub fn rglob(root: &Path, pattern: &str) -> Result<Vec<PathBuf>, GlobError> {
     let mut parts = vec!["**".to_owned()];
     parts.extend(pattern_parts(pattern)?);

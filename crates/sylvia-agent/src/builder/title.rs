@@ -1,19 +1,16 @@
-//! `agent/_builder_title.py`: optional first-reply title metadata, never a separate provider
-//! request.
+//! Optional first-reply title metadata, never a separate provider request.
 
 use sylvia_base::text::{is_space, lstrip};
 
 /// `TITLE_LIMIT`, in characters.
 pub const TITLE_LIMIT: usize = 56;
-/// `TITLE_PREFIX`.
 pub const TITLE_PREFIX: &str = "<!-- sylvia-chat-title:";
 
-/// `TITLE_INSTRUCTION`.
 pub fn title_instruction() -> &'static str {
     super::texts()["title_instruction"].as_str().unwrap_or_default()
 }
 
-/// `" ".join(text.split())`.
+/// Runs of whitespace as single spaces, trimmed.
 pub(crate) fn normalized(text: &str) -> String {
     text.split(is_space).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
 }

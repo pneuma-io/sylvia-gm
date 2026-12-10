@@ -1,6 +1,4 @@
-//! `_tool_call_details`, `_durable_tool_result` and `_builder_tool_evidence` from
-//! `agent/_builder_session.py`: a completed tool result saved with the original call needed to
-//! resume its typed pair.
+//! A completed tool result saved with the original call needed to resume its typed pair.
 
 use super::rejected;
 use crate::working_context::durable_tool_result;
@@ -10,7 +8,7 @@ use sylvia_base::{json, CodedResult, Json, JsonMap};
 /// One original call: `name`, `arguments` and, when the response had one, `provider_response_id`.
 pub type CallDetails = IndexMap<String, JsonMap>;
 
-/// `_tool_call_details(messages)`: the original call arguments indexed by call id, without the
+/// The original call arguments indexed by call id, without the
 /// assistant's private reasoning.
 pub fn tool_call_details(messages: &[JsonMap]) -> CallDetails {
     let mut calls = CallDetails::new();
@@ -44,13 +42,12 @@ pub fn tool_call_details(messages: &[JsonMap]) -> CallDetails {
     calls
 }
 
-/// `_durable_tool_result(tool_name, result)`: transient file contents removed, resumable
+/// Transient file contents removed, resumable
 /// evidence kept.
 pub fn builder_durable_tool_result(tool_name: &str, result: &Json) -> Json {
     durable_tool_result(tool_name, result)
 }
 
-/// `_builder_tool_evidence(message, calls)`.
 pub fn builder_tool_evidence(message: &JsonMap, calls: &CallDetails) -> CodedResult<JsonMap> {
     let call = match message.get("tool_call_id") {
         Some(Json::String(call_id)) => calls.get(call_id).map(|call| (call_id, call)),

@@ -1,13 +1,10 @@
-//! B3b: the Builder branch of `interfaces/commands/sessions.py`'s `handle_submit_session_input`
-//! (`if context.session.role is WriterRole.BUILDER:` up to its reply), with the owner seams it
-//! calls: `_builder_workspace`, `_campaign_plan_tool_authority`, `_campaign_content_tool_authority`,
-//! `_rift_participant_authority`, `_publish_builder_package_candidate`,
-//! `_publish_builder_ruleset_candidate` and `_safe_candidate_projection` from
-//! `interfaces/owner_process.py`.
+//! A player message to a Builder chat, from the submit command's checks to its reply, with the
+//! owner operations the Builder's tools call: the workspace, the Plan and content authorities,
+//! the Rift participant authority, and candidate publication.
 //!
-//! Lane 5's `sessions.rs` makes every check before it, resolves the provider and owns the
-//! next-reply model, which this consumes where Python's `finally` does. The Builder's tools are
-//! synchronous, as Python's are, and run on blocking threads: their owner callbacks reach the
+//! The submit handler makes every check before this, resolves the provider and owns the
+//! next-reply model, which this consumes when the turn ends. The Builder's tools are
+//! synchronous and run on blocking threads: their owner callbacks reach the
 //! store through [`BlockingStore`], one store job per `AuthorityOwner` method, while the turn
 //! holds the owner's operation.
 
@@ -56,10 +53,10 @@ use sylvia_domain::{DomainError, DomainResult};
 use sylvia_provider::provider::Provider;
 use sylvia_store::{StoreError, StoreHandle};
 
-/// What lane 5's handler passes after its checks.
+/// What the submit handler passes after its checks.
 pub struct BuilderSubmitInput<'a> {
     /// The command's parameters: `allow_public_web`, `attempt_id` and `message_id` are read here,
-    /// in Python's order, after the automatic chat title.
+    /// in that order, after the automatic chat title.
     pub params: &'a JsonMap,
     pub session_id: String,
     pub turn_id: String,
@@ -92,12 +89,10 @@ fn domain_failure(error: DomainError) -> SessionFailure {
     store_failure(StoreError::from(error))
 }
 
-/// `OwnerProtocolError(message)`.
 fn protocol(message: String) -> SessionFailure {
     coded(CodedError::rejected(message).with_error_type("OwnerProtocolError"))
 }
 
-/// `_required_text(params, key)`.
 fn required_text(params: &JsonMap, key: &str) -> Result<String, SessionFailure> {
     match params.get(key) {
         Some(Json::String(value)) if !value.is_empty() => Ok(value.clone()),
@@ -105,7 +100,6 @@ fn required_text(params: &JsonMap, key: &str) -> Result<String, SessionFailure> 
     }
 }
 
-/// `_optional_bool(params, key)`.
 fn optional_bool(params: &JsonMap, key: &str) -> Result<bool, SessionFailure> {
     match params.get(key) {
         None => Ok(false),
@@ -122,13 +116,11 @@ fn rejected_code(message: &str, code: &str) -> DomainError {
     DomainError::command_rejected_with(message, code, Vec::new())
 }
 
-/// `RuntimeError(message)`.
 fn runtime_error(message: &str) -> DomainError {
     DomainError::uncaught("RuntimeError", message)
 }
 
-/// `_builder_workspace(storage_root, session)`: a Builder workspace, without manufacturing a
-/// Campaign Aggregate.
+/// A Builder workspace, without manufacturing a Campaign Aggregate.
 pub fn builder_workspace(storage_root: &Path, context: &SessionContext) -> Result<PathBuf, CodedError> {
     let fields = context.session.fields();
     let protocol = |message: &str| CodedError::rejected(message).with_error_type("OwnerProtocolError");
@@ -142,7 +134,7 @@ pub fn builder_workspace(storage_root: &Path, context: &SessionContext) -> Resul
     }
 }
 
-/// Whether this chat's launch asked for a one-prompt build with web research (#722): the
+/// Whether this chat's launch asked for a one-prompt build with web research: the
 /// owner records `one_prompt: {text, research}` in the No Ruleset Plan chat's
 /// `builder_launch_context` evidence.
 fn one_prompt_research(context: &SessionContext) -> bool {
@@ -189,29 +181,25 @@ impl TurnOwner {
         }
     }
 
-    /// `owner.rename_builder_chat(session_id, title, automatic=True)`, from a tool's blocking
-    /// thread: `_operation()`, the session lane, then the store's rename.
+    /// The automatic chat title, from a tool's blocking thread: the owner's operation, the
+    /// session lane, then the store's rename.
     fn rename(&self, title: &str) -> DomainResult<()> {
         self.block_on(self.handle().rename_builder_chat(&self.session_id, title, true))
             .map(drop)
             .map_err(domain_error)
     }
 
-    /// `_campaign_creation_catalog(storage_root, owner)`.
     fn creation_catalog(&self) -> Result<Vec<JsonMap>, StoreError> {
         let owner = Arc::clone(&self.owner);
         self.store.run(move |store| owner.campaign_creation_catalog(store))
     }
 
-    /// `_reusable_participant_catalog(storage_root, owner)`.
     fn participant_catalog(&self) -> DomainResult<Vec<ReusableParticipant>> {
         let owner = Arc::clone(&self.owner);
         self.store.run(move |store| owner.reusable_participant_catalog(store)).map_err(domain_error)
     }
 
-    /// `_publish_builder_package_candidate(owner, builder_session_id, archive, install_id=...,
-    /// expected_closure_sha256=...)`: publish once; identical Builder retries return the already
-    /// retained package.
+    /// Publishes once; identical Builder retries return the already retained package.
     fn publish_package_candidate(
         &self,
         archive: &[u8],
@@ -259,7 +247,6 @@ impl TurnOwner {
         Ok(candidate)
     }
 
-    /// `_publish_builder_ruleset_candidate(owner, builder_session_id, archive, ...)`.
     fn publish_ruleset_candidate(
         &self,
         archive: &[u8],
@@ -289,7 +276,7 @@ impl TurnOwner {
     }
 }
 
-/// `_safe_candidate_projection(candidate)`.
+/// What a tool result may show of a package candidate.
 fn safe_candidate_projection(candidate: &PackageCandidate) -> JsonMap {
     let packages: Vec<Json> = candidate
         .package_lock()
@@ -381,7 +368,6 @@ impl SharedSelection {
         self.with(|selection| selection.candidate())
     }
 
-    /// `source_selection.reader`.
     fn reader(&self) -> DomainResult<Option<References>> {
         let index = self.with(|selection| Ok(selection.reader()?.map(|reader| reader.into_index())))?;
         Ok(index.map(|index| references(&self.turn.store, index)))
@@ -518,8 +504,7 @@ struct ParticipantDestination {
     setting_schema: Option<JsonMap>,
 }
 
-/// `_rift_participant_authority()`: the exact bundled Rift package identity and participant
-/// schema.
+/// The exact bundled Rift package identity and participant schema.
 fn rift_participant_authority(
     bundled: &BundledPackages,
 ) -> DomainResult<(PackageLockEntry, ParticipantArtifactDeclaration)> {
@@ -702,7 +687,7 @@ fn assemble_turn(
     let campaign = turn.campaign_id.clone();
     let plan_skill = matches!(session.selected_skill.as_deref(), None | Some("BUILD CAMPAIGN PLAN"));
     let mut campaign_plan_authority: Option<PlanAuthority> = None;
-    // A No Ruleset Plan chat (#571 PR 6a, #722): an independent Builder chat launched from a
+    // A No Ruleset Plan chat: an independent Builder chat launched from a
     // structured No Ruleset Interview, whose launch context says so. Its Plan, world file and
     // setup proposal are written into its own workspace; the owner copies the Plan files into
     // the Draft at the Start.
@@ -714,7 +699,6 @@ fn assemble_turn(
         .next()
         .is_some();
     if let (Some(campaign_id), true) = (&campaign, plan_skill) {
-        // `_campaign_plan_tool_authority(owner, campaign_id)`.
         let id = campaign_id.clone();
         let lock = store.run(move |store| store.current_package_lock(&id)).map_err(domain_error)?;
         campaign_plan_authority = campaign_plan_sources(store, &lock.package_lock, None)
@@ -1552,8 +1536,7 @@ fn run_import_repair(
     Ok(answer)
 }
 
-/// `_campaign_content_tool_authority(owner, storage_root).items`: bundled, installed and saved
-/// local content for Builder discovery.
+/// Bundled, installed and saved local content for Builder discovery.
 fn campaign_content_items(turn: &TurnOwner) -> Result<Vec<JsonMap>, DomainError> {
     let mut items = turn.creation_catalog().map_err(domain_error)?;
     let key = |kind: &Json, id: &Json, version: &Json| {

@@ -1,19 +1,12 @@
-//! `stream_builder_turn`, `_run_cancellable_stream`, `_streamed_builder_messages`,
-//! `_steering_prompt`, `_builder_skill_loader_tool` and `persist_builder_turn` from
-//! `agent/_builder_session.py`: one canonical Builder turn, streamed as session provider events.
+//! One canonical Builder turn, streamed as session provider events.
 //!
-//! **The tool list** is assembled in Python's order from the chat's shape. Every tool's model
-//! definition is Python's, exported into `builder_tool_specs.json` (or `sylvia-app`'s
-//! `builder_tools.json`), so the model's request is the same. The handlers of the tools later
-//! PRs port (B4 to B7) answer `rust_port_pending` in their tool result. A chat with character
-//! declarations needs B5's character tools, whose definitions depend on the declarations, so
-//! such a turn answers `rust_port_pending` before any request.
+//! **The tool list** is assembled in a fixed order from the chat's shape. Every tool's model
+//! definition comes from `builder_tool_specs.json` (or `sylvia-app`'s `builder_tools.json`), so
+//! the model's request is stable across releases.
 //!
-//! **The stream bridge.** Python's bridge reads the runner's events in batches together with its
-//! history, on the provider loop, each time the runner's task waits. Here the turn's future is
-//! polled in place, and the events it queued are handled, with the history as it stands, each time
-//! it waits and once more when it ends. A provider that answers without waiting gives one batch
-//! for the whole response, as in Python.
+//! **The stream bridge.** The turn's future is polled in place, and the events it queued are
+//! handled, with the history as it stands, each time it waits and once more when it ends. A
+//! provider that answers without waiting gives one batch for the whole response.
 
 use super::character_tools::{
     character_draft_tool, participant_artifact_tool, participant_draft_check_tool, participant_file_tool,
@@ -55,7 +48,7 @@ use sylvia_domain::package_library::ParticipantArtifactDeclaration;
 use sylvia_domain::session::{SessionContext, SessionMessageKind, SessionStatus, BUILDER_SKILLS};
 use sylvia_provider::Provider;
 
-/// A tool whose handler a later PR ports: its exact definition, and `rust_port_pending`.
+/// A tool's exact definition with a stand-in handler that answers `rust_port_pending`.
 fn pending_tool(definition: &Json) -> CodedResult<ToolSpec> {
     let name = definition["function"]["name"].as_str().unwrap_or_default().to_owned();
     let handler: ToolHandler = Arc::new(move |_params: &JsonMap| {
@@ -66,8 +59,7 @@ fn pending_tool(definition: &Json) -> CodedResult<ToolSpec> {
     ToolSpec::from_openai_schema(definition, handler, &[ToolsetName::BUILDER_TOOLS])
 }
 
-/// An exported tool, its handler not yet ported: what callers offer for the tools a later PR
-/// ports (the character profile, import repair and source selection tools).
+/// An exported tool with a stand-in handler, for tests that need only its definition.
 pub fn exported_tool(name: &str) -> CodedResult<ToolSpec> {
     pending(name)
 }
@@ -76,8 +68,7 @@ fn pending(name: &str) -> CodedResult<ToolSpec> {
     pending_tool(definition(name))
 }
 
-/// `_builder_skill_loader_tool()`: a tracked skill's full instructions, only after Builder selects
-/// one by name.
+/// A tracked skill's full instructions, only after Builder selects one by name.
 pub fn builder_skill_loader_tool() -> CodedResult<ToolSpec> {
     let handler: ToolHandler = Arc::new(|params: &JsonMap| {
         let refused = |code: &str| serde_json::json!({"success": false, "status": "rejected", "code": code});
@@ -148,7 +139,7 @@ pub struct BuilderTurnTools {
     pub check_campaign_plan: Option<OwnerCheck>,
     pub repair_tools: Vec<ToolSpec>,
     pub profile_tools: Vec<ToolSpec>,
-    /// A linked No Ruleset Plan chat's tools (#722): the Plan and world check, the world
+    /// A linked No Ruleset Plan chat's tools: the Plan and world check, the world
     /// file's records and the setup proposal.
     pub no_ruleset_plan_tools: Vec<ToolSpec>,
     pub campaign_content_authority: Option<CampaignContent>,
@@ -157,7 +148,7 @@ pub struct BuilderTurnTools {
     pub library_sources: Option<Arc<dyn LibrarySources>>,
 }
 
-/// A one-prompt Plan chat's brief (#722), as its message id and text: the player message its
+/// A one-prompt Plan chat's brief, as its message id and text: the player message its
 /// launch wrote (`kind: "one_prompt"`), while it is the chat's only player message.
 fn one_prompt_brief(context: &SessionContext) -> Option<(String, String)> {
     use sylvia_domain::session::SessionMessageKind;
@@ -179,7 +170,7 @@ pub struct BuilderTurn {
     pub continuation_reader: Option<ContinuationReader>,
     pub tools: BuilderTurnTools,
     pub allow_public_web: bool,
-    /// A campaign-creation research chat (#722): its research tools stay for the whole turn.
+    /// A campaign-creation research chat: its research tools stay for the whole turn.
     pub research: Option<super::tools::research::Research>,
     pub application_start: bool,
     /// `uuid4().hex` for the turn's response and checkpoint identities, unless replaced.
@@ -201,7 +192,7 @@ fn character_purpose(purpose: Option<&str>) -> bool {
     matches!(purpose, Some("player_character" | "companion"))
 }
 
-/// `stream_builder_turn`'s tool list, in Python's order, before the history tool. The Ruleset
+/// A Builder turn's tool list, in its fixed order, before the history tool. The Ruleset
 /// draft tools work in `workspace`, and the test stops when `cancelled` says so.
 pub fn application_tools(
     context: &SessionContext,
@@ -314,7 +305,6 @@ pub fn application_tools(
     Ok(specs)
 }
 
-/// `_steering_prompt(steering)`.
 pub fn steering_prompt(steering: &[String]) -> String {
     let lines: Vec<String> = steering.iter().map(|text| format!("- {text}")).collect();
     format!(
@@ -323,8 +313,7 @@ pub fn steering_prompt(steering: &[String]) -> String {
     )
 }
 
-/// `_streamed_builder_messages(message_id, visible, history_offset=..., call_history=...)`: a
-/// stream batch projected; earlier batches may hold calls for later results.
+/// A stream batch projected; earlier batches may hold calls for later results.
 pub fn streamed_builder_messages(
     message_id: &str,
     visible: &[JsonMap],
@@ -363,9 +352,7 @@ pub fn streamed_builder_messages(
     Ok(prepared)
 }
 
-/// The application start signal's text (`_run_cancellable_stream`).
-/// `_BUILDER_CANCEL_POLL_SECONDS`: how long the stream's consumer waits between batches while
-/// the turn runs.
+/// How long the stream's consumer waits between batches while the turn runs.
 const BATCH_POLL: std::time::Duration = std::time::Duration::from_millis(50);
 
 const APPLICATION_START: &str = "Begin this saved Builder conversation from its launch or import-repair context. Load the relevant skills and reference documents, continue the selected work, and ask the player about any missing meaningful choices.";
@@ -385,7 +372,7 @@ fn turn_error(error: TurnError) -> SessionProviderError {
     }
 }
 
-/// The bridge's state across one stream (`_run_cancellable_stream`'s locals).
+/// The bridge's state across one stream.
 struct Bridge<'a> {
     message_id: &'a str,
     control: &'a ProviderControl,
@@ -526,8 +513,8 @@ impl Bridge<'_> {
     }
 }
 
-/// `_run_cancellable_stream(runner, user_text, control, ...)`: the runner's stream bridged into
-/// session provider events. Returns the tool names the pass made.
+/// The runner's stream bridged into session provider events. Returns the tool names the pass
+/// made.
 #[allow(clippy::too_many_arguments)]
 async fn run_stream(
     runner: &mut AgentRunner,
@@ -541,7 +528,7 @@ async fn run_stream(
     rejection: &Rejection,
     events: &mut dyn SessionEvents,
 ) -> Result<Vec<String>, SessionProviderError> {
-    // `_builder_task` admits the work on the control first.
+    // The work is admitted on the control first.
     control.admit(|| ())?;
     let history = runner.shared_history();
     let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
@@ -563,8 +550,8 @@ async fn run_stream(
     };
     let mut turn = std::pin::pin!(runner.turn_stream(user_text, &sender, Some(&mut steering), prompt));
     let outcome = loop {
-        // `take_batch()`: while the turn runs, wait `_BUILDER_CANCEL_POLL_SECONDS` (the turn
-        // goes on meanwhile), then take every queued event with one history snapshot; once the
+        // While the turn runs, wait `BATCH_POLL` (the turn goes on meanwhile), then take every
+        // queued event with one history snapshot; once the
         // turn has ended, take the rest at once. A tool runs synchronously within one poll, so a
         // batch is only ever taken where the turn itself waits. A checkpoint write waits for its
         // acknowledgement, so it is taken from the bridge while the turn waits.
@@ -597,8 +584,8 @@ async fn run_stream(
         return Err(cancelled_error());
     }
     if let Err(error) = outcome {
-        // A refusal `prepare_continuation` stored is raised as itself (Python's
-        // `CommandRejected` passes through the working context unchanged).
+        // A refusal `prepare_continuation` stored is raised as itself: a rejection passes
+        // through the working context unchanged.
         if let Some(refusal) = rejection.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
             return Err(refusal.into());
         }
@@ -608,8 +595,8 @@ async fn run_stream(
 }
 
 /// A coded refusal from `prepare_continuation`: the working context sees an `Internal` provider
-/// error, and the turn's consumer raises the stored refusal instead (lane 4's pattern for the GM's
-/// `_attach_native_continuation`).
+/// error, and the turn's consumer raises the stored refusal instead, as the GM's native
+/// continuation does.
 type Rejection = Arc<std::sync::Mutex<Option<CodedError>>>;
 
 /// `stream_builder_turn(provider, context=..., message_id=..., ...)`: one canonical Builder
@@ -704,7 +691,7 @@ pub async fn stream_builder_turn(
     if turn.request_title {
         prompt.push_str(title_instruction());
     }
-    // A one-prompt Plan chat's start (#722) is a player turn on the brief its launch wrote: the
+    // A one-prompt Plan chat's start is a player turn on the brief its launch wrote: the
     // brief is the turn's input, not history followed by the application's start signal.
     let brief = turn.application_start.then(|| one_prompt_brief(context)).flatten();
     let history = match &brief {
@@ -730,8 +717,8 @@ pub async fn stream_builder_turn(
             allow_public_web: turn.allow_public_web,
             research: turn.research.clone(),
             activity_progress: Some(progress),
-            // Python's working context keeps the runner's own message list, so each message the
-            // turn appends after a request is part of what `read_session_history` reads.
+            // Each message the turn appends after a request is part of what
+            // `read_session_history` reads.
             outgoing: Some({
                 let source = Arc::clone(&working);
                 Arc::new(move |message: &JsonMap| source.extend_source(std::slice::from_ref(message)))
@@ -785,9 +772,8 @@ pub async fn stream_builder_turn(
 
 /// The application-owner operations the Builder uses (`sylvia-owner::builder_owner` implements
 /// it over the store). Everything else the submit handler's Builder branch calls is a store
-/// operation (`store()`), taken under the owner's operation as Python's `_operation()` is.
+/// operation (`store()`), taken under the owner's operation.
 pub trait BuilderOwner: Send + Sync {
-    /// `append_agent_message(session_id=..., message_id=..., kind=..., content=...)`.
     fn append_agent_message<'a>(
         &'a self,
         session_id: &'a str,
@@ -797,16 +783,15 @@ pub trait BuilderOwner: Send + Sync {
     ) -> sylvia_provider::BoxFuture<'a, CodedResult<sylvia_domain::session::SessionMessage>>;
     /// The application owner's store.
     fn store(&self) -> &sylvia_store::StoreHandle;
-    /// `ctx.storage_root`.
     fn storage_root(&self) -> &Path;
     /// The bundled packages.
     fn bundled(&self) -> &Arc<sylvia_app::bundled_packages::BundledPackages>;
-    /// `_campaign_creation_catalog(storage_root, owner)`, on the store thread.
+    /// The campaign creation catalog, on the store thread.
     fn campaign_creation_catalog(
         &self,
         store: &sylvia_store::AuthorityStore,
     ) -> sylvia_store::StoreResult<Vec<JsonMap>>;
-    /// `_reusable_participant_catalog(storage_root, owner)`, on the store thread.
+    /// The reusable participant catalog, on the store thread.
     fn reusable_participant_catalog(
         &self,
         store: &sylvia_store::AuthorityStore,

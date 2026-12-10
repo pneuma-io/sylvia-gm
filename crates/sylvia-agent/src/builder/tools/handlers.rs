@@ -1,10 +1,9 @@
-//! `tools/_builder_handlers.py` and the runner's `_wrap_builder_handler`: the Builder's
-//! workspace file tools and its question widget.
+//! The Builder's workspace file tools and its question widget.
 //!
-//! Paths in results and errors are Python's `str(Path)` on this platform (through
+//! Paths in results and errors are this platform's spelling (through
 //! `sylvia_app::path_guardrail::platform`), because the model reads them. The wrapper then
 //! projects a result's `path` relative to the workspace and writes `[workspace]` for the
-//! workspace root in an error, as Python does.
+//! workspace root in an error.
 //!
 //! `web_search` is `super::web_search`.
 
@@ -46,7 +45,6 @@ impl Workspace {
         Self { project_root, guardrail: guardrail_enabled.then_some(guardrail) }
     }
 
-    /// `str(self._project_root)`.
     pub fn root(&self) -> &str {
         &self.project_root
     }
@@ -77,7 +75,7 @@ fn type_name(value: &Json) -> &'static str {
     }
 }
 
-/// The OSError text Python prints for a failed file operation: `[Errno N] text: 'path'`.
+/// A failed file operation's text, as the model has always read it: `[Errno N] text: 'path'`.
 fn os_error(error: &std::io::Error, path: &str) -> String {
     use std::io::ErrorKind;
     let (errno, text) = match error.kind() {
@@ -91,7 +89,7 @@ fn os_error(error: &std::io::Error, path: &str) -> String {
     format!("[Errno {errno}] {text}: {}", repr(path))
 }
 
-/// A Python number from a tool argument: an `int` (a `bool` counts) or a `float`.
+/// A number from a tool argument: an integer (a boolean counts) or a float.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Number {
     Int(i128),
@@ -135,14 +133,14 @@ impl Number {
     }
 }
 
-/// `min(value, bound)` with Python's comparison error for a non-number.
+/// `value` capped at `bound`, or the comparison error for a non-number.
 fn py_min(value: &Json, bound: i128) -> Result<Number, String> {
     let number = Number::of(value)
         .ok_or_else(|| format!("'<' not supported between instances of 'int' and '{}'", type_name(value)))?;
     Ok(if Number::Int(bound).less(number) { Number::Int(bound) } else { number })
 }
 
-/// `max(0, value - 1)` with Python's arithmetic error for a non-number.
+/// The zero-based start for a one-based line, or the arithmetic error for a non-number.
 fn start_of(value: &Json) -> Result<Number, String> {
     let number = Number::of(value)
         .ok_or_else(|| format!("unsupported operand type(s) for -: '{}' and 'int'", type_name(value)))?;
@@ -217,7 +215,7 @@ pub fn tool_read_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, St
     ]))
 }
 
-/// `expected_version` as `_check_version` reads it: a falsy value is "missing", any other
+/// `expected_version` as the version check reads it: an unset value is "missing", any other
 /// non-text value matches no version.
 fn expected_version(params: &JsonMap) -> Option<String> {
     match params.get("expected_version") {
@@ -359,7 +357,7 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
     if files {
         let pattern = match pattern {
             Json::String(pattern) => pattern.as_str(),
-            // `_parse_path` reads an unset or zero pattern as no parts; the model reads the
+            // An unset or zero pattern reads as no parts; the model reads the
             // result, so it stays as it was.
             other if !is_set(other) || other.as_f64() == Some(0.0) => "",
             other if cfg!(windows) => {
@@ -521,7 +519,7 @@ pub fn tool_web_search(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json, 
 
 const FILE_TOOLS: [&str; 5] = ["read_file", "write_file", "edit_file", "search_files", "delete_file"];
 
-/// `_wrap_builder_handler(handler, tool_name)`: the guardrail and path resolution before the
+/// The guardrail and path resolution before the
 /// handler, and the workspace projection of its result.
 fn wrap(workspace: Arc<Workspace>, name: &'static str, inner: Inner) -> ToolHandler {
     Arc::new(move |params: &JsonMap| {
@@ -601,7 +599,7 @@ fn static_name(name: &str) -> &'static str {
 }
 
 /// The constructor's Builder tools: `BUILDER_TOOL_DEFINITIONS` (and the public web search when
-/// allowed), wrapped, then `INTERVIEW_TOOL_DEFINITIONS` unwrapped, in Python's order.
+/// allowed), wrapped, then `INTERVIEW_TOOL_DEFINITIONS` unwrapped, in that order.
 pub fn builder_workspace_tools(
     workspace: &Arc<Workspace>,
     allow_public_web: bool,

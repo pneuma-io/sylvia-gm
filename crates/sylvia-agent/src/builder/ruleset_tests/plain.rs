@@ -1,6 +1,6 @@
-//! `_plain(value)` (`agent/_ruleset_test_runner.py`) for the values a scenario observes: each
-//! dataclass as its fields in declaration order, each enum as its value, mappings and sequences
-//! as JSON. Result data never carries provider messages or runtime handles.
+//! The values a scenario observes, as saved results hold them: each record as its fields in
+//! declaration order, each enum as its value, mappings and sequences as JSON. Result data never
+//! carries provider messages or runtime handles.
 
 use sylvia_app::action_sequences::PlayerActionAnswer;
 use sylvia_base::{Json, JsonMap};
@@ -17,7 +17,6 @@ fn text(value: Option<&str>) -> Json {
     value.map_or(Json::Null, Json::from)
 }
 
-/// `_plain(ActionReceipt)`.
 pub fn action_receipt(receipt: &ActionReceipt) -> JsonMap {
     let Json::Object(map) = object(vec![
         ("campaign_id", receipt.campaign_id.as_str().into()),
@@ -49,7 +48,6 @@ fn choice_request(request: &MechanicsChoiceRequest) -> Json {
     ])
 }
 
-/// `_plain(AwaitingChoiceReceipt)`.
 pub fn awaiting_choice(receipt: &AwaitingChoiceReceipt) -> JsonMap {
     let Json::Object(map) = object(vec![
         ("campaign_id", receipt.campaign_id.as_str().into()),
@@ -64,7 +62,6 @@ pub fn awaiting_choice(receipt: &AwaitingChoiceReceipt) -> JsonMap {
     map
 }
 
-/// `_plain(MechanicsExecutionReceipt)`.
 pub fn receipt(receipt: &MechanicsExecutionReceipt) -> JsonMap {
     match receipt {
         MechanicsExecutionReceipt::Action(receipt) => action_receipt(receipt),
@@ -72,7 +69,7 @@ pub fn receipt(receipt: &MechanicsExecutionReceipt) -> JsonMap {
     }
 }
 
-/// `_plain(owner.player_action(...))`: its receipt, its saved choice, or the preview mapping.
+/// A player action's answer: its receipt, its saved choice, or the preview mapping.
 pub fn player_action(answer: &PlayerActionAnswer) -> JsonMap {
     match answer {
         PlayerActionAnswer::Receipt(receipt) => action_receipt(receipt),
@@ -81,7 +78,6 @@ pub fn player_action(answer: &PlayerActionAnswer) -> JsonMap {
     }
 }
 
-/// `_plain(ModelDecisionBoundary | None)`.
 pub fn decision_boundary(boundary: Option<&ModelDecisionBoundary>) -> Json {
     let Some(boundary) = boundary else { return Json::Null };
     let actors = boundary
@@ -108,7 +104,7 @@ pub fn decision_boundary(boundary: Option<&ModelDecisionBoundary>) -> Json {
     ])
 }
 
-/// `_with_engine_results(tool_results, receipts)`: each committed action's whole engine result,
+/// Each committed action's whole engine result,
 /// as its receipt holds it (the session keeps a committed result in model history without its
 /// `context`).
 pub fn with_engine_results(

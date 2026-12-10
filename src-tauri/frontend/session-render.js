@@ -515,6 +515,77 @@
       if (element.open) void inspect();
     });
   }
+  // The Builder stops that ask the player whether to keep going, and what Keep trying sends.
+  const BUILDER_STOP_QUESTIONS = {
+    repeated_tool_failure: {
+      said: 'Builder kept hitting the same tool failure.',
+      keepTrying: 'Keep trying, with a different approach.',
+    },
+    repeated_step: {
+      said: 'Builder kept repeating the same step without making progress.',
+      keepTrying: 'Keep trying, with a different approach.',
+    },
+    output_limit: {
+      said: "Builder's replies kept reaching the model's response limit. You can also raise the Builder output token limit in Settings.",
+      keepTrying: 'Keep going, in smaller steps.',
+    },
+    provider_paused: { said: "The model's web search kept pausing.", keepTrying: 'Keep going.' },
+  };
+  // Stops saved before Builder asked, and stops it doesn't ask about.
+  const BUILDER_STOP_EXPLANATIONS = {
+    tool_limit:
+      'Builder reached its work limit after automatic continuation. Saved work is retained. Send a message to continue.',
+    required_reference_unavailable:
+      'Builder stopped because a selected source could not be read. Saved work is retained. Check the selected source content before continuing.',
+    repeated_reference_failure:
+      'Builder stopped after repeated attempts to read the same source. Saved work is retained. Review the source error before continuing.',
+  };
+  /** A Builder turn's stop. On the latest turn, a loop or limit stop asks: keep trying, or stop here? */
+  function builderStopMarkup(content, key, { current, stoppedHere }) {
+    const question = content.status === 'interrupted' ? BUILDER_STOP_QUESTIONS[content.reason_code] : null;
+    if (!question) {
+      const explanation =
+        (content.status === 'interrupted' && BUILDER_STOP_EXPLANATIONS[content.reason_code]) ||
+        'Saved work is retained. Send a message when you are ready to continue.';
+      return (
+        `<div class="story-card builder-interruption"${key}>` +
+        `<div class="story-header">${content.status === 'stopped' ? 'Stopped' : 'Interrupted'}</div>` +
+        `<div class="story-text">${explanation}</div></div>`
+      );
+    }
+    const asking = current && !stoppedHere;
+    const text = stoppedHere
+      ? 'Stopped here. Everything already saved stays saved. Your next message continues the work.'
+      : `${question.said} Everything already saved stays saved.${asking ? ' Keep trying, or stop here?' : ''}`;
+    const buttons = asking
+      ? `<div class="retry-card-choices">` +
+        `<button type="button" class="btn btn-primary btn-sm" data-action="builder-keep-trying" ` +
+        `data-message="${escapeHtml(question.keepTrying)}">Keep trying</button>` +
+        `<button type="button" class="btn btn-secondary btn-sm" data-action="builder-stop-here" ` +
+        `data-attempt-id="${escapeHtml(content.attempt_id || '')}">Stop here</button></div>`
+      : '';
+    return (
+      `<div class="story-card builder-interruption"${key}>` +
+      `<div class="story-header">${stoppedHere ? 'Stopped' : 'Builder is struggling'}</div>` +
+      `<div class="story-text">${escapeHtml(text)}</div>${buttons}</div>`
+    );
+  }
+  /** Keep trying sends Builder its message; Stop here closes the question and leaves the box open. */
+  function wireBuilderStopCard(container, activity, context) {
+    container.querySelectorAll('[data-action="builder-keep-trying"]').forEach((button) => {
+      replaceClickHandler(button, () => {
+        if (activityIsWorking(activity)) return;
+        void submitInput(button.dataset.message || '');
+      });
+    });
+    container.querySelectorAll('[data-action="builder-stop-here"]').forEach((button) => {
+      replaceClickHandler(button, () => {
+        activity.builderStoppedAttemptId = button.dataset.attemptId || null;
+        renderBuilderHistory(activity, context);
+        if (selectedActivityMatches(activity)) $('player-input').focus();
+      });
+    });
+  }
   function renderBuilderHistory(activity, context) {
     const sessionId = activity.sessionId;
     const container = $('chronology');
@@ -696,25 +767,10 @@
         if (content.kind === 'builder_title_preference') return '';
         if (content.kind === 'builder_attempt_terminal') {
           if (content.status === 'completed') return '';
-          const explanation =
-            content.status === 'interrupted' && content.reason_code === 'tool_limit'
-              ? 'Builder reached its work limit after automatic continuation. Saved work is retained. Send a message to continue.'
-              : content.status === 'interrupted' && content.reason_code === 'repeated_step'
-                ? 'Builder stopped because it kept repeating the same step without making progress. Saved work is retained. Send a message to redirect it.'
-                : content.status === 'interrupted' && content.reason_code === 'output_limit'
-                  ? 'Builder stopped because the model kept reaching its response limit. Saved work is retained. Ask for smaller steps or raise the Builder output token limit in Settings, then send a message to continue.'
-                  : content.status === 'interrupted' && content.reason_code === 'repeated_tool_failure'
-                    ? 'Builder stopped after repeated identical tool failures. Saved work is retained. Review the last tool error before continuing.'
-                    : content.status === 'interrupted' && content.reason_code === 'required_reference_unavailable'
-                      ? 'Builder stopped because a selected source could not be read. Saved work is retained. Check the selected source content before continuing.'
-                      : content.status === 'interrupted' && content.reason_code === 'repeated_reference_failure'
-                        ? 'Builder stopped after repeated attempts to read the same source. Saved work is retained. Review the source error before continuing.'
-                        : 'Saved work is retained. Send a message when you are ready to continue.';
-          return (
-            `<div class="story-card builder-interruption"${key}>` +
-            `<div class="story-header">${content.status === 'stopped' ? 'Stopped' : 'Interrupted'}</div>` +
-            `<div class="story-text">${explanation}</div></div>`
-          );
+          return builderStopMarkup(content, key, {
+            current: messageIndex > lastUserIndex && !activityIsWorking(activity),
+            stoppedHere: activity.builderStoppedAttemptId === content.attempt_id,
+          });
         }
         if (
           content.kind === 'creation_subflow_link' ||
@@ -781,6 +837,7 @@
       () => {
         wireBuilderResultActions(container);
         wireBuilderQuestionForms(container);
+        wireBuilderStopCard(container, activity, context);
         container.querySelectorAll('[data-subflow-return]').forEach((button) => {
           replaceClickHandler(button, () => {
             if (button.dataset.subflowReturn === 'stay') {

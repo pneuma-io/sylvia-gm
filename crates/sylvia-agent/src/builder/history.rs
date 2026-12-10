@@ -1,6 +1,5 @@
-//! `_provider_history`, `_coalesce_builder_responses` and `_builder_native_request` from
-//! `agent/_builder_session.py`: saved session messages projected into ordinary provider context,
-//! and native continuation attached after context selection.
+//! Saved session messages projected into ordinary provider context, and native continuation
+//! attached after context selection.
 
 use super::{frozen_in, frozen_type_name, rejected, rejected_code, type_error};
 use crate::native_continuation::attach_chat_metadata;
@@ -23,8 +22,7 @@ fn response_fields(message: &mut JsonMap, content: &JsonMap) {
     }
 }
 
-/// Iterating saved (frozen) content as Python does: a mapping yields its keys, a string its
-/// characters.
+/// Iterating saved content: a mapping yields its keys, a string its characters.
 fn frozen_iter(value: &Json) -> CodedResult<Vec<Json>> {
     match value {
         Json::Array(items) => Ok(items.clone()),
@@ -34,7 +32,7 @@ fn frozen_iter(value: &Json) -> CodedResult<Vec<Json>> {
     }
 }
 
-/// `{key: value for key, value in mapping.items() if key not in omitted}`.
+/// A mapping without the `omitted` keys.
 fn without(value: &Json, omitted: &[&str]) -> CodedResult<Json> {
     let Json::Object(map) = value else {
         return Err(CodedError::rejected(format!(
@@ -80,7 +78,7 @@ fn launch_projection(content: &JsonMap) -> CodedResult<JsonMap> {
     Ok(content)
 }
 
-/// `_provider_history(context, exclude_message_id=...)`: safe canonical session messages
+/// Safe canonical session messages
 /// projected into ordinary provider context.
 pub fn provider_history(
     context: &SessionContext,
@@ -195,7 +193,7 @@ pub fn provider_history(
     Ok(coalesce_builder_responses(history))
 }
 
-/// `_coalesce_builder_responses(history)`: prose and tool pairs from one recorded response
+/// Prose and tool pairs from one recorded response
 /// restored as one assistant message.
 pub fn coalesce_builder_responses(history: Vec<JsonMap>) -> Vec<JsonMap> {
     let mut grouped: Vec<JsonMap> = Vec::new();
@@ -246,12 +244,10 @@ pub fn coalesce_builder_responses(history: Vec<JsonMap>) -> Vec<JsonMap> {
     grouped
 }
 
-/// The retained native data `_builder_native_request` reads for a recorded response.
+/// The retained native data for a recorded response.
 pub type NativeReader<'a> = &'a dyn Fn(&str) -> Option<JsonMap>;
 
-/// `_builder_native_request(messages, transport=..., read=..., resend_reasoning=...,
-/// provider_identity=...)`: scoped native tool blocks attached after context selection, never
-/// to the memory source.
+/// Scoped native tool blocks attached after context selection, never to the memory source.
 pub fn builder_native_request(
     messages: &[JsonMap],
     transport: Option<&str>,

@@ -1,4 +1,4 @@
-//! What the Builder turn and its tools share, as a leaf of the crate's import graph (#635): the
+//! What the Builder turn and its tools share, as a leaf of the crate's import graph: the
 //! tools' exported definitions (`builder_tool_specs.json`) and the domain-error conversion the turn
 //! and the submit handler report with. The turn assembles the tools and the submit handler runs the
 //! turn; both depend on this module, and it depends on neither.
@@ -29,7 +29,7 @@ pub(crate) fn exported_definition(name: &str) -> &'static Json {
     definition(name)
 }
 
-/// A domain error as the owner reports it: its rejection, or Python's uncaught class.
+/// A domain error as the owner reports it: its rejection, or its uncaught class.
 pub(crate) fn domain_coded(error: DomainError) -> CodedError {
     let class = error.python_class();
     error

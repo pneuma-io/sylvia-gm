@@ -1,15 +1,13 @@
-//! The Builder's Ruleset draft tools (B4b): `agent/_ruleset_draft_check_tool.py` and
-//! `agent/_ruleset_test_tool.py`, and (B3b) `_ruleset_candidate_tool` from
-//! `agent/_builder_session.py`.
+//! The Builder's Ruleset draft tools.
 //!
 //! `check_ruleset_draft` materializes the workspace's `ruleset-draft/` and runs the ordinary
 //! package and runtime admission on it. `test_ruleset_draft` runs the materialized archive's
 //! saved scenarios in the worker process (`sylvia_app::ruleset_testing`). Neither changes the
-//! draft, the library or a campaign. A refusal from either (Python's `AuthorityError`) is the
+//! draft, the library or a campaign. A refusal from either (an `AuthorityError`) is the
 //! tool's rejection with the validator's correction details; any other exception is the tool's
 //! own error.
 //!
-//! `publish_ruleset_candidate` (`_ruleset_candidate_tool`) publishes the draft through the owner
+//! `publish_ruleset_candidate` publishes the draft through the owner
 //! once its saved tests pass against the same closure.
 
 use super::is_authority_error;
@@ -101,11 +99,9 @@ pub fn ruleset_draft_check_tool(workspace: &Path) -> CodedResult<ToolSpec> {
     )
 }
 
-/// `ruleset_test_tool(workspace, cancelled=...)`: run the current draft's saved cases. Edits
-/// need a fresh run of the new archive.
+/// Run the current draft's saved cases. Edits need a fresh run of the new archive.
 ///
-/// `worker` is the worker command, this executable in its worker mode when `None` (Python's
-/// `sys.executable`).
+/// `worker` is the worker command, this executable in its worker mode when `None`.
 pub fn ruleset_test_tool(
     workspace: &Path,
     cancelled: Cancelled,
@@ -164,8 +160,7 @@ pub fn ruleset_test_tool(
     )
 }
 
-/// `publisher(archive, install_id=..., expected_closure_sha256=...)`: the owner's candidate
-/// publication (`_publish_builder_ruleset_candidate`).
+/// The owner's candidate publication: the archive, its install id and its expected closure hash.
 pub type RulesetPublisher = Arc<dyn Fn(&[u8], &str, &str) -> Result<JsonMap, DomainError> + Send + Sync>;
 
 fn rejected_code(code: &str) -> Json {
@@ -221,8 +216,7 @@ fn publish_draft(
     Ok(Json::Object(answer))
 }
 
-/// `_ruleset_candidate_tool(workspace=..., session_id=..., publisher=..., cancelled=...)`:
-/// publish the draft as a non-active candidate once its saved tests pass on that exact closure.
+/// Publish the draft as a non-active candidate once its saved tests pass on that exact closure.
 pub fn ruleset_candidate_tool(
     workspace: &Path,
     session_id: &str,
