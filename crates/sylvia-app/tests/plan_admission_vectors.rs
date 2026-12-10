@@ -86,7 +86,14 @@ fn observed<T: Into<Json>>(result: DomainResult<T>) -> Json {
 fn plan_spatial_and_network_admission_match_python() {
     let vectors = vectors();
     let srd = manifest_from_record(&repository_json(vectors["srd"].as_str().unwrap()), Some(4)).unwrap();
-    let srd_specs: Vec<Json> = srd.ui_surfaces.iter().map(spec).collect();
+    let mut srd_specs: Vec<Json> = srd.ui_surfaces.iter().map(spec).collect();
+    // The map's castable spells are data the recorded SRD Lite never declared (VD12); the
+    // cases below use the recorded surfaces.
+    for item in &mut srd_specs {
+        if item["identity"] == "srd-coordinate-map" {
+            item["source"]["fields"].as_object_mut().unwrap().shift_remove("castable_spells");
+        }
+    }
     assert_eq!(
         Json::Array(srd_specs),
         vectors["surfaces"]["srd"],

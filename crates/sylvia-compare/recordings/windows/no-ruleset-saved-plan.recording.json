@@ -784,22 +784,22 @@
      {
       "kind": "ruleset",
       "id": "sylvia.srd-lite.bg3",
-      "version": "0.3.30",
+      "version": "0.3.31",
       "title": "D&D 5e SRD 5.2.1",
       "compatible_settings": [
        {
         "id": "pneuma.severed-lands",
         "version": "1.0.0-alpha.2.naming.1",
-        "content_sha256": "c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765",
+        "content_sha256": "edfca30cc6448bf3ede718450b4b7dfca9e5c5ad3921ae6adaf37f8e6b866414",
         "candidate_id": null,
         "ruleset": {
          "id": "sylvia.srd-lite.bg3",
-         "version": "0.3.30",
-         "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75"
+         "version": "0.3.31",
+         "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779"
         }
        }
       ],
-      "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+      "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
       "selection_id": "sylvia.srd-lite.bg3"
      },
      {
@@ -807,21 +807,21 @@
       "id": "pneuma.severed-lands",
       "version": "1.0.0-alpha.2.naming.1",
       "title": "Severed Lands",
-      "content_sha256": "c84af839be8d39d7c7ce9a66d2a9a31225fc2e4dcc7a4f7bdf0e72b7714c6765"
+      "content_sha256": "edfca30cc6448bf3ede718450b4b7dfca9e5c5ad3921ae6adaf37f8e6b866414"
      },
      {
       "kind": "campaign_plan",
       "id": "rift-awakening",
       "title": "Rift Awakening",
       "summary": "Wake beneath an unfamiliar sky in a woodland clearing. A weathered sign points toward Thornwall. Explore your surroundings and choose your first steps in the Severed Lands.",
-      "content_sha256": "e1ad7de9aa1cc9fbd84a4ccc52b79c0735980192697e176bc6d06b98e396bf57",
+      "content_sha256": "055937dae13116e288a6e0a9a1775cacbfcb99f04f2400372d13d27ad729a523",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "c4b086aff428470941cec4835281094b27bae8458814b84d4897b94d00a1a1d8",
+       "content_sha256": "120c97a232088e6f79affb35dbb9a1ffc8e7a5c20a7b3017d5f129de2760823a",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -849,14 +849,14 @@
       "id": "last-cart-through",
       "title": "Last Cart Through",
       "summary": "A broken Guild wagon blocks a forest crossing. Its driver needs help while a hungry Rifthound watches from the treeline.",
-      "content_sha256": "f058ce4697fe2764517907f99181cb32c67a07829eed12a83a86a9bba2978535",
+      "content_sha256": "4472e29b70b36ea84956a3ede12f954813a0e0419f87d3daca3c4652a50873bc",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -883,14 +883,14 @@
       "id": "the-quarry-turns",
       "title": "The Quarry Turns",
       "summary": "A Rift-touched boar has made a supply trail impassable. Choose your ground before the hunt becomes a charge.",
-      "content_sha256": "35f98b28674a4dac3e89e43b79adb4c9c08e9aca45a43b019ada78b5058238ce",
+      "content_sha256": "835bf29c70bbbf3c03307aea9e38524bc3b19fe4fbbfe464cd2a7cc62091b936",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -917,14 +917,14 @@
       "id": "hold-the-rope",
       "title": "Hold the Rope",
       "summary": "A surveyor hangs below a Cairnfields crossing. Clear the approach, then keep the rescue line intact.",
-      "content_sha256": "fbf4dd2e361cf787da67d296d80a36a23c23050e504fe2e92276bd8e76fb8399",
+      "content_sha256": "dd60820513401d6ead3adfa4fe2468b9bd408a1a39eff97bee9be62a704db562",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -951,14 +951,14 @@
       "id": "dead-inventory",
       "title": "Dead Inventory",
       "summary": "A recovered suit of Warden armour wakes during an Athenaeum stocktake. Get the porters out before the storeroom becomes wreckage.",
-      "content_sha256": "8f4cc4059f94a95623c3e9c6be3aff70553cdd2e116e1f127d64e36b3330c4cc",
+      "content_sha256": "682a209f68075ea2acc75458145479d32e25187124ba566d40757097d9f6af68",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -985,14 +985,14 @@
       "id": "the-sparring-debt",
       "title": "The Sparring Debt",
       "summary": "A Lodge trainee owes the town an exhibition. Stand in for two friendly bouts and give the audience something worth remembering.",
-      "content_sha256": "3ed7b7ed27c352e264a3ae3a67908a507564fb15e7200447cbf97f4d2219ff70",
+      "content_sha256": "08a14f10b992ab13cce3814916f5ecf3d812def58e3beea93d29cf8d44478f8e",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -1019,14 +1019,14 @@
       "id": "no-one-left-below",
       "title": "No One Left Below",
       "summary": "A salvage crew is trapped in a Hollows cellar. Open a way in, then bring them out before the district shifts.",
-      "content_sha256": "7356a6d739b6bd0226ad8e0aa3999ff52607a73df8cee2f4f70070b1ca6b0055",
+      "content_sha256": "f755b47426f0cf1d9272a65cd4bda643ab30d2c005371cdd227cb60bf7b17dc8",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -1053,14 +1053,14 @@
       "id": "the-cartographers-wake",
       "title": "The Cartographer’s Wake",
       "summary": "At a Nexus cartographer's wake, the final chart is missing. A broken cellar latch and a witness's account offer the first leads.",
-      "content_sha256": "40791be5fd01d1ee1a6011ae97668b34984d8bb93ec2daa32f33fdb1c0f6a30d",
+      "content_sha256": "1c17be4b23529a39393207882707551b7470d86bd1e79ff21fd1131783d79772",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -1088,14 +1088,14 @@
       "id": "a-light-on-breathing-street",
       "title": "A Light on Breathing Street",
       "summary": "An amber lamp burns upstairs in a townhouse newly returned to the Hollows. A local scavenger asks for help recovering a family keepsake.",
-      "content_sha256": "fddf74f0554f9a9d15421273573bbb45dc3f30c53037b174b285d054482965c3",
+      "content_sha256": "c9ffe54f9282c6364487806d00e96fd8fc18be0ebcfd481b9701294618121114",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -1123,14 +1123,14 @@
       "id": "the-honest-thief",
       "title": "The Honest Thief",
       "summary": "At a Thornwall forge, two unpaid workers present pay chits and a rough sketch of a counting-house. Decide whether and how to help reclaim their wages.",
-      "content_sha256": "5128030741719d87a536113e49c81a39d2762b9b064095f1de764f6e6711b8ff",
+      "content_sha256": "c953e76a40cf811a9a522c43d35fcd85211de6e021fea3c6bdc7e50117170f2f",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -1158,14 +1158,14 @@
       "id": "the-bell-below",
       "title": "The Bell Below",
       "summary": "A warning bell fell into an old Warden workhouse after a salvage platform collapsed. Crews offer payment and equipment for its recovery.",
-      "content_sha256": "4b755a5de6bfb7a5b45b7f632fcdfb95ca8ee34564b20920e3357aeac08c4585",
+      "content_sha256": "581392486bf7515a6b899ab7c1aa0c9f5e6212e25089b5efcd66855724ad48ee",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -1193,14 +1193,14 @@
       "id": "the-long-way-round",
       "title": "The Long Way Round",
       "summary": "A Guild supply caravan is overdue in the Verdant Margin. At a roadside post, a courier shows its last known trail and offers a rescue contract.",
-      "content_sha256": "edb50876f8e16a5bf3c9b098b6b976f83e82015e8c718b6d812b558a0ab10d6f",
+      "content_sha256": "356275f00a8c786d3a8d62ca283a20c649f5f44ee138136efc1383e0f2ca870d",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -1228,14 +1228,14 @@
       "id": "a-debt-in-iron",
       "title": "A Debt in Iron",
       "summary": "As Lodge trainee Tavin Bell, begin beside a missing-relic notice and your signed pledge. Quarterkeeper Ysra asks for a Warden survey plate's return and an honest account.",
-      "content_sha256": "f1af68592dc5430a46ab1cdaa060e43370336b194f821a96549eba9cf22e15e1",
+      "content_sha256": "43e3936174060c85ecc2dd1528d7259e952ec6f98f46e767e0b62bd088232c9c",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "97a62aa0c83dff66bb54f2a3a293e0d7a522f13233a01d147634c09ebc2a7223",
+       "content_sha256": "cd2d4805e400947e058bf191e592750735fffc9db61336082969e46bcadc7c3d",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -1268,14 +1268,14 @@
       "id": "the-scavengers-accord",
       "title": "The Scavengers’ Accord",
       "summary": "Two salvage crews claim the same newly returned Hollows storehouse. Rift-touched predators occupy its entrance route, and both crews offer to pay for scouting.",
-      "content_sha256": "d75c73a7acd3f6ee011b3c397e80d8f0c343191ecb18abedcac8e6e8fef7ae9a",
+      "content_sha256": "9e6a232d603ca4be5a6709418bec662c08c42886cae124131fee81cf770f7482",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -1303,14 +1303,14 @@
       "id": "the-company-of-the-lost",
       "title": "The Company of the Lost",
       "summary": "At a Hollows staging yard, a patron offers a paid trial recovery from a newly returned storehouse. Meet available workers and decide how to approach the job.",
-      "content_sha256": "ff730e5eca9e1624dbafc45fc3f047a47f8502df79cb1d2df529a68b9f9d3632",
+      "content_sha256": "a596ac9dc60681068f964b647f5930ee61cde2b052b3cfbadf2b64c60ffbb157",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -1338,14 +1338,14 @@
       "id": "the-map-of-tomorrow",
       "title": "The Map of Tomorrow",
       "summary": "In a Nexus map room, two charts disagree about a Cairnfields approach. A sponsor offers a survey contract and equipment for checking the route.",
-      "content_sha256": "697b44ef67d54fddb5d5bdc54a117caba586d86abcfaaf0b94a11a9bd4e60be9",
+      "content_sha256": "d1c93b244f86b9f5b0f22070eb8547e3600d0a1df594a27806cf7869eaddc237",
       "ruleset": {
-       "content_sha256": "8044bf12aedad3e6020bd78cb9aa383c566824d09810d4be9ee175a152e1eb75",
+       "content_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
        "id": "sylvia.srd-lite.bg3",
-       "version": "0.3.30"
+       "version": "0.3.31"
       },
       "campaign_setting": {
-       "content_sha256": "bfdcc399bf59f41d6b2e07c1ca8387b3562f5294715e509e2f03f25fd825bb86",
+       "content_sha256": "5197518677f3bc7cb70c0e853147c6ff1b1c007ecac12990cc2912b19bbf237f",
        "id": "pneuma.severed-lands",
        "version": "1.0.0-alpha.2.naming.1"
       },
@@ -5703,7 +5703,7 @@
      "data"
     ],
     "row_count": 342,
-    "rows_sha256": "43921dacaa9d34b18bfc193aea35335cf209bb29d73ac594481ff18384d50525"
+    "rows_sha256": "a67964fc2e25202f1745ed3c03d003b6919d22c335e0c779cb7de437bdf8adbb"
    },
    "package_blobs": {
     "columns": [
@@ -5712,7 +5712,7 @@
      "chunk_count"
     ],
     "row_count": 58,
-    "rows_sha256": "79f9572fc34912753f4f8e3d4bbeec9b8b3845c30be12984626d996cd943a626"
+    "rows_sha256": "ae5cde97b8fd14b86170bc80842bfce95f4777738ec3b9648fe9aba2c581ba98"
    },
    "package_candidate_memberships": {
     "columns": [
@@ -5723,7 +5723,7 @@
      "content_sha256"
     ],
     "row_count": 4,
-    "rows_sha256": "e202dfabafacdb736bf4e03badae73f266a501208b995a9eb9ec0d343ca6ea19"
+    "rows_sha256": "841194ebff4920fb23e3a65d7731cf33ccc2c837196fe9ea88e34a13aafedd71"
    },
    "package_candidates": {
     "columns": [
@@ -5734,7 +5734,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "eeba5ae78b85eb45da25f7f7a5c239b928fa86518cfdb879bee5bb9e605bf8ec"
+    "rows_sha256": "ef2735fe6ad57b4317ea3ad2422eca50b2f195e552b1aa925ea6d6c6574b3dd6"
    },
    "package_capabilities": {
     "columns": [
@@ -5745,7 +5745,7 @@
      "capability"
     ],
     "row_count": 16,
-    "rows_sha256": "8e76a9a2f02569895d768d8cbd6f4f252eab507a1e5dac6e08cc88d4794be839"
+    "rows_sha256": "72702b3bbd1e76a9651644628e5be6b477e1acd1efb50b54b046006684eb3042"
    },
    "package_dependencies": {
     "columns": [
@@ -5760,7 +5760,7 @@
      "dependency_namespace"
     ],
     "row_count": 2,
-    "rows_sha256": "51187f4b396b3d20aea0d3a7f9a23a154a0243f9c4f85f964e5f363160af5a3f"
+    "rows_sha256": "8be0b355965e74e7a6cfff4cb4b8686680ca099ec9faa5753e99a58d7c36ac86"
    },
    "package_exact_dependencies": {
     "columns": [
@@ -5775,7 +5775,7 @@
      "dependency_content_sha256"
     ],
     "row_count": 2,
-    "rows_sha256": "42707625df86dae8f07a5f7ac66cc53095c90e2a698ffbd05b8abc5a8bbd6ff4"
+    "rows_sha256": "115a545150316082af9d309e8976caadecefa4963a376e537a1bba9376a2b2af"
    },
    "package_manifest_files": {
     "columns": [
@@ -5788,7 +5788,7 @@
      "blob_sha256"
     ],
     "row_count": 64,
-    "rows_sha256": "feadf31c744a540536dfd7a93a0970820195d0c694280d910d3f546974962f97"
+    "rows_sha256": "b541e5c4213ee9193591966cf7c175d1add752eb295ef7932256329306ee3f50"
    },
    "package_manifests": {
     "columns": [
@@ -5803,7 +5803,7 @@
      "status"
     ],
     "row_count": 4,
-    "rows_sha256": "a73426a934c932c5179b379acc0771bbe68abb158bbb87a4dfc71624941522ed"
+    "rows_sha256": "431d6c6fd872c2f42013e9690a6a5cab3ad392d1efb3aa631c148a71fc1bdfb2"
    },
    "package_participant_artifacts": {
     "columns": [
@@ -5817,7 +5817,7 @@
      "schema_json"
     ],
     "row_count": 2,
-    "rows_sha256": "b4a813a9974dd850c7d30ea24317f489888252d3cd5ceb78304f995090ee63ba"
+    "rows_sha256": "520931be1c3141a8707bb42115fa75b814d5d1a4a94a5ebb22d0b571582771e0"
    },
    "package_prompt_fragments": {
     "columns": [
@@ -5829,7 +5829,7 @@
      "capability"
     ],
     "row_count": 2,
-    "rows_sha256": "30ace7f39c2c36bfd9406efaf73c8a25a78eff3f971307cac4005a4670312328"
+    "rows_sha256": "a60d257d4f196e97ddaafed130d4e5e961c73c296b7cd9cca799acc422dca101"
    },
    "package_read_leases": {
     "columns": [
@@ -5855,7 +5855,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "ab933f7ada6f89ecc6677a92d3c168d366c7529128b232c8e089aa60ed31feea"
+    "rows_sha256": "2160d38771ec5954c9b5ad37ec2f54e8cbf1dc237fbd3d3b9e93fa69108191f3"
    },
    "package_staging_chunks": {
     "columns": [
@@ -5870,7 +5870,7 @@
      "data"
     ],
     "row_count": 348,
-    "rows_sha256": "131839c6ed8cf115f34ffd5ec57b8591e200a25e4a211eb5632777d012cb7346"
+    "rows_sha256": "3d5264116abb45c3f2467ed82511c50761f9fa7312732c5caf4d05b346adfcc8"
    },
    "package_tools": {
     "columns": [
@@ -5886,7 +5886,7 @@
      "writers_json"
     ],
     "row_count": 190,
-    "rows_sha256": "78c5a780c0585256bbf5937cd6bea25f494ee03d024d110a025463c2155821dd"
+    "rows_sha256": "d68e83a79740c8df24382b5e2f5bd338c33a961a691df69b71ae0fb40b76cf41"
    },
    "package_ui_surfaces": {
     "columns": [
@@ -5898,7 +5898,7 @@
      "capability"
     ],
     "row_count": 6,
-    "rows_sha256": "c09c908fd9ac42c199ace3bfdb87dcc549049a8296568a0488c1f4eabb803a8c"
+    "rows_sha256": "cee77f726c6d76f06ee9b802b10549352b2d04efdd81b5485da679a68e4c1523"
    },
    "packages": {
     "columns": [
@@ -5908,7 +5908,7 @@
      "capabilities_json"
     ],
     "row_count": 4,
-    "rows_sha256": "bd3c4014b7dce0388d064de8d8eda78045d3673538d34eba7cecd4a61a7df73f"
+    "rows_sha256": "d7d8d48d7365bfffe901f2b859c30574f1c07fa9ee216cff465010f53bbcc573"
    },
    "participant_adaptations": {
     "columns": [
@@ -6217,10 +6217,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "ae365f4b1c7340059d97a252e62fedd0",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676839.830834,
-     "last_seen": 1796676839.830834,
+     "id": "a0c8aa18ba7f4e86aefe61ccadfc023f",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776361.945084,
+     "last_seen": 1796776361.945084,
      "count": 1
     },
     {
@@ -6240,11 +6240,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 287.5,
-     "id": "c5317136ebe04ea49a0d5c7f35c8e8f9",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676839.8309226,
-     "last_seen": 1796676839.8309226,
+     "duration_ms": 786.7,
+     "id": "1c1610a5f6544bc1bc81b6e6ec93813c",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776361.9452612,
+     "last_seen": 1796776361.9452612,
      "count": 1
     },
     {
@@ -6264,11 +6264,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 61.9,
-     "id": "5213faabd473410791c2eaa5453a0d9e",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676839.8928921,
-     "last_seen": 1796676839.8928921,
+     "duration_ms": 124.4,
+     "id": "895aad31dd7b4035996b2678023f0cb2",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776362.0698876,
+     "last_seen": 1796776362.0698876,
      "count": 1
     },
     {
@@ -6288,11 +6288,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3374.5,
-     "id": "8342008280804a5ea4396cd15d2244a6",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676843.2674384,
-     "last_seen": 1796676843.2674384,
+     "duration_ms": 6877.2,
+     "id": "e6adb10d8f874c5bb91402902b79f23a",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776368.947178,
+     "last_seen": 1796776368.947178,
      "count": 1
     },
     {
@@ -6312,11 +6312,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 12.8,
-     "id": "3d13c96a0af14f7eb91b83440ab446aa",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676843.2675107,
-     "last_seen": 1796676843.2675107,
+     "duration_ms": 31.4,
+     "id": "d6fa1bdf2c40489caf69623487b9bd12",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776368.9472525,
+     "last_seen": 1796776368.9472525,
      "count": 1
     },
     {
@@ -6336,11 +6336,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 224.4,
-     "id": "79858c52e1444d3eb8fd2bdca88e6515",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676843.4919548,
-     "last_seen": 1796676843.4919548,
+     "duration_ms": 568.9,
+     "id": "2fed008fd8f64ed2994b5675d7c193f3",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776369.5161958,
+     "last_seen": 1796776369.5161958,
      "count": 1
     },
     {
@@ -6360,11 +6360,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.6,
-     "id": "6f00cf2591634c8ebbd662ae45df4910",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676843.4935813,
-     "last_seen": 1796676843.4935813,
+     "duration_ms": 4.8,
+     "id": "9217b66b78c642249ca7c2277534802a",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776369.521057,
+     "last_seen": 1796776369.521057,
      "count": 1
     },
     {
@@ -6384,11 +6384,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.8,
-     "id": "d142a0eb72b3445782ba844c22608a28",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676843.4955246,
-     "last_seen": 1796676843.4955246,
+     "duration_ms": 4.1,
+     "id": "ed85442862bd4187abf64029d62101bc",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776369.525325,
+     "last_seen": 1796776369.525325,
      "count": 1
     },
     {
@@ -6408,11 +6408,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3953.9,
-     "id": "6cfbcd712a3e46edb7a656d2de759a6e",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676843.495551,
-     "last_seen": 1796676843.495551,
+     "duration_ms": 8370.5,
+     "id": "c8c069c483cd498387d204a33ddcba92",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776369.5253975,
+     "last_seen": 1796776369.5253975,
      "count": 1
     },
     {
@@ -6432,11 +6432,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 8.8,
-     "id": "60f56b5b713d46e5937986c274a69496",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676843.504698,
-     "last_seen": 1796676843.504698,
+     "duration_ms": 13.8,
+     "id": "b8ea41597d8f494aac8efbf8026fceb6",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776369.5397396,
+     "last_seen": 1796776369.5397396,
      "count": 1
     },
     {
@@ -6456,11 +6456,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.1,
-     "id": "8574b79e2c0e4ef3bb3f5e51e45c3481",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676843.5070102,
-     "last_seen": 1796676843.5070102,
+     "duration_ms": 5.0,
+     "id": "080a04235b8d4916ae521e4ac938feb9",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776369.5451796,
+     "last_seen": 1796776369.5451796,
      "count": 1
     },
     {
@@ -6480,11 +6480,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.1,
-     "id": "040d778b57f54d5e82d7f3072ff4d54a",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676843.5076835,
-     "last_seen": 1796676843.5076835,
+     "duration_ms": 0.2,
+     "id": "47a1a4c704394c3e827d52fc76a0efa7",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776369.5465505,
+     "last_seen": 1796776369.5465505,
      "count": 1
     },
     {
@@ -6504,11 +6504,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4.7,
-     "id": "b562924426a14c039c0b029d2629b4fa",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676843.5126534,
-     "last_seen": 1796676843.5126534,
+     "duration_ms": 6.4,
+     "id": "d549803af48b444d978651c10174a03b",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776369.55325,
+     "last_seen": 1796776369.55325,
      "count": 1
     },
     {
@@ -6528,11 +6528,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 30.1,
-     "id": "128a9b7e2e1540e09ffe49a6342f80ec",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676843.543016,
-     "last_seen": 1796676843.543016,
+     "duration_ms": 47.8,
+     "id": "aa49fdcd05ac4fcc9a7c0d122bc7369f",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776369.6016264,
+     "last_seen": 1796776369.6016264,
      "count": 1
     },
     {
@@ -6552,11 +6552,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2791.2,
-     "id": "ebb51df19170486597e3b4ce25e5b75b",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676846.3344235,
-     "last_seen": 1796676846.3344235,
+     "duration_ms": 6637.7,
+     "id": "3382e0ecc4ea4e7daeaba8192393faa8",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776376.2397034,
+     "last_seen": 1796776376.2397034,
      "count": 1
     },
     {
@@ -6576,11 +6576,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 701.8,
-     "id": "62e62b0a8809483181fbb64d9af9fb35",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676847.0368638,
-     "last_seen": 1796676847.0368638,
+     "duration_ms": 1811.5,
+     "id": "a93838b191234c0f9798b8444964bc0d",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776378.0528486,
+     "last_seen": 1796776378.0528486,
      "count": 1
     },
     {
@@ -6600,11 +6600,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 69.6,
-     "id": "fef09552db6a4448a7e897a818c4f7c9",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676847.0918727,
-     "last_seen": 1796676847.4250188,
+     "duration_ms": 161.5,
+     "id": "986e7252384a482fbb46ad8a4096c819",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776378.190814,
+     "last_seen": 1796776378.969201,
      "count": 6
     },
     {
@@ -6624,11 +6624,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 930.3,
-     "id": "e144af0565104f86bba0a7d43a822069",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676848.3555734,
-     "last_seen": 1796676848.3555734,
+     "duration_ms": 2422.1,
+     "id": "d9a1d24b98fb45a2b13af4557b3bede6",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776381.3917797,
+     "last_seen": 1796776381.3917797,
      "count": 1
     },
     {
@@ -6648,11 +6648,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 900.5,
-     "id": "c2d5b03da21045a691748e926395edc0",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676849.25624,
-     "last_seen": 1796676849.25624,
+     "duration_ms": 2237.7,
+     "id": "3cdb0fe8367243e48e23637b2680f471",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776383.6298206,
+     "last_seen": 1796776383.6298206,
      "count": 1
     },
     {
@@ -6672,11 +6672,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 23.7,
-     "id": "0002abf5fe374d839c88787cee3062dd",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676849.2803397,
-     "last_seen": 1796676849.2803397,
+     "duration_ms": 63.4,
+     "id": "60b794f65f26493d8b920af727303bde",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776383.6939344,
+     "last_seen": 1796776383.6939344,
      "count": 1
     },
     {
@@ -6697,10 +6697,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "4d93d0775a204e51a595058fef1ca4f2",
-     "session": "82005285aec84dc0a7f3fcc6fd486be6",
-     "first_seen": 1796676849.2909164,
-     "last_seen": 1796676849.2909164,
+     "id": "8571fe8afa8244edbf95f8d97f866c20",
+     "session": "dbd2c18acae04cc7bb77736463c99002",
+     "first_seen": 1796776383.7194157,
+     "last_seen": 1796776383.7194157,
      "count": 1
     }
    ]
