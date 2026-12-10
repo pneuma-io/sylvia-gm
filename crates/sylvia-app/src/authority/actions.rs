@@ -640,12 +640,11 @@ fn input_refusal(message: &str, cause: Option<&str>, command: &ActionCommand) ->
                 return None;
             }
             format!("Input '{input}' is refused: {}.", innermost[..at].trim_end_matches('.'))
-        } else if let Some(key) = quoted(innermost, "Mapping key '") {
+        } else {
+            let key = quoted(innermost, "Mapping key '")?;
             let field = quoted(innermost, "for field '")?;
             let input = parameters.iter().find(|(_, value)| value.as_str() == Some(key.as_str()))?.0;
             format!("Input '{input}' names '{key}', which {field} doesn't have.")
-        } else {
-            return None;
         }
     };
     DomainError::ruleset_precondition_rejected(&reason, &[]).ok()
