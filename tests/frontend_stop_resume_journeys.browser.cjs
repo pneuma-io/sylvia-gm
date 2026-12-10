@@ -195,7 +195,7 @@ const focusMovesTo = (page, locator, label) => locator.evaluate(element => new P
   check();
 })).catch(error => assert.fail(`${label}: ${error.message}`));
 
-test('keyboard: focus moves to a useful control after opening, Send, Stop and Manual Retry (#221)',
+test('keyboard: focus stays in or moves to a useful control after opening, Send, Stop and Manual Retry (#221)',
   { timeout: TEST_TIMEOUT_MS }, async () => {
     await journey(async ({ page, ui }) => {
       await ui.campaign('Greyhook').focus();
@@ -215,7 +215,9 @@ test('keyboard: focus moves to a useful control after opening, Send, Stop and Ma
       await page.keyboard.type('[fail] I open the door.');
       await page.keyboard.press('Enter');
       await ui.retry.waitFor();
-      await focusMovesTo(page, ui.retry, 'a failed reply');
+      // The message box stays open after a failure; Retry is just before it.
+      await focusMovesTo(page, ui.composer, 'a failed reply');
+      await pressUntilFocused(page, 'Shift+Tab', ui.retry, 15);
       assert.equal(await focusShown(ui.retry), true, 'Manual Retry shows its keyboard focus');
       await page.keyboard.press('Enter');
       await ui.story.getByText('The Game Master answers: I open the door.').waitFor();
