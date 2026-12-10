@@ -6,6 +6,7 @@
 //!     cargo xtask srd-lite version X.Y.Z
 //!     cargo xtask srd-lite rebind [--check]
 //!     cargo xtask srd-lite check
+//!     cargo xtask srd-lite inventory [--check]
 //!
 //! A package bump is: edit the runtime, `tools` for every tool whose parameters changed,
 //! `version X.Y.Z` (which also runs `record`), then `rebind`. After that come the steps no tool
@@ -40,8 +41,13 @@
 //! is stale.
 //!
 //! `check` runs `record --check` and `rebind --check`, and fails when a tool's schema has drifted
-//! from its runtime parameters, apart from the drifts [`KNOWN_DRIFT`] lists.
+//! from its runtime parameters, apart from the drifts [`KNOWN_DRIFT`] lists, or when the input
+//! inventory ([`inventory`]) is stale.
+//!
+//! `inventory` writes `docs/design/engine-actions-inventory.md` from the record's input
+//! annotations; `--check` fails when it would change.
 
+mod inventory;
 mod pin;
 mod plans;
 
@@ -398,6 +404,7 @@ pub fn check(root: &Path) -> Result<()> {
         );
     }
     println!("the spell catalogue names SRD Lite {version}");
+    inventory::inventory(root, true)?;
     Ok(())
 }
 
@@ -477,9 +484,11 @@ pub fn main(root: &Path, arguments: &[String]) -> i32 {
         ["rebind"] => rebind(root, false),
         ["rebind", "--check"] => rebind(root, true),
         ["tools", names @ ..] if !names.is_empty() => refresh_tools(root, names),
+        ["inventory"] => inventory::inventory(root, false),
+        ["inventory", "--check"] => inventory::inventory(root, true),
         _ => {
             eprintln!(
-                "usage: cargo xtask srd-lite record [--check] | tools NAME... | tools --all | version X.Y.Z                  | rebind [--check] | check"
+                "usage: cargo xtask srd-lite record [--check] | tools NAME... | tools --all | version X.Y.Z                  | rebind [--check] | check | inventory [--check]"
             );
             return 2;
         }
@@ -500,6 +509,15 @@ mod tests {
     fn the_checked_in_srd_records_match_their_sources() {
         let root = crate::util::root();
         assert_eq!(super::stale(&root).unwrap(), Vec::<&str>::new());
+    }
+
+    /// The checked-in input inventory is what the record's annotations generate.
+    #[test]
+    fn the_checked_in_inventory_matches_the_record() {
+        let root = crate::util::root();
+        let record = crate::util::read_json(&root.join(super::PRIMARY_RECORD)).unwrap();
+        let text = super::inventory::inventory_text(&record).unwrap();
+        assert_eq!(crate::util::read_text(&root.join(super::inventory::INVENTORY)).unwrap(), text);
     }
 
     /// Only the known drifts differ from their runtime parameters.

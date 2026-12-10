@@ -941,7 +941,7 @@ async fn play_step(
 /// The part of `run_scenario` before `create_campaign`: install the exact archive, build each
 /// scripted participant against its primary Ruleset's declarations, and the campaign's command
 /// with them and the scenario's initial state.
-async fn prepare_campaign(
+pub async fn prepare_campaign(
     store: &StoreHandle,
     archive: &[u8],
     scenario: &JsonMap,
