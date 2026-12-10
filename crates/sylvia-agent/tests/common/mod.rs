@@ -730,8 +730,8 @@ pub fn unmarked(value: &J) -> J {
     }
 }
 
-/// Departure D42 (#789 G17): a Builder turn the provider's pause limit stopped records
-/// `reason_code: "provider_paused"`, so the page can ask whether to keep going; Python's record
+/// Departure D42: a Builder turn the provider's pause limit stopped records
+/// `reason_code: "provider_paused"`, so the page can ask whether to keep going; the 0.4.1 record
 /// had no reason. Only that missing reason is taken from Rust's record.
 fn builder_pause_departure(args: &J, recorded: &mut [J]) {
     let (ours, theirs) = (&args[3], recorded.get(3).cloned().unwrap_or(J::Null));
