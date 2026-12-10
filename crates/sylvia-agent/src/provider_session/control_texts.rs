@@ -1,12 +1,8 @@
-//! The GM turn's application-owned control messages, from `agent/_provider_session.py`:
-//! `_engine_turn_control_message`, `_campaign_preparation_message`,
-//! `_gm_decision_control_message`, `_player_boundary_narration_message`,
-//! `_preparation_keeps_intent_pending`, `_campaign_file_disposition_message` and
-//! `_campaign_file_updated_narration_message`.
+//! The GM turn's application-owned control messages: the engine turn, campaign preparation, a GM
+//! decision, the player boundary, and the Campaign File disposition and updated narration.
 //!
-//! Each message is a fixed text around one JSON part. The texts are model-read, so they are
-//! exported from the Python functions into `gm_texts.json` (`<name>_prefix`, `<name>_suffix`)
-//! by `generate_gm_texts.py`; only the JSON part is built here.
+//! Each message is a fixed model-read text around one JSON part. The texts are data in
+//! `gm_texts.json` (`<name>_prefix`, `<name>_suffix`); only the JSON part is built here.
 
 use super::texts::{gm_text, system};
 use crate::stateless_mcp::ModelMechanicsTool;
@@ -16,10 +12,8 @@ use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{ModelDecisionBoundary, ModelToolBehavior};
 
-/// `_PREPARATION_INTENT_ARGUMENT`.
 pub const PREPARATION_INTENT_ARGUMENT: &str = "player_intent_after_preparation";
 
-/// `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
 fn compact(value: &Json) -> String {
     json::dumps(value, Dump::CANONICAL)
 }
@@ -35,8 +29,8 @@ fn text_or_null(value: Option<&str>) -> Json {
     value.map_or(Json::Null, Json::from)
 }
 
-/// `_engine_turn_control_message(aliases)`: the Ruleset-required lifecycle operations beside
-/// the current inference, or `None` when there are none.
+/// The Ruleset-required lifecycle operations beside the current inference, or `None` when there are
+/// none.
 pub fn engine_turn_control_message(aliases: &IndexMap<String, ModelMechanicsTool>) -> Option<JsonMap> {
     let required: Vec<Json> = aliases
         .iter()
@@ -51,15 +45,13 @@ pub fn engine_turn_control_message(aliases: &IndexMap<String, ModelMechanicsTool
     Some(control("engine_turn_control", &compact(&json!({"required_before_narration": required}))))
 }
 
-/// `_campaign_preparation_message(boundary)`: required starting choices, kept apart from story
-/// narration and player speech.
+/// Required starting choices, kept apart from story narration and player speech.
 pub fn campaign_preparation_message(boundary: &ModelDecisionBoundary) -> JsonMap {
     let preparation = boundary.preparation.clone().map_or(Json::Null, Json::Object);
     control("campaign_preparation", &json::dumps(&preparation, Dump::DEFAULT.sorted(true).ascii(false)))
 }
 
-/// `_gm_decision_control_message(boundary)`: one GM-owned decision, without fabricated player
-/// speech.
+/// One GM-owned decision, without fabricated player speech.
 pub fn gm_decision_control_message(boundary: &ModelDecisionBoundary) -> JsonMap {
     let eligible: Vec<Json> = boundary
         .eligible_actors
@@ -81,9 +73,7 @@ pub fn gm_decision_control_message(boundary: &ModelDecisionBoundary) -> JsonMap 
     control("gm_decision", &compact(&data))
 }
 
-/// `_player_boundary_narration_message(boundary, current_player_action=...,
-/// committed_operations=..., player_intent_pending=...)`: Player control kept while an
-/// already declared action finishes.
+/// Player control kept while an already declared action finishes.
 pub fn player_boundary_narration_message(
     boundary: &ModelDecisionBoundary,
     current_player_action: Option<&str>,
@@ -105,8 +95,8 @@ pub fn player_boundary_narration_message(
     control("player_boundary", &compact(&data))
 }
 
-/// `_preparation_keeps_intent_pending(scope, pending=...)`: validates the GM's request scope
-/// without interpreting the player's prose. `None` is `_UNSPECIFIED_PREPARATION_INTENT`.
+/// Validates the GM's request scope without interpreting the player's prose. `None` is a scope
+/// left unspecified.
 pub fn preparation_keeps_intent_pending(scope: Option<&Json>, pending: bool) -> CodedResult<bool> {
     let text = scope.map(Json::as_str);
     if scope.is_none() || text == Some(Some("unresolved_action")) {
@@ -128,8 +118,7 @@ fn campaign_file_task(opening_footing: Option<&JsonMap>, current_player_action: 
     compact(&task)
 }
 
-/// `_campaign_file_disposition_message(opening_footing=None, current_player_action=None)`: the
-/// same GM settles the durable claims in its pending response.
+/// The same GM settles the durable claims in its pending response.
 pub fn campaign_file_disposition_message(
     opening_footing: Option<&JsonMap>,
     current_player_action: Option<&str>,
@@ -137,8 +126,7 @@ pub fn campaign_file_disposition_message(
     control("campaign_file_disposition", &campaign_file_task(opening_footing, current_player_action))
 }
 
-/// `_campaign_file_updated_narration_message(opening_footing=None, current_player_action=None)`:
-/// the same GM narrates only after its tool-only Campaign File update succeeds.
+/// The same GM narrates only after its tool-only Campaign File update succeeds.
 pub fn campaign_file_updated_narration_message(
     opening_footing: Option<&JsonMap>,
     current_player_action: Option<&str>,

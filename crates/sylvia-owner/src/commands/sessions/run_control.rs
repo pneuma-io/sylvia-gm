@@ -96,9 +96,6 @@ pub(crate) fn unattached_value(ended: Option<&str>) -> Json {
     }
 }
 
-/// `_MAX_CAMPAIGN_PLAN_BYTES`: the admitted Plan's usability limit.
-const MAX_CAMPAIGN_PLAN_BYTES: usize = 1024 * 1024;
-
 /// `_admitted_dm_campaign_plan(owner, campaign_id=..., session_id=...)`: the DM session's
 /// admitted Plan text and structured Plan, from the latest adventure descended from its handoff.
 async fn admitted_dm_campaign_plan(
@@ -148,12 +145,12 @@ async fn admitted_dm_campaign_plan(
     }
     let current = adventures.last().expect("nonempty");
     let content = current.content();
-    let text = match content.get("campaign_plan_markdown") {
-        Some(Json::String(text)) if !sylvia_base::text::strip(text).is_empty() => text.clone(),
-        _ => return Err(CodedError::rejected("Admitted campaign plan content is unavailable")),
-    };
-    if text.len() > MAX_CAMPAIGN_PLAN_BYTES {
-        return Err(CodedError::rejected("Admitted campaign plan exceeds the usability limit"));
+    let has_text = matches!(
+        content.get("campaign_plan_markdown"),
+        Some(Json::String(text)) if !sylvia_base::text::strip(text).is_empty()
+    );
+    if !has_text {
+        return Err(CodedError::rejected("Admitted campaign plan content is unavailable"));
     }
     let domain = |error: sylvia_domain::error::DomainError| {
         sylvia_app::authority::actions::ActionError::Domain(error).into_coded()

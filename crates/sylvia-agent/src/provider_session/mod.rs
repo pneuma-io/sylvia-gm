@@ -1,10 +1,10 @@
-//! `agent/_provider_session.py`, the provider-backed GM session, ported in parts.
+//! The provider-backed GM session.
 //!
-//! - [`tools`]: the tool list a provider is shown (`_provider_tools` and its helpers).
+//! - [`tools`]: the tool list a provider is shown.
 //! - [`context`]: the adapter's construction and the campaign context it projects.
-//! - [`messages`]: `_messages`, the GM request's legacy assembly.
-//! - [`tagged`]: `Tagged`, a message and its context-ledger tags, as `_messages` returns them.
-//! - [`request`]: one provider round's request (`_stream_round` and what it calls).
+//! - [`messages`]: the GM request's legacy assembly.
+//! - [`tagged`]: a message and its context-ledger tags.
+//! - [`request`]: one provider round's request.
 //! - [`texts`]: the GM request's fixed texts and the small messages built from them.
 //! - [`control_texts`]: the turn's application-owned control messages.
 //! - [`arguments`]: a mechanic call's derived, normalized and missing arguments.

@@ -1,13 +1,8 @@
-//! The context ledger in a GM request: `agent/_provider_session.py`'s `_ledger_owner`,
-//! `_fixed_provider_tools`, `_ledger_hooks`, `_claude_native_route` and `_ledger_store`.
+//! The context ledger in a GM request: its owner, the fixed provider tools, its hooks, the Claude
+//! Code native route and its store.
 //!
-//! Python's ledger reads each canonical message's tags off the very objects the working
-//! context projects. Rust's working context copies messages, so each hook finds a projected
-//! message's tags through its origin
-//! ([`crate::working_context::WorkingContextProvider::projected_origins`]).
-//!
-//! `CURRENT_WIRE_FRAME` (the latest frame's observation, for benchmark provenance) is not
-//! kept: nothing in the application reads it.
+//! The working context copies messages, so each hook finds a projected message's tags through
+//! its origin ([`crate::working_context::WorkingContextProvider::projected_origins`]).
 
 use super::context::{ProviderSessionAdapter, SessionProviderInput};
 use super::tagged::Tagged;
@@ -56,8 +51,7 @@ pub fn room_window(
     provider.model_info().and_then(sylvia_provider::types::ModelInfo::context_window)
 }
 
-/// One session's ledger, and how many frames it has committed (Python compares the state
-/// object itself: `ledger.state is state`).
+/// One session's ledger, and how many frames it has committed.
 pub struct SharedLedger {
     pub ledger: ContextLedger,
     commits: u64,
@@ -83,7 +77,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// weakly.
 type OwnerLedgers = Mutex<Vec<(Weak<dyn std::any::Any + Send + Sync>, Arc<Ledgers>)>>;
 
-/// `_SHARED_LEDGERS`: each owner's ledgers, for as long as the owner lives.
+/// Each owner's ledgers, for as long as the owner lives.
 fn shared_ledgers() -> &'static OwnerLedgers {
     static STORES: OnceLock<OwnerLedgers> = OnceLock::new();
     STORES.get_or_init(Mutex::default)
@@ -97,7 +91,7 @@ fn failure(rejection: &Rejection, error: CodedError) -> ProviderError {
 }
 
 /// A domain exception from the ledger as the coded error a caller sees: a refusal in its
-/// class, anything else unexpected (Python raises it out of the request as it is).
+/// class, anything else unexpected.
 fn domain_failure(rejection: &Rejection, error: &DomainError) -> ProviderError {
     let coded = error.rejection().unwrap_or_else(|| {
         CodedError::new("internal_error", error.message()).with_error_type(error.python_class())
@@ -118,9 +112,9 @@ struct Measured {
 }
 
 impl ProviderSessionAdapter {
-    /// `_ledger_store()`: one ledger per session for each owner, shared by every adapter that
-    /// owner runs, so one writer keeps the journal and saved evidence is read only when a
-    /// journal starts. An adapter without a turn owner keeps its own.
+    /// One ledger per session for each owner, shared by every adapter that owner runs, so one
+    /// writer keeps the journal and saved evidence is read only when a journal starts. An adapter
+    /// without a turn owner keeps its own.
     pub(crate) fn ledger_store(&self) -> Arc<Ledgers> {
         let Some(token) = self.turn.as_ref().and_then(|owner| owner.owner_token()) else {
             return Arc::clone(&self.context_ledgers);
@@ -141,8 +135,7 @@ impl ProviderSessionAdapter {
         lock(&self.ledger_store()).get(session_id).cloned()
     }
 
-    /// `_ledger_owner(provider_input)`: the journal's owner, the declared GM context owner or
-    /// else this campaign session.
+    /// The journal's owner, the declared GM context owner or else this campaign session.
     pub(crate) async fn ledger_owner(&self, input: &SessionProviderInput) -> CodedResult<JsonMap> {
         if let Some(owner) = self.gm_context_owner(input).await? {
             return Ok(owner);
@@ -155,9 +148,9 @@ impl ProviderSessionAdapter {
         Ok(owner)
     }
 
-    /// `_fixed_provider_tools(provider_input, core)`: a reproducible complete catalog, read
-    /// without the round's exposure. With `core`, also the names a deferred list always loads:
-    /// the application's own tools and every host-local tool, never a Ruleset mechanic.
+    /// A reproducible complete catalog, read without the round's exposure. With `core`, also the
+    /// names a deferred list always loads: the application's own tools and every host-local tool,
+    /// never a Ruleset mechanic.
     pub(crate) async fn fixed_provider_tools(
         &self,
         input: &SessionProviderInput,
@@ -188,9 +181,8 @@ impl ProviderSessionAdapter {
         Ok(tools)
     }
 
-    /// `_ledger_hooks(provider_input, provider, bridge)`: the session's ledger bound to one
-    /// provider round (plan, journal, then send). `originals` are the canonical messages the
-    /// working context is given, with their tags.
+    /// The session's ledger bound to one provider round (plan, journal, then send). `originals` are
+    /// the canonical messages the working context is given, with their tags.
     pub(crate) async fn ledger_hooks(
         self: &Arc<Self>,
         input: &SessionProviderInput,
@@ -461,9 +453,9 @@ impl ProviderSessionAdapter {
     }
 }
 
-/// `_claude_native_route(ledger, frame, bridge, persistent)`: Claude Code's transcript inputs,
-/// earlier request boundaries and the CLI's records. The callback keeps what this step's
-/// session file contained, in memory for the next request and as session evidence.
+/// Claude Code's transcript inputs, earlier request boundaries and the CLI's records. The callback
+/// keeps what this step's session file contained, in memory for the next request and as session
+/// evidence.
 fn claude_native_route(
     ledger: &SessionLedger,
     frame: &WireFrame,

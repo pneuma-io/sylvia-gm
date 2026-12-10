@@ -1,7 +1,7 @@
 //! Replaying a traced Python phase or turn: its events checked as the session loop takes them,
 //! its callbacks and provider streams answered from the recording, and interned values expanded.
 
-use super::{action_command_json, model, opt, session_context, session_record, tool};
+use super::{action_command_json, model, opt, session_context, session_record, tool, without_mistake_counts};
 use serde_json::{json, Value as J};
 use std::sync::{Arc, Mutex};
 use sylvia_agent::campaign_memory::KnowledgeReference;
@@ -96,8 +96,8 @@ impl TurnEvents for Loop {
         assert!(!self.expected.is_empty(), "Rust emitted an extra event: {}", event_json(&event));
         let expected = self.expected.remove(0);
         assert_eq!(
-            serde_json::to_string(&event_json(&event)).unwrap(),
-            serde_json::to_string(&expected).unwrap(),
+            serde_json::to_string(&without_mistake_counts(&event_json(&event))).unwrap(),
+            serde_json::to_string(&without_mistake_counts(&expected)).unwrap(),
             "the event differs"
         );
         if let ProviderEvent::Action { feedback: Some(feedback), .. } = &event {
@@ -425,8 +425,10 @@ impl Scripted {
             })
             .collect();
         assert_eq!(
-            super::text(&J::Array(self.requests.lock().unwrap().clone())),
-            super::text(&J::Array(sent)),
+            super::text(&without_mistake_counts(&without_pending_intent_campaign_file(
+                self.requests.lock().unwrap().clone()
+            ))),
+            super::text(&without_mistake_counts(&without_pending_intent_campaign_file(sent))),
             "{name}: the requests"
         );
         // Each request's Full Audit context, as Python's provider was given it.
@@ -436,11 +438,39 @@ impl Scripted {
             .map(|event| event["context"].clone())
             .collect();
         sylvia_base::testing::assert_same_json(
-            &J::Array(self.audits.lock().unwrap().clone()),
-            &J::Array(audited),
+            &without_mistake_counts(&J::Array(self.audits.lock().unwrap().clone())),
+            &without_mistake_counts(&J::Array(audited)),
             format!("{name}: the audit contexts"),
         );
     }
+}
+
+/// Differences row 70 (#822): a request whose latest player-boundary control says the declared
+/// action is still pending also offers Rust's Campaign File update, which Python withheld until
+/// the action resolved; such requests are compared without it.
+fn without_pending_intent_campaign_file(requests: Vec<J>) -> J {
+    J::Array(
+        requests
+            .into_iter()
+            .map(|mut request| {
+                let pending = request["messages"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|message| message["content"].as_str())
+                    .rfind(|content| content.starts_with("SYLVIA_GM_PLAYER_BOUNDARY_NARRATION"))
+                    .is_some_and(|content| content.contains("\"declared_player_intent_pending\":true"));
+                if let (true, Some(tools)) = (pending, request["tools"].as_array_mut()) {
+                    tools.retain(|tool| {
+                        !tool["function"]["name"]
+                            .as_str()
+                            .is_some_and(|name| name.ends_with("update_campaign_file"))
+                    });
+                }
+                request
+            })
+            .collect(),
+    )
 }
 
 impl Provider for Scripted {

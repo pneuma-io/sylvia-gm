@@ -30,7 +30,7 @@
   "updated_unsettled": "Campaign File update is settled at this admitted revision. Now return only the complete in-world GM response for the admitted outcome.",
   "tool_correction": "SYLVIA_GM_TOOL_CORRECTION: One or more preceding calls were rejected. Read each structured tool result, preserve every successful result, and address only the rejected operation. That may require corrected arguments or a different currently exposed operation when the result says the original is unavailable or unsuitable. Do not narrate an uncommitted outcome. Correct every reported issue against the currently exposed schema instead of patching only one symptom. ",
   "tool_correction_held": "Sylvia already holds the exact player-facing response. Do not repeat it in the corrected tool arguments. ",
-  "tool_correction_count": "This is correction {state.rejected_tool_corrections_used} of {state.max_rejected_tool_corrections}.",
+  "tool_correction_count": "This is correction {attempt} of {corrections}.",
   "loader_call_invalid": "{MECHANIC_TOOL_NAME} needs an object with name, one of mechanics_usable_now, and arguments, an object of the shape its {DEFINITIONS_LABEL} entry shows. Call it again only with both.",
   "loader_call_unavailable": "This cannot be used at this step. Do not call it again in this correction. Use one of mechanics_usable_now through {MECHANIC_TOOL_NAME}, or a tool from tools_callable_now, only when it fits the current Ruleset state. If an engine transition is marked required, call that transition first."
  },

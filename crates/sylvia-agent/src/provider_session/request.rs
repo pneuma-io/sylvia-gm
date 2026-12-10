@@ -1,14 +1,10 @@
-//! One provider round's request, from `agent/_provider_session.py`: `_stream_round` (the
-//! context-ledger seam is here), `_request_messages`, `_attach_native_continuation`, the legacy
-//! history adoption (`_legacy_adopted_history`, `_legacy_alias_replacements`,
-//! `_declared_tool_aliases`, `_legacy_tool_exchange`), the text-operation normalizations
-//! (`_forced_single_tool_call_from_json`, `_native_content_for_text_operation`,
-//! `_contains_serialized_tool_call`) and `release_provider_idle_soon`.
+//! One provider round's request: the messages sent, a native continuation attached, legacy history
+//! adopted under the current tool aliases, the text-operation normalizations (a single forced
+//! call written as JSON, tool syntax written as text) and the provider's idle release.
 //!
-//! Python runs the provider on its own event-loop thread and the turn polls a queue between
-//! chunks, appending checkpoint writes the working context hands over. Here the provider runs
-//! in a task that feeds a channel, and [`RoundStream::next`] does the polling: a cancelled
-//! control first, then any checkpoint write, then the next chunk.
+//! The provider runs in a task that feeds a channel, and [`RoundStream::next`] polls it: a
+//! cancelled control first, then any checkpoint write the working context hands over, then the
+//! next chunk.
 
 use super::context::{ProviderSessionAdapter, SessionProviderInput};
 use super::tagged::Tagged;
@@ -38,7 +34,6 @@ use sylvia_provider::types::ProviderStreamChunk;
 use sylvia_provider::{Provider, ProviderRequest};
 use tokio::sync::mpsc;
 
-/// `_RELEASE_IDLE_TIMEOUT_SECONDS`.
 const RELEASE_IDLE_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn coded(code: &str, message: &str) -> CodedError {
@@ -71,17 +66,15 @@ fn saved_tool_ids(message: &JsonMap) -> HashSet<String> {
         .collect()
 }
 
-/// `_contains_serialized_tool_call(text)`: provider-private tool syntax kept out of
-/// player-visible prose.
+/// Provider-private tool syntax kept out of player-visible prose.
 pub fn contains_serialized_tool_call(text: &str) -> bool {
     let folded = text::casefold(text);
     folded.contains("]<]minimax[>[<tool_call")
         || (folded.contains("<tool_call") && folded.contains("<invoke name="))
 }
 
-/// `_forced_single_tool_call_from_json(text, aliases)`: an exact JSON object a provider sent
-/// without the forced tool envelope, as that tool's call. `call_id` draws the call's
-/// `uuid4().hex` only once the object is known.
+/// An exact JSON object a provider sent without the forced tool envelope, as that tool's call.
+/// `call_id` draws the call's `uuid4().hex` only once the object is known.
 pub fn forced_single_tool_call_from_json(
     text: &str,
     aliases: &IndexMap<String, crate::stateless_mcp::ModelMechanicsTool>,
@@ -98,8 +91,7 @@ pub fn forced_single_tool_call_from_json(
     })
 }
 
-/// `_native_content_for_text_operation(blocks, text, assembly)`: exact native text JSON
-/// replaced with its correlated tool-use block for continuation.
+/// Exact native text JSON replaced with its correlated tool-use block for continuation.
 pub fn native_content_for_text_operation(
     blocks: Option<&Vec<JsonMap>>,
     text: &str,
@@ -143,8 +135,7 @@ fn field<'a>(value: &'a Json, key: &str) -> CodedResult<&'a Json> {
     value.get(key).ok_or_else(|| key_error(key))
 }
 
-/// `_legacy_tool_exchange(assistant, calls, results, changes)`: surviving pairs kept structured,
-/// retired operations quoted as historical data.
+/// Surviving pairs kept structured, retired operations quoted as historical data.
 pub fn legacy_tool_exchange(
     assistant: &JsonMap,
     calls: &[Json],
@@ -251,8 +242,8 @@ pub struct RoundStream {
     bridge: Option<Arc<CheckpointBridge>>,
     chunks: mpsc::UnboundedReceiver<ProviderResult<ProviderStreamChunk>>,
     task: tokio::task::JoinHandle<()>,
-    /// A refusal raised while the request was prepared (`_attach_native_continuation`), which
-    /// Python's worker passes back as the exception itself.
+    /// A refusal raised while the request was prepared (attaching a native continuation),
+    /// passed back as it is.
     rejection: Arc<Mutex<Option<CodedError>>>,
 }
 
@@ -346,8 +337,7 @@ impl RoundStream {
 }
 
 impl ProviderSessionAdapter {
-    /// `_request_messages(messages)`: selected caching routes kept stable without changing
-    /// other provider contracts.
+    /// Selected caching routes kept stable without changing other provider contracts.
     pub fn request_messages(&self, messages: Vec<JsonMap>) -> CodedResult<Vec<JsonMap>> {
         let key = self.provider.model_info().map(|model| model.provider_key.as_str());
         if !matches!(key, Some("chatgpt_subscription" | "openrouter")) {
@@ -415,8 +405,8 @@ impl ProviderSessionAdapter {
         application_data_after_history(&selected)
     }
 
-    /// `_attach_native_continuation(messages, provider_input, has_tools=...)`: private data
-    /// attached only to exchanges retained in the selected request (legacy: no thinking floor).
+    /// Private data attached only to exchanges retained in the selected request (legacy: no
+    /// thinking floor).
     pub async fn attach_native_continuation(
         &self,
         messages: Vec<JsonMap>,
@@ -593,7 +583,6 @@ impl ProviderSessionAdapter {
         Ok(prepared)
     }
 
-    /// `_declared_tool_aliases(pin)`.
     async fn declared_tool_aliases(&self, pin: &PackageLockEntry) -> CodedResult<DeclaredAliases> {
         let record = self.turn_owner()?.package_record(pin.package_id(), pin.version(), pin.sha256()).await?;
         let tools = record.get("tools").and_then(Json::as_array).ok_or_else(|| key_error("tools"))?;
@@ -607,8 +596,7 @@ impl ProviderSessionAdapter {
         Ok(aliases)
     }
 
-    /// `_legacy_alias_replacements(current)`: earlier declared aliases remapped or retired, once
-    /// per immutable lock.
+    /// Earlier declared aliases remapped or retired, once per immutable lock.
     async fn legacy_alias_replacements(
         &self,
         current: &PackageLockRecord,
@@ -668,8 +656,8 @@ impl ProviderSessionAdapter {
         Ok(changes)
     }
 
-    /// `_legacy_adopted_history(messages, campaign_id)`: saved exchanges whose aliases a newer
-    /// lock retired or remapped, replayed under the current names.
+    /// Saved exchanges whose aliases a newer lock retired or remapped, replayed under the current
+    /// names.
     pub async fn legacy_adopted_history(
         &self,
         messages: Vec<JsonMap>,
@@ -721,8 +709,7 @@ impl ProviderSessionAdapter {
         Ok(projected)
     }
 
-    /// `_stream_round(messages, tools, control=..., provider_input=..., tool_choice=...,
-    /// history_allowed=...)`: one round's request through the session's working context.
+    /// One round's request through the session's working context.
     ///
     /// In ledger mode the session's context ledger plans, journals and sends the request
     /// ([`Self::ledger_hooks`]); otherwise the legacy assembly adopts saved history. With
@@ -903,7 +890,6 @@ impl ProviderSessionAdapter {
         })
     }
 
-    /// `_stream_round(messages, tools, control=..., provider_override=provider, tool_choice=...)`
     /// without a provider input: the request goes to `provider` itself (an isolated
     /// participant's own working context), never through the session's working context or the
     /// context ledger. `session_id` only names the stream.
@@ -1012,8 +998,8 @@ impl ProviderSessionAdapter {
     }
 }
 
-/// `release_provider_idle_soon(provider)`: ask the provider to release what it keeps between
-/// requests, bounded by five seconds, without waiting; a failure is only logged in Python.
+/// Ask the provider to release what it keeps between requests, bounded by five seconds, without
+/// waiting; a failure is ignored.
 pub fn release_provider_idle_soon(provider: Arc<dyn Provider>) {
     if let Ok(runtime) = tokio::runtime::Handle::try_current() {
         runtime.spawn(async move {

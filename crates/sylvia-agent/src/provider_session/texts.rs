@@ -1,7 +1,6 @@
 //! The GM request's fixed texts and the small messages built from them.
 //!
-//! The long texts are data: `gm_texts.json`, exported from the Python values by
-//! `generate_gm_texts.py`. The short ones are literals copied byte for byte.
+//! The long texts are data in `gm_texts.json`; the short ones are literals here.
 
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
@@ -27,22 +26,20 @@ pub(crate) fn gm_text(key: &str) -> &'static str {
     text(key)
 }
 
-/// `_dm_system_prompt(...)`: the stable same-agent GM contract (its arguments are unused).
+/// The stable same-agent GM contract (its arguments are unused).
 pub fn dm_system_prompt() -> &'static str {
     text("gm_system_prompt")
 }
 
-/// `_GM_SYSTEM_CONTRACT_VERSION`.
 pub fn gm_system_contract_version() -> i64 {
     texts()["gm_system_contract_version"].as_i64().expect("an exported version")
 }
 
-/// `_GM_CONTEXT_PRIVACY`.
 pub fn gm_context_privacy() -> &'static str {
     text("gm_context_privacy")
 }
 
-/// `_model_gm_narration_block(provider)`: the narration reminder for the models that need it.
+/// The narration reminder for the models that need it.
 pub fn model_gm_narration_block(provider: &dyn Provider) -> Option<&'static str> {
     provider
         .model_info()
@@ -58,7 +55,6 @@ pub(crate) fn system(content: String) -> JsonMap {
     message
 }
 
-/// `_response_format_contract_message()`.
 pub fn response_format_contract_message() -> JsonMap {
     system(text("response_format_contract").to_owned())
 }
@@ -75,14 +71,13 @@ pub fn context_contract_update_message() -> JsonMap {
     ))
 }
 
-/// `_campaign_opening_task_message(opening_footing)`: the one-time opening task, with the
-/// footing last.
+/// The one-time opening task, with the footing last.
 pub fn campaign_opening_task_message(opening_footing: &Json) -> JsonMap {
     system(format!("{}{}", text("opening_task_prefix"), json::dumps(opening_footing, Dump::CANONICAL)))
 }
 
-/// `_player_turn_text(content)`: in-character text alone, or an explicit IC/OOC record when the
-/// player wrote an out-of-character part.
+/// In-character text alone, or an explicit IC/OOC record when the player wrote an out-of-character
+/// part.
 pub fn player_turn_text(content: &JsonMap) -> String {
     let in_character = content.get("text").and_then(Json::as_str).unwrap_or("");
     let Some(out_of_character) =

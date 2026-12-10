@@ -1,5 +1,4 @@
-//! `agent/_session_loop.py`'s `CampaignSessionLoop`: the session loop the owner's session
-//! commands run turns through (lane 5's `commands/sessions.rs`, lane 1's Builder submit).
+//! The session loop the owner's session commands and the Builder's submit run turns through.
 //!
 //! The loop is built once per owner process and held as `Arc<CampaignSessionLoop>`.
 //!
@@ -19,7 +18,7 @@
 //!
 //! This file holds the loop, its active-run registry, the helpers every run shares and the live
 //! calls. Each run, with its event sink, is a child module: `run` (the DM run), `builder`,
-//! `compaction` and `retry` (#635).
+//! `compaction` and `retry`.
 
 use super::{
     ProviderControl, ProviderEvent, SessionEvents, SessionFailure, SessionInputKind, SessionProvider,
@@ -370,24 +369,14 @@ impl Drop for Reservation<'_> {
     }
 }
 
-/// `_MAX_PROVISIONAL_SESSION_CHARS`.
-const MAX_PROVISIONAL_SESSION_CHARS: usize = 256_000;
-
 impl ActiveRun {
     /// `emit_provisional(kind, text)`: safe prose held until it completes.
     fn emit_provisional(&self, kind: SessionMessageKind, text: &str) -> CodedResult<()> {
         if !matches!(kind, SessionMessageKind::SafeThink | SessionMessageKind::Talk) {
             return Err(type_error("Only safe prose can enter a provisional session projection"));
         }
+        // No length cap: the model's own output limit bounds a reply.
         let mut provisional = self.provisional();
-        let used: usize = provisional
-            .items
-            .iter()
-            .map(|item| item.get("text").map_or_else(String::new, python_text).chars().count())
-            .sum();
-        if used + text.chars().count() > MAX_PROVISIONAL_SESSION_CHARS {
-            return Err(rejected("Agent session provisional output is too large"));
-        }
         let kind_value = kind.as_str();
         if let Some(current) = provisional.items.last_mut() {
             if current.get("kind").and_then(Json::as_str) == Some(kind_value) {

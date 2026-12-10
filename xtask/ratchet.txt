@@ -3,13 +3,13 @@
 # and say why in the pull request.
 
 # python-comments: comment lines naming Python or its libraries
-python-comments crates/sylvia-agent 1087
+python-comments crates/sylvia-agent 854
 python-comments crates/sylvia-app 1204
 python-comments crates/sylvia-base 120
 python-comments crates/sylvia-compare 26
 python-comments crates/sylvia-domain 358
 python-comments crates/sylvia-engine 549
-python-comments crates/sylvia-owner 769
+python-comments crates/sylvia-owner 768
 python-comments crates/sylvia-provider 915
 python-comments crates/sylvia-store 837
 python-comments xtask 22
@@ -32,7 +32,7 @@ history-comments src-tauri/frontend 41
 history-comments tests 41
 
 # name-only-docs: doc comments that only repeat a name
-name-only-docs crates/sylvia-agent 345
+name-only-docs crates/sylvia-agent 268
 name-only-docs crates/sylvia-app 318
 name-only-docs crates/sylvia-base 27
 name-only-docs crates/sylvia-compare 1

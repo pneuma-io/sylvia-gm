@@ -1,169 +1,60 @@
-//! `agent/_provider_turn_state.py`: the typed locals shared by the GM provider-turn phases.
-//!
-//! Python's dataclasses leave every field unassigned (`field(init=False)`) until the phase that
-//! originally assigned the local assigns it, and reading one before then raises
-//! `UnboundLocalError` with CPython's own message. Here each field is a [`Slot`]: a getter
-//! returns [`Unbound`] until a setter runs, so an early read fails the same way, at the same
-//! point. Fields are named and ordered as in Python.
+//! The state shared by the GM turn's phases.
 
+use super::mistakes::Mistakes;
 use crate::provider_session::tagged::Tagged;
 use crate::stateless_mcp::ModelMechanicsTool;
 use indexmap::{IndexMap, IndexSet};
 use sylvia_app::actor_decisions::ActorDecisionRequest;
-use sylvia_base::{CodedError, Json, JsonMap};
+use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{CampaignSnapshot, ModelDecisionBoundary, ModelToolBehavior, Participant};
 use sylvia_domain::session::SessionMessage;
 
-/// `UnboundLocalError`: a turn local read before its phase assigned it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Unbound(pub &'static str);
-
-impl Unbound {
-    /// CPython's message for the unassigned local.
-    pub fn message(&self) -> String {
-        format!("cannot access local variable '{}' where it is not associated with a value", self.0)
-    }
+/// Independent obligations kept at their exchange or round boundary.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TurnObligations {
+    /// Held narration still needs a Campaign File disposition.
+    pub buffered_narration_needs_disposition: bool,
+    /// A settled Campaign File still needs its player-facing narration.
+    pub campaign_file_narration_pending: bool,
+    /// The next model result must settle held Campaign File work.
+    pub force_campaign_file_update: bool,
+    /// A rejected required call still needs correction in this exchange.
+    pub pending_failed_tool_call: bool,
+    /// A declared player intention remains unresolved across rounds.
+    pub player_intent_pending: bool,
+    /// This round must resolve the player's pending intention.
+    pub player_intent_resolution_required: bool,
+    /// The GM must review the current engine transition before continuing.
+    pub engine_transition_review_pending: bool,
+    /// Provisional tool prose from this exchange remains unreviewed.
+    pub provisional_tool_prose_pending: bool,
 }
 
-impl std::fmt::Display for Unbound {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.message())
-    }
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TurnProgress {
+    /// The current disposition is settled; new work can invalidate it.
+    pub campaign_file_disposition_in_exchange: bool,
+    /// This exchange has committed authoritative work.
+    pub any_commit_in_exchange: bool,
+    /// This exchange has committed a Campaign File update.
+    pub campaign_file_commit_in_exchange: bool,
+    /// This tool batch has already submitted a state-changing call.
+    pub state_changing_call_submitted: bool,
+    /// The current tool batch contains a rejected or failed call.
+    pub round_failed: bool,
+    /// A saved or current action sequence stopped before completing.
+    pub sequence_execution_stopped: bool,
 }
 
-impl std::error::Error for Unbound {}
-
-impl From<Unbound> for CodedError {
-    /// An unexpected exception, as the owner reports any uncaught error.
-    fn from(error: Unbound) -> Self {
-        CodedError::new("internal_error", error.message()).with_error_type("UnboundLocalError")
-    }
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TurnDecisions {
+    /// This round must finish a Ruleset decision owned by the GM.
+    pub gm_boundary_decision: bool,
+    /// This round narrates at a Ruleset boundary owned by the player.
+    pub player_boundary_narration: bool,
 }
 
-/// The result of reading a turn local.
-pub type Local<T> = Result<T, Unbound>;
-
-/// One turn local, named for its `UnboundLocalError`: unassigned until its phase assigns it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Slot<T> {
-    name: &'static str,
-    value: Option<T>,
-}
-
-impl<T> Slot<T> {
-    /// An unassigned local called `name`.
-    pub const fn unassigned(name: &'static str) -> Self {
-        Self { name, value: None }
-    }
-
-    /// The value, or `UnboundLocalError`.
-    pub fn get(&self) -> Local<&T> {
-        self.value.as_ref().ok_or(Unbound(self.name))
-    }
-
-    /// The value to change in place, or `UnboundLocalError`.
-    pub fn get_mut(&mut self) -> Local<&mut T> {
-        self.value.as_mut().ok_or(Unbound(self.name))
-    }
-
-    /// Assign the local.
-    pub fn set(&mut self, value: T) {
-        self.value = Some(value);
-    }
-
-    /// Whether its phase has assigned it.
-    pub fn is_assigned(&self) -> bool {
-        self.value.is_some()
-    }
-}
-
-impl<T: Clone> Slot<T> {
-    /// A copy of the value, or `UnboundLocalError`.
-    pub fn value(&self) -> Local<T> {
-        self.get().cloned()
-    }
-}
-
-/// Declares a struct of turn locals, each a [`Slot`] named after its field.
-macro_rules! turn_locals {
-    (
-        $(#[$meta:meta])*
-        pub struct $name:ident {
-            $(
-                $(#[$field_meta:meta])*
-                $field:ident: $type:ty,
-            )*
-        }
-    ) => {
-        $(#[$meta])*
-        #[derive(Debug, Clone, PartialEq)]
-        pub struct $name {
-            $(
-                $(#[$field_meta])*
-                pub $field: Slot<$type>,
-            )*
-        }
-
-        impl Default for $name {
-            /// Every local unassigned.
-            fn default() -> Self {
-                Self { $($field: Slot::unassigned(stringify!($field)),)* }
-            }
-        }
-    };
-}
-
-turn_locals! {
-    /// `TurnObligations`: independent obligations kept at their exchange or round boundary.
-    pub struct TurnObligations {
-        /// Held narration still needs a Campaign File disposition.
-        buffered_narration_needs_disposition: bool,
-        /// A settled Campaign File still needs its player-facing narration.
-        campaign_file_narration_pending: bool,
-        /// The next model result must settle held Campaign File work.
-        force_campaign_file_update: bool,
-        /// A rejected required call still needs correction in this exchange.
-        pending_failed_tool_call: bool,
-        /// A declared player intention remains unresolved across rounds.
-        player_intent_pending: bool,
-        /// This round must resolve the player's pending intention.
-        player_intent_resolution_required: bool,
-        /// The GM must review the current engine transition before continuing.
-        engine_transition_review_pending: bool,
-        /// Provisional tool prose from this exchange remains unreviewed.
-        provisional_tool_prose_pending: bool,
-    }
-}
-
-turn_locals! {
-    /// `TurnProgress`.
-    pub struct TurnProgress {
-        /// The current disposition is settled; new work can invalidate it.
-        campaign_file_disposition_in_exchange: bool,
-        /// This exchange has committed authoritative work.
-        any_commit_in_exchange: bool,
-        /// This exchange has committed a Campaign File update.
-        campaign_file_commit_in_exchange: bool,
-        /// This tool batch has already submitted a state-changing call.
-        state_changing_call_submitted: bool,
-        /// The current tool batch contains a rejected or failed call.
-        round_failed: bool,
-        /// A saved or current action sequence stopped before completing.
-        sequence_execution_stopped: bool,
-    }
-}
-
-turn_locals! {
-    /// `TurnDecisions`.
-    pub struct TurnDecisions {
-        /// This round must finish a Ruleset decision owned by the GM.
-        gm_boundary_decision: bool,
-        /// This round narrates at a Ruleset boundary owned by the player.
-        player_boundary_narration: bool,
-    }
-}
-
-/// `_ToolCallAssembly`: one streamed tool call as it is assembled.
+/// One streamed tool call as it is assembled.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ToolCallAssembly {
     pub call_id: String,
@@ -171,123 +62,108 @@ pub struct ToolCallAssembly {
     pub arguments: String,
 }
 
-turn_locals! {
-    /// `ProviderTurnState`: the turn's shared locals. Its three groups are always assigned.
-    pub struct TurnLocals {
-        actor_request: Option<ActorDecisionRequest>,
-        aliases: IndexMap<String, ModelMechanicsTool>,
-        assemblies: IndexMap<i64, ToolCallAssembly>,
-        assembly: ToolCallAssembly,
-        assistant_reasoning: Vec<String>,
-        assistant_text: Vec<String>,
-        basis_message_id: Option<String>,
-        behavior: ModelToolBehavior,
-        buffered_narration: Option<String>,
-        buffered_raw_response_blocks: Option<Vec<JsonMap>>,
-        buffered_response_blocks: Option<Vec<JsonMap>>,
-        campaign_file_disposition_supported: bool,
-        campaign_file_mutation_attempted: bool,
-        campaign_id: String,
-        canonical_player_narration: Vec<JsonMap>,
-        catalog_tool: ModelMechanicsTool,
-        committed_action_ids: IndexSet<String>,
-        context_fields: JsonMap,
-        context_owner: Option<JsonMap>,
-        current_application_controls: Vec<JsonMap>,
-        current_catalog: Vec<ModelMechanicsTool>,
-        current_player_action: Option<String>,
-        current_player_message: Option<SessionMessage>,
-        current_user_wire_text: Option<String>,
-        decision_boundary: Option<ModelDecisionBoundary>,
-        direct_response: bool,
-        discovery_id: String,
-        empty_collection_paths: Vec<String>,
-        empty_completion_corrections_used: i64,
-        entity_display_names: IndexMap<String, String>,
-        /// `exchange_messages`: Python assigns `state.messages` itself (the same list), so it is
-        /// only a marker here and [`TurnLocals::exchange_messages_mut`] reaches `messages`.
-        exchange_messages: (),
-        facts: Option<JsonMap>,
-        finish_reason: String,
-        inference_id: String,
-        inference_messages: Vec<Tagged>,
-        local_tool_failures: IndexSet<String>,
-        local_tool_results: IndexMap<String, JsonMap>,
-        max_empty_completion_corrections: i64,
-        max_missing_required_tool_corrections: i64,
-        max_private_deliberation_corrections: i64,
-        max_rejected_tool_corrections: i64,
-        max_repeated_response_corrections: i64,
-        mechanics_action_ids: IndexMap<String, String>,
-        mechanics_parameters: IndexMap<String, JsonMap>,
-        mechanics_pre_entities: IndexMap<String, JsonMap>,
-        mechanics_preparation_scopes: IndexMap<String, Json>,
-        mechanics_tool_behaviors: IndexMap<String, ModelToolBehavior>,
-        mechanics_tool_names: IndexMap<String, String>,
-        messages: Vec<Tagged>,
-        missing: Vec<String>,
-        missing_required_tool_corrections_used: i64,
-        mutation_attempted_before_call: bool,
-        narration: String,
-        native_assistant_content: Option<Vec<JsonMap>>,
-        native_chat_metadata: Option<JsonMap>,
-        ooc_ack_missing: bool,
-        ooc_ack_required: bool,
-        opening_footing: Option<JsonMap>,
-        opening_request: bool,
-        ordered: Vec<ToolCallAssembly>,
-        parameters: JsonMap,
-        parameters_establish_changes: bool,
-        participant_ooc_only: bool,
-        participants: Vec<Participant>,
-        pending_boundary: Option<ModelDecisionBoundary>,
-        pending_narration_facts: Vec<JsonMap>,
-        post_commit_tool_required: bool,
-        post_mechanics_recovery: bool,
-        previous_player_action: Option<String>,
-        previous_player_facing_response: Option<String>,
-        private_deliberation_correction_message: Option<JsonMap>,
-        private_deliberation_corrections_used: i64,
-        provider_round: i64,
-        provider_tool_call_required: bool,
-        provider_tool_schemas: IndexMap<String, JsonMap>,
-        rejected_tool_corrections_used: i64,
-        repeated_response_corrections_used: i64,
-        required_tool_call_correction_message: Option<JsonMap>,
-        required_tool_failures: IndexSet<String>,
-        required_transitions: Vec<ModelMechanicsTool>,
-        resumed_messages: Vec<Tagged>,
-        /// `object`: the revised narration argument as the model sent it.
-        revised_narration: Json,
-        revised_narration_supplied: bool,
-        revised_raw_blocks: Option<Vec<JsonMap>>,
-        round_finish_reason: Option<String>,
-        round_has_non_narrative_call: bool,
-        saved_sequence_results: Vec<JsonMap>,
-        selected_raw_blocks: Option<Vec<JsonMap>>,
-        sequence_narration_facts: Vec<JsonMap>,
-        settled_narration: Option<String>,
-        snapshot: CampaignSnapshot,
-        tools: Vec<JsonMap>,
-        unsupported_speakers: bool,
-        update: JsonMap,
-    }
+/// The turn's shared locals. Its three groups are always assigned.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TurnLocals {
+    pub actor_request: Option<ActorDecisionRequest>,
+    pub aliases: IndexMap<String, ModelMechanicsTool>,
+    pub assemblies: IndexMap<i64, ToolCallAssembly>,
+    pub assembly: ToolCallAssembly,
+    pub assistant_reasoning: Vec<String>,
+    pub assistant_text: Vec<String>,
+    pub basis_message_id: Option<String>,
+    pub behavior: Option<ModelToolBehavior>,
+    pub buffered_narration: Option<String>,
+    pub buffered_raw_response_blocks: Option<Vec<JsonMap>>,
+    pub buffered_response_blocks: Option<Vec<JsonMap>>,
+    pub campaign_file_disposition_supported: bool,
+    pub campaign_file_mutation_attempted: bool,
+    pub campaign_id: String,
+    pub canonical_player_narration: Vec<JsonMap>,
+    pub catalog_tool: Option<ModelMechanicsTool>,
+    pub committed_action_ids: IndexSet<String>,
+    pub context_fields: JsonMap,
+    pub context_owner: Option<JsonMap>,
+    pub current_application_controls: Vec<JsonMap>,
+    pub current_catalog: Vec<ModelMechanicsTool>,
+    pub current_player_action: Option<String>,
+    pub current_player_message: Option<SessionMessage>,
+    pub current_user_wire_text: Option<String>,
+    pub decision_boundary: Option<ModelDecisionBoundary>,
+    pub direct_response: bool,
+    pub discovery_id: String,
+    pub empty_collection_paths: Vec<String>,
+    pub entity_display_names: IndexMap<String, String>,
+    pub facts: Option<JsonMap>,
+    pub finish_reason: String,
+    pub inference_id: String,
+    pub inference_messages: Vec<Tagged>,
+    pub local_tool_failures: IndexSet<String>,
+    pub local_tool_results: IndexMap<String, JsonMap>,
+    pub mechanics_action_ids: IndexMap<String, String>,
+    pub mechanics_parameters: IndexMap<String, JsonMap>,
+    pub mechanics_pre_entities: IndexMap<String, JsonMap>,
+    pub mechanics_preparation_scopes: IndexMap<String, Json>,
+    pub mechanics_tool_behaviors: IndexMap<String, ModelToolBehavior>,
+    pub mechanics_tool_names: IndexMap<String, String>,
+    pub messages: Vec<Tagged>,
+    pub missing: Vec<String>,
+    pub mutation_attempted_before_call: bool,
+    pub narration: String,
+    pub native_assistant_content: Option<Vec<JsonMap>>,
+    pub native_chat_metadata: Option<JsonMap>,
+    pub ooc_ack_missing: bool,
+    pub ooc_ack_required: bool,
+    pub opening_footing: Option<JsonMap>,
+    pub opening_request: bool,
+    pub ordered: Vec<ToolCallAssembly>,
+    pub parameters: JsonMap,
+    pub parameters_establish_changes: bool,
+    pub participant_ooc_only: bool,
+    pub participants: Vec<Participant>,
+    pub pending_boundary: Option<ModelDecisionBoundary>,
+    pub pending_narration_facts: Vec<JsonMap>,
+    pub post_commit_tool_required: bool,
+    pub post_mechanics_recovery: bool,
+    pub previous_player_action: Option<String>,
+    pub previous_player_facing_response: Option<String>,
+    pub private_deliberation_correction_message: Option<JsonMap>,
+    pub provider_round: i64,
+    pub provider_tool_call_required: bool,
+    pub provider_tool_schemas: IndexMap<String, JsonMap>,
+    pub required_tool_call_correction_message: Option<JsonMap>,
+    pub required_tool_failures: IndexSet<String>,
+    pub required_transitions: Vec<ModelMechanicsTool>,
+    pub resumed_messages: Vec<Tagged>,
+    /// The revised narration argument as the model sent it.
+    pub revised_narration: Json,
+    pub revised_narration_supplied: bool,
+    pub revised_raw_blocks: Option<Vec<JsonMap>>,
+    pub round_finish_reason: Option<String>,
+    pub round_has_non_narrative_call: bool,
+    pub saved_sequence_results: Vec<JsonMap>,
+    pub selected_raw_blocks: Option<Vec<JsonMap>>,
+    pub sequence_narration_facts: Vec<JsonMap>,
+    pub settled_narration: Option<String>,
+    pub snapshot: Option<CampaignSnapshot>,
+    pub tools: Vec<JsonMap>,
+    pub unsupported_speakers: bool,
+    pub update: JsonMap,
 }
 
-impl TurnLocals {
-    /// `state.exchange_messages`: the round's messages, the same list as `state.messages` once
-    /// the round assigned it (`state.exchange_messages = state.messages`).
-    pub fn exchange_messages_mut(&mut self) -> Local<&mut Vec<Tagged>> {
-        self.exchange_messages.get()?;
-        self.messages.get_mut()
-    }
-}
-
-/// `ProviderTurnState`: the three obligation groups (always assigned) and the turn locals.
+/// The three obligation groups (always assigned) and the turn locals.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ProviderTurnState {
     pub obligations: TurnObligations,
     pub progress: TurnProgress,
     pub decisions: TurnDecisions,
     pub locals: TurnLocals,
+    pub mistakes: Mistakes,
+}
+
+/// A value an earlier step of the tool call chose; its absence is the owner's internal fault.
+pub fn chosen<'a, T>(value: &'a Option<T>, what: &str) -> CodedResult<&'a T> {
+    value
+        .as_ref()
+        .ok_or_else(|| CodedError::new("internal_error", format!("the tool call has no {what} yet")))
 }

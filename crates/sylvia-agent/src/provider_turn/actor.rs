@@ -1,6 +1,5 @@
-//! The engine's own turn work (T6b): a required automatic transition
-//! (`execute_required_transition`) and an isolated participant's decision
-//! (`run_required_actor_decision`, with `agent/_actor_decisions.py`'s `run_actor_decision`).
+//! The engine's own turn work: a required automatic transition (`execute_required_transition`)
+//! and an isolated participant's decision (`run_required_actor_decision`).
 //!
 //! A transition runs the package's one bookkeeping operation with no model call and reports its
 //! committed result to the GM. A participant decides in its own private model context: only
@@ -36,7 +35,6 @@ fn rejected_with(message: &str, code: &str) -> CodedError {
     CodedError::new(code, message).with_error_type("CommandRejected")
 }
 
-/// `json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))`.
 fn canonical(value: &Json) -> String {
     json::dumps(value, Dump::CANONICAL)
 }
@@ -47,9 +45,8 @@ fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
 
 // ── the required transition ────────────────────────────────────────────────────────────────
 
-/// `execute_required_transition(state, provider_input, turn_id=...)`: the package's one
-/// automatic engine transition, run with an empty command (the owner never supplies or guesses
-/// its arguments), its committed result reported to the GM.
+/// The package's one automatic engine transition, run with an empty command (the owner never
+/// supplies or guesses its arguments), its committed result reported to the GM.
 pub async fn execute_required_transition(
     adapter: &Arc<ProviderSessionAdapter>,
     state: &mut ProviderTurnState,
@@ -57,7 +54,7 @@ pub async fn execute_required_transition(
     turn_id: &str,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    let transitions = state.locals.required_transitions.get()?.clone();
+    let transitions = state.locals.required_transitions.clone();
     if transitions.len() != 1 {
         return Err(rejected_with(
             "Ruleset exposed more than one automatic engine transition",
@@ -77,12 +74,12 @@ pub async fn execute_required_transition(
         .into());
     }
     let owner = adapter.turn_owner()?;
-    let campaign_id = state.locals.campaign_id.value()?;
+    let campaign_id = state.locals.campaign_id.clone();
     let before = owner.snapshot(&campaign_id).await?;
     let action_id = format!("action-{}", (adapter.ids)());
     let feedback = ProviderActionFeedback::new();
     let session_id = input.session.session_id().to_owned();
-    let discovery_id = state.locals.discovery_id.value()?;
+    let discovery_id = state.locals.discovery_id.clone();
     owner.record_admin_full_audit(object(vec![
         ("kind", json!("automatic_engine_transition_requested")),
         ("campaign_id", json!(campaign_id)),
@@ -137,7 +134,7 @@ pub async fn execute_required_transition(
         }
     }
     let current_entities = current_referenced_entities(&entity_parameters, &after.state.state);
-    let display_names: IndexMap<String, String> = state.locals.entity_display_names.get()?.clone();
+    let display_names: IndexMap<String, String> = state.locals.entity_display_names.clone();
     let facts = mechanics_narration_facts(
         &transition.name,
         &result_payload,
@@ -147,11 +144,11 @@ pub async fn execute_required_transition(
         Some(&combat),
         Some(&display_names),
     )?;
-    state.locals.facts.set(Some(facts.clone()));
-    state.locals.pending_narration_facts.get_mut()?.push(facts.clone());
-    state.progress.any_commit_in_exchange.set(true);
+    state.locals.facts = Some(facts.clone());
+    state.locals.pending_narration_facts.push(facts.clone());
+    state.progress.any_commit_in_exchange = true;
     if input.session.role() == WriterRole::Dm {
-        state.progress.campaign_file_disposition_in_exchange.set(false);
+        state.progress.campaign_file_disposition_in_exchange = false;
     }
     let terminal_status = terminal.event_type.as_str();
     let transition_result = object(vec![
@@ -161,7 +158,7 @@ pub async fn execute_required_transition(
         ("result", result_payload),
         ("current_entities", Json::Object(current_entities)),
     ]);
-    state.locals.messages.get_mut()?.push(Tagged::plain(object(vec![
+    state.locals.messages.push(Tagged::plain(object(vec![
         ("role", json!("system")),
         (
             "content",
@@ -174,16 +171,16 @@ pub async fn execute_required_transition(
     ])));
     // No model call or result accompanies this transition, so its facts are saved alone, in the
     // order they joined the live facts. Replay pairs results with calls and skips this.
-    let inference_id = state.locals.inference_id.value()?;
+    let inference_id = state.locals.inference_id.clone();
     let mut payload = object(vec![("kind", json!("provider_tool_results"))]);
-    for (key, value) in state.locals.context_fields.get()? {
+    for (key, value) in &state.locals.context_fields {
         payload.insert(key.clone(), value.clone());
     }
     payload.insert("turn_id".into(), json!(turn_id));
     payload.insert("inference_id".into(), json!(inference_id));
     payload.insert(
         "basis_message_id".into(),
-        state.locals.basis_message_id.value()?.map_or(Json::Null, Json::String),
+        state.locals.basis_message_id.clone().map_or(Json::Null, Json::String),
     );
     payload.insert("results".into(), json!([]));
     payload.insert("narration_facts".into(), json!([facts]));
@@ -209,8 +206,7 @@ pub async fn execute_required_transition(
 
 // ── the isolated participant ───────────────────────────────────────────────────────────────
 
-/// `run_required_actor_decision(state, provider_input, turn_id=...)`: the participant decides,
-/// its public result is saved as evidence and reported to the GM.
+/// The participant decides, its public result is saved as evidence and reported to the GM.
 pub async fn run_required_actor_decision(
     adapter: &Arc<ProviderSessionAdapter>,
     state: &mut ProviderTurnState,
@@ -218,12 +214,12 @@ pub async fn run_required_actor_decision(
     turn_id: &str,
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
-    let request = state.locals.actor_request.get()?.clone().expect("a requested actor decision");
+    let request = state.locals.actor_request.clone().expect("a requested actor decision");
     let public_result = run_actor_decision(adapter, input, &request, events).await?;
     let payload = object(vec![
         ("kind", json!("isolated_participant_result")),
         ("turn_id", json!(turn_id)),
-        ("basis_message_id", state.locals.basis_message_id.value()?.map_or(Json::Null, Json::String)),
+        ("basis_message_id", state.locals.basis_message_id.clone().map_or(Json::Null, Json::String)),
         ("inference_id", json!(request.decision_id)),
         ("public_result", Json::Object(public_result.clone())),
     ]);
@@ -233,13 +229,13 @@ pub async fn run_required_actor_decision(
             payload,
         })
         .await?;
-    state.locals.messages.get_mut()?.push(Tagged::plain(participant_result_message(&public_result)));
-    state.progress.any_commit_in_exchange.set(true);
+    state.locals.messages.push(Tagged::plain(participant_result_message(&public_result)));
+    state.progress.any_commit_in_exchange = true;
     Ok(())
 }
 
-/// `_participant_result_message(result)`: the committed participant event, as public engine
-/// data (`json.dumps(..., sort_keys=True)` with the default separators).
+/// The committed participant event, as public engine data (`json.dumps(..., sort_keys=True)` with
+/// the default separators).
 pub fn participant_result_message(result: &JsonMap) -> JsonMap {
     object(vec![
         ("role", json!("user")),
@@ -254,7 +250,7 @@ pub fn participant_result_message(result: &JsonMap) -> JsonMap {
     ])
 }
 
-/// `_compatibility(provider)`: the route a participant's saved context belongs to.
+/// The route a participant's saved context belongs to.
 fn compatibility(adapter: &ProviderSessionAdapter) -> (Option<String>, Option<String>) {
     let model = adapter.provider().model_info();
     (model.map(|model| model.transport.clone()), model.map(|model| model.wire_model_id().to_owned()))
@@ -289,8 +285,7 @@ fn select_actor_action_tool() -> JsonMap {
     }
 }
 
-/// `run_actor_decision(owner, provider, provider_input, request, owner_id=..., stream=...)`: an
-/// engine command from the participant's own model exchange, and only a complete committed
+/// An engine command from the participant's own model exchange, and only a complete committed
 /// exchange kept as its context.
 pub async fn run_actor_decision(
     adapter: &Arc<ProviderSessionAdapter>,

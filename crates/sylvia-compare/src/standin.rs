@@ -39,6 +39,9 @@
 //! - `[full-context:<n>]` makes the first request answering that player message report `n`
 //!   prompt tokens, as a server that cut the prompt to fit an `n`-token window reports.
 //!   The marker is left out of the echoed narration.
+//! - `[prose-only]` makes every request answering that player message answer with the narration
+//!   only, never a tool call, as qwen3:14b did on SRD Lite: Sylvia's corrections ask for
+//!   the required Campaign File call until the turn stops and asks the player.
 //! - `[think-only]` makes the first request answering that player message spend its whole reply
 //!   thinking: reasoning only, no text or call, cut off at its length limit, as a thinking model
 //!   does when its allowance is too small. The marker is left out of the echoed narration.
@@ -776,6 +779,9 @@ fn plan_reply(request: &Json, player: &str, narration: Narration) -> Reply {
     if let Some(reply) = marker_call(request, player) {
         return reply;
     }
+    if player.contains(PROSE_ONLY) {
+        return Reply::Text(TURN_REPLY.into());
+    }
     let reply = file_reply(request, player, narration);
     match reply {
         Reply::ToolCall { tool, arguments, .. } if player.contains(FILE_AS_TEXT) => {
@@ -784,6 +790,9 @@ fn plan_reply(request: &Json, player: &str, narration: Narration) -> Reply {
         reply => reply,
     }
 }
+
+/// `[prose-only]`: narration only, never a tool call.
+const PROSE_ONLY: &str = "[prose-only]";
 
 /// `[file-as-text]`: the Campaign File update written as JSON text.
 const FILE_AS_TEXT: &str = "[file-as-text]";
