@@ -157,7 +157,7 @@ const FIXTURES = [
     name: 'a failed reply the player discards takes their new message instead of Retry',
     async run(owner) {
       const row = await owner.campaign('Contract Discard');
-      const failed = owner.submit(row, '[fail] I open the door.');
+      const failed = owner.submit(row, '[fail] I force the gate.');
       assert.match(await rejection(failed.result), /^provider_error: /);
       const [offer] = await owner.projection(row);
       assert.equal(offer.safe_payload.can_redirect, false, 'a failure cannot be redirected unasked');
