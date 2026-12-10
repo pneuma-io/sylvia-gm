@@ -10,8 +10,9 @@ use sylvia_provider::{Provider, ProviderRequest};
 /// `collect_reply(provider, messages, request_options=...)`: stream one plain completion and
 /// join its visible text; reasoning is never shown. No tools are offered. The reply may take as
 /// long as it keeps streaming; a [`SILENCE_SECONDS`](sylvia_provider::types::SILENCE_SECONDS)
-/// silence ends it. A failure the stream reports ends the reply with it; dropping the stream
-/// closes it, as Python's `aclose`.
+/// silence ends it. A failure the stream reports ends the reply with it, even before its first
+/// chunk: the chat can neither show a retry wait nor stop one, so its stream is not retried, and
+/// the page keeps the message to send again. Dropping the stream closes it, as Python's `aclose`.
 pub async fn collect_reply(
     provider: Arc<dyn Provider>,
     messages: Vec<JsonMap>,
@@ -24,12 +25,15 @@ pub async fn collect_reply(
         timeout: sylvia_provider::types::SILENCE_SECONDS,
         options: request_options,
     };
-    let mut stream = provider.generate_stream(request);
-    let mut reply = String::new();
-    while let Some(chunk) = stream.next().await {
-        reply.push_str(&chunk?.content);
-    }
-    Ok(reply)
+    sylvia_provider::retry::without_stream_retry(async move {
+        let mut stream = provider.generate_stream(request);
+        let mut reply = String::new();
+        while let Some(chunk) = stream.next().await {
+            reply.push_str(&chunk?.content);
+        }
+        Ok(reply)
+    })
+    .await
 }
 
 #[cfg(test)]

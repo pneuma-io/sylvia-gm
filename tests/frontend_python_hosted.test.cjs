@@ -343,9 +343,13 @@ test('the turn lifecycle keeps send locked until terminal or recovery', () => {
   assert.ok(dmRender.includes('safe_payload: { ...terminal, ...(projection.safe_payload || {}) }'));
   assert.ok(retryCard.includes('payload.saved_changes === true'));
   assert.ok(retryCard.includes('recovery_kind'));
-  // An interrupted turn leaves the box open; sending then asks on the turn's card.
-  assert.ok(js.includes("const unresolvedDmTurn = state.activeSessionRole === 'dm' && activityIsWorking(activity);"));
+  // An interrupted turn leaves the box open; sending then asks on the turn's card. While the GM
+  // works or queued actions save, a plain message queues and goes when the turn ends (G22, G23).
+  assert.ok(!js.includes('unresolvedDmTurn'));
   assert.ok(submit.includes('activity.heldSend = { text };'));
+  before(submit, 'if (plainDmInput && (activityIsWorking(activity) || queueLane?.pending)) {', 'const command = {');
+  assert.ok(submit.includes('releaseQueuedSend(sessionId);'));
+  assert.ok(js.includes('if (!lane.pending) releaseQueuedSend(context.sessionId);'), 'sent when the lane drains');
 });
 
 test('campaign confirmation and handoff are single flight', () => {

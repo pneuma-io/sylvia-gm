@@ -74,6 +74,8 @@ struct Progress {
     last_operation: Option<String>,
     correction: bool,
     revision: i64,
+    /// The phase a retry wait interrupted, restored when the request goes on.
+    before_retry: Option<String>,
 }
 
 /// `AttemptProgress`: observed transitions; polling never changes the last-activity clock.
@@ -107,6 +109,7 @@ impl AttemptProgress {
                 last_operation: None,
                 correction: false,
                 revision: 0,
+                before_retry: None,
             }),
         }
     }
@@ -144,6 +147,34 @@ impl AttemptProgress {
             state.last_operation = Some(operation);
         }
         Ok(())
+    }
+
+    /// A request waiting to be tried again (`Some(reason)`: `unreachable`, `rate_limited` or
+    /// `failed`), shown as the phase `waiting_to_retry` with the reason as its operation; `None`
+    /// once it goes on or gives up, which restores the phase the wait interrupted.
+    pub fn waiting_to_retry(&self, reason: Option<&str>) {
+        let mut state = self.lock();
+        if state.ended.is_some() || state.phase == "stopping" {
+            return;
+        }
+        match reason {
+            Some(reason) => {
+                if state.phase != "waiting_to_retry" {
+                    state.before_retry = Some(state.phase.clone());
+                }
+                state.phase = "waiting_to_retry".into();
+                state.operation = Some(reason.to_owned());
+            }
+            None => {
+                let Some(phase) = state.before_retry.take() else { return };
+                if state.phase == "waiting_to_retry" {
+                    state.phase = phase;
+                    state.operation = None;
+                }
+            }
+        }
+        state.last = (self.clock)();
+        state.revision += 1;
     }
 
     /// `observe()`: record receipt without exposing provider text or restarting the phase.

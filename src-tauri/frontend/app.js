@@ -166,6 +166,7 @@ const SylviaGMFrontend = (() => {
     restoreDisconnectedStream,
     retry,
     saveSelectedSessionDraft,
+    editQueuedSend,
     setBrowserVisibility,
     signalActiveStreamDisconnect,
     startProjectionPolling,
@@ -942,6 +943,7 @@ const SylviaGMFrontend = (() => {
     $('send-btn').addEventListener('click', () => {
       void submitInput($('player-input').value);
     });
+    $('composer-queued-edit').addEventListener('click', editQueuedSend);
     $('compact-context-btn')?.addEventListener('click', () => {
       $('session-menu').open = false;
       void submitInput('/compact');

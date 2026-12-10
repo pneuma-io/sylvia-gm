@@ -260,6 +260,15 @@
     return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
   }
   // Correlation comes from saved ingress metadata, never arrival timing or narration text.
+  // A request waiting to be tried again, named by the session's provider (its display name only:
+  // provider IDs are internal). Stop stays available throughout the wait.
+  function retryWaitStatus(reason, context) {
+    const providerId = context?.session?.provider_id;
+    const choice = state.modelChoices.find((candidate) => candidate.provider_id === providerId);
+    const provider = choice?.provider_name || 'the model provider';
+    if (reason === 'rate_limited') return `${provider} asked Sylvia to slow down, retrying…`;
+    return `Can't reach ${provider}, retrying…`;
+  }
   function groupedAgentActivity(messages, cards, context, role, liveActivity = null) {
     const groups = new Map();
     const hidden = new Set();
@@ -395,6 +404,7 @@
       provider: 'Waiting for model',
       tool: 'Waiting for tool',
       retrying: 'Retrying',
+      waiting_to_retry: 'Retrying',
       compacting: 'Compacting context',
       stopping: 'Stopping',
     };
@@ -415,6 +425,7 @@
         }[phase] ||
         'Working';
       if (live && phase === 'tool') status = operations[progress?.operation] || phases.tool;
+      if (live && phase === 'waiting_to_retry') status = retryWaitStatus(progress?.operation, context);
       if (live && role === 'builder' && group.lastStage) status += ` · Last: ${group.lastStage}`;
       const timing = progress || group.timing;
       const elapsed = activityDuration(timing?.elapsed_ms);
