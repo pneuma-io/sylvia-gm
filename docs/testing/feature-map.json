@@ -18,7 +18,31 @@
     {
       "id": "play.take-action",
       "name": "Take a player action",
-      "status": "unmapped"
+      "status": "mapped",
+      "surfaces": ["GM conversation", "Player panel"],
+      "promises": [
+        {
+          "promise": "No GM action is accepted and then fails later for a reason the engine could have checked at the start, and every pending state has an exit.",
+          "contracts": [
+            "docs/design/engine-actions.md#1-the-promise",
+            "docs/architecture/alpha-architecture-contract.md#82-e-a--g1-mechanics-commit"
+          ],
+          "checks": [
+            {"kind": "owner-contract", "selector": "crates/sylvia-owner/tests/action_guarantee.rs::every_tool_keeps_the_promise"},
+            {"kind": "owner-contract", "selector": "crates/sylvia-owner/tests/action_guarantee.rs::saved_regressions_keep_the_promise"}
+          ]
+        },
+        {
+          "promise": "Refusal does not secretly apply the rejected mechanical effect.",
+          "contracts": [
+            "docs/design/engine-actions.md#7-precise-refusals",
+            "docs/architecture/alpha-architecture-contract.md#82-e-a--g1-mechanics-commit"
+          ],
+          "checks": [
+            {"kind": "owner-contract", "selector": "crates/sylvia-owner/tests/action_guarantee.rs::every_tool_keeps_the_promise"}
+          ]
+        }
+      ]
     },
     {
       "id": "play.resolve-choice",

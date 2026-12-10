@@ -618,6 +618,80 @@ fn execute_on(
     })))
 }
 
+/// A failure the call's own inputs or the campaign's saved state caused, as the refusal the GM can
+/// act on instead of a Ruleset defect: a state the Ruleset reads that this campaign never saved; a
+/// spatial query refusing a value at `$.<input>`, an input the call gave, or at a path inside the
+/// one input that holds it; or a saved mapping that lacks the key an input named. Anything else,
+/// or a reason that isn't model-safe, stays a defect.
+fn input_refusal(message: &str, cause: Option<&str>, command: &ActionCommand) -> Option<DomainError> {
+    let parameters = &command.parameters;
+    let quoted = |text: &str, after: &str| -> Option<String> {
+        let rest = &text[text.find(after)? + after.len()..];
+        Some(rest[..rest.find('\'')?].to_owned())
+    };
+    let reason = if let Some(path) = quoted(message, "Runtime state-bound parameter '") {
+        format!("This campaign has no saved {path}, which this action needs.")
+    } else {
+        let cause = cause?;
+        let innermost = cause.rsplit("failed: ").next().unwrap_or(cause).trim_end_matches(['"', ')']);
+        if let Some(at) = innermost.rfind(" at $.") {
+            let path: String = innermost[at + 6..]
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '[' | ']'))
+                .collect();
+            let problem = innermost[..at].trim_end_matches('.');
+            let input: String = path.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            if parameters.contains_key(&input) {
+                format!("Input '{input}' is refused: {problem}.")
+            } else {
+                let (input, place) = holder(command, &path)?;
+                format!("Input '{input}' is refused at {place}: {problem}.")
+            }
+        } else {
+            let key = quoted(innermost, "Mapping key '")?;
+            let field = quoted(innermost, "for field '")?;
+            let input = parameters.iter().find(|(_, value)| value.as_str() == Some(key.as_str()))?.0;
+            format!("Input '{input}' names '{key}', which {field} doesn't have.")
+        }
+    };
+    DomainError::ruleset_precondition_rejected(&reason, &[]).ok()
+}
+
+/// The one input holding a value at `path` (`map.id`, `entities[0].position`), itself or as an item
+/// of a list, as the input's name and the full path: a spatial query reports a path inside the
+/// scene it was given, and a scene comes from an input such as `combat_scenes`. `None` when no
+/// input, or more than one, holds the path.
+fn holder(command: &ActionCommand, path: &str) -> Option<(String, String)> {
+    let at = |mut value: &Json| -> Option<()> {
+        for segment in path.split('.') {
+            let (key, index) = match segment.split_once('[') {
+                Some((key, rest)) => (key, Some(rest.trim_end_matches(']').parse::<usize>().ok()?)),
+                None => (segment, None),
+            };
+            value = value.get(key)?;
+            if let Some(index) = index {
+                value = value.get(index)?;
+            }
+        }
+        Some(())
+    };
+    let mut found = Vec::new();
+    for (name, value) in &command.parameters {
+        if at(value).is_some() {
+            found.push((name.clone(), format!("{name}.{path}")));
+        }
+        for (index, item) in value.as_array().into_iter().flatten().enumerate() {
+            if at(item).is_some() {
+                found.push((name.clone(), format!("{name}[{index}].{path}")));
+            }
+        }
+    }
+    match found.as_slice() {
+        [one] => Some(one.clone()),
+        _ => None,
+    }
+}
+
 /// The mechanic run inside Python's `try`: a `RulesetPreconditionRejected` is raised; any other
 /// failure, an unsafe outcome or one that writes outside the package's state is a Ruleset defect,
 /// recorded in the admin audit, and commits the safe failure outcome.
@@ -647,7 +721,12 @@ fn run_mechanic(
         Err(MechanicFailure::PortPending(what)) => {
             return Err(ExecuteFailure::Store(StoreError::Coded(CodedError::new(PORT_PENDING, what))))
         }
-        Err(MechanicFailure::Failed { message, cause, .. }) => return defect(message, cause),
+        Err(MechanicFailure::Failed { message, cause, .. }) => {
+            if let Some(refusal) = input_refusal(&message, cause.as_deref(), command) {
+                return Err(refusal.into());
+            }
+            return defect(message, cause);
+        }
     };
     if let Err(message) = owned_outcome(&outcome) {
         return defect(message, None);

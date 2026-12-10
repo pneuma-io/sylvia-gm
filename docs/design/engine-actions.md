@@ -449,40 +449,61 @@ dry-run.
 
 ## 9. The guarantee test over every action tool
 
-`crates/sylvia-app/tests/action_guarantee.rs`, check kind `owner-contract`. It runs generated
+`crates/sylvia-owner/tests/action_guarantee.rs`, check kind `owner-contract`. It runs generated
 calls against the real owner and SQLite, and compares them with a small model of the promise.
+It lives with the owner's tests because it builds its campaigns with the Builder's scenario
+preparation (`sylvia-agent`), which `sylvia-app` can't depend on.
 
-- **Fixtures.** The bundled Rift Awakening ready campaign, in a mapped combat scene, in a mapped
-  exploration scene, and in theatre of the mind.
-- **Generated calls, for every action, flow and exit tool in the inventory**, built from its
-  schema:
-  - choices only, with every fact omitted;
-  - with facts that contradict the map;
-  - with the target out of range;
-  - with random schema-valid values;
+- **Fixtures**, each built once and copied for every case. The bundled Rift Awakening bard and
+  an SRD wolf prepared with its scores:
+  - in a mapped fight, the wolf 30 ft away, the bard's turn begun;
+  - the same with the wolf 300 ft away;
+  - on the same map after the fight ended (mapped exploration);
+  - with no map and no fight (theatre of the mind). SRD Lite starts every fight on a map, so
+    theatre of the mind is out of combat.
+- **Generated calls, for every public tool in the package record**, built from its schema:
+  - choices only, with every fact omitted, in the mapped fight and in mapped exploration;
+  - with facts that contradict the map, in the same two;
+  - with the target out of range (the far fight);
+  - with random schema-valid values: every model-visible input, optional ones and facts
+    included, any integer in range, and an id nothing is saved under;
   - in theatre of the mind, with each needed fact missing.
 
-  All 117 implemented spells run through all five shapes. That extends 0.3.29's four-shape
-  spell sweep to every action tool.
-- **The model** is a few dozen lines that know only the promise, not the Ruleset. It checks
-  that:
-  1. a refusal leaves the campaign revision unchanged, has a refusal code and a reason, names a
-     field path when an input caused it, and is never `tool_execution_failed`;
-  2. an accepted call that opened a pending state can be completed;
-  3. the abandon and expiry exits always work from any pending state. A spans-turns state
-     expires by its declared rule (Concentration broken, another action, its duration);
-  4. after any sequence, ending the turn and ending the fight succeed. They resolve every
-     turn-bound state first, and leave each state that spans turns as its row in section 6
-     says;
+  The 117 implemented spells run through all five shapes as `begin_srd_spell_action`,
+  `cast_spell` and `cast_spell_outside_combat` calls. That extends 0.3.29's four-shape spell
+  sweep to every action tool.
+- **The model** knows only the promise and the Ruleset's own `action_guarantees` declarations,
+  not the rules. It checks that:
+  1. a refusal leaves the campaign revision unchanged, has a refusal code and a reason, is never
+     `tool_execution_failed`, and lists in its field paths every input its reason blames
+     (`input 'NAME'`);
+  2. an accepted call leaves no `action_guarantee_gap` and no failed execution, and a choice it
+     asks takes an answer;
+  3. every pending state an accepted call opened can be completed, and abandoned where its kind
+     has an abandon exit: the test replays the calls up to the opener, calls the exit with the
+     state's id, and the state must be gone;
+  4. after any sequence, ending the turn and ending the fight succeed (or say no fight is
+     running) and leave no declared pending state open. Every SRD Lite kind is turn-bound, so
+     none is left to span turns;
   5. a refused call saved nothing (the existing "Refusal does not secretly apply the rejected
      mechanical effect" promise).
-- **Deterministic.** A fixed seed gives a run of a few minutes in the normal check run, and
-  `SYLVIA_ACTION_GUARANTEE_CASES` allows long runs on boat.dev.
-- **Minimized regressions.** A failing sequence shrinks: first steps, then optional inputs, then
-  values. The smallest case is saved to `crates/sylvia-app/tests/vectors/action_guarantee_regressions.json`,
-  and a separate test replays every saved case on every run.
+- **Deterministic.** Each tool's calls come from its own seeded stream, so a run of some tools
+  repeats the full run's calls. `SYLVIA_ACTION_GUARANTEE_CASES` sets the calls per tool and shape
+  (2 by default) for long runs on boat.dev, `SYLVIA_ACTION_GUARANTEE_TOOLS` limits the tools,
+  `SYLVIA_ACTION_GUARANTEE_SHARD=i/n` takes a share of them, `SYLVIA_ACTION_GUARANTEE_JOBS` sets
+  how many run at once, and `SYLVIA_ACTION_GUARANTEE_VERBOSE` prints every call. `cargo test`
+  skips the sweep; `docs/rust-port/check.sh` runs it as `action-guarantee-1` to `-3`.
+- **Minimized regressions.** A failing case shrinks: first steps, then optional inputs, then
+  values. The test prints the smallest case as a `REGRESSION` line. Once the failure is fixed,
+  the case goes in `crates/sylvia-owner/tests/vectors/action_guarantee_regressions.json`, and
+  `saved_regressions_keep_the_promise` replays every saved case on every `cargo test`.
 - It's Rust, so it needs no Python. It replaces the 0.3.29 Python sweep (removed with #622),
   which no longer runs.
+- **Engine-side input errors** (section 7) the test reaches become refusals in the host
+  (`input_refusal` in `crates/sylvia-app/src/authority/actions.rs`): a state-bound input the
+  campaign has no saved value for; a spatial query refusing a value at `$.<input>` the call
+  gave, or at a path inside the one input that holds it (`combat_scenes[0].map.id`); and a saved mapping without the key an input named. Each names its input in
+  `field_paths`. Anything else stays a defect.
 
 ## 10. The related issues
 
