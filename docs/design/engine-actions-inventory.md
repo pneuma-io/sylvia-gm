@@ -4,7 +4,7 @@
 > `rulesets/srd-lite/package-record.json`. Don't edit it by hand: change an annotation and
 > run the command. `cargo xtask srd-lite check` fails when this file is stale.
 
-Every input the Game Master can give each public SRD Lite 0.3.31 tool, and where its value comes
+Every input the Game Master can give each public SRD Lite 0.3.32 tool, and where its value comes
 from ([Engine actions](engine-actions.md)).
 
 ## How to read it

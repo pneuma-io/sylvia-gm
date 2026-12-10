@@ -1777,6 +1777,13 @@ the ledger resets. Builder and participant requests do not use it.
   naming the fields), so every save has a modifier; a creature saved without scores gets its
   missing saves at turn start, at +0 with a note on the creature when it has no scores. Saved
   campaigns take the update: the review accepts fixed panel casts replaced by a cast template.
+- **Loops over saved lists (SRD Lite 0.3.32).** A Ruleset `for_each` reads its collection only
+  as a parameter or variable name; SRD Lite sets a variable to each saved list it loops over.
+  Before 0.3.32 nine loops named a path and never ran, among them the turn start's loop over the
+  Initiative order: a group fight's turn reached no combatant, so the map offered no castable
+  spells and missing saves stayed unfilled (#839). `cargo xtask srd-lite check` refuses a loop
+  over a path. A creature can't make `begin_srd_creature_attack` against itself; the call is
+  refused before it commits, where before it was accepted and failed (#836).
 - **ChatGPT runtime thread.** On `codex_app_server` the provider keeps the Codex runtime process
   and thread between the requests of a GM turn and between turns. At a Sylvia tool call the turn
   is left waiting, and the next request, which brings the call's result, answers the call inside

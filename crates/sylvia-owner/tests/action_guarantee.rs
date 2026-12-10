@@ -14,8 +14,9 @@
 //! map; the target out of range; random schema-valid values; and theatre of the mind, where no
 //! map answers a fact. They run in four fixtures built once each: the bundled Rift Awakening bard
 //! in a mapped fight with a wolf 30 ft away, the same with the wolf 300 ft away, the map after the
-//! fight (mapped exploration), and the two with no map and no fight (SRD Lite fights always have a
-//! map, so theatre of the mind is out of combat).
+//! fight (mapped exploration), the two with no map and no fight (SRD Lite fights always have a
+//! map, so theatre of the mind is out of combat), the mapped fight on the wolf's turn, and a mapped
+//! group fight of the bard and two wolves.
 //!
 //! Each tool's calls come from its own seeded stream, so a run of some tools
 //! (`SYLVIA_ACTION_GUARANTEE_TOOLS`) repeats the full run's calls. `SYLVIA_ACTION_GUARANTEE_CASES`
@@ -147,10 +148,21 @@ enum Setting {
     Theatre,
     /// The map after the fight ended: mapped exploration.
     Exploring,
+    /// The mapped fight on the wolf's turn: a creature acts.
+    Creature,
+    /// A mapped group fight of the bard and two wolves, the bard's turn begun.
+    Group,
 }
 
 impl Setting {
-    const ALL: [Setting; 4] = [Setting::Mapped, Setting::Far, Setting::Theatre, Setting::Exploring];
+    const ALL: [Setting; 6] = [
+        Setting::Mapped,
+        Setting::Far,
+        Setting::Theatre,
+        Setting::Exploring,
+        Setting::Creature,
+        Setting::Group,
+    ];
 
     fn name(self) -> &'static str {
         match self {
@@ -158,6 +170,8 @@ impl Setting {
             Setting::Far => "far",
             Setting::Theatre => "theatre",
             Setting::Exploring => "exploring",
+            Setting::Creature => "creature",
+            Setting::Group => "group",
         }
     }
 
@@ -180,11 +194,13 @@ enum Shape {
 }
 
 /// Each setting's shapes, run as one sequence of calls: a sequence copies its fixture once.
-const RUNS: [(Setting, &[Shape]); 4] = [
+const RUNS: [(Setting, &[Shape]); 6] = [
     (Setting::Mapped, &[Shape::ChoicesOnly, Shape::ContradictingFacts, Shape::Random]),
     (Setting::Exploring, &[Shape::ChoicesOnly, Shape::ContradictingFacts]),
     (Setting::Far, &[Shape::OutOfRange]),
     (Setting::Theatre, &[Shape::TheatreOfTheMind]),
+    (Setting::Creature, &[Shape::ChoicesOnly, Shape::Random]),
+    (Setting::Group, &[Shape::ChoicesOnly]),
 ];
 
 /// One call: the owner's answer, as the model reads it.
@@ -303,24 +319,41 @@ async fn fixture(directory: &Path, setting: Setting) -> PathBuf {
     create_campaign(&store, &create).await.unwrap();
     assert_eq!(turns::current_open_turn(&store, CAMPAIGN).await.unwrap().as_deref(), Some(TURN));
     let (reach, wolf_x) = if setting == Setting::Far { (400, 300.0) } else { (60, 30.0) };
-    let start = json!({"first_actor": "neri", "second_actor": "wolf-1",
-        "first_surprised": false, "second_surprised": false, "tie_winner": "first",
-        "combat_scenes": [{"format": 1,
-            "map": {"id": "field", "revision": 1, "bounds": {"min": [-reach, -reach, 0], "max": [reach, reach, 20]},
-                    "grid": {"cell_size": 5, "unit": "ft", "origin": [-reach, -reach]},
-                    "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 20}]},
-            "entities": [body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [wolf_x, 0.0, 0.0], "beast")],
-            "geometry": [], "zones": [], "terrain": []}]});
-    let mut steps = vec![(
-        "prepare_srd_creature",
-        json!({"creature_id": "wolf-1", "name": "Wolf", "source": "SRD 5.2.1 Wolf stat block.",
+    let mut entities =
+        vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [wolf_x, 0.0, 0.0], "beast")];
+    if setting == Setting::Group {
+        entities.push(body("wolf-2", [0.0, 30.0, 0.0], "beast"));
+    }
+    let scenes = json!([{"format": 1,
+        "map": {"id": "field", "revision": 1, "bounds": {"min": [-reach, -reach, 0], "max": [reach, reach, 20]},
+                "grid": {"cell_size": 5, "unit": "ft", "origin": [-reach, -reach]},
+                "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 20}]},
+        "entities": entities, "geometry": [], "zones": [], "terrain": []}]);
+    let wolf = |id: &str| {
+        json!({"creature_id": id, "name": "Wolf", "source": "SRD 5.2.1 Wolf stat block.",
         "armor_class": 12, "hit_points": 11, "speed": 40, "size_rank": 2, "initiative_modifier": 2,
         "creature_type": "beast", "strength_score": 14, "dexterity_score": 15, "constitution_score": 12,
-        "intelligence_score": 3, "wisdom_score": 12, "charisma_score": 6}),
-    )];
-    if setting != Setting::Theatre {
-        steps.push(("start_combat_encounter_entities", start));
-        steps.push(("begin_combat_turn", json!({})));
+        "intelligence_score": 3, "wisdom_score": 12, "charisma_score": 6})
+    };
+    let mut steps = vec![("prepare_srd_creature", wolf("wolf-1"))];
+    match setting {
+        Setting::Theatre => {}
+        Setting::Group => {
+            steps.push(("prepare_srd_creature", wolf("wolf-2")));
+            steps.push((
+                "start_group_combat_encounter",
+                json!({"combatants": ["neri", "wolf-1", "wolf-2"], "combat_scenes": scenes}),
+            ));
+            steps.push(("begin_combat_turn", json!({})));
+        }
+        _ => {
+            steps.push((
+                "start_combat_encounter_entities",
+                json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first", "combat_scenes": scenes}),
+            ));
+            steps.push(("begin_combat_turn", json!({})));
+        }
     }
     let mut sequence = 0;
     for (tool, parameters) in steps {
@@ -329,20 +362,36 @@ async fn fixture(directory: &Path, setting: Setting) -> PathBuf {
             other => panic!("fixture {} {tool}: {}", setting.name(), other.describe()),
         }
     }
-    // The bard acts in every fight fixture, whichever way initiative fell.
+    // Whichever way initiative fell, the bard acts in each fight fixture, the wolf in `Creature`.
+    let actor = if setting == Setting::Creature { "wolf-1" } else { "neri" };
+    let advance = if setting == Setting::Group {
+        "advance_group_combat_encounter_turn"
+    } else {
+        "advance_combat_encounter_turn"
+    };
     let active = |state: &JsonMap| {
         state.get(&format!("{PACKAGE}.combat")).map(|combat| combat["active_actor"].clone())
     };
-    if setting != Setting::Theatre
-        && active(&snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.state) != Some(json!("neri"))
-    {
-        for tool in ["end_combat_turn", "advance_combat_encounter_turn", "begin_combat_turn"] {
-            let parameters = json!({});
-            match call(&store, &mut sequence, tool, &parameters).await {
+    for _ in 0..3 {
+        if setting == Setting::Theatre
+            || active(&snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.state) == Some(json!(actor))
+        {
+            break;
+        }
+        for tool in ["end_combat_turn", advance, "begin_combat_turn"] {
+            match call(&store, &mut sequence, tool, &json!({})).await {
                 Answer::Committed { .. } => {}
                 other => panic!("fixture {} {tool}: {}", setting.name(), other.describe()),
             }
         }
+    }
+    if setting != Setting::Theatre {
+        assert_eq!(
+            active(&snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.state),
+            Some(json!(actor)),
+            "fixture {}",
+            setting.name()
+        );
     }
     if setting == Setting::Exploring {
         match call(&store, &mut sequence, "end_combat_encounter", &json!({"end_reason": "fighting_stopped"}))
