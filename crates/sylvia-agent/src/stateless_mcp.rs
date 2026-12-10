@@ -232,7 +232,8 @@ pub fn sequence_selection_contract(surface: &JsonMap, action: &JsonMap) -> JsonM
 /// projection. Its scalar values (a map revision, an actor reference field) are kept; each
 /// collection of identified items (a list of objects with an `id`, or a mapping from id to object)
 /// becomes its items' `id`, with their `label`, `actor_ref` and `position` where they have one;
-/// everything else is named in `omitted` and is read from campaign state. The full projections
+/// everything else is named in `omitted` (sorted, as are a mapping's items by id) and is read from
+/// campaign state. The full projections
 /// (every creature's record, the inventory's catalogue) overran a provider's tool-result limit.
 pub fn selectable_surface(surface: &Json) -> Json {
     let data = surface.get("data").and_then(Json::as_object);
@@ -265,7 +266,10 @@ pub fn selectable_surface(surface: &Json) -> Json {
                     .as_object()
                     .filter(|records| !records.is_empty() && records.values().all(Json::is_object))
                     .map(|records| {
-                        records.iter().map(|(id, record)| item(&Json::from(id.as_str()), record)).collect()
+                        // A mapping's order is not data: its items are listed by id.
+                        let mut ids: Vec<&String> = records.keys().collect();
+                        ids.sort();
+                        ids.into_iter().map(|id| item(&Json::from(id.as_str()), &records[id])).collect()
                     })
             });
         match (listed, value) {
@@ -276,6 +280,7 @@ pub fn selectable_surface(surface: &Json) -> Json {
             (None, _) => omitted.push(Json::from(key.as_str())),
         }
     }
+    omitted.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
     json!({
         "id": surface.get("id"),
         "title": surface.get("title"),
@@ -466,7 +471,7 @@ mod selectable_surface_tests {
                     ],
                     "zones": []
                 },
-                "omitted": ["terrain", "map"]
+                "omitted": ["map", "terrain"]
             })
         );
         let party = json!({
