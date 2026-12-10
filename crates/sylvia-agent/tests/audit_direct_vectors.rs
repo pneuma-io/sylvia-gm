@@ -28,6 +28,7 @@ use sylvia_agent::provider_session::context::{saved_action_sequence_results, Pro
 use sylvia_agent::stateless_mcp::campaign_file::{commit_campaign_file, read_reference, search_knowledge};
 use sylvia_agent::stateless_mcp::execute::execute_action;
 use sylvia_agent::stateless_mcp::listing::list_tools;
+use sylvia_agent::stateless_mcp::selectable_surface;
 use sylvia_agent::stateless_mcp::{call_action_sequence_tool, AuthorityFailure, ModelMechanicsTool};
 use sylvia_base::testing::assert_same_json;
 use sylvia_base::JsonMap;
@@ -192,7 +193,15 @@ async fn mcp(name: &str, case: &J) {
         (Err(error), Some(raised)) => assert_same_json(&error_json(&error), &expected_error(raised), name),
         (Ok(found), None) => {
             if start["method"] != "execute_action" {
-                assert_same_json(&found, &common::unmarked(&end["result"]), name);
+                let mut expected = common::unmarked(&end["result"]);
+                // The controls read lists each panel's selectable items, not its whole projection,
+                // so the recorded panels are reduced the same way before they are compared.
+                if arguments["name"] == "read_action_sequence_controls" {
+                    if let Some(surfaces) = expected.get("surfaces").and_then(J::as_array) {
+                        expected["surfaces"] = J::Array(surfaces.iter().map(selectable_surface).collect());
+                    }
+                }
+                assert_same_json(&found, &expected, name);
             }
         }
         (found, raised) => panic!("{name}: Rust {found:?}, Python raised {raised:?}"),

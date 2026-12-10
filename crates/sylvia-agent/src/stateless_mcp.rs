@@ -228,6 +228,69 @@ pub fn sequence_selection_contract(surface: &JsonMap, action: &JsonMap) -> JsonM
     contract
 }
 
+/// A panel as the controls read gives it: what a selection can name, not the panel's whole
+/// projection. Its scalar values (a map revision, an actor reference field) are kept; each
+/// collection of identified items (a list of objects with an `id`, or a mapping from id to object)
+/// becomes its items' `id`, with their `label`, `actor_ref` and `position` where they have one;
+/// everything else is named in `omitted` (sorted, as are a mapping's items by id) and is read from
+/// campaign state. The full projections
+/// (every creature's record, the inventory's catalogue) overran a provider's tool-result limit.
+pub fn selectable_surface(surface: &Json) -> Json {
+    let data = surface.get("data").and_then(Json::as_object);
+    let (mut values, mut choices, mut omitted) = (Vec::new(), Vec::new(), Vec::new());
+    let item = |id: &Json, record: &Json| {
+        let label = record
+            .pointer("/display/label")
+            .or_else(|| record.get("label"))
+            .or_else(|| record.get("name"))
+            .or_else(|| record.pointer("/data/name"))
+            .filter(|label| label.is_string());
+        let mut entry = vec![("id".to_owned(), id.clone())];
+        entry.extend(label.map(|label| ("label".to_owned(), label.clone())));
+        for key in ["actor_ref", "position"] {
+            entry.extend(
+                record.get(key).filter(|value| !value.is_null()).map(|value| (key.to_owned(), value.clone())),
+            );
+        }
+        Json::from_iter(entry)
+    };
+    for (key, value) in data.into_iter().flatten() {
+        // An empty list says there are none (no zones on the map), so it is kept.
+        let identified = |items: &[Json]| items.iter().all(|i| i.get("id").is_some());
+        let listed: Option<Vec<Json>> = value
+            .as_array()
+            .filter(|items| identified(items))
+            .map(|items| items.iter().map(|record| item(&record["id"], record)).collect())
+            .or_else(|| {
+                value
+                    .as_object()
+                    .filter(|records| !records.is_empty() && records.values().all(Json::is_object))
+                    .map(|records| {
+                        // A mapping's order is not data: its items are listed by id.
+                        let mut ids: Vec<&String> = records.keys().collect();
+                        ids.sort();
+                        ids.into_iter().map(|id| item(&Json::from(id.as_str()), &records[id])).collect()
+                    })
+            });
+        match (listed, value) {
+            (Some(items), _) => choices.push((key.clone(), Json::Array(items))),
+            (None, Json::String(_) | Json::Number(_) | Json::Bool(_) | Json::Null) => {
+                values.push((key.clone(), value.clone()))
+            }
+            (None, _) => omitted.push(Json::from(key.as_str())),
+        }
+    }
+    omitted.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+    json!({
+        "id": surface.get("id"),
+        "title": surface.get("title"),
+        "renderer": surface.get("renderer"),
+        "values": Json::from_iter(values),
+        "choices": Json::from_iter(choices),
+        "omitted": omitted,
+    })
+}
+
 fn key_error(key: &str) -> CodedError {
     CodedError::new("internal_error", sylvia_base::text::repr(key)).with_error_type("KeyError")
 }
@@ -291,7 +354,7 @@ pub async fn call_action_sequence_tool(
                 panels.get("direct_actions_available").cloned().unwrap_or(Json::Bool(false)),
             );
             payload.insert("controls".into(), Json::Array(controls));
-            payload.insert("surfaces".into(), Json::Array(surfaces));
+            payload.insert("surfaces".into(), Json::Array(surfaces.iter().map(selectable_surface).collect()));
             return Ok(payload);
         }
         "read_action_sequence" => owner
@@ -370,5 +433,62 @@ mod derived_fact_tests {
         };
         assert_eq!(safe_error(refusal(Some(&details)))["derived_facts"], json!([fact]));
         assert!(safe_error(refusal(Some(&MechanicsDetails::default()))).get("derived_facts").is_none());
+    }
+}
+
+#[cfg(test)]
+mod selectable_surface_tests {
+    use super::selectable_surface;
+    use serde_json::json;
+
+    /// The controls read gives a panel's scalars and its identified items, not its projection.
+    #[test]
+    fn a_surface_is_its_selectable_items() {
+        let map = json!({
+            "id": "srd-coordinate-map", "title": "Combat map", "renderer": "coordinate_map",
+            "actions": [{"id": "cast-spell"}],
+            "data": {
+                "map_revision": 3, "actor_reference": "participant_ref",
+                "entities": [
+                    {"id": "body-oren", "actor_ref": "oren", "position": [0, 0, 0],
+                     "display": {"label": "Oren"}, "footprint": {"kind": "circle", "radius": 2.5}},
+                    {"id": "body-wolf", "actor_ref": null, "display": {"label": "Wolf"}}
+                ],
+                "zones": [],
+                "terrain": [{"cell": [0, 0], "cost": 2}],
+                "map": {"id": "field", "bounds": {}}
+            }
+        });
+        assert_eq!(
+            selectable_surface(&map),
+            json!({
+                "id": "srd-coordinate-map", "title": "Combat map", "renderer": "coordinate_map",
+                "values": {"map_revision": 3, "actor_reference": "participant_ref"},
+                "choices": {
+                    "entities": [
+                        {"id": "body-oren", "label": "Oren", "actor_ref": "oren", "position": [0, 0, 0]},
+                        {"id": "body-wolf", "label": "Wolf"}
+                    ],
+                    "zones": []
+                },
+                "omitted": ["map", "terrain"]
+            })
+        );
+        let party = json!({
+            "id": "dnd-party", "title": "Party", "renderer": "party",
+            "data": {
+                "entities": {"oren": {"name": "Oren Reed", "hp": 15, "inventory": ["mace"]}},
+                "participants": [{"id": "oren", "kind": "character", "data": {"name": "Oren Reed"}}],
+                "spell_categories": {"sacred_flame": "evocation"}
+            }
+        });
+        assert_eq!(
+            selectable_surface(&party)["choices"],
+            json!({
+                "entities": [{"id": "oren", "label": "Oren Reed"}],
+                "participants": [{"id": "oren", "label": "Oren Reed"}]
+            })
+        );
+        assert_eq!(selectable_surface(&party)["omitted"], json!(["spell_categories"]));
     }
 }

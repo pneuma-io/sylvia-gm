@@ -1,7 +1,10 @@
 //! Replaying a traced Python phase or turn: its events checked as the session loop takes them,
 //! its callbacks and provider streams answered from the recording, and interned values expanded.
 
-use super::{action_command_json, model, opt, session_context, session_record, tool, without_mistake_counts};
+use super::{
+    action_command_json, controls_reads, model, opt, session_context, session_record, tool,
+    without_mistake_counts,
+};
 use serde_json::{json, Value as J};
 use std::sync::{Arc, Mutex};
 use sylvia_agent::campaign_memory::KnowledgeReference;
@@ -96,8 +99,9 @@ impl TurnEvents for Loop {
         assert!(!self.expected.is_empty(), "Rust emitted an extra event: {}", event_json(&event));
         let expected = self.expected.remove(0);
         assert_eq!(
-            serde_json::to_string(&without_mistake_counts(&event_json(&event))).unwrap(),
-            serde_json::to_string(&without_mistake_counts(&expected)).unwrap(),
+            serde_json::to_string(&controls_reads(&without_mistake_counts(&event_json(&event)), false))
+                .unwrap(),
+            serde_json::to_string(&controls_reads(&without_mistake_counts(&expected), true)).unwrap(),
             "the event differs"
         );
         if let ProviderEvent::Action { feedback: Some(feedback), .. } = &event {
@@ -430,10 +434,16 @@ impl Scripted {
             })
             .collect();
         assert_eq!(
-            super::text(&without_mistake_counts(&without_pending_intent_campaign_file(
-                self.requests.lock().unwrap().clone()
-            ))),
-            super::text(&without_mistake_counts(&without_pending_intent_campaign_file(sent))),
+            super::text(&controls_reads(
+                &without_mistake_counts(&without_pending_intent_campaign_file(
+                    self.requests.lock().unwrap().clone()
+                )),
+                false
+            )),
+            super::text(&controls_reads(
+                &without_mistake_counts(&without_pending_intent_campaign_file(sent)),
+                true
+            )),
             "{name}: the requests"
         );
         // Each request's Full Audit context, as Python's provider was given it.
@@ -443,8 +453,8 @@ impl Scripted {
             .map(|event| event["context"].clone())
             .collect();
         sylvia_base::testing::assert_same_json(
-            &without_mistake_counts(&J::Array(self.audits.lock().unwrap().clone())),
-            &without_mistake_counts(&J::Array(audited)),
+            &controls_reads(&without_mistake_counts(&J::Array(self.audits.lock().unwrap().clone())), false),
+            &controls_reads(&without_mistake_counts(&J::Array(audited)), true),
             format!("{name}: the audit contexts"),
         );
     }
