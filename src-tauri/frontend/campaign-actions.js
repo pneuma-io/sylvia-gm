@@ -451,9 +451,8 @@
       session.model_id,
     );
     const activity = selectedActivity();
-    const unresolvedDmTurn =
-      state.activeSessionRole === 'dm' &&
-      (activityIsWorking(activity) || Boolean(activity && activity.retryBasis && !activity.retryBasis.can_redirect));
+    // An interrupted turn leaves the message box open: sending asks to Retry or discard it.
+    const unresolvedDmTurn = state.activeSessionRole === 'dm' && activityIsWorking(activity);
     const canSubmit =
       configured &&
       !unresolvedDmTurn &&

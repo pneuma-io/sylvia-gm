@@ -46,6 +46,9 @@
         stopRequestedAttemptId: null,
         retryBasis: null,
         interruptedAttemptId: null,
+        // The interrupted turn the player chose to leave, and a message waiting on that choice.
+        discardInterruptionId: null,
+        heldSend: null,
         pendingInput: null,
         projectionTimer: null,
         projectionPollBusy: false,

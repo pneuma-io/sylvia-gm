@@ -291,7 +291,7 @@ class ScriptedOwner {
       if (c.interruption && args.redirectInterruptionId !== c.interruption.interruption_id) {
         reject('command_rejected', 'Retry or resolve the interrupted turn first');
       }
-      if (c.interruption && !c.interruption.can_redirect) {
+      if (c.interruption && !c.interruption.can_redirect && !args.discardInterruption) {
         reject('command_rejected', 'Only stopped narration accepts replacement input');
       }
       const attempt = { attempt_id: args.attemptId, input_id: args.attemptId, message_id: args.messageId,
@@ -300,7 +300,8 @@ class ScriptedOwner {
       this.#append(c, { kind: 'user', message_id: args.messageId, content: { attempt_id: args.attemptId,
         canonical_start_sequence: c.canonical.length, input_id: args.attemptId, input_kind: 'user',
         text: args.userText, turn_id: c.turn_id, ...(redirected ? { redirect_interruption_id:
-          redirected.interruption_id, redirected_from_message_id: redirected.message_id } : {}) } });
+          redirected.interruption_id, redirected_from_message_id: redirected.message_id } : {}),
+        ...(redirected && args.discardInterruption ? { discarded_interruption: true } : {}) } });
       c.attempt = attempt;
       try {
         const event = await this.#generate(c, attempt, args.userText);

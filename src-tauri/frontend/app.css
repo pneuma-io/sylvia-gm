@@ -2440,7 +2440,11 @@ html[data-host-platform='linux']
   color: var(--text-dim);
   text-align: center;
 }
-.story-card.retry-card button {
+.story-card.retry-card .retry-card-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
   margin-top: 6px;
 }
 

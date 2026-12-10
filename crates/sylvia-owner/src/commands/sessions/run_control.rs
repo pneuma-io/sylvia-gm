@@ -513,6 +513,7 @@ pub async fn handle_submit_session_input(
     request.automatic_response = automatic_response;
     request.redirect_interruption_id =
         crate::commands::params::optional_text(params, "redirect_interruption_id")?;
+    request.discard_interruption = crate::commands::params::optional_bool(params, "discard_interruption")?;
     let result = campaign_loop(ctx)?.run(request, adapter.for_turn(&turn_id)).await;
     session_run_reply(result)
 }

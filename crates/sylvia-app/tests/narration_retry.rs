@@ -413,3 +413,56 @@ async fn manual_retry_and_redirection_answer_and_store_as_pythons_owner() {
     }
     assert!(failures.is_empty(), "{} retry steps differ:\n{}", failures.len(), failures.join("\n"));
 }
+
+/// A failed turn the player chose to discard takes their new input, as a stopped one does: the
+/// input names the choice, and without it the turn still needs Retry first.
+#[tokio::test]
+async fn a_discarded_failed_turn_takes_new_input() {
+    let vectors = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/narration_retry");
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("narration-discard");
+    if let Err(error) = std::fs::remove_dir_all(&folder) {
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "cannot clear {}: {error}", folder.display());
+    }
+    std::fs::create_dir_all(&folder).unwrap();
+    let database = folder.join("authority.sqlite3");
+    std::fs::write(&database, gunzip(&vectors.join("base.sqlite3.gz"))).unwrap();
+    let path = database.clone();
+    let (handle, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
+    handle.narration().set_disconnect_grace(5.0).unwrap();
+    let cancels: Cancels = Arc::default();
+    let mut ids = Vec::new();
+    let mut answers = Vec::new();
+    let redirect = |message: &str, discarded: bool| {
+        let mut content = json!({"text": "Go on.", "turn_id": "turn", "attempt_id": "d2",
+            "redirect_interruption_id": {"interruption": 0}});
+        if discarded {
+            content["discarded_interruption"] = json!(true);
+        }
+        json!({"op": "redirect", "session": "gm", "message": message, "interruption": {"interruption": 0},
+            "content": content})
+    };
+    for step in [
+        json!({"op": "start", "attempt": "d1"}),
+        json!({"op": "interrupt", "attempt": "d1"}),
+        json!({"op": "append", "session": "gm", "message": "terminal-d1", "kind": "evidence", "content": {
+            "kind": "session_attempt_terminal", "attempt_id": "d1",
+            "failure_category": "provider_turn_needs_player", "mistake": "ruleset_failure"}}),
+        json!({"op": "unresolved", "session": "gm"}),
+        redirect("kept", false),
+        redirect("discarded", true),
+        json!({"op": "unresolved", "session": "gm"}),
+    ] {
+        let answer = run(&handle, &resolve(&step, &ids), &cancels).await;
+        if let Some(value) = answer.get("ok") {
+            note(value, &mut ids);
+        }
+        answers.push(answer);
+    }
+    drop(handle);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    assert_eq!(answers[3]["ok"][1], json!(false), "a failed turn needs Retry first: {}", answers[3]);
+    assert_eq!(answers[4]["message"], "Only stopped narration accepts replacement input", "{}", answers[4]);
+    assert_eq!(answers[5]["ok"]["interruption_id"], json!(ids[0]), "{}", answers[5]);
+    assert_eq!(answers[6]["ok"][1], json!(true), "the new input now continues the turn: {}", answers[6]);
+}

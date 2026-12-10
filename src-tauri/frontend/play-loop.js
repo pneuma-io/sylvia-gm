@@ -186,6 +186,7 @@
       playerAction = null,
       campaignEndingChoice = null,
       builderQuestionAnswers = null,
+      discardInterruption = false,
     } = {},
   ) {
     if (builderSessionId && !builderStart) return;
@@ -253,16 +254,32 @@
       return;
     }
     const campaign = state.campaigns.find((entry) => entry.campaign_id === campaignId);
+    // Plain input may leave an interrupted turn behind it once the player chooses to.
+    const plainDmInput = sessionRole === 'dm' && !compact && !playerAction && !campaignEndingChoice;
+    const discarding =
+      plainDmInput &&
+      Boolean(activity.retryBasis) &&
+      (discardInterruption || activity.discardInterruptionId === activity.retryBasis.interruption_id);
     if (
       !compact &&
       sessionRole !== 'builder' &&
       (!campaign ||
         !campaign.turn_id ||
-        (activity.retryBasis && (!activity.retryBasis.can_redirect || playerAction || campaignEndingChoice)))
+        (activity.retryBasis &&
+          ((!activity.retryBasis.can_redirect && !discarding) || playerAction || campaignEndingChoice)))
     ) {
+      if (activity.retryBasis && plainDmInput && campaign?.turn_id) {
+        // Ask on the interrupted turn's card: Retry it, or discard it and send this message.
+        activity.heldSend = { text };
+        selectedStatus(activity, 'Retry the interrupted turn, or discard it and send your message.');
+        if (selectedActivityMatches(activity))
+          await renderPlayerProjection(campaignId, sessionId, { loadPanels: false });
+        return;
+      }
       selectedStatus(activity, activity.retryBasis ? 'Retry or resolve the interrupted turn first' : 'No active turn');
       return;
     }
+    activity.heldSend = null;
     const command = {
       session_id: sessionId,
       turn_id: campaign ? campaign.turn_id : null,
@@ -280,6 +297,7 @@
         !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
           ? activity.retryBasis?.interruption_id || null
           : null,
+      discard_interruption: discarding,
     };
     if (!playerAction && !builderStart && !campaignEndingChoice && !compact && state.activeSessionId === sessionId) {
       currentDictation()?.cancel('', { announce: false });
@@ -571,6 +589,8 @@
       return;
     }
     const retryId = interruption.resolving_retry_id || 'retry-' + crypto.randomUUID();
+    activity.heldSend = null;
+    activity.discardInterruptionId = null;
     activity = beginSessionActivity(activity, retryId);
     activity.activityPhase = 'retrying';
     refreshActivityControls(activity);

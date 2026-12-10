@@ -3,8 +3,9 @@
 
 use proptest::prelude::*;
 use sylvia_agent::provider_turn::mistakes::{
-    ask_player, AfterMistake, Mistake, Mistakes, CORRECTIONS, MISTAKE_LIMIT,
+    ask_player, asked_player_about, AfterMistake, Mistake, Mistakes, CORRECTIONS, MISTAKE_LIMIT,
 };
+use sylvia_base::CodedError;
 
 #[test]
 fn two_corrections_then_the_third_mistake_asks_the_player() {
@@ -37,6 +38,22 @@ fn the_question_names_the_last_mistake_and_keeps_saved_work() {
     assert!(error.message.contains("everything already saved stays saved"), "{}", error.message);
 }
 
+#[test]
+fn a_ruleset_that_fails_is_not_called_a_rules_rejection() {
+    let error = ask_player(Mistake::RulesetFailure);
+    assert!(error.message.contains("the Ruleset could not complete its tool call"), "{}", error.message);
+    assert!(!error.message.contains("the rules rejected"), "{}", error.message);
+    assert_eq!(asked_player_about(&error), Some("ruleset_failure"));
+    assert_eq!(asked_player_about(&ask_player(Mistake::RejectedCall)), Some("rejected_call"));
+}
+
+#[test]
+fn only_a_turn_that_asked_the_player_names_a_mistake() {
+    let mut other = CodedError::new("provider_unavailable", "gone");
+    other.diagnostics.push(serde_json::json!({"mistake": "rejected_call"}));
+    assert_eq!(asked_player_about(&other), None);
+}
+
 /// One round of a turn, as the count sees it.
 #[derive(Debug, Clone)]
 enum Round {
@@ -52,6 +69,7 @@ fn mistake() -> impl Strategy<Value = Mistake> {
         Just(Mistake::PrivatePlanning),
         Just(Mistake::CampaignFileUnsettled),
         Just(Mistake::RejectedCall),
+        Just(Mistake::RulesetFailure),
         Just(Mistake::AbandonedCorrection),
         Just(Mistake::ToolSyntaxAsText),
     ]

@@ -503,6 +503,7 @@ impl CampaignSessionLoop {
         let stop_was_requested = self.state().stop_requested.contains(session_id);
         let was_cancelled = failure_cancelled.unwrap_or(stop_was_requested);
         let category = failure_category(&error, was_cancelled);
+        let mistake = if was_cancelled { None } else { asked_player_about(&error) };
         let terminal_status = if category == "user_cancelled" { "stopped" } else { "failed" };
         let mut timing = match self.finish_activity(session_id, retry_id, terminal_status, None) {
             Ok(timing) => timing,
@@ -528,7 +529,7 @@ impl CampaignSessionLoop {
                 Ok(context) => context,
                 Err(owner_error) => return failure(owner_error),
             };
-            let content = object(vec![
+            let mut content = object(vec![
                 ("kind", json!("session_attempt_terminal")),
                 ("input_id", basis.content().get("input_id").cloned().unwrap_or(Json::Null)),
                 ("attempt_id", json!(retry_id)),
@@ -541,6 +542,9 @@ impl CampaignSessionLoop {
                 ("committed_action_id", json!(interruption.last_action_id)),
                 ("retryable", json!(interruption.retryable)),
             ]);
+            if let Some(mistake) = mistake {
+                content.insert("mistake".into(), json!(mistake));
+            }
             let terminal_id = format!("terminal-{retry_id}");
             if let Err(owner_error) = owner
                 .append_agent_message(session_id, &terminal_id, SessionMessageKind::Evidence, &content)

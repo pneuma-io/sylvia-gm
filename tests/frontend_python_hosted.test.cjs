@@ -335,7 +335,7 @@ test('the turn lifecycle keeps send locked until terminal or recovery', () => {
   const js = pageRuntimeText();
   const submit = section(js, 'async function submitInput(text,', 'function startProjectionPolling');
   const dmRender = section(js, 'async function renderDMSession(campaignId,', 'async function renderPlayerProjection');
-  const retryCard = section(js, "if (kind === 'retry')", "return '';");
+  const retryCard = section(js, 'function retryCardContent(', 'function wireRetryCard(');
   assert.ok(js.includes('refreshSessionInputAdmission'));
   before(submit, 'activity = beginSessionActivity(activity, command.attempt_id);', 'refreshActivityControls(activity);');
   before(submit, 'refreshActivityControls(activity);', 'state.bridge.submit_session_input(command)');
@@ -343,7 +343,9 @@ test('the turn lifecycle keeps send locked until terminal or recovery', () => {
   assert.ok(dmRender.includes('safe_payload: { ...terminal, ...(projection.safe_payload || {}) }'));
   assert.ok(retryCard.includes('payload.saved_changes === true'));
   assert.ok(retryCard.includes('recovery_kind'));
-  assert.ok(js.includes('Boolean(activity && activity.retryBasis && !activity.retryBasis.can_redirect)'));
+  // An interrupted turn leaves the box open; sending then asks on the turn's card.
+  assert.ok(js.includes("const unresolvedDmTurn = state.activeSessionRole === 'dm' && activityIsWorking(activity);"));
+  assert.ok(submit.includes('activity.heldSend = { text };'));
 });
 
 test('campaign confirmation and handoff are single flight', () => {
@@ -474,12 +476,12 @@ test('skill check cards do not infer rejected or missing results', () => {
 test('a blank opening and an opening retry use specific recoverable states', () => {
   const js = pageRuntimeText();
   const dmRender = section(js, 'async function renderDMSession(campaignId,', 'async function renderPlayerProjection');
-  const retryCard = section(js, "if (kind === 'retry')", "return '';");
+  const retryCard = section(js, 'function retryCardContent(', 'function wireRetryCard(');
   assert.ok(dmRender.includes('Game Master is opening the campaign'));
   assert.ok(dmRender.includes('opening narration is still in progress'));
   assert.ok(retryCard.includes('Campaign opening narration was interrupted'));
   assert.ok(retryCard.includes('The campaign is saved'));
-  assert.ok(retryCard.includes('data-action="manual-retry"'));
+  assert.ok(retryCard.includes("button('manual-retry', 'Manual Retry')"));
 });
 
 test('a committed handoff reports an opening interruption, not a start failure', () => {
