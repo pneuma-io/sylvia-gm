@@ -618,6 +618,39 @@ fn execute_on(
     })))
 }
 
+/// A failure the call's own inputs or the campaign's saved state caused, as the refusal the GM can
+/// act on instead of a Ruleset defect: a state the Ruleset reads that this campaign never saved; a
+/// spatial query refusing a value at `$.<input>`, an input the call gave; or a saved mapping that
+/// lacks the key an input named. Anything else, or a reason that isn't model-safe, stays a defect.
+fn input_refusal(message: &str, cause: Option<&str>, command: &ActionCommand) -> Option<DomainError> {
+    let parameters = &command.parameters;
+    let quoted = |text: &str, after: &str| -> Option<String> {
+        let rest = &text[text.find(after)? + after.len()..];
+        Some(rest[..rest.find('\'')?].to_owned())
+    };
+    let reason = if let Some(path) = quoted(message, "Runtime state-bound parameter '") {
+        format!("This campaign has no saved {path}, which this action needs.")
+    } else {
+        let cause = cause?;
+        let innermost = cause.rsplit("failed: ").next().unwrap_or(cause).trim_end_matches(['"', ')']);
+        if let Some(at) = innermost.rfind(" at $.") {
+            let input: String =
+                innermost[at + 6..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            if !parameters.contains_key(&input) {
+                return None;
+            }
+            format!("Input '{input}' is refused: {}.", innermost[..at].trim_end_matches('.'))
+        } else if let Some(key) = quoted(innermost, "Mapping key '") {
+            let field = quoted(innermost, "for field '")?;
+            let input = parameters.iter().find(|(_, value)| value.as_str() == Some(key.as_str()))?.0;
+            format!("Input '{input}' names '{key}', which {field} doesn't have.")
+        } else {
+            return None;
+        }
+    };
+    DomainError::ruleset_precondition_rejected(&reason, &[]).ok()
+}
+
 /// The mechanic run inside Python's `try`: a `RulesetPreconditionRejected` is raised; any other
 /// failure, an unsafe outcome or one that writes outside the package's state is a Ruleset defect,
 /// recorded in the admin audit, and commits the safe failure outcome.
@@ -647,7 +680,12 @@ fn run_mechanic(
         Err(MechanicFailure::PortPending(what)) => {
             return Err(ExecuteFailure::Store(StoreError::Coded(CodedError::new(PORT_PENDING, what))))
         }
-        Err(MechanicFailure::Failed { message, cause, .. }) => return defect(message, cause),
+        Err(MechanicFailure::Failed { message, cause, .. }) => {
+            if let Some(refusal) = input_refusal(&message, cause.as_deref(), command) {
+                return Err(refusal.into());
+            }
+            return defect(message, cause);
+        }
     };
     if let Err(message) = owned_outcome(&outcome) {
         return defect(message, None);
