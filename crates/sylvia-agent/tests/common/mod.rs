@@ -751,6 +751,53 @@ pub fn without_mistake_counts(value: &J) -> J {
     }
 }
 
+/// A controls read, compared as the bounded read gives it: wherever a
+/// `read_action_sequence_controls` result is recorded (an object, or the JSON text of a tool
+/// result), it is parsed, so its text format doesn't matter, and on the recorded side (`reduce`)
+/// each panel is reduced to its selectable items as Rust's read gives them.
+pub fn controls_reads(value: &J, reduce: bool) -> J {
+    // Keys sorted, as the tool result's text gives them, whichever side built the value.
+    fn sorted(value: J) -> J {
+        match value {
+            J::Object(map) => {
+                let mut pairs: Vec<(String, J)> =
+                    map.into_iter().map(|(key, item)| (key, sorted(item))).collect();
+                pairs.sort_by(|a, b| a.0.cmp(&b.0));
+                J::Object(pairs.into_iter().collect())
+            }
+            J::Array(items) => J::Array(items.into_iter().map(sorted).collect()),
+            other => other,
+        }
+    }
+    let reduced = |mut read: J| {
+        if reduce {
+            if let Some(surfaces) = read["surfaces"].as_array() {
+                let surfaces = surfaces.iter().map(sylvia_agent::stateless_mcp::selectable_surface).collect();
+                read["surfaces"] = J::Array(surfaces);
+            }
+        }
+        sorted(read)
+    };
+    match value {
+        J::String(text) if text.contains("\"action_sequence_controls\"") => {
+            match serde_json::from_str::<J>(text) {
+                Ok(read) if read["kind"] == "action_sequence_controls" => {
+                    serde_json::json!({"$controls_read": reduced(read)})
+                }
+                _ => value.clone(),
+            }
+        }
+        J::Array(items) => J::Array(items.iter().map(|item| controls_reads(item, reduce)).collect()),
+        J::Object(map) if map.get("kind").and_then(J::as_str) == Some("action_sequence_controls") => {
+            reduced(value.clone())
+        }
+        J::Object(map) => {
+            J::Object(map.iter().map(|(key, item)| (key.clone(), controls_reads(item, reduce))).collect())
+        }
+        other => other.clone(),
+    }
+}
+
 /// The held-prose control while the declared action is pending now tells the GM to update the
 /// Campaign File when the Ruleset refused the action or its next step is the player's, where the
 /// 0.4.1 recordings told it not to update the Campaign File first.
