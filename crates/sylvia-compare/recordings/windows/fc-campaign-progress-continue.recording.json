@@ -58,7 +58,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-12-10T12:09:24.335264+00:00",
+      "configured_context_observed_at": "2026-12-10T16:28:12.269522+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -2884,7 +2884,7 @@
         "tool_name": "publish_participant_artifact",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
-        "provider_response_id": "provider-response-29b8e4aaa02040988940190dacc2de57",
+        "provider_response_id": "provider-response-4c3bba5beed44d5ca488359f5fc902bb",
         "result": {
          "success": true,
          "status": "published",
@@ -2928,7 +2928,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-74221e4fcdff433fa6c5e06b70d84e30"
+        "provider_response_id": "provider-response-d27fb9e25eb0437caa5c3a17b1a2022a"
        },
        "canonical_sequence": null
       }
@@ -6218,7 +6218,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 4,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-assistant-tools",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -6241,7 +6241,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -6257,7 +6257,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 5,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-tool-results",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -6266,7 +6266,7 @@
          "source_order": 2
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -6283,7 +6283,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 6,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-assistant-tools",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -6306,7 +6306,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -6322,7 +6322,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 7,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-tool-results",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -6331,7 +6331,7 @@
          "source_order": 4
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -6348,7 +6348,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 8,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-assistant-tools",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -6371,7 +6371,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -6387,7 +6387,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 9,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-tool-results",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -6396,7 +6396,7 @@
          "source_order": 6
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -6418,11 +6418,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6900,
+         "elapsed_ms": 4027,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 36,
+         "quiet_ms": 20,
          "revision": 14
         },
         "attempt_id": "progress-message-1",
@@ -6961,7 +6961,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 4,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-assistant-tools",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -6984,7 +6984,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -7000,7 +7000,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 5,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-tool-results",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7009,7 +7009,7 @@
          "source_order": 2
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -7026,7 +7026,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 6,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-assistant-tools",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7049,7 +7049,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -7065,7 +7065,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 7,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-tool-results",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7074,7 +7074,7 @@
          "source_order": 4
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -7091,7 +7091,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 8,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-assistant-tools",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7114,7 +7114,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -7130,7 +7130,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 9,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-tool-results",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7139,7 +7139,7 @@
          "source_order": 6
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -7161,11 +7161,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6900,
+         "elapsed_ms": 4027,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 36,
+         "quiet_ms": 20,
          "revision": 14
         },
         "attempt_id": "progress-message-1",
@@ -7213,7 +7213,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 13,
-       "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-assistant-tools",
+       "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7236,7 +7236,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -7252,7 +7252,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 14,
-       "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-tool-results",
+       "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7261,7 +7261,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -7278,7 +7278,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 15,
-       "message_id": "inference-38adb18e0bc2400089751b50690c9d21-assistant-tools",
+       "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7301,7 +7301,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -7317,7 +7317,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 16,
-       "message_id": "inference-38adb18e0bc2400089751b50690c9d21-tool-results",
+       "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7326,7 +7326,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -7348,11 +7348,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 4325,
+         "elapsed_ms": 2653,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 38,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-2",
@@ -7898,7 +7898,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 4,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-assistant-tools",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7921,7 +7921,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -7937,7 +7937,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 5,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-tool-results",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7946,7 +7946,7 @@
          "source_order": 2
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -7963,7 +7963,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 6,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-assistant-tools",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7986,7 +7986,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -8002,7 +8002,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 7,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-tool-results",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -8011,7 +8011,7 @@
          "source_order": 4
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -8028,7 +8028,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 8,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-assistant-tools",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -8051,7 +8051,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -8067,7 +8067,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 9,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-tool-results",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -8076,7 +8076,7 @@
          "source_order": 6
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -8098,11 +8098,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6900,
+         "elapsed_ms": 4027,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 36,
+         "quiet_ms": 20,
          "revision": 14
         },
         "attempt_id": "progress-message-1",
@@ -8150,7 +8150,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 13,
-       "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-assistant-tools",
+       "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -8173,7 +8173,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -8189,7 +8189,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 14,
-       "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-tool-results",
+       "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -8198,7 +8198,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -8215,7 +8215,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 15,
-       "message_id": "inference-38adb18e0bc2400089751b50690c9d21-assistant-tools",
+       "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -8238,7 +8238,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -8254,7 +8254,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 16,
-       "message_id": "inference-38adb18e0bc2400089751b50690c9d21-tool-results",
+       "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -8263,7 +8263,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -8285,11 +8285,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 4325,
+         "elapsed_ms": 2653,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 38,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-2",
@@ -8337,7 +8337,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 20,
-       "message_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92-assistant-tools",
+       "message_id": "inference-3b65b47aa76a42aabe83e663ae849873-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -8360,7 +8360,7 @@
          ]
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92",
+        "inference_id": "inference-3b65b47aa76a42aabe83e663ae849873",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -8376,7 +8376,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 21,
-       "message_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92-tool-results",
+       "message_id": "inference-3b65b47aa76a42aabe83e663ae849873-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -8385,7 +8385,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92",
+        "inference_id": "inference-3b65b47aa76a42aabe83e663ae849873",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -8402,7 +8402,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 22,
-       "message_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a-assistant-tools",
+       "message_id": "inference-305d1686c26e44f8a63244d3fb69251d-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -8425,7 +8425,7 @@
          ]
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a",
+        "inference_id": "inference-305d1686c26e44f8a63244d3fb69251d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -8441,7 +8441,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 23,
-       "message_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a-tool-results",
+       "message_id": "inference-305d1686c26e44f8a63244d3fb69251d-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -8450,7 +8450,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a",
+        "inference_id": "inference-305d1686c26e44f8a63244d3fb69251d",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -8472,11 +8472,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6352,
+         "elapsed_ms": 2671,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 62,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-3",
@@ -9028,7 +9028,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 4,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-assistant-tools",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9051,7 +9051,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -9067,7 +9067,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 5,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-tool-results",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9076,7 +9076,7 @@
          "source_order": 2
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -9093,7 +9093,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 6,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-assistant-tools",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9116,7 +9116,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -9132,7 +9132,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 7,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-tool-results",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9141,7 +9141,7 @@
          "source_order": 4
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -9158,7 +9158,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 8,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-assistant-tools",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9181,7 +9181,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -9197,7 +9197,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 9,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-tool-results",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9206,7 +9206,7 @@
          "source_order": 6
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -9228,11 +9228,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6900,
+         "elapsed_ms": 4027,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 36,
+         "quiet_ms": 20,
          "revision": 14
         },
         "attempt_id": "progress-message-1",
@@ -9280,7 +9280,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 13,
-       "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-assistant-tools",
+       "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9303,7 +9303,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -9319,7 +9319,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 14,
-       "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-tool-results",
+       "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9328,7 +9328,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -9345,7 +9345,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 15,
-       "message_id": "inference-38adb18e0bc2400089751b50690c9d21-assistant-tools",
+       "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9368,7 +9368,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -9384,7 +9384,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 16,
-       "message_id": "inference-38adb18e0bc2400089751b50690c9d21-tool-results",
+       "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9393,7 +9393,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -9415,11 +9415,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 4325,
+         "elapsed_ms": 2653,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 38,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-2",
@@ -9467,7 +9467,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 20,
-       "message_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92-assistant-tools",
+       "message_id": "inference-3b65b47aa76a42aabe83e663ae849873-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9490,7 +9490,7 @@
          ]
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92",
+        "inference_id": "inference-3b65b47aa76a42aabe83e663ae849873",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -9506,7 +9506,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 21,
-       "message_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92-tool-results",
+       "message_id": "inference-3b65b47aa76a42aabe83e663ae849873-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9515,7 +9515,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92",
+        "inference_id": "inference-3b65b47aa76a42aabe83e663ae849873",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -9532,7 +9532,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 22,
-       "message_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a-assistant-tools",
+       "message_id": "inference-305d1686c26e44f8a63244d3fb69251d-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9555,7 +9555,7 @@
          ]
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a",
+        "inference_id": "inference-305d1686c26e44f8a63244d3fb69251d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -9571,7 +9571,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 23,
-       "message_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a-tool-results",
+       "message_id": "inference-305d1686c26e44f8a63244d3fb69251d-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9580,7 +9580,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a",
+        "inference_id": "inference-305d1686c26e44f8a63244d3fb69251d",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -9602,11 +9602,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6352,
+         "elapsed_ms": 2671,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 62,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-3",
@@ -9654,7 +9654,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 27,
-       "message_id": "inference-621a760a3beb4c73843eed8e43b1d75e-assistant-tools",
+       "message_id": "inference-978287b85a6d49a8b8bc0ee81d077224-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9677,7 +9677,7 @@
          ]
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-621a760a3beb4c73843eed8e43b1d75e",
+        "inference_id": "inference-978287b85a6d49a8b8bc0ee81d077224",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -9693,7 +9693,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 28,
-       "message_id": "inference-621a760a3beb4c73843eed8e43b1d75e-tool-results",
+       "message_id": "inference-978287b85a6d49a8b8bc0ee81d077224-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9702,7 +9702,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-621a760a3beb4c73843eed8e43b1d75e",
+        "inference_id": "inference-978287b85a6d49a8b8bc0ee81d077224",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -9719,7 +9719,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 29,
-       "message_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92-assistant-tools",
+       "message_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9742,7 +9742,7 @@
          ]
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92",
+        "inference_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -9758,7 +9758,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 30,
-       "message_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92-tool-results",
+       "message_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -9767,7 +9767,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92",
+        "inference_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -9789,11 +9789,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6770,
+         "elapsed_ms": 2925,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 56,
+         "quiet_ms": 28,
          "revision": 9
         },
         "attempt_id": "progress-message-4",
@@ -10345,7 +10345,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 4,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-assistant-tools",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10368,7 +10368,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -10384,7 +10384,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 5,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-tool-results",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10393,7 +10393,7 @@
          "source_order": 2
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -10410,7 +10410,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 6,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-assistant-tools",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10433,7 +10433,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -10449,7 +10449,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 7,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-tool-results",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10458,7 +10458,7 @@
          "source_order": 4
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -10475,7 +10475,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 8,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-assistant-tools",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10498,7 +10498,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -10514,7 +10514,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 9,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-tool-results",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10523,7 +10523,7 @@
          "source_order": 6
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -10545,11 +10545,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6900,
+         "elapsed_ms": 4027,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 36,
+         "quiet_ms": 20,
          "revision": 14
         },
         "attempt_id": "progress-message-1",
@@ -10597,7 +10597,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 13,
-       "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-assistant-tools",
+       "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10620,7 +10620,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -10636,7 +10636,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 14,
-       "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-tool-results",
+       "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10645,7 +10645,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -10662,7 +10662,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 15,
-       "message_id": "inference-38adb18e0bc2400089751b50690c9d21-assistant-tools",
+       "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10685,7 +10685,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -10701,7 +10701,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 16,
-       "message_id": "inference-38adb18e0bc2400089751b50690c9d21-tool-results",
+       "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10710,7 +10710,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -10732,11 +10732,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 4325,
+         "elapsed_ms": 2653,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 38,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-2",
@@ -10784,7 +10784,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 20,
-       "message_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92-assistant-tools",
+       "message_id": "inference-3b65b47aa76a42aabe83e663ae849873-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10807,7 +10807,7 @@
          ]
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92",
+        "inference_id": "inference-3b65b47aa76a42aabe83e663ae849873",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -10823,7 +10823,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 21,
-       "message_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92-tool-results",
+       "message_id": "inference-3b65b47aa76a42aabe83e663ae849873-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10832,7 +10832,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92",
+        "inference_id": "inference-3b65b47aa76a42aabe83e663ae849873",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -10849,7 +10849,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 22,
-       "message_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a-assistant-tools",
+       "message_id": "inference-305d1686c26e44f8a63244d3fb69251d-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10872,7 +10872,7 @@
          ]
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a",
+        "inference_id": "inference-305d1686c26e44f8a63244d3fb69251d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -10888,7 +10888,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 23,
-       "message_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a-tool-results",
+       "message_id": "inference-305d1686c26e44f8a63244d3fb69251d-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10897,7 +10897,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a",
+        "inference_id": "inference-305d1686c26e44f8a63244d3fb69251d",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -10919,11 +10919,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6352,
+         "elapsed_ms": 2671,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 62,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-3",
@@ -10971,7 +10971,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 27,
-       "message_id": "inference-621a760a3beb4c73843eed8e43b1d75e-assistant-tools",
+       "message_id": "inference-978287b85a6d49a8b8bc0ee81d077224-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -10994,7 +10994,7 @@
          ]
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-621a760a3beb4c73843eed8e43b1d75e",
+        "inference_id": "inference-978287b85a6d49a8b8bc0ee81d077224",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -11010,7 +11010,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 28,
-       "message_id": "inference-621a760a3beb4c73843eed8e43b1d75e-tool-results",
+       "message_id": "inference-978287b85a6d49a8b8bc0ee81d077224-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11019,7 +11019,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-621a760a3beb4c73843eed8e43b1d75e",
+        "inference_id": "inference-978287b85a6d49a8b8bc0ee81d077224",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -11036,7 +11036,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 29,
-       "message_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92-assistant-tools",
+       "message_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11059,7 +11059,7 @@
          ]
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92",
+        "inference_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -11075,7 +11075,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 30,
-       "message_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92-tool-results",
+       "message_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11084,7 +11084,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92",
+        "inference_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -11106,11 +11106,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6770,
+         "elapsed_ms": 2925,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 56,
+         "quiet_ms": 28,
          "revision": 9
         },
         "attempt_id": "progress-message-4",
@@ -11158,7 +11158,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 34,
-       "message_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1-assistant-tools",
+       "message_id": "inference-01a12defd57848d6b682e7fec6eca390-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11181,7 +11181,7 @@
          ]
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1",
+        "inference_id": "inference-01a12defd57848d6b682e7fec6eca390",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -11197,7 +11197,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 35,
-       "message_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1-tool-results",
+       "message_id": "inference-01a12defd57848d6b682e7fec6eca390-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11206,7 +11206,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1",
+        "inference_id": "inference-01a12defd57848d6b682e7fec6eca390",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -11223,7 +11223,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 36,
-       "message_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf-assistant-tools",
+       "message_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11246,7 +11246,7 @@
          ]
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf",
+        "inference_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -11262,7 +11262,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 37,
-       "message_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf-tool-results",
+       "message_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11271,7 +11271,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf",
+        "inference_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -11293,11 +11293,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6896,
+         "elapsed_ms": 2979,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 53,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-5",
@@ -11717,8 +11717,13 @@
     "error": {
      "code": "provider_turn_needs_player",
      "message": "The model made 3 mistakes in a row on this turn (the last time, the rules rejected its tool call). Retry to let it keep trying, or leave the turn here: everything already saved stays saved.",
-     "diagnostics": [],
-     "diagnostic_id": "840a2a56ce5849be8c40c2399870fde1"
+     "diagnostics": [
+      {
+       "mistake": "rejected_call",
+       "in_a_row": 3
+      }
+     ],
+     "diagnostic_id": "b5079d6290c94cdbb2cdee6f4788fe42"
     }
    }
   },
@@ -11795,7 +11800,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 4,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-assistant-tools",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11818,7 +11823,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -11834,7 +11839,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 5,
-       "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-tool-results",
+       "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11843,7 +11848,7 @@
          "source_order": 2
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -11860,7 +11865,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 6,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-assistant-tools",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11883,7 +11888,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -11899,7 +11904,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 7,
-       "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-tool-results",
+       "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11908,7 +11913,7 @@
          "source_order": 4
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -11925,7 +11930,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 8,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-assistant-tools",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11948,7 +11953,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -11964,7 +11969,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 9,
-       "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-tool-results",
+       "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -11973,7 +11978,7 @@
          "source_order": 6
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -11995,11 +12000,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6900,
+         "elapsed_ms": 4027,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 36,
+         "quiet_ms": 20,
          "revision": 14
         },
         "attempt_id": "progress-message-1",
@@ -12047,7 +12052,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 13,
-       "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-assistant-tools",
+       "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12070,7 +12075,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12086,7 +12091,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 14,
-       "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-tool-results",
+       "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12095,7 +12100,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12112,7 +12117,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 15,
-       "message_id": "inference-38adb18e0bc2400089751b50690c9d21-assistant-tools",
+       "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12135,7 +12140,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12151,7 +12156,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 16,
-       "message_id": "inference-38adb18e0bc2400089751b50690c9d21-tool-results",
+       "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12160,7 +12165,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12182,11 +12187,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 4325,
+         "elapsed_ms": 2653,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 38,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-2",
@@ -12234,7 +12239,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 20,
-       "message_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92-assistant-tools",
+       "message_id": "inference-3b65b47aa76a42aabe83e663ae849873-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12257,7 +12262,7 @@
          ]
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92",
+        "inference_id": "inference-3b65b47aa76a42aabe83e663ae849873",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12273,7 +12278,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 21,
-       "message_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92-tool-results",
+       "message_id": "inference-3b65b47aa76a42aabe83e663ae849873-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12282,7 +12287,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92",
+        "inference_id": "inference-3b65b47aa76a42aabe83e663ae849873",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12299,7 +12304,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 22,
-       "message_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a-assistant-tools",
+       "message_id": "inference-305d1686c26e44f8a63244d3fb69251d-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12322,7 +12327,7 @@
          ]
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a",
+        "inference_id": "inference-305d1686c26e44f8a63244d3fb69251d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12338,7 +12343,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 23,
-       "message_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a-tool-results",
+       "message_id": "inference-305d1686c26e44f8a63244d3fb69251d-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12347,7 +12352,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a",
+        "inference_id": "inference-305d1686c26e44f8a63244d3fb69251d",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12369,11 +12374,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6352,
+         "elapsed_ms": 2671,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 62,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-3",
@@ -12421,7 +12426,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 27,
-       "message_id": "inference-621a760a3beb4c73843eed8e43b1d75e-assistant-tools",
+       "message_id": "inference-978287b85a6d49a8b8bc0ee81d077224-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12444,7 +12449,7 @@
          ]
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-621a760a3beb4c73843eed8e43b1d75e",
+        "inference_id": "inference-978287b85a6d49a8b8bc0ee81d077224",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12460,7 +12465,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 28,
-       "message_id": "inference-621a760a3beb4c73843eed8e43b1d75e-tool-results",
+       "message_id": "inference-978287b85a6d49a8b8bc0ee81d077224-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12469,7 +12474,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-621a760a3beb4c73843eed8e43b1d75e",
+        "inference_id": "inference-978287b85a6d49a8b8bc0ee81d077224",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12486,7 +12491,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 29,
-       "message_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92-assistant-tools",
+       "message_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12509,7 +12514,7 @@
          ]
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92",
+        "inference_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12525,7 +12530,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 30,
-       "message_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92-tool-results",
+       "message_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12534,7 +12539,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92",
+        "inference_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12556,11 +12561,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6770,
+         "elapsed_ms": 2925,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 56,
+         "quiet_ms": 28,
          "revision": 9
         },
         "attempt_id": "progress-message-4",
@@ -12608,7 +12613,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 34,
-       "message_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1-assistant-tools",
+       "message_id": "inference-01a12defd57848d6b682e7fec6eca390-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12631,7 +12636,7 @@
          ]
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1",
+        "inference_id": "inference-01a12defd57848d6b682e7fec6eca390",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12647,7 +12652,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 35,
-       "message_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1-tool-results",
+       "message_id": "inference-01a12defd57848d6b682e7fec6eca390-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12656,7 +12661,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1",
+        "inference_id": "inference-01a12defd57848d6b682e7fec6eca390",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12673,7 +12678,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 36,
-       "message_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf-assistant-tools",
+       "message_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12696,7 +12701,7 @@
          ]
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf",
+        "inference_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12712,7 +12717,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 37,
-       "message_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf-tool-results",
+       "message_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12721,7 +12726,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf",
+        "inference_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12743,11 +12748,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6896,
+         "elapsed_ms": 2979,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 53,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-5",
@@ -12800,7 +12805,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 41,
-       "message_id": "inference-38d4094548154bf5ad59ab9fa3fb26b7-assistant-tools",
+       "message_id": "inference-f4e21078065544b0a732fda61e3f9403-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12823,7 +12828,7 @@
          ]
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-38d4094548154bf5ad59ab9fa3fb26b7",
+        "inference_id": "inference-f4e21078065544b0a732fda61e3f9403",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12839,7 +12844,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 42,
-       "message_id": "inference-38d4094548154bf5ad59ab9fa3fb26b7-tool-results",
+       "message_id": "inference-f4e21078065544b0a732fda61e3f9403-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12848,7 +12853,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-38d4094548154bf5ad59ab9fa3fb26b7",
+        "inference_id": "inference-f4e21078065544b0a732fda61e3f9403",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12865,7 +12870,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 43,
-       "message_id": "inference-3fcbaffc30274d378d010a8324ca07aa-assistant-tools",
+       "message_id": "inference-8d4e78c9a001450394cc4f9fc1a54cf4-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12888,7 +12893,7 @@
          ]
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-3fcbaffc30274d378d010a8324ca07aa",
+        "inference_id": "inference-8d4e78c9a001450394cc4f9fc1a54cf4",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12904,7 +12909,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 44,
-       "message_id": "inference-3fcbaffc30274d378d010a8324ca07aa-tool-results",
+       "message_id": "inference-8d4e78c9a001450394cc4f9fc1a54cf4-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12913,7 +12918,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-3fcbaffc30274d378d010a8324ca07aa",
+        "inference_id": "inference-8d4e78c9a001450394cc4f9fc1a54cf4",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12930,7 +12935,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 45,
-       "message_id": "inference-e8955294288245bd8e4e69a8398571b9-assistant-tools",
+       "message_id": "inference-b9475b467d7944b3a5976561ebc5fc2a-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12953,7 +12958,7 @@
          ]
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-e8955294288245bd8e4e69a8398571b9",
+        "inference_id": "inference-b9475b467d7944b3a5976561ebc5fc2a",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12969,7 +12974,7 @@
       {
        "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
        "sequence": 46,
-       "message_id": "inference-e8955294288245bd8e4e69a8398571b9-tool-results",
+       "message_id": "inference-b9475b467d7944b3a5976561ebc5fc2a-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -12978,7 +12983,7 @@
          "source_order": 5
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-e8955294288245bd8e4e69a8398571b9",
+        "inference_id": "inference-b9475b467d7944b3a5976561ebc5fc2a",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12999,11 +13004,11 @@
        "kind": "evidence",
        "content": {
         "activity_timing": {
-         "elapsed_ms": 7840,
+         "elapsed_ms": 3219,
          "last_operation": "action",
          "operation": null,
          "phase": "failed",
-         "quiet_ms": 37,
+         "quiet_ms": 19,
          "revision": 14
         },
         "attempt_id": "progress-message-6",
@@ -13012,6 +13017,7 @@
         "input_id": "progress-message-6",
         "kind": "session_attempt_terminal",
         "message_id": "progress-message-6",
+        "mistake": "rejected_call",
         "recovery_kind": "uncommitted_player_action",
         "retryable": true,
         "status": "interrupted",
@@ -13405,7 +13411,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -16088,7 +16094,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -18790,7 +18796,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -26057,7 +26063,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -33344,7 +33350,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -33931,7 +33937,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -41266,7 +41272,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -48621,7 +48627,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -56004,7 +56010,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -63407,7 +63413,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -70838,7 +70844,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -71569,7 +71575,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -79052,7 +79058,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -86555,7 +86561,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -94082,7 +94088,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -101633,7 +101639,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:61269"
+     "127.0.0.1:64217"
     ],
     [
      "authorization",
@@ -110671,7 +110677,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 4,
-      "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-assistant-tools",
+      "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -110696,7 +110702,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -110713,7 +110719,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 5,
-      "message_id": "inference-62d240eebf0640f4b13e91f9322b6038-tool-results",
+      "message_id": "inference-50acaff1a32341e1bfb8ebc14956c355-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -110724,7 +110730,7 @@
          "source_order": 2
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-62d240eebf0640f4b13e91f9322b6038",
+        "inference_id": "inference-50acaff1a32341e1bfb8ebc14956c355",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -110742,7 +110748,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 6,
-      "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-assistant-tools",
+      "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -110767,7 +110773,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -110784,7 +110790,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 7,
-      "message_id": "inference-7ce17157055b495cb8930e5a3d141cb8-tool-results",
+      "message_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -110795,7 +110801,7 @@
          "source_order": 4
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-7ce17157055b495cb8930e5a3d141cb8",
+        "inference_id": "inference-d1b74bc3b8a44710bdabcf1d7c3f21a0",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -110813,7 +110819,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 8,
-      "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-assistant-tools",
+      "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -110838,7 +110844,7 @@
          ]
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -110855,7 +110861,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 9,
-      "message_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21-tool-results",
+      "message_id": "inference-9cefdf7612284efc83ee61ee03226de7-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -110866,7 +110872,7 @@
          "source_order": 6
         },
         "basis_message_id": "progress-message-1",
-        "inference_id": "inference-6ad10339f9ad43bbb0d945a259b3ac21",
+        "inference_id": "inference-9cefdf7612284efc83ee61ee03226de7",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -110891,11 +110897,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6900,
+         "elapsed_ms": 4027,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 36,
+         "quiet_ms": 20,
          "revision": 14
         },
         "attempt_id": "progress-message-1",
@@ -110950,7 +110956,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 13,
-      "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-assistant-tools",
+      "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -110975,7 +110981,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -110992,7 +110998,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 14,
-      "message_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42-tool-results",
+      "message_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111003,7 +111009,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-b1eab16c6c664612a62ba8c7e6ae2a42",
+        "inference_id": "inference-87cb5a831c7d4fca878bbe484d36d8f8",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -111021,7 +111027,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 15,
-      "message_id": "inference-38adb18e0bc2400089751b50690c9d21-assistant-tools",
+      "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111046,7 +111052,7 @@
          ]
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -111063,7 +111069,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 16,
-      "message_id": "inference-38adb18e0bc2400089751b50690c9d21-tool-results",
+      "message_id": "inference-4be21a1862b244f5bf20a695a10856ae-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111074,7 +111080,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-2",
-        "inference_id": "inference-38adb18e0bc2400089751b50690c9d21",
+        "inference_id": "inference-4be21a1862b244f5bf20a695a10856ae",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -111099,11 +111105,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 4325,
+         "elapsed_ms": 2653,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 38,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-2",
@@ -111158,7 +111164,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 20,
-      "message_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92-assistant-tools",
+      "message_id": "inference-3b65b47aa76a42aabe83e663ae849873-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111183,7 +111189,7 @@
          ]
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92",
+        "inference_id": "inference-3b65b47aa76a42aabe83e663ae849873",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -111200,7 +111206,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 21,
-      "message_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92-tool-results",
+      "message_id": "inference-3b65b47aa76a42aabe83e663ae849873-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111211,7 +111217,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-f8ad48f79b0b4b9c91343842ca38ab92",
+        "inference_id": "inference-3b65b47aa76a42aabe83e663ae849873",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -111229,7 +111235,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 22,
-      "message_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a-assistant-tools",
+      "message_id": "inference-305d1686c26e44f8a63244d3fb69251d-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111254,7 +111260,7 @@
          ]
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a",
+        "inference_id": "inference-305d1686c26e44f8a63244d3fb69251d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -111271,7 +111277,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 23,
-      "message_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a-tool-results",
+      "message_id": "inference-305d1686c26e44f8a63244d3fb69251d-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111282,7 +111288,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-3",
-        "inference_id": "inference-5df47bf67ebe4bddaff3cb1ae27a494a",
+        "inference_id": "inference-305d1686c26e44f8a63244d3fb69251d",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -111307,11 +111313,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6352,
+         "elapsed_ms": 2671,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 62,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-3",
@@ -111366,7 +111372,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 27,
-      "message_id": "inference-621a760a3beb4c73843eed8e43b1d75e-assistant-tools",
+      "message_id": "inference-978287b85a6d49a8b8bc0ee81d077224-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111391,7 +111397,7 @@
          ]
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-621a760a3beb4c73843eed8e43b1d75e",
+        "inference_id": "inference-978287b85a6d49a8b8bc0ee81d077224",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -111408,7 +111414,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 28,
-      "message_id": "inference-621a760a3beb4c73843eed8e43b1d75e-tool-results",
+      "message_id": "inference-978287b85a6d49a8b8bc0ee81d077224-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111419,7 +111425,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-621a760a3beb4c73843eed8e43b1d75e",
+        "inference_id": "inference-978287b85a6d49a8b8bc0ee81d077224",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -111437,7 +111443,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 29,
-      "message_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92-assistant-tools",
+      "message_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111462,7 +111468,7 @@
          ]
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92",
+        "inference_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -111479,7 +111485,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 30,
-      "message_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92-tool-results",
+      "message_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111490,7 +111496,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-4",
-        "inference_id": "inference-c03da49f910d4bb28cb3f6bd025c7f92",
+        "inference_id": "inference-7b0cb864621d47fba126c7d4a2f98a0b",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -111515,11 +111521,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6770,
+         "elapsed_ms": 2925,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 56,
+         "quiet_ms": 28,
          "revision": 9
         },
         "attempt_id": "progress-message-4",
@@ -111574,7 +111580,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 34,
-      "message_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1-assistant-tools",
+      "message_id": "inference-01a12defd57848d6b682e7fec6eca390-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111599,7 +111605,7 @@
          ]
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1",
+        "inference_id": "inference-01a12defd57848d6b682e7fec6eca390",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -111616,7 +111622,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 35,
-      "message_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1-tool-results",
+      "message_id": "inference-01a12defd57848d6b682e7fec6eca390-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111627,7 +111633,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-3cb4a80e7cae4a0f8a0a8da2591512f1",
+        "inference_id": "inference-01a12defd57848d6b682e7fec6eca390",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -111645,7 +111651,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 36,
-      "message_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf-assistant-tools",
+      "message_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111670,7 +111676,7 @@
          ]
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf",
+        "inference_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -111687,7 +111693,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 37,
-      "message_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf-tool-results",
+      "message_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111698,7 +111704,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-5",
-        "inference_id": "inference-2bbb0ea1f9ae47f0ad5773c9ec38d8bf",
+        "inference_id": "inference-7dfbd1007dd9456aa054bc842e6a2f3d",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -111723,11 +111729,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 6896,
+         "elapsed_ms": 2979,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 53,
+         "quiet_ms": 23,
          "revision": 9
         },
         "attempt_id": "progress-message-5",
@@ -111787,7 +111793,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 41,
-      "message_id": "inference-38d4094548154bf5ad59ab9fa3fb26b7-assistant-tools",
+      "message_id": "inference-f4e21078065544b0a732fda61e3f9403-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111812,7 +111818,7 @@
          ]
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-38d4094548154bf5ad59ab9fa3fb26b7",
+        "inference_id": "inference-f4e21078065544b0a732fda61e3f9403",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -111829,7 +111835,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 42,
-      "message_id": "inference-38d4094548154bf5ad59ab9fa3fb26b7-tool-results",
+      "message_id": "inference-f4e21078065544b0a732fda61e3f9403-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111840,7 +111846,7 @@
          "source_order": 1
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-38d4094548154bf5ad59ab9fa3fb26b7",
+        "inference_id": "inference-f4e21078065544b0a732fda61e3f9403",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -111858,7 +111864,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 43,
-      "message_id": "inference-3fcbaffc30274d378d010a8324ca07aa-assistant-tools",
+      "message_id": "inference-8d4e78c9a001450394cc4f9fc1a54cf4-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111883,7 +111889,7 @@
          ]
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-3fcbaffc30274d378d010a8324ca07aa",
+        "inference_id": "inference-8d4e78c9a001450394cc4f9fc1a54cf4",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -111900,7 +111906,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 44,
-      "message_id": "inference-3fcbaffc30274d378d010a8324ca07aa-tool-results",
+      "message_id": "inference-8d4e78c9a001450394cc4f9fc1a54cf4-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111911,7 +111917,7 @@
          "source_order": 3
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-3fcbaffc30274d378d010a8324ca07aa",
+        "inference_id": "inference-8d4e78c9a001450394cc4f9fc1a54cf4",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -111929,7 +111935,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 45,
-      "message_id": "inference-e8955294288245bd8e4e69a8398571b9-assistant-tools",
+      "message_id": "inference-b9475b467d7944b3a5976561ebc5fc2a-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111954,7 +111960,7 @@
          ]
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-e8955294288245bd8e4e69a8398571b9",
+        "inference_id": "inference-b9475b467d7944b3a5976561ebc5fc2a",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -111971,7 +111977,7 @@
      {
       "session_id": "session-dm-62b1db7a9195b2b3c51b6655",
       "sequence": 46,
-      "message_id": "inference-e8955294288245bd8e4e69a8398571b9-tool-results",
+      "message_id": "inference-b9475b467d7944b3a5976561ebc5fc2a-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -111982,7 +111988,7 @@
          "source_order": 5
         },
         "basis_message_id": "progress-message-6",
-        "inference_id": "inference-e8955294288245bd8e4e69a8398571b9",
+        "inference_id": "inference-b9475b467d7944b3a5976561ebc5fc2a",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -112006,11 +112012,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 7840,
+         "elapsed_ms": 3219,
          "last_operation": "action",
          "operation": null,
          "phase": "failed",
-         "quiet_ms": 37,
+         "quiet_ms": 19,
          "revision": 14
         },
         "attempt_id": "progress-message-6",
@@ -112019,6 +112025,7 @@
         "input_id": "progress-message-6",
         "kind": "session_attempt_terminal",
         "message_id": "progress-message-6",
+        "mistake": "rejected_call",
         "recovery_kind": "uncommitted_player_action",
         "retryable": true,
         "status": "interrupted",
@@ -114971,7 +114978,7 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-b98d203d11e89e24d85e5cf6",
-      "interruption_id": "interruption-3982b365-43c7-4750-a189-ab6fe5e0f371",
+      "interruption_id": "interruption-8376feed-1e33-4673-9117-0c82949c97b9",
       "turn_id": "turn-dm-62b1db7a9195b2b3c51b6655",
       "last_action_id": null,
       "failed_attempt_id": "progress-message-6",
@@ -117878,7 +117885,7 @@
         },
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-29b8e4aaa02040988940190dacc2de57",
+        "provider_response_id": "provider-response-4c3bba5beed44d5ca488359f5fc902bb",
         "result": {
          "campaign_ready": true,
          "campaign_setting": {
@@ -117921,7 +117928,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-74221e4fcdff433fa6c5e06b70d84e30",
+        "provider_response_id": "provider-response-d27fb9e25eb0437caa5c3a17b1a2022a",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -117936,11 +117943,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 509,
+         "elapsed_ms": 308,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 56,
+         "quiet_ms": 34,
          "revision": 63
         },
         "attempt_id": "progress-build",
@@ -118390,7 +118397,7 @@
   {
    "path": "config.yaml",
    "bytes": 1609,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-10T12:09:24.335264+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: windows-dpapi-user\n      data: <protected credential>\n"
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-10T16:28:12.269522+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: windows-dpapi-user\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -118413,10 +118420,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "dc9f408772bb40cbb29030cf1cd19805",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904559.9128616,
-     "last_seen": 1796904559.9128616,
+     "id": "17b6aa103f30458a9ce2b3aada09f6ac",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920089.69998,
+     "last_seen": 1796920089.69998,
      "count": 1
     },
     {
@@ -118436,11 +118443,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 614.3,
-     "id": "53e181b40fbe4b1baa0915feed461dec",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904559.9130192,
-     "last_seen": 1796904559.9130192,
+     "duration_ms": 252.9,
+     "id": "53c418ce220c4cf298156dccc10786f7",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920089.700073,
+     "last_seen": 1796920089.700073,
      "count": 1
     },
     {
@@ -118460,11 +118467,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 71.3,
-     "id": "d4ec818eb42a4c8fb0db80999ae83148",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904559.9843884,
-     "last_seen": 1796904559.9843884,
+     "duration_ms": 46.9,
+     "id": "e6de96ad98274b45808f33a09006a027",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920089.7470899,
+     "last_seen": 1796920089.7470899,
      "count": 1
     },
     {
@@ -118484,11 +118491,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4031.9,
-     "id": "fcdc3a355f33470c9969d33fbba5f69f",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904564.0163786,
-     "last_seen": 1796904564.0163786,
+     "duration_ms": 2342.1,
+     "id": "18349121e1134621bc5382616429f147",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920092.0892043,
+     "last_seen": 1796920092.0892043,
      "count": 1
     },
     {
@@ -118508,11 +118515,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 20.1,
-     "id": "99f592f85a334232895c5c776efa1672",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904564.0164728,
-     "last_seen": 1796904564.0164728,
+     "duration_ms": 11.3,
+     "id": "47105bb6177e42fd972ccd46790cb269",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920092.0892334,
+     "last_seen": 1796920092.0892334,
      "count": 1
     },
     {
@@ -118532,11 +118539,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 308.7,
-     "id": "fc5aeba0bb5c4b139a1acb2cb3fc26fa",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904564.3252058,
-     "last_seen": 1796904564.3252058,
+     "duration_ms": 174.8,
+     "id": "d423e7a279994c72a96e6005486439d1",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920092.2640185,
+     "last_seen": 1796920092.2640185,
      "count": 1
     },
     {
@@ -118556,11 +118563,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4.5,
-     "id": "8a94af425a214c09b3c086c13323eed3",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904564.3298132,
-     "last_seen": 1796904564.3298132,
+     "duration_ms": 2.2,
+     "id": "d5b3400c8653470ca96ef35ea4a0a6ba",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920092.266225,
+     "last_seen": 1796920092.266225,
      "count": 1
     },
     {
@@ -118580,11 +118587,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4.0,
-     "id": "417dc42c66e64e57830d325a8d1f2274",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904564.3339126,
-     "last_seen": 1796904564.3339126,
+     "duration_ms": 2.1,
+     "id": "1c3c6a3b63aa4c1bbc2a4ca33fba1535",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920092.2684076,
+     "last_seen": 1796920092.2684076,
      "count": 1
     },
     {
@@ -118604,11 +118611,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 5042.2,
-     "id": "2149ba1385cb40d2ba0ff1b44a8d1c77",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904564.3339617,
-     "last_seen": 1796904564.3339617,
+     "duration_ms": 2823.6,
+     "id": "f1b64fba72574b0fb01f1afb972581bc",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920092.2684274,
+     "last_seen": 1796920092.2684274,
      "count": 1
     },
     {
@@ -118628,11 +118635,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.9,
-     "id": "2434b496337c425fb5f282303214e752",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904564.3422105,
-     "last_seen": 1796904564.3422105,
+     "duration_ms": 6.1,
+     "id": "dbec63dccd104325ab1756c510491c71",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920092.275072,
+     "last_seen": 1796920092.275072,
      "count": 1
     },
     {
@@ -118653,10 +118660,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.2,
-     "id": "b9ad990a02e14adf9e819504cbf49f66",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904564.3426273,
-     "last_seen": 1796904564.3426273,
+     "id": "dc19771ca7a8466884c3e39bb8ad082e",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920092.2754018,
+     "last_seen": 1796920092.2754018,
      "count": 1
     },
     {
@@ -118676,11 +118683,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1398.3,
-     "id": "7af4a8aa8c524a6a8b29db34c32d8ba3",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904565.7411518,
-     "last_seen": 1796904565.7411518,
+     "duration_ms": 766.7,
+     "id": "be342eb365894e8987d05815a2c4f3fd",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920093.042392,
+     "last_seen": 1796920093.042392,
      "count": 1
     },
     {
@@ -118700,12 +118707,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 17960.9,
-     "id": "24e8b5f6bf5b4d26a31e8617badccef1",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904565.8349738,
-     "last_seen": 1796904584.1422615,
-     "count": 4
+     "duration_ms": 9297.3,
+     "id": "3c772d01f2e544fcb660af88a851982f",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920093.0979521,
+     "last_seen": 1796920111.8432753,
+     "count": 7
     },
     {
      "format": 1,
@@ -118724,12 +118731,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 6464.9,
-     "id": "d5d842934b154903a4c7d80afc357aae",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904590.6074328,
-     "last_seen": 1796904590.6074328,
-     "count": 1
+     "duration_ms": 3133.0,
+     "id": "5173cc764c3847e2ad36e0049407b778",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920105.668204,
+     "last_seen": 1796920111.543811,
+     "count": 2
     },
     {
      "format": 1,
@@ -118748,11 +118755,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 9593.8,
-     "id": "984b87d81eae4997884400e79baac11d",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904600.2031808,
-     "last_seen": 1796904600.2031808,
+     "duration_ms": 5112.7,
+     "id": "39391509d4d14dd2ba750f79ab277f9a",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920110.7822344,
+     "last_seen": 1796920110.7822344,
      "count": 1
     },
     {
@@ -118772,60 +118779,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7290.3,
-     "id": "3755e888b7e249debf827a7ff1dae9a3",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904601.1288073,
-     "last_seen": 1796904643.5787952,
+     "duration_ms": 4181.2,
+     "id": "6a82374a1804470785a389b09457d633",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920111.3367517,
+     "last_seen": 1796920132.455782,
      "count": 6
-    },
-    {
-     "format": 1,
-     "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
-     "runtime": "source",
-     "platform": {
-      "os": "windows",
-      "major": 10,
-      "minor": 0,
-      "build": 26300
-     },
-     "operation": "campaign_party_options",
-     "outcome": "ok",
-     "severity": "info",
-     "error_code": "none",
-     "error_type": "none",
-     "duration_ms": 386.7,
-     "id": "249cef493a654e3cb51493d1d162e9c9",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904601.5159771,
-     "last_seen": 1796904601.5159771,
-     "count": 1
-    },
-    {
-     "format": 1,
-     "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
-     "runtime": "source",
-     "platform": {
-      "os": "windows",
-      "major": 10,
-      "minor": 0,
-      "build": 26300
-     },
-     "operation": "advance_guided_campaign_draft",
-     "outcome": "ok",
-     "severity": "info",
-     "error_code": "none",
-     "error_type": "none",
-     "duration_ms": 504.0,
-     "id": "d4bb7ec6cf514e5ba4e43474c50d36ce",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904601.7061388,
-     "last_seen": 1796904602.479653,
-     "count": 3
     },
     {
      "format": 1,
@@ -118844,11 +118803,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4586.3,
-     "id": "e57cfd44d22c465a847bc1142209716f",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904607.0663912,
-     "last_seen": 1796904607.0663912,
+     "duration_ms": 2360.3,
+     "id": "ff3f7aee834d44089dd31996aadffee7",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920114.2036982,
+     "last_seen": 1796920114.2036982,
      "count": 1
     },
     {
@@ -118868,11 +118827,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3085.1,
-     "id": "089edd77852a4717a30f03fac346eab0",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904610.1516616,
-     "last_seen": 1796904610.1516616,
+     "duration_ms": 2000.8,
+     "id": "102f1227afc545098e95603902a304aa",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920116.204819,
+     "last_seen": 1796920116.204819,
      "count": 1
     },
     {
@@ -118892,12 +118851,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 27.5,
-     "id": "69a05791c00642638d5d8dcf80f6771b",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904610.1657598,
-     "last_seen": 1796904651.7265837,
-     "count": 24
+     "duration_ms": 10.7,
+     "id": "32876abad65d4c2596e8228d60b8f7c1",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920116.214643,
+     "last_seen": 1796920134.5055466,
+     "count": 13
     },
     {
      "format": 1,
@@ -118916,11 +118875,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 15.2,
-     "id": "2aa9b96c0df3458fb0067ea644e7cdf9",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904617.300568,
-     "last_seen": 1796904643.5897646,
+     "duration_ms": 5.0,
+     "id": "f42a4051329e48469250f92ecdb8a613",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920120.3915746,
+     "last_seen": 1796920132.4605772,
      "count": 5
     },
     {
@@ -118940,11 +118899,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 65.8,
-     "id": "1d78130b75514c1691414a387b0a4722",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904617.3322814,
-     "last_seen": 1796904652.1196725,
+     "duration_ms": 22.4,
+     "id": "6fc343ed35eb4001967e8f30a9dffbfa",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920120.4116337,
+     "last_seen": 1796920135.9515152,
      "count": 6
     },
     {
@@ -118964,11 +118923,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 76.7,
-     "id": "72d69f108c4646c5ac3227a58e552197",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904617.3667278,
-     "last_seen": 1796904652.1963694,
+     "duration_ms": 22.2,
+     "id": "2a770899ea614b91aa141c70b90c4bc7",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920120.4337199,
+     "last_seen": 1796920135.9748552,
      "count": 6
     },
     {
@@ -118988,11 +118947,11 @@
      "severity": "error",
      "error_code": "other_rejection",
      "error_type": "CommandRejected",
-     "duration_ms": 8355.7,
-     "id": "840a2a56ce5849be8c40c2399870fde1",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904652.0533125,
-     "last_seen": 1796904652.0533125,
+     "duration_ms": 3423.8,
+     "id": "b5079d6290c94cdbb2cdee6f4788fe42",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920135.9288833,
+     "last_seen": 1796920135.9288833,
      "count": 1
     },
     {
@@ -119013,10 +118972,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "95fdec100cad4cb99c1dac0de221edd3",
-     "session": "d0f63582bcb444799a20e95d68415d7c",
-     "first_seen": 1796904652.25065,
-     "last_seen": 1796904652.25065,
+     "id": "2e3cb0d1f949414f923bf89ca000759e",
+     "session": "7223bdca69b8431e9308b86d3a978d95",
+     "first_seen": 1796920135.9843247,
+     "last_seen": 1796920135.9843247,
      "count": 1
     }
    ]
