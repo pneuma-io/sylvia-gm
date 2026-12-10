@@ -47086,8 +47086,11 @@ tools:
     - set:
         field: _turn_combatant_ids
         value: []
+    - set:
+        field: _each_order
+        value: combat.order
     - for_each:
-        collection: combat.order
+        collection: _each_order
         as: _turn_combatant
         do:
         - list_push:
@@ -60543,8 +60546,11 @@ tools:
       - set:
           field: _remaining_summon_casters
           value: []
+      - set:
+          field: _each_srd_summon_caster_ids
+          value: lasting_state.srd_summon_caster_ids
       - for_each:
-          collection: lasting_state.srd_summon_caster_ids
+          collection: _each_srd_summon_caster_ids
           as: _registered_summon_caster
           do:
           - list_push:
@@ -91824,8 +91830,11 @@ tools:
     - require:
         condition: actor_state.control_behavior_source_ids != null
         error: Fear's turn requires actual saved control sources.
+    - set:
+        field: _each_control_behavior_source_ids
+        value: actor_state.control_behavior_source_ids
     - for_each:
-        collection: actor_state.control_behavior_source_ids
+        collection: _each_control_behavior_source_ids
         as: _lite_fear_source_id
         do:
         - set:
@@ -95695,6 +95704,8 @@ tools:
       error: The adjudicated creature attack requires an active encounter turn.
     - condition: combat.active_actor == _actor_id and combat.current_actor == _actor_id
       error: Only the current active creature can make this attack.
+    - condition: _target_id != _actor_id
+      error: A creature can't make this attack against itself.
     - condition: actor.creature_kind == 'monster' or actor.form_attack_in_progress == true
       error: Character attacks use their artifact-derived SRD attack operation.
     - condition: actor.summon_active != true or actor.summon_command == 'attack'
@@ -124120,8 +124131,11 @@ tools:
       - set:
           field: _retained_event
           value: lasting_state.pending_srd_actions[pending_action_id]
+      - set:
+          field: _each_retained_cast_context
+          value: _retained_event.retained_cast_context
       - for_each:
-          collection: _retained_event.retained_cast_context
+          collection: _each_retained_cast_context
           as: _retained_cast_tail_row
           do:
           - condition: _retained_cast_tail_row.missing == true
@@ -125822,8 +125836,11 @@ tools:
     effects:
     - condition: target_state.transformation_source_ids != null
       on_true:
+      - set:
+          field: _each_transformation_source_ids
+          value: target_state.transformation_source_ids
       - for_each:
-          collection: target_state.transformation_source_ids
+          collection: _each_transformation_source_ids
           as: _lite_appearance_source_id
           do:
           - set:
@@ -244211,8 +244228,11 @@ tools:
         - list_push:
             list: _dbf_drained
             value: _dbf_queued_id
+        - set:
+            field: _each_delayed_blast_detonation_ids
+            value: lasting_state.delayed_blast_detonation_ids
         - for_each:
-            collection: lasting_state.delayed_blast_detonation_ids
+            collection: _each_delayed_blast_detonation_ids
             as: _dbf_new_id
             do:
             - list_push:
@@ -270843,8 +270863,11 @@ tools:
       - set:
           field: _native_insect_order_index
           value: 0
+      - set:
+          field: _each_native_order
+          value: record.native_order
       - for_each:
-          collection: record.native_order
+          collection: _each_native_order
           as: _native_insect_order_entry
           do:
           - require:
@@ -331640,8 +331663,11 @@ tools:
       - set:
           field: _remaining_summon_casters
           value: []
+      - set:
+          field: _each_srd_summon_caster_ids
+          value: lasting_state.srd_summon_caster_ids
       - for_each:
-          collection: lasting_state.srd_summon_caster_ids
+          collection: _each_srd_summon_caster_ids
           as: _registered_summon_caster
           do:
           - list_push:
@@ -360854,8 +360880,11 @@ tools:
         value: not (creature.is_alive == true and creature.hp > 0)
     - condition: creature.is_alive == true and creature.hp > 0 and creature.fighting_actor_ids != null
       on_true:
+      - set:
+          field: _each_fighting_actor_ids
+          value: creature.fighting_actor_ids
       - for_each:
-          collection: creature.fighting_actor_ids
+          collection: _each_fighting_actor_ids
           as: _lite_opponent
           do:
           - condition: _lite_opponent in combatant_ids
