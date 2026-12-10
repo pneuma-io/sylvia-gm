@@ -130,6 +130,7 @@ the complete documentation set. Their original dates and evidence limits remain 
 | [`operations/linux-development.md`](operations/linux-development.md) | Setting up a Linux machine for development and the complete local check run. |
 | [`operations/linux-release-checklist.md`](operations/linux-release-checklist.md) | The Linux build machine, release build (one AppImage), what the Linux build leaves out and the installed-app steps before each release. |
 | [`operations/windows-release-checklist.md`](operations/windows-release-checklist.md) | The order of the Windows release steps (checks, build, installed-app pass, staging, publishing) for the Rust build. |
+| [`operations/dependency-advisories.md`](operations/dependency-advisories.md) | The RustSec advisories accepted rather than fixed, each with its reason and what would bring it back. |
 | [`rust-port/release-build.md`](rust-port/release-build.md) | The Rust release build: commands, the release layout and notices, version stamps, and the release-payload checks with the Python tests they replace. The commands are `cargo xtask` ([`xtask/README.md`](../xtask/README.md), the whole release flow). |
 | [`rust-port/comparison-tool.md`](rust-port/comparison-tool.md) | The comparison tool (`sylvia-compare`): recording and checking owner, WebUI and browser sessions against the recorded 0.4.1 behaviour, and writing a session. |
 | [`rust-port/third-party-ports.md`](rust-port/third-party-ports.md) | Third-party code the Rust port translates and the native libraries it loads, with versions and licences. |

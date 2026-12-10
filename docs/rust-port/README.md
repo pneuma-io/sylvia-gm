@@ -15,7 +15,7 @@ generators. Nothing that builds, checks or releases Sylvia GM needs Python.
 - **Reference interpreters of the recordings.** 0.4.1 ran CPython 3.12.11 with SQLite 3.49.1 on
   Windows; on Linux the comparison reference is Ubuntu 24.04's CPython 3.12.3 with SQLite 3.45.1
   (the shipped AppImage bundled CPython 3.12.13; the two agree where checked). The Rust build
-  bundles SQLite 3.49.1 on both platforms and opens databases written by either.
+  bundles SQLite 3.54.1 on both platforms and opens databases written by either.
 
 The sections from "Lanes" to "Where Python and Rust differ" describe how the port was organised
 and are kept as its record; the lanes and the rewrite manager have finished. The full plan is in
