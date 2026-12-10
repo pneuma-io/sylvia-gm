@@ -699,7 +699,9 @@ pub async fn redirect_narration(
     };
     let (campaign, interruption) = (campaign_id.clone(), interruption_id.to_owned());
     let interruption = store.call(move |store| store.interruption(&campaign, &interruption)).await?;
-    if !can_redirect_interruption(&interruption, &context) {
+    // The player may also leave a failed turn behind new input, keeping what it saved.
+    let discarded = content.get("discarded_interruption") == Some(&Json::Bool(true));
+    if !discarded && !can_redirect_interruption(&interruption, &context) {
         return Err(rejected("Only stopped narration accepts replacement input"));
     }
     if !equals_optional(content.get("turn_id"), Some(interruption.turn_id.as_str())) {

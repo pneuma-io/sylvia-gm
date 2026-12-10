@@ -42,6 +42,8 @@ pub struct TurnProgress {
     pub state_changing_call_submitted: bool,
     /// The current tool batch contains a rejected or failed call.
     pub round_failed: bool,
+    /// A call in the current tool batch failed inside the Ruleset (`tool_execution_failed`).
+    pub ruleset_failed: bool,
     /// A saved or current action sequence stopped before completing.
     pub sequence_execution_stopped: bool,
 }

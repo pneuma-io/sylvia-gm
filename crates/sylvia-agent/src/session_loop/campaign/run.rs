@@ -290,7 +290,7 @@ impl CampaignSessionLoop {
             if let Some((interruption, redirectable)) =
                 owner.unresolved_session_interruption(&context).await.map_err(owner_failure)?
             {
-                if !redirectable {
+                if !redirectable && !request.discard_interruption {
                     return Err(failure(rejected("Retry or resolve the interrupted turn first")));
                 }
                 request.redirect_interruption_id = Some(interruption.interruption_id);
@@ -322,6 +322,9 @@ impl CampaignSessionLoop {
                 ("redirected_from_message_id", json!(previous_input.message_id())),
             ] {
                 content.insert(key.into(), value);
+            }
+            if request.discard_interruption {
+                content.insert("discarded_interruption".into(), json!(true));
             }
             let redirected = owner
                 .redirect_narration(&request.session_id, &request.message_id, &content, &interruption_id)
@@ -668,10 +671,13 @@ impl CampaignSessionLoop {
             }
         };
         self.state().last_interruption.insert(request.session_id.clone(), interruption.clone());
+        let category = failure_category(&error, was_cancelled);
+        let mistake = if was_cancelled { None } else { asked_player_about(&error) };
         self.record_interrupted_terminal(
             &request.session_id,
             &interruption,
-            &failure_category(&error, was_cancelled),
+            &category,
+            mistake,
             Some(active),
         )
         .await?;
@@ -707,6 +713,7 @@ impl CampaignSessionLoop {
         session_id: &str,
         interruption: &NarrationInterruption,
         category: &str,
+        mistake: Option<String>,
         active: Option<&ActiveRun>,
     ) -> Result<(), SessionFailure> {
         let owner = self.owner.as_ref();
@@ -735,7 +742,7 @@ impl CampaignSessionLoop {
         let timing = self.finish_activity(session_id, &interruption.failed_attempt_id, status, active)?;
         let input_id =
             basis.content().get("input_id").cloned().unwrap_or_else(|| json!(interruption.failed_attempt_id));
-        let content = object(vec![
+        let mut content = object(vec![
             ("kind", json!("session_attempt_terminal")),
             ("input_id", input_id),
             ("attempt_id", json!(interruption.failed_attempt_id)),
@@ -748,6 +755,9 @@ impl CampaignSessionLoop {
             ("committed_action_id", json!(interruption.last_action_id)),
             ("retryable", json!(interruption.retryable)),
         ]);
+        if let Some(mistake) = mistake {
+            content.insert("mistake".into(), json!(mistake));
+        }
         owner
             .append_agent_message(session_id, &terminal_id, SessionMessageKind::Evidence, &content)
             .await

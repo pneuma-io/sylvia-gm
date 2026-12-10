@@ -2231,6 +2231,58 @@ test('stopped GM accepts replacement input while preserving its saved continuati
   assert.equal(h.state.sessionActivities.get('gm').retryBasis, null);
 });
 
+test('sending past a failed GM turn asks to Retry it or discard it and send', async () => {
+  const h = harness();
+  configureGM(h);
+  h.state.bridge.player_projection = async () => [{ kind: 'retry', safe_payload: {
+    failed_attempt_id: 'failed', interruption_id: 'failed-turn', saved_changes: false, can_redirect: false,
+  } }];
+  await h.openCampaign('campaign', 'gm');
+  assert.equal(h.node('send-btn').disabled, false);
+  await h.submitInput('I walk away');
+  assert.equal(h.calls.submissions.length, 0, 'nothing is sent before the player chooses');
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Your message is waiting/);
+  assert.match(html, /data-action="manual-retry"/);
+  assert.match(html, /data-action="discard-and-send"[^>]*>Discard and send/);
+  const sending = h.submitInput('I walk away', { discardInterruption: true });
+  assert.equal(h.calls.submissions.length, 1);
+  const sent = h.calls.submissions[0];
+  assert.equal(sent.redirect_interruption_id, 'failed-turn');
+  assert.equal(sent.discard_interruption, true);
+  h.state.bridge.player_projection = async () => [];
+  h.pending.get(sent.attempt_id).resolve({ status: 'completed' });
+  await sending;
+  assert.equal(h.state.sessionActivities.get('gm').retryBasis, null);
+});
+
+test('a GM turn that stopped to ask the player offers Keep trying or Stop here, naming the mistake', async () => {
+  const h = harness();
+  configureGM(h);
+  h.state.bridge.player_projection = async () => [{ kind: 'retry', safe_payload: {
+    failed_attempt_id: 'failed', interruption_id: 'asked-turn', saved_changes: true, can_redirect: false,
+    failure_category: 'provider_turn_needs_player', mistake: 'ruleset_failure',
+  } }];
+  await h.openCampaign('campaign', 'gm');
+  let html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /3 mistakes in a row, the last time because the Ruleset could not complete its tool call/);
+  assert.doesNotMatch(html, /rules rejected/);
+  assert.match(html, /data-action="manual-retry"[^>]*>Keep trying/);
+  assert.match(html, /data-action="leave-interrupted-turn"[^>]*>Stop here/);
+  // Stop here: the card says so, and the next message continues the game without asking.
+  h.state.sessionActivities.get('gm').discardInterruptionId = 'asked-turn';
+  await h.openCampaign('campaign', 'gm');
+  html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Stopped here\. Everything already saved stays saved\./);
+  const sending = h.submitInput('I try the door instead');
+  assert.equal(h.calls.submissions.length, 1);
+  assert.equal(h.calls.submissions[0].discard_interruption, true);
+  assert.equal(h.calls.submissions[0].redirect_interruption_id, 'asked-turn');
+  h.state.bridge.player_projection = async () => [];
+  h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
+  await sending;
+});
+
 test('reasoning stays unavailable while a campaign has no selected session projection', () => {
   const h = harness(new Map(), { shippedDom: true });
   h.state.activeSessionId = undefined;
@@ -2258,7 +2310,8 @@ test('GM input and retry stay with the campaign while another Builder works', as
     failed_attempt_id: gmCommand.attempt_id, interruption_id: 'interruption', saved_changes: true,
   } }];
   await h.openCampaign('campaign', 'gm');
-  assert.equal(h.node('send-btn').disabled, true);
+  // The interrupted turn leaves the box open: sending asks on its card first.
+  assert.equal(h.node('send-btn').disabled, false);
   assert.match(h.node('chronology').dataset.chronologyHtml, /data-action="manual-retry"/);
   const retryWait = deferred();
   let retryArgs;

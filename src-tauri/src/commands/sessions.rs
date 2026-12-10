@@ -132,6 +132,7 @@ pub async fn submit_session_input(
     player_action_id: Option<String>,
     automatic_response: Option<bool>,
     redirect_interruption_id: Option<String>,
+    discard_interruption: Option<bool>,
     campaign_ending_choice: Option<Value>,
     builder_question_answers: Option<Value>,
 ) -> Result<Value, String> {
@@ -150,6 +151,7 @@ pub async fn submit_session_input(
             "player_action_id": player_action_id,
             "automatic_response": automatic_response.unwrap_or(false),
             "redirect_interruption_id": redirect_interruption_id,
+            "discard_interruption": discard_interruption.unwrap_or(false),
             "campaign_ending_choice": campaign_ending_choice,
             "builder_question_answers": builder_question_answers,
         }),

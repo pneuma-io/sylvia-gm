@@ -80,7 +80,7 @@ const delivered = page => page.evaluate(() => new Promise(resolve =>
 
 const count = (owner, command) => owner.calls.filter(call => call.command === command).length;
 
-test('manual Retry: a failed reply offers Retry, keeps new input closed, and answers once without resending',
+test('manual Retry: a failed reply offers Retry, keeps the message box open, and answers once without resending',
   { timeout: TEST_TIMEOUT_MS }, async () => {
     await journey(async ({ owner, page, ui }) => {
       await openCampaign(page, ui, 'Greyhook');
@@ -89,8 +89,8 @@ test('manual Retry: a failed reply offers Retry, keeps new input closed, and ans
       await ui.story.getByText("No game changes were saved for this turn. Sylvia couldn't finish the response.").waitFor();
       await ui.status.filter({ hasText: 'could not connect to the provider' }).waitFor();
       assert.doesNotMatch(await ui.status.innerText(), /provider_error/, 'no owner code in player text (#223)');
-      assert.equal(await ui.composer.isDisabled(), true, 'after a failure only Retry continues the turn');
-      assert.equal(await ui.send.isDisabled(), true);
+      assert.equal(await ui.composer.isEnabled(), true, 'the message box stays open after a failure');
+      assert.equal(await ui.send.isEnabled(), true);
       await shot(page, 'retry-offered');
       await ui.retry.click();
       await ui.story.getByText('The Game Master answers: I open the door.').waitFor();
@@ -158,7 +158,7 @@ test('reopen: an interrupted turn keeps its message and Retry after the window i
       await again.title.filter({ hasText: 'Greyhook' }).waitFor();
       await again.retry.waitFor();
       await again.story.getByText('[fail] I climb the stair.').waitFor();
-      assert.equal(await again.composer.isDisabled(), true, 'reopening does not turn the failed turn into new input');
+      assert.equal(await again.composer.isEnabled(), true, 'the reopened message box stays open beside Retry');
       await shot(reopened.page, 'reopen-retry-kept');
       await again.retry.click();
       await again.story.getByText('The Game Master answers: I climb the stair.').waitFor();
@@ -195,7 +195,7 @@ const focusMovesTo = (page, locator, label) => locator.evaluate(element => new P
   check();
 })).catch(error => assert.fail(`${label}: ${error.message}`));
 
-test('keyboard: focus moves to a useful control after opening, Send, Stop and Manual Retry (#221)',
+test('keyboard: focus stays in or moves to a useful control after opening, Send, Stop and Manual Retry (#221)',
   { timeout: TEST_TIMEOUT_MS }, async () => {
     await journey(async ({ page, ui }) => {
       await ui.campaign('Greyhook').focus();
@@ -215,7 +215,9 @@ test('keyboard: focus moves to a useful control after opening, Send, Stop and Ma
       await page.keyboard.type('[fail] I open the door.');
       await page.keyboard.press('Enter');
       await ui.retry.waitFor();
-      await focusMovesTo(page, ui.retry, 'a failed reply');
+      // The message box stays open after a failure; Retry is just before it.
+      await focusMovesTo(page, ui.composer, 'a failed reply');
+      await pressUntilFocused(page, 'Shift+Tab', ui.retry, 15);
       assert.equal(await focusShown(ui.retry), true, 'Manual Retry shows its keyboard focus');
       await page.keyboard.press('Enter');
       await ui.story.getByText('The Game Master answers: I open the door.').waitFor();

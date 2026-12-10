@@ -71,6 +71,8 @@ pub struct SessionRunRequest {
     pub player_action_id: Option<String>,
     pub automatic_response: bool,
     pub redirect_interruption_id: Option<String>,
+    /// The player chose to leave the interrupted turn behind this input instead of retrying it.
+    pub discard_interruption: bool,
     pub campaign_ending_choice: Option<JsonMap>,
     pub builder_question_answers: Option<Vec<JsonMap>>,
 }
@@ -95,6 +97,7 @@ impl SessionRunRequest {
             player_action_id: None,
             automatic_response: false,
             redirect_interruption_id: None,
+            discard_interruption: false,
             campaign_ending_choice: None,
             builder_question_answers: None,
         }

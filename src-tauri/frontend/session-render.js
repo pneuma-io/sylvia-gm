@@ -1117,11 +1117,7 @@
       container.querySelector('[data-retry-display]')?.addEventListener('click', () => {
         if (selectedActivityMatches(activity)) void openCampaign(campaignId, activity.sessionId);
       });
-      container.querySelectorAll('[data-action="manual-retry"]').forEach((button) => {
-        replaceClickHandler(button, () => {
-          void retry();
-        });
-      });
+      wireRetryCard(container, activity, campaignId);
       wireMechanicsChoiceControls(container);
       container.querySelectorAll('[data-campaign-ending-choice]').forEach((button) => {
         replaceClickHandler(button, () => {
@@ -1290,11 +1286,7 @@
       projections.map((projection) => renderProjection(projection, activity)).join(''),
       () => {
         // Wire controls explicitly so the CSP never depends on inline handlers.
-        container.querySelectorAll('[data-action="manual-retry"]').forEach((button) => {
-          replaceClickHandler(button, () => {
-            void retry();
-          });
-        });
+        wireRetryCard(container, activity, campaignId);
         wireMechanicsChoiceControls(container);
         wireResultCardActions(container);
       },
@@ -1357,6 +1349,80 @@
     } catch {
       /* Story still repaints saved history; the panels read the queue on their next refresh. */
     }
+  }
+  // The model's last mistake before a turn stopped to ask the player, in the player's words.
+  const MISTAKES = {
+    empty_reply: 'it replied with nothing',
+    repeated_response: 'it repeated its previous answer',
+    prose_instead_of_tool_call: 'it wrote prose where the rules needed a tool call',
+    private_planning: 'it wrote its private planning instead of the scene',
+    campaign_file_unsettled: 'it did not update the Campaign File',
+    rejected_call: 'the rules rejected its tool call',
+    ruleset_failure: 'the Ruleset could not complete its tool call, which may be a fault in the Ruleset',
+    abandoned_correction: 'it did not correct a rejected tool call',
+    tool_syntax_as_text: 'it wrote a tool call as text instead of making it',
+  };
+  /** The interrupted turn's own question and choices. */
+  function retryCardContent(payload, interruptionId, activity) {
+    const button = (action, label, primary = false) =>
+      `<button class="btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-sm" data-action="${action}">${label}</button>`;
+    const saved = 'Everything already saved stays saved.';
+    if (activity && interruptionId && activity.discardInterruptionId === interruptionId)
+      return {
+        message: `Stopped here. ${saved} Your next message continues the game.`,
+        buttons: button('manual-retry', 'Retry instead'),
+      };
+    const interrupted =
+      payload.recovery_kind === 'opening'
+        ? 'Campaign opening narration was interrupted. The campaign is saved; retry the opening.'
+        : payload.saved_changes === true
+          ? "Game changes were saved, but Sylvia couldn't finish the narration."
+          : "No game changes were saved for this turn. Sylvia couldn't finish the response.";
+    if (activity?.heldSend)
+      return {
+        message: `${interrupted} Your message is waiting: retry this turn first, or discard it and send your message.`,
+        buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'Discard and send', true),
+      };
+    if (payload.failure_category === 'provider_turn_needs_player') {
+      const reason = MISTAKES[payload.mistake];
+      const last = reason ? `, the last time because ${reason}` : '';
+      const ruleset =
+        payload.mistake === 'ruleset_failure' ? ' Trying again may fail the same way, so you may prefer to stop.' : '';
+      return {
+        message:
+          `The Game Master is struggling with this turn: the model made 3 mistakes in a row${last}.${ruleset} ` +
+          `Keep trying, or stop here? ${saved}`,
+        buttons: button('manual-retry', 'Keep trying') + button('leave-interrupted-turn', 'Stop here'),
+      };
+    }
+    return { message: interrupted, buttons: button('manual-retry', 'Manual Retry') };
+  }
+  /** Retry, stop at, or discard the interrupted turn from its card. */
+  function wireRetryCard(container, activity, campaignId) {
+    container.querySelectorAll('[data-action="manual-retry"]').forEach((button) => {
+      replaceClickHandler(button, () => {
+        if (activity) activity.heldSend = null;
+        void retry();
+      });
+    });
+    container.querySelectorAll('[data-action="leave-interrupted-turn"]').forEach((button) => {
+      replaceClickHandler(button, () => {
+        if (!activity?.retryBasis?.interruption_id || activityIsWorking(activity)) return;
+        activity.discardInterruptionId = activity.retryBasis.interruption_id;
+        refreshSessionInputAdmission();
+        void renderPlayerProjection(campaignId, activity.sessionId, { loadPanels: false }).then(() => {
+          if (selectedActivityMatches(activity)) $('player-input').focus();
+        });
+      });
+    });
+    container.querySelectorAll('[data-action="discard-and-send"]').forEach((button) => {
+      replaceClickHandler(button, () => {
+        const held = activity?.heldSend;
+        if (!held || activityIsWorking(activity)) return;
+        activity.heldSend = null;
+        void submitInput(held.text, { discardInterruption: true });
+      });
+    });
   }
   function renderProjection(p, activity = selectedActivity()) {
     // p is a PlayerProjection-shaped object: {kind, sequence, text,
@@ -1429,17 +1495,13 @@
           resolving_retry_id: payload.resolving_retry_id || null,
           can_redirect: payload.can_redirect === true,
         };
-      const disabled = working ? ' disabled' : '';
-      const openingInterrupted = payload.recovery_kind === 'opening';
-      const interruptionMessage = openingInterrupted
-        ? 'Campaign opening narration was interrupted. The campaign is saved; retry the opening.'
-        : payload.saved_changes === true
-          ? "Game changes were saved, but Sylvia couldn't finish the narration."
-          : "No game changes were saved for this turn. Sylvia couldn't finish the response.";
+      const interruptionId = p.safe_payload && p.safe_payload.interruption_id;
+      const { message, buttons } = retryCardContent(payload, interruptionId, activity);
+      const controls = working ? buttons.replaceAll('<button ', '<button disabled ') : buttons;
       return (
         `<div class="story-card retry-card"${key}>` +
-        `<div>${interruptionMessage}</div>` +
-        `<button class="btn btn-secondary btn-sm" data-action="manual-retry"${disabled}>Manual Retry</button>` +
+        `<div>${escapeHtml(message)}</div>` +
+        `<div class="retry-card-choices">${controls}</div>` +
         `</div>`
       );
     }

@@ -485,6 +485,19 @@ fn project(
         );
         payload.insert("can_redirect".into(), can_redirect.into());
         payload.insert("saved_changes".into(), saved.into());
+        // A turn that stopped to ask the player says why, so the question can.
+        let terminal = contexts.iter().flat_map(|context| &context.messages).find(|message| {
+            let content = message.content();
+            content.get("kind").and_then(Json::as_str) == Some("session_attempt_terminal")
+                && content.get("attempt_id").and_then(Json::as_str)
+                    == Some(interruption.failed_attempt_id.as_str())
+        });
+        if let Some(terminal) = terminal.map(|terminal| terminal.content()) {
+            if terminal.get("failure_category").and_then(Json::as_str) == Some("provider_turn_needs_player") {
+                payload.insert("failure_category".into(), "provider_turn_needs_player".into());
+                payload.insert("mistake".into(), terminal.get("mistake").cloned().unwrap_or(Json::Null));
+            }
+        }
         projected.push(PlayerProjection {
             kind: PlayerProjectionKind::Retry,
             sequence: None,

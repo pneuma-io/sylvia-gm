@@ -1,6 +1,6 @@
 {
  "name": "stop-resume-contract",
- "description": "tests/stop_resume_owner_contract.cjs against the Rust host and owner: the four No Ruleset campaigns its fixtures name, made through the interview with the stand-in model narrating as the journeys' scripted GM (holds on [hold] until Stop, fails [fail] once, answers otherwise), then the contract fixtures over the WebUI command adapter.",
+ "description": "tests/stop_resume_owner_contract.cjs against the Rust host and owner: the five No Ruleset campaigns its fixtures name, made through the interview with the stand-in model narrating as the journeys' scripted GM (holds on [hold] until Stop, fails [fail] once, answers otherwise), then the contract fixtures over the WebUI command adapter.",
  "webui": true,
  "standin": true,
  "standin_narration": "journey",
@@ -677,8 +677,8 @@
      "id": "c17",
      "method": "create_guided_campaign_draft",
      "params": {
-      "operation_id": "Contract Apart-draft",
-      "display_name": "Contract Apart",
+      "operation_id": "Contract Discard-draft",
+      "display_name": "Contract Discard",
       "provider_id": "${provider_id}",
       "model_id": "${model_id}"
      }
@@ -716,7 +716,7 @@
      "id": "c18",
      "method": "advance_guided_campaign_draft",
      "params": {
-      "operation_id": "Contract Apart-ruleset",
+      "operation_id": "Contract Discard-ruleset",
       "campaign_id": "${campaign_id}",
       "builder_session_id": "${builder_session_id}",
       "expected_construction_revision": 0,
@@ -756,14 +756,14 @@
      "id": "c19",
      "method": "advance_guided_campaign_draft",
      "params": {
-      "operation_id": "Contract Apart-name",
+      "operation_id": "Contract Discard-name",
       "campaign_id": "${campaign_id}",
       "builder_session_id": "${builder_session_id}",
       "expected_construction_revision": 1,
       "current_step": "name",
-      "visible_answer": "{'display_name': 'Contract Apart'}",
+      "visible_answer": "{'display_name': 'Contract Discard'}",
       "answer": {
-       "display_name": "Contract Apart"
+       "display_name": "Contract Discard"
       }
      }
     }
@@ -796,7 +796,7 @@
      "id": "c20",
      "method": "advance_guided_campaign_draft",
      "params": {
-      "operation_id": "Contract Apart-boundaries_preferences",
+      "operation_id": "Contract Discard-boundaries_preferences",
       "campaign_id": "${campaign_id}",
       "builder_session_id": "${builder_session_id}",
       "expected_construction_revision": 2,
@@ -837,7 +837,7 @@
      "id": "c21",
      "method": "advance_guided_campaign_draft",
      "params": {
-      "operation_id": "Contract Apart-specific_requests",
+      "operation_id": "Contract Discard-specific_requests",
       "campaign_id": "${campaign_id}",
       "builder_session_id": "${builder_session_id}",
       "expected_construction_revision": 3,
@@ -878,10 +878,10 @@
      "id": "c22",
      "method": "start_guided_campaign",
      "params": {
-      "operation_id": "Contract Apart-start",
+      "operation_id": "Contract Discard-start",
       "campaign_id": "${campaign_id}",
       "builder_session_id": "${builder_session_id}",
-      "display_name": "Contract Apart",
+      "display_name": "Contract Discard",
       "candidate_id": null,
       "setting_id": null,
       "plan_id": null,
@@ -953,8 +953,8 @@
      "id": "c24",
      "method": "create_guided_campaign_draft",
      "params": {
-      "operation_id": "Contract Beside-draft",
-      "display_name": "Contract Beside",
+      "operation_id": "Contract Apart-draft",
+      "display_name": "Contract Apart",
       "provider_id": "${provider_id}",
       "model_id": "${model_id}"
      }
@@ -992,7 +992,7 @@
      "id": "c25",
      "method": "advance_guided_campaign_draft",
      "params": {
-      "operation_id": "Contract Beside-ruleset",
+      "operation_id": "Contract Apart-ruleset",
       "campaign_id": "${campaign_id}",
       "builder_session_id": "${builder_session_id}",
       "expected_construction_revision": 0,
@@ -1032,14 +1032,14 @@
      "id": "c26",
      "method": "advance_guided_campaign_draft",
      "params": {
-      "operation_id": "Contract Beside-name",
+      "operation_id": "Contract Apart-name",
       "campaign_id": "${campaign_id}",
       "builder_session_id": "${builder_session_id}",
       "expected_construction_revision": 1,
       "current_step": "name",
-      "visible_answer": "{'display_name': 'Contract Beside'}",
+      "visible_answer": "{'display_name': 'Contract Apart'}",
       "answer": {
-       "display_name": "Contract Beside"
+       "display_name": "Contract Apart"
       }
      }
     }
@@ -1072,7 +1072,7 @@
      "id": "c27",
      "method": "advance_guided_campaign_draft",
      "params": {
-      "operation_id": "Contract Beside-boundaries_preferences",
+      "operation_id": "Contract Apart-boundaries_preferences",
       "campaign_id": "${campaign_id}",
       "builder_session_id": "${builder_session_id}",
       "expected_construction_revision": 2,
@@ -1113,7 +1113,7 @@
      "id": "c28",
      "method": "advance_guided_campaign_draft",
      "params": {
-      "operation_id": "Contract Beside-specific_requests",
+      "operation_id": "Contract Apart-specific_requests",
       "campaign_id": "${campaign_id}",
       "builder_session_id": "${builder_session_id}",
       "expected_construction_revision": 3,
@@ -1154,6 +1154,282 @@
      "id": "c29",
      "method": "start_guided_campaign",
      "params": {
+      "operation_id": "Contract Apart-start",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "display_name": "Contract Apart",
+      "candidate_id": null,
+      "setting_id": null,
+      "plan_id": null,
+      "player_character_id": null,
+      "companion_ids": [],
+      "premise": "A courier shelters from a storm."
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c30",
+     "method": "finalize_campaign_construction",
+     "params": {
+      "campaign_id": "${campaign_id}",
+      "dm_provider_id": "${provider_id}",
+      "dm_model_id": "${model_id}"
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c31",
+     "method": "create_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Beside-draft",
+      "display_name": "Contract Beside",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}"
+     }
+    }
+   },
+   "save": {
+    "campaign_id": "/json/result/campaign_id",
+    "builder_session_id": "/json/result/builder_session_id"
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c32",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Beside-ruleset",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 0,
+      "current_step": "ruleset",
+      "visible_answer": "{'candidate_id': None}",
+      "answer": {
+       "candidate_id": null
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c33",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Beside-name",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 1,
+      "current_step": "name",
+      "visible_answer": "{'display_name': 'Contract Beside'}",
+      "answer": {
+       "display_name": "Contract Beside"
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c34",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Beside-boundaries_preferences",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 2,
+      "current_step": "boundaries_preferences",
+      "visible_answer": "{'boundaries': 'None', 'preferences': 'Mystery'}",
+      "answer": {
+       "boundaries": "None",
+       "preferences": "Mystery"
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c35",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Beside-specific_requests",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 3,
+      "current_step": "specific_requests",
+      "visible_answer": "{'no_additional_requests': True, 'requests': ''}",
+      "answer": {
+       "no_additional_requests": true,
+       "requests": ""
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c36",
+     "method": "start_guided_campaign",
+     "params": {
       "operation_id": "Contract Beside-start",
       "campaign_id": "${campaign_id}",
       "builder_session_id": "${builder_session_id}",
@@ -1192,7 +1468,7 @@
      ]
     ],
     "json": {
-     "id": "c30",
+     "id": "c37",
      "method": "finalize_campaign_construction",
      "params": {
       "campaign_id": "${campaign_id}",

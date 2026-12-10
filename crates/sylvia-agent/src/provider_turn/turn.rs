@@ -806,7 +806,12 @@ async fn provider_events(
             let attempt = if only_definitions_delivered(state) {
                 None
             } else {
-                Some(count_mistake(state, Mistake::RejectedCall)?)
+                let mistake = if state.progress.ruleset_failed {
+                    Mistake::RulesetFailure
+                } else {
+                    Mistake::RejectedCall
+                };
+                Some(count_mistake(state, mistake)?)
             };
             if state.locals.required_tool_failures.is_empty() {
                 state.obligations.pending_failed_tool_call = false;
