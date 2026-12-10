@@ -378,19 +378,12 @@ pub type RetryNotice = std::sync::Arc<dyn Fn(Option<RetryReason>) + Send + Sync>
 
 tokio::task_local! {
     static RETRY_NOTICE: RetryNotice;
-    static STREAM_RETRY_OFF: ();
 }
 
 /// Run `future` with `notice` told of every retry wait inside it, so the player sees that
 /// Sylvia is retrying instead of a silent wait.
 pub async fn with_retry_notice<F: Future>(notice: RetryNotice, future: F) -> F::Output {
     RETRY_NOTICE.scope(notice, future).await
-}
-
-/// Run `future` with every stream inside it ending at its first failure, with no retry: for a
-/// caller that can neither show a retry wait nor stop it (character chat).
-pub async fn without_stream_retry<F: Future>(future: F) -> F::Output {
-    STREAM_RETRY_OFF.scope((), future).await
 }
 
 fn notify(reason: Option<RetryReason>) {
@@ -515,10 +508,6 @@ where
     Box::pin(futures_util::stream::unfold(State::Opening { config, open, sleep }, |state| async move {
         match state {
             State::Opening { config, mut open, mut sleep } => {
-                if STREAM_RETRY_OFF.try_with(|()| ()).is_ok() {
-                    let mut stream = open();
-                    return stream.next().await.map(|item| (item, State::Open(stream)));
-                }
                 let mut retries = Retries::new(&config);
                 loop {
                     let mut stream = open();
@@ -706,15 +695,6 @@ mod tests {
         let notices = run.notices.lock().unwrap();
         assert_eq!(notices.len(), 11);
         assert_eq!(notices.last(), Some(&None));
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_stream_without_retry_ends_at_its_first_failure() {
-        let (run, stream) = Openings::stream(vec![vec![Err(unreachable())], vec![chunk("never opened")]]);
-        let items = with_retry_notice(run.notice(), without_stream_retry(texts(stream))).await;
-        assert_eq!(items, [Err("refused".to_owned())]);
-        assert_eq!(*run.opened.lock().unwrap(), 1);
-        assert!(run.notices.lock().unwrap().is_empty());
     }
 
     #[tokio::test(start_paused = true)]
