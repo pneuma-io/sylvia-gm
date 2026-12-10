@@ -2,7 +2,7 @@
   "name": "ledger-fixed-turn",
   "description": "ruleless-turn in context-ledger mode with the fixed tool list: the GM's opening and one player turn are planned, journaled and sent by the context ledger, its journal saved as session evidence.",
   "standin": true,
-  "env": {"SYLVIA_GM_CONTEXT_MODE": "ledger", "SYLVIA_GM_TOOL_LIST": "fixed"},
+  "env": {"SYLVIA_GM_TOOL_LIST": "fixed"},
   "summarise_tables": ["^package_", "^packages$"],
   "steps": [
     {"method": "save_provider_settings", "expect_ok": true, "params": {

@@ -292,11 +292,6 @@ fn adapter_method(name: &str, case: &J, adapter: &ProviderSessionAdapter) {
             .now_or_never()
             .expect("no waiting")
             .map(|messages| J::Array(messages.into_iter().map(J::Object).collect())),
-        "_legacy_adopted_history" => adapter
-            .legacy_adopted_history(maps(&arguments["messages"]), arguments["campaign_id"].as_str().unwrap())
-            .now_or_never()
-            .expect("no waiting")
-            .map(|messages| J::Array(messages.into_iter().map(J::Object).collect())),
         "_current_campaign_context_payload" => adapter
             .current_campaign_context_payload(
                 &input(),
@@ -413,12 +408,18 @@ fn python_test_direct_calls_match_python() {
             eprintln!("replaying {name}");
             replay::guarded(&name, &mut failures, || replay::block_on(mcp(&name, &case)));
         }
-        let assemblies = assemblies
+        let assemblies: Vec<J> = assemblies
             .into_iter()
             .map(|mut case| {
                 case["adapter_instance"] = case["start"]["adapter_instance"].clone();
                 case
             })
+            .collect();
+        // Departure D43: the legacy assembly's saved-history adoption (`_legacy_adopted_history`)
+        // is gone with the assembly, so its calls and their owner reads are left out.
+        let assemblies = assemblies
+            .into_iter()
+            .filter(|case| case["start"]["method"] != "_legacy_adopted_history")
             .collect();
         for group in replay::adapter_groups(assemblies) {
             let name = group[0].0.clone();

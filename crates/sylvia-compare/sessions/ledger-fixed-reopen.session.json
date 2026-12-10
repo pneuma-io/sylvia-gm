@@ -4,7 +4,6 @@
  "standin": true,
  "standin_narration": "journey",
  "env": {
-  "SYLVIA_GM_CONTEXT_MODE": "ledger",
   "SYLVIA_GM_TOOL_LIST": "fixed"
  },
  "summarise_tables": [

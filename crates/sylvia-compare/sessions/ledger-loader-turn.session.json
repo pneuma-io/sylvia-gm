@@ -2,7 +2,7 @@
   "name": "ledger-loader-turn",
   "description": "srd-mechanics-turn in context-ledger mode with the deferred tool list, which on the stand-in's route is Sylvia's tool loader: the GM calls the skill check before reading it (refused with its definition), calls a mechanic that is not offered and one with no readable envelope (each refused), reads the check's arguments (read_tool_arguments) and calls it through call_mechanic, and the ledger journals the definitions, callable and choices records.",
   "standin": true,
-  "env": {"SYLVIA_GM_CONTEXT_MODE": "ledger", "SYLVIA_GM_TOOL_LIST": "deferred"},
+  "env": {"SYLVIA_GM_TOOL_LIST": "deferred"},
   "summarise_tables": ["^package_", "^packages$"],
   "steps": [
     {"method": "save_provider_settings", "expect_ok": true, "params": {

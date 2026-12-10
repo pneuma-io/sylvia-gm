@@ -3,7 +3,6 @@
   "description": "ledger-fixed-turn with no output limit set, so the reply allowance is Sylvia's default: the player's turn is first answered with thinking only, cut off at that allowance, so the round asks once more with twice the room (#229) and is answered. The journal matches ledger-fixed-turn's, with no record saved twice, plus one provider_reply_thinking_retry evidence row.",
   "standin": true,
   "env": {
-    "SYLVIA_GM_CONTEXT_MODE": "ledger",
     "SYLVIA_GM_TOOL_LIST": "fixed"
   },
   "summarise_tables": [

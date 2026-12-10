@@ -347,6 +347,18 @@ pub fn lock_record(value: &J) -> PackageLockRecord {
     }
 }
 
+/// Owner reads with no effect, which the context ledger repeats where the legacy assembly
+/// read once (departure D43).
+const PURE_READS: [&str; 7] = [
+    "accepted_campaign_plan",
+    "model_context_owner",
+    "model_context_snapshot",
+    "snapshot",
+    "campaign_construction_basis",
+    "current_package_lock",
+    "ruleset_gm_operating_guide",
+];
+
 /// The environment a traced Python case ran with, the Game Master context included (differences
 /// row 74, #117). Python chose the context mode and tool list by route when the environment named
 /// none: the ledger and the `deferred` list on Claude Code, the ChatGPT subscription and the Claude
@@ -363,7 +375,7 @@ pub fn traced_environment(
     let shipped_ledger =
         ["claude_code", "codex_app_server", sylvia_provider::context_mode::ANTHROPIC_API_ROUTE]
             .contains(&route.as_str());
-    let defaults = if shipped_ledger { ["ledger", "deferred"] } else { ["legacy", "rounds"] };
+    let defaults = if shipped_ledger { ["ledger", "deferred"] } else { ["ledger", "fixed"] };
     let mut pairs = pairs;
     for (variable, value) in ["SYLVIA_GM_CONTEXT_MODE", "SYLVIA_GM_TOOL_LIST"].into_iter().zip(defaults) {
         match pairs.iter_mut().find(|(key, _)| key == variable) {
@@ -418,6 +430,11 @@ pub struct Recorded {
     /// Sessions whose Claude Code journal moved its thinking floor where Python's did not
     /// (differences row 72).
     pub claude_floors: Mutex<Vec<J>>,
+    /// Departure D43: the recording traces 0.4.1's legacy assembly (it journals no ledger
+    /// request), which 0.4.2 no longer has; see [`Recorded::ledger_departure`].
+    pub legacy_trace: bool,
+    /// Every call answered so far, for [`Recorded::ledger_departure`].
+    pub answered: Mutex<Vec<J>>,
     /// Sessions whose wire journal holds a correction control whose count differs from
     /// Python's (differences row 85).
     pub count_journals: Mutex<Vec<J>>,
@@ -432,7 +449,14 @@ impl Recorded {
 
     /// The given reads, already the `call` rows, answered in order.
     pub fn from_reads(reads: Vec<J>) -> Self {
+        let legacy_trace = !reads.iter().any(|read| {
+            read["name"] == "append_agent_message" && read["args"][3]["kind"] == "gm_wire_journal"
+        });
+        if std::env::var_os("AUDIT_TRACE_KIND").is_some() {
+            eprintln!("TRACE legacy={legacy_trace} reads={}", reads.len());
+        }
         Self {
+            legacy_trace,
             reads: Mutex::new(reads),
             failures: Mutex::default(),
             fixed_timing: false,
@@ -443,6 +467,7 @@ impl Recorded {
             session_answers: Mutex::default(),
             lacks: Vec::new(),
             claude_floors: Mutex::default(),
+            answered: Mutex::default(),
             count_journals: Mutex::default(),
         }
     }
@@ -531,6 +556,12 @@ impl Recorded {
                 }
             }
         }
+        let python_next = reads.iter().find(|read| mine(read)).map(|read| read["name"].clone());
+        if self.legacy_trace && python_next.as_ref().and_then(J::as_str) != Some(name) {
+            if let Some(read) = self.ledger_departure(name, &args, &reads) {
+                return read;
+            }
+        }
         let position = match &actor {
             // The caller's own next call.
             Some(actor) => reads.iter().position(|read| read.get("actor") == Some(actor)),
@@ -540,6 +571,7 @@ impl Recorded {
             panic!("Rust made an extra call: {name} {args} (caller {actor:?})")
         };
         let read = reads.remove(position);
+        self.answered.lock().unwrap().push(read.clone());
         if read["name"] == "session_context" {
             self.session_answers.lock().unwrap().push((read["args"].clone(), read.clone()));
         }
@@ -591,13 +623,48 @@ impl Recorded {
         read
     }
 
+    /// Departure D43: GM play always assembles its request through the context ledger, while a
+    /// legacy trace records 0.4.1's legacy assembly, which made none of the ledger's own calls.
+    /// Where Rust makes one Python's next call is not, it is answered without taking Python's:
+    /// a pure read gets Python's answer to the same read anywhere in the trace (an accepted
+    /// Campaign Plan Python never read is unavailable, as Python's owner refuses it); the fixed
+    /// list's whole catalog (`catalog(campaign, true)`) gets the catalog Python read for that
+    /// campaign (its round's tools), or none; the fixed list's refusal audit of a tool it cannot
+    /// call is accepted. The requests themselves are not compared for such a trace.
+    fn ledger_departure(&self, name: &str, args: &J, reads: &[J]) -> Option<J> {
+        let answered = self.answered.lock().unwrap();
+        let reply = |result: J| Some(serde_json::json!({"name": name, "args": args, "result": result}));
+        match name {
+            "catalog" if args[1] == true => {
+                let campaign = &args[0];
+                let python = answered.iter().rev().chain(reads.iter()).find(|read| {
+                    read["name"] == "catalog" && read["args"][0] == *campaign && read.get("raised").is_none()
+                });
+                reply(python.map_or_else(|| serde_json::json!([]), |read| read["result"].clone()))
+            }
+            "record_admin_full_audit" if args[0]["kind"] == "gm_fixed_tool_refusal" => reply(J::Null),
+            _ if PURE_READS.contains(&name) => {
+                let python = answered
+                    .iter()
+                    .rev()
+                    .chain(reads.iter())
+                    .find(|read| read["name"] == name && read["args"] == *args)
+                    .cloned();
+                python.or_else(|| {
+                    (name == "accepted_campaign_plan").then(|| {
+                        serde_json::json!({"name": name, "args": args, "result": null, "raised": {
+                            "code": "command_rejected", "message": "Accepted Campaign Plan is unavailable"}})
+                    })
+                })
+            }
+            _ => None,
+        }
+    }
+
     /// The next call's result, or the refusal Python's call raised.
     pub fn next_result(&self, name: &str, args: J) -> CodedResult<J> {
-        let raised = {
-            let reads = self.reads.lock().unwrap();
-            reads.first().and_then(|read| read.get("raised")).cloned()
-        };
-        let result = self.next(name, args);
+        let read = self.next_read(name, args);
+        let (result, raised) = (read["result"].clone(), read.get("raised").cloned());
         match raised {
             Some(raised) => Err(sylvia_base::CodedError::new(
                 raised["code"].as_str().unwrap_or("internal_error"),

@@ -11,8 +11,8 @@
 //! that canonical assembly's fixed blocks kept their tags, and the record labels; (L2a) the
 //! journal's view of a message ([`wire`]) and the facts and campaign-state updates ([`state`]);
 //! (L2b) the tool lists ([`tools`]); (L3) the journal and Claude Code's native records
-//! ([`journal`]). The mode and
-//! route (`gm_route`, `context_mode`, `LEDGER_REQUEST`) are `sylvia_provider::context_mode`,
+//! ([`journal`]). The route
+//! (`gm_route`) and the request mark (`LEDGER_REQUEST`) are `sylvia_provider::context_mode`,
 //! which providers read, re-exported here. The long model-read texts are data:
 //! `ledger_texts.json`, exported from the Python values by `generate_ledger_texts.py`.
 
@@ -34,8 +34,7 @@ pub use crate::provider_session::tagged::{
     Tagged, ACTIVE_RECORDS_KEY, HOST_RECORD_KEY, LEDGER_ENTRY_KEY, LEDGER_KEY, STABLE_KEY,
 };
 pub use sylvia_provider::context_mode::{
-    context_mode, context_mode_setting, gm_route, ANTHROPIC_API_ROUTE, CONTINUE_LABEL, CONTINUE_RECORD_TEXT,
-    DEFAULT_CONTEXT_MODE, LEDGER_MODE, LEGACY_MODE, MODE_ENV,
+    gm_route, ANTHROPIC_API_ROUTE, CONTINUE_LABEL, CONTINUE_RECORD_TEXT, LEDGER_MODE,
 };
 
 /// `JOURNAL_KIND`: the session evidence the journal is saved as.
@@ -120,8 +119,6 @@ pub const TOOL_LIST_ENV: &str = "SYLVIA_GM_TOOL_LIST";
 pub const STABLE_TOOL_LIST: &str = "stable";
 /// `FIXED_TOOL_LIST`: the full, state-independent catalog.
 pub const FIXED_TOOL_LIST: &str = "fixed";
-/// `ROUND_TOOL_LISTS`: the list the turn loop offers each round.
-pub const ROUND_TOOL_LISTS: &str = "rounds";
 /// `DEFERRED_TOOL_LIST`: the fixed catalog declared once, Ruleset mechanics deferred.
 pub const DEFERRED_TOOL_LIST: &str = "deferred";
 /// `NATIVE_DEFERRAL`: the provider's own deferred tools and appended tool changes.
@@ -138,7 +135,7 @@ pub const TOOL_CHANGE_CLASS: &str = "tools";
 pub const TOOL_CHANGE_LABEL: &str = "SYLVIA_GM_TOOL_ADDITION";
 /// `TOOL_CHANGE_BLOCKS`.
 pub const TOOL_CHANGE_BLOCKS: [&str; 2] = ["tool_addition", "tool_removal"];
-const TOOL_LISTS: [&str; 4] = [STABLE_TOOL_LIST, ROUND_TOOL_LISTS, FIXED_TOOL_LIST, DEFERRED_TOOL_LIST];
+const TOOL_LISTS: [&str; 3] = [STABLE_TOOL_LIST, FIXED_TOOL_LIST, DEFERRED_TOOL_LIST];
 
 /// `DEFAULT_TOOL_LIST`: every route ships with one list for the session, the catalog declared
 /// once with Ruleset mechanics deferred (#117, differences row 74; Python shipped it on Claude
@@ -159,7 +156,7 @@ fn provider_deferred_route(route: &str) -> Option<fn(&str) -> bool> {
 }
 
 /// `environ.get(TOOL_LIST_ENV, "")`, stripped and casefolded. A value that is not text reads as
-/// unset, as `context_mode_setting` reads one.
+/// unset.
 fn tool_list_value(environment: &Environment) -> String {
     let value = environment.get(TOOL_LIST_ENV).and_then(Result::ok).unwrap_or("");
     text::casefold(text::strip(value))
@@ -195,18 +192,13 @@ pub fn tool_list_named(environment: &Environment) -> bool {
     TOOL_LISTS.contains(&tool_list_value(environment).as_str())
 }
 
-/// `environment` with the Classic Game Master context (0.4.1's `legacy` assembly with the tool
-/// list of each round) wherever it names no mode or no list: for scripted Game Master replies,
-/// which call any offered tool directly (differences row 74).
-pub fn with_classic_defaults(environment: Environment) -> Environment {
-    let mut defaults = Vec::new();
-    if context_mode_setting(&environment).is_none() {
-        defaults.push((MODE_ENV, LEGACY_MODE));
+/// `environment` with the whole catalog declared (`fixed`) unless it names a list: scripted
+/// Game Master replies call any tool directly, never through the loader (differences D43).
+pub fn with_direct_calls(environment: Environment) -> Environment {
+    if tool_list_named(&environment) {
+        return environment;
     }
-    if !tool_list_named(&environment) {
-        defaults.push((TOOL_LIST_ENV, ROUND_TOOL_LISTS));
-    }
-    environment.with(&defaults)
+    environment.with(&[(TOOL_LIST_ENV, FIXED_TOOL_LIST)])
 }
 
 /// `fixed_tool_list(environ)`: the full, state-independent catalog is opt-in; route defaults

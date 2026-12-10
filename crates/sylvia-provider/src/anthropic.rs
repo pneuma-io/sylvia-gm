@@ -1284,17 +1284,12 @@ pub struct AnthropicEnvironment {
     /// `ANTHROPIC_CUSTOM_HEADERS`: `Name: value` lines the SDK sends under the configured
     /// headers.
     pub custom_headers: Option<String>,
-    /// `SYLVIA_GM_CONTEXT_MODE`: `legacy` sends no cache breakpoints.
-    pub context_mode: Option<String>,
 }
 
 impl AnthropicEnvironment {
-    /// Read the variables as `AsyncAnthropic()` and `context_mode()` do.
+    /// Read the variables as `AsyncAnthropic()` does.
     pub fn from_process() -> Self {
-        Self {
-            custom_headers: std::env::var("ANTHROPIC_CUSTOM_HEADERS").ok(),
-            context_mode: std::env::var("SYLVIA_GM_CONTEXT_MODE").ok(),
-        }
+        Self { custom_headers: std::env::var("ANTHROPIC_CUSTOM_HEADERS").ok() }
     }
 
     /// The client's custom headers: `{**parsed ANTHROPIC_CUSTOM_HEADERS, **default_headers}`.
@@ -1311,19 +1306,6 @@ impl AnthropicEnvironment {
             set_header(&mut headers, name, value.clone());
         }
         headers
-    }
-
-    /// Whether this environment's `SYLVIA_GM_CONTEXT_MODE` leaves the Claude API on the ledger.
-    fn ledger(&self, provider_key: &str) -> bool {
-        let environment = crate::config::env::Environment::from_vars(
-            vec![(crate::context_mode::MODE_ENV.to_owned(), self.context_mode.clone())],
-            cfg!(windows),
-        );
-        crate::context_mode::context_mode(
-            &environment,
-            Some(crate::types::transport::ANTHROPIC_MESSAGES),
-            Some(provider_key),
-        ) == crate::context_mode::LEDGER_MODE
     }
 }
 
@@ -1382,8 +1364,7 @@ impl AnthropicProvider {
         let sdk_base = trimmed.strip_suffix("/v1").unwrap_or(trimmed);
         let endpoint = crate::request_url::sdk_endpoint(sdk_base, "/v1/messages")
             .map_err(|error| BuildError::InvalidUrl(error.0))?;
-        let cache_breakpoints =
-            model_info.provider_key == "anthropic" && environment.ledger(&model_info.provider_key);
+        let cache_breakpoints = model_info.provider_key == "anthropic";
         Ok(Self {
             base_url: base_url.to_owned(),
             opencode: crate::routes::is_opencode_inference(base_url).map_err(|error| error.0),

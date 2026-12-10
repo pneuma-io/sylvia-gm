@@ -3,7 +3,6 @@
  "description": "ledger-loader-turn on the Gemini generateContent wire (#117): the same SRD Lite turn in context-ledger mode with the deferred tool list, Sylvia's tool loader, against the stand-in speaking that wire. The GM calls the skill check before reading it (refused with its definition), calls a mechanic that is not offered and one with no readable envelope (each refused), reads the check's arguments (read_tool_arguments), calls it through call_mechanic and the turn completes.",
  "standin": true,
  "env": {
-  "SYLVIA_GM_CONTEXT_MODE": "ledger",
   "SYLVIA_GM_TOOL_LIST": "deferred"
  },
  "summarise_tables": [

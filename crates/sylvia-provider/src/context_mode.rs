@@ -1,9 +1,6 @@
-//! The GM request assembly's mode, from `agent/_context_ledger.py`: the parts providers read.
-//!
-//! GM play assembles its request in the legacy way or through the context ledger. The mode is
-//! `SYLVIA_GM_CONTEXT_MODE` when it names one, else the route's shipped default. Providers read
-//! it here (they cannot depend on the agent crate); the ledger itself is `sylvia-agent`'s, which
-//! re-exports this module.
+//! The parts of the GM context ledger that providers read (they cannot depend on the agent
+//! crate); the ledger itself is `sylvia-agent`'s, which re-exports this module. GM play always
+//! assembles its request through the ledger (differences D43).
 //!
 //! [`LEDGER_REQUEST`] is Python's task-scoped `ContextVar`: the ledger marks the one request it
 //! has just built, and a provider reads (and the ChatGPT runtime clears) the mark. Here it is a
@@ -11,21 +8,11 @@
 //! round runs in its own task with a copy of the context. Outside a scope it reads as unset and
 //! a set does nothing, which is the `ContextVar`'s default `False`.
 
-use crate::config::env::Environment;
 use std::cell::RefCell;
 use std::future::Future;
-use sylvia_base::text;
 
-/// `MODE_ENV`.
-pub const MODE_ENV: &str = "SYLVIA_GM_CONTEXT_MODE";
-/// `LEGACY_MODE`.
-pub const LEGACY_MODE: &str = "legacy";
-/// `LEDGER_MODE`.
+/// The request assembly a ledger journal records.
 pub const LEDGER_MODE: &str = "ledger";
-/// `DEFAULT_CONTEXT_MODE`: every route ships with the context ledger (#117, differences row 74;
-/// Python shipped it on Claude Code, the ChatGPT subscription and the Claude API only).
-/// `SYLVIA_GM_CONTEXT_MODE=legacy` goes back.
-pub const DEFAULT_CONTEXT_MODE: &str = LEDGER_MODE;
 /// `ANTHROPIC_API_ROUTE`: the first-party Claude API connection.
 pub const ANTHROPIC_API_ROUTE: &str = "anthropic_api";
 /// `CONTINUE_LABEL`.
@@ -42,26 +29,6 @@ pub fn gm_route(transport: Option<&str>, provider_key: Option<&str>) -> String {
         ("anthropic", "anthropic_messages") => ANTHROPIC_API_ROUTE.into(),
         (_, transport) => transport.into(),
     }
-}
-
-/// `context_mode_setting(environ)`: the mode `SYLVIA_GM_CONTEXT_MODE` names, else `None`.
-pub fn context_mode_setting(environment: &Environment) -> Option<String> {
-    environment
-        .get(MODE_ENV)
-        .and_then(Result::ok)
-        .map(|value| text::casefold(text::strip(value)))
-        .filter(|value| value == LEGACY_MODE || value == LEDGER_MODE)
-}
-
-/// `context_mode(environ, transport=..., provider_key=...)`: the setting for every route, else
-/// [`DEFAULT_CONTEXT_MODE`]. The route no longer chooses (differences row 74); the arguments
-/// stay for the callers that name one.
-pub fn context_mode(
-    environment: &Environment,
-    _transport: Option<&str>,
-    _provider_key: Option<&str>,
-) -> String {
-    context_mode_setting(environment).unwrap_or_else(|| DEFAULT_CONTEXT_MODE.to_owned())
 }
 
 tokio::task_local! {
@@ -92,30 +59,6 @@ pub fn take_ledger_request() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn routes_and_settings_choose_the_mode() {
-        let none = Environment::default();
-        for (transport, provider_key) in [
-            (Some("chat_completions"), Some("openai")),
-            (Some("claude_code"), None),
-            (Some("codex_app_server"), None),
-            (Some("anthropic_messages"), Some("anthropic")),
-            (Some("anthropic_messages"), Some("openrouter")),
-            (Some("responses"), Some("custom")),
-            (None, None),
-        ] {
-            assert_eq!(context_mode(&none, transport, provider_key), LEDGER_MODE, "{transport:?}");
-        }
-        let ledger = Environment::of(&[(MODE_ENV, "  LEDGER ")]);
-        assert_eq!(context_mode(&ledger, Some("chat_completions"), None), LEDGER_MODE);
-        let legacy = Environment::of(&[(MODE_ENV, "legacy")]);
-        assert_eq!(context_mode(&legacy, Some("claude_code"), None), LEGACY_MODE);
-        assert_eq!(context_mode(&legacy, Some("chat_completions"), None), LEGACY_MODE);
-        let other = Environment::of(&[(MODE_ENV, "fast")]);
-        assert_eq!(context_mode(&other, Some("claude_code"), None), LEDGER_MODE);
-        assert_eq!(context_mode_setting(&other), None);
-    }
 
     #[tokio::test]
     async fn the_ledger_mark_lives_in_its_scope() {

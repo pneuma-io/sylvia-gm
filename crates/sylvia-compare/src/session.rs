@@ -359,7 +359,7 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
         }
     }
     apply_session_env(&session.env, &mut command)?;
-    pin_traced_gm_context(&mut command);
+    pin_direct_calls(&mut command);
     let stderr_file = work.join("owner-stderr.txt");
     if session.record_stderr {
         command.stderr_file = Some(stderr_file.clone());
@@ -1106,18 +1106,16 @@ fn apply_session_env(
     Ok(())
 }
 
-/// The Game Master context the sessions trace: 0.4.1's request assembly with the tool list of
-/// each round, which 0.4.2 ships only when asked for (differences row 74).
-const TRACED_GM_CONTEXT: [(&str, &str); 2] =
-    [("SYLVIA_GM_CONTEXT_MODE", "legacy"), ("SYLVIA_GM_TOOL_LIST", "rounds")];
+/// The tool list the sessions' scripted replies need: the whole catalog declared, so a reply
+/// calls any tool directly rather than through the loader (differences D43).
+const DIRECT_CALLS: (&str, &str) = ("SYLVIA_GM_TOOL_LIST", "fixed");
 
-/// Give the owner [`TRACED_GM_CONTEXT`] where neither `--env` nor the session's `env` names the
-/// variable. Not recorded: it is what every recording was made with.
-fn pin_traced_gm_context(command: &mut OwnerCommand) {
-    for (key, value) in TRACED_GM_CONTEXT {
-        if !command.env.iter().any(|(existing, _)| existing.eq_ignore_ascii_case(key)) {
-            command.env.push((key.to_owned(), value.to_owned()));
-        }
+/// Give the owner [`DIRECT_CALLS`] unless `--env` or the session's `env` names a tool list. Not
+/// recorded: every recording is made with it.
+fn pin_direct_calls(command: &mut OwnerCommand) {
+    let (key, value) = DIRECT_CALLS;
+    if !command.env.iter().any(|(existing, _)| existing.eq_ignore_ascii_case(key)) {
+        command.env.push((key.to_owned(), value.to_owned()));
     }
 }
 
@@ -1139,17 +1137,14 @@ mod tests {
     }
 
     #[test]
-    fn the_traced_gm_context_is_pinned_unless_named() {
+    fn direct_calls_are_pinned_unless_a_list_is_named() {
         let mut command = OwnerCommand::default();
-        command.env.push(("SYLVIA_GM_TOOL_LIST".into(), "deferred".into()));
-        pin_traced_gm_context(&mut command);
-        assert_eq!(
-            command.env,
-            [
-                ("SYLVIA_GM_TOOL_LIST".to_owned(), "deferred".to_owned()),
-                ("SYLVIA_GM_CONTEXT_MODE".to_owned(), "legacy".to_owned()),
-            ]
-        );
+        pin_direct_calls(&mut command);
+        assert_eq!(command.env, [("SYLVIA_GM_TOOL_LIST".to_owned(), "fixed".to_owned())]);
+        let mut named = OwnerCommand::default();
+        named.env.push(("SYLVIA_GM_TOOL_LIST".into(), "deferred".into()));
+        pin_direct_calls(&mut named);
+        assert_eq!(named.env, [("SYLVIA_GM_TOOL_LIST".to_owned(), "deferred".to_owned())]);
     }
 
     #[test]
