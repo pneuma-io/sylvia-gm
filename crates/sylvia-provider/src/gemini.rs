@@ -1037,11 +1037,14 @@ impl Provider for GeminiProvider {
     }
 
     fn generate_stream(&self, request: ProviderRequest) -> ChunkStream<'_> {
-        let run = StreamRun::new(self, request);
-        Box::pin(futures_util::stream::unfold(run, |mut run| async move {
-            let item = run.next().await?;
-            Some((item, run))
-        }))
+        // Gemini has no retry setting of its own: its stream opens under the one policy.
+        crate::retry::retry_stream_opening(crate::types::RetryConfig::default(), move || {
+            let run = StreamRun::new(self, request.clone());
+            Box::pin(futures_util::stream::unfold(run, |mut run| async move {
+                let item = run.next().await?;
+                Some((item, run))
+            }))
+        })
     }
 
     fn close(&self) -> BoxFuture<'_, ()> {

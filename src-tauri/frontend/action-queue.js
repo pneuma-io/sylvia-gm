@@ -23,7 +23,7 @@
   // Defined in scripts that load after this one: looked up when called.
   const { campaignDisplayPending } = lateBound('SylviaSessionView', ['campaignDisplayPending']);
   const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
-  const { submitInput } = lateBound('SylviaPlayLoop', ['submitInput']);
+  const { releaseQueuedSend, submitInput } = lateBound('SylviaPlayLoop', ['releaseQueuedSend', 'submitInput']);
   // ---- End of imports ----
 
   // App-owned presentation participates in the same workspace as package panels.
@@ -399,6 +399,8 @@
       // Narration starts a new activity object; publish the selected queue's idle state anyway.
       refreshQueuePresentation();
       if (context.current()) await renderRulesetPanels(context.campaignId, true);
+      // A message the player sent while these actions saved goes now (G23).
+      if (!lane.pending) releaseQueuedSend(context.sessionId);
     });
     lane.tail = result.catch(() => {});
     if (flush) lane.flushPromise = result;

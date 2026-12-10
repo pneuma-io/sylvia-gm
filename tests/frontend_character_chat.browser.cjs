@@ -47,6 +47,10 @@ async function openApp(browser,viewport){
   state.bridge={
    character_chat:async command=>{
     calls.push(['character_chat',copy(command)]);
+    // A held reply reports the retry wait the test sets; Stop ends it as the owner does.
+    if(command.action==='reply_status')return {replying:Boolean(window.releaseReply),retrying:window.retrying||null};
+    if(command.action==='stop_reply'){const stopped=Boolean(window.releaseReply);
+     if(stopped){window.stopNext=true;window.releaseReply();}return {stopped};}
     if(command.action==='catalog')return {cards:[vela,hostile].filter(card=>!window.cardsGone.has(card.artifact_id)),
      chats:[...chats.values()].map(summary),unreadable_count:0};
     if(command.action==='open'){const chat=copy(chats.get(command.chat_id));
@@ -64,6 +68,8 @@ async function openApp(browser,viewport){
     calls.push(['send',copy(command)]);
     if(window.holdReply)await new Promise(resolve=>{window.releaseReply=resolve;});
     else await new Promise(resolve=>setTimeout(resolve,150));
+    window.releaseReply=null;
+    if(window.stopNext){window.stopNext=false;throw desktopError('character_chat_stopped','You stopped the reply. Nothing was saved');}
     if(window.failNext){window.failNext=false;throw Object.assign(new Error('The selected provider timed out while responding'),{code:'provider_error'});}
     const chat=chats.get(command.chat_id);
     if(applied.has(command.operation_id))return copy(chat);
@@ -285,6 +291,33 @@ test('lost replies, another window, a removed card and a stale card list all rec
   await page.waitForFunction(()=>/changed or was removed/.test(document.getElementById('character-chat-status').textContent));
   assert.deepEqual(await page.locator('#character-chat-card option').allInnerTexts(),['<img src=x onerror="window.pwned=1">']);
   assert.equal(await page.evaluate(()=>window.chatStore.size),1);
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+test('a reply that cannot start shows the retry wait, and Stop keeps the text unsaved',async()=>{
+ const browser=await chromium.launch({headless:true,channel:process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),args:['--disable-gpu']});
+ try{
+  const {page,errors}=await openApp(browser,{width:1280,height:860});
+  await page.locator('#home-character-chat-btn').click();
+  await page.locator('#character-chat-start').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#character-chat-log .cc-message').length===1);
+  await page.evaluate(()=>{window.holdReply=true;window.retrying='unreachable';});
+  await page.locator('#character-chat-input').fill('Are you there?');
+  await page.locator('#character-chat-input').press('Enter');
+  await page.waitForFunction(()=>document.getElementById('character-chat-typing').textContent==="Can't reach Synthetic, retrying…");
+  assert.equal(await page.locator('#character-chat-send').isVisible(),false);
+  await page.locator('#character-chat-stop').click();
+  await page.waitForFunction(()=>/Stopped/.test(document.getElementById('character-chat-status').textContent));
+  assert.equal(await page.locator('#character-chat-status').innerText(),'Stopped. Nothing was saved, and your text is still here.');
+  assert.equal(await page.locator('#character-chat-input').inputValue(),'Are you there?');
+  assert.equal(await page.locator('#character-chat-typing').isVisible(),false);
+  assert.equal(await page.locator('#character-chat-stop').isVisible(),false);
+  assert.equal(await page.locator('#character-chat-send').isVisible(),true);
+  assert.equal((await texts(page)).length,1,'nothing stopped is saved');
+  const [send,stop]=await page.evaluate(()=>[window.calls.find(call=>call[0]==='send')[1],
+   window.calls.find(call=>call[1].action==='stop_reply')[1]]);
+  assert.equal(stop.operation_id,send.operation_id,'Stop names the reply\'s own message');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

@@ -2180,6 +2180,7 @@ html[data-host-platform='linux']
     [data-activity-phase='provider'],
     [data-activity-phase='tool'],
     [data-activity-phase='retrying'],
+    [data-activity-phase='waiting_to_retry'],
     [data-activity-phase='compacting'],
     [data-activity-phase='stopping']
   )
@@ -2682,6 +2683,29 @@ html[data-host-platform='linux']
 }
 .composer-steering-hint[hidden] {
   display: none;
+}
+.composer-queued {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 4px 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.composer-queued[hidden] {
+  display: none;
+}
+.composer-queued-label {
+  flex: none;
+  font-weight: 600;
+}
+.composer-queued-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-bright);
 }
 .input-composer input,
 .input-composer textarea {

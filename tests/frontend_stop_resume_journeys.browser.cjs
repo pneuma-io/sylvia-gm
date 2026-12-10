@@ -206,7 +206,9 @@ test('keyboard: focus stays in or moves to a useful control after opening, Send,
       await page.keyboard.type('[hold] I listen at the door.');
       await page.keyboard.press('Enter');
       await ui.stop.waitFor();
-      await focusMovesTo(page, ui.stop, 'Send while the Game Master works');
+      // The message box keeps focus while the Game Master works: a message typed now waits its turn.
+      await focusMovesTo(page, ui.composer, 'Send while the Game Master works');
+      await pressUntilFocused(page, 'Tab', ui.stop, 15);
       assert.equal(await focusShown(ui.stop), true, 'Stop shows its keyboard focus');
       await page.keyboard.press('Space');
       await ui.status.filter({ hasText: 'Stopped' }).waitFor();

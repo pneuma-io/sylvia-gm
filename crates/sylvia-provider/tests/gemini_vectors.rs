@@ -452,9 +452,29 @@ async fn streams_match_python() {
             check_chunk(ours, theirs, &format!("{name} chunk {position}"));
         }
         check_error(error.as_ref(), &scenario["error"], name);
+        let scenario = &departed(scenario, name);
         check_hooks(&run, scenario, name);
         check_requests(&run, scenario, name);
     }
+}
+
+/// A scenario's attempts as this owner makes them: a stream that fails before its first chunk
+/// with an error the policy retries (no connection, a rate limit) is opened again under the one
+/// retry policy (1 + 10 attempts, the backoff waits passing at once under paused time) before its
+/// error ends it. Each attempt has the scenario's own hooks and request.
+fn departed(scenario: &Value, name: &str) -> Value {
+    if !["connect-error", "http-429"].contains(&name) {
+        return scenario.clone();
+    }
+    let attempts = 1 + sylvia_provider::types::RetryConfig::default().max_retries as usize;
+    let repeated = |key: &str| {
+        let once = scenario[key].as_array().unwrap();
+        Value::Array((0..attempts).flat_map(|_| once.iter().cloned()).collect())
+    };
+    let mut departed = scenario.clone();
+    departed["hooks"] = repeated("hooks");
+    departed["requests"] = repeated("requests");
+    departed
 }
 
 #[test]

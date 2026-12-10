@@ -193,10 +193,35 @@ async fn narrate(model_id: &str, history: Vec<J>, input: RetryNarrationInput, st
     // The session is read from the history the narrator was given.
     let owner = Arc::new(Recorded::from_reads(reads).lacking(&json!(["session_context"])));
     let provider = Arc::new(Scripted::new(&J::Null, &chunks(stream)));
+    let control = Arc::new(ProviderControl::new());
+    let emitted = Emitted::default();
+    let outcome = narrate_with(
+        owner,
+        Arc::clone(&provider) as Arc<dyn Provider>,
+        model_id,
+        history,
+        input,
+        &control,
+        &emitted,
+    )
+    .await;
+    Run { outcome, emitted: emitted.0.into_inner().unwrap(), sent: provider.sent() }
+}
+
+/// The narrator's run with `provider` and `control`, emitting into `emitted`.
+async fn narrate_with(
+    owner: Arc<Recorded>,
+    provider: Arc<dyn Provider>,
+    model_id: &str,
+    history: Vec<J>,
+    input: RetryNarrationInput,
+    control: &Arc<ProviderControl>,
+    emitted: &Emitted,
+) -> Result<(), SessionFailure> {
     let adapter = Arc::new(
         ProviderSessionAdapter::new(
             Arc::clone(&owner) as Arc<dyn OpeningReads>,
-            Arc::clone(&provider) as Arc<dyn Provider>,
+            provider,
             "owner-1",
             None,
             120.0,
@@ -208,17 +233,14 @@ async fn narrate(model_id: &str, history: Vec<J>, input: RetryNarrationInput, st
         .unwrap()
         .with_turn_owner(Arc::clone(&owner) as Arc<dyn TurnOwner>, Arc::new(rank)),
     );
-    let control = Arc::new(ProviderControl::new());
     let provider_input = SessionProviderInput::new(
         session_record(&session()),
         session_context(&json!({"session": session(), "messages": history})),
         Vec::new(),
-        Arc::clone(&control),
+        Arc::clone(control),
     );
-    let emitted = Emitted::default();
-    let narrator = adapter.for_retry(model_id, provider_input, control);
-    let outcome = narrator.narrate(input, &mut Collect(&emitted)).await;
-    Run { outcome, emitted: emitted.0.into_inner().unwrap(), sent: provider.sent() }
+    let narrator = adapter.for_retry(model_id, provider_input, Arc::clone(control));
+    narrator.narrate(input, &mut Collect(emitted)).await
 }
 
 fn refusal(run: &Run) -> (String, String) {
@@ -375,4 +397,80 @@ async fn a_reply_with_no_narration_is_refused() {
             "Provider completed Retry without player-visible narration".to_owned()
         )
     );
+}
+
+/// A provider whose stream never connects, opened again under the one retry policy as every
+/// provider's stream is: each opening is counted.
+struct NeverConnects(Arc<Mutex<usize>>);
+
+impl Provider for NeverConnects {
+    fn model_info(&self) -> Option<&sylvia_provider::ModelInfo> {
+        None
+    }
+    fn generate(
+        &self,
+        _request: sylvia_provider::ProviderRequest,
+    ) -> BoxFuture<'_, sylvia_provider::error::ProviderResult<sylvia_provider::ProviderResponse>> {
+        unreachable!("a Retry streams")
+    }
+    fn generate_stream(
+        &self,
+        _request: sylvia_provider::ProviderRequest,
+    ) -> sylvia_provider::ChunkStream<'_> {
+        let opened = Arc::clone(&self.0);
+        sylvia_provider::retry::retry_stream_opening(
+            sylvia_provider::types::RetryConfig::default(),
+            move || {
+                *opened.lock().unwrap() += 1;
+                let refused = sylvia_provider::error::ProviderError {
+                    unreachable: true,
+                    ..sylvia_provider::error::ProviderError::connection("unreachable", None)
+                };
+                Box::pin(futures_util::stream::iter([Err(refused)]))
+            },
+        )
+    }
+    fn close(&self) -> BoxFuture<'_, ()> {
+        Box::pin(async {})
+    }
+}
+
+/// B2b: while a request waits to be tried again the attempt shows the wait and why, and Stop
+/// during the wait ends the turn at once, opening nothing more.
+#[tokio::test]
+async fn stop_during_a_retry_wait_ends_the_turn_at_once() {
+    let opened = Arc::new(Mutex::new(0));
+    let owner = Arc::new(Recorded::from_reads(reads()).lacking(&json!(["session_context"])));
+    let control = Arc::new(ProviderControl::new());
+    let emitted = Emitted::default();
+    let provider = Arc::new(NeverConnects(Arc::clone(&opened))) as Arc<dyn Provider>;
+    let run = narrate_with(
+        owner,
+        provider,
+        "model-1",
+        player_history(),
+        retry(Some(receipt())),
+        &control,
+        &emitted,
+    );
+    let watch = async {
+        loop {
+            let snapshot = control.progress.snapshot();
+            if snapshot.get("phase").and_then(J::as_str) == Some("waiting_to_retry") {
+                assert_eq!(snapshot["operation"], "unreachable");
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        control.cancel().unwrap();
+    };
+    // The first wait is 2 s or more, so ending within 1 s is ending at Stop.
+    let (outcome, ()) =
+        tokio::time::timeout(std::time::Duration::from_secs(1), futures_util::future::join(run, watch))
+            .await
+            .expect("the turn ends at once after Stop, not after the wait");
+    assert!(outcome.is_err(), "a stopped turn: {outcome:?}");
+    assert!(emitted.0.lock().unwrap().is_empty());
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    assert_eq!(*opened.lock().unwrap(), 1, "nothing is opened after Stop");
 }

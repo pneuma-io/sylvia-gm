@@ -747,17 +747,22 @@ pub async fn stream_builder_turn(
     let mut tool_calls_made = Vec::new();
     let mut first_pass = true;
     loop {
-        let round = run_stream(
-            &mut runner,
-            &next_input,
-            control,
-            &turn.message_id,
-            &mut cursor,
-            application_start && first_pass,
-            &checkpoints,
-            title.as_mut(),
-            &rejection,
-            events,
+        // The player sees each wait to retry the provider, as a GM turn does.
+        let notice = crate::provider_session::request::retry_notice(control);
+        let round = sylvia_provider::retry::with_retry_notice(
+            notice,
+            run_stream(
+                &mut runner,
+                &next_input,
+                control,
+                &turn.message_id,
+                &mut cursor,
+                application_start && first_pass,
+                &checkpoints,
+                title.as_mut(),
+                &rejection,
+                events,
+            ),
         )
         .await?;
         tool_calls_made.extend(round);

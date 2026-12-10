@@ -46,6 +46,7 @@
             <label class="visually-hidden" for="character-chat-input">Message</label>
             <textarea id="character-chat-input" rows="2" maxlength="${MAX_TEXT}" placeholder="Say something…"></textarea>
             <button class="btn btn-primary" id="character-chat-send" type="submit">Send</button>
+            <button class="btn btn-secondary" id="character-chat-stop" type="button" hidden>Stop</button>
           </form>
         </section>
         <p class="cc-empty" id="character-chat-empty">Choose a character to start a chat, or open a saved one.</p>
@@ -79,6 +80,8 @@
     let busy = false;
     let pendingStart = null;
     let pendingSend = null;
+    // The reply in progress: its message's identity, so its status and Stop name only it.
+    let replying = null;
 
     const status = (text, kind = '') => {
       node('character-chat-status').textContent = text;
@@ -293,6 +296,54 @@
       }
     }
 
+    // While a reply runs, show whether it is waiting to be tried again (the provider by its
+    // display name only; its ID is internal).
+    function typingText(retrying) {
+      if (!retrying) return `${chat.character.name} is writing…`;
+      const choice = models().find((candidate) => candidate.provider_id === chat.provider_id);
+      const provider = choice?.provider_name || 'the model provider';
+      return retrying === 'rate_limited'
+        ? `${provider} asked Sylvia to slow down, retrying…`
+        : `Can't reach ${provider}, retrying…`;
+    }
+
+    function watchReply(reply) {
+      root.setTimeout(async () => {
+        if (replying !== reply || reply.stopping) return;
+        try {
+          const status = await bridge().character_chat({
+            action: 'reply_status',
+            chat_id: reply.chat_id,
+            operation_id: reply.operation_id,
+          });
+          if (replying === reply && !reply.stopping)
+            node('character-chat-typing').textContent = typingText(status?.retrying);
+        } catch {
+          /* The reply's own result still arrives; the next look may succeed. */
+        }
+        watchReply(reply);
+      }, 1000);
+    }
+
+    async function stopReply() {
+      const reply = replying;
+      if (!reply || reply.stopping) return;
+      reply.stopping = true;
+      node('character-chat-stop').disabled = true;
+      node('character-chat-typing').textContent = 'Stopping…';
+      try {
+        await bridge().character_chat({
+          action: 'stop_reply',
+          chat_id: reply.chat_id,
+          operation_id: reply.operation_id,
+        });
+      } catch (error) {
+        reply.stopping = false;
+        node('character-chat-stop').disabled = false;
+        fail('Could not stop the reply', error);
+      }
+    }
+
     async function send() {
       const input = node('character-chat-input');
       const text = input.value.trim();
@@ -307,9 +358,15 @@
       const draft = messageItem('user', text, 'cc-sending');
       log.append(draft);
       log.scrollTop = log.scrollHeight;
-      node('character-chat-typing').textContent = `${chat.character.name} is writing…`;
+      node('character-chat-typing').textContent = typingText(null);
       node('character-chat-typing').hidden = false;
       status('');
+      const reply = { chat_id: chat.chat_id, operation_id: pendingSend.operation_id, stopping: false };
+      replying = reply;
+      node('character-chat-send').hidden = true;
+      node('character-chat-stop').hidden = false;
+      node('character-chat-stop').disabled = false;
+      watchReply(reply);
       try {
         chat = await bridge().send_character_chat_message({
           chat_id: chat.chat_id,
@@ -348,10 +405,16 @@
               : 'This character card is no longer in your library, so the chat is read-only. Your text is still here.',
             'error',
           );
+        } else if (code === 'character_chat_stopped') {
+          pendingSend = null;
+          status('Stopped. Nothing was saved, and your text is still here.');
         } else {
           fail('Your message was not sent. Your text is still here, so you can send it again', error);
         }
       } finally {
+        replying = null;
+        node('character-chat-send').hidden = false;
+        node('character-chat-stop').hidden = true;
         node('character-chat-typing').hidden = true;
         busy = false;
         lock();
@@ -396,6 +459,9 @@
     node('character-chat-model').addEventListener('change', lock);
     node('character-chat-start').addEventListener('click', () => {
       void startChat();
+    });
+    node('character-chat-stop').addEventListener('click', () => {
+      void stopReply();
     });
     node('character-chat-form').addEventListener('submit', (event) => {
       event.preventDefault();
