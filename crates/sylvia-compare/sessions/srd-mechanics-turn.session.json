@@ -2,7 +2,7 @@
   "name": "srd-mechanics-turn",
   "description": "Connect a model, build an SRD Lite campaign from the bundled A Debt in Iron plan with its fixed character, let the GM open it, play one player turn in which the GM makes a skill check, read the result back, shut down.",
   "standin": true,
-  "env": {"SYLVIA_GM_FIXED_IDS": "srd-mechanics-turn"},
+  "env": {"SYLVIA_GM_FIXED_IDS": "srd-mechanics-turn.1"},
   "summarise_tables": ["^package_", "^packages$"],
   "steps": [
     {"method": "save_provider_settings", "expect_ok": true, "params": {
