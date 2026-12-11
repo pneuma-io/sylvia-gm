@@ -1,4 +1,4 @@
-//! `spatial/_interface.py`: scene admission (`admit_spatial_scene` and the validators it uses).
+//! Scene admission and the validators it uses.
 
 use super::engine::ObjectKind;
 use super::{SpatialError, SpatialValidationError, SPATIAL_ALGORITHM_VERSION};
@@ -17,7 +17,7 @@ const MAX_TERRAIN: usize = 100_000;
 const MAX_JSON_DEPTH: usize = 24;
 const MAX_JSON_NODES: usize = 100_000;
 const MAX_METADATA_BYTES: usize = 16_384;
-/// `minimum=0.000001`, the smallest positive size a scene may declare.
+/// The smallest positive size a scene may declare.
 pub(super) const POSITIVE: f64 = 0.000001;
 
 const SCENE_KEYS: &[&str] = &["format", "map", "geometry", "entities", "zones", "terrain"];
@@ -64,22 +64,19 @@ pub(super) fn reject<T>(message: &'static str, code: &'static str, path: impl In
     Err(SpatialValidationError { message, code, path: path.into() })
 }
 
-/// `AdmittedSpatialScene`: an immutable authoritative scene with stable snapshot provenance.
+/// An immutable authoritative scene with stable snapshot provenance.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AdmittedSpatialScene {
     payload: JsonMap,
-    /// `map_id`.
     pub map_id: String,
-    /// `geometry_revision`.
     pub geometry_revision: i64,
-    /// `snapshot_id`: the SHA-256 of the canonical scene and algorithm version.
+    /// The SHA-256 of the canonical scene and algorithm version.
     pub snapshot_id: String,
-    /// `algorithm_version`.
     pub algorithm_version: &'static str,
 }
 
 impl AdmittedSpatialScene {
-    /// `as_payload()`: the normalized scene.
+    /// The normalized scene.
     pub fn as_payload(&self) -> JsonMap {
         self.payload.clone()
     }
@@ -90,7 +87,7 @@ impl AdmittedSpatialScene {
     }
 }
 
-/// `admit_spatial_scene(value)`: validate and capture one complete owner-authoritative scene.
+/// Validates and captures one complete owner-authoritative scene.
 pub fn admit_spatial_scene(value: &Json) -> Result<AdmittedSpatialScene, SpatialError> {
     let captured = capture_payload(value, SCENE_INVALID)?;
     let payload = validate_scene(&captured)?;
@@ -113,9 +110,9 @@ pub(super) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// `_capture_payload(value, code=...)`: the depth and node limits, walked in Python's stack
-/// order (the last child first), then the top-level object check. A [`Json`] holds no
-/// non-string keys and no non-finite numbers, so those refusals cannot arise.
+/// The depth and node limits, walked in the recorded stack order (the last child first), then
+/// the top-level object check. A [`Json`] holds no non-string keys and no non-finite numbers,
+/// so those refusals cannot arise.
 pub(super) fn capture_payload(value: &Json, code: &'static str) -> Admit<JsonMap> {
     let mut stack: Vec<(&Json, usize, String)> = vec![(value, 1, "$".to_owned())];
     let mut nodes = 0usize;
@@ -147,7 +144,7 @@ pub(super) fn capture_payload(value: &Json, code: &'static str) -> Admit<JsonMap
     }
 }
 
-/// `type(value).__name__`.
+/// The type name that error messages give a value.
 fn type_name(value: &Json) -> &'static str {
     match value {
         Json::Null => "NoneType",
@@ -160,12 +157,11 @@ fn type_name(value: &Json) -> &'static str {
     }
 }
 
-/// `float(value)` of an admitted number.
 pub(super) fn float(value: &Json) -> f64 {
     value.as_f64().expect("an admitted number")
 }
 
-/// `value == 1` under Python's equality: `1`, `1.0` and `True`.
+/// Whether a value equals 1: `1`, `1.0` and `true` do.
 fn equals_one(value: &Json) -> bool {
     match value {
         Json::Bool(flag) => *flag,
@@ -174,7 +170,7 @@ fn equals_one(value: &Json) -> bool {
     }
 }
 
-/// `_object(value, keys, ...)`: an object with exactly these keys.
+/// An object with exactly these keys.
 pub(super) fn object<'v>(
     value: &'v Json,
     keys: &[&str],
@@ -188,7 +184,6 @@ pub(super) fn object<'v>(
     Ok(map)
 }
 
-/// `_array(value, minimum=..., maximum=..., ...)`.
 pub(super) fn array<'v>(
     value: &'v Json,
     minimum: usize,
@@ -202,7 +197,7 @@ pub(super) fn array<'v>(
     }
 }
 
-/// `_number(value, minimum=..., ...)`: the value as written.
+/// The number as written.
 pub(super) fn number(value: &Json, minimum: Option<f64>, code: &'static str, path: &str) -> Admit<Json> {
     let Json::Number(written) = value else { return reject("Finite number is required", code, path) };
     let number = written.as_f64().expect("a JSON number");
@@ -215,7 +210,6 @@ pub(super) fn number(value: &Json, minimum: Option<f64>, code: &'static str, pat
     Ok(value.clone())
 }
 
-/// `_integer(value, minimum=..., maximum=..., ...)`.
 pub(super) fn integer(
     value: &Json,
     minimum: i64,
@@ -232,7 +226,6 @@ pub(super) fn integer(
     }
 }
 
-/// `_boolean(value, ...)`.
 pub(super) fn boolean(value: &Json, code: &'static str, path: &str) -> Admit<bool> {
     match value {
         Json::Bool(flag) => Ok(*flag),
@@ -240,7 +233,7 @@ pub(super) fn boolean(value: &Json, code: &'static str, path: &str) -> Admit<boo
     }
 }
 
-/// `_identity(value, ...)`: `[A-Za-z0-9][A-Za-z0-9._:-]{0,127}`, the whole string.
+/// `[A-Za-z0-9][A-Za-z0-9._:-]{0,127}`, the whole string.
 pub(super) fn identity(value: &Json, code: &'static str, path: &str) -> Admit<String> {
     if let Json::String(text) = value {
         let mut bytes = text.bytes();
@@ -254,7 +247,7 @@ pub(super) fn identity(value: &Json, code: &'static str, path: &str) -> Admit<St
     reject("Stable spatial identity is invalid", code, path)
 }
 
-/// `_coordinate(value, dimensions, ...)`: the numbers as written.
+/// The numbers as written.
 pub(super) fn coordinate(
     value: &Json,
     dimensions: usize,
@@ -269,7 +262,6 @@ pub(super) fn coordinate(
         .collect()
 }
 
-/// `_cell(value, ...)`.
 pub(super) fn cell(value: &Json, code: &'static str, path: &str) -> Admit<[i64; 2]> {
     let items = array(value, 2, 2, code, path)?;
     let x = integer(&items[0], 0, MAX_AXIS_CELLS - 1, code, &format!("{path}[0]"))?;
@@ -277,7 +269,7 @@ pub(super) fn cell(value: &Json, code: &'static str, path: &str) -> Admit<[i64; 
     Ok([x, y])
 }
 
-/// `_enum(value, allowed, ...)`.
+/// One of the `allowed` strings.
 pub(super) fn choice(value: &Json, allowed: &[&str], code: &'static str, path: &str) -> Admit<String> {
     match value {
         Json::String(text) if allowed.contains(&text.as_str()) => Ok(text.clone()),
@@ -306,9 +298,8 @@ fn visibility(value: &Json, code: &'static str, path: &str) -> Admit<String> {
     choice(value, &["clear", "opaque"], code, path)
 }
 
-/// `_metadata(value, ...)`. Python raises the byte-limit refusal inside a `try` that catches
-/// `ValueError`, which `SpatialValidationError` is, so an oversized object is reported as
-/// invalid metadata with the caller's code.
+/// An oversized object is reported as invalid metadata with the caller's code, as the
+/// recorded results require.
 pub(super) fn metadata(value: &Json, code: &'static str, path: &str) -> Admit<Json> {
     if !value.is_object() {
         return reject("Spatial metadata must be an object", code, path);
@@ -326,7 +317,6 @@ pub(super) struct Bounds {
 }
 
 impl Bounds {
-    /// `_inside(point, bounds)`.
     pub(super) fn inside(&self, point: &[f64]) -> bool {
         point
             .iter()
@@ -339,7 +329,6 @@ pub(super) fn floats(values: &[Json]) -> Vec<f64> {
     values.iter().map(float).collect()
 }
 
-/// `_box(value, bounds=..., ...)`.
 pub(super) fn volume_box(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> Admit<Json> {
     let item = object(value, &["kind", "min", "max"], code, path)?;
     if item["kind"] != json!("box") {
@@ -357,7 +346,7 @@ pub(super) fn volume_box(value: &Json, bounds: &Bounds, code: &'static str, path
     Ok(json!({"kind": "box", "min": lower, "max": upper}))
 }
 
-/// `_shape(value, bounds=..., ...)`: a box or an upright cylinder.
+/// A box or an upright cylinder.
 pub(super) fn shape(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> Admit<Json> {
     let Json::Object(map) = value else { return reject("Spatial shape must be an object", code, path) };
     if map.get("kind") == Some(&json!("box")) {
@@ -404,7 +393,6 @@ fn sort_by_id(items: &mut [Json]) {
     items.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
 }
 
-/// `_validate_scene(payload)`.
 fn validate_scene(payload: &JsonMap) -> Result<JsonMap, SpatialError> {
     let code = SCENE_INVALID;
     let root = Json::Object(payload.clone());
@@ -431,7 +419,7 @@ fn validate_scene(payload: &JsonMap) -> Result<JsonMap, SpatialError> {
     if floats(&origin) != [low[0], low[1]] {
         reject::<()>("Grid origin must match the lower map bounds", code, "$.map.grid.origin")?;
     }
-    // `math.ceil((upper - lower) / cell_size)` per axis; the product only when both fit.
+    // The cells per axis, and their product only when both fit.
     let size = float(&cell_size);
     let axis_cells: Vec<f64> = (0..2).map(|index| ((high[index] - low[index]) / size).ceil()).collect();
     if axis_cells.iter().any(|count| *count > MAX_AXIS_CELLS as f64)
@@ -469,7 +457,7 @@ fn validate_scene(payload: &JsonMap) -> Result<JsonMap, SpatialError> {
     let mut geometry = Vec::new();
     for (index, raw) in geometry_input.iter().enumerate() {
         let path = format!("$.geometry[{index}]");
-        // `{"occupies_cells": True, **raw}`.
+        // Absent `occupies_cells` defaults to true, placed first.
         let raw = match raw {
             Json::Object(map) if !map.contains_key("occupies_cells") => {
                 let mut defaulted = JsonMap::new();
@@ -512,7 +500,7 @@ fn validate_scene(payload: &JsonMap) -> Result<JsonMap, SpatialError> {
         let position = coordinate(&item["position"], 3, code, &format!("{path}.position"))?;
         let footprint_raw = &item["footprint"];
         let Json::Object(footprint_map) = footprint_raw else {
-            // `footprint_raw.get("kind")` on a non-mapping.
+            // A non-object footprint fails as reading `kind` from it does.
             return Err(SpatialError::Uncaught {
                 error_type: "AttributeError",
                 message: format!("'{}' object has no attribute 'get'", type_name(footprint_raw)),

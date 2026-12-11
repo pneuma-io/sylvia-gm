@@ -1,10 +1,8 @@
-//! `spatial/_engine.py`: `_placement_box` and `_resolve_placement`, the nearest clear box
-//! placement.
+//! Placement: the nearest clear box position for an entity.
 //!
-//! Python computes in floats, or, when the query names a reference face, in exact
-//! `Fraction(str(v))` arithmetic. Here the same search is generic over [`PlacementNumber`]: `f64`
-//! with Python's float rules, or `BigRational` built from the exact decimal text Python's `str`
-//! gives each value (`Fraction(str(0.1))` is 1/10, not the binary value of `0.1`).
+//! The search runs in floats, or, when the query names a reference face, in exact rational
+//! arithmetic. It is generic over [`PlacementNumber`]: `f64`, or `BigRational` built from each
+//! value's shortest decimal text (0.1 is 1/10, not the binary value of `0.1`).
 
 use super::engine::{clean, provenance, with, CompiledScene, ObjectKind, ShapeKind, SpatialObject};
 use super::query::QueryKind;
@@ -20,11 +18,9 @@ use sylvia_base::{json, Json, JsonMap};
 /// What the placement search computes with.
 pub(crate) trait PlacementNumber: Clone + PartialEq + PartialOrd + std::fmt::Debug {
     fn minus(&self, other: &Self) -> Self;
-    /// `x ** 2`.
     fn squared(&self) -> Self;
-    /// `sum(values)`.
+    /// The sum: exact for rationals, compensated for floats.
     fn total(values: Vec<Self>) -> Self;
-    /// `float(x)`.
     fn float(&self) -> f64;
 }
 
@@ -58,7 +54,7 @@ impl PlacementNumber for BigRational {
     }
 }
 
-/// `Fraction(text)` for the decimal text Python's `str` gives an int or float.
+/// The exact value of an integer's or float's shortest decimal text.
 pub(crate) fn fraction_of_text(text: &str) -> BigRational {
     let (negative, body) = match text.strip_prefix('-') {
         Some(rest) => (true, rest),
@@ -83,7 +79,7 @@ pub(crate) fn fraction_of_text(text: &str) -> BigRational {
     value
 }
 
-/// `Fraction(str(value))` for an admitted JSON number.
+/// The exact value of an admitted JSON number's shortest decimal text.
 pub(crate) fn fraction_of_json(value: &Json) -> BigRational {
     let Json::Number(number) = value else { panic!("an admitted number") };
     if number.is_f64() {
@@ -93,14 +89,14 @@ pub(crate) fn fraction_of_json(value: &Json) -> BigRational {
     }
 }
 
-/// `Fraction(str(x))` for a Python float.
+/// The exact value of a float's shortest decimal text.
 fn fraction_of_float(value: f64) -> BigRational {
     fraction_of_text(&json::float_repr(value))
 }
 
 type Point<N> = [N; 3];
 
-/// `max(a, b)`: `a` unless `b` is larger.
+/// The larger value, or `a` when neither is larger.
 fn larger<N: PlacementNumber>(a: &N, b: &N) -> N {
     if b > a {
         b.clone()
@@ -109,7 +105,7 @@ fn larger<N: PlacementNumber>(a: &N, b: &N) -> N {
     }
 }
 
-/// `min(a, b)`: `a` unless `b` is smaller.
+/// The smaller value, or `a` when neither is smaller.
 fn smaller<N: PlacementNumber>(a: &N, b: &N) -> N {
     if b < a {
         b.clone()
@@ -126,7 +122,7 @@ fn point3<N>(make: impl Fn(usize) -> N) -> Point<N> {
     [make(0), make(1), make(2)]
 }
 
-/// One queued candidate: `(primary, secondary, point, index)`, ordered as Python's tuples.
+/// One queued candidate: `(primary, secondary, point, index)`, ordered as that tuple.
 struct Candidate<N> {
     primary: N,
     secondary: N,
@@ -161,7 +157,7 @@ impl<N: PlacementNumber> PartialOrd for Candidate<N> {
     }
 }
 impl<N: PlacementNumber> Ord for Candidate<N> {
-    /// Reversed, so the standard max-heap pops Python's `heapq` minimum.
+    /// Reversed, so the standard max-heap pops the minimum.
     fn cmp(&self, other: &Self) -> Ordering {
         other.order(self)
     }
@@ -290,7 +286,7 @@ fn search<N: PlacementNumber>(result: JsonMap, inputs: PlacementInputs<N>, maxim
     )
 }
 
-/// `_placement_box(value, kind)`: a geometry volume or a box entity's body, as exact fractions.
+/// A geometry volume or a box entity's body, as exact fractions.
 fn placement_box(value: &Json, kind: ObjectKind) -> (Point<BigRational>, Point<BigRational>) {
     if kind == ObjectKind::Geometry {
         let volume = &value["volume"];
@@ -343,7 +339,6 @@ fn solids<'s>(scene: &'s CompiledScene, query: &JsonMap, moving: &str) -> Option
     Some(selected)
 }
 
-/// `_resolve_placement(scene, query)`.
 pub(crate) fn resolve_placement(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let result = with(
         provenance(scene, QueryKind::Placement),
@@ -479,7 +474,7 @@ pub(crate) fn resolve_placement(scene: &CompiledScene, query: &JsonMap) -> JsonM
     )
 }
 
-/// Python checks the search bounds before it walks the solids, and a non-box solid ends the
+/// The search bounds are checked before the solids are walked, and a non-box solid ends the
 /// walk with `unsupported_geometry`; this keeps that order.
 fn solids_after_bounds<'s, N: PlacementNumber>(
     scene: &'s CompiledScene,

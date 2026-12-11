@@ -1,5 +1,4 @@
-//! `spatial/_interface.py`: `mutate_spatial_scene`, one neutral object patch that advances the
-//! map revision.
+//! One neutral object patch to a scene, advancing the map revision.
 
 use super::engine::ObjectKind;
 use super::scene::{capture_payload, hex, identity, integer, object, object_kind, reject, Admit};
@@ -17,22 +16,21 @@ const ENTITY_FIELDS: &[&str] =
     &["position", "footprint", "height", "facing", "active", "movement", "visibility", "metadata"];
 const MUTATION_INVALID: &str = "spatial_mutation_invalid";
 
-/// `AdmittedSpatialMutation`: one validated scene replacement and its before/after evidence.
+/// One validated scene replacement and its before/after evidence.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AdmittedSpatialMutation {
     payload: JsonMap,
-    /// `scene`: the advanced scene.
+    /// The advanced scene.
     pub scene: AdmittedSpatialScene,
 }
 
 impl AdmittedSpatialMutation {
-    /// `as_payload()`: the mutation evidence.
+    /// The mutation evidence.
     pub fn as_payload(&self) -> JsonMap {
         self.payload.clone()
     }
 }
 
-/// `_scene_sha256(scene)`.
 fn scene_sha256(scene: &AdmittedSpatialScene) -> String {
     sha256(&Json::Object(scene.as_payload()))
 }
@@ -41,7 +39,7 @@ fn sha256(value: &Json) -> String {
     hex(&Sha256::digest(canonical_json_bytes(value)))
 }
 
-/// The request's checks, in Python's order, before the scene is touched.
+/// The request's checks, in their recorded order, before the scene is touched.
 fn admit_request(scene: &AdmittedSpatialScene, value: &Json) -> Admit<(ObjectKind, String, JsonMap)> {
     let code = MUTATION_INVALID;
     let captured = Json::Object(capture_payload(value, code)?);
@@ -69,8 +67,7 @@ fn admit_request(scene: &AdmittedSpatialScene, value: &Json) -> Admit<(ObjectKin
     Ok((kind, id, patch))
 }
 
-/// `mutate_spatial_scene(scene, value)`: apply one exact neutral object patch and advance the
-/// authoritative map revision.
+/// Applies one exact neutral object patch and advances the authoritative map revision.
 pub fn mutate_spatial_scene(
     scene: &AdmittedSpatialScene,
     value: &Json,
@@ -89,7 +86,7 @@ pub fn mutate_spatial_scene(
         .into());
     };
     let before_target = collection[position].clone();
-    // `{**before_target, **patch}`: patched fields keep their place.
+    // Patched fields keep their place.
     let mut replacement = before_target.as_object().expect("an admitted object").clone();
     for (key, item) in &patch {
         replacement.insert(key.clone(), item.clone());

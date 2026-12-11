@@ -1,8 +1,8 @@
-//! `spatial/_engine.py`: the float geometry behind every query except placement.
+//! The float geometry behind every spatial query except placement.
 //!
-//! Each resolver takes an admitted query's payload and returns Python's result payload, in its
-//! key order. Floats follow Python exactly: `sum()` is CPython's compensated float sum,
-//! `math.hypot`/`math.dist`/`round` are `crate::float_math`, and `math.cos`/`sin`/`atan2` are the
+//! Each resolver takes an admitted query's payload and returns the result payload in its
+//! recorded key order. Floats match the recorded results exactly: sums are compensated,
+//! `hypot`, `dist` and `round` are `crate::float_math`, and `cos`, `sin` and `atan2` are the
 //! platform C library's, so a few results are recorded per platform.
 
 use super::clearance::swept_footprint_hits_box;
@@ -33,7 +33,6 @@ pub(crate) enum ShapeKind {
     Prism,
 }
 
-/// `_Shape`.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Shape {
     pub kind: ShapeKind,
@@ -108,7 +107,6 @@ impl serde::Serialize for ObjectKind {
     }
 }
 
-/// `_SpatialObject`.
 #[derive(Debug, Clone)]
 pub(crate) struct SpatialObject {
     pub kind: ObjectKind,
@@ -123,7 +121,6 @@ pub(crate) struct SpatialObject {
     pub occupies_cells: bool,
 }
 
-/// `_CompiledScene`.
 #[derive(Debug, Clone)]
 pub(crate) struct CompiledScene {
     pub admitted: AdmittedSpatialScene,
@@ -138,18 +135,16 @@ pub(crate) struct CompiledScene {
     pub terrain_costs: Vec<f64>,
 }
 
-/// `float(x)` of an admitted number.
 fn num(value: &Json) -> f64 {
     value.as_f64().expect("an admitted number")
 }
 
-/// `_vec3(value)`.
 pub(crate) fn vec3(value: &Json) -> V3 {
     let items = value.as_array().expect("an admitted coordinate");
     [num(&items[0]), num(&items[1]), num(&items[2])]
 }
 
-/// `_clean(value)`: twelve decimals, and nothing smaller than the engine tolerance.
+/// Rounded to twelve decimals, and nothing smaller than the engine tolerance.
 pub(crate) fn clean(value: f64) -> f64 {
     let rounded = round_digits(value, 12);
     if rounded.abs() < EPSILON {
@@ -167,7 +162,6 @@ fn kind_of(value: &Json) -> &str {
     value["kind"].as_str().unwrap_or_default()
 }
 
-/// `_shape_from_payload(value)`.
 pub(crate) fn shape_from_payload(value: &Json) -> Shape {
     match kind_of(value) {
         "box" => Shape::bounds(ShapeKind::Box, vec3(&value["min"]), vec3(&value["max"])),
@@ -244,7 +238,6 @@ pub(crate) fn shape_from_payload(value: &Json) -> Shape {
     }
 }
 
-/// `_entity_shape(value)`.
 fn entity_shape(value: &Json) -> Shape {
     let position = vec3(&value["position"]);
     let height = num(&value["height"]);
@@ -283,7 +276,6 @@ fn object(kind: ObjectKind, value: &Json, shape: Shape) -> SpatialObject {
     }
 }
 
-/// `_compile(scene)`.
 pub(crate) fn compile(scene: &AdmittedSpatialScene) -> CompiledScene {
     let payload = scene.payload();
     let map = &payload["map"];
@@ -343,7 +335,6 @@ fn ceil(x: f64) -> i64 {
     x.ceil() as i64
 }
 
-/// `_cell_for(scene, point)`.
 fn cell_for(scene: &CompiledScene, point: V3) -> Cell {
     (
         (scene.cell_counts[0] - 1).min(floor((point[0] - scene.origin[0]) / scene.cell_size)),
@@ -351,12 +342,11 @@ fn cell_for(scene: &CompiledScene, point: V3) -> Cell {
     )
 }
 
-/// `_in_cells(scene, cell)`.
 fn in_cells(scene: &CompiledScene, cell: Cell) -> bool {
     0 <= cell.0 && cell.0 < scene.cell_counts[0] && 0 <= cell.1 && cell.1 < scene.cell_counts[1]
 }
 
-/// `_supercover(scene, origin, destination)`: cells the segment touches, tied corners included.
+/// The cells the segment touches, tied corners included.
 fn supercover(scene: &CompiledScene, origin: V3, destination: V3) -> Json {
     let mut current = cell_for(scene, origin);
     let mut retained = vec![current];
@@ -408,14 +398,12 @@ fn supercover(scene: &CompiledScene, origin: V3, destination: V3) -> Json {
     json!(retained.iter().map(|cell| [cell.0, cell.1]).collect::<Vec<_>>())
 }
 
-/// `_point_at(origin, delta, parameter)`.
 fn point_at(origin: V3, delta: V3, parameter: f64) -> V3 {
     [0, 1, 2].map(|i| origin[i] + delta[i] * parameter)
 }
 
 type Interval = Option<(f64, f64, V3)>;
 
-/// `_box_interval(shape, origin, delta)`.
 fn box_interval(shape: &Shape, origin: V3, delta: V3) -> Interval {
     let (mut entry, mut exit_value) = (f64::NEG_INFINITY, f64::INFINITY);
     let mut entry_normal = [0.0; 3];
@@ -457,7 +445,6 @@ fn box_interval(shape: &Shape, origin: V3, delta: V3) -> Interval {
     Some((max_first([0.0, entry]), min_first([1.0, exit_value]), entry_normal))
 }
 
-/// `_interval_intersection(first, second)`.
 fn interval_intersection(first: (f64, f64), second: (f64, f64)) -> Option<(f64, f64)> {
     let (lower, upper) = (max_first([first.0, second.0]), min_first([first.1, second.1]));
     if lower - EPSILON > upper {
@@ -467,7 +454,6 @@ fn interval_intersection(first: (f64, f64), second: (f64, f64)) -> Option<(f64, 
     }
 }
 
-/// `_cylinder_interval(shape, origin, delta)`.
 fn cylinder_interval(shape: &Shape, origin: V3, delta: V3) -> Interval {
     let (center, radius) = (shape.center(), shape.radius());
     let (offset_x, offset_y) = (origin[0] - center[0], origin[1] - center[1]);
@@ -519,7 +505,6 @@ fn cylinder_interval(shape: &Shape, origin: V3, delta: V3) -> Interval {
     Some((parameter, min_first([1.0, interval.1]), normal))
 }
 
-/// `_shape_interval(shape, origin, delta)`.
 fn shape_interval(shape: &Shape, origin: V3, delta: V3) -> Interval {
     if shape.kind == ShapeKind::Box {
         box_interval(shape, origin, delta)
@@ -528,7 +513,6 @@ fn shape_interval(shape: &Shape, origin: V3, delta: V3) -> Interval {
     }
 }
 
-/// `_RayHit`.
 #[derive(Debug, Clone)]
 struct RayHit {
     kind: ObjectKind,
@@ -544,7 +528,6 @@ fn length_of(delta: V3) -> f64 {
     sum_floats(delta.iter().map(|value| value * value)).sqrt()
 }
 
-/// `_ray_hits(scene, origin, destination, include)`.
 fn ray_hits(scene: &CompiledScene, origin: V3, destination: V3, include: &[&str]) -> Vec<RayHit> {
     let delta = [0, 1, 2].map(|i| destination[i] - origin[i]);
     let length = length_of(delta);
@@ -574,7 +557,6 @@ fn ray_hits(scene: &CompiledScene, origin: V3, destination: V3, include: &[&str]
     hits
 }
 
-/// `_hit_payload(hit)`.
 fn hit_payload(hit: &RayHit) -> Json {
     json!({
         "kind": hit.kind, "id": hit.id, "distance": clean(hit.distance), "t": clean(hit.parameter),
@@ -582,7 +564,6 @@ fn hit_payload(hit: &RayHit) -> Json {
     })
 }
 
-/// `_provenance(scene, kind)`.
 pub(crate) fn provenance(scene: &CompiledScene, kind: QueryKind) -> JsonMap {
     let Json::Object(map) = json!({
         "kind": kind, "map_id": scene.admitted.map_id, "snapshot_id": scene.admitted.snapshot_id,
@@ -610,7 +591,6 @@ fn int(value: &Json) -> i64 {
     value.as_i64().expect("an admitted integer")
 }
 
-/// `_resolve_ray(scene, query)`.
 fn resolve_ray(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let (origin, destination) = (vec3(&query["origin"]), vec3(&query["destination"]));
     let maximum = int(&query["max_intersections"]) as usize;
@@ -625,7 +605,6 @@ fn resolve_ray(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     )
 }
 
-/// `_target_samples(shape, observer, horizontal_count, vertical_count)`.
 fn target_samples(shape: &Shape, observer: V3, horizontal_count: i64, vertical_count: i64) -> Vec<V3> {
     let center_x = (shape.lower[0] + shape.upper[0]) / 2.0;
     let center_y = (shape.lower[1] + shape.upper[1]) / 2.0;
@@ -672,7 +651,6 @@ fn target_samples(shape: &Shape, observer: V3, horizontal_count: i64, vertical_c
     samples
 }
 
-/// `_crosses_shape_interior(shape, origin, destination)`.
 fn crosses_shape_interior(shape: &Shape, origin: V3, destination: V3) -> bool {
     let delta = [0, 1, 2].map(|axis| destination[axis] - origin[axis]);
     let Some(interval) = shape_interval(shape, origin, delta) else { return false };
@@ -691,7 +669,6 @@ fn crosses_shape_interior(shape: &Shape, origin: V3, destination: V3) -> bool {
         && hypot(&[midpoint[0] - center[0], midpoint[1] - center[1]]) < radius - EPSILON
 }
 
-/// `_matches_metadata(item, selector)`.
 pub(crate) fn matches_metadata(item: &SpatialObject, selector: Option<&Json>) -> bool {
     let Some(selector) = selector else { return true };
     let key = selector["key"].as_str().unwrap_or_default();
@@ -708,7 +685,6 @@ fn find<'s>(scene: &'s CompiledScene, kind: ObjectKind, id: &str) -> Option<&'s 
     scene.objects.iter().find(|item| item.kind == kind && item.id == id)
 }
 
-/// `_resolve_exposure(scene, query)`.
 fn resolve_exposure(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let observer = vec3(&query["observer"]["point"]);
     let target_id = query["target"]["entity_id"].as_str().expect("an admitted target");
@@ -760,7 +736,7 @@ fn resolve_exposure(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     )
 }
 
-/// `_cell_span(scene, shape)`: inclusive ranges, possibly empty.
+/// The inclusive cell ranges a shape covers, possibly empty.
 fn cell_span(scene: &CompiledScene, shape: &Shape) -> ((i64, i64), (i64, i64)) {
     let minimum_x = 0.max(floor((shape.lower[0] - scene.origin[0]) / scene.cell_size));
     let minimum_y = 0.max(floor((shape.lower[1] - scene.origin[1]) / scene.cell_size));
@@ -776,7 +752,6 @@ fn span_cells(span: ((i64, i64), (i64, i64))) -> impl Iterator<Item = Cell> {
     (y0..=y1).flat_map(move |y| (x0..=x1).map(move |x| (x, y)))
 }
 
-/// `_blocked_cells(scene, include_entities, moving_entity_id, metadata_filter)`.
 fn blocked_cells(
     scene: &CompiledScene,
     include_entities: bool,
@@ -799,7 +774,7 @@ fn blocked_cells(
     blocked
 }
 
-/// `_path_clearance(...)`'s closure: barriers indexed once, the mover's footprint swept per step.
+/// A path's clearance: barriers indexed once, the mover's footprint swept per step.
 struct Clearance<'s> {
     scene: &'s CompiledScene,
     blocked: &'s HashSet<Cell>,
@@ -926,7 +901,6 @@ impl<'s> Clearance<'s> {
     }
 }
 
-/// `_heuristic(first, second, diagonal, minimum_cost)`.
 fn heuristic(first: Cell, second: Cell, diagonal: bool, minimum_cost: f64) -> f64 {
     let (delta_x, delta_y) = ((first.0 - second.0).abs(), (first.1 - second.1).abs());
     if !diagonal {
@@ -961,7 +935,6 @@ fn path_not_found(scene: &CompiledScene, expanded: i64, truncated: bool) -> Json
     )
 }
 
-/// `_resolve_path(scene, query)`.
 fn resolve_path(scene: &CompiledScene, query: &JsonMap) -> Resolved {
     let start = (int(&query["start"][0]), int(&query["start"][1]));
     let goal = (int(&query["goal"][0]), int(&query["goal"][1]));
@@ -1070,7 +1043,6 @@ fn resolve_path(scene: &CompiledScene, query: &JsonMap) -> Resolved {
     ))
 }
 
-/// `_inside_shape(shape, point)`.
 fn inside_shape(shape: &Shape, point: V3) -> bool {
     if !(0..3).all(|i| shape.lower[i] - EPSILON <= point[i] && point[i] <= shape.upper[i] + EPSILON) {
         return false;
@@ -1083,7 +1055,6 @@ fn inside_shape(shape: &Shape, point: V3) -> bool {
     dx * dx + dy * dy <= radius * radius + EPSILON
 }
 
-/// `_resolve_zones(scene, query)`.
 fn resolve_zones(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let path: Vec<V3> = query["path"].as_array().expect("an admitted path").iter().map(vec3).collect();
     let mut candidates: Vec<(f64, String, Json)> = Vec::new();
@@ -1125,12 +1096,10 @@ fn resolve_zones(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     )
 }
 
-/// `_box_overlap(first, second)`.
 fn box_overlap(first: &Shape, second: &Shape) -> bool {
     (0..3).all(|i| first.lower[i] <= second.upper[i] + EPSILON && second.lower[i] <= first.upper[i] + EPSILON)
 }
 
-/// `_cylinder_box_overlap(cylinder, box)`.
 fn cylinder_box_overlap(cylinder: &Shape, body: &Shape) -> bool {
     if cylinder.upper[2] < body.lower[2] || body.upper[2] < cylinder.lower[2] {
         return false;
@@ -1143,7 +1112,6 @@ fn cylinder_box_overlap(cylinder: &Shape, body: &Shape) -> bool {
     dx * dx + dy * dy <= radius * radius + EPSILON
 }
 
-/// `_sphere_overlap(sphere, body)`.
 fn sphere_overlap(sphere: &Shape, body: &Shape) -> bool {
     let center = sphere.center();
     let vertical = max_first([body.lower[2] - center[2], center[2] - body.upper[2], 0.0]);
@@ -1177,7 +1145,6 @@ fn body_support(body: &Shape, frame_origin: V3, scale: f64, lower: V3, upper: V3
     ]
 }
 
-/// `_cone_overlap(cone, body)`.
 fn cone_overlap(cone: &Shape, body: &Shape) -> Result<bool, SpatialValidationError> {
     if !box_overlap(cone, body) {
         return Ok(false);
@@ -1214,7 +1181,6 @@ fn cone_overlap(cone: &Shape, body: &Shape) -> Result<bool, SpatialValidationErr
     )
 }
 
-/// `_prism_overlap(prism, body)`.
 fn prism_overlap(prism: &Shape, body: &Shape) -> Result<bool, SpatialValidationError> {
     if !box_overlap(prism, body) {
         return Ok(false);
@@ -1259,7 +1225,6 @@ fn prism_overlap(prism: &Shape, body: &Shape) -> Result<bool, SpatialValidationE
     )
 }
 
-/// `_overlap(first, second)`.
 fn overlap(first: &Shape, second: &Shape) -> Result<bool, SpatialValidationError> {
     Ok(match (first.kind, second.kind) {
         (ShapeKind::Sphere, _) => sphere_overlap(first, second),
@@ -1278,7 +1243,6 @@ fn overlap(first: &Shape, second: &Shape) -> Result<bool, SpatialValidationError
     })
 }
 
-/// `_resolve_area(scene, query)`.
 fn resolve_area(scene: &CompiledScene, query: &JsonMap) -> Resolved {
     let area = shape_from_payload(&query["shape"]);
     let include = strings(&query["include"]);
@@ -1304,8 +1268,8 @@ fn resolve_area(scene: &CompiledScene, query: &JsonMap) -> Resolved {
     ))
 }
 
-/// `_segment_enters_box(origin, destination, lower, upper)` in three dimensions: strict
-/// interiors, so face, edge and corner contact stay clear.
+/// Whether the segment enters the box in three dimensions: strict interiors, so face, edge
+/// and corner contact stay clear.
 fn segment_enters_solid_box(origin: V3, destination: V3, lower: V3, upper: V3) -> bool {
     let (mut near, mut far) = (0.0f64, 1.0f64);
     for axis in 0..3 {
@@ -1327,7 +1291,6 @@ fn segment_enters_solid_box(origin: V3, destination: V3, lower: V3, upper: V3) -
     near < far
 }
 
-/// `_sweep_enters_solid(mover, solid, origin, destination, half, height)`.
 fn sweep_enters_solid(
     mover: &Shape,
     solid: &Shape,
@@ -1387,7 +1350,6 @@ fn entity_row<'p>(scene: &'p CompiledScene, id: &str) -> &'p Json {
         .expect("an admitted entity")
 }
 
-/// `_resolve_body_proximity(scene, query)`.
 fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let moving = entity_row(scene, query["moving_entity_id"].as_str().unwrap());
     let fixed = entity_row(scene, query["fixed_entity_id"].as_str().unwrap());
@@ -1464,7 +1426,7 @@ fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     result
 }
 
-/// The fields `_resolve_circle_overlap` reads from its query.
+/// The fields the circle-overlap resolver reads from its query.
 struct OverlapQuery<'q> {
     moving: &'q str,
     fixed: &'q str,
@@ -1474,7 +1436,6 @@ struct OverlapQuery<'q> {
     fixed_radius: f64,
 }
 
-/// `_resolve_circle_overlap(scene, query, entities=...)`.
 fn circle_overlap(scene: &CompiledScene, query: &OverlapQuery<'_>) -> JsonMap {
     let moving = entity_row(scene, query.moving);
     let fixed = entity_row(scene, query.fixed);
@@ -1544,7 +1505,7 @@ fn resolve_circle_overlap(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     )
 }
 
-/// The fields `_resolve_sweep` reads from its query.
+/// The fields the sweep resolver reads from its query.
 struct SweepQuery<'q> {
     moving: &'q str,
     destination: V3,
@@ -1553,7 +1514,6 @@ struct SweepQuery<'q> {
     selector: &'q Json,
 }
 
-/// `_resolve_sweep(scene, query, start=...)`.
 fn sweep(scene: &CompiledScene, query: &SweepQuery<'_>, start: Option<V3>) -> JsonMap {
     let mover = find(scene, ObjectKind::Entity, query.moving).expect("an admitted mover");
     let mover_value = entity_row(scene, query.moving);
@@ -1626,12 +1586,11 @@ fn resolve_sweep(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     )
 }
 
-/// A point as an exact dictionary key (`-0.0` and `0.0` are equal keys in Python).
+/// A point as an exact map key, with `-0.0` and `0.0` the same key.
 fn point_key(point: V3) -> [u64; 3] {
     point.map(|value| if value == 0.0 { 0 } else { value.to_bits() })
 }
 
-/// `_resolve_circle_route(scene, query)`.
 fn resolve_circle_route(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let moving_id = query["moving_entity_id"].as_str().unwrap();
     let moving = entity_row(scene, moving_id);

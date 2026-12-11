@@ -1,4 +1,4 @@
-//! `spatial/_engine.py`: `SpatialEngine`, the public query interface over an authoritative scene.
+//! The public query interface over an authoritative scene.
 
 use super::engine::{compile, resolve, CompiledScene};
 use super::{
@@ -9,13 +9,13 @@ use indexmap::IndexMap;
 use sylvia_base::Json;
 use sylvia_domain::package_library::canonical_json_bytes;
 
-/// `_CACHE_LIMIT`: compiled scenes and query results each keep at most this many entries.
+/// Compiled scenes and query results each keep at most this many entries.
 const CACHE_LIMIT: usize = 256;
 
-/// `SpatialEngine`: deterministic spatial facts over one map's authoritative scenes.
+/// Deterministic spatial facts over one map's authoritative scenes.
 ///
 /// It keeps the compiled scenes it has seen and the results it has resolved, each in insertion
-/// order with Python's `OrderedDict` evictions, so later queries answer from the same work.
+/// order with oldest-first eviction, so later queries answer from the same work.
 pub struct SpatialEngine {
     current: CompiledScene,
     compiled: IndexMap<String, CompiledScene>,
@@ -23,7 +23,6 @@ pub struct SpatialEngine {
 }
 
 impl SpatialEngine {
-    /// `SpatialEngine(scene)`.
     pub fn new(scene: &Json) -> Result<Self, SpatialError> {
         let current = compile(&admit_spatial_scene(scene)?);
         let mut compiled = IndexMap::new();
@@ -31,12 +30,12 @@ impl SpatialEngine {
         Ok(Self { current, compiled, cache: IndexMap::new() })
     }
 
-    /// `snapshot`: the scene unsnapshotted queries use.
+    /// The scene unsnapshotted queries use.
     pub fn snapshot(&self) -> &AdmittedSpatialScene {
         &self.current.admitted
     }
 
-    /// `replace_scene(scene)`: advance the current geometry, keeping earlier snapshots queryable.
+    /// Advances the current geometry, keeping earlier snapshots queryable.
     pub fn replace_scene(&mut self, scene: &Json) -> Result<AdmittedSpatialScene, SpatialError> {
         let admitted = admit_spatial_scene(scene)?;
         if admitted.map_id != self.current.admitted.map_id {
@@ -57,7 +56,7 @@ impl SpatialEngine {
         }
         let compiled = compile(&admitted);
         self.current = compiled.clone();
-        // `OrderedDict` assignment keeps an existing key where it is.
+        // Replacing an existing key keeps it where it is.
         self.compiled.insert(admitted.snapshot_id.clone(), compiled);
         while self.compiled.len() > CACHE_LIMIT {
             self.compiled.shift_remove_index(0);
@@ -65,7 +64,7 @@ impl SpatialEngine {
         Ok(admitted)
     }
 
-    /// `query(request, snapshot=...)`: resolve one closed query against one immutable scene.
+    /// Resolves one closed query against one immutable scene.
     pub fn query(
         &mut self,
         request: &Json,

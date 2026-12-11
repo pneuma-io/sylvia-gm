@@ -1,5 +1,4 @@
-//! `spatial/_interface.py`: query admission (`admit_spatial_query` and the area shapes,
-//! includes and metadata selectors it uses).
+//! Query admission, with the area shapes, includes and metadata selectors it uses.
 
 use super::engine::ObjectKind;
 use super::scene::{
@@ -152,7 +151,7 @@ impl serde::Serialize for QueryKind {
     }
 }
 
-/// `AdmittedSpatialQuery`: one closed bounded query against an admitted scene.
+/// One closed bounded query against an admitted scene.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AdmittedSpatialQuery {
     payload: JsonMap,
@@ -161,7 +160,7 @@ pub struct AdmittedSpatialQuery {
 }
 
 impl AdmittedSpatialQuery {
-    /// `as_payload()`: the normalized query.
+    /// The normalized query.
     pub fn as_payload(&self) -> JsonMap {
         self.payload.clone()
     }
@@ -172,7 +171,7 @@ impl AdmittedSpatialQuery {
     }
 }
 
-/// The scene's bounds, as `_inside` reads them.
+/// The scene's bounds.
 pub(super) fn scene_bounds(scene: &JsonMap) -> Bounds {
     let bounds = &scene["map"]["bounds"];
     let read = |key: &str| {
@@ -182,14 +181,13 @@ pub(super) fn scene_bounds(scene: &JsonMap) -> Bounds {
     Bounds { lower: read("min"), upper: read("max") }
 }
 
-/// `_grid_cell_counts(map)`.
 pub(super) fn grid_cell_counts(scene: &JsonMap) -> [i64; 2] {
     let bounds = scene_bounds(scene);
     let size = float(&scene["map"]["grid"]["cell_size"]);
     [0, 1].map(|index| ((bounds.upper[index] - bounds.lower[index]) / size).ceil() as i64)
 }
 
-/// `_query_include(value, allowed, path=...)`: unique names, in `_INCLUDE_ORDER`.
+/// Unique include names, in `INCLUDE_ORDER`.
 fn query_include(value: &Json, allowed: &[&str], path: &str) -> Admit<Vec<String>> {
     let items = array(value, 1, allowed.len(), QUERY_INVALID, path)?;
     let mut normalized = Vec::new();
@@ -207,12 +205,11 @@ fn query_include(value: &Json, allowed: &[&str], path: &str) -> Admit<Vec<String
         .collect())
 }
 
-/// A text of at most 128 characters (`len(text) <= 128`).
+/// A text of at most 128 characters.
 fn bounded_text(value: &Json) -> bool {
     value.as_str().is_some_and(|text| text.chars().count() <= 128)
 }
 
-/// `_metadata_selector(value, ...)`.
 fn metadata_selector(value: &Json, code: &'static str, path: &str) -> Admit<Json> {
     let selector = object(value, &["key", "value", "missing_matches"], code, path)?;
     if !bounded_text(&selector["key"]) || !bounded_text(&selector["value"]) {
@@ -222,12 +219,12 @@ fn metadata_selector(value: &Json, code: &'static str, path: &str) -> Admit<Json
     Ok(json!({"key": selector["key"], "value": selector["value"], "missing_matches": missing}))
 }
 
-/// `max(abs(component) for component in vector)`, by value.
+/// The largest absolute component.
 fn largest_magnitude(values: &[f64]) -> f64 {
     values.iter().fold(f64::NEG_INFINITY, |max, value| if value.abs() > max { value.abs() } else { max })
 }
 
-/// `_area_prism(value, bounds=..., ...)`: a rectangular volume from the centre of its origin face.
+/// A rectangular volume from the centre of its origin face.
 fn area_prism(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> Admit<Json> {
     let item =
         object(value, &["kind", "origin", "direction", "up", "length", "width", "height"], code, path)?;
@@ -265,7 +262,7 @@ fn area_prism(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> 
     }))
 }
 
-/// `_area_shape(value, bounds=..., ...)`: the query-only volumes, or a scene shape.
+/// The query-only volumes, or a scene shape.
 fn area_shape(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> Admit<Json> {
     let kind = value.as_object().and_then(|map| map.get("kind"));
     if kind == Some(&json!("prism")) {
@@ -323,7 +320,8 @@ fn ids(scene: &JsonMap, collection: &str, active_only: bool) -> Vec<String> {
         .collect()
 }
 
-/// `selector["key"] and not (actual == selector["value"] or (actual is None and missing_matches is True))`.
+/// Whether a non-empty selector key misses: the metadata's value differs from the selector's,
+/// and is not a missing value that `missing_matches` accepts.
 fn misses_selector(metadata: &Json, selector: &JsonMap) -> bool {
     let key = selector["key"].as_str().unwrap_or_default();
     if key.is_empty() {
@@ -351,7 +349,7 @@ fn exclusions(value: &Json, active: &[String], message: &'static str) -> Admit<V
     Ok(names)
 }
 
-/// `admit_spatial_query(scene, value)`: validate a bounded query against one admitted scene.
+/// Validates a bounded query against one admitted scene.
 pub fn admit_spatial_query(
     scene: &AdmittedSpatialScene,
     value: &Json,

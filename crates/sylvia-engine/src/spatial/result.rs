@@ -1,5 +1,4 @@
-//! `spatial/_interface.py`: result admission (`admit_spatial_result` and the intersection and
-//! reference shapes it checks).
+//! Result admission, with the intersection and reference shapes it checks.
 
 use super::engine::ObjectKind;
 use super::query::{grid_cell_counts, scene_bounds, QueryKind};
@@ -31,7 +30,7 @@ const fn result_keys(kind: QueryKind) -> &'static [&'static str] {
     }
 }
 
-/// `AdmittedSpatialResult`: one closed canonical result bound to an immutable scene identity.
+/// One closed canonical result bound to an immutable scene identity.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AdmittedSpatialResult {
     payload: JsonMap,
@@ -40,13 +39,13 @@ pub struct AdmittedSpatialResult {
 }
 
 impl AdmittedSpatialResult {
-    /// `as_payload()`: the canonical result.
+    /// The canonical result.
     pub fn as_payload(&self) -> JsonMap {
         self.payload.clone()
     }
 }
 
-/// `value != integer` under Python's numeric equality (`True == 1`, `3.0 == 3`).
+/// `value != integer` under numeric equality, where `true == 1` and `3.0 == 3`.
 fn differs_from(value: &Json, integer: i64) -> bool {
     match value {
         Json::Bool(flag) => i64::from(*flag) != integer,
@@ -89,7 +88,6 @@ fn ids(scene: &JsonMap, collection: &str) -> HashSet<String> {
         .collect()
 }
 
-/// `_result_intersection(value, scene_ids=..., path=...)`.
 fn intersection(value: &Json, scene_ids: &SceneIds, path: &str) -> Admit<Json> {
     let code = RESULT_INVALID;
     let item = object(value, &["kind", "id", "distance", "t", "point", "normal", "metadata"], code, path)?;
@@ -116,7 +114,6 @@ fn intersection(value: &Json, scene_ids: &SceneIds, path: &str) -> Admit<Json> {
     )
 }
 
-/// `_result_reference(value, scene_ids=..., allowed=..., path=...)`.
 fn reference(value: &Json, scene_ids: &SceneIds, allowed: &[ObjectKind], path: &str) -> Admit<Json> {
     let code = RESULT_INVALID;
     let item = object(value, &["kind", "id", "metadata"], code, path)?;
@@ -137,7 +134,7 @@ fn sort_references(items: &mut [Json]) {
     items.sort_by_key(|item| (text(item, "kind"), text(item, "id")));
 }
 
-/// `admit_spatial_result(scene, value)`: a result's closed shape and snapshot provenance.
+/// Checks a result's closed shape and snapshot provenance.
 pub fn admit_spatial_result(
     scene: &AdmittedSpatialScene,
     value: &Json,
