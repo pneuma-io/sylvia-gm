@@ -12,8 +12,8 @@
 //! - `volatile_files`: data-folder files whose size and content vary (logs);
 //! - `optional_files`: data-folder files whose very presence varies, left out on both sides.
 //!   Only for a file nothing reads, such as a replacement an interrupted atomic write leaves;
-//! - `ignore_headers_row_8` and `header_name_case_row_40`: the two that cover agreed Rust
-//!   differences (`differences.md` rows 8 and 40) in model requests' headers;
+//! - `ignore_headers_row_8` and `header_name_case_row_40`: the HTTP client's own headers and
+//!   header-name case in model requests, which the recordings' client wrote differently;
 //! - `canonical_only`: keys naming the JSON formatting a text was written in, of which only
 //!   "canonical or not" is compared. The defaults ignore a model request's `body_encoding` and
 //!   compare a stored JSON value's `$encoding` this way, because only canonical text is hashed:
@@ -44,15 +44,14 @@ pub struct Rules {
     /// Regular expressions for data-folder paths left out of the comparison entirely, present
     /// or not: only a file no reader ever opens (an interrupted atomic write's replacement).
     pub optional_files: Vec<String>,
-    /// Model-request header names that differences row 8 lets differ (the HTTP client's own
-    /// headers): dropped from each `model_requests` entry's `headers` on both sides, name
-    /// compared case-insensitively, a trailing `*` a prefix. Only the names row 8 declares
-    /// belong here; never a blanket header ignore.
+    /// Model-request header names the HTTP client sets itself: dropped from each
+    /// `model_requests` entry's `headers` on both sides, name compared case-insensitively, a
+    /// trailing `*` a prefix. Only the client's own headers belong here; never a blanket ignore.
     pub ignore_headers_row_8: Vec<String>,
-    /// Differences row 40 (header name case): the Rust client writes request header names in
-    /// lowercase, Python writes them as given, and HTTP names are case-insensitive (RFC 9110
-    /// §5.1). When set, each `model_requests` entry's header *names* are lowercased on both
-    /// sides; values and order are still compared exactly.
+    /// Header-name case: the client writes request header names in lowercase, some recordings
+    /// hold them as given, and HTTP names are case-insensitive (RFC 9110 §5.1). When set, each
+    /// `model_requests` entry's header *names* are lowercased on both sides; values and order
+    /// are still compared exactly.
     #[serde(rename = "header_name_case_row_40")]
     pub header_name_case_row_next: bool,
     /// Keys whose value names the JSON formatting that reproduces a recorded text (`$encoding`
@@ -99,8 +98,7 @@ impl Rules {
             // Measured durations and the epoch stamps of the diagnostics log. `diagnostic_id`
             // too: local diagnostics key their records by wall-clock minute, so two identical
             // refusals share one only within a minute, and a run that crosses a minute between
-            // them gives the later one a fresh identity, in Python as in Rust. Its presence is
-            // still compared.
+            // them gives the later one a fresh identity. Its presence is still compared.
             //
             // `body_encoding` names the formatting options of a model request's or a WebUI
             // response's JSON body. The body itself is recorded parsed and compared exactly;
@@ -467,7 +465,7 @@ pub struct Difference {
     pub candidate: String,
 }
 
-/// The version of the Python reference every recording was made from (`sylvia_gm.__version__`).
+/// The product version every recording reports; a re-recording keeps it ([`map_product_version`]).
 pub const REFERENCE_VERSION: &str = "0.4.1";
 
 /// Keys whose value is the running product's version.
@@ -477,8 +475,8 @@ const VERSION_KEYS: [&str; 3] = ["app_version", "build_version", "current_versio
 /// it and nowhere else: `app_version`, `build_version` and `current_version`, and `version` in an
 /// object that also has `release_channel` (application info) or `build_version` (a support
 /// report's application). A session's own `${owner_version}` inputs are recorded as the
-/// reference's version already (`session::record`), so they need no mapping here. The same keys are mapped inside JSON text (a report's content, a file
-/// the owner wrote). Returns how many values were mapped; nothing changes when the versions agree.
+/// reference's version already (`session::record`), so they need no mapping here. The same keys
+/// are mapped inside JSON text (a report's content, a file the owner wrote). Returns how many values were mapped; nothing changes when the versions agree.
 pub fn map_product_version(recording: &mut Json, owner: &str, reference: &str) -> Result<usize, String> {
     if owner.is_empty() || owner == reference {
         return Ok(0);
@@ -573,7 +571,7 @@ fn visit(reference: &Json, candidate: &Json, pointer: &str, found: &mut Vec<Diff
     };
     match (reference, candidate) {
         (Json::Object(left), Json::Object(right)) => {
-            // Key order is behaviour (Python dicts keep it and it reaches hashed bytes).
+            // Key order is behaviour: clients read it and it reaches hashed bytes.
             let left_keys: Vec<&String> = left.keys().collect();
             let right_keys: Vec<&String> = right.keys().collect();
             if left_keys != right_keys {
@@ -612,7 +610,7 @@ fn visit(reference: &Json, candidate: &Json, pointer: &str, found: &mut Vec<Diff
                 visit(left_value, right_value, &format!("{pointer}/{index}"), found, limit);
             }
         }
-        // Integers and floats are distinct in Python and in the encodings Sylvia hashes.
+        // Integers and floats are distinct in the encodings Sylvia hashes.
         (Json::Number(left), Json::Number(right)) => {
             if left.to_string() != right.to_string() {
                 note(left.to_string(), right.to_string());

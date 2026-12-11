@@ -1,8 +1,6 @@
-//! `yaml/representer.py` (`SafeRepresenter`), `yaml/serializer.py` and `yaml/emitter.py`:
-//! values to YAML text, as `yaml.safe_dump(value, sort_keys=False, allow_unicode=True)` writes
-//! it. That is the only form Sylvia dumps (`config/_user_settings.py`,
-//! `builder/_ruleset_source.py`), so the emitter's other options (canonical output, other
-//! widths and indents, explicit documents, directives, encodings) are not ported.
+//! Values to YAML text, in the one form Sylvia writes (user settings and Ruleset sources): keys
+//! in their order, non-ASCII characters as they are, block style, an 80-column best width and a
+//! two-space indent.
 
 use super::compose::{resolve_scalar, MAP_TAG, SEQ_TAG, STR_TAG};
 use super::error::YamlError;
@@ -11,7 +9,7 @@ use super::value::{Loaded, Object, ObjectId, Value};
 use crate::json::float_repr;
 use std::collections::HashMap;
 
-// ── SafeRepresenter ───────────────────────────────────────────────────────────────────────
+// ── Representer: values to nodes ───────────────────────────────────────────────────────────
 
 enum RepKind {
     Scalar { value: String, style: Option<char> },
@@ -27,12 +25,11 @@ struct RepNode {
 struct Representer<'a> {
     loaded: &'a Loaded,
     nodes: Vec<RepNode>,
-    /// `represented_objects`: containers already represented, so a shared or recursive one is
-    /// the same node.
+    /// Containers already represented, so a shared or recursive one is the same node.
     represented: HashMap<ObjectId, usize>,
 }
 
-/// `SafeRepresenter.represent_float`.
+/// A float's YAML text: `.inf`, `-.inf`, `.nan`, or digits that always hold a `.` or an exponent.
 fn float_text(value: f64) -> String {
     if value.is_nan() {
         return ".nan".into();
@@ -61,7 +58,6 @@ impl Representer<'_> {
         self.push(tag, RepKind::Scalar { value, style: None })
     }
 
-    /// `represent_data(value)`.
     fn represent(&mut self, value: &Value) -> usize {
         match value {
             Value::None => self.scalar("tag:yaml.org,2002:null", "null".into()),
@@ -129,7 +125,7 @@ impl Representer<'_> {
     }
 }
 
-// ── Serializer ────────────────────────────────────────────────────────────────────────────
+// ── Serializer: nodes to events, with anchors ──────────────────────────────────────────────
 
 struct Serializer<'a> {
     nodes: &'a [RepNode],
@@ -215,7 +211,7 @@ impl Serializer<'_> {
     }
 }
 
-// ── Emitter ───────────────────────────────────────────────────────────────────────────────
+// ── Emitter: events to text ────────────────────────────────────────────────────────────────
 
 const BEST_INDENT: usize = 2;
 const BEST_WIDTH: usize = 80;
@@ -264,7 +260,7 @@ fn is_blank_or_end(ch: char) -> bool {
     matches!(ch, '\0' | ' ' | '\t' | '\r' | '\n' | '\u{85}' | '\u{2028}' | '\u{2029}')
 }
 
-/// `Emitter.analyze_scalar` with `allow_unicode=True`.
+/// Which scalar styles can write `text`.
 fn analyze_scalar(text: &str) -> Analysis {
     let scalar: Vec<char> = text.chars().collect();
     if scalar.is_empty() {
@@ -422,7 +418,7 @@ fn anchor_ok(anchor: &str) -> Result<String, YamlError> {
     Ok(anchor.to_owned())
 }
 
-/// `Emitter.prepare_tag` with the default tag prefixes.
+/// A tag as written, shortened to `!!` for the YAML tag prefix.
 fn prepare_tag(tag: &str) -> String {
     if tag == "!" {
         return tag.to_owned();
@@ -702,7 +698,6 @@ impl<'e> Emitter<'e> {
     }
 
     fn check_empty_document(&self) -> bool {
-        // `event.implicit` is a non-empty tuple, so only the other fields decide.
         matches!(
             self.next_event(),
             Some(EventKind::Scalar { anchor: None, tag: None, value, .. }) if value.is_empty()
@@ -992,14 +987,13 @@ impl<'e> Emitter<'e> {
                     start = end + 1;
                 }
             }
-            // `end - start` is -1 right after an escape, as in Python.
+            // `end` is `start - 1` right after an escape.
             if 0 < end
                 && end + 1 < text.len()
                 && (ch == Some(' ') || start >= end)
                 && self.column as isize + end as isize - start as isize > BEST_WIDTH as isize
                 && split
             {
-                // Python's text[start:end] is empty when start > end.
                 let mut data: String = text[start.min(end)..end].iter().collect();
                 data.push('\\');
                 if start < end {
@@ -1102,7 +1096,7 @@ impl<'e> Emitter<'e> {
                     start = end;
                 }
             } else if ch.is_none_or(is_break) {
-                // Python writes the line without counting its columns.
+                // The line is written without counting its columns.
                 self.out.extend(text[start..end].iter());
                 if ch.is_none() {
                     self.write_line_break(None);
@@ -1168,11 +1162,8 @@ impl<'e> Emitter<'e> {
     }
 }
 
-/// `yaml.safe_dump(value, sort_keys=False, allow_unicode=True)` of a loaded value.
-///
-/// Containers reached twice are anchored (`&id001`) and aliased, as PyYAML does for the same
-/// object. A date or datetime has no identity here, so one reached twice is written twice where
-/// PyYAML would anchor it (`docs/rust-port/differences.md`).
+/// A loaded value as YAML text. Containers reached twice are anchored (`&id001`) and aliased; a
+/// date or datetime reached twice is written twice.
 pub fn safe_dump(loaded: &Loaded) -> Result<String, YamlError> {
     let root = loaded.root.clone().unwrap_or(Value::None);
     let mut representer = Representer { loaded, nodes: Vec::new(), represented: HashMap::new() };

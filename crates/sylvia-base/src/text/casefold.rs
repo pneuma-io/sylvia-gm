@@ -2,8 +2,7 @@
 //!
 //! [`casefold`] is Unicode's full default case folding (the `caseless` crate), so one character
 //! can become several (`ß` folds to `ss`, `ﬁ` to `fi`). [`upper`] is Rust's full upper-case
-//! mapping (`ß` becomes `SS`). Both follow the Unicode version of their crate and of Rust, not
-//! 0.4.1's Unicode 15.0 (`docs/rust-port/differences.md`, "Text and numbers").
+//! mapping (`ß` becomes `SS`). Both follow the Unicode version of their crate and of Rust.
 
 use caseless::Caseless;
 
@@ -19,7 +18,6 @@ pub fn casefold_char(character: char) -> Option<String> {
     (chars.next() != Some(character) || chars.next().is_some()).then_some(folded)
 }
 
-/// `text` in upper case.
 pub fn upper(text: &str) -> String {
     text.to_uppercase()
 }
