@@ -18,7 +18,7 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(300);
 type Reply = Result<Value, String>;
 
 /// The worker's output ended without a reply, and nothing on this side closed it: the speech
-/// runtime crashed (#611: a native library it needs could not load).
+/// runtime crashed, for example because a native library it needs could not load.
 const CRASHED: &str = "crashed";
 
 #[cfg(windows)]
@@ -30,12 +30,21 @@ impl ProcessJob {
         use windows_sys::Win32::System::JobObjects::*;
         loop {
             let mut info = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
-            let read = unsafe { QueryInformationJobObject(
-                self.0 as _, JobObjectBasicAccountingInformation, &mut info as *mut _ as _,
-                std::mem::size_of_val(&info) as u32, std::ptr::null_mut(),
-            ) };
-            if read == 0 { return Err("The owned dictation job could not be drained".into()); }
-            if info.ActiveProcesses == 0 { return Ok(()); }
+            let read = unsafe {
+                QueryInformationJobObject(
+                    self.0 as _,
+                    JobObjectBasicAccountingInformation,
+                    &mut info as *mut _ as _,
+                    std::mem::size_of_val(&info) as u32,
+                    std::ptr::null_mut(),
+                )
+            };
+            if read == 0 {
+                return Err("The owned dictation job could not be drained".into());
+            }
+            if info.ActiveProcesses == 0 {
+                return Ok(());
+            }
             std::thread::sleep(Duration::from_millis(20));
         }
     }
@@ -70,9 +79,7 @@ impl ProcessJob {
     pub(crate) fn resume(child: &Child) -> Result<(), String> {
         use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
         use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
-        use windows_sys::Win32::System::Threading::{
-            OpenThread, ResumeThread, THREAD_SUSPEND_RESUME,
-        };
+        use windows_sys::Win32::System::Threading::{OpenThread, ResumeThread, THREAD_SUSPEND_RESUME};
         unsafe {
             let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
             if snapshot == INVALID_HANDLE_VALUE {
@@ -134,11 +141,18 @@ impl ProcessJob {
     pub(crate) fn is_empty(&self) -> Result<bool, String> {
         use windows_sys::Win32::System::JobObjects::*;
         let mut info = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
-        let read = unsafe { QueryInformationJobObject(
-            self.0 as _, JobObjectBasicAccountingInformation, &mut info as *mut _ as _,
-            std::mem::size_of_val(&info) as u32, std::ptr::null_mut(),
-        ) };
-        if read == 0 { return Err("The owned process job could not be checked".into()); }
+        let read = unsafe {
+            QueryInformationJobObject(
+                self.0 as _,
+                JobObjectBasicAccountingInformation,
+                &mut info as *mut _ as _,
+                std::mem::size_of_val(&info) as u32,
+                std::ptr::null_mut(),
+            )
+        };
+        if read == 0 {
+            return Err("The owned process job could not be checked".into());
+        }
         Ok(info.ActiveProcesses == 0)
     }
 }
@@ -206,19 +220,10 @@ impl Capture {
         if self.cancelled.load(Ordering::Acquire) {
             return Err("unavailable".into());
         }
-        command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        let temporary = self
-            .temporary_parent
-            .as_deref()
-            .map(WorkerTemp::create)
-            .transpose()?;
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        let temporary = self.temporary_parent.as_deref().map(WorkerTemp::create).transpose()?;
         if let Some(temporary) = &temporary {
-            command
-                .env("TEMP", &temporary.path)
-                .env("TMP", &temporary.path);
+            command.env("TEMP", &temporary.path).env("TMP", &temporary.path);
         }
         #[cfg(windows)]
         {
@@ -228,19 +233,13 @@ impl Capture {
         }
         let mut child = command.spawn().map_err(|_| "unavailable")?;
         #[cfg(test)]
-        if command
-            .get_envs()
-            .any(|(key, _)| key == "SYLVIA_DICTATION_TEST_DELAY_ASSIGNMENT")
-        {
+        if command.get_envs().any(|(key, _)| key == "SYLVIA_DICTATION_TEST_DELAY_ASSIGNMENT") {
             std::thread::sleep(Duration::from_secs(2));
         }
         #[cfg(windows)]
         let assignment = {
             #[cfg(test)]
-            if command
-                .get_envs()
-                .any(|(key, _)| key == "SYLVIA_DICTATION_TEST_FAIL_ASSIGNMENT")
-            {
+            if command.get_envs().any(|(key, _)| key == "SYLVIA_DICTATION_TEST_FAIL_ASSIGNMENT") {
                 Err("unavailable".into())
             } else {
                 ProcessJob::own(&child)
@@ -353,10 +352,7 @@ impl Capture {
     fn write(&self, text: &str) -> Result<(), String> {
         let mut input = self.input.lock().map_err(|_| "provider")?;
         let input = input.as_mut().ok_or("unavailable")?;
-        input
-            .write_all(text.as_bytes())
-            .and_then(|_| input.flush())
-            .map_err(|_| "provider".into())
+        input.write_all(text.as_bytes()).and_then(|_| input.flush()).map_err(|_| "provider".into())
     }
 
     fn extend_deadline(&self, duration: Duration) -> bool {
@@ -507,7 +503,9 @@ impl Capture {
         #[cfg(windows)]
         {
             let mut job = self.job.lock().map_err(|_| "The owned dictation job is unavailable")?;
-            if let Some(job) = job.as_ref() { job.wait_empty()?; }
+            if let Some(job) = job.as_ref() {
+                job.wait_empty()?;
+            }
             job.take();
         }
         owned.take();
@@ -534,24 +532,26 @@ struct Registry {
 #[derive(Default)]
 pub(crate) struct Dictation(Mutex<Registry>, PathBuf);
 
-/// A development build's speech worker is the development Rust owner's `--dictation-worker`,
-/// as its owner is. A release build never has it: its worker is the bundled owner.
-#[cfg(debug_assertions)]
+/// A development build's speech worker is the workspace owner's `--dictation-worker`. A release
+/// build's is the bundled owner.
+#[cfg(all(windows, debug_assertions))]
 fn development_rust_worker() -> Option<PathBuf> {
     crate::development_rust_owner().ok()
 }
 
-#[cfg(not(debug_assertions))]
+#[cfg(all(windows, not(debug_assertions)))]
 fn development_rust_worker() -> Option<PathBuf> {
     None
 }
 
-/// The Rust worker's native libraries for a development owner (`dictation::speech` in the
-/// Rust owner): passed through only to the Rust worker, which otherwise looks beside itself.
+/// Where a development worker finds its native speech libraries; a packaged worker looks beside
+/// itself.
+#[cfg(windows)]
 const RUST_WORKER_NATIVES: &str = "SYLVIA_DICTATION_NATIVE_DIR";
 
-/// The worker program and its first argument: a packaged or given owner, the development Rust
-/// owner, or the owner beside the desktop executable.
+/// The worker program and its first argument: a given owner, the development owner, or the owner
+/// beside the desktop executable.
+#[cfg(windows)]
 fn worker_program(
     given: Option<std::ffi::OsString>,
     rust: Option<PathBuf>,
@@ -573,48 +573,40 @@ fn worker_program(
 }
 
 // Only fixed entry points and cache paths enter argv; recording options travel over bounded stdin.
+#[cfg(windows)]
 fn command(cache: &Path) -> Result<Command, String> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        let adjacent = std::env::current_exe()
-            .map_err(|_| "unavailable")?
-            .parent()
-            .ok_or("unavailable")?
-            .join("sylvia-gm-owner.exe");
-        let (mut command, rust) =
-            worker_program(std::env::var_os("SYLVIA_GM_OWNER_EXECUTABLE"), development_rust_worker(), adjacent);
-        command.arg(cache).env_clear();
-        if rust {
-            if let Some(natives) = std::env::var_os(RUST_WORKER_NATIVES) {
-                command.env(RUST_WORKER_NATIVES, natives);
-            }
+    use std::os::windows::process::CommandExt;
+    let adjacent = std::env::current_exe()
+        .map_err(|_| "unavailable")?
+        .parent()
+        .ok_or("unavailable")?
+        .join("sylvia-gm-owner.exe");
+    let (mut command, rust) =
+        worker_program(std::env::var_os("SYLVIA_GM_OWNER_EXECUTABLE"), development_rust_worker(), adjacent);
+    command.arg(cache).env_clear();
+    if rust {
+        if let Some(natives) = std::env::var_os(RUST_WORKER_NATIVES) {
+            command.env(RUST_WORKER_NATIVES, natives);
         }
-        for key in [
-            "SystemRoot",
-            "WINDIR",
-            "PATH",
-            "TEMP",
-            "TMP",
-            "LOCALAPPDATA",
-        ] {
-            if let Some(value) = std::env::var_os(key) {
-                command.env(key, value);
-            }
+    }
+    for key in ["SystemRoot", "WINDIR", "PATH", "TEMP", "TMP", "LOCALAPPDATA"] {
+        if let Some(value) = std::env::var_os(key) {
+            command.env(key, value);
         }
-        command
-            .env("OMP_NUM_THREADS", "2")
-            .env("MKL_NUM_THREADS", "2")
-            .env("TOKENIZERS_PARALLELISM", "false")
-            .env("HF_HUB_OFFLINE", "1")
-            .env("HF_HUB_DISABLE_TELEMETRY", "1");
-        command.creation_flags(0x0800_0000);
-        Ok(command)
     }
-    #[cfg(not(windows))]
-    {
-        Err("unavailable".into())
-    }
+    command
+        .env("OMP_NUM_THREADS", "2")
+        .env("MKL_NUM_THREADS", "2")
+        .env("TOKENIZERS_PARALLELISM", "false")
+        .env("HF_HUB_OFFLINE", "1")
+        .env("HF_HUB_DISABLE_TELEMETRY", "1");
+    command.creation_flags(0x0800_0000);
+    Ok(command)
+}
+
+#[cfg(not(windows))]
+fn command(_cache: &Path) -> Result<Command, String> {
+    Err("unavailable".into())
 }
 
 fn valid_id(id: &str) -> bool {
@@ -636,10 +628,10 @@ fn checked(reply: Value) -> Reply {
 fn idle_reply(reply: &Reply) -> bool {
     reply.as_ref().is_ok_and(|value| {
         value["idle"] == true
-            && match value.get("error").and_then(Value::as_str) {
-                None | Some("empty" | "device" | "permission" | "model" | "language") => true,
-                _ => false,
-            }
+            && matches!(
+                value.get("error").and_then(Value::as_str),
+                None | Some("empty" | "device" | "permission" | "model" | "language")
+            )
     })
 }
 
@@ -650,15 +642,12 @@ impl Dictation {
 
     fn capture(&self) -> Arc<Capture> {
         let mut capture = Capture::default();
-        capture.temporary_parent = self
-            .1
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .map(|p| p.join("worker-temp"));
+        capture.temporary_parent =
+            self.1.parent().filter(|p| !p.as_os_str().is_empty()).map(|p| p.join("worker-temp"));
         Arc::new(capture)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     pub(crate) fn capabilities(&self) -> Reply {
         self.capabilities_for(None)
     }
@@ -668,9 +657,8 @@ impl Dictation {
     }
 
     fn capabilities_with(&self, attempt: Option<&str>, command: Command) -> Reply {
-        let id = attempt
-            .map(str::to_owned)
-            .unwrap_or_else(|| format!("metadata-{:032x}", rand::random::<u128>()));
+        let id =
+            attempt.map(str::to_owned).unwrap_or_else(|| format!("metadata-{:032x}", rand::random::<u128>()));
         let capture = self.register_runtime(&id)?;
         let reply = self
             .launch_runtime(&capture, command)
@@ -694,10 +682,7 @@ impl Dictation {
             if registry.closed || registry.updating {
                 return Err("unavailable".into());
             }
-            if registry
-                .active
-                .as_ref()
-                .is_some_and(|(_, capture)| capture.cancelled.load(Ordering::Acquire))
+            if registry.active.as_ref().is_some_and(|(_, capture)| capture.cancelled.load(Ordering::Acquire))
             {
                 registry.active = None;
             }
@@ -714,24 +699,17 @@ impl Dictation {
             return Err("unavailable".into());
         }
         let mut registry = self.0.lock().map_err(|_| "provider")?;
-        if registry
-            .active
-            .as_ref()
-            .is_some_and(|(_, c)| c.cancelled.load(Ordering::Acquire))
-        {
+        if registry.active.as_ref().is_some_and(|(_, c)| c.cancelled.load(Ordering::Acquire)) {
             registry.active = None;
         }
-        if registry.closed || registry.updating
+        if registry.closed
+            || registry.updating
             || registry.active.is_some()
             || registry.cancelled.iter().any(|s| s == id)
         {
             return Err("unavailable".into());
         }
-        let mut capture = registry
-            .warm
-            .take()
-            .filter(|c| c.running())
-            .unwrap_or_else(|| self.capture());
+        let mut capture = registry.warm.take().filter(|c| c.running()).unwrap_or_else(|| self.capture());
         capture.stopping.store(false, Ordering::Release);
         if !capture.extend_deadline(START_TIMEOUT + Duration::from_secs(5)) {
             capture = self.capture();
@@ -756,7 +734,7 @@ impl Dictation {
         Ok(())
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     fn start_with(&self, id: &str, engine: &str, command: Command) -> Result<(), String> {
         self.start_one_shot_with(id, engine, "default", command)
     }
@@ -773,11 +751,7 @@ impl Dictation {
         }
         let capture = self.register_runtime(id)?;
         let reply = self.launch_runtime(&capture, command).and_then(|_| {
-            capture.exchange(
-                id,
-                json!({"mode":"start", "engine":engine, "device":device}),
-                START_TIMEOUT,
-            )
+            capture.exchange(id, json!({"mode":"start", "engine":engine, "device":device}), START_TIMEOUT)
         });
         let reusable = idle_reply(&reply);
         let result = reply.and_then(checked).and_then(|reply| {
@@ -797,7 +771,7 @@ impl Dictation {
         result
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     fn start_one_shot_with(
         &self,
         id: &str,
@@ -810,14 +784,9 @@ impl Dictation {
         }
         let capture = self.register(id)?;
         let reply = capture
-            .launch(
-                command,
-                json!({"mode":"start", "engine":engine, "device":device}),
-            )
+            .launch(command, json!({"mode":"start", "engine":engine, "device":device}))
             .and_then(|_| capture.receive(START_TIMEOUT));
-        let terminal_error = reply
-            .as_ref()
-            .is_ok_and(|value| value.get("error").is_some());
+        let terminal_error = reply.as_ref().is_ok_and(|value| value.get("error").is_some());
         let result = reply.and_then(checked).and_then(|reply| {
             if reply["status"] == "recording" && !capture.cancelled.load(Ordering::Acquire) {
                 Ok(())
@@ -837,9 +806,8 @@ impl Dictation {
 
     fn prepare_with(&self, id: &str, command: Command) -> Reply {
         let capture = self.register(id)?;
-        let reply = capture
-            .launch(command, json!({"mode":"prepare"}))
-            .and_then(|_| capture.receive(PREPARE_TIMEOUT));
+        let reply =
+            capture.launch(command, json!({"mode":"prepare"})).and_then(|_| capture.receive(PREPARE_TIMEOUT));
         let completed = reply.is_ok();
         let result = reply.and_then(checked).and_then(|reply| {
             if reply["status"] == "ready" {
@@ -873,15 +841,9 @@ impl Dictation {
         let reply = if session {
             capture.exchange(id, json!({"mode":"stop"}), STOP_TIMEOUT)
         } else {
-            capture
-                .write("stop\n")
-                .and_then(|_| capture.receive(STOP_TIMEOUT))
+            capture.write("stop\n").and_then(|_| capture.receive(STOP_TIMEOUT))
         };
-        let completed = if session {
-            idle_reply(&reply)
-        } else {
-            reply.is_ok()
-        };
+        let completed = if session { idle_reply(&reply) } else { reply.is_ok() };
         let result = reply.and_then(checked).and_then(|reply| {
             if session && reply["idle"] != true {
                 return Err("provider".into());
@@ -912,7 +874,11 @@ impl Dictation {
                     .is_some_and(|(active, current)| active == id && Arc::ptr_eq(current, capture))
                 {
                     registry.active = None;
-                    if completed && !registry.closed && !registry.updating && !capture.cancelled.load(Ordering::Acquire) {
+                    if completed
+                        && !registry.closed
+                        && !registry.updating
+                        && !capture.cancelled.load(Ordering::Acquire)
+                    {
                         capture.extend_deadline(IDLE_TIMEOUT);
                         registry.warm = Some(Arc::clone(capture));
                         return;
@@ -949,11 +915,7 @@ impl Dictation {
                     registry.cancelled.pop_front();
                 }
             }
-            if registry
-                .active
-                .as_ref()
-                .is_some_and(|(active, _)| active == id)
-            {
+            if registry.active.as_ref().is_some_and(|(active, _)| active == id) {
                 registry.active.take().map(|(_, capture)| capture)
             } else {
                 None
@@ -976,7 +938,9 @@ impl Dictation {
         if let Some(warm) = warm {
             if let Err(error) = warm.finish_for_update() {
                 let mut registry = self.0.lock().unwrap_or_else(|error| error.into_inner());
-                if !registry.closed { registry.warm = Some(warm); }
+                if !registry.closed {
+                    registry.warm = Some(warm);
+                }
                 registry.updating = false;
                 return Err(error);
             }
@@ -985,7 +949,9 @@ impl Dictation {
     }
 
     pub(crate) fn resume_after_update_abort(&self) {
-        if let Ok(mut registry) = self.0.lock() { registry.updating = false; }
+        if let Ok(mut registry) = self.0.lock() {
+            registry.updating = false;
+        }
     }
 
     /// Permanently refuse queued starts before releasing the current capture on shutdown.
@@ -1022,15 +988,21 @@ mod tests {
 
     #[test]
     fn the_dictation_worker_is_the_given_development_or_adjacent_owner() {
-        // A development build: the development Rust owner's worker.
-        assert_eq!(program(None, Some("target/debug/sylvia-gm-owner.exe")),
-            (vec!["target/debug/sylvia-gm-owner.exe".into(), "--dictation-worker".into()], true));
+        // A development build: the workspace owner's worker.
+        assert_eq!(
+            program(None, Some("target/debug/sylvia-gm-owner.exe")),
+            (vec!["target/debug/sylvia-gm-owner.exe".into(), "--dictation-worker".into()], true)
+        );
         // A given owner executable still wins.
-        assert_eq!(program(Some("given.exe"), Some("target/debug/sylvia-gm-owner.exe")),
-            (vec!["given.exe".into(), "--dictation-worker".into()], false));
+        assert_eq!(
+            program(Some("given.exe"), Some("target/debug/sylvia-gm-owner.exe")),
+            (vec!["given.exe".into(), "--dictation-worker".into()], false)
+        );
         // A release build: the owner beside the desktop.
-        assert_eq!(program(None, None),
-            (vec!["beside/sylvia-gm-owner.exe".into(), "--dictation-worker".into()], false));
+        assert_eq!(
+            program(None, None),
+            (vec!["beside/sylvia-gm-owner.exe".into(), "--dictation-worker".into()], false)
+        );
     }
 
     fn fixture(body: &str) -> Command {
@@ -1050,24 +1022,12 @@ mod tests {
     #[test]
     fn successful_attempt_cleanup_keeps_one_warm_runtime_for_repeat_start() {
         let dictation = Dictation::default();
-        dictation
-            .start_selected_with("one", "en", "default", session_fixture())
-            .unwrap();
-        let first = dictation
-            .0
-            .lock()
-            .unwrap()
-            .active
-            .as_ref()
-            .unwrap()
-            .1
-            .clone();
+        dictation.start_selected_with("one", "en", "default", session_fixture()).unwrap();
+        let first = dictation.0.lock().unwrap().active.as_ref().unwrap().1.clone();
         let pid = first.child.lock().unwrap().as_ref().unwrap().id();
         assert_eq!(dictation.stop("one").unwrap(), "controlled words");
         dictation.cancel("one"); // frontend release() runs even after a successful Stop
-        dictation
-            .start_selected_with("two", "en", "default", session_fixture())
-            .unwrap();
+        dictation.start_selected_with("two", "en", "default", session_fixture()).unwrap();
         assert_eq!(
             dictation
                 .0
@@ -1103,13 +1063,7 @@ mod tests {
         });
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
-            let active = dictation
-                .0
-                .lock()
-                .unwrap()
-                .active
-                .as_ref()
-                .map(|(id, c)| (id.clone(), c.clone()));
+            let active = dictation.0.lock().unwrap().active.as_ref().map(|(id, c)| (id.clone(), c.clone()));
             if let Some((id, capture)) = active {
                 assert_eq!(id, "loading");
                 if capture.running() {
@@ -1122,9 +1076,7 @@ mod tests {
         dictation.cancel("loading");
         assert!(pending.join().unwrap().is_err());
         assert!(dictation.0.lock().unwrap().warm.is_none());
-        dictation
-            .start_selected_with("fresh", "en", "default", session_fixture())
-            .unwrap();
+        dictation.start_selected_with("fresh", "en", "default", session_fixture()).unwrap();
         dictation.close();
     }
 
@@ -1133,9 +1085,7 @@ mod tests {
         for stage in ["start", "stop"] {
             let dictation = Arc::new(Dictation::default());
             if stage == "stop" {
-                dictation
-                    .start_selected_with("blocked", "en", "default", blocked_session(stage))
-                    .unwrap();
+                dictation.start_selected_with("blocked", "en", "default", blocked_session(stage)).unwrap();
             }
             let worker = Arc::clone(&dictation);
             let pending = std::thread::spawn(move || {
@@ -1149,13 +1099,7 @@ mod tests {
             });
             let deadline = Instant::now() + Duration::from_secs(5);
             let capture = loop {
-                let active = dictation
-                    .0
-                    .lock()
-                    .unwrap()
-                    .active
-                    .as_ref()
-                    .map(|(_, c)| c.clone());
+                let active = dictation.0.lock().unwrap().active.as_ref().map(|(_, c)| c.clone());
                 if let Some(c) = active {
                     if c.running() && (stage == "start" || c.stopping.load(Ordering::Acquire)) {
                         break c;
@@ -1168,9 +1112,7 @@ mod tests {
             assert!(pending.join().unwrap().is_err());
             assert!(capture.child.lock().unwrap().is_none());
             assert!(capture.job.lock().unwrap().is_none());
-            dictation
-                .start_selected_with("retry", "en", "default", session_fixture())
-                .unwrap();
+            dictation.start_selected_with("retry", "en", "default", session_fixture()).unwrap();
             dictation.close();
         }
     }
@@ -1178,23 +1120,11 @@ mod tests {
     #[test]
     fn session_recording_cancel_and_idle_expiry_do_not_leave_a_warm_capture() {
         let dictation = Dictation::default();
-        dictation
-            .start_selected_with("cancel", "en", "default", session_fixture())
-            .unwrap();
-        let cancelled = dictation
-            .0
-            .lock()
-            .unwrap()
-            .active
-            .as_ref()
-            .unwrap()
-            .1
-            .clone();
+        dictation.start_selected_with("cancel", "en", "default", session_fixture()).unwrap();
+        let cancelled = dictation.0.lock().unwrap().active.as_ref().unwrap().1.clone();
         dictation.cancel("cancel");
         assert!(!cancelled.running());
-        dictation
-            .start_selected_with("again", "en", "default", session_fixture())
-            .unwrap();
+        dictation.start_selected_with("again", "en", "default", session_fixture()).unwrap();
         assert_eq!(dictation.stop("again").unwrap(), "controlled words");
         let warm = dictation.0.lock().unwrap().warm.as_ref().unwrap().clone();
         warm.extend_deadline(Duration::from_millis(10));
@@ -1203,18 +1133,14 @@ mod tests {
             assert!(Instant::now() < deadline);
             std::thread::sleep(Duration::from_millis(10));
         }
-        dictation
-            .start_selected_with("after-expiry", "en", "default", session_fixture())
-            .unwrap();
+        dictation.start_selected_with("after-expiry", "en", "default", session_fixture()).unwrap();
         dictation.close();
     }
 
     #[test]
     fn dead_idle_runtime_is_replaced_and_stale_reply_ids_are_refused() {
         let dictation = Dictation::default();
-        dictation
-            .start_selected_with("first", "en", "default", session_fixture())
-            .unwrap();
+        dictation.start_selected_with("first", "en", "default", session_fixture()).unwrap();
         assert_eq!(dictation.stop("first").unwrap(), "controlled words");
         let warm = dictation.0.lock().unwrap().warm.as_ref().unwrap().clone();
         let pid = warm.child.lock().unwrap().as_ref().unwrap().id();
@@ -1224,9 +1150,7 @@ mod tests {
             assert!(Instant::now() < deadline);
             std::thread::sleep(Duration::from_millis(10));
         }
-        dictation
-            .start_selected_with("replacement", "en", "default", session_fixture())
-            .unwrap();
+        dictation.start_selected_with("replacement", "en", "default", session_fixture()).unwrap();
         assert_ne!(
             dictation
                 .0
@@ -1249,12 +1173,7 @@ mod tests {
         let wrong = fixture(
             r#"$null=[Console]::ReadLine();[Console]::WriteLine('{"status":"ready","protocol":1}');$null=[Console]::ReadLine();[Console]::WriteLine('{"id":"old","status":"recording","idle":false}')"#,
         );
-        assert_eq!(
-            dictation
-                .start_selected_with("new", "en", "default", wrong)
-                .unwrap_err(),
-            "provider"
-        );
+        assert_eq!(dictation.start_selected_with("new", "en", "default", wrong).unwrap_err(), "provider");
         assert!(dictation.0.lock().unwrap().active.is_none());
         assert!(dictation.0.lock().unwrap().warm.is_none());
     }
@@ -1263,20 +1182,16 @@ mod tests {
     fn a_worker_that_dies_while_transcribing_reports_a_crashed_runtime() {
         let dictation = Dictation::default();
         // Recording starts, then the worker exits at Stop without replying, as a worker whose
-        // native library fails to load does (#611).
+        // native library fails to load does.
         let dies = fixture(
             r#"$null=[Console]::ReadLine();[Console]::WriteLine('{"status":"ready","protocol":1}');$q=[Console]::ReadLine()|ConvertFrom-Json;[Console]::WriteLine((@{id=$q.id;status='recording';idle=$false}|ConvertTo-Json -Compress));$null=[Console]::ReadLine();exit 1"#,
         );
-        dictation
-            .start_selected_with("crash", "en", "default", dies)
-            .unwrap();
+        dictation.start_selected_with("crash", "en", "default", dies).unwrap();
         assert_eq!(dictation.stop("crash").unwrap_err(), CRASHED);
         assert!(dictation.0.lock().unwrap().active.is_none());
         assert!(dictation.0.lock().unwrap().warm.is_none());
         // The next attempt starts a fresh worker.
-        dictation
-            .start_selected_with("after", "en", "default", session_fixture())
-            .unwrap();
+        dictation.start_selected_with("after", "en", "default", session_fixture()).unwrap();
         assert_eq!(dictation.stop("after").unwrap(), "controlled words");
         dictation.close();
     }
@@ -1293,12 +1208,7 @@ mod tests {
     fn cancellation_before_start_cannot_open_a_late_capture() {
         let dictation = Dictation::default();
         dictation.cancel("cancelled");
-        assert_eq!(
-            dictation
-                .start_with("cancelled", "test", fixture("exit 99"))
-                .unwrap_err(),
-            "unavailable"
-        );
+        assert_eq!(dictation.start_with("cancelled", "test", fixture("exit 99")).unwrap_err(), "unavailable");
     }
 
     #[test]
@@ -1319,12 +1229,7 @@ mod tests {
     fn shutdown_also_refuses_late_model_preparation() {
         let dictation = Dictation::default();
         dictation.close();
-        assert_eq!(
-            dictation
-                .prepare_with("late-model", fixture("exit 99"))
-                .unwrap_err(),
-            "unavailable"
-        );
+        assert_eq!(dictation.prepare_with("late-model", fixture("exit 99")).unwrap_err(), "unavailable");
     }
 
     #[test]
@@ -1332,10 +1237,7 @@ mod tests {
         let dictation = Arc::new(Dictation::default());
         let worker = Arc::clone(&dictation);
         let pending = std::thread::spawn(move || {
-            worker.prepare_with(
-                "model",
-                fixture("$null=[Console]::ReadLine(); $null=[Console]::ReadLine()"),
-            )
+            worker.prepare_with("model", fixture("$null=[Console]::ReadLine(); $null=[Console]::ReadLine()"))
         });
         while dictation.0.lock().unwrap().active.is_none() {
             std::thread::yield_now();
@@ -1346,9 +1248,7 @@ mod tests {
             dictation
                 .prepare_with(
                     "model-retry",
-                    fixture(
-                        r#"$null=[Console]::ReadLine(); [Console]::WriteLine('{"status":"ready"}')"#
-                    )
+                    fixture(r#"$null=[Console]::ReadLine(); [Console]::WriteLine('{"status":"ready"}')"#)
                 )
                 .unwrap()["status"],
             "ready"
@@ -1361,9 +1261,7 @@ mod tests {
         use windows_sys::Win32::System::Threading::{OpenProcess, WaitForSingleObject};
         let capture = Arc::new(Capture::default());
         capture.launch(fixture(r#"$null=[Console]::ReadLine(); $p=Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile','-NonInteractive','-Command','Start-Sleep -Seconds 30'; [Console]::WriteLine(('{"pid":'+$p.Id+'}')); $null=[Console]::ReadLine()"#), json!({})).unwrap();
-        let pid = capture.receive(START_TIMEOUT).unwrap()["pid"]
-            .as_u64()
-            .unwrap() as u32;
+        let pid = capture.receive(START_TIMEOUT).unwrap()["pid"].as_u64().unwrap() as u32;
         unsafe {
             let process = OpenProcess(0x00100000, 0, pid);
             assert!(!process.is_null());
@@ -1377,18 +1275,14 @@ mod tests {
     #[test]
     fn cancellation_owns_descendants_created_before_the_first_request() {
         use windows_sys::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
-        use windows_sys::Win32::System::Threading::{
-            OpenProcess, TerminateProcess, WaitForSingleObject,
-        };
+        use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, WaitForSingleObject};
         let capture = Arc::new(Capture::default());
         let mut command = fixture(
             r#"$p=Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile','-NonInteractive','-Command','Start-Sleep -Seconds 30'; [Console]::WriteLine(('{"pid":'+$p.Id+'}')); $null=[Console]::ReadLine(); $null=[Console]::ReadLine()"#,
         );
         command.env("SYLVIA_DICTATION_TEST_DELAY_ASSIGNMENT", "1");
         capture.launch(command, json!({})).unwrap();
-        let pid = capture.receive(START_TIMEOUT).unwrap()["pid"]
-            .as_u64()
-            .unwrap() as u32;
+        let pid = capture.receive(START_TIMEOUT).unwrap()["pid"].as_u64().unwrap() as u32;
         unsafe {
             let process = OpenProcess(0x00100001, 0, pid);
             assert!(!process.is_null());
@@ -1406,10 +1300,8 @@ mod tests {
 
     #[test]
     fn a_completed_reply_allows_process_cleanup_before_forced_closure() {
-        let directory = std::env::temp_dir().join(format!(
-            "sylvia-dictation-cleanup-{}",
-            rand::random::<u128>()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("sylvia-dictation-cleanup-{}", rand::random::<u128>()));
         std::fs::create_dir(&directory).unwrap();
         let marker = directory.join("clean-exit.txt");
         let body = format!(
@@ -1417,25 +1309,17 @@ mod tests {
             marker.display()
         );
         let dictation = Dictation::default();
-        assert_eq!(
-            dictation.prepare_with("cleanup", fixture(&body)).unwrap()["status"],
-            "ready"
-        );
+        assert_eq!(dictation.prepare_with("cleanup", fixture(&body)).unwrap()["status"], "ready");
         let cleaned = marker.exists();
         std::fs::remove_dir_all(&directory).unwrap();
-        assert!(
-            cleaned,
-            "normal completion killed the worker before its cleanup"
-        );
+        assert!(cleaned, "normal completion killed the worker before its cleanup");
     }
 
     #[test]
     fn invocation_temporary_files_are_removed_after_completion_and_cancellation() {
         for completed in [true, false] {
-            let root = std::env::temp_dir().join(format!(
-                "sylvia-worker-temp-{:032x}",
-                rand::random::<u128>()
-            ));
+            let root =
+                std::env::temp_dir().join(format!("sylvia-worker-temp-{:032x}", rand::random::<u128>()));
             std::fs::create_dir(&root).unwrap();
             let mut capture = Capture::default();
             capture.temporary_parent = Some(root.clone());
@@ -1458,31 +1342,18 @@ mod tests {
 
     #[test]
     fn failed_assignment_never_runs_the_child_and_removes_only_owned_temporary_files() {
-        let directory = std::env::temp_dir().join(format!(
-            "sylvia-start-failure-{:032x}",
-            rand::random::<u128>()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("sylvia-start-failure-{:032x}", rand::random::<u128>()));
         std::fs::create_dir(&directory).unwrap();
         let marker = directory.join("must-not-run.txt");
         let mut capture = Capture::default();
         capture.temporary_parent = Some(directory.join("worker-temp"));
         let capture = Arc::new(capture);
-        let mut worker = fixture(&format!(
-            "[IO.File]::WriteAllText('{}','ran')",
-            marker.display()
-        ));
+        let mut worker = fixture(&format!("[IO.File]::WriteAllText('{}','ran')", marker.display()));
         worker.env("SYLVIA_DICTATION_TEST_FAIL_ASSIGNMENT", "1");
-        assert_eq!(
-            capture.launch(worker, json!({})).unwrap_err(),
-            "unavailable"
-        );
+        assert_eq!(capture.launch(worker, json!({})).unwrap_err(), "unavailable");
         assert!(!marker.exists());
-        assert_eq!(
-            std::fs::read_dir(directory.join("worker-temp"))
-                .unwrap()
-                .count(),
-            0
-        );
+        assert_eq!(std::fs::read_dir(directory.join("worker-temp")).unwrap().count(), 0);
         std::fs::remove_dir_all(directory).unwrap();
     }
 
@@ -1511,18 +1382,11 @@ mod tests {
         let dictation = Dictation::default();
         assert_eq!(
             dictation
-                .start_with(
-                    "denied",
-                    "test",
-                    fixture(r#"[Console]::WriteLine('{"error":"permission"}')"#)
-                )
+                .start_with("denied", "test", fixture(r#"[Console]::WriteLine('{"error":"permission"}')"#))
                 .unwrap_err(),
             "permission"
         );
-        assert_eq!(
-            checked(json!({"error":"private details"})).unwrap_err(),
-            "provider"
-        );
+        assert_eq!(checked(json!({"error":"private details"})).unwrap_err(), "provider");
         assert!(dictation.0.lock().unwrap().active.is_none());
     }
 
@@ -1532,17 +1396,7 @@ mod tests {
         dictation.start_with("recorded", "test", fixture(r#"$null=[Console]::ReadLine(); [Console]::WriteLine('{"status":"recording"}'); $null=[Console]::ReadLine(); $null=[Console]::ReadLine()"#)).unwrap();
         let worker = Arc::clone(&dictation);
         let pending = std::thread::spawn(move || worker.stop("recorded"));
-        while !dictation
-            .0
-            .lock()
-            .unwrap()
-            .active
-            .as_ref()
-            .unwrap()
-            .1
-            .stopping
-            .load(Ordering::Acquire)
-        {
+        while !dictation.0.lock().unwrap().active.as_ref().unwrap().1.stopping.load(Ordering::Acquire) {
             std::thread::yield_now();
         }
         dictation.cancel("recorded");
@@ -1553,12 +1407,7 @@ mod tests {
     fn a_second_capture_is_refused_and_cancelling_an_old_id_keeps_the_current_one() {
         let dictation = Dictation::default();
         dictation.start_with("current", "test", fixture(r#"$null=[Console]::ReadLine(); [Console]::WriteLine('{"status":"recording"}'); $null=[Console]::ReadLine(); [Console]::WriteLine('{"text":"current text"}')"#)).unwrap();
-        assert_eq!(
-            dictation
-                .start_with("other", "test", fixture("exit 99"))
-                .unwrap_err(),
-            "unavailable"
-        );
+        assert_eq!(dictation.start_with("other", "test", fixture("exit 99")).unwrap_err(), "unavailable");
         dictation.cancel("old");
         assert_eq!(dictation.stop("current").unwrap(), "current text");
     }
@@ -1567,24 +1416,14 @@ mod tests {
     fn a_silent_or_malformed_helper_cannot_wait_forever_or_expose_its_output() {
         let capture = Arc::new(Capture::default());
         capture
-            .launch(
-                fixture("$null=[Console]::ReadLine(); $null=[Console]::ReadLine()"),
-                json!({}),
-            )
+            .launch(fixture("$null=[Console]::ReadLine(); $null=[Console]::ReadLine()"), json!({}))
             .unwrap();
-        assert_eq!(
-            capture.receive(Duration::from_millis(20)).unwrap_err(),
-            "timeout"
-        );
+        assert_eq!(capture.receive(Duration::from_millis(20)).unwrap_err(), "timeout");
         capture.close();
         let dictation = Dictation::default();
         assert_eq!(
             dictation
-                .start_with(
-                    "broken",
-                    "test",
-                    fixture("[Console]::WriteLine('private invalid output')")
-                )
+                .start_with("broken", "test", fixture("[Console]::WriteLine('private invalid output')"))
                 .unwrap_err(),
             "provider"
         );
@@ -1598,12 +1437,7 @@ mod tests {
         assert!(!root.exists());
         let cache = root.join("model-cache/base");
         std::fs::create_dir_all(&cache).unwrap();
-        for name in [
-            "config.json",
-            "model.bin",
-            "tokenizer.json",
-            "vocabulary.txt",
-        ] {
+        for name in ["config.json", "model.bin", "tokenizer.json", "vocabulary.txt"] {
             std::fs::copy(source.join(name), cache.join(name)).unwrap();
         }
         let dictation = Arc::new(Dictation::new(cache.clone()));
@@ -1612,17 +1446,9 @@ mod tests {
         for i in 0..5 {
             let id = format!("fixture-{i}");
             let started = Instant::now();
-            assert_eq!(
-                dictation.capabilities_for(Some(&id)).unwrap()["ready"],
-                true
-            );
+            assert_eq!(dictation.capabilities_for(Some(&id)).unwrap()["ready"], true);
             let preflight = started.elapsed().as_secs_f64();
-            assert_eq!(
-                dictation
-                    .start(&id, "en", "controlled-no-input")
-                    .unwrap_err(),
-                "device"
-            );
+            assert_eq!(dictation.start(&id, "en", "controlled-no-input").unwrap_err(), "device");
             let elapsed = started.elapsed().as_secs_f64();
             dictation.cancel(&id);
             let warm = dictation.0.lock().unwrap().warm.as_ref().unwrap().clone();
@@ -1642,35 +1468,23 @@ mod tests {
         dictation.close();
         assert!(warm.child.lock().unwrap().is_none());
         assert!(warm.job.lock().unwrap().is_none());
-        assert!(
-            !warm.cancelled.load(Ordering::Acquire),
-            "idle exit needed forced termination"
-        );
-        assert!(std::fs::read_dir(root.join("model-cache/worker-temp"))
-            .unwrap()
-            .next()
-            .is_none());
+        assert!(!warm.cancelled.load(Ordering::Acquire), "idle exit needed forced termination");
+        assert!(std::fs::read_dir(root.join("model-cache/worker-temp")).unwrap().next().is_none());
         std::fs::write(root.join("packaged-warm-timings.json"), serde_json::to_vec_pretty(&json!({"records":records,"capture":false,"download":false,"idle_exit_graceful":true,"retained_processes":0,"retained_extraction_files":0})).unwrap()).unwrap();
     }
 
     // Run from a disposable directory containing the exact packaged owner beside this test EXE.
     #[test]
     #[ignore = "requires the built owner and explicit pinned-model preparation; never records audio"]
-    fn packaged_worker_repeats_complete_cancel_and_error_without_retained_processes_or_extraction()
-    {
+    fn packaged_worker_repeats_complete_cancel_and_error_without_retained_processes_or_extraction() {
         use windows_sys::Win32::System::JobObjects::*;
-        let root = PathBuf::from(
-            std::env::var_os("SYLVIA_DICTATION_PROOF_ROOT").expect("owned fresh proof root"),
-        );
+        let root =
+            PathBuf::from(std::env::var_os("SYLVIA_DICTATION_PROOF_ROOT").expect("owned fresh proof root"));
         assert!(!root.exists());
         std::fs::create_dir_all(&root).unwrap();
         let cache = root.join("model-cache/base");
         let temporary = root.join("model-cache/worker-temp");
-        let adjacent = std::env::current_exe()
-            .unwrap()
-            .parent()
-            .unwrap()
-            .join("sylvia-gm-owner.exe");
+        let adjacent = std::env::current_exe().unwrap().parent().unwrap().join("sylvia-gm-owner.exe");
         assert!(adjacent.is_file());
         assert_eq!(command(&cache).unwrap().get_program(), adjacent.as_os_str());
         let dictation = Arc::new(Dictation::new(cache.clone()));
@@ -1681,16 +1495,11 @@ mod tests {
         };
         for i in 0..3 {
             let capture = dictation.capture();
-            capture
-                .launch(command(&cache).unwrap(), json!({"mode":"capabilities"}))
-                .unwrap();
+            capture.launch(command(&cache).unwrap(), json!({"mode":"capabilities"})).unwrap();
             let reply = checked(capture.receive(START_TIMEOUT).unwrap()).unwrap();
             assert_eq!(reply["model"]["compute_type"], "int8");
             capture.finish();
-            assert!(
-                !capture.cancelled.load(Ordering::Acquire),
-                "normal exit required forced termination"
-            );
+            assert!(!capture.cancelled.load(Ordering::Acquire), "normal exit required forced termination");
             assert!(capture.child.lock().unwrap().is_none());
             assert!(capture.job.lock().unwrap().is_none());
             check_empty();
@@ -1698,30 +1507,19 @@ mod tests {
                                 "retained_process_handles":0,"temporary_files":0,"temporary_bytes":0}));
         }
         assert!(!cache.join("model.bin").exists());
-        assert_eq!(
-            dictation
-                .start("missing-model", "auto", "default")
-                .unwrap_err(),
-            "model"
-        );
+        assert_eq!(dictation.start("missing-model", "auto", "default").unwrap_err(), "model");
         assert!(dictation.0.lock().unwrap().warm.is_some());
         dictation.close();
         check_empty();
-        records.push(json!({"case":"missing-model error before capture","temporary_files":0,"temporary_bytes":0}));
-        let dictation = Arc::new(Dictation::new(cache.clone()));
-        assert_eq!(
-            std::env::var("SYLVIA_DICTATION_PROOF_PREPARE").unwrap(),
-            "1"
+        records.push(
+            json!({"case":"missing-model error before capture","temporary_files":0,"temporary_bytes":0}),
         );
+        let dictation = Arc::new(Dictation::new(cache.clone()));
+        assert_eq!(std::env::var("SYLVIA_DICTATION_PROOF_PREPARE").unwrap(), "1");
         for i in 0..3 {
             let capture = dictation.capture();
-            capture
-                .launch(command(&cache).unwrap(), json!({"mode":"prepare"}))
-                .unwrap();
-            assert_eq!(
-                checked(capture.receive(PREPARE_TIMEOUT).unwrap()).unwrap()["status"],
-                "ready"
-            );
+            capture.launch(command(&cache).unwrap(), json!({"mode":"prepare"})).unwrap();
+            assert_eq!(checked(capture.receive(PREPARE_TIMEOUT).unwrap()).unwrap()["status"], "ready");
             capture.finish();
             assert!(!capture.cancelled.load(Ordering::Acquire));
             assert!(capture.child.lock().unwrap().is_none());
@@ -1737,13 +1535,7 @@ mod tests {
             let pending = std::thread::spawn(move || worker.prepare(&worker_id));
             let deadline = Instant::now() + START_TIMEOUT;
             let (capture, active) = loop {
-                let capture = dictation
-                    .0
-                    .lock()
-                    .unwrap()
-                    .active
-                    .as_ref()
-                    .map(|(_, c)| Arc::clone(c));
+                let capture = dictation.0.lock().unwrap().active.as_ref().map(|(_, c)| Arc::clone(c));
                 if let Some(capture) = capture {
                     let mut info = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
                     let active = capture
@@ -1780,11 +1572,9 @@ mod tests {
             assert!(capture.child.lock().unwrap().is_none());
             assert!(capture.job.lock().unwrap().is_none());
             check_empty();
-            records.push(
-                json!({"case":"cancel prepare with bootloader descendant", "iteration":i,
+            records.push(json!({"case":"cancel prepare with bootloader descendant", "iteration":i,
                                 "observed_owned_processes":active,"retained_process_handles":0,
-                                "temporary_files":0,"temporary_bytes":0}),
-            );
+                                "temporary_files":0,"temporary_bytes":0}));
         }
         assert_eq!(dictation.capabilities().unwrap()["ready"], true);
         dictation.close();

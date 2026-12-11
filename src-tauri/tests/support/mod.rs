@@ -13,10 +13,7 @@ pub fn await_clean_shutdown(bridge: &OwnerBridge) {
                         || error == "Sylvia GM owner reply pipe closed while its process is still running; close has not completed",
                     "shutdown was not admitted: {error}"
                 );
-                assert!(
-                    Instant::now() < deadline,
-                    "owner was not collected: {error}"
-                );
+                assert!(Instant::now() < deadline, "owner was not collected: {error}");
                 std::thread::sleep(Duration::from_millis(20));
             }
         }
@@ -24,8 +21,7 @@ pub fn await_clean_shutdown(bridge: &OwnerBridge) {
 }
 
 #[allow(dead_code)] // release_sidecar.rs starts its own packaged owner
-/// The owner these tests run against: the Rust owner from the workspace build
-/// (`cargo build -p sylvia-owner` at the repository root).
+/// The owner these tests run against: the workspace build's (`cargo build -p sylvia-owner`).
 pub fn spawn_test_owner(database: &std::path::Path) -> Result<OwnerBridge, String> {
     OwnerBridge::spawn_rust(database)
 }
