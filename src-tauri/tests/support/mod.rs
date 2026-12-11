@@ -13,10 +13,7 @@ pub fn await_clean_shutdown(bridge: &OwnerBridge) {
                         || error == "Sylvia GM owner reply pipe closed while its process is still running; close has not completed",
                     "shutdown was not admitted: {error}"
                 );
-                assert!(
-                    Instant::now() < deadline,
-                    "owner was not collected: {error}"
-                );
+                assert!(Instant::now() < deadline, "owner was not collected: {error}");
                 std::thread::sleep(Duration::from_millis(20));
             }
         }

@@ -70,33 +70,17 @@ impl Drop for Scratch {
 
 impl Fixture {
     fn new(mode: &str, delay: &str, code: &str) -> Self {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "sylvia-owner-bounded-{}-{nonce}",
-            std::process::id()
-        ));
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let root = std::env::temp_dir().join(format!("sylvia-owner-bounded-{}-{nonce}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         let marker = root.join("cleanup-finished.txt");
         let release = root.join("release");
         let preserved = root.join("synthetic-data.txt");
         std::fs::write(&preserved, "keep this synthetic data").unwrap();
         let mut command = Command::new(owner_fixture());
-        command
-            .args([mode, delay, code])
-            .arg(&marker)
-            .arg(&release);
-        let bridge =
-            OwnerBridge::spawn_command(command, &root.join("unused.sqlite3"), None, None).unwrap();
-        let handle = bridge
-            .child
-            .lock()
-            .unwrap()
-            .as_handle()
-            .try_clone_to_owned()
-            .unwrap();
+        command.args([mode, delay, code]).arg(&marker).arg(&release);
+        let bridge = OwnerBridge::spawn_command(command, &root.join("unused.sqlite3"), None, None).unwrap();
+        let handle = bridge.child.lock().unwrap().as_handle().try_clone_to_owned().unwrap();
         let job = Arc::downgrade(&bridge.job);
         let child = Arc::downgrade(&bridge.child);
         let saved = Arc::clone(&bridge.exit_code);
@@ -120,75 +104,40 @@ impl Fixture {
     }
 
     fn assert_live_and_preserved(&self) {
-        assert_eq!(
-            unsafe { WaitForSingleObject(self.containment.handle.as_raw_handle(), 0) },
-            258
-        );
+        assert_eq!(unsafe { WaitForSingleObject(self.containment.handle.as_raw_handle(), 0) }, 258);
         assert!(!self.job.upgrade().unwrap().is_empty().unwrap());
-        assert!(
-            self.child.upgrade().is_some(),
-            "production reader must retain the child"
-        );
-        assert_eq!(
-            std::fs::read_to_string(&self.preserved).unwrap(),
-            "keep this synthetic data"
-        );
+        assert!(self.child.upgrade().is_some(), "production reader must retain the child");
+        assert_eq!(std::fs::read_to_string(&self.preserved).unwrap(), "keep this synthetic data");
     }
 
     fn await_live_eof(&self) {
         let deadline = Instant::now() + Duration::from_secs(2);
-        while !self
-            .bridge()
-            .closed
-            .load(std::sync::atomic::Ordering::Acquire)
-            && Instant::now() < deadline
-        {
+        while !self.bridge().closed.load(std::sync::atomic::Ordering::Acquire) && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(5));
         }
-        assert!(self
-            .bridge()
-            .closed
-            .load(std::sync::atomic::Ordering::Acquire));
+        assert!(self.bridge().closed.load(std::sync::atomic::Ordering::Acquire));
         self.assert_live_and_preserved();
     }
 
     fn drop_bridge(&mut self) {
         let started = Instant::now();
         drop(self.bridge.take());
-        assert!(
-            started.elapsed() < Duration::from_secs(1),
-            "Drop must not perform blocking shutdown"
-        );
+        assert!(started.elapsed() < Duration::from_secs(1), "Drop must not perform blocking shutdown");
     }
 
     fn finish(mut self, expected: i32) {
         self.drop_bridge();
         std::fs::write(&self.containment.release, "finish").unwrap();
-        assert_eq!(
-            unsafe { WaitForSingleObject(self.containment.handle.as_raw_handle(), 5000) },
-            0
-        );
+        assert_eq!(unsafe { WaitForSingleObject(self.containment.handle.as_raw_handle(), 5000) }, 0);
         let mut code = u32::MAX;
-        assert_ne!(
-            unsafe { GetExitCodeProcess(self.containment.handle.as_raw_handle(), &mut code) },
-            0
-        );
+        assert_ne!(unsafe { GetExitCodeProcess(self.containment.handle.as_raw_handle(), &mut code) }, 0);
         assert_eq!(code as i32, expected);
-        assert_eq!(
-            self.notice
-                .recv_timeout(Duration::from_secs(3))
-                .unwrap()
-                .unwrap(),
-            expected
-        );
+        assert_eq!(self.notice.recv_timeout(Duration::from_secs(3)).unwrap().unwrap(), expected);
         assert_eq!(self.code.load(Ordering::Acquire), i64::from(expected));
         if let Some(job) = self.job.upgrade() {
             assert!(job.is_empty().unwrap());
         }
-        assert_eq!(
-            std::fs::read_to_string(&self.preserved).unwrap(),
-            "keep this synthetic data"
-        );
+        assert_eq!(std::fs::read_to_string(&self.preserved).unwrap(), "keep this synthetic data");
         // Remove only these known owned fixture files after actual process collection.
         for path in [&self.marker, &self.containment.release, &self.preserved] {
             std::fs::remove_file(path).unwrap();
@@ -220,15 +169,9 @@ fn await_clean(bridge: &OwnerBridge) {
 fn acknowledged_shutdown_waits_for_process_cleanup() {
     let fixture = Fixture::new("shutdown", "3.5", "0");
     await_clean(fixture.bridge());
-    assert_eq!(
-        std::fs::read_to_string(&fixture.marker).unwrap(),
-        "cleanup finished"
-    );
+    assert_eq!(std::fs::read_to_string(&fixture.marker).unwrap(), "cleanup finished");
     assert_eq!(fixture.bridge().poll_owner_exit().unwrap(), Some(0));
-    fixture
-        .bridge()
-        .shutdown()
-        .expect("already-collected owner");
+    fixture.bridge().shutdown().expect("already-collected owner");
     fixture.finish(0);
 }
 
@@ -283,10 +226,7 @@ fn drop_after_reply_pipe_eof_retains_ownership_until_collection() {
 #[test]
 fn drop_does_not_kill_acknowledged_slower_cleanup() {
     let mut fixture = Fixture::new("shutdown", "3.5", "0");
-    assert_eq!(
-        fixture.bridge().shutdown().unwrap_err(),
-        OWNER_CLOSE_PENDING
-    );
+    assert_eq!(fixture.bridge().shutdown().unwrap_err(), OWNER_CLOSE_PENDING);
     fixture.drop_bridge();
     fixture.assert_live_and_preserved();
     fixture.finish(0);
@@ -298,14 +238,8 @@ fn negative(mode: &str) {
         fixture.await_live_eof();
     }
     let began = Instant::now();
-    let error = fixture
-        .bridge()
-        .shutdown()
-        .expect_err("live fixture must not be called clean");
-    assert!(
-        began.elapsed() < Duration::from_secs(5),
-        "reply bound plus test scheduling margin"
-    );
+    let error = fixture.bridge().shutdown().expect_err("live fixture must not be called clean");
+    assert!(began.elapsed() < Duration::from_secs(5), "reply bound plus test scheduling margin");
     let expected = match mode {
         "reject" => "The authority rejected shutdown; its process and saved data remain owned",
         "no_ack" => OWNER_CLOSE_NO_ACK,
@@ -315,10 +249,7 @@ fn negative(mode: &str) {
     };
     assert_eq!(error, expected);
     assert_eq!(
-        fixture
-            .bridge()
-            .closing
-            .load(std::sync::atomic::Ordering::Acquire),
+        fixture.bridge().closing.load(std::sync::atomic::Ordering::Acquire),
         mode != "reject",
         "only a definite refusal permits editing to resume"
     );
@@ -334,15 +265,8 @@ fn rejection_returns_failure_and_drop_is_bounded() {
 #[test]
 fn definite_refusal_allows_a_fresh_close_attempt() {
     let fixture = Fixture::new("reject_once", "0", "0");
-    assert!(fixture
-        .bridge()
-        .shutdown()
-        .unwrap_err()
-        .contains("rejected shutdown"));
-    assert!(!fixture
-        .bridge()
-        .closing
-        .load(std::sync::atomic::Ordering::Acquire));
+    assert!(fixture.bridge().shutdown().unwrap_err().contains("rejected shutdown"));
+    assert!(!fixture.bridge().closing.load(std::sync::atomic::Ordering::Acquire));
     await_clean(fixture.bridge());
     fixture.finish(0);
 }
@@ -382,27 +306,9 @@ fn blocked_input_does_not_block_or_duplicate_the_shutdown_request() {
     let began = Instant::now();
     assert!(fixture.bridge().shutdown().is_err());
     assert!(began.elapsed() < Duration::from_secs(5));
-    let first = fixture
-        .bridge()
-        .shutdown_request
-        .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .request_id
-        .clone();
+    let first = fixture.bridge().shutdown_request.lock().unwrap().as_ref().unwrap().request_id.clone();
     assert!(fixture.bridge().shutdown().is_err());
-    assert_eq!(
-        fixture
-            .bridge()
-            .shutdown_request
-            .lock()
-            .unwrap()
-            .as_ref()
-            .unwrap()
-            .request_id,
-        first
-    );
+    assert_eq!(fixture.bridge().shutdown_request.lock().unwrap().as_ref().unwrap().request_id, first);
     assert_eq!(fixture.bridge().pending.lock().unwrap().len(), 1);
     drop(guard);
     drop(input);
@@ -411,15 +317,11 @@ fn blocked_input_does_not_block_or_duplicate_the_shutdown_request() {
     fixture.finish(0);
 }
 
-
 #[test]
 fn missing_request_id_reports_uncertainty_without_losing_the_connection() {
     let fixture = Fixture::new("missing_id", "0", "0");
     let error = fixture.bridge().request("campaign_index", json!({})).unwrap_err();
     assert!(error.starts_with("outcome_unknown:"));
-    assert_eq!(
-        fixture.bridge().request("campaign_index", json!({})).unwrap(),
-        json!([]),
-    );
+    assert_eq!(fixture.bridge().request("campaign_index", json!({})).unwrap(), json!([]),);
     fixture.bridge().request("shutdown", json!({})).unwrap();
 }

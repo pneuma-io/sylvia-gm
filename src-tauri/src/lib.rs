@@ -5,25 +5,25 @@ use std::sync::Arc;
 use tauri::webview::PageLoadEvent;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
+mod commands;
 mod desktop_storage;
 mod desktop_update;
 mod desktop_update_process;
 mod dictation;
 mod exports;
 mod instance_policy;
+mod owner_bridge;
+#[cfg(all(test, windows))]
+mod owner_shutdown_tests;
 mod panel_drag;
 mod panel_windows;
-mod commands;
-mod owner_bridge;
 mod splash;
 mod startup;
 mod trust;
-#[cfg(all(test, windows))]
-mod owner_shutdown_tests;
-use panel_windows::PanelWindows;
 use commands::updates::{desktop_update_start_arguments, DesktopUpdateLaunch};
 pub use owner_bridge::OwnerBridge;
 use owner_bridge::{OWNER_CLOSE_NO_ACK, OWNER_CLOSE_PENDING, OWNER_CLOSE_PIPE_CLOSED, OWNER_EXECUTABLE};
+use panel_windows::PanelWindows;
 
 // The release channel is declared, not read from the version. It must match
 // RELEASE_CHANNEL in crates/sylvia-owner/src/desktop_update/manifest.rs; the release version check
@@ -54,7 +54,8 @@ mod rust_owner_switch_tests {
     fn a_development_build_starts_the_rust_owner() {
         assert!(development_rust_owner().unwrap().is_file(), "build the Rust owner first");
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("sylvia-rust-owner-switch-{}-{nonce}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("sylvia-rust-owner-switch-{}-{nonce}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let bridge = OwnerBridge::spawn_default(&root.join("authority.sqlite3"), false, None);
         let bridge = bridge.expect("the development build starts the Rust owner");
@@ -172,7 +173,10 @@ pub fn run() {
     // inside its ZIP) says so before anything is written anywhere.
     if let Some((folder, owner, resources)) = OwnerBridge::bundled_owner_program(portable.is_some()) {
         if let Some(missing) = startup::missing_installation_part(&folder, &owner, resources) {
-            error_box(startup::TITLE_INSTALLATION_INCOMPLETE, startup::installation_incomplete_text(&folder, &missing));
+            error_box(
+                startup::TITLE_INSTALLATION_INCOMPLETE,
+                startup::installation_incomplete_text(&folder, &missing),
+            );
             std::process::exit(1);
         }
     }
@@ -196,17 +200,15 @@ pub fn run() {
     }
     let mut builder = tauri::Builder::default();
     if instance_policy::use_installed_focus(portable.is_some(), explicit_database.is_some()) {
-        builder = builder.plugin(tauri_plugin_single_instance::init(
-            |app, _arguments, _cwd| {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.unminimize();
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                } else {
-                    splash::focus(app);
-                }
-            },
-        ));
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _arguments, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            } else {
+                splash::focus(app);
+            }
+        }));
     }
     builder
         .manage(PanelWindows::default())
@@ -214,15 +216,9 @@ pub fn run() {
         .manage(exports::Exports::default())
         .setup(move |app| {
             let handle = app.handle().clone();
-            let database = desktop_storage::database_path(
-                portable.as_deref(),
-                explicit_database,
-                || {
-                    app.path()
-                        .app_local_data_dir()
-                        .map_err(|error| error.to_string())
-                },
-            );
+            let database = desktop_storage::database_path(portable.as_deref(), explicit_database, || {
+                app.path().app_local_data_dir().map_err(|error| error.to_string())
+            });
             let database = match database {
                 Ok(database) => database,
                 Err(error) => {
@@ -233,19 +229,23 @@ pub fn run() {
             };
             let data = database.parent().map(Path::to_path_buf).unwrap_or_default();
             if let Err(error) = desktop_storage::create_data_directory(&data) {
-                error_box(startup::TITLE_DATA_UNAVAILABLE, startup::data_refused_text(&data, Some(&error.to_string())));
+                error_box(
+                    startup::TITLE_DATA_UNAVAILABLE,
+                    startup::data_refused_text(&data, Some(&error.to_string())),
+                );
                 handle.exit(1);
                 return Ok(());
             }
             app.manage(dictation::Dictation::new(data.join("dictation-models/base-ebe41f70")));
-            let startup = match desktop_update_start_arguments(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
-                Ok(startup) => startup,
-                Err(error) => {
-                    error_box("Sylvia GM - update restart unavailable", error);
-                    handle.exit(1);
-                    return Ok(());
-                }
-            };
+            let startup =
+                match desktop_update_start_arguments(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
+                    Ok(startup) => startup,
+                    Err(error) => {
+                        error_box("Sylvia GM - update restart unavailable", error);
+                        handle.exit(1);
+                        return Ok(());
+                    }
+                };
             // The owner starts off the main thread, so the "Starting Sylvia…" window shows and the
             // event loop keeps running until the main window opens (#600).
             splash::show(&handle);
@@ -263,14 +263,23 @@ pub fn run() {
 
 /// Starts the owner, then opens the main window on the main thread; or, when the owner can't
 /// start, says why and exits.
-fn start_owner(app: tauri::AppHandle, database: PathBuf, data: PathBuf, portable: bool, startup: Option<serde_json::Value>) {
+fn start_owner(
+    app: tauri::AppHandle,
+    database: PathBuf,
+    data: PathBuf,
+    portable: bool,
+    startup: Option<serde_json::Value>,
+) {
     match OwnerBridge::spawn_default(&database, portable, startup.clone()) {
         Ok(bridge) => {
             let main_app = app.clone();
             let _ = app.run_on_main_thread(move || {
                 if let Err(error) = open_main_window(&main_app, bridge, data, portable, startup) {
                     splash::close(&main_app);
-                    error_box("Sylvia GM - window unavailable", format!("Sylvia could not open its window: {error}"));
+                    error_box(
+                        "Sylvia GM - window unavailable",
+                        format!("Sylvia could not open its window: {error}"),
+                    );
                     main_app.exit(1);
                 }
             });
@@ -327,8 +336,13 @@ fn open_main_window(
     // Retain the distribution that selected this launch's data root.
     let application = std::env::current_exe()?;
     app.manage(DesktopUpdateLaunch {
-        portable, startup, data,
-        live: application.parent().ok_or_else(|| std::io::Error::other("Application root unavailable"))?.into(),
+        portable,
+        startup,
+        data,
+        live: application
+            .parent()
+            .ok_or_else(|| std::io::Error::other("Application root unavailable"))?
+            .into(),
         applying: AtomicBool::new(false),
     });
     let work_area = app.primary_monitor().ok().flatten().map(|monitor| {
@@ -338,22 +352,24 @@ fn open_main_window(
     });
     let first = startup::first_window(work_area);
     let loaded_app = app.clone();
-    let main = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(
-        if recovery_only { "update-recovery.html" } else { "app.html" }.into(),
-    ))
-        .title(exports::MAIN_TITLE)
-        .inner_size(first.width, first.height)
-        .min_inner_size(first.min_width, first.min_height)
-        .maximized(first.maximized)
-        .center()
-        .visible(false)
-        .disable_drag_drop_handler()
-        .on_page_load(move |window, payload| {
-            if payload.event() == PageLoadEvent::Finished {
-                reveal_main_window(&loaded_app, &window);
-            }
-        })
-        .build()?;
+    let main = WebviewWindowBuilder::new(
+        app,
+        "main",
+        WebviewUrl::App(if recovery_only { "update-recovery.html" } else { "app.html" }.into()),
+    )
+    .title(exports::MAIN_TITLE)
+    .inner_size(first.width, first.height)
+    .min_inner_size(first.min_width, first.min_height)
+    .maximized(first.maximized)
+    .center()
+    .visible(false)
+    .disable_drag_drop_handler()
+    .on_page_load(move |window, payload| {
+        if payload.event() == PageLoadEvent::Finished {
+            reveal_main_window(&loaded_app, &window);
+        }
+    })
+    .build()?;
     // A page that never reports its load still gets its window shown.
     let fallback_app = app.clone();
     std::thread::Builder::new().name("sylvia-gm-main-window-fallback".into()).spawn(move || {
@@ -362,9 +378,13 @@ fn open_main_window(
             reveal_main_window(&fallback_app, &window);
         }
     })?;
-    let exit_notice = app.state::<OwnerBridge>().exit_notice.lock()
+    let exit_notice = app
+        .state::<OwnerBridge>()
+        .exit_notice
+        .lock()
         .map_err(|_| std::io::Error::other("Owner collection notice unavailable"))?
-        .take().ok_or_else(|| std::io::Error::other("Owner collection notice already taken"))?;
+        .take()
+        .ok_or_else(|| std::io::Error::other("Owner collection notice already taken"))?;
     let close_requested = Arc::clone(&app.state::<OwnerBridge>().close_requested);
     let exit_app = app.clone();
     std::thread::Builder::new().name("sylvia-gm-owner-close-observer".into())
@@ -646,7 +666,9 @@ fn on_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
                         let _ = window.set_title("Sylvia GM - waiting for owner cleanup");
                     }
                 } else {
-                    if error != OWNER_CLOSE_NO_ACK { owner.close_requested.store(false, Ordering::Release); }
+                    if error != OWNER_CLOSE_NO_ACK {
+                        owner.close_requested.store(false, Ordering::Release);
+                    }
                     error_box(
                         "Sylvia GM - exit not completed",
                         format!("{error}. Sylvia retains the owner and saved data; exit has been stopped."),

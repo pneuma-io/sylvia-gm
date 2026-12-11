@@ -1,8 +1,8 @@
 //! Host commands: game panels, player actions, action sequences and mechanics choices.
 
+use crate::owner_bridge::owner_call_async;
 use serde_json::{json, Value};
 use tauri::WebviewWindow;
-use crate::owner_bridge::owner_call_async;
 
 #[tauri::command]
 pub async fn campaign_panels(
@@ -25,12 +25,8 @@ pub async fn action_sequence(
     session_id: String,
     sequence_id: Option<String>,
 ) -> Result<Value, String> {
-    owner_call_async(
-        window,
-        "action_sequence",
-        json!({"session_id":session_id,"sequence_id":sequence_id}),
-    )
-    .await
+    owner_call_async(window, "action_sequence", json!({"session_id":session_id,"sequence_id":sequence_id}))
+        .await
 }
 
 #[tauri::command]

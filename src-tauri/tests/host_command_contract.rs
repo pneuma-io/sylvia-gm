@@ -141,19 +141,27 @@ fn page_table_from(text: &str) -> BTreeMap<String, Arguments> {
     let start = text.find("// ---- Host commands ----").expect("the host commands table");
     let end = text.find("// ---- End of host commands ----").expect("the end of the host commands table");
     // An entry may wrap over several lines, so the table is read as one text without comments.
-    let code: String = text[start..end].lines().map(|line| line.split("//").next().unwrap_or("")).collect::<Vec<_>>().join(" ");
+    let code: String = text[start..end]
+        .lines()
+        .map(|line| line.split("//").next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join(" ");
     let mut table = BTreeMap::new();
     let mut rest = code.as_str();
     while let Some(open) = rest.find(": [") {
-        let name = rest[..open].rsplit(|c: char| c.is_whitespace() || c == ',' || c == '{').next().unwrap_or("");
+        let name =
+            rest[..open].rsplit(|c: char| c.is_whitespace() || c == ',' || c == '{').next().unwrap_or("");
         let close = open + rest[open..].find(']').expect("an argument list ends with ]");
         let arguments = rest[open + 3..close].trim().trim_end_matches(',');
         rest = &rest[close + 1..];
-        if name.is_empty() || !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
+        if name.is_empty() || !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        {
             continue;
         }
-        let arguments: Arguments =
-            split_top_level(arguments).iter().map(|argument| argument.trim().trim_matches('\'').to_string()).collect();
+        let arguments: Arguments = split_top_level(arguments)
+            .iter()
+            .map(|argument| argument.trim().trim_matches('\'').to_string())
+            .collect();
         assert!(table.insert(name.to_string(), arguments).is_none(), "host-commands.js lists {name} twice");
     }
     table
@@ -171,7 +179,9 @@ fn differences(host: &BTreeMap<String, Arguments>, page: &BTreeMap<String, Argum
                 a.sort();
                 b.sort();
                 if a != b {
-                    found.push(format!("{name}: the host takes {arguments:?}; host-commands.js lists {listed:?}"));
+                    found.push(format!(
+                        "{name}: the host takes {arguments:?}; host-commands.js lists {listed:?}"
+                    ));
                 }
             }
         }
@@ -191,7 +201,10 @@ fn every_registered_command_is_a_tauri_command_and_every_command_is_registered()
     unique.dedup();
     assert_eq!(unique.len(), registered.len(), "generate_handler! registers a command twice");
     for name in &registered {
-        assert!(commands.contains_key(name), "generate_handler! registers {name}, which is not a #[tauri::command]");
+        assert!(
+            commands.contains_key(name),
+            "generate_handler! registers {name}, which is not a #[tauri::command]"
+        );
     }
     for name in commands.keys() {
         assert!(registered.contains(name), "#[tauri::command] {name} is not registered in generate_handler!");
@@ -213,7 +226,10 @@ fn a_renamed_command_or_argument_is_caught() {
     let renamed = page_table_from(&text.replacen("    campaign_index: [],", "    campaign_list: [],", 1));
     let found = differences(&host, &renamed);
     assert!(found.iter().any(|line| line.starts_with("campaign_index: the host has it")), "{found:?}");
-    assert!(found.iter().any(|line| line.starts_with("campaign_list: host-commands.js lists it")), "{found:?}");
+    assert!(
+        found.iter().any(|line| line.starts_with("campaign_list: host-commands.js lists it")),
+        "{found:?}"
+    );
     let argument = page_table_from(&text.replacen("'operationId'", "'operation_id'", 1));
     assert_eq!(differences(&host, &argument).len(), 1);
     let optional = page_table_from(&text.replacen("'loadId?'", "'loadId'", 1));

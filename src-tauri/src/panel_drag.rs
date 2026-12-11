@@ -124,18 +124,9 @@ pub async fn finish_panel_drag(
     if cancelled || panel_windows::check_drag_source(&window, &panels, &context).is_err() {
         return Ok(None);
     }
-    let position = window
-        .outer_position()
-        .map_err(|_| "Panel window position is unavailable")?;
-    let size = window
-        .outer_size()
-        .map_err(|_| "Panel window size is unavailable")?;
-    let bounds = WindowPlacement {
-        x: position.x,
-        y: position.y,
-        width: size.width,
-        height: size.height,
-    };
+    let position = window.outer_position().map_err(|_| "Panel window position is unavailable")?;
+    let size = window.outer_size().map_err(|_| "Panel window size is unavailable")?;
+    let bounds = WindowPlacement { x: position.x, y: position.y, width: size.width, height: size.height };
     observed
         .outside(&bounds, false)
         .map(|point| panel_windows::placement_at_drop(&window, point, drag.width, drag.height))
@@ -167,10 +158,7 @@ mod platform {
             let point = unsafe { (*(data as *const MSLLHOOKSTRUCT)).pt };
             OBSERVATION.with(|cell| {
                 let mut observed = cell.get();
-                observed.release(Point {
-                    x: point.x,
-                    y: point.y,
-                });
+                observed.release(Point { x: point.x, y: point.y });
                 cell.set(observed);
             });
             unsafe {
@@ -246,16 +234,10 @@ mod platform {
                 })
                 .map_err(|_| "Panel drag tracking could not start")?;
             match receive.recv().ok().flatten() {
-                Some(thread_id) => Ok(Self {
-                    thread_id,
-                    worker: Some(worker),
-                }),
+                Some(thread_id) => Ok(Self { thread_id, worker: Some(worker) }),
                 None => {
                     let _ = worker.join();
-                    Err(
-                        "Panel drag tracking could not start. Try again or use Arrange panels."
-                            .into(),
-                    )
+                    Err("Panel drag tracking could not start. Try again or use Arrange panels.".into())
                 }
             }
         }
@@ -305,12 +287,7 @@ mod tests {
     use super::*;
 
     fn source() -> WindowPlacement {
-        WindowPlacement {
-            x: -1600,
-            y: 100,
-            width: 1400,
-            height: 900,
-        }
+        WindowPlacement { x: -1600, y: 100, width: 1400, height: 900 }
     }
 
     #[test]
@@ -318,10 +295,7 @@ mod tests {
         let mut observed = Observation::default();
         assert_eq!(observed.outside(&source(), false), None);
         observed.release(Point { x: 500, y: 200 });
-        assert_eq!(
-            observed.outside(&source(), false),
-            Some(Point { x: 500, y: 200 })
-        );
+        assert_eq!(observed.outside(&source(), false), Some(Point { x: 500, y: 200 }));
         assert_eq!(observed.outside(&source(), true), None);
         observed.release(Point { x: 900, y: 900 });
         assert_eq!(observed.released, Some(Point { x: 500, y: 200 }));

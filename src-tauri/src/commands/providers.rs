@@ -1,8 +1,8 @@
 //! Host commands: model providers, models and per-session model choices.
 
+use crate::owner_bridge::owner_call_async;
 use serde_json::{json, Value};
 use tauri::WebviewWindow;
-use crate::owner_bridge::owner_call_async;
 
 #[tauri::command]
 pub async fn model_choices(window: WebviewWindow) -> Result<Value, String> {
@@ -25,12 +25,7 @@ pub async fn chatgpt_connection(
     action: String,
     model: Option<Value>,
 ) -> Result<Value, String> {
-    owner_call_async(
-        window,
-        "chatgpt_connection",
-        json!({"action": action, "model": model}),
-    )
-    .await
+    owner_call_async(window, "chatgpt_connection", json!({"action": action, "model": model})).await
 }
 
 #[tauri::command]
@@ -39,12 +34,7 @@ pub async fn claude_connection(
     action: String,
     options: Option<Value>,
 ) -> Result<Value, String> {
-    owner_call_async(
-        window,
-        "claude_connection",
-        json!({"action": action, "options": options}),
-    )
-    .await
+    owner_call_async(window, "claude_connection", json!({"action": action, "options": options})).await
 }
 
 #[tauri::command]
@@ -192,12 +182,7 @@ pub async fn switch_session_speed(
     session_id: String,
     speed: Option<String>,
 ) -> Result<Value, String> {
-    owner_call_async(
-        window,
-        "switch_session_speed",
-        json!({"session_id": session_id, "speed": speed}),
-    )
-    .await
+    owner_call_async(window, "switch_session_speed", json!({"session_id": session_id, "speed": speed})).await
 }
 
 #[tauri::command]
@@ -257,14 +242,6 @@ pub async fn set_default_model(
 }
 
 #[tauri::command]
-pub async fn remove_provider_settings(
-    window: WebviewWindow,
-    provider_id: String,
-) -> Result<Value, String> {
-    owner_call_async(
-        window.clone(),
-        "remove_provider_settings",
-        json!({"provider_id": provider_id}),
-    )
-    .await
+pub async fn remove_provider_settings(window: WebviewWindow, provider_id: String) -> Result<Value, String> {
+    owner_call_async(window.clone(), "remove_provider_settings", json!({"provider_id": provider_id})).await
 }
