@@ -84,7 +84,7 @@
     if (!panel || !$('one-prompt-panel')) return;
     $('one-prompt-panel').hidden = !visible;
     if (visible) {
-      panel.querySelectorAll('[data-construction-step]').forEach((section) => {
+      panel.querySelectorAll('[data-construction-step]').forEach((/** @type {HTMLElement} */ section) => {
         section.hidden = true;
       });
     }
@@ -216,8 +216,12 @@
     const summary = card?.summary ? `<small>${escapeHtml(card.summary)}</small>` : '';
     return `<strong>${name}</strong>${summary}`;
   }
+  /** @typedef {{ id: string, kind: string, name?: string, summary?: string }} CatalogCard */
+  /** @returns {CatalogCard[]} */
   function ownCards() {
-    return (state.campaignCreationCatalog || []).filter((item) => item.kind === 'character_profile');
+    return /** @type {CatalogCard[]} */ (state.campaignCreationCatalog || []).filter(
+      (item) => item.kind === 'character_profile',
+    );
   }
   /** @param {any} proposal */
   function renderReview(proposal) {
@@ -225,7 +229,9 @@
     $('one-prompt-review').hidden = false;
     $('one-prompt-name').value = proposal.name || '';
     $('one-prompt-pitch').textContent = proposal.pitch || '';
+    /** @type {CatalogCard[]} */
     const alternatives = Array.isArray(proposal.alternatives) ? proposal.alternatives : [];
+    /** @type {CatalogCard[]} */
     const companions = Array.isArray(proposal.companions) ? proposal.companions : [];
     const players = [
       ['proposal:player_character', proposal.player_character, 'Proposed'],
@@ -254,6 +260,7 @@
       )
       .join('');
     $('one-prompt-companion-policy').textContent = '(optional)';
+    /** @type {string[]} */
     const notes = Array.isArray(proposal.content_notes) ? proposal.content_notes : [];
     $('one-prompt-notes').innerHTML = notes.map((note) => `<li>${escapeHtml(note)}</li>`).join('');
     $('one-prompt-notes-block').hidden = notes.length === 0;
@@ -268,8 +275,7 @@
     $('one-prompt-typed-player').hidden = player !== 'typed';
     $('one-prompt-companions')
       .querySelectorAll('input[type="checkbox"]')
-      .forEach((input) => {
-        const box = /** @type {HTMLInputElement} */ (input);
+      .forEach((/** @type {HTMLInputElement} */ box) => {
         const chosen = box.value === player;
         if (chosen) box.checked = false;
         box.disabled = chosen;
