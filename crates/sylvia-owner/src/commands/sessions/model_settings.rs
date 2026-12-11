@@ -165,7 +165,7 @@ fn release_previous_model_threads(
             sylvia_provider::chatgpt::release_kept_threads(&wire);
         }
         "claude_code" => {
-            sylvia_provider::claude_kept::release_kept_processes(None, Some(&wire));
+            sylvia_provider::claude::process::release_kept_processes(None, Some(&wire));
         }
         _ => {}
     }

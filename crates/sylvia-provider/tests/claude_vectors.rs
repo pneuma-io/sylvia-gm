@@ -9,10 +9,9 @@ use std::path::Path;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::chat::ChatError;
-use sylvia_provider::claude::{self, RecordIds};
-use sylvia_provider::claude_kept::ContinuationError;
-use sylvia_provider::claude_native::NativeRoute;
-use sylvia_provider::claude_runtime::RuntimeEvent;
+use sylvia_provider::claude::process::{ContinuationError, RuntimeEvent};
+use sylvia_provider::claude::transcript::{self, NativeRoute, RecordIds};
+use sylvia_provider::claude;
 use sylvia_provider::error::ErrorKind;
 use sylvia_provider::types::PyValue;
 use sylvia_provider::ProviderError;
@@ -60,7 +59,7 @@ fn check_prepare(case: &Json, now: &str, workspace: &Path, native: bool) {
     let mut ids = RecordIds { uuid4: &mut uuid4, now: &clock };
     let tools = case.get("tools").and_then(Json::as_array).cloned();
     let route = native.then(|| route(&case["route"]));
-    let ours = claude::prepare_request(
+    let ours = transcript::prepare_request(
         case["messages"].as_array().unwrap(),
         tools.as_deref(),
         "claude-opus-5-5",
@@ -123,7 +122,7 @@ fn prepare_request_matches_python() {
 fn tool_search_matches_python() {
     for case in vectors()["tool_search"].as_array().unwrap() {
         assert_eq!(
-            claude::tool_search(case["tools"].as_array().unwrap()),
+            transcript::tool_search(case["tools"].as_array().unwrap()),
             case["search"].as_bool().unwrap(),
             "{}",
             case["tools"]

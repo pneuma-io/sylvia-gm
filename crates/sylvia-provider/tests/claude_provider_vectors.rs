@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
-use sylvia_provider::claude_native::{with_native_route, NativeCollection, NativeRoute};
-use sylvia_provider::claude_provider::ClaudeProvider;
-use sylvia_provider::claude_runtime;
+use sylvia_provider::claude::transcript::{with_native_route, NativeCollection, NativeRoute};
+use sylvia_provider::claude::ClaudeProvider;
+use sylvia_provider::claude::process;
 use sylvia_provider::codex_rpc::python_resolve;
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::provider::BoxFuture;
@@ -260,7 +260,7 @@ async fn run_case(case: &Value, now: &str) {
     let home = python_resolve(&folder(name)).join("claude-runtime");
     let install = home.join("install").join("2.1.322");
     std::fs::create_dir_all(&install).unwrap();
-    std::fs::copy(std::env::current_exe().unwrap(), install.join(claude_runtime::executable_name())).unwrap();
+    std::fs::copy(std::env::current_exe().unwrap(), install.join(process::executable_name())).unwrap();
     std::fs::write(home.join("standin.json"), json!({"runs": case["runs"]}).to_string()).unwrap();
     let mut model =
         ModelInfo::new("claude_runtime/claude-opus-5-5", "Opus", "Claude", "claude_runtime", "subscription");
@@ -316,7 +316,7 @@ async fn run_case(case: &Value, now: &str) {
         let collected = collected.lock().unwrap().clone();
         steps.push(json!({
             "chunks": chunks, "error": error, "collected": collected,
-            "kept": sylvia_provider::claude_kept::kept_processes().len(), "figures": figures,
+            "kept": sylvia_provider::claude::process::kept_processes().len(), "figures": figures,
         }));
     }
     provider.close().await;
@@ -369,7 +369,7 @@ async fn dropped_step(case: &Value, now: &str) {
     let home = python_resolve(&folder("dropped")).join("claude-runtime");
     let install = home.join("install").join("2.1.322");
     std::fs::create_dir_all(&install).unwrap();
-    std::fs::copy(std::env::current_exe().unwrap(), install.join(claude_runtime::executable_name())).unwrap();
+    std::fs::copy(std::env::current_exe().unwrap(), install.join(process::executable_name())).unwrap();
     std::fs::write(home.join("standin.json"), json!({"runs": case["runs"]}).to_string()).unwrap();
     let mut model =
         ModelInfo::new("claude_runtime/claude-opus-5-5", "Opus", "Claude", "claude_runtime", "subscription");

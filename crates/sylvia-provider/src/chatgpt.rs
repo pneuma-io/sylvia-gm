@@ -8,7 +8,7 @@
 //! [`in_place_answer`]), and the process-wide pool of idle runtime threads ([`KeptThreads`]).
 //! `ChatGPTProvider` follows in its own PR.
 
-use crate::claude_kept::Timer;
+use crate::claude::process::Timer;
 use crate::codex_rpc::{python_resolve, CodexConnection};
 use crate::config::env::Environment;
 use crate::error::{ErrorKind, ProviderError};

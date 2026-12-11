@@ -8,7 +8,7 @@
 
 use crate::anthropic::{AnthropicEnvironment, AnthropicProvider};
 use crate::chatgpt_provider::ChatGPTProvider;
-use crate::claude_provider::ClaudeProvider;
+use crate::claude::ClaudeProvider;
 use crate::gemini::GeminiProvider;
 use crate::http::HttpTransport;
 use crate::openai_compat::{BuildError, OpenAICompatProvider, SdkEnvironment};

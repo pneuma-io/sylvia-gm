@@ -51,12 +51,12 @@ first") is also on this list. Claude Code and Codex queue the message instead (#
 | --- | --- | --- | --- |
 | `MAX_CONSECUTIVE_CONNECTION_ERRORS` | `sylvia-provider` `anthropic.rs`, `openai_compat.rs` | 3 | Recycles the connection pool after repeated connection failures; refuses nothing |
 | `KEPT_THREAD_LIMIT`, `ABANDONED_REPORT_LIMIT` | `sylvia-provider` `chatgpt.rs` | 4, 64 | Kept ChatGPT threads and remembered abandoned ones |
-| `KEPT_PROCESS_LIMIT` | `sylvia-provider` `claude_kept.rs` | 4 | Kept Claude Code processes |
+| `KEPT_PROCESS_LIMIT` | `sylvia-provider` `claude/process.rs` | 4 | Kept Claude Code processes |
 | `MAX_BYTES_PER_TOKEN` | `sylvia-provider` `token_estimate.rs`, `openai_compat.rs` | 8 bytes per token | The most a server's reported usage may teach the token estimate; real tokenizers give about 4. On a local server, a reply whose prompt counts above it came from a cut prompt: it is not trusted, and Retry compacts |
 | `CALL_TIMEOUT` | `sylvia-provider` `chatgpt_account.rs`, `chatgpt_provider.rs` | 30 s | Account and catalog calls to the local Codex app server, not model replies |
 | `CATALOG_LIMIT` | `sylvia-provider` `chatgpt_account.rs` | 8 MB | Size of a model catalog response |
-| `MAX_BINARY_BYTES`, `INSTALL_TIMEOUTS` | `sylvia-provider` `claude_install.rs` | 2 GB; connect 30 s, read 60 s | Downloading Sylvia's copy of Claude Code |
-| `MAX_FRAME_BYTES`, `EVENT_LIMIT` | `sylvia-provider` `claude_runtime.rs` | 8 MB, 1,024 | One frame and buffered events from the Claude runtime |
+| `MAX_BINARY_BYTES`, `INSTALL_TIMEOUTS` | `sylvia-provider` `claude/install.rs` | 2 GB; connect 30 s, read 60 s | Downloading Sylvia's copy of Claude Code |
+| `MAX_FRAME_BYTES`, `EVENT_LIMIT` | `sylvia-provider` `claude/process.rs` | 8 MB, 1,024 | One frame and buffered events from the Claude runtime |
 | `NOTIFICATION_LIMIT` | `sylvia-provider` `codex_rpc.rs` | 8,192 | Buffered Codex app-server notifications |
 | `GEMINI_CLIENT_TIMEOUTS` | `sylvia-provider` `factory.rs` | 600 s | Backstop only; the Gemini provider applies the request's own timeout |
 | `SPAN_LIMIT` | `sylvia-provider` `lifecycle.rs` | 24 | Spans kept for diagnostics |

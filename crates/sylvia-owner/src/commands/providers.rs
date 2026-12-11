@@ -201,9 +201,9 @@ impl sylvia_provider::http::HttpTransport for UnavailableTransport {
 
 /// The installer's system: the download client (`httpx.Client(timeout=httpx.Timeout(30.0,
 /// read=60.0), follow_redirects=False)`) and the free-space reading.
-pub(crate) fn claude_install_system() -> sylvia_provider::claude_install::InstallSystem {
+pub(crate) fn claude_install_system() -> sylvia_provider::claude::install::InstallSystem {
     let mut settings =
-        sylvia_provider::net::ClientSettings::from_system(sylvia_provider::claude_install::INSTALL_TIMEOUTS);
+        sylvia_provider::net::ClientSettings::from_system(sylvia_provider::claude::install::INSTALL_TIMEOUTS);
     settings.follow_redirects = false;
     let transport: std::sync::Arc<dyn sylvia_provider::http::HttpTransport> =
         match sylvia_provider::net::NetworkTransport::new(settings) {
@@ -213,7 +213,7 @@ pub(crate) fn claude_install_system() -> sylvia_provider::claude_install::Instal
                 | sylvia_provider::proxy::ProxyError::Internal(message),
             ) => std::sync::Arc::new(UnavailableTransport(message)),
         };
-    sylvia_provider::claude_install::InstallSystem::new(
+    sylvia_provider::claude::install::InstallSystem::new(
         transport,
         std::sync::Arc::new(|path: &std::path::Path| crate::desktop_update::storage::disk_free(path)),
     )

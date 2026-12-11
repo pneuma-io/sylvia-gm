@@ -1,41 +1,42 @@
-//! `provider/_claude.py`'s `ClaudeProvider`: Sylvia's own Claude Code copy as a streaming
-//! provider, one native reply per step of Sylvia's tool loop. Lane 5.
+//! Sylvia's own copy of Claude Code as a streaming provider: one native reply per step of
+//! Sylvia's tool loop. Sylvia owns every game action; none runs in the child.
 //!
-//! A step starts a process from the saved transcript ([`prepare_request`]), or, with the context
-//! ledger's route and `SYLVIA_CLAUDE_PROCESS=persistent`, continues a process kept from the last
-//! request. It reads one native reply to its end: a Sylvia tool call (which a kept process waits
-//! on until the next request answers it) or a result. No game action runs in the child.
+//! A step starts a process from the saved transcript ([`transcript::prepare_request`]), or, with
+//! the context ledger's route and `SYLVIA_CLAUDE_PROCESS=persistent`, continues a process kept from
+//! the last request ([`process::KeptProcesses`]). It reads one native reply to its end: a Sylvia
+//! tool call (which a kept process waits on until the next request answers it) or a result.
 //!
-//! Python's `generate_stream` is an async generator whose `finally` blocks close the process and
-//! remove its files on every exit. Here the stream is a [`generator`]: an error or the end runs
-//! the same cleanup with its audits; a stream dropped mid-step (Python's cancellation) runs it
-//! from a guard, which cannot await the `claude/process_reuse` audit Python's `finally` fires.
+//! The stream is a [`generator`]: an error or the end closes the process and removes its files,
+//! with their audits; a stream dropped mid-step does the same from a guard, which cannot await
+//! the `claude/process_reuse` audit.
+//!
+//! [`install`] downloads and checks Sylvia's copy.
 
-use crate::claude::{
-    check_still_waiting, failure_code, invalid_reason, measured_usage, model_usage, prepare_request,
-    random_uuid4, reported_window, runtime_failure, tool_search, RecordIds, PREFIX, TOOL_SEARCH, WEB_SEARCH,
-};
-use crate::claude_kept::{
-    continuation, kept_processes, process_setting, ContinuationError, Delivery, KeptProcess, KeptState,
-    KEPT_SESSION, PERSISTENT, PROCESS_SWITCH,
-};
-use crate::claude_native::{
-    collect, collect_answer, delete_session, remove_debug_logs, remove_step_folder, session_files, sweep,
-    take_native_route, wait_for_flush, NativeCollection, NativeRoute, TRANSIENT_SESSION,
-};
-use crate::claude_runtime::{
-    documented_context_window, find_runtime, native_environment, runtime_version, ClaudeConnection,
-    DOCUMENTED_CONTEXT_WINDOW_AT,
-};
+pub mod install;
+pub mod process;
+pub mod transcript;
+
 use crate::codex_rpc::python_resolve;
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
-use crate::json_value::is_set;
-use crate::json_value::text_of;
+use crate::json_value::{is_set, text_of, Malformed};
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
+use crate::types::{
+    CacheUsage, LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall,
+};
+use process::{
+    continuation, documented_context_window, find_runtime, kept_processes, native_environment,
+    process_setting, runtime_version, ClaudeConnection, ContinuationError, ContinuationMismatch, Delivery,
+    KeptProcess, KeptState, RuntimeEvent, DOCUMENTED_CONTEXT_WINDOW_AT, KEPT_SESSION, PERSISTENT,
+    PROCESS_SWITCH,
+};
+use transcript::{
+    collect, collect_answer, delete_session, object, prepare_request, random_uuid4, remove_debug_logs,
+    remove_step_folder, session_files, sweep, take_native_route, tool_search, wait_for_flush,
+    NativeCollection, NativeRoute, RecordIds, PREFIX, TOOL_SEARCH, TRANSIENT_SESSION, WEB_SEARCH,
+};
 use futures_util::StreamExt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -46,12 +47,10 @@ use std::time::Duration;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
-/// The ledger's continue record text (`agent._context_ledger.CONTINUE_RECORD_TEXT`), which a
-/// kept process may skip. Lane 4 owns it when the ledger is ported.
+/// The context ledger's continue record text, which a kept process may skip.
 pub const CONTINUE_RECORD_TEXT: &str = "SYLVIA_GM_CONTINUE (application invocation, not player speech): Continue the response to the saved Sylvia conversation, using the committed tool results above.";
 
-/// `_ACTIVE_STEPS`: session ids of steps running in this process, by runtime home (kept out of
-/// the sweep).
+/// Session ids of steps running in this process, by runtime home (kept out of the sweep).
 fn active_steps() -> &'static Mutex<BTreeMap<PathBuf, BTreeSet<String>>> {
     static ACTIVE: OnceLock<Mutex<BTreeMap<PathBuf, BTreeSet<String>>>> = OnceLock::new();
     ACTIVE.get_or_init(Default::default)
@@ -63,10 +62,6 @@ fn discard_active(home: &Path, session_id: &str) {
     }
 }
 
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
-
 fn text(value: &str) -> Json {
     Json::String(value.to_owned())
 }
@@ -75,8 +70,8 @@ fn invalid(message: &str) -> ProviderError {
     ProviderError::new(ErrorKind::InvalidResponse, message)
 }
 
-/// A local failure Python raises raw (an `OSError`, or an accidental `TypeError`): it reaches
-/// the caller as an error the audits and the GM loop treat as local.
+/// A local failure (a file operation, or malformed input): it reaches the caller as an error the
+/// audits and the GM loop treat as local.
 fn local(message: impl Into<String>) -> ProviderError {
     ProviderError::new(ErrorKind::Internal, message)
 }
@@ -88,7 +83,7 @@ fn from_chat(error: crate::chat::ChatError) -> ProviderError {
     }
 }
 
-/// `_Step`: one native reply as it is read.
+/// One native reply as it is read.
 struct Step {
     response: ProviderResponse,
     allowed: BTreeSet<String>,
@@ -132,7 +127,7 @@ impl Step {
     }
 }
 
-/// `_KeepPlan`: what a kept process must hold to serve one ledger request, and its reuse audit.
+/// What a kept process must hold to serve one ledger request, and its reuse audit.
 struct KeepPlan {
     home: PathBuf,
     model: String,
@@ -143,8 +138,9 @@ struct KeepPlan {
     reuse: JsonMap,
 }
 
-/// Why the event loop stopped: a provider error, or one of Python's accidental exceptions
-/// (`AttributeError`, `KeyError`, `TypeError`, `ValueError`), named for the audit.
+/// Why the event loop stopped: a provider error, or a malformed event, named for the audit by
+/// what was wrong (`AttributeError` a field read from a non-object, `KeyError` a missing field,
+/// `TypeError` or `ValueError` a value of the wrong kind, `JSONDecodeError` bad tool input).
 enum Fault {
     Provider(ProviderError),
     Malformed(&'static str),
@@ -158,7 +154,7 @@ impl From<ProviderError> for Fault {
 
 type Read<T> = Result<T, Fault>;
 
-/// `value.get(key)` on a dict, else `AttributeError`.
+/// A field of an object; any other value is malformed.
 fn get<'a>(value: &'a Json, key: &str) -> Read<Option<&'a Json>> {
     match value {
         Json::Object(map) => Ok(map.get(key)),
@@ -166,12 +162,12 @@ fn get<'a>(value: &'a Json, key: &str) -> Read<Option<&'a Json>> {
     }
 }
 
-/// `value.get(key, {})`.
+/// A field of an object, `{}` when it is missing.
 fn get_or_empty(value: &Json, key: &str) -> Read<Json> {
     Ok(get(value, key)?.cloned().unwrap_or_else(|| Json::Object(JsonMap::new())))
 }
 
-/// `value[key]`.
+/// A field that must be there.
 fn item<'a>(value: &'a Json, key: &str) -> Read<&'a Json> {
     match value {
         Json::Object(map) => map.get(key).ok_or(Fault::Malformed("KeyError")),
@@ -179,7 +175,7 @@ fn item<'a>(value: &'a Json, key: &str) -> Read<&'a Json> {
     }
 }
 
-/// `dict(value)` of a dict (a list of pairs or anything else is refused).
+/// A copy of an object; anything else is malformed.
 fn as_dict(value: &Json) -> Read<JsonMap> {
     match value {
         Json::Object(map) => Ok(map.clone()),
@@ -188,7 +184,7 @@ fn as_dict(value: &Json) -> Read<JsonMap> {
     }
 }
 
-/// A key Python's dicts would accept (`blocks[native["index"]]`): anything but a list or dict.
+/// A block index: any value but a list or object.
 fn hashable(value: &Json) -> Read<Json> {
     match value {
         Json::Array(_) | Json::Object(_) => Err(Fault::Malformed("TypeError")),
@@ -196,14 +192,13 @@ fn hashable(value: &Json) -> Read<Json> {
     }
 }
 
-/// `x == "literal"` on any JSON value.
+/// Whether a value is this text.
 fn is_text(value: Option<&Json>, literal: &str) -> bool {
     value.and_then(Json::as_str) == Some(literal)
 }
 
-/// `_AnthropicStreamContent` over Claude Code's stream events, which Python hands it as
-/// `SimpleNamespace`s of the event's dict (its `delta` one too): one native message's ordered
-/// blocks, complete at `message_stop`.
+/// One native message's ordered blocks, built from Claude Code's stream events and complete at
+/// `message_stop`.
 #[derive(Default)]
 struct NativeContent {
     blocks: Vec<(Json, JsonMap)>,
@@ -222,8 +217,6 @@ impl NativeContent {
         match kind.as_str() {
             Some("content_block_start") => {
                 let block = event.get("content_block").ok_or(Fault::Malformed("AttributeError"))?;
-                // `_content_block_dict`: a dict is copied; a non-dict has no `model_dump` and
-                // `vars()` of it fails.
                 let dict = match block {
                     Json::Object(map) => map.clone(),
                     _ => return Err(Fault::Malformed("TypeError")),
@@ -236,8 +229,7 @@ impl NativeContent {
             }
             Some("content_block_delta") => {
                 let delta = event.get("delta").ok_or(Fault::Malformed("AttributeError"))?;
-                // `getattr(delta, "type", "")`: a dict delta is a namespace; any other value
-                // has no such attribute.
+                // A delta that is not an object has no fields.
                 let attribute =
                     |name: &str| -> Option<&Json> { delta.as_object().and_then(|map| map.get(name)) };
                 let field = match attribute("type").and_then(Json::as_str) {
@@ -290,7 +282,7 @@ impl NativeContent {
                 self.completed = true;
                 let mut ordered: Vec<(i64, &JsonMap)> = Vec::new();
                 for (key, block) in &self.blocks {
-                    // `sorted(self.blocks)`: whole-number keys (bools are ints).
+                    // Blocks are ordered by whole-number index; true and false count as 1 and 0.
                     let position = match key {
                         Json::Number(number) if !number.is_f64() => number.as_i64().unwrap_or(0),
                         Json::Bool(flag) => i64::from(*flag),
@@ -381,7 +373,7 @@ impl Drop for KeptGuard {
     }
 }
 
-/// The record names and clock a provider uses; tests supply Python's.
+/// The record names and clock a provider uses; tests supply fixed ones.
 type Uuid4 = Box<dyn FnMut() -> [u8; 16] + Send>;
 type Clock = Box<dyn Fn() -> String + Send + Sync>;
 
@@ -404,8 +396,8 @@ pub struct ClaudeProvider {
 }
 
 impl ClaudeProvider {
-    /// `ClaudeProvider(home, model_info)`. The model's context figures become live: a window
-    /// Claude Code reports is what every holder of this `ModelInfo` plans within.
+    /// A provider for Sylvia's copy under `home`. The model's context figures become live: a
+    /// window Claude Code reports is what every holder of this `ModelInfo` plans within.
     pub fn new(home: &Path, mut model_info: ModelInfo) -> Self {
         let live = model_info.share_live_context();
         let provider = Self {
@@ -434,7 +426,7 @@ impl ClaudeProvider {
         provider
     }
 
-    /// Python's `uuid.uuid4` and `datetime.now(UTC).isoformat`, replaced (tests).
+    /// Fixed record names and clock (tests).
     pub fn with_ids(mut self, uuid4: Uuid4, clock: Clock) -> Self {
         self.uuid4 = Mutex::new(uuid4);
         self.clock = clock;
@@ -464,7 +456,7 @@ impl ClaudeProvider {
         messages: &[Json],
         tools: Option<&[Json]>,
         route: Option<&NativeRoute>,
-    ) -> ProviderResult<crate::claude::PreparedRequest> {
+    ) -> ProviderResult<transcript::PreparedRequest> {
         let mut uuid4 = self.uuid4.lock().expect("uuid source");
         let mut ids = RecordIds { uuid4: &mut **uuid4, now: &*self.clock };
         prepare_request(messages, tools, self.wire(), &self.home.join("workspace"), route, &mut ids)
@@ -477,7 +469,6 @@ impl ClaudeProvider {
         ids.text()
     }
 
-    /// `_keep_plan`.
     fn keep_plan(
         &self,
         messages: &[Json],
@@ -609,7 +600,7 @@ impl ClaudeProvider {
         self.fresh(messages, tools, route.as_ref(), timeout, plan, co).await
     }
 
-    /// `_continue`: serve the request in the kept process, a new prompt or the waiting call's
+    /// Serve the request in the kept process, a new prompt or the waiting call's
     /// answer.
     #[allow(clippy::too_many_arguments)]
     async fn continue_kept(
@@ -737,7 +728,7 @@ impl ClaudeProvider {
         .await;
     }
 
-    /// `_fresh`: start a process from the saved transcript; keep it afterwards when `plan`
+    /// Start a process from the saved transcript; keep it afterwards when `plan`
     /// says so.
     async fn fresh(
         &self,
@@ -856,9 +847,9 @@ impl ClaudeProvider {
         std::fs::create_dir(&step_folder).map_err(|error| local(error.to_string()))?;
         let prepared = self.prepare(messages, tools, route)?;
         let searching = tool_search(&prepared.native_tools);
-        let builtins = crate::claude::builtin_tools(&prepared.native_tools);
+        let builtins = transcript::builtin_tools(&prepared.native_tools);
         if searching {
-            // Deferred tool list (#204): Claude Code's own tool search loads deferred tools.
+            // Claude Code's own tool search loads deferred tools.
             let value = OsString::from("true");
             match environment.iter_mut().find(|(key, _)| key == "ENABLE_TOOL_SEARCH") {
                 Some((_, existing)) => *existing = value,
@@ -1036,7 +1027,7 @@ impl ClaudeProvider {
         outcome
     }
 
-    /// `_run_events`: read one native reply to its end, a Sylvia tool call or a result.
+    /// Read one native reply to its end, a Sylvia tool call or a result.
     #[allow(clippy::too_many_arguments)]
     async fn run_events(
         &self,
@@ -1114,11 +1105,11 @@ impl ClaudeProvider {
         let mut input_usage = JsonMap::new();
         let mut streamed_text = false;
         let mut resolved_model: Option<Json> = None;
-        // Deferred tool list (#204): a step may hold several model requests, each ToolSearch
-        // call answered by Claude Code itself before the model calls a Sylvia tool or narrates.
+        // With deferred tools a step may hold several model requests, each ToolSearch call
+        // answered by Claude Code itself before the model calls a Sylvia tool or narrates.
         let searching = tool_search(&step.tools);
-        // Builder research (#722): Claude Code answers its own WebSearch calls inside the step.
-        let web = crate::claude::web_search(&step.tools);
+        // In Builder research Claude Code answers its own WebSearch calls inside the step.
+        let web = transcript::web_search(&step.tools);
         let mut searched_here = false;
         let mut said_here = false;
         loop {
@@ -1219,7 +1210,7 @@ impl ClaudeProvider {
                             step.not_kept = Some("parallel_calls");
                         } else if keep && web {
                             // A research step's own searches live only in the process's
-                            // journal, so its process is not kept (#722).
+                            // journal, so its process is not kept.
                             step.keepable = false;
                             step.not_kept = Some("web_research");
                         } else if keep && searched_here {
@@ -1469,7 +1460,7 @@ impl ClaudeProvider {
                                     }
                                     searched_here = true;
                                 } else if web && is_text(block.get("name"), WEB_SEARCH) {
-                                    // Claude Code's own web search (#722): answered inside the
+                                    // Claude Code's own web search: answered inside the
                                     // step, never a Sylvia call.
                                 } else {
                                     step.pending.push(Json::Object(block));
@@ -1628,7 +1619,7 @@ impl ClaudeProvider {
         Ok(())
     }
 
-    /// `_audit_searches`: a step's ToolSearch rounds, tools loaded and each round's usage.
+    /// A step's ToolSearch rounds, tools loaded and each round's usage.
     async fn audit_searches(&self, step: &Step) {
         if step.searches.is_empty() {
             return;
@@ -1642,7 +1633,7 @@ impl ClaudeProvider {
         .await;
     }
 
-    /// `_collect_answer`: save the tool-result message a kept process stored for the call it
+    /// Save the tool-result message a kept process stored for the call it
     /// was answered on. Never fatal.
     async fn collect_answer(&self, session: &Session<'_>, call_id: Option<&str>, step: &Step) {
         let Some(route) = session.route else { return };
@@ -1671,7 +1662,7 @@ impl ClaudeProvider {
         on_collected(result).await;
     }
 
-    /// `_collect`: copy the CLI's context records for the ledger, then delete its session file.
+    /// Copy the CLI's context records for the ledger, then delete its session file.
     /// Never fatal.
     async fn collect(
         &self,
@@ -1709,7 +1700,7 @@ impl ClaudeProvider {
         on_collected(result).await;
     }
 
-    /// `_audit_invalid_response`: which check refused a response, never content.
+    /// Which check refused a response, never content.
     async fn audit_invalid_response(
         &self,
         reason: &str,
@@ -1765,7 +1756,7 @@ impl ClaudeProvider {
         .await;
     }
 
-    /// `_audit_model_usage`: the counts and windows Claude Code reports per model, never its
+    /// The counts and windows Claude Code reports per model, never its
     /// price estimate. Returns the reported counts.
     async fn audit_model_usage(
         &self,
@@ -1788,7 +1779,7 @@ impl ClaudeProvider {
         Some(counts)
     }
 
-    /// `_apply_runtime_window`: set or clear the window planned within; a saved allowance can
+    /// Set or clear the window planned within; a saved allowance can
     /// only lower it.
     fn apply_runtime_window(&self, value: Option<i64>, source: &str, observed_at: Option<String>) {
         let model = &self.model;
@@ -1818,7 +1809,7 @@ impl ClaudeProvider {
         });
     }
 
-    /// `_observe_context_window`: plan later requests within the window Claude Code reports.
+    /// Plan later requests within the window Claude Code reports.
     fn observe_context_window(&self, usage_by_model: &Json, resolved_model: &str) {
         if self.reported_window_refused.load(Ordering::SeqCst) {
             return;
@@ -1829,7 +1820,7 @@ impl ClaudeProvider {
         }
     }
 
-    /// `_refuse_reported_window`: Claude refused a request as too large; stop planning within
+    /// Claude refused a request as too large; stop planning within
     /// that window for as long as this provider lives.
     fn refuse_reported_window(&self) {
         let window = self.model.runtime_context_window();
@@ -1845,7 +1836,7 @@ impl ClaudeProvider {
         self.apply_runtime_window(None, "runtime_reported", None);
     }
 
-    /// `release_idle`: close the processes kept for this home and model.
+    /// Close the processes kept for this home and model.
     async fn release(&self) {
         let released = kept_processes().release(Some(&python_resolve(&self.home)), Some(self.wire()));
         Self::close_kept(released).await;
@@ -1867,14 +1858,14 @@ fn make_dir(path: &Path) -> ProviderResult<()> {
     }
 }
 
-/// `_closer`: remove a kept process's private files once the process itself has closed.
+/// Remove a kept process's private files once the process itself has closed.
 fn closer(
     home: &Path,
     config: &Path,
     session_id: &str,
     step: &Path,
     cache: Option<PathBuf>,
-) -> crate::claude_kept::OnClose {
+) -> process::OnClose {
     let (home, config, session_id, step) =
         (home.to_owned(), config.to_owned(), session_id.to_owned(), step.to_owned());
     Box::new(move |_kept| {
@@ -1887,7 +1878,7 @@ fn closer(
     })
 }
 
-/// `_usage(response, usage)`: only measured counts.
+/// Only measured counts.
 fn usage(response: &mut ProviderResponse, reported: &Json) {
     if let Some((tokens, cache)) = measured_usage(reported) {
         response.usage = tokens;
@@ -1903,7 +1894,7 @@ async fn next_event(connection: &ClaudeConnection, timeout: Duration) -> Result<
         .unwrap_or_else(|error| Err(ProviderError::new(ErrorKind::Connection, error.to_string())))
 }
 
-/// `_await_flush`: let the CLI finish writing this step's records before its process closes.
+/// Let the CLI finish writing this step's records before its process closes.
 async fn await_flush(session: &Session<'_>, prompt: Option<&JsonMap>, searches: usize) -> bool {
     let (Some(_), Some(prompt)) = (session.route, prompt) else { return true };
     let (config, session_id, content) =
@@ -1919,7 +1910,7 @@ impl Provider for ClaudeProvider {
         Some(&self.model)
     }
 
-    /// Claude Code's own `WebSearch` runs on Anthropic's servers (#722).
+    /// Claude Code's own `WebSearch` runs on Anthropic's servers.
     fn native_web_search(&self) -> bool {
         true
     }
@@ -1961,5 +1952,239 @@ impl Provider for ClaudeProvider {
 
     fn release_idle(&self) -> BoxFuture<'_, ()> {
         Box::pin(self.release())
+    }
+}
+
+// ── Rules ─────────────────────────────────────────────────────────────────────────────────
+
+/// The words of a failure field the rules below look in: text as it is, and the text inside a
+/// list or an object (its keys and values). Numbers, booleans and null hold no words.
+fn failure_words(value: &Json) -> String {
+    match value {
+        Json::String(text) => text.clone(),
+        Json::Array(items) => items.iter().map(failure_words).collect::<Vec<_>>().join(" "),
+        Json::Object(map) => map
+            .iter()
+            .map(|(key, value)| format!("{key} {}", failure_words(value)))
+            .collect::<Vec<_>>()
+            .join(" "),
+        _ => String::new(),
+    }
+}
+
+/// A native failure classified without reflecting errors that may
+/// echo private inputs.
+pub fn runtime_failure(event: &JsonMap) -> ProviderError {
+    // The runtime reports the status as an integer; any other value is not a status.
+    let status = event.get("api_error_status").and_then(Json::as_i64);
+    let text = ["result", "errors", "error", "subtype"]
+        .iter()
+        .map(|key| event.get(*key).map(failure_words).unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    let status_is = |codes: &[i64]| status.is_some_and(|status| codes.contains(&status));
+    let any = |words: &[&str]| words.iter().any(|word| text.contains(word));
+    if status_is(&[401, 403]) || any(&["not logged in", "authentication", "login required", "oauth"]) {
+        return ProviderError::new(
+            ErrorKind::Authentication,
+            "Sign in again through the Claude runtime. Saved work is kept.",
+        );
+    }
+    if status_is(&[429]) || any(&["rate_limit", "rate limit", "usage limit", "quota"]) {
+        return ProviderError::rate_limit(
+            "Claude reports that your account allowance is unavailable. Check Claude for its reset time.",
+            None,
+        );
+    }
+    if crate::error::is_context_rejection(&text) {
+        return ProviderError::token_limit_rejection();
+    }
+    if status_is(&[404])
+        || any(&["model_not_found", "model not found", "invalid model", "not have access to"])
+    {
+        return ProviderError::new(
+            ErrorKind::ModelNotFound,
+            "This model is unavailable to the selected Claude account. Choose another model.",
+        );
+    }
+    ProviderError::new(
+        ErrorKind::Provider,
+        "Claude did not complete its response. Saved work is kept; no API fallback was started.",
+    )
+}
+
+/// The adapter's own refusals of a response, as audit codes.
+pub fn invalid_reason(message: &str) -> Option<&'static str> {
+    match message {
+        "Claude requested an unavailable or uncorrelated Sylvia operation." => Some("uncorrelated_call"),
+        "Claude did not expose exactly this request's Sylvia tools." => Some("tools_not_exposed"),
+        "Claude could not admit the requested operation under its native permissions." => {
+            Some("operation_not_admitted")
+        }
+        "Claude returned invalid text." => Some("invalid_text"),
+        _ => None,
+    }
+}
+
+/// Check what a kept process wrote while idle: frames that only finish
+/// the reply it was left on are dropped; a result, a further call, a new model message, an
+/// invalid stream or its exit mean it cannot serve this request.
+pub fn check_still_waiting(drained: &[RuntimeEvent]) -> Result<(), ContinuationError> {
+    let moved = || ContinuationError::Mismatch(ContinuationMismatch { reason: "turn_moved_on" });
+    for event in drained {
+        let event = match event {
+            RuntimeEvent::Exited => {
+                return Err(ContinuationError::Mismatch(ContinuationMismatch { reason: "runtime_exited" }))
+            }
+            RuntimeEvent::Failed(_) => return Err(moved()),
+            RuntimeEvent::Event(event) => event,
+        };
+        let kind = event.get("type").and_then(Json::as_str);
+        if matches!(kind, Some("result" | "control_request")) {
+            return Err(moved());
+        }
+        if kind == Some("stream_event") {
+            // A missing or empty `event` has no type.
+            let native = event.get("event").filter(|native| crate::json_value::is_set(Some(native)));
+            let native_type = match native {
+                None => None,
+                Some(Json::Object(map)) => map.get("type"),
+                Some(other) => return Err(ContinuationError::Raw(Malformed::no_field(other, "get").0)),
+            };
+            if native_type.and_then(Json::as_str) == Some("message_start") {
+                return Err(moved());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A content-free code for why a step failed; `cancelled` when the step was dropped.
+pub fn failure_code(error: Option<&ProviderError>, cancelled: bool) -> &'static str {
+    if cancelled {
+        return "cancelled";
+    }
+    let Some(error) = error else { return "local_error" };
+    if error.is(ErrorKind::Timeout) {
+        return "timeout";
+    }
+    if error.is(ErrorKind::IncompleteStream) || error.is(ErrorKind::Connection) {
+        return "connection_lost";
+    }
+    if error.is(ErrorKind::InvalidResponse) {
+        return invalid_reason(&error.message).unwrap_or("invalid_response");
+    }
+    if error.kind == ErrorKind::Internal {
+        return "local_error";
+    }
+    "provider_error"
+}
+
+/// A whole number (not a boolean), at least 0.
+fn count(value: Option<&Json>) -> Option<i64> {
+    match value? {
+        Json::Number(number) if !number.is_f64() => number.as_i64().filter(|value| *value >= 0),
+        _ => None,
+    }
+}
+
+/// Only measured counts, never the CLI's list-price estimates.
+pub fn measured_usage(usage: &Json) -> Option<(TokenUsage, CacheUsage)> {
+    let usage = usage.as_object()?;
+    let prompt = count(usage.get("input_tokens"))?;
+    let output = count(usage.get("output_tokens"))?;
+    let read = count(usage.get("cache_read_input_tokens"));
+    let write = count(usage.get("cache_creation_input_tokens"));
+    let total_prompt = prompt + read.unwrap_or(0) + write.unwrap_or(0);
+    Some((
+        TokenUsage::from_ints(total_prompt, output, total_prompt + output, None),
+        CacheUsage {
+            cache_read_tokens: read,
+            cache_write_tokens: write,
+            cache_miss_tokens: Some(prompt),
+            total_prompt_tokens: total_prompt,
+        },
+    ))
+}
+
+/// The whole-number fields of a result's per-model usage kept for the
+/// audit; the first four add up over a process's life.
+pub const MODEL_USAGE_COUNTS: [&str; 6] = [
+    "inputTokens",
+    "outputTokens",
+    "cacheReadInputTokens",
+    "cacheCreationInputTokens",
+    "contextWindow",
+    "maxOutputTokens",
+];
+
+/// The per-model usage audit's figures: the counts per model, and what the audit records (this
+/// step's share of the totals when `since` holds what the process reported before).
+pub fn model_usage(usage_by_model: &Json, since: Option<&JsonMap>) -> Option<(JsonMap, JsonMap)> {
+    let usage = usage_by_model.as_object()?;
+    let mut counts = JsonMap::new();
+    for (name, row) in usage {
+        let Json::Object(row) = row else { continue };
+        let mut kept = JsonMap::new();
+        for key in MODEL_USAGE_COUNTS {
+            // Whole numbers only.
+            if let Some(value @ Json::Number(number)) = row.get(key) {
+                if !number.is_f64() {
+                    kept.insert(key.into(), value.clone());
+                }
+            }
+        }
+        counts.insert(name.clone(), Json::Object(kept));
+    }
+    let recorded = match since {
+        None => counts.clone(),
+        Some(since) => counts
+            .iter()
+            .map(|(name, row)| {
+                let before = since.get(name).and_then(Json::as_object);
+                let row = row.as_object().expect("a row");
+                let shares = row
+                    .iter()
+                    .map(|(key, value)| {
+                        if MODEL_USAGE_COUNTS[..4].contains(&key.as_str()) {
+                            let earlier =
+                                before.and_then(|before| before.get(key)).and_then(Json::as_i64).unwrap_or(0);
+                            (key.clone(), Json::from(value.as_i64().unwrap_or(0) - earlier))
+                        } else {
+                            (key.clone(), value.clone())
+                        }
+                    })
+                    .collect();
+                (name.clone(), Json::Object(shares))
+            })
+            .collect(),
+    };
+    Some((counts, recorded))
+}
+
+/// The window Claude Code reports for this model in a
+/// result's per-model usage, when it is a plausible figure.
+pub fn reported_window(
+    usage_by_model: &Json,
+    resolved_model: Option<&str>,
+    wire_model_id: &str,
+) -> Option<i64> {
+    let usage = usage_by_model.as_object()?;
+    let rows: Vec<(&String, &JsonMap)> =
+        usage.iter().filter_map(|(name, row)| row.as_object().map(|row| (name, row))).collect();
+    let find = |name: &str| rows.iter().find(|(key, _)| *key == name).map(|(_, row)| *row);
+    // The resolved model's row, else the wire model's; an empty row counts as missing.
+    let first = find(resolved_model.unwrap_or("")).filter(|row| !row.is_empty());
+    let row = match first.or_else(|| find(wire_model_id)) {
+        Some(row) => row,
+        None if rows.len() == 1 => rows[0].1,
+        None => return None,
+    };
+    match row.get("contextWindow") {
+        Some(Json::Number(number)) if !number.is_f64() => {
+            number.as_i64().filter(|value| (512..=10_000_000).contains(value))
+        }
+        _ => None,
     }
 }

@@ -23,9 +23,9 @@ use std::sync::{Arc, Mutex};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::chat::ChatError;
-use sylvia_provider::claude::{self, RecordIds};
-use sylvia_provider::claude_provider::ClaudeProvider;
-use sylvia_provider::claude_runtime::{self, Platform};
+use sylvia_provider::claude::transcript::{self, RecordIds};
+use sylvia_provider::claude::ClaudeProvider;
+use sylvia_provider::claude::process::{self, Platform};
 use sylvia_provider::codex_rpc::python_resolve;
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::provider::BoxFuture;
@@ -272,7 +272,7 @@ async fn run_case(case: &Value, now: &str) -> Vec<String> {
     if case["no_runtime"] != json!(true) {
         let install = home.join("install").join("2.1.322");
         std::fs::create_dir_all(&install).unwrap();
-        std::fs::copy(std::env::current_exe().unwrap(), install.join(claude_runtime::executable_name()))
+        std::fs::copy(std::env::current_exe().unwrap(), install.join(process::executable_name()))
             .unwrap();
     }
     std::fs::write(home.join("standin.json"), json!({"runs": case["runs"]}).to_string()).unwrap();
@@ -336,7 +336,7 @@ async fn run_case(case: &Value, now: &str) -> Vec<String> {
             }
             record["chunks"] = Value::Array(chunks);
         }
-        record["kept"] = json!(sylvia_provider::claude_kept::kept_processes().len());
+        record["kept"] = json!(sylvia_provider::claude::process::kept_processes().len());
         record["figures"] = figures(provider.model_info().unwrap());
         results.push(record);
     }
@@ -431,7 +431,7 @@ fn prepare_cases(vectors: &Value) -> Vec<String> {
         let clock = || now.to_owned();
         let mut ids = RecordIds { uuid4: &mut uuid4, now: &clock };
         let tools = case["tools"].as_array().cloned();
-        let ours = claude::prepare_request(
+        let ours = transcript::prepare_request(
             case["messages"].as_array().unwrap(),
             tools.as_deref(),
             "opus",
@@ -474,7 +474,7 @@ fn environment_cases(vectors: &Value) -> Vec<String> {
     for case in vectors["environments"].as_array().unwrap() {
         let platform =
             Platform { linux: case["linux"].as_bool().unwrap(), windows: case["windows"].as_bool().unwrap() };
-        let ours = claude_runtime::native_environment_for(
+        let ours = process::native_environment_for(
             &pairs(&case["environ"]),
             OsString::from(case["home"].as_str().unwrap()).as_os_str(),
             case["separator"].as_str().unwrap(),
@@ -514,7 +514,7 @@ fn owned_process_check() -> Vec<String> {
     let work = folder("owned");
     let marker = work.join("connection.pid");
     let mut other = std::process::Command::new(&me).arg("--sleep").spawn().unwrap();
-    let connection = claude_runtime::ClaudeConnection::new(
+    let connection = process::ClaudeConnection::new(
         &me,
         &work,
         vec![OsString::from("--sleep"), marker.clone().into_os_string()],
