@@ -77,7 +77,8 @@ fn every_recorded_package_mechanic_context_runs_as_python() {
     let overrides: Json =
         serde_json::from_str(include_str!("vectors/package_mechanic_runs.linux-overrides.json"))
             .expect("valid JSON");
-    // Where the engine differs from Python on purpose (a port difference row), on every platform.
+    // Where the engine now differs from these records on purpose (a port difference row), on every
+    // platform.
     let differences: Json =
         serde_json::from_str(include_str!("vectors/package_mechanic_runs.port-differences.json"))
             .expect("valid JSON");
