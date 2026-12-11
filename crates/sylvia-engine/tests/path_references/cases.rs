@@ -1,7 +1,8 @@
 //! Every effect field that takes a list by name also takes a path into the parameters or the saved
 //! state: `for_each`, `sort`, `initiative` and `request_choice` read the list there, `list_push`,
 //! `list_pop` and `sort` write the changed list back to it, and `reroll` reads its earlier roll
-//! there. A path inside a context variable can't be written, so a change to one is refused.
+//! there. A changed list can be saved only to a name or a saved field: the package check refuses
+//! a change to a path inside a variable, a loop item or an index, and so does the engine.
 
 use super::exec_common;
 use serde_json::{json, Value as Json};
@@ -131,4 +132,42 @@ fn a_change_to_a_path_inside_a_variable_is_refused() {
     ]));
     let refusal = outcome["result"]["error"].as_str().unwrap_or_else(|| panic!("not refused: {outcome}"));
     assert!(refusal.contains("_event.rows"), "{refusal}");
+}
+
+/// The package check's findings for one tool with `effects`.
+fn shape_errors(effects: Json) -> Vec<(String, String)> {
+    let document = exec_common::data_from_json(&json!({"tools": {"main": {"effects": effects}}}));
+    sylvia_engine::ruleset::authoring_shape::runtime_authoring_shape_errors(&document).unwrap()
+}
+
+#[test]
+fn the_package_check_refuses_a_list_change_it_could_not_save() {
+    let errors = shape_errors(json!([
+        {"list_push": {"list": "_event.rows", "value": 1}},
+        {"for_each": {"collection": "combat.order", "as": "row", "do": [
+            {"sort": {"collection": "row.items", "by": "rank"}}]}},
+        {"list_pop": {"list": "hero.items[0]"}, "store_as": "_last"},
+    ]));
+    let paths: Vec<&str> = errors.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "$.tools.main.effects[0].list_push.list",
+            "$.tools.main.effects[1].for_each.do[0].sort.collection",
+            "$.tools.main.effects[2].list_pop.list",
+        ],
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn the_package_check_admits_list_changes_to_names_and_saved_fields() {
+    let errors = shape_errors(json!([
+        {"list_push": {"list": "_ids", "value": 1}},
+        {"list_push": {"list": "hero.weapons", "value": "'sickle'"}},
+        {"sort": {"collection": "combat.order", "by": "initiative_result"}},
+        {"for_each": {"collection": "_event.rows", "as": "_row", "do": [
+            {"list_pop": {"list": "hero.party"}}]}},
+    ]));
+    assert!(errors.is_empty(), "{errors:?}");
 }

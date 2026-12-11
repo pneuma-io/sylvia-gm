@@ -1782,8 +1782,11 @@ the ledger resets. Builder and participant requests do not use it.
   `combatants`, `reroll` `source`, and a `request_choice`'s variable `options`) also takes a path
   into the parameters or the saved state, such as `combat.order` or `actor_state.weapons`. The
   engine reads a path as an expression; `list_push`, `list_pop` and `sort` write the changed list
-  back to it, as `set` writes a field, and a change to a path inside a context variable is
-  refused. A name that isn't a path reads a parameter or variable as before. Before, a path read
+  back to it, as `set` writes a field. Only a saved entity's field or a combat field can take the
+  changed list: the package check (install, import and Builder submit, and so `cargo xtask
+  srd-lite check`) refuses a change to a path inside a context variable, a loop variable or an
+  index, naming the step, and the engine refuses one it reaches anyway. A name that isn't a path
+  reads a parameter or variable as before. Before, a path read
   as nothing: a loop over one ran zero times, so a group fight's turn start reached no combatant
   and the map offered no castable spells (#839), and a push to one replaced the saved list with
   its one new item. This holds for every package, older SRD Lite versions in saved campaigns

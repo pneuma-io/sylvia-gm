@@ -521,13 +521,23 @@ fn write_path(
     items: Vec<Value>,
     ctx: &mut ExecutionContext<'_>,
 ) -> Result<(), ExecError> {
-    if key.starts_with('_') || key.contains('[') {
-        return Err(ExecError::effect(
-            handler,
-            format!("'{key}' is inside a value, so the changed list can't be saved there; use a variable or a saved field"),
-        ));
+    let head = key.split('.').next().unwrap_or_default();
+    let saved = head == "combat"
+        || resolve_entity_ref(head, ctx)
+            .is_some_and(|id| ctx.state_bridge.as_deref().is_some_and(|bridge| bridge.entity_exists(&id)));
+    if !saved || key.contains('[') {
+        return Err(ExecError::effect(handler, write_path_refusal(key)));
     }
     assign_field(ctx, key, Value::list(items))
+}
+
+/// Why a step can't change the list at `key`: only a saved entity's field or a combat field
+/// (`actor_state.items`, `combat.order`) can be written back.
+pub fn write_path_refusal(key: &str) -> String {
+    format!(
+        "'{key}' isn't a saved entity's field or a combat field, so the changed list can't be saved there; \
+         change a variable (`_name`) or a saved field instead"
+    )
 }
 
 /// `_resolve_collection(ref, ctx)`: the list object itself (`live`), or a sequence's members
