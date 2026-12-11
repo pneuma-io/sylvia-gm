@@ -1,15 +1,12 @@
-//! Python's `<` and `>` between values (`max`, `min`, `sorted`), and `list.sort`'s order.
+//! `<` and `>` between values (`max`, `min`, `sorted`), and the sort order.
 
 use super::value::{numeric, numeric_cmp, py_eq, Value};
 use crate::error::EngineError;
 use std::cmp::Ordering;
 
-/// `<` or `>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Order {
-    /// `<`.
     Lt,
-    /// `>`.
     Gt,
 }
 
@@ -29,9 +26,9 @@ impl Order {
     }
 }
 
-/// `left < right` or `left > right` as Python evaluates it: numbers exactly across `int` and
-/// `float` (a NaN compares false), strings by code point, lists and tuples lexicographically,
-/// and anything else the `TypeError` CPython raises.
+/// `left < right` or `left > right`: numbers exactly across int and float (a NaN compares
+/// false), strings by code point, lists and tuples lexicographically, anything else a
+/// `TypeError`.
 pub fn py_order(order: Order, left: &Value, right: &Value) -> Result<bool, EngineError> {
     if let (Some(a), Some(b)) = (numeric(left), numeric(right)) {
         return Ok(numeric_cmp(a, b).is_some_and(|ordering| order.holds(ordering)));
@@ -55,13 +52,13 @@ pub fn py_order(order: Order, left: &Value, right: &Value) -> Result<bool, Engin
     }
 }
 
-/// `sorted(values)`: CPython's `list.sort` on the items.
+/// The values sorted, stably.
 ///
-/// Below 64 items CPython's timsort is one `count_run` and one `binarysort`, ported here
-/// comparison for comparison, so even the first failing comparison (which names the two types)
-/// is Python's. From 64 items a stable merge sort gives the same result for every consistent
-/// order; when items cannot be ordered against each other, or a NaN breaks the order, the
-/// result or the types named in the error may differ (`differences.md`).
+/// Below 64 items this is a run count then a binary insertion sort, comparison for comparison
+/// as 0.4.1's (CPython's timsort) did, so even the first failing comparison, which names the
+/// two types, is the same. From 64 items a stable merge sort gives the same result for every
+/// consistent order; when items can't be ordered against each other, or a NaN breaks the
+/// order, the result or the types named in the error may differ.
 pub fn sorted(values: &[Value]) -> Result<Vec<Value>, EngineError> {
     let mut items = values.to_vec();
     let lt = |a: &Value, b: &Value| py_order(Order::Lt, a, b);
@@ -86,7 +83,7 @@ pub fn sorted(values: &[Value]) -> Result<Vec<Value>, EngineError> {
         });
         return failure.map_or(Ok(items), Err);
     }
-    // count_run
+    // The leading run, reversed if it descends.
     let mut run = 2;
     let descending = lt(&items[1], &items[0])?;
     while run < items.len() {
@@ -99,7 +96,7 @@ pub fn sorted(values: &[Value]) -> Result<Vec<Value>, EngineError> {
     if descending {
         items[..run].reverse();
     }
-    // binarysort(lo, hi, lo + run)
+    // Binary insertion of the rest.
     for start in run..items.len() {
         let pivot = items[start].clone();
         let (mut low, mut high) = (0, start);

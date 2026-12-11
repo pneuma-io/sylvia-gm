@@ -1,55 +1,99 @@
-//! The recursive-descent parser of `runtime/_expression_parser.py` (`Parser`,
-//! `parse_expression`) and its AST.
+//! The expression parser and its syntax tree.
 //!
-//! Ported as it is, quirks included: comparisons do not chain (`1 < 2 < 3` is a parse error),
-//! unary `not` binds tighter than a comparison, and a second index on a field segment replaces
-//! the first (`a[0][1]` reads `a[1]`).
+//! Its quirks are the language's: comparisons do not chain (`1 < 2 < 3` is a parse error), unary
+//! `not` binds tighter than a comparison, and a second index on a field segment replaces the
+//! first (`a[0][1]` reads `a[1]`).
 
 use super::error::ExpressionError;
 use super::token::{tokenize, IntLiteral, Token, TokenType, TokenValue, MAX_NESTING_DEPTH};
 
-/// The collection functions of `runtime/_collections.py` (`FUNCTIONS`).
-pub const COLLECTION_FUNCTIONS: [&str; 12] = [
-    "indices",
-    "portion",
-    "joined",
-    "replaced",
-    "without",
-    "occurrences",
-    "text",
-    "total",
-    "partitions",
-    "one",
-    "ordered",
-    "completions",
-];
-
-/// `_FUNCTION_WHITELIST`, sorted as the parser's error message lists it.
-pub fn function_whitelist() -> Vec<&'static str> {
-    let mut names: Vec<&'static str> = ["max", "min", "abs", "floor", "ceil", "len", "merge"]
-        .into_iter()
-        .chain(COLLECTION_FUNCTIONS)
-        .collect();
-    names.sort_unstable();
-    names
+/// A function expressions can call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Function {
+    Abs,
+    Ceil,
+    Completions,
+    Floor,
+    Indices,
+    Joined,
+    Len,
+    Max,
+    Merge,
+    Min,
+    Occurrences,
+    One,
+    Ordered,
+    Partitions,
+    Portion,
+    Replaced,
+    Text,
+    Total,
+    Without,
 }
 
-/// A literal: `LiteralNode.value`.
+impl Function {
+    /// Every function, sorted by name as the unknown-function message lists them.
+    pub const ALL: [Self; 19] = [
+        Self::Abs,
+        Self::Ceil,
+        Self::Completions,
+        Self::Floor,
+        Self::Indices,
+        Self::Joined,
+        Self::Len,
+        Self::Max,
+        Self::Merge,
+        Self::Min,
+        Self::Occurrences,
+        Self::One,
+        Self::Ordered,
+        Self::Partitions,
+        Self::Portion,
+        Self::Replaced,
+        Self::Text,
+        Self::Total,
+        Self::Without,
+    ];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Abs => "abs",
+            Self::Ceil => "ceil",
+            Self::Completions => "completions",
+            Self::Floor => "floor",
+            Self::Indices => "indices",
+            Self::Joined => "joined",
+            Self::Len => "len",
+            Self::Max => "max",
+            Self::Merge => "merge",
+            Self::Min => "min",
+            Self::Occurrences => "occurrences",
+            Self::One => "one",
+            Self::Ordered => "ordered",
+            Self::Partitions => "partitions",
+            Self::Portion => "portion",
+            Self::Replaced => "replaced",
+            Self::Text => "text",
+            Self::Total => "total",
+            Self::Without => "without",
+        }
+    }
+
+    fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|function| function.name() == name)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Literal {
-    /// `null`.
     None,
-    /// `true` / `false`.
     Bool(bool),
-    /// An integer; beyond `i64` it is refused when evaluated.
+    /// Beyond `i64` it is refused when evaluated.
     Int(IntLiteral),
-    /// A number with a point.
     Float(f64),
-    /// A string literal.
     Str(String),
 }
 
-/// Binary operators, by `BinaryOpNode.operator`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinaryOp {
     And,
@@ -72,7 +116,7 @@ pub enum BinaryOp {
 }
 
 impl BinaryOp {
-    /// The operator string Python stores.
+    /// The operator as the language writes it.
     pub const fn symbol(self) -> &'static str {
         match self {
             Self::And => "and",
@@ -115,31 +159,23 @@ impl BinaryOp {
     }
 }
 
-/// Unary operators, by `UnaryOpNode.operator`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnaryOp {
-    /// `-`.
     Neg,
-    /// `not`.
     Not,
 }
 
 /// One segment of a field path: a name and an optional index expression.
 pub type Segment = (String, Option<Box<Node>>);
 
-/// An AST node.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Node {
-    /// `LiteralNode`.
     Literal(Literal),
-    /// `FieldAccessNode`.
+    /// A field path, such as `actor.hp` or `items[0].name`.
     Field(Vec<Segment>),
-    /// `UnaryOpNode`.
     Unary(UnaryOp, Box<Node>),
-    /// `BinaryOpNode`.
     Binary(BinaryOp, Box<Node>, Box<Node>),
-    /// `FunctionCallNode`.
-    Call(String, Vec<Node>),
+    Call(Function, Vec<Node>),
 }
 
 struct Parser {
@@ -323,7 +359,7 @@ impl Parser {
                     self.advance();
                     let index = self.expression()?;
                     self.expect(TokenType::RBracket)?;
-                    // Python replaces the last segment's index with this one.
+                    // A second index replaces the segment's first.
                     segments.last_mut().expect("a first segment").1 = Some(Box::new(index));
                 }
                 _ => break,
@@ -333,13 +369,13 @@ impl Parser {
     }
 
     fn function_call(&mut self, name: &str) -> ParseResult<Node> {
-        let whitelist = function_whitelist();
-        if !whitelist.contains(&name) {
+        let Some(function) = Function::parse(name) else {
+            let available: Vec<&str> = Function::ALL.map(Function::name).to_vec();
             return Err(ExpressionError::new(format!(
                 "'{name}' is not an available function. Available: {}.",
-                whitelist.join(", ")
+                available.join(", ")
             )));
-        }
+        };
         self.expect(TokenType::LParen)?;
         let mut args = Vec::new();
         if self.peek().kind != TokenType::RParen {
@@ -349,15 +385,24 @@ impl Parser {
             }
         }
         self.expect(TokenType::RParen)?;
-        Ok(Node::Call(name.to_owned(), args))
+        Ok(Node::Call(function, args))
     }
 }
 
-/// `parse_expression(expr)`.
 pub fn parse_expression(expr: &str) -> Result<Node, ExpressionError> {
     let tokens = tokenize(expr)?;
     let mut parser = Parser { tokens, pos: 0, depth: 0 };
     let node = parser.expression()?;
     parser.expect(TokenType::Eof)?;
     Ok(node)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Function;
+
+    #[test]
+    fn functions_are_listed_by_name() {
+        assert!(Function::ALL.windows(2).all(|pair| pair[0].name() < pair[1].name()));
+    }
 }
