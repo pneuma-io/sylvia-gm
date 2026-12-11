@@ -9,8 +9,8 @@ python-comments crates/sylvia-base 2
 python-comments crates/sylvia-compare 0
 python-comments crates/sylvia-domain 358
 python-comments crates/sylvia-engine 549
-python-comments crates/sylvia-owner 768
-python-comments crates/sylvia-provider 912
+python-comments crates/sylvia-owner 767
+python-comments crates/sylvia-provider 842
 python-comments crates/sylvia-store 837
 python-comments xtask 22
 python-comments tests 12
@@ -23,7 +23,7 @@ history-comments crates/sylvia-compare 1
 history-comments crates/sylvia-domain 28
 history-comments crates/sylvia-engine 26
 history-comments crates/sylvia-owner 192
-history-comments crates/sylvia-provider 186
+history-comments crates/sylvia-provider 183
 history-comments crates/sylvia-store 53
 history-comments crates/sylvia-update-signing 0
 history-comments xtask 11
@@ -39,7 +39,7 @@ name-only-docs crates/sylvia-compare 1
 name-only-docs crates/sylvia-domain 149
 name-only-docs crates/sylvia-engine 310
 name-only-docs crates/sylvia-owner 277
-name-only-docs crates/sylvia-provider 245
+name-only-docs crates/sylvia-provider 235
 name-only-docs crates/sylvia-store 345
 name-only-docs xtask 5
 
@@ -72,7 +72,7 @@ lint-allows crates/sylvia-base 0
 lint-allows crates/sylvia-domain 2
 lint-allows crates/sylvia-engine 15
 lint-allows crates/sylvia-owner 18
-lint-allows crates/sylvia-provider 18
+lint-allows crates/sylvia-provider 17
 lint-allows crates/sylvia-store 8
 lint-allows xtask 1
 lint-allows src-tauri/src 0
