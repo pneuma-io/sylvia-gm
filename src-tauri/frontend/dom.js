@@ -13,6 +13,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---- HTML escape (prevent injection from projection text) ----
+  /** @param {unknown} text */
   function escapeHtml(text) {
     if (text == null) return '';
     return String(text)
@@ -23,7 +24,11 @@
       .replace(/'/g, '&#39;');
   }
 
-  // Split table cells while preserving escaped pipes and inline-code content.
+  /**
+   * Split table cells while preserving escaped pipes and inline-code content.
+   * @param {string | undefined} value
+   * @returns {string[] | null}
+   */
   function splitNarrationTableRow(value) {
     const cells = [];
     let cell = '';
@@ -53,22 +58,30 @@
     return cells.length >= 2 ? cells : null;
   }
 
+  /** @param {string[] | null} cells */
   function isNarrationTableSeparator(cells) {
     return Array.isArray(cells) && cells.length >= 2 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
   }
 
   // Render the bounded, player-facing Markdown subset used by Builder and GM TALK.
   // Raw HTML is escaped and links are admitted only for explicitly safe schemes.
+  /** @param {unknown} value */
   function renderNarrationMarkdown(value) {
     const lines = String(value || '')
       .replace(/\r\n?/g, '\n')
       .split('\n');
     const rendered = [];
+    /** @type {string[]} */
     let paragraph = [];
+    /** @type {'ul' | 'ol' | null} */
     let listKind = null;
+    /** @type {string[]} */
     let listItems = [];
+    /** @type {string[]} */
     let quoteLines = [];
+    /** @type {string | null} */
     let codeFence = null;
+    /** @type {string[]} */
     let codeLines = [];
 
     const flushParagraph = () => {
@@ -168,13 +181,14 @@
       }
       const unordered = line.match(/^\s*[-+*]\s+(.+)$/);
       const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
-      if (unordered || ordered) {
+      const listItem = unordered || ordered;
+      if (listItem) {
         flushParagraph();
         flushQuote();
         const nextKind = unordered ? 'ul' : 'ol';
         if (listKind && listKind !== nextKind) flushList();
         listKind = nextKind;
-        listItems.push((unordered || ordered)[1]);
+        listItems.push(listItem[1]);
         continue;
       }
       flushList();
@@ -186,9 +200,11 @@
     return rendered.join('');
   }
 
+  /** @param {unknown} value */
   function renderNarrationInline(value) {
+    /** @type {string[]} */
     const protectedValues = [];
-    const protect = (html) => {
+    const protect = (/** @type {string} */ html) => {
       const marker = `\u0000${protectedValues.length}\u0000`;
       protectedValues.push(html);
       return marker;
@@ -220,6 +236,7 @@
     return text.replace(/\u0000(\d+)\u0000/g, (_match, index) => protectedValues[Number(index)] || '');
   }
 
+  /** @param {string} value */
   function safeNarrationUrl(value) {
     const target = String(value || '').trim();
     if (/^#[A-Za-z0-9_-]+$/.test(target)) return target;
@@ -231,6 +248,10 @@
     }
   }
 
+  /**
+   * @param {{ kind?: string, attempt_id?: string, sequence?: number | null, action_id?: string,
+   *   safe_payload?: { action_id?: string, interruption_id?: string } } | null | undefined} projection
+   */
   function narrationProjectionIdentity(projection) {
     const kind = String((projection && projection.kind) || '');
     const attemptId = projection && projection.attempt_id;
@@ -238,11 +259,15 @@
       return `narration-${attemptId}-${kind}`;
     }
     if (projection && projection.sequence != null) return `sequence-${projection.sequence}`;
+    /** @type {{ action_id?: string, interruption_id?: string }} */
     const payload = (projection && projection.safe_payload) || {};
     return `${kind}-${payload.action_id || (projection && projection.action_id) || payload.interruption_id || ''}`;
   }
 
-  // The desktop host rejects with "owner_code: message"; a status line shows only the owner's words.
+  /**
+   * The desktop host rejects with "owner_code: message"; a status line shows only the owner's words.
+   * @param {any} error  whatever was thrown
+   */
   function ownerErrorText(error) {
     return String(error?.message || error || '')
       .replace(/^Error:\s*/, '')
@@ -250,6 +275,10 @@
       .trim();
   }
 
+  /**
+   * @param {string} fallback
+   * @param {unknown} error
+   */
   function friendlyCommandError(fallback, error) {
     const detail = String(error || '')
       .replace(/^Error:\s*/, '')
@@ -259,7 +288,11 @@
     return `${fallback}: ${detail}`;
   }
 
-  // A lost upload receipt leaves the saved outcome unknown until reconnect/reconciliation.
+  /**
+   * A lost upload receipt leaves the saved outcome unknown until reconnect/reconciliation.
+   * @param {string} operation
+   * @param {any} error  whatever was thrown
+   */
   function uploadCommandError(operation, error) {
     return friendlyCommandError(
       `${operation} ${error?.code === 'outcome_unknown' ? 'status unconfirmed' : 'failed'}`,

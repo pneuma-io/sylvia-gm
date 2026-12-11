@@ -17,6 +17,18 @@
   ]);
   // ---- End of imports ----
 
+  /**
+   * A configured model, as the owner lists it in model_choices.
+   * @typedef {object} ModelChoice
+   * @property {string} provider_id
+   * @property {string} model_id
+   * @property {string} [provider_name]
+   * @property {string} [model_name]
+   * @property {string[]} [supported_reasoning_efforts]
+   * @property {Record<string, string>} [reasoning_mode_defaults]
+   */
+  /** A select option: [value, label]. @typedef {[string, string]} OptionPair */
+
   // ---- Safe owner-projected configured models ----
   async function refreshModelChoices() {
     const select = $('model-choice');
@@ -44,7 +56,7 @@
     try {
       const choices = (await state.bridge.model_choices()) || [];
       state.modelChoices = choices.filter(
-        (choice) =>
+        (/** @type {Partial<ModelChoice> | null} */ choice) =>
           choice &&
           typeof choice.provider_id === 'string' &&
           choice.provider_id &&
@@ -65,7 +77,7 @@
       return;
     }
     const options = state.modelChoices
-      .map((choice, index) => {
+      .map((/** @type {ModelChoice} */ choice, /** @type {number} */ index) => {
         const label = `${choice.provider_name || choice.provider_id} · ${choice.model_name || choice.model_id}`;
         return `<option value="${index}">${escapeHtml(label)}</option>`;
       })
@@ -74,14 +86,15 @@
     chatSelect.innerHTML = '<option value="">Choose a model</option>' + options;
     const configuredDefault = state.providerSettings && state.providerSettings.default_model;
     const defaultIndex = state.modelChoices.findIndex(
-      (choice) =>
+      (/** @type {ModelChoice} */ choice) =>
         configuredDefault &&
         choice.provider_id === configuredDefault.provider_id &&
         choice.model_id === configuredDefault.model_id,
     );
     select.value = defaultIndex >= 0 ? String(defaultIndex) : '';
     const chatIndex = state.modelChoices.findIndex(
-      (choice) => choice.provider_id === chatSelection?.provider_id && choice.model_id === chatSelection?.model_id,
+      (/** @type {ModelChoice} */ choice) =>
+        choice.provider_id === chatSelection?.provider_id && choice.model_id === chatSelection?.model_id,
     );
     chatSelect.value = chatIndex >= 0 ? String(chatIndex) : '';
     select.disabled = false;
@@ -97,6 +110,7 @@
         : 'Choose a default for new Builder and Game Master chats.';
   }
   // What new chats start with, in the words the Settings card uses.
+  /** @param {ModelChoice} choice */
   function chatDefaultsSummary(choice) {
     const start = window.SylviaChatStart;
     if (!start) return choice.model_name || choice.model_id;
@@ -120,7 +134,9 @@
       return;
     }
     const saved = state.providerSettings?.chat_defaults || {};
+    /** @type {OptionPair[]} */
     const efforts = start.effortOptions(choice, null);
+    /** @type {OptionPair[]} */
     const speeds = start.speedOptions(choice);
     let effort = reset ? saved.reasoning_effort || start.MODE_DEFAULT : effortSelect.value || start.MODE_DEFAULT;
     let speed = reset ? saved.speed || start.STANDARD : speedSelect.value || start.STANDARD;
@@ -133,7 +149,8 @@
       if (reset) speeds.push([speed, `${speed} (not on this model: new chats use Standard)`]);
       else speed = start.STANDARD;
     }
-    const optionHtml = ([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
+    const optionHtml = (/** @type {OptionPair} */ [value, label]) =>
+      `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
     effortSelect.innerHTML = efforts.map(optionHtml).join('');
     effortSelect.value = effort;
     speedSelect.innerHTML = speeds.map(optionHtml).join('');
@@ -151,8 +168,15 @@
   // it offers; it never calls a model and is kept out of application startup.
   async function refreshSavedSubscriptionCapabilities() {
     if (state.subscriptionCapabilitiesChecked || !state.bridge?.chatgpt_connection) return;
-    const provider = state.providerSettings?.configured?.find((item) => item.provider_id === 'chatgpt_subscription');
-    if (!provider?.models?.some((model) => model.transport === 'codex_app_server' && model.service_tiers == null))
+    const provider = state.providerSettings?.configured?.find(
+      (/** @type {{ provider_id: string }} */ item) => item.provider_id === 'chatgpt_subscription',
+    );
+    if (
+      !provider?.models?.some(
+        (/** @type {{ transport?: string, service_tiers?: unknown }} */ model) =>
+          model.transport === 'codex_app_server' && model.service_tiers == null,
+      )
+    )
       return;
     state.subscriptionCapabilitiesChecked = true;
     try {
@@ -171,6 +195,7 @@
   // otherwise start by itself. Returns null only when the person cancels; nothing has
   // been sent. With no configured model there is nothing to choose, so the start goes
   // ahead unchanged and the usual missing-provider handling applies.
+  /** @param {{ role: string, title: string, action: string, model?: ModelChoice | null }} request */
   async function chooseChatStart(request) {
     const model = request.model || defaultModelChoice() || state.modelChoices[0] || null;
     if (!model) return {};
@@ -195,7 +220,8 @@
     const saved = once || modelState?.current;
     const configured = saved
       ? state.modelChoices.find(
-          (choice) => choice.provider_id === saved.provider_id && choice.model_id === saved.model_id,
+          (/** @type {ModelChoice} */ choice) =>
+            choice.provider_id === saved.provider_id && choice.model_id === saved.model_id,
         )
       : null;
     const unavailable = Boolean(saved && !configured);
@@ -223,8 +249,8 @@
     });
     const query = $('chat-model-search').value.trim().toLowerCase();
     const matches = state.modelChoices
-      .map((choice, index) => ({ choice, index }))
-      .filter((item) => {
+      .map((/** @type {ModelChoice} */ choice, /** @type {number} */ index) => ({ choice, index }))
+      .filter((/** @type {{ choice: ModelChoice, index: number }} */ item) => {
         const choice = item.choice;
         const searchable =
           `${choice.provider_name || choice.provider_id} ` +
@@ -234,7 +260,7 @@
     $('chat-model-results').innerHTML = matches.length
       ? matches
           .map(
-            ({ choice, index }) =>
+            (/** @type {{ choice: ModelChoice, index: number }} */ { choice, index }) =>
               `<button type="button" class="chat-model-result" data-chat-model-index="${index}" ` +
               `role="option" aria-selected="${index === selectedIndex ? 'true' : 'false'}">` +
               `<span>${escapeHtml(choice.model_name || choice.model_id)}</span>` +
@@ -256,7 +282,7 @@
     if (!configuredDefault) return null;
     return (
       state.modelChoices.find(
-        (choice) =>
+        (/** @type {ModelChoice} */ choice) =>
           choice.provider_id === configuredDefault.provider_id && choice.model_id === configuredDefault.model_id,
       ) || null
     );
@@ -297,9 +323,11 @@
     renderReasoningPicker();
     document.querySelectorAll('[data-panel-action-id]').forEach((button) => {
       const surface = state.panelProjection?.surfaces.find(
-        (item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
+        (/** @type {{ id: string }} */ item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
       );
-      const action = surface?.actions?.find((item) => item.id === button.dataset.panelActionId);
+      const action = surface?.actions?.find(
+        (/** @type {{ id: string }} */ item) => item.id === button.dataset.panelActionId,
+      );
       button.disabled =
         !hasIdleSession ||
         !state.activeCampaignId ||
@@ -313,6 +341,7 @@
     $('chat-reasoning-popover').hidden = true;
     $('chat-reasoning-btn').setAttribute('aria-expanded', 'false');
   }
+  /** @param {string | null | undefined} value */
   function reasoningLabel(value) {
     if (!value || value === 'provider_default') return 'Provider default';
     if (value === 'xhigh') return 'X-High';
@@ -335,18 +364,24 @@
       $('chat-reasoning-hint').textContent = '';
       return;
     }
-    const choiceFor = (selection) =>
+    /** @returns {ModelChoice | undefined} */
+    const choiceFor = (/** @type {{ provider_id: string, model_id: string } | null | undefined} */ selection) =>
       state.modelChoices.find(
-        (choice) => choice.provider_id === selection?.provider_id && choice.model_id === selection?.model_id,
+        (/** @type {ModelChoice} */ choice) =>
+          choice.provider_id === selection?.provider_id && choice.model_id === selection?.model_id,
       );
     const currentChoice = choiceFor(saved.modelState?.current);
-    const options = (choice, selected) => {
+    const options = (
+      /** @type {ModelChoice | undefined} */ choice,
+      /** @type {string | null | undefined} */ selected,
+    ) => {
       const native = Array.isArray(choice?.supported_reasoning_efforts) ? choice.supported_reasoning_efforts : [];
       const mapped = reasoningLabel(choice?.reasoning_mode_defaults?.[state.activeSessionRole]);
+      /** @type {OptionPair[]} */
       const values = [
         ['mode_default', `Mode default (${mapped})`],
         ['provider_default', 'Provider default'],
-        ...native.map((value) => [value, reasoningLabel(value)]),
+        ...native.map((/** @type {string} */ value) => /** @type {OptionPair} */ ([value, reasoningLabel(value)])),
       ];
       if (selected && !values.some(([value]) => value === selected))
         values.push([selected, `${reasoningLabel(selected)} (unavailable — choose another)`]);
@@ -377,8 +412,12 @@
       `Reasoning: ${$('chat-reasoning-hint').textContent}${speedName ? ` Speed: ${speedName}.` : ''}`,
     );
   }
-  // This chat's speed sits with its effort. Tiers come from the answering model's
-  // capabilities; returns the requested tier's name, or '' for standard speed.
+  /**
+   * This chat's speed sits with its effort. Tiers come from the answering model's
+   * capabilities; returns the requested tier's name, or '' for standard speed.
+   * @param {{ speed?: { supported?: string[], current?: string, effective_request?: string } } | null} saved
+   * @param {boolean} disabled
+   */
   function renderSpeedPicker(saved, disabled) {
     const select = $('chat-speed-current');
     const hint = $('chat-speed-hint');
@@ -386,6 +425,7 @@
     const start = window.SylviaChatStart;
     const speed = saved?.speed || null;
     const choice = { speed_options: Array.isArray(speed?.supported) ? speed.supported : [] };
+    /** @type {OptionPair[]} */
     const options = start ? start.speedOptions(choice) : [['standard', 'Standard']];
     const current = speed?.current || 'standard';
     if (!options.some(([value]) => value === current)) {
@@ -406,6 +446,7 @@
         : start.speedNote(choice, speed.effective_request || 'standard');
     return speed.effective_request ? start.speedLabel(choice, speed.effective_request) : '';
   }
+  /** @param {string} speed */
   async function switchSessionSpeed(speed) {
     const sessionId = state.activeSessionId;
     const saved = state.sessionReasoning;
@@ -438,6 +479,10 @@
     $('chat-reasoning-popover').hidden = false;
     $('chat-reasoning-btn').setAttribute('aria-expanded', 'true');
   }
+  /**
+   * @param {string} mode
+   * @param {string | null} effort  null for Mode default
+   */
   async function switchSessionReasoning(mode, effort) {
     const sessionId = state.activeSessionId;
     const saved = state.sessionReasoning;
@@ -495,6 +540,7 @@
       status.textContent = friendlyCommandError('The defaults for new chats could not be changed', e);
     }
   }
+  /** @param {string} mode  'current' for this chat, 'global' to make it the default too */
   async function switchSelectedSessionModel(mode) {
     const selected = selectedModelChoice();
     if (
@@ -541,7 +587,8 @@
       if (!selectedActivityMatches(activity)) return null;
       const current = state.sessionReasoning?.modelState?.current;
       const index = state.modelChoices.findIndex(
-        (choice) => choice.provider_id === current?.provider_id && choice.model_id === current?.model_id,
+        (/** @type {ModelChoice} */ choice) =>
+          choice.provider_id === current?.provider_id && choice.model_id === current?.model_id,
       );
       if (index >= 0) {
         $('chat-model-choice').value = String(index);

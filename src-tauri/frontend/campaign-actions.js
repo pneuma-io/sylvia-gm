@@ -65,6 +65,16 @@
   ]);
   // ---- End of imports ----
 
+  /**
+   * A model the person chose, with the effort and speed of a Game Master start when it has them.
+   * @typedef {object} ChatStart
+   * @property {string} provider_id
+   * @property {string} model_id
+   * @property {string} [reasoning_effort]
+   * @property {string} [speed]
+   */
+
+  /** @param {{ displayName?: string, initialPrompt?: string }} [options] */
   async function startBuilderChat(options = {}) {
     if (!state.bridge || !state.bridge.create_builder_chat) return;
     // Without a default, Builder starts with the first configured model; the owner
@@ -100,6 +110,7 @@
       setInlineStatus('Builder chat could not start');
     }
   }
+  /** @param {{ campaign_id: string, dm_session_id: string, dm_turn_id: string, dm_attempt_id: string }} result */
   async function openReadyCampaign(result) {
     let activity = null;
     const previousSelection = [state.view, state.activeCampaignId, state.activeSessionId];
@@ -163,6 +174,7 @@
     }
   }
   // Ready-party retries retain their draft identity/model; New Campaign creates a fresh interview.
+  /** @param {{ provider_id: string, model_id: string, operation_id?: string } | null} [draftRequest] */
   async function startCampaignBuilder(draftRequest = null) {
     if (!state.bridge || !state.bridge.create_guided_campaign_draft) return;
     hideConstructionPanel(false);
@@ -297,7 +309,7 @@
       updateCampaignPartyActionAvailability();
     }
   }
-  // `chosenStart` is the Game Master start already chosen for this handoff, if any.
+  /** @param {ChatStart | null} [chosenStart]  the Game Master start already chosen for this handoff */
   async function finalizeSelectedConstruction(chosenStart = null) {
     if (!state.activeCampaignId || !state.bridge || !state.bridge.finalize_campaign_construction) return;
     const openingCampaignId = state.activeCampaignId;
@@ -334,7 +346,8 @@
       }
       if (start?.provider_id) {
         selected = state.modelChoices.find(
-          (choice) => choice.provider_id === start.provider_id && choice.model_id === start.model_id,
+          (/** @type {ChatStart} */ choice) =>
+            choice.provider_id === start.provider_id && choice.model_id === start.model_id,
         ) || { provider_id: start.provider_id, model_id: start.model_id };
       }
       setInlineStatus('Admitting plan and handing off…', 'construction');
@@ -421,9 +434,18 @@
       });
     }
   }
+  /**
+   * @typedef {{ session_id: string, role?: string, status?: string }} SessionSummary
+   * @typedef {{ campaign_id: string, display_name?: string, turn_status?: string, sessions?: SessionSummary[] }} CampaignSummary
+   */
+  /** @returns {CampaignSummary | null} */
   function selectedIndexEntry() {
-    return state.campaigns.find((entry) => entry.campaign_id === state.activeCampaignId) || null;
+    return (
+      state.campaigns.find((/** @type {CampaignSummary} */ entry) => entry.campaign_id === state.activeCampaignId) ||
+      null
+    );
   }
+  /** @returns {SessionSummary | null} */
   function selectedSessionEntry(entry = selectedIndexEntry()) {
     if (!entry || !Array.isArray(entry.sessions)) return null;
     return entry.sessions.find((session) => session.session_id === state.activeSessionId) || null;
@@ -433,7 +455,8 @@
     const campaignSession = selectedSessionEntry();
     if (campaignSession) return campaignSession;
     const chat = state.builderChats.find(
-      (entry) => entry.session && entry.session.session_id === state.activeSessionId,
+      (/** @type {{ session?: SessionSummary }} */ entry) =>
+        entry.session && entry.session.session_id === state.activeSessionId,
     );
     return chat ? chat.session : null;
   }
@@ -502,6 +525,10 @@
   let playFocusTracked = false;
   let focusParkedOnTitle = false;
   const PLAY_CONTROLS = '#player-input, #send-btn, #stop-btn, #ooc-input, .retry-card, #home-view, #session-title';
+  /**
+   * @param {Element | null | undefined} element
+   * @returns {element is Element}
+   */
   function focusUsable(element) {
     return Boolean(
       element &&
@@ -512,8 +539,9 @@
     );
   }
   let lastPointerDown = -Infinity;
+  /** @param {FocusEvent} event */
   function trackPlayFocus(event) {
-    const element = event.target;
+    const element = /** @type {Element | null} */ (event.target);
     if (event.type === 'focusin') {
       playFocusTracked = Boolean(element?.closest?.(PLAY_CONTROLS));
       if (element !== $('session-title')) focusParkedOnTitle = false;
@@ -583,7 +611,7 @@
       state.activeCampaignId === campaignId &&
       state.activeSessionId === sessionId &&
       campaignId &&
-      state.campaigns.some((entry) => entry.campaign_id === campaignId)
+      state.campaigns.some((/** @type {CampaignSummary} */ entry) => entry.campaign_id === campaignId)
     ) {
       await openCampaign(campaignId, sessionId);
     }
@@ -749,6 +777,7 @@
     setInlineStatus('Campaign Draft · narrative play', 'construction');
   }
   // Keep archive results visible in the Settings panel where the operation began.
+  /** @param {string} message */
   function setCampaignDataStatus(message) {
     $('campaign-data-status').textContent = message;
   }
@@ -804,8 +833,11 @@
       $('campaign-sequel-source').innerHTML =
         '<option value="">Choose an adventure…</option>' +
         catalog
-          .filter((item) => item.kind === 'campaign_plan')
-          .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}</option>`)
+          .filter((/** @type {{ kind: string }} */ item) => item.kind === 'campaign_plan')
+          .map(
+            (/** @type {{ id: string, title: string }} */ item) =>
+              `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}</option>`,
+          )
           .join('');
       $('campaign-sequel-status').textContent =
         'Choose an adventure to check its exact world and rules. You can also author a compatible next adventure in Builder.';
@@ -830,16 +862,23 @@
       if (!sequelSelectionIsCurrent(dialog) || sourceId !== $('campaign-sequel-source').value) return;
       dialog.preview = preview;
       const initial = preview.source_initial_state || {};
-      const facts = (initial.facts || []).map((item) => (typeof item === 'string' ? item : item.fact));
+      const facts = (initial.facts || []).map((/** @type {string | { fact: string }} */ item) =>
+        typeof item === 'string' ? item : item.fact,
+      );
       $('campaign-sequel-review').innerHTML =
         `<h3>${escapeHtml(preview.title)}</h3><p>${escapeHtml(preview.summary)}</p>` +
         `<p>${escapeHtml(preview.warning)}</p>` +
-        `<p><strong>Retained characters:</strong> ${preview.participants.map((item) => escapeHtml(item.name)).join(', ') || 'Current campaign party'}</p>` +
+        `<p><strong>Retained characters:</strong> ${preview.participants.map((/** @type {{ name: string }} */ item) => escapeHtml(item.name)).join(', ') || 'Current campaign party'}</p>` +
         (preview.ending.choice === 'finish' && preview.ending.has_after_story
           ? '<p><strong>This campaign already chose its after-story.</strong> Review the saved future in history. The next adventure must follow those events.</p>'
           : '') +
         '<h4>New sequence</h4><ol>' +
-        preview.acts.map((item) => `<li>Act ${item.number}: ${escapeHtml(item.title)}</li>`).join('') +
+        preview.acts
+          .map(
+            (/** @type {{ number: number, title: string }} */ item) =>
+              `<li>Act ${item.number}: ${escapeHtml(item.title)}</li>`,
+          )
+          .join('') +
         '</ol>' +
         '<details><summary>Retained story for review</summary>' +
         '<p>This excerpt includes up to 64 recent history entries and current facts. The complete saved history remains authoritative.</p>' +
@@ -856,7 +895,9 @@
         )}</pre></details>` +
         '<details><summary>Review preparation and setup assumptions (contains story spoilers)</summary>' +
         '<p>Authored starting facts are shown for compatibility review. They are not applied to the campaign.</p>' +
-        (facts.length ? '<ul>' + facts.map((item) => `<li>${escapeHtml(item)}</li>`).join('') + '</ul>' : '') +
+        (facts.length
+          ? '<ul>' + facts.map((/** @type {string} */ item) => `<li>${escapeHtml(item)}</li>`).join('') + '</ul>'
+          : '') +
         `<pre>${escapeHtml(preview.source_markdown)}</pre>` +
         '<details><summary>Exact authored setup</summary>' +
         `<pre>${escapeHtml(
@@ -948,7 +989,10 @@
       bindings: context.accepted_plan?.bindings,
       boundaries: context.accepted_plan?.boundaries,
       current_scene: context.current_scene,
-      participants: context.participants.map((item) => ({ id: item.id, name: item.data.name })),
+      participants: context.participants.map((/** @type {{ id: string, data: { name: string } }} */ item) => ({
+        id: item.id,
+        name: item.data.name,
+      })),
       recent_facts: context.facts.slice(-64),
       recent_history: context.recent_history,
       ending: context.ending,
@@ -990,7 +1034,8 @@
     try {
       const listen = window.__TAURI__?.event?.listen;
       if (listen) {
-        unlisten = await listen('campaign-export-writing', ({ payload }) => {
+        /** @typedef {{ payload?: { export_id?: string } }} ExportWriting */
+        unlisten = await listen('campaign-export-writing', (/** @type {ExportWriting} */ { payload }) => {
           if (finished || payload?.export_id !== exportId) return;
           setCampaignDataStatus(
             `Exporting ${name ? `“${name}”` : 'the campaign'}… This can take a few ` +
@@ -1035,7 +1080,8 @@
       setCampaignDataStatus(`Recovered ${result.file_name || 'campaign archive'}`);
     } catch (e) {
       // Read the owner's code from the raw rejection; the shown text drops it.
-      const collision = String(e?.message ?? e).includes('portable_recovery_campaign_collision');
+      const error = /** @type {{ message?: string } | null | undefined} */ (e);
+      const collision = String(error?.message ?? e).includes('portable_recovery_campaign_collision');
       setCampaignDataStatus(
         collision
           ? 'This campaign already exists here. Your current campaign is unchanged.'
