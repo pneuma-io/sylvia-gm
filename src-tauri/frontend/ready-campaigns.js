@@ -1,18 +1,70 @@
 // @ts-check
 /* Prepared scenarios use owner-validated copies; opening narration is a separate step. */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
 
+  /**
+   * @typedef {object} ReadyMember
+   * @property {string} name
+   * @property {string} role
+   * @property {string} summary
+   * @property {string} [profile]
+   * @property {{ id: string, level: number }[]} classes
+   */
+  /**
+   * A prepared adventure in the owner's catalog.
+   * @typedef {object} ReadyEntry
+   * @property {string} id
+   * @property {string} title
+   * @property {string} content_sha256
+   * @property {string} [summary]
+   * @property {ReadyMember[]} [party]
+   */
+  /**
+   * A Start in flight: `basis` is the JSON of [template, content hash, name, provider, model].
+   * @typedef {{ basis: string, operation_id: string, reasoning_effort?: string, speed?: string }} StartRequest
+   */
+  /**
+   * @typedef {object} CustomRequest
+   * @property {'customize'} kind
+   * @property {string} operation_id
+   * @property {string} template_id
+   * @property {string} expected_content_sha256
+   * @property {string} title
+   * @property {string} draft_provider_id
+   * @property {string} draft_model_id
+   */
+  /**
+   * @typedef {object} ReadyCampaignOptions
+   * @property {Document} document
+   * @property {Storage} [storage]
+   * @property {() => string} uuid
+   * @property {() => Promise<ReadyEntry[]>} catalog
+   * @property {(command: object) => Promise<any>} start
+   * @property {(command: object) => Promise<any>} customize
+   * @property {() => Promise<any>} model  the chosen start, `{ cancelled: true }`, or null without a model
+   * @property {() => { provider_id: string, model_id: string } | null} [customizationModel]
+   * @property {(fallback: string, error: unknown) => string} error
+   * @property {(result: any) => Promise<void>} onStarted
+   * @property {(row: { id: string, title: string }, result: any, draftRequest: object) => Promise<void>} onCustomize
+   */
+
+  /** @param {ReadyCampaignOptions} options */
   function create(options) {
+    // Typed loosely, as SylviaDom's $: each caller knows which control it asked for.
+    /** @type {(id: string) => any} */
     const node = (id) => options.document.getElementById(id);
     const dialog = node('ready-campaign-dialog');
+    /** @type {ReadyEntry[]} */
     let entries = [];
+    /** @type {StartRequest | null} */
     let request = null;
     let busy = false;
     let choosing = false;
+    /** @type {CustomRequest | null} */
     let customRequest = null;
     const storageKey = 'sylvia-ready-campaign-pending';
-    const persist = (value) => {
+    const persist = (/** @type {StartRequest | CustomRequest | null} */ value) => {
       try {
         if (value) options.storage?.setItem(storageKey, JSON.stringify(value));
         else options.storage?.removeItem(storageKey);
@@ -20,11 +72,12 @@
         /* The in-memory request still permits an exact retry. */
       }
     };
-    const status = (text) => {
+    const status = (/** @type {string} */ text) => {
       node('ready-campaign-status').textContent = text;
     };
     const selected = () => entries.find((row) => row.id === node('ready-campaign-choice').value);
-    const pendingCommand = (value) => {
+    // `value` is saved JSON or the in-memory request; only a complete Start comes back.
+    const pendingCommand = (/** @type {any} */ value) => {
       try {
         const fields = JSON.parse(value.basis);
         if (
@@ -37,6 +90,7 @@
           return null;
         const [template_id, expected_content_sha256, display_name, provider_id, model_id] = fields;
         // The Game Master effort and speed chosen for this start travel with every retry.
+        /** @type {Record<string, string>} */
         const chosen = {};
         for (const field of ['reasoning_effort', 'speed']) {
           if (typeof value[field] === 'string' && value[field]) chosen[field] = value[field];
@@ -54,7 +108,8 @@
         return null;
       }
     };
-    const pendingCustomization = (value) => {
+    /** @returns {CustomRequest | null} */
+    const pendingCustomization = (/** @type {any} */ value) => {
       if (
         value?.kind !== 'customize' ||
         ['operation_id', 'template_id', 'expected_content_sha256', 'title', 'draft_provider_id', 'draft_model_id'].some(
@@ -72,7 +127,7 @@
         draft_model_id: value.draft_model_id,
       };
     };
-    const lock = (value) => {
+    const lock = (/** @type {boolean} */ value) => {
       busy = value;
       for (const id of [
         'ready-campaign-choice',
@@ -104,7 +159,7 @@
       for (const member of row?.party || []) {
         const item = options.document.createElement('li');
         const classes = member.classes.map((value) => `${value.id} ${value.level}`).join(', ');
-        const part = (tag, className, text) => {
+        const part = (/** @type {string} */ tag, /** @type {string} */ className, /** @type {string} */ text) => {
           const element = options.document.createElement(tag);
           element.className = className;
           element.textContent = text;
@@ -147,6 +202,7 @@
       }
       status('The party is prepared. Starting makes a separate editable campaign.');
     }
+    /** @param {{ template_id: string, display_name: string }} [preferred]  the Start to keep selected */
     async function refreshCatalog(preferred) {
       const rememberedStart = request;
       const rememberedCustomization = customRequest;
@@ -186,7 +242,7 @@
           customRequest = customization;
           node('ready-campaign-customize').textContent = 'Resume party customization';
           status(`Resume the previous customization of ${customization.title} before preparing another party.`);
-        } else if (previous) {
+        } else if (previous && preferred) {
           node('ready-campaign-name').value = preferred.display_name;
         }
       } catch (error) {
@@ -234,7 +290,7 @@
           basis: JSON.stringify([row.id, row.content_sha256, displayName, model.provider_id, model.model_id]),
           operation_id: `ready-${options.uuid()}`,
         };
-        for (const field of ['reasoning_effort', 'speed']) {
+        for (const field of /** @type {const} */ (['reasoning_effort', 'speed'])) {
           if (typeof model[field] === 'string' && model[field]) request[field] = model[field];
         }
       }
@@ -256,7 +312,7 @@
         await options.onStarted(result);
       } catch (error) {
         const notCreated =
-          error?.code === 'ready_campaign_not_created' ||
+          /** @type {{ code?: string } | null | undefined} */ (error)?.code === 'ready_campaign_not_created' ||
           (typeof error === 'string' && error.startsWith('ready_campaign_not_created:'));
         if (notCreated) {
           request = null;
@@ -277,12 +333,14 @@
       if (busy || (!row && !customRequest) || request) return;
       if (!customRequest) {
         const model = options.customizationModel?.();
+        // Without a resumed customization the guard above has a selected row.
+        const entry = /** @type {ReadyEntry} */ (row);
         customRequest = {
           kind: 'customize',
           operation_id: `ready-custom-${options.uuid()}`,
-          template_id: row.id,
-          expected_content_sha256: row.content_sha256,
-          title: row.title,
+          template_id: entry.id,
+          expected_content_sha256: entry.content_sha256,
+          title: entry.title,
           draft_provider_id: model?.provider_id || 'unconfigured.local',
           draft_model_id: model?.model_id || 'unconfigured.model',
         };
@@ -317,7 +375,7 @@
     node('ready-campaign-close').addEventListener('click', () => {
       if (!busy) dialog.close();
     });
-    dialog.addEventListener('cancel', (event) => {
+    dialog.addEventListener('cancel', (/** @type {Event} */ event) => {
       if (busy) event.preventDefault();
     });
     return { open, start, customize };

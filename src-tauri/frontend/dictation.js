@@ -1,12 +1,40 @@
 // @ts-check
 /* Dictation owns temporary capture and draft edits, never message submission. */
-(function (root, factory) {
+(function (/** @type {any} */ root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SylviaDictation = api;
 })(typeof window === 'undefined' ? globalThis : window, () => {
   'use strict';
 
+  /** The composer draft: its text, selection and a revision that changes with every edit. */
+  /** @typedef {{ text: string, start: number, end: number, revision: unknown }} DictationDraft */
+  /** @typedef {{ start: number, end: number }} DraftSelection */
+  /** A live microphone capture: stop() resolves with the transcript. */
+  /** @typedef {{ stop(): Promise<unknown>, cancel(): void }} DictationCapture */
+  /**
+   * One dictation, from starting the microphone until its text is inserted or dropped.
+   * @typedef {object} DictationAttempt
+   * @property {unknown} context  the chat it belongs to
+   * @property {DictationDraft} initial
+   * @property {DraftSelection} selection
+   * @property {AbortController} abort
+   * @property {DictationCapture | null} capture
+   * @property {unknown} [timer]
+   */
+  /** @typedef {{ context: unknown, before: string, after: string, revision: unknown, start: number, end: number }} DictationUndo */
+  /**
+   * @typedef {object} DictationOptions
+   * @property {{ start(options: { signal: AbortSignal }): Promise<DictationCapture> }} backend
+   * @property {() => unknown} context  the selected chat, or nothing
+   * @property {() => DictationDraft} draft
+   * @property {(text: string, caret: number) => void} replace
+   * @property {(snapshot: object) => void} changed
+   * @property {(callback: () => void, ms: number) => unknown} [timer]
+   * @property {(handle: any) => void} [clear]
+   */
+
+  /** @type {Record<string, string>} */
   const failures = {
     permission: 'Microphone permission was denied. Allow microphone access, then try again. Your draft is kept.',
     device:
@@ -30,12 +58,17 @@
 
   // A backend starts only on explicit action and returns stop() -> text plus cancel().
   // It must release capture on abort and keep audio/transcripts out of routine diagnostics.
+  /** @param {DictationOptions} options */
   function create({ backend, context, draft, replace, changed, timer = setTimeout, clear = clearTimeout }) {
+    /** @type {DictationAttempt | null} */
     let active = null;
+    /** @type {{ context: unknown, text: string } | null} */
     let review = null;
+    /** @type {DictationUndo | null} */
     let undo = null;
     let status = { phase: 'idle', message: '' };
     let statusContext = context();
+    /** @type {unknown} */
     let noticeRevision = null;
 
     const snapshot = () => ({
@@ -45,13 +78,19 @@
         undo && undo.context === context() && undo.after === draft().text && undo.revision === draft().revision,
       ),
     });
+    /**
+     * @param {string} phase
+     * @param {string} message
+     */
     const publish = (phase, message) => {
       status = { phase, message };
       statusContext = context();
       noticeRevision = phase === 'idle' && message ? draft().revision : null;
       changed(snapshot());
     };
+    /** @param {DictationAttempt} attempt */
     const current = (attempt) => active === attempt && attempt.context === context();
+    /** @param {DictationAttempt} attempt */
     const release = (attempt) => {
       clear(attempt.timer);
       attempt.abort.abort();
@@ -61,12 +100,20 @@
         /* Capture cleanup must not erase the draft. */
       }
     };
+    /**
+     * @param {DictationAttempt} attempt
+     * @param {string | undefined} code
+     */
     const fail = (attempt, code) => {
       if (!current(attempt)) return;
       active = null;
       release(attempt);
-      publish('error', failures[code] || failures.provider);
+      publish('error', failures[/** @type {string} */ (code)] || failures.provider);
     };
+    /**
+     * @param {DictationAttempt} attempt
+     * @param {number} duration
+     */
     const deadline = (attempt, duration) => {
       clear(attempt.timer);
       attempt.timer = timer(() => fail(attempt, 'timeout'), duration);
@@ -100,6 +147,11 @@
     }
 
     // Insert exactly once. A stale result needs an explicit insert at the current selection.
+    /**
+     * @param {string} text
+     * @param {DraftSelection} selection
+     * @param {{ context: unknown }} expected
+     */
     function insert(text, selection, expected) {
       if (expected.context !== context()) return false;
       const before = draft();
@@ -128,7 +180,10 @@
       if (active || !context()) return;
       const initial = draft();
       const selection =
-        redo && snapshot().canUndo ? { start: undo.start, end: undo.end } : { start: initial.start, end: initial.end };
+        redo && snapshot().canUndo
+          ? { start: /** @type {DictationUndo} */ (undo).start, end: /** @type {DictationUndo} */ (undo).end }
+          : { start: initial.start, end: initial.end };
+      /** @type {DictationAttempt} */
       const attempt = { context: context(), initial, selection, abort: new AbortController(), capture: null };
       active = attempt;
       review = null;
@@ -144,7 +199,10 @@
         publish('recording', 'Recording. Press Stop dictation to transcribe, or Cancel dictation.');
         deadline(attempt, 120000);
       } catch (error) {
-        fail(attempt, typeof error === 'string' ? error : error?.code);
+        fail(
+          attempt,
+          typeof error === 'string' ? error : /** @type {{ code?: string } | null | undefined} */ (error)?.code,
+        );
       }
     }
 
@@ -177,10 +235,14 @@
           );
         }
       } catch (error) {
-        fail(attempt, typeof error === 'string' ? error : error?.code);
+        fail(
+          attempt,
+          typeof error === 'string' ? error : /** @type {{ code?: string } | null | undefined} */ (error)?.code,
+        );
       }
     }
 
+    /** @param {unknown} text */
     function insertReview(text) {
       if (!review || active || review.context !== context()) return false;
       if (!String(text).trim()) return false;
@@ -190,7 +252,8 @@
 
     function undoInsertion() {
       if (active || !snapshot().canUndo) return;
-      replace(undo.before, undo.start);
+      const last = /** @type {DictationUndo} */ (undo);
+      replace(last.before, last.start);
       undo = null;
       publish('idle', 'Dictation undone. Your previous draft is restored.');
     }

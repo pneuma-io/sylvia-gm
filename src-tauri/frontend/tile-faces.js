@@ -1,18 +1,25 @@
 // @ts-check
 /* Original vector tile artwork. Face identities come only from admitted presentation data. */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
+  /** @typedef {{ family: 'mahjong', kind: number, red?: boolean }} TileFace */
   const numerals = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
   const honors = ['東', '南', '西', '北', '', '發', '中'];
   const names = ['East', 'South', 'West', 'North', 'White dragon', 'Green dragon', 'Red dragon'];
+  /**
+   * @param {any} face
+   * @returns {face is TileFace}
+   */
   function valid(face) {
     return face?.family === 'mahjong' && Number.isInteger(face.kind) && face.kind >= 0 && face.kind < 34;
   }
+  /** @param {unknown} face */
   function describe(face) {
     if (!valid(face)) return 'Tile';
     if (face.kind >= 27) return names[face.kind - 27];
     return `${face.red ? 'Red ' : ''}${(face.kind % 9) + 1} of ${['characters', 'circles', 'bamboo'][Math.floor(face.kind / 9)]}`;
   }
+  /** @type {Record<number, [number, number][]>} */
   const spots = {
     1: [[20, 28]],
     2: [
@@ -76,6 +83,7 @@
       [31, 45],
     ],
   };
+  /** @param {TileFace} face */
   function artwork(face) {
     const rank = (face.kind % 9) + 1,
       suit = Math.floor(face.kind / 9);
@@ -116,6 +124,10 @@
       return `<rect x="8" y="10" width="24" height="36" rx="2" fill="none" stroke="#326479" stroke-width="2.5"/><rect x="11" y="13" width="18" height="30" rx="1" fill="none" stroke="#326479" stroke-width=".7"/>`;
     return `<text x="20" y="40" font-size="33" fill="${honor === 5 ? green : honor === 6 ? red : ink}">${honors[honor]}</text>`;
   }
+  /**
+   * @param {unknown} face
+   * @param {boolean} [back]
+   */
   function render(face, back = false) {
     if (back) return '<span class="table-tile table-tile-back" aria-hidden="true"><i></i></span>';
     if (!valid(face)) return '';

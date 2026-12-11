@@ -5,9 +5,13 @@
 // keyed by Ruleset identity, in the version-1 shape a Ruleset package will later carry as ui/panel-look.json.
 (function () {
   'use strict';
+  /** @typedef {{ theme: Record<string, string>, widgets: Record<string, string> }} LookBase */
+  /** @typedef {{ style: string, fields: Record<string, string[]> }} WidgetLook */
+  /** @typedef {{ base: string, theme: Record<string, string>, widgets: Record<string, WidgetLook> }} Look */
 
   // Named bases: default PanelTheme values and default PanelWidget styles. Values a base does not let a Ruleset
   // declare (ornament such as plate shapes or map ground) are the base's CSS, keyed by data-panel-look.
+  /** @type {Readonly<Record<string, LookBase>>} */
   const BASES = Object.freeze({
     neutral: {
       theme: { accent: '#9db5d4', ally: '#4fd1b5', hostile: '#ff7b6e', resource: '#b39dff', heading: 'sans' },
@@ -42,6 +46,7 @@
   });
 
   // Every built-in PanelWidget style by renderer. A renderer not listed has one style, `plain`.
+  /** @type {Readonly<Record<string, string[]>>} */
   const STYLES = Object.freeze({
     party: ['roster', 'squad-strip', 'adventurer-cards'],
     unit_list: ['sheet', 'operator', 'character-sheet'],
@@ -51,8 +56,10 @@
   });
 
   // Fields a style accepts, each a short list of identities (for example the order ability scores are shown in).
+  /** @type {Readonly<Record<string, string[]>>} */
   const STYLE_FIELDS = Object.freeze({ 'character-sheet': ['abilities'] });
 
+  /** @type {Readonly<Record<string, string>>} */
   const HEADINGS = Object.freeze({
     sans: 'var(--font-sans)',
     serif: 'var(--font-serif)',
@@ -61,6 +68,7 @@
   const COLOURS = ['accent', 'ally', 'hostile', 'resource'];
 
   // The declarations. Keys are Ruleset identities as projected in `ruleset_id`.
+  /** @type {Readonly<Record<string, unknown>>} */
   const RULESET_LOOKS = Object.freeze({
     // SRD (D&D 5e): the published sizzle reel's fantasy look.
     'sylvia.srd-lite.bg3': {
@@ -80,8 +88,9 @@
   const identity = /^[a-z][a-z0-9_]{0,63}$/;
 
   // Relative luminance of a #rrggbb colour (WCAG 2).
+  /** @param {string} hex */
   function luminance(hex) {
-    const channel = (offset) => {
+    const channel = (/** @type {number} */ offset) => {
       const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
       return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
     };
@@ -89,6 +98,7 @@
   }
 
   // A declared colour must be #rrggbb and read at 3:1 or better on the darkest panel card of any session theme.
+  /** @param {unknown} value */
   function readableColour(value) {
     if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) return false;
     const card = luminance('#252038');
@@ -96,6 +106,7 @@
   }
 
   // The complete look for a Ruleset: its declaration validated over its base, or the neutral look.
+  /** @param {unknown} rulesetId */
   function resolve(rulesetId) {
     const declared =
       typeof rulesetId === 'string' && Object.prototype.hasOwnProperty.call(RULESET_LOOKS, rulesetId)
@@ -106,6 +117,10 @@
 
   // Validate one version-1 declaration over its base. Anything unknown or unreadable falls back to the base, and a
   // declaration that is not version 1 is the neutral look.
+  /**
+   * @param {any} declared
+   * @returns {Look}
+   */
   function fromDeclaration(declared) {
     const valid = Boolean(
       declared &&
@@ -124,11 +139,13 @@
       if (Object.prototype.hasOwnProperty.call(HEADINGS, declared.theme.heading))
         theme.heading = declared.theme.heading;
     }
+    /** @type {Record<string, WidgetLook>} */
     const widgets = {};
     for (const [renderer, styles] of Object.entries(STYLES)) {
       const entry = valid && declared.widgets && declared.widgets[renderer];
       const style = typeof entry === 'string' ? entry : entry && typeof entry === 'object' ? entry.style : null;
       const chosen = styles.includes(style) ? style : base.widgets[renderer];
+      /** @type {Record<string, string[]>} */
       const fields = {};
       for (const field of STYLE_FIELDS[chosen] || []) {
         const value = entry && typeof entry === 'object' && entry.fields ? entry.fields[field] : null;
@@ -145,18 +162,27 @@
   }
 
   // The style a renderer draws with in a resolved look (`plain` for renderers with one style).
+  /**
+   * @param {Look | null | undefined} look
+   * @param {string} renderer
+   * @returns {WidgetLook}
+   */
   function widget(look, renderer) {
     return (look && look.widgets[renderer]) || { style: 'plain', fields: {} };
   }
 
   // Apply a resolved look to a document root: the base name for its CSS and the PanelTheme values as custom properties.
+  /**
+   * @param {HTMLElement} root
+   * @param {Look} look
+   */
   function apply(root, look) {
     root.dataset.panelLook = look.base;
     for (const key of COLOURS) root.style.setProperty(`--look-${key}`, look.theme[key]);
     root.style.setProperty('--look-heading-font', HEADINGS[look.theme.heading]);
   }
 
-  globalThis.SylviaPanelLooks = Object.freeze({
+  /** @type {any} */ (globalThis).SylviaPanelLooks = Object.freeze({
     resolve,
     fromDeclaration,
     widget,

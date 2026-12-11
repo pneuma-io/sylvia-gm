@@ -1161,19 +1161,11 @@
       ...live,
     ].filter(Boolean);
     if (!cards.length) {
-      const openingPending =
-        activityIsWorking(activity) && String(activity.attemptId || '').startsWith('attempt-campaign-start-');
       const message =
-        displayStatus === 'loading'
-          ? '<div>Loading saved game controls…</div>'
-          : openingPending
-            ? '<div>Game Master is opening the campaign…</div>' +
-              '<div class="muted">The opening narration is still in progress.</div>'
-            : '<div>The DM is ready.</div>';
+        displayStatus === 'loading' ? '<div>Loading saved game controls…</div>' : '<div>The DM is ready.</div>';
       updateChronology(
         container,
-        '<div class="empty-state" data-chronology-key="empty-dm">' +
-          `<div class="empty-icon">${openingPending ? '◇' : '◆'}</div>${message}</div>`,
+        `<div class="empty-state" data-chronology-key="empty-dm"><div class="empty-icon">◆</div>${message}</div>`,
         () => {},
       );
       return;

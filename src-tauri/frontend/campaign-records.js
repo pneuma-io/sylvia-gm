@@ -6,6 +6,12 @@
   // ---- Imports ----
   const { escapeHtml } = window.SylviaDom;
   // ---- End of imports ----
+  /** @typedef {{ category: string, text: string }} RecordNote */
+  /**
+   * @typedef {{ id: string, name?: string, kind?: string, attributes?: Record<string, unknown>,
+   *   notes?: RecordNote[] }} CampaignRecord
+   */
+  /** @typedef {{ id: string, title: string, records?: CampaignRecord[], notes?: RecordNote[] }} RecordSection */
 
   // Expanded records and the World filter survive the panel being drawn again on a new revision.
   /** @type {Set<string>} */
@@ -33,19 +39,26 @@
     }
     return String(value);
   }
-  /** One line under a record's name: its summary, else the start of its description. */
+  /**
+   * One line under a record's name: its summary, else the start of its description.
+   * @param {CampaignRecord} record
+   */
   function recordLine(record) {
     const attributes = record.attributes || {};
     const text = attributeValue(attributes.summary) || attributeValue(attributes.description);
     return text.length > 160 ? `${text.slice(0, 157)}…` : text;
   }
-  /** The attribute the summary line shows in full, so the opened record doesn't repeat it. */
+  /**
+   * The attribute the summary line shows in full, so the opened record doesn't repeat it.
+   * @param {CampaignRecord} record
+   */
   function lineKey(record) {
     const attributes = record.attributes || {};
     if (attributeValue(attributes.summary)) return 'summary';
     const description = attributeValue(attributes.description);
     return description && description.length <= 160 ? 'description' : null;
   }
+  /** @param {RecordNote[] | undefined} notes */
   function notesMarkup(notes) {
     if (!Array.isArray(notes) || !notes.length) return '';
     return (
@@ -60,16 +73,26 @@
       '</ul>'
     );
   }
-  /** The text the World filter matches: name, summary line and notes. */
+  /**
+   * The text the World filter matches: name, summary line and notes.
+   * @param {CampaignRecord} record
+   */
   function recordSearch(record) {
     return [record.name, recordLine(record), ...(record.notes || []).map((note) => note.text)].join(' ').toLowerCase();
   }
-  /** Whether the World filter hides `record`. */
+  /**
+   * Whether the World filter hides `record`.
+   * @param {CampaignRecord} record
+   */
   function filteredOut(record) {
     const wanted = filterText.trim().toLowerCase();
     return Boolean(wanted) && !recordSearch(record).includes(wanted);
   }
-  /** One record. The Party's are never filtered; the World's follow the filter (`filterable`). */
+  /**
+   * One record. The Party's are never filtered; the World's follow the filter.
+   * @param {CampaignRecord} record
+   * @param {boolean} filterable
+   */
   function recordMarkup(record, filterable) {
     const shownInLine = lineKey(record);
     const rows = Object.entries(record.attributes || {})
@@ -96,11 +119,13 @@
   function renderCampaignRecordsPanel(surface) {
     const data = surface.data || {};
     if (data.view === 'party') {
+      /** @type {CampaignRecord[]} */
       const records = Array.isArray(data.records) ? data.records : [];
       return records.length
         ? records.map((record) => recordMarkup(record, false)).join('')
         : `<div class="panel-empty">${escapeHtml(data.empty || 'No party recorded yet.')}</div>`;
     }
+    /** @type {RecordSection[]} */
     const sections = Array.isArray(data.sections) ? data.sections : [];
     const body = sections
       .map((section) => {
@@ -130,7 +155,10 @@
       body
     );
   }
-  /** Hide the World records that don't match the filter, and sections left empty. */
+  /**
+   * Hide the World records that don't match the filter, and sections left empty.
+   * @param {ParentNode} root
+   */
   function applyFilter(root) {
     const wanted = filterText.trim().toLowerCase();
     root.querySelectorAll('[data-record-search]').forEach((element) => {
@@ -155,7 +183,7 @@
     (event) => {
       const target = /** @type {HTMLDetailsElement | null} */ (event.target);
       const id = target?.getAttribute?.('data-record-id');
-      if (!id) return;
+      if (!target || !id) return;
       if (target.open) expanded.add(id);
       else expanded.delete(id);
     },
