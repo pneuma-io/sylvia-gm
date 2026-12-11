@@ -155,6 +155,22 @@ fn undeclared(pairs: &[(Data, Data)], allowed: &[&str]) -> EngineResult<Vec<Data
 
 struct Collector {
     errors: Vec<(String, String)>,
+    /// The loop variables (`for_each` and `aoe` `as`) in scope at the current effect.
+    loops: Vec<String>,
+}
+
+/// The list fields a step changes and saves back: (handler, field).
+const LIST_WRITES: [(&str, &str); 3] = [("list_push", "list"), ("list_pop", "list"), ("sort", "collection")];
+
+/// Whether a changed list at `reference` can be saved: a name (a variable or parameter), or a path
+/// into a saved entity's field or the combat state. A path inside a context variable, a loop
+/// variable or an index (`[0]`) can't be.
+fn writable_list(reference: &str, loops: &[String]) -> bool {
+    if !reference.contains('.') && !reference.contains('[') {
+        return true;
+    }
+    let head = reference.split('.').next().unwrap_or_default();
+    !reference.contains('[') && !head.starts_with('_') && !loops.iter().any(|name| name == head)
 }
 
 impl Collector {
@@ -241,9 +257,39 @@ impl Collector {
                             "undeclared effect-body field",
                         );
                     }
+                    for (writer, field) in LIST_WRITES {
+                        if *handler != writer {
+                            continue;
+                        }
+                        if let Some(Data::Str(reference)) = body.get_str(field) {
+                            if !writable_list(reference, &self.loops) {
+                                self.push(
+                                    format!("{item_path}.{handler}.{field}"),
+                                    "a list step saves its changed list only to a variable, a parameter, a saved \
+                                     entity's field or a combat field, not inside a variable, a loop item or an index",
+                                );
+                            }
+                        }
+                    }
+                    let loop_name = match *handler {
+                        "for_each" => {
+                            Some(body.get_str("as").and_then(|v| data_ops::text(Some(v))).unwrap_or("_item"))
+                        }
+                        "aoe" => Some(
+                            body.get_str("as").and_then(|v| data_ops::text(Some(v))).unwrap_or("_aoe_target"),
+                        ),
+                        _ => None,
+                    };
                     for branch in ["on_true", "on_false", "do", "consequence"] {
                         if let Some(nested) = body.get_str(branch) {
+                            let scoped = branch == "do" && loop_name.is_some();
+                            if scoped {
+                                self.loops.push(loop_name.unwrap_or_default().to_owned());
+                            }
                             self.effects(Some(nested), &format!("{item_path}.{handler}.{branch}"))?;
+                            if scoped {
+                                self.loops.pop();
+                            }
                         }
                     }
                 }
@@ -258,7 +304,7 @@ impl Collector {
 /// `runtime_authoring_shape_errors(raw)`: `(path, message)` for executable keys the runtime
 /// would ignore, at most 16.
 pub fn runtime_authoring_shape_errors(raw: &Data) -> EngineResult<Vec<(String, String)>> {
-    let mut collector = Collector { errors: Vec::new() };
+    let mut collector = Collector { errors: Vec::new(), loops: Vec::new() };
     let Data::Dict(_) = raw else { return Ok(collector.errors) };
     if let Some(Data::Dict(tools)) = raw.get_str("tools").or(Some(&Data::Dict(Vec::new()))) {
         for (name, tool) in tools {

@@ -1,0 +1,8 @@
+{
+  "purpose": "Records the Rust engine now makes on purpose where the frozen Python's differ, on every platform. Port difference row 90: a list_push to a saved field's path appends to the saved list; Python pushed into a variable named after the path, so these concentration casts saved no concentration target.",
+  "row": 90,
+  "records": {
+    "56d83b6277fa5ce7e5df47dd11be58071267b00c0d65434ec528c4bcfcc10929": {"outcome_sha256": "55773888255f500013d5a7077f2f205c54142668a5de58073edcf4a448fb4059", "status": "committed"},
+    "c07bce043f1ee201e1f17bd7677727574f76ca820d489c12cdc9825cfc9665d2": {"outcome_sha256": "3c36d024f185486ea6d583ddcdae0c322fb6a6aba25289f8c8ac455620794b29", "status": "committed"}
+  }
+}

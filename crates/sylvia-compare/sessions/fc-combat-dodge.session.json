@@ -3,7 +3,7 @@
   "description": "test_fc_campaign_journey's `dodge` case with fixed identities, where the player wins initiative: Dera prepared, the encounter started, the player's Dodge, and the Campaign File settled.",
   "standin": true,
   "env": {
-    "SYLVIA_GM_FIXED_IDS": "fc-combat-2"
+    "SYLVIA_GM_FIXED_IDS": "fc-combat-2.2"
   },
   "summarise_tables": [
     "^package_",

@@ -460,13 +460,17 @@ preparation (`sylvia-agent`), which `sylvia-app` can't depend on.
   - the same with the wolf 300 ft away;
   - on the same map after the fight ended (mapped exploration);
   - with no map and no fight (theatre of the mind). SRD Lite starts every fight on a map, so
-    theatre of the mind is out of combat.
+    theatre of the mind is out of combat;
+  - in the mapped fight on the wolf's turn, so creature tools act (SRD Lite 0.3.32);
+  - in a mapped group fight of the bard and two wolves, the bard's turn begun (SRD Lite 0.3.32).
 - **Generated calls, for every public tool in the package record**, built from its schema:
-  - choices only, with every fact omitted, in the mapped fight and in mapped exploration;
+  - choices only, with every fact omitted, in the mapped fight, in mapped exploration, on the
+    wolf's turn and in the group fight;
   - with facts that contradict the map, in the same two;
   - with the target out of range (the far fight);
   - with random schema-valid values: every model-visible input, optional ones and facts
-    included, any integer in range, and an id nothing is saved under;
+    included, any integer in range, and an id nothing is saved under, in the mapped fight and
+    on the wolf's turn;
   - in theatre of the mind, with each needed fact missing.
 
   The 117 implemented spells run through all five shapes as `begin_srd_spell_action`,

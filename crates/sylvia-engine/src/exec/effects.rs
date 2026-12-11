@@ -361,7 +361,16 @@ fn handle_set(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecEr
         ctx.vars.insert(field, value);
         return Ok(());
     }
-    let (head, path) = field.split_once('.').map_or((field.as_str(), ""), |(a, b)| (a, b));
+    assign_field(ctx, &field, value)
+}
+
+/// `set`'s write of a saved field: an entity's field (`actor_state.items`), or else a combat field.
+pub(crate) fn assign_field(
+    ctx: &mut ExecutionContext<'_>,
+    field: &str,
+    value: Value,
+) -> Result<(), ExecError> {
+    let (head, path) = field.split_once('.').unwrap_or((field, ""));
     let entity_id = resolve_entity_ref(head, ctx);
     let exists = entity_id
         .as_deref()
