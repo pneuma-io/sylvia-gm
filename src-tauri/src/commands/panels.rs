@@ -1,8 +1,8 @@
 //! Host commands: game panels, player actions, action sequences and mechanics choices.
 
+use crate::owner_bridge::owner_call_async;
 use serde_json::{json, Value};
 use tauri::WebviewWindow;
-use crate::owner_bridge::owner_call_async;
 
 #[tauri::command]
 pub async fn campaign_panels(
@@ -25,12 +25,8 @@ pub async fn action_sequence(
     session_id: String,
     sequence_id: Option<String>,
 ) -> Result<Value, String> {
-    owner_call_async(
-        window,
-        "action_sequence",
-        json!({"session_id":session_id,"sequence_id":sequence_id}),
-    )
-    .await
+    owner_call_async(window, "action_sequence", json!({"session_id":session_id,"sequence_id":sequence_id}))
+        .await
 }
 
 #[tauri::command]
@@ -60,6 +56,10 @@ pub async fn player_action_availability(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn execute_panel_action(
     window: WebviewWindow,
     campaign_id: String,
@@ -89,6 +89,10 @@ pub async fn execute_panel_action(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn panel_action_receipt(
     window: WebviewWindow,
     campaign_id: String,
@@ -116,6 +120,10 @@ pub async fn panel_action_receipt(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn preview_panel_action(
     window: WebviewWindow,
     campaign_id: String,
@@ -143,6 +151,10 @@ pub async fn preview_panel_action(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn execute_player_action(
     window: WebviewWindow,
     campaign_id: String,
@@ -195,6 +207,10 @@ pub async fn preview_player_action(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn resolve_mechanics_choice(
     window: WebviewWindow,
     campaign_id: String,
