@@ -163,7 +163,7 @@ async function showReplies(page, count) {
 }
 
 // Wait until Story has settled: its box, content height and scroll position unchanged over
-// consecutive frames (#623). A fixed number of frames is not enough: a layout change can reach
+// consecutive frames. A fixed number of frames is not enough: a layout change can reach
 // Story through a resize the browser reports a frame later (the composer rewrapping, say), and
 // a measurement taken between that layout and Story's re-pin saw the newest reply out of view.
 async function settled(page) {
@@ -447,7 +447,7 @@ test('map resize observers are replaced, not accumulated, across renders and lea
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
-    // Track observers still observing, and every callback delivered for a target no longer in the page.
+    // Track observers still observing, and every callback delivered for a target out of the page.
     const live = await page.evaluate(() => {
       const active = new Set(), Base = ResizeObserver;
       window.detachedCallbacks = 0;

@@ -344,7 +344,6 @@
           (provider.credential_error
             ? `<p class="settings-note settings-note-warn" role="status">${escapeHtml(provider.credential_error)}</p>`
             : '') +
-          // A saved model the settings file holds in a form Sylvia can't read (#674).
           (provider.unreadable_models || [])
             .map(
               (model) => `<p class="settings-note settings-note-warn" role="status">${escapeHtml(model.message)}</p>`,
@@ -740,7 +739,7 @@
     let refreshPendingLogin = false;
     clearTimeout(chatgptStatusTimer);
     // A status read while sign-in waits keeps the waiting instruction and the buttons as they
-    // are, so the 1.5-second poll doesn't flash "Connecting…" over it (#618).
+    // are, so the 1.5-second poll doesn't flash "Connecting…" over it.
     const waitingRead = action === 'status' && chatgptAccountStatus.login_pending === true;
     if (!waitingRead) {
       buttons.forEach((button) => {
@@ -972,7 +971,7 @@
     // A finished setup's result is shown until the next button press, then normal status returns.
     const outcome = claudeInstallOutcome && !installing && install.message;
     // While sign-in waits, the status line is the one instruction; the owner's own detail
-    // would repeat it in other words (#618).
+    // would repeat it in other words.
     const detail = String(
       outcome || (checked && !pending && typeof result.message === 'string' ? result.message : ''),
     ).trim();

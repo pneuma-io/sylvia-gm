@@ -67,7 +67,7 @@
 
   async function startBuilderChat(options = {}) {
     if (!state.bridge || !state.bridge.create_builder_chat) return;
-    // Without a default, Builder starts with the first configured model (#619); the owner
+    // Without a default, Builder starts with the first configured model; the owner
     // picks Settings' default itself only when the command names no model.
     const selected = newChatModelChoice();
     const fallback = selected && !defaultModelChoice() ? selected : null;
@@ -244,7 +244,7 @@
     if (preferences) customizationParts.push(`Preferences: ${preferences}`);
     if (specificRequests) customizationParts.push(`Specific requests: ${specificRequests}`);
     const premise = customizationParts.join('\n');
-    // A No Ruleset party is the Interview's saved party step, which the owner reads itself (#571).
+    // A No Ruleset party is the Interview's saved party step, which the owner reads itself.
     const playerCharacterId = hasRuleset ? $('rift-archetype').value || null : null;
     const companionIds = hasRuleset
       ? [...$('rift-companions').querySelectorAll('input[type="checkbox"]:checked')].map((input) => input.value)
@@ -494,7 +494,7 @@
     rescuePlayFocus();
     return canSubmit;
   }
-  // ---- Keyboard focus in the play loop (#221) ----
+  // ---- Keyboard focus in the play loop ----
   // The control that has keyboard focus can be disabled, hidden or removed under it: the message
   // box while the Game Master works, Stop once stopped, a Retry card once answered, Home's
   // campaign button once the campaign opens. Focus would then fall to the page and the next Tab
@@ -697,7 +697,7 @@
   }
   async function purgeSelectedCampaign() {
     if (!state.activeSnapshot || !state.bridge || !state.bridge.purge_campaign) return;
-    // The player types DELETE, as for Builder chats (#620); the owner still receives its own
+    // The player types DELETE, as for Builder chats; the owner still receives its own
     // exact confirmation, which names the campaign by its ID.
     const campaignId = state.activeCampaignId;
     const name = selectedIndexEntry()?.display_name;
@@ -984,7 +984,7 @@
     const name = selectedIndexEntry()?.display_name;
     setCampaignDataStatus('Choose export destination…');
     // The desktop host says when the destination is chosen and the archive is being written,
-    // which can take minutes on a slow disk (#603). Without that event the status stays as is.
+    // which can take minutes on a slow disk. Without that event the status stays as is.
     let unlisten = null;
     let finished = false;
     try {
@@ -1034,7 +1034,7 @@
       if (campaignId) await openCampaign(campaignId);
       setCampaignDataStatus(`Recovered ${result.file_name || 'campaign archive'}`);
     } catch (e) {
-      // Read the owner's code from the raw rejection; the shown text no longer carries it.
+      // Read the owner's code from the raw rejection; the shown text drops it.
       const collision = String(e?.message ?? e).includes('portable_recovery_campaign_collision');
       setCampaignDataStatus(
         collision

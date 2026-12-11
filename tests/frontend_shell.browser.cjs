@@ -131,7 +131,7 @@ test('composer and sidebar controls remain usable in the shipped shell', { timeo
     assert.equal((await box('.chronology-col')).width, 1280 - (await box('#app-rail')).width,
       'collapsed sidebars leave only the navigation rail');
     assert.equal(await page.locator('#home-btn').isVisible(), true);
-    // #258: the shell has no model capability notice or badge.
+    // The shell has no model capability notice or badge.
     assert.equal(await page.locator('#model-guidance-warning, #model-guidance-badge').count(), 0);
     await page.setViewportSize({ width: 720, height: 750 });
     assert.equal(await page.locator('#right-sidebar #new-campaign-btn, #right-sidebar #new-no-rules-btn').count(), 0);
@@ -282,7 +282,7 @@ test('composer and sidebar controls remain usable in the shipped shell', { timeo
       };
       await attachBuilderSources();
     });
-    // The desktop host's "owner_code: " prefix is not shown to the player (#223).
+    // The desktop host's "owner_code: " prefix is not shown to the player.
     assert.match(await page.locator('#session-status-text').textContent(),
       /Source attachment failed: Text Builder source is not valid UTF-8/,
       'Builder displays the bounded admission reason so the selected source can be corrected');

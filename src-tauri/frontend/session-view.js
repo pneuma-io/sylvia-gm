@@ -360,7 +360,7 @@
     while (trail.children.length > desired.length) trail.lastElementChild.remove();
     return true;
   }
-  // Whether the player is following the newest Story reply (#283). Geometry alone can't tell after a
+  // Whether the player is following the newest Story reply. Geometry alone can't tell after a
   // layout change: a narrower Story rewraps taller under the same scrollTop, and a folded or hidden
   // Story loses its scroll position. So the player's intent is kept from their own scrolling in the
   // same box, carried through box changes, and the newest reply is pinned again when the box changes.

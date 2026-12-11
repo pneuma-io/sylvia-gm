@@ -645,7 +645,7 @@ test('account sign-in polls pending consent and stops after connection or leavin
   assert.ok(timer);
   signedIn = true;
   timer.fn();
-  // The poll keeps the one waiting instruction on screen instead of flashing "Connecting…" (#618).
+  // The poll keeps the one waiting instruction on screen instead of flashing "Connecting…".
   assert.match(h.node('chatgpt-connection-status').textContent, /update automatically/);
   await h.flush();
   assert.deepEqual(calls, ['status', 'status', 'models']);
@@ -2360,7 +2360,7 @@ test('campaign opening continues in its GM session after navigation to Builder',
   assert.equal(h.state.activeSessionId, 'b');
   assert.equal(h.node('player-input').value, 'My draft');
   assert.equal(h.state.sessionActivities.get('gm').phase, 'completed');
-  // The next interview hands off as well, with no model guidance go-ahead (#561), and the
+  // The next interview hands off as well, with no model guidance go-ahead, and the
   // handoff control is usable again afterwards.
   const next = [];
   h.state.bridge.finalize_campaign_construction = async (...args) => { next.push(args); throw new Error('stop'); };
