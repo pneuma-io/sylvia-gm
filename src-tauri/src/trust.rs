@@ -1,7 +1,7 @@
 //! Which windows and pages may call the host.
 
-use tauri::{Manager, WebviewWindow};
 use crate::owner_bridge::OwnerBridge;
+use tauri::{Manager, WebviewWindow};
 
 // Drop performs no blocking protocol call. Closing the last input drops its pipe;
 // the reply reader retains the exact child and Windows job through real collection.
@@ -14,10 +14,8 @@ pub(crate) fn trusted_asset_url(url: &tauri::Url) -> bool {
         "tauri" => matches!(host, "localhost" | "tauri.localhost") && url.port().is_none(),
         _ => false,
     };
-    let debug_asset_origin = cfg!(debug_assertions)
-        && url.scheme() == "http"
-        && host == "127.0.0.1"
-        && url.port() == Some(1430);
+    let debug_asset_origin =
+        cfg!(debug_assertions) && url.scheme() == "http" && host == "127.0.0.1" && url.port() == Some(1430);
     (release_asset_origin || debug_asset_origin)
         && url.username().is_empty()
         && url.password().is_none()
@@ -30,9 +28,7 @@ pub(crate) fn trusted_caller(window: &WebviewWindow) -> Result<(), String> {
     if window.label() != "main" {
         return Err("Sylvia GM command caller is not trusted".to_string());
     }
-    let url = window
-        .url()
-        .map_err(|_| "Sylvia GM command caller URL is unavailable".to_string())?;
+    let url = window.url().map_err(|_| "Sylvia GM command caller URL is unavailable".to_string())?;
     if !trusted_asset_url(&url) {
         return Err("Sylvia GM command caller is not trusted".to_string());
     }
@@ -40,7 +36,9 @@ pub(crate) fn trusted_caller(window: &WebviewWindow) -> Result<(), String> {
 }
 
 pub(crate) fn trusted_recovery_asset_url(url: &tauri::Url) -> bool {
-    if url.path() != "/update-recovery.html" { return false; }
+    if url.path() != "/update-recovery.html" {
+        return false;
+    }
     let mut ordinary = url.clone();
     ordinary.set_path("/app.html");
     trusted_asset_url(&ordinary) // Same exact origin/port/query/fragment restrictions.
@@ -51,7 +49,9 @@ pub(crate) fn trusted_recovery_caller(window: &WebviewWindow) -> Result<(), Stri
         return Err("Recovery is available only from the main recovery window".into());
     }
     let url = window.url().map_err(|_| "The recovery caller URL is unavailable")?;
-    if !trusted_recovery_asset_url(&url) { return Err("The recovery caller is not trusted".into()); }
+    if !trusted_recovery_asset_url(&url) {
+        return Err("The recovery caller is not trusted".into());
+    }
     Ok(())
 }
 
@@ -62,9 +62,7 @@ pub(crate) fn trusted_audit_reader(window: &WebviewWindow) -> Result<(), String>
     if window.label() != "admin-audit" {
         return Err("Sylvia GM audit caller is not trusted".to_string());
     }
-    let url = window
-        .url()
-        .map_err(|_| "Sylvia GM audit caller URL is unavailable".to_string())?;
+    let url = window.url().map_err(|_| "Sylvia GM audit caller URL is unavailable".to_string())?;
     if !trusted_asset_url(&url) || url.path() != "/audit.html" {
         return Err("Sylvia GM audit caller is not trusted".to_string());
     }
@@ -78,18 +76,10 @@ mod trusted_caller_tests {
 
     #[test]
     fn accepts_exact_debug_and_release_asset_urls() {
-        assert!(trusted_asset_url(
-            &tauri::Url::parse("http://127.0.0.1:1430/app.html").unwrap()
-        ));
-        assert!(trusted_asset_url(
-            &tauri::Url::parse("http://tauri.localhost/app.html").unwrap()
-        ));
-        assert!(trusted_asset_url(
-            &tauri::Url::parse("tauri://localhost/app.html").unwrap()
-        ));
-        assert!(trusted_asset_url(
-            &tauri::Url::parse("tauri://localhost/audit.html").unwrap()
-        ));
+        assert!(trusted_asset_url(&tauri::Url::parse("http://127.0.0.1:1430/app.html").unwrap()));
+        assert!(trusted_asset_url(&tauri::Url::parse("http://tauri.localhost/app.html").unwrap()));
+        assert!(trusted_asset_url(&tauri::Url::parse("tauri://localhost/app.html").unwrap()));
+        assert!(trusted_asset_url(&tauri::Url::parse("tauri://localhost/audit.html").unwrap()));
     }
 
     #[test]
@@ -139,15 +129,19 @@ mod trusted_caller_tests {
     fn update_launch_context_binds_native_copy_and_distribution_without_filesystem_writes() {
         let application = std::env::temp_dir().join("sylvia-fixture/sylvia-gm.exe");
         let database = std::env::temp_dir().join("sylvia-fixture/isolated-data/authority.sqlite3");
-        let context = crate::commands::updates::desktop_update_launch_context(&application, &database, true).unwrap();
+        let context =
+            crate::commands::updates::desktop_update_launch_context(&application, &database, true).unwrap();
         assert_eq!(context["live"], serde_json::json!(application.parent().unwrap()));
         assert_eq!(context["data_root"], serde_json::json!(database.parent().unwrap()));
         assert_eq!(context["version"], env!("CARGO_PKG_VERSION"));
         assert_eq!(context["distribution"], "portable");
         assert_eq!(context.as_object().unwrap().len(), 5);
         assert!(crate::commands::updates::desktop_update_launch_context(
-            std::path::Path::new("relative.exe"), &database, false,
-        ).is_err());
+            std::path::Path::new("relative.exe"),
+            &database,
+            false,
+        )
+        .is_err());
     }
 
     #[test]
@@ -161,9 +155,12 @@ mod trusted_caller_tests {
             assert!(!super::trusted_recovery_asset_url(&ordinary));
         }
         for url in [
-            "https://example.com/update-recovery.html", "http://tauri.localhost:123/update-recovery.html",
-            "http://user@tauri.localhost/update-recovery.html", "tauri://localhost/update-recovery.html?x=1",
-            "tauri://localhost/update-recovery.html#command", "tauri://localhost/update-recovery.html/",
+            "https://example.com/update-recovery.html",
+            "http://tauri.localhost:123/update-recovery.html",
+            "http://user@tauri.localhost/update-recovery.html",
+            "tauri://localhost/update-recovery.html?x=1",
+            "tauri://localhost/update-recovery.html#command",
+            "tauri://localhost/update-recovery.html/",
         ] {
             assert!(!super::trusted_recovery_asset_url(&tauri::Url::parse(url).unwrap()));
         }
@@ -174,7 +171,9 @@ mod trusted_caller_tests {
         use std::ffi::OsString;
         for flag in ["--sylvia-update-start", "--sylvia-update-recovery-start"] {
             let args: Vec<OsString> = [flag.to_string(), "a".repeat(32), "b".repeat(32), "c".repeat(32)]
-                .into_iter().map(Into::into).collect();
+                .into_iter()
+                .map(Into::into)
+                .collect();
             let parsed = crate::commands::updates::desktop_update_start_arguments(&args).unwrap().unwrap();
             assert_eq!(parsed["nonce"], "c".repeat(32));
             assert_eq!(parsed.get("recovery").is_some(), flag.ends_with("recovery-start"));

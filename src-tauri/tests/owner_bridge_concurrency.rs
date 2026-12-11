@@ -7,25 +7,15 @@ mod support;
 
 #[test]
 fn rust_bridge_demultiplexes_concurrent_owner_replies() {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock before epoch")
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!(
-        "sylvia-gm-owner-concurrency-{}-{nonce}",
-        std::process::id()
-    ));
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH).expect("clock before epoch").as_nanos();
+    let root =
+        std::env::temp_dir().join(format!("sylvia-gm-owner-concurrency-{}-{nonce}", std::process::id()));
     std::fs::create_dir_all(&root).expect("create test directory");
     let database = root.join("authority.sqlite3");
     let retained = root.join("retained-synthetic-data.txt");
     std::fs::write(&retained, "keep this synthetic data").expect("write retained data");
-    let bridge = Arc::new(
-        spawn_test_owner(&database)
-            .expect("Rust host launches verified owner"),
-    );
-    let packages = bridge
-        .request("package_candidates", json!({}))
-        .expect("actual bundled package catalog");
+    let bridge = Arc::new(spawn_test_owner(&database).expect("Rust host launches verified owner"));
+    let packages = bridge.request("package_candidates", json!({})).expect("actual bundled package catalog");
     assert!(packages.to_string().contains("sylvia.srd-lite.bg3"));
     let barrier = Arc::new(Barrier::new(9));
     let mut workers = Vec::new();
@@ -34,9 +24,7 @@ fn rust_bridge_demultiplexes_concurrent_owner_replies() {
         let worker_barrier = Arc::clone(&barrier);
         workers.push(std::thread::spawn(move || {
             worker_barrier.wait();
-            worker_bridge
-                .request("campaign_index", json!({}))
-                .expect("correlated concurrent reply")
+            worker_bridge.request("campaign_index", json!({})).expect("correlated concurrent reply")
         }));
     }
     barrier.wait();
@@ -47,12 +35,9 @@ fn rust_bridge_demultiplexes_concurrent_owner_replies() {
     bridge.shutdown().expect("clean concurrent bridge shutdown");
     drop(bridge);
 
-    let reopened = spawn_test_owner(&database)
-        .expect("collected owner releases the same database for reopening");
-    assert_eq!(
-        reopened.request("campaign_index", json!({})).unwrap(),
-        json!([])
-    );
+    let reopened =
+        spawn_test_owner(&database).expect("collected owner releases the same database for reopening");
+    assert_eq!(reopened.request("campaign_index", json!({})).unwrap(), json!([]));
     assert_eq!(
         reopened.request("package_candidates", json!({})).unwrap(),
         packages,
@@ -60,10 +45,7 @@ fn rust_bridge_demultiplexes_concurrent_owner_replies() {
     );
     await_clean_shutdown(&reopened);
     drop(reopened);
-    assert_eq!(
-        std::fs::read_to_string(&retained).unwrap(),
-        "keep this synthetic data"
-    );
+    assert_eq!(std::fs::read_to_string(&retained).unwrap(), "keep this synthetic data");
     assert_eq!(
         root.canonicalize().unwrap().parent(),
         Some(std::env::temp_dir().canonicalize().unwrap().as_path()),

@@ -8,10 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Child;
 
 pub(crate) fn valid_id(value: &str) -> bool {
-    value.len() == 32
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    value.len() == 32 && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 pub(crate) struct HelperSpec {
@@ -26,40 +23,23 @@ pub(crate) struct HelperSpec {
 }
 
 impl HelperSpec {
-    pub fn from_prepared(
-        data: &Path,
-        live: &Path,
-        portable: bool,
-        row: &Value,
-    ) -> Result<Self, String> {
+    pub fn from_prepared(data: &Path, live: &Path, portable: bool, row: &Value) -> Result<Self, String> {
         let object = row.as_object().ok_or("Invalid prepared helper metadata")?;
         if object.len() != 3 || !data.is_absolute() || !live.is_absolute() {
             return Err("Invalid prepared helper context".into());
         }
-        let operation = row["operation_id"]
-            .as_str()
-            .ok_or("Missing update operation")?;
+        let operation = row["operation_id"].as_str().ok_or("Missing update operation")?;
         let attempt = row["attempt"].as_str().ok_or("Missing update attempt")?;
-        let helper = row["helper"]
-            .as_object()
-            .ok_or("Missing retained helper identity")?;
-        let size = helper
-            .get("size")
-            .and_then(Value::as_u64)
-            .ok_or("Missing helper size")?;
-        let hash = helper
-            .get("sha256")
-            .and_then(Value::as_str)
-            .ok_or("Missing helper hash")?;
+        let helper = row["helper"].as_object().ok_or("Missing retained helper identity")?;
+        let size = helper.get("size").and_then(Value::as_u64).ok_or("Missing helper size")?;
+        let hash = helper.get("sha256").and_then(Value::as_str).ok_or("Missing helper hash")?;
         if !valid_id(operation)
             || !valid_id(attempt)
             || helper.len() != 2
             || size == 0
             || size > 1024 * 1024 * 1024
             || hash.len() != 64
-            || !hash
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            || !hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
             || (portable && data != live.join("isolated-data"))
         {
             return Err("Invalid retained helper identity".into());
@@ -76,12 +56,7 @@ impl HelperSpec {
         })
     }
 
-    pub fn from_recovery(
-        data: &Path,
-        live: &Path,
-        portable: bool,
-        row: &Value,
-    ) -> Result<Self, String> {
+    pub fn from_recovery(data: &Path, live: &Path, portable: bool, row: &Value) -> Result<Self, String> {
         if row.as_object().map(|value| value.len()) != Some(4) {
             return Err("Invalid recovery helper metadata".into());
         }
@@ -91,10 +66,7 @@ impl HelperSpec {
             _ => return Err("Invalid recovery restart identity".into()),
         };
         let mut ordinary = row.clone();
-        ordinary
-            .as_object_mut()
-            .ok_or("Invalid recovery metadata")?
-            .remove("restart_nonce");
+        ordinary.as_object_mut().ok_or("Invalid recovery metadata")?.remove("restart_nonce");
         let mut spec = Self::from_prepared(data, live, portable, &ordinary)?;
         spec.restart_nonce = nonce;
         Ok(spec)
@@ -133,12 +105,8 @@ impl HelperSpec {
             use std::os::windows::fs::OpenOptionsExt;
             options.share_mode(1); // Keep the checked executable read-only through process creation.
         }
-        let mut file = options
-            .open(&path)
-            .map_err(|_| "The retained helper is unavailable")?;
-        let before = file
-            .metadata()
-            .map_err(|_| "The retained helper identity is unavailable")?;
+        let mut file = options.open(&path).map_err(|_| "The retained helper is unavailable")?;
+        let before = file.metadata().map_err(|_| "The retained helper identity is unavailable")?;
         if !before.is_file() || before.len() != self.size {
             return Err("The retained helper size changed".into());
         }
@@ -146,9 +114,7 @@ impl HelperSpec {
         let mut count = 0_u64;
         let mut buffer = [0_u8; 256 * 1024];
         loop {
-            let read = file
-                .read(&mut buffer)
-                .map_err(|_| "The retained helper could not be read")?;
+            let read = file.read(&mut buffer).map_err(|_| "The retained helper could not be read")?;
             if read == 0 {
                 break;
             }
@@ -158,9 +124,7 @@ impl HelperSpec {
             }
             digest.update(&buffer[..read]);
         }
-        let after = file
-            .metadata()
-            .map_err(|_| "The retained helper identity is unavailable")?;
+        let after = file.metadata().map_err(|_| "The retained helper identity is unavailable")?;
         if count != self.size
             || hex::encode(digest.finalize()) != self.hash
             || after.len() != before.len()
@@ -195,11 +159,7 @@ impl Handoff {
         Self::spawn_selected(spec, owner, Some(confirmation))
     }
 
-    fn spawn_selected(
-        spec: HelperSpec,
-        owner: &Child,
-        choice: Option<&str>,
-    ) -> Result<Self, String> {
+    fn spawn_selected(spec: HelperSpec, owner: &Child, choice: Option<&str>) -> Result<Self, String> {
         if !cfg!(windows) {
             return Err("Update helper handoff is supported on Windows only".into());
         }
@@ -231,9 +191,7 @@ impl Handoff {
         }
         result.send(&request)?;
         let ready = result.receive()?;
-        let nonce = ready["helper_nonce"]
-            .as_str()
-            .ok_or("The helper did not become ready")?;
+        let nonce = ready["helper_nonce"].as_str().ok_or("The helper did not become ready")?;
         if ready.as_object().map(|row| row.len()) != Some(4)
             || ready["type"] != "ready"
             || ready["operation_id"] != result.operation
@@ -275,9 +233,7 @@ impl Handoff {
         self.send(&json!({"action": "commit", "operation_id": self.operation,
                           "attempt": self.attempt, "helper_nonce": self.nonce}))?;
         self.input.take();
-        self.child
-            .take()
-            .ok_or_else(|| "The committed helper handle is unavailable".into())
+        self.child.take().ok_or_else(|| "The committed helper handle is unavailable".into())
     }
 }
 
@@ -325,11 +281,7 @@ mod tests {
             row[field] = json!("untrusted");
             assert!(HelperSpec::from_prepared(&data, &live, true, &row).is_err());
         }
-        for (field, value) in [
-            ("operation_id", "../outside"),
-            ("attempt", "A"),
-            ("attempt", ""),
-        ] {
+        for (field, value) in [("operation_id", "../outside"), ("attempt", "A"), ("attempt", "")] {
             let mut row = metadata();
             row[field] = json!(value);
             assert!(HelperSpec::from_prepared(&data, &live, true, &row).is_err());
@@ -351,12 +303,7 @@ mod tests {
             assert_eq!(spec.restart_nonce.as_deref(), row["restart_nonce"].as_str());
             assert!(HelperSpec::from_prepared(&data, &live, true, &row).is_err());
         }
-        for nonce in [
-            json!(true),
-            json!("../other"),
-            json!("D".repeat(32)),
-            json!(12),
-        ] {
+        for nonce in [json!(true), json!("../other"), json!("D".repeat(32)), json!(12)] {
             row["restart_nonce"] = nonce;
             assert!(HelperSpec::from_recovery(&data, &live, true, &row).is_err());
         }
