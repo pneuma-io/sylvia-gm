@@ -16,8 +16,16 @@
   const { askInApp, publishPanelWorkspace } = lateBound('SylviaGamePanels', ['askInApp', 'publishPanelWorkspace']);
   const { readableToolName } = lateBound('SylviaSessionView', ['readableToolName']);
   // ---- End of imports ----
+  /**
+   * Provider settings, presets, models and account status as the owner reports them.
+   * @typedef {Record<string, any>} OwnerJson
+   * @typedef {{ provider_id: string, model_id: string, model_name?: string }} SavedChoice
+   * @typedef {ReturnType<typeof normalizeProviderCapacity>} ProviderCapacity
+   */
 
+  /** @type {Element | null} */
   let settingsReturnFocus = null;
+  /** @param {string} tab */
   function showSettingsTab(tab) {
     if (!VALID_SETTINGS_TABS.has(tab)) return;
     // Each tab starts at its own top; another panel's scroll offset never applies.
@@ -90,6 +98,7 @@
   }
   // The page ships the wording for Windows. A host that says it runs on Linux gets the Linux
   // wording for the few sentences that name the operating system; anything else keeps the page's.
+  /** @type {Record<string, string>} */
   const LINUX_COPY = {
     'key-protection':
       'Saved API keys and private headers are encrypted with a key file that only ' +
@@ -104,12 +113,13 @@
       'This Alpha prerelease is unsigned. Before running a download, check its ' +
       'SHA-256 against the supplied release manifest.',
   };
+  /** @param {unknown} platform */
   function applyPlatformCopy(platform) {
     if (platform !== 'linux') return;
     // The stylesheet uses this to give the Linux web view dark native controls.
     document.documentElement.dataset.hostPlatform = 'linux';
     for (const node of document.querySelectorAll('[data-platform-copy]')) {
-      const text = LINUX_COPY[node.dataset.platformCopy];
+      const text = LINUX_COPY[/** @type {string} */ (node.dataset.platformCopy)];
       if (text) node.textContent = text;
     }
   }
@@ -148,6 +158,7 @@
       signing.textContent = 'Signing status unavailable';
     }
   }
+  /** @param {string} theme */
   function setTheme(theme) {
     if (!VALID_THEMES.has(theme)) return;
     state.selectedTheme = theme;
@@ -182,17 +193,20 @@
     $('provider-credential').value = '';
     $('provider-headers').value = '';
   }
+  /** @param {OwnerJson} saved */
   function noteSavedModel(saved) {
     state.savedModelNotice = saved;
     // Say at once when the saved model's context limit is unknown, not only when a turn is refused.
     const choice = state.modelChoices.find(
-      (item) => item.provider_id === saved.provider_id && item.model_id === saved.canonical_model_id,
+      (/** @type {SavedChoice} */ item) =>
+        item.provider_id === saved.provider_id && item.model_id === saved.canonical_model_id,
     );
     const contextNote = window.SylviaChatStart?.contextNote(choice) || '';
     $('models-action-status').textContent =
       `${saved.name || 'Model'} saved. Your chats keep their current models.` + (contextNote ? ` ${contextNote}` : '');
     $('set-added-model-default-btn').hidden = !saved.provider_id || !saved.canonical_model_id;
   }
+  /** @param {OwnerJson | null} [saved] */
   function showModelsOverview(saved = null) {
     resetModelsPage();
     if (saved) noteSavedModel(saved);
@@ -207,15 +221,18 @@
     $('model-existing-connection').hidden = !providers.length;
     $('model-existing-provider').innerHTML = providers
       .map(
-        (provider) =>
+        (/** @type {OwnerJson} */ provider) =>
           `<option value="${escapeHtml(provider.provider_id)}">${escapeHtml(provider.name || provider.provider_id)}</option>`,
       )
       .join('');
     (providers.length ? $('model-existing-provider') : $('open-account-signin-btn')).focus();
   }
   // Only the selected connection route is shown; provider identity stays exact while editing.
+  /** @param {string} route @param {string | null} [providerId] @param {string | null} [modelId] */
   function beginModelConnection(route, providerId = null, modelId = null) {
-    const provider = state.providerSettings?.configured?.find((item) => item.provider_id === providerId);
+    const provider = state.providerSettings?.configured?.find(
+      (/** @type {OwnerJson} */ item) => item.provider_id === providerId,
+    );
     if (provider?.preset_id === 'chatgpt_subscription') {
       state.pendingChatGPTModelId = modelId;
       state.accountView = 'chatgpt';
@@ -223,7 +240,7 @@
       return;
     }
     if (provider?.preset_id === CLAUDE_RUNTIME_PRESET) {
-      const saved = provider.models?.find((item) => item.id === modelId);
+      const saved = provider.models?.find((/** @type {OwnerJson} */ item) => item.id === modelId);
       state.pendingClaudeModel = { id: saved?.id || '', context_window: saved?.configured_context_window || null };
       state.accountView = 'claude';
       showSettingsTab('accounts');
@@ -234,13 +251,16 @@
     $('model-add-choices').hidden = true;
     $('provider-editor').hidden = false;
     const presets = (state.providerSettings?.presets || []).filter(
-      (preset) =>
+      (/** @type {OwnerJson} */ preset) =>
         preset.provider_id !== 'chatgpt_subscription' &&
         preset.provider_id !== CLAUDE_RUNTIME_PRESET &&
         (preset.provider_id === 'custom' || (route === 'local' ? preset.mode === 'local' : preset.mode !== 'local')),
     );
     $('provider-preset').innerHTML = presets
-      .map((preset) => `<option value="${escapeHtml(preset.provider_id)}">${escapeHtml(preset.name)}</option>`)
+      .map(
+        (/** @type {OwnerJson} */ preset) =>
+          `<option value="${escapeHtml(preset.provider_id)}">${escapeHtml(preset.name)}</option>`,
+      )
       .join('');
     $('provider-preset').disabled = Boolean(provider);
     if (provider) $('provider-preset').value = provider.preset_id || 'custom';
@@ -266,6 +286,7 @@
     showModelEditorStep(provider ? 'model' : 'connection');
     if (provider && !modelId) void discoverSelectedProviderModels();
   }
+  /** @param {string} step */
   function showModelEditorStep(step) {
     state.modelEditor.step = step;
     $('provider-connection-step').hidden = step !== 'connection';
@@ -286,13 +307,14 @@
   }
   function useExistingModelConnection() {
     const provider = state.providerSettings?.configured?.find(
-      (item) => item.provider_id === $('model-existing-provider').value,
+      (/** @type {OwnerJson} */ item) => item.provider_id === $('model-existing-provider').value,
     );
     if (provider) beginModelConnection(provider.mode === 'local' ? 'local' : 'api', provider.provider_id);
   }
   // Model rows use their own identities, including when a connection has several saved models.
   // Ollama's models: Sylvia asks Ollama for the context window, sized for each campaign up to the model's
   // maximum, or the one set in Advanced model settings (D33).
+  /** @param {OwnerJson} provider @param {OwnerJson} model @param {ProviderCapacity} capacity */
   function ollamaWindowDetail(provider, model, capacity) {
     if (provider.preset_id !== 'ollama' || (model.transport || 'chat_completions') !== 'chat_completions') return '';
     if (capacity.configured !== null) return `${formatTokenCapacity(capacity.configured)} context, asked of Ollama`;
@@ -309,9 +331,9 @@
       return;
     }
     list.innerHTML = configured
-      .map((provider) => {
+      .map((/** @type {OwnerJson} */ provider) => {
         const models = (provider.models || [])
-          .map((model) => {
+          .map((/** @type {OwnerJson} */ model) => {
             const name = model.name || model.id;
             const capacity = normalizeProviderCapacity(model);
             const isDefault =
@@ -345,7 +367,8 @@
             : '') +
           (provider.unreadable_models || [])
             .map(
-              (model) => `<p class="settings-note settings-note-warn" role="status">${escapeHtml(model.message)}</p>`,
+              (/** @type {OwnerJson} */ model) =>
+                `<p class="settings-note settings-note-warn" role="status">${escapeHtml(model.message)}</p>`,
             )
             .join('') +
           `${models || (provider.unreadable_models?.length ? '' : '<p>No saved models on this connection.</p>')}</section>`
@@ -353,20 +376,25 @@
       })
       .join('');
   }
+  /** @param {unknown} value */
   function positiveIntegerOrNull(value) {
     const parsed = Number(value);
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
   }
+  /** @param {unknown} value */
   function formatTokenCapacity(value) {
     const number = positiveIntegerOrNull(value);
     return number === null ? 'Unknown' : `${number.toLocaleString()} tokens`;
   }
+  /** @param {unknown} value */
   function formatAuditTime(value) {
     const timestamp = typeof value === 'string' ? new Date(value) : null;
     if (!timestamp || Number.isNaN(timestamp.getTime())) return 'time unavailable';
     return timestamp.toLocaleString();
   }
+  /** @param {string} source */
   function contextSourceLabel(source) {
+    /** @type {Record<string, string>} */
     const labels = {
       runtime_reported: 'Reported by the running model server',
       user_configured: 'Configured by you',
@@ -377,7 +405,9 @@
     };
     return labels[source] || labels.unknown;
   }
+  /** @param {OwnerJson | null} [model] */
   function normalizeProviderCapacity(model = null) {
+    /** @type {OwnerJson} */
     const source = model || {};
     const hasDistinctFacts = [
       'declared_context_window',
@@ -441,6 +471,7 @@
       configuredDeclaredMismatch: configured !== null && declared !== null && configured > declared,
     };
   }
+  /** @param {OwnerJson | null} [model] */
   function renderProviderCapacity(model = undefined) {
     if (model !== undefined) state.providerCapacity = normalizeProviderCapacity(model);
     if (!state.providerCapacity) state.providerCapacity = normalizeProviderCapacity();
@@ -482,6 +513,7 @@
     $('provider-effective-context-source').textContent = contextSourceLabel(capacity.effectiveSource);
 
     const badge = $('provider-capacity-state');
+    /** @type {Record<string, string>} */
     const states = {
       runtime_reported: 'Detected',
       provider_metadata: 'Metadata',
@@ -583,7 +615,7 @@
     state.providerModelMetadata = null;
     renderProviderCapacity(null);
     const defaults = state.providerSettings?.model_defaults?.find(
-      (model) => model.preset_id === $('provider-preset').value && model.id === modelId,
+      (/** @type {OwnerJson} */ model) => model.preset_id === $('provider-preset').value && model.id === modelId,
     );
     if (defaults) applyDiscoveredProviderModel(defaults, null, null);
   }
@@ -591,9 +623,10 @@
     const settings = state.providerSettings;
     if (!settings) return;
     const providerId = $('provider-preset').value;
-    const preset = (settings.presets || []).find((item) => item.provider_id === providerId);
+    const preset = (settings.presets || []).find((/** @type {OwnerJson} */ item) => item.provider_id === providerId);
     const configured = (settings.configured || []).find(
-      (item) => item.provider_id === (state.modelEditor.providerId || (providerId !== 'custom' ? providerId : null)),
+      (/** @type {OwnerJson} */ item) =>
+        item.provider_id === (state.modelEditor.providerId || (providerId !== 'custom' ? providerId : null)),
     );
     if (!preset) return;
     $('provider-setup-hint').textContent = preset.setup_hint || preset.launch_hint || '';
@@ -612,7 +645,7 @@
     renderProviderDataDisclosure(preset);
     $('provider-credential').value = '';
     $('provider-credential-optional').textContent = preset.credential_required ? '' : '(optional)';
-    const model = configured?.models?.find((item) => item.id === state.modelEditor.modelId);
+    const model = configured?.models?.find((/** @type {OwnerJson} */ item) => item.id === state.modelEditor.modelId);
     state.providerModelMetadata = model || null;
     $('provider-model-id').value = (model && model.id) || '';
     $('provider-model-id').readOnly = Boolean(state.modelEditor.modelId);
@@ -629,6 +662,7 @@
     renderDiscoveredProviderModels();
     renderProviderCapacity(model || null);
   }
+  /** @param {OwnerJson} preset */
   function renderProviderDataDisclosure(preset) {
     const disclosure = $('provider-data-disclosure');
     if (preset.mode === 'local') {
@@ -665,7 +699,9 @@
   }
   let chatgptRequestBusy = false;
   let chatgptPageVisible = false;
+  /** @type {any} */
   let chatgptStatusTimer = null;
+  /** @type {OwnerJson} */
   let chatgptAccountStatus = {};
   function chatgptAccountSnapshot() {
     return chatgptAccountStatus;
@@ -674,9 +710,9 @@
   function selectedChatGPTFacts() {
     const id = $('chatgpt-model-choice').value;
     const saved = state.providerSettings?.configured
-      ?.find((item) => item.preset_id === 'chatgpt_subscription')
-      ?.models?.find((item) => item.id === id);
-    const discovered = chatgptAccountStatus.models?.find((item) => item.id === id);
+      ?.find((/** @type {OwnerJson} */ item) => item.preset_id === 'chatgpt_subscription')
+      ?.models?.find((/** @type {OwnerJson} */ item) => item.id === id);
+    const discovered = chatgptAccountStatus.models?.find((/** @type {OwnerJson} */ item) => item.id === id);
     return {
       saved,
       context: discovered?.runtime_context_window || saved?.runtime_context_window,
@@ -702,7 +738,7 @@
   function selectChatGPTModel() {
     const { saved } = selectedChatGPTFacts();
     $('chatgpt-model-heading').textContent = saved ? '2. Model settings' : '2. Add a model';
-    document.querySelector('[data-chatgpt-action="add_model"]').textContent = saved
+    /** @type {Element} */ (document.querySelector('[data-chatgpt-action="add_model"]')).textContent = saved
       ? 'Save model changes'
       : 'Add model';
     $('chatgpt-model-context').value = saved?.configured_context_window || '';
@@ -714,6 +750,7 @@
     $('chatgpt-model-status').textContent = '';
   }
   // Sign-in polling is confined to this page and stops when consent finishes or the page closes.
+  /** @param {string} action */
   async function updateChatGPTConnection(action) {
     const status = $(action === 'add_model' ? 'chatgpt-model-status' : 'chatgpt-connection-status');
     if (action === 'add_model') {
@@ -778,7 +815,7 @@
           '<option value="">Choose a model</option>' +
           result.models
             .map(
-              (item) =>
+              (/** @type {OwnerJson} */ item) =>
                 `<option value="${escapeHtml(item.id)}"` +
                 `${item.unavailable_reason ? ' disabled' : ''}>` +
                 `${escapeHtml(item.name || item.id)}` +
@@ -796,7 +833,9 @@
       if (result.saved_model) {
         await refreshProviderSettings();
         await refreshModelChoices();
-        const saved = state.modelChoices.find((choice) => choice.model_id === result.saved_model);
+        const saved = state.modelChoices.find(
+          (/** @type {SavedChoice} */ choice) => choice.model_id === result.saved_model,
+        );
         showModelsOverview({
           provider_id: saved?.provider_id,
           canonical_model_id: result.saved_model,
@@ -833,11 +872,14 @@
   const CLAUDE_RUNTIME_PRESET = 'claude_runtime';
   let claudeRequestBusy = false;
   let claudePageVisible = false;
+  /** @type {any} */
   let claudeStatusTimer = null;
+  /** @type {OwnerJson | null} */
   let claudeAccountStatus = null;
   let claudeInstallOutcome = false;
   // The Accounts page shows one subscription flow at a time. Opening the Claude view never starts
   // Claude Code; only its buttons do, plus the read-only poll while a download or sign-in is unfinished.
+  /** @param {string} view */
   function showAccountView(view) {
     if (view !== 'chatgpt' && view !== 'claude') return;
     state.accountView = view;
@@ -865,22 +907,27 @@
     if (claudeAccountStatus?.login_pending || claudeInstalling(claudeAccountStatus))
       void updateClaudeConnection('status');
   }
+  /** @param {string} id */
   function savedClaudeModel(id) {
     return state.providerSettings?.configured
-      ?.find((item) => item.preset_id === CLAUDE_RUNTIME_PRESET)
-      ?.models?.find((item) => item.id === id);
+      ?.find((/** @type {OwnerJson} */ item) => item.preset_id === CLAUDE_RUNTIME_PRESET)
+      ?.models?.find((/** @type {OwnerJson} */ item) => item.id === id);
   }
   function selectClaudeModel() {
     const id = $('claude-model-id').value.trim();
     const saved = savedClaudeModel(id);
     $('claude-model-heading').textContent = saved ? '2. Model settings' : '2. Add a model';
-    document.querySelector('[data-claude-action="add_model"]').textContent = saved ? 'Save model changes' : 'Add model';
+    /** @type {Element} */ (document.querySelector('[data-claude-action="add_model"]')).textContent = saved
+      ? 'Save model changes'
+      : 'Add model';
     document
       .querySelectorAll('[data-claude-alias]')
       .forEach((button) => button.setAttribute('aria-pressed', button.dataset.claudeAlias === id ? 'true' : 'false'));
     $('claude-model-status').textContent = '';
   }
+  /** @param {string | null | undefined} method */
   function claudeAuthLabel(method) {
+    /** @type {Record<string, string>} */
     const labels = {
       'claude.ai': 'Claude account',
       claude_ai: 'Claude account',
@@ -892,6 +939,7 @@
     return method ? labels[method] || String(method) : 'Not reported';
   }
   // Billing is stated exactly as Claude Code reports it; Sylvia never chooses or changes it.
+  /** @param {unknown} billing @returns {[string, boolean]} */
   function claudeBillingNote(billing) {
     if (billing === 'subscription')
       return [
@@ -908,11 +956,13 @@
     return ['Claude Code didn’t report how this sign-in is billed. Sign in again before relying on it.', true];
   }
   // True while Sylvia's own download of Claude Code is still running in the owner.
+  /** @param {OwnerJson | null | undefined} result */
   function claudeInstalling(result) {
     return ['checking', 'downloading', 'verifying'].includes(result?.install?.state);
   }
+  /** @param {OwnerJson} install */
   function claudeInstallLine(install) {
-    const megabytes = (value) => Math.round((Number(value) || 0) / 1048576);
+    const megabytes = (/** @type {unknown} */ value) => Math.round((Number(value) || 0) / 1048576);
     if (install.state === 'downloading') {
       return (
         `Downloading Claude Code${install.version ? ` ${install.version}` : ''} from Anthropic: ` +
@@ -924,6 +974,7 @@
       : 'Asking Anthropic which version to install…';
   }
   // Renders the last explicit check; null means Claude Code has not been contacted yet.
+  /** @param {any} result The last status, or null before Claude Code is first checked. */
   function renderClaudeStatus(result) {
     const checked = Boolean(result);
     const install = (checked && result.install) || {};
@@ -998,13 +1049,13 @@
     $('claude-billing-note').hidden = !signedIn;
     $('claude-billing-note').textContent = signedIn ? billingText : '';
     $('claude-billing-note').classList.toggle('settings-note-warn', signedIn && billingWarn);
-    const statusButton = document.querySelector('[data-claude-action="status"]');
+    const statusButton = /** @type {Element} */ (document.querySelector('[data-claude-action="status"]'));
     statusButton.textContent = checked ? 'Check again' : 'Check Claude Code';
     statusButton.hidden = installing;
     statusButton.classList.toggle('btn-primary', !checked);
     statusButton.classList.toggle('btn-secondary', checked);
     // One button installs, updates an unsupported copy, or looks for a newer release.
-    const installButton = document.querySelector('[data-claude-action="install"]');
+    const installButton = /** @type {Element} */ (document.querySelector('[data-claude-action="install"]'));
     installButton.hidden = !checked || installing || pending;
     installButton.textContent = !installed
       ? 'Install Claude Code for Sylvia'
@@ -1017,10 +1068,10 @@
     loginButton.hidden = !supported || pending || installing;
     loginButton.textContent = signedIn ? 'Sign in again with Claude Code' : 'Sign in with Claude Code';
     consoleButton.hidden = loginButton.hidden || signedIn;
-    const cancelButton = document.querySelector('[data-claude-action="cancel"]');
+    const cancelButton = /** @type {Element} */ (document.querySelector('[data-claude-action="cancel"]'));
     cancelButton.hidden = !pending && !['checking', 'downloading'].includes(install.state);
     cancelButton.textContent = pending ? 'Cancel sign-in' : 'Cancel download';
-    document.querySelector('[data-claude-action="logout"]').hidden = !signedIn || installing;
+    /** @type {Element} */ (document.querySelector('[data-claude-action="logout"]')).hidden = !signedIn || installing;
     $('claude-terms-btn').hidden = !checked || supported;
     $('claude-install-help').hidden = !checked || supported;
     $('claude-login-help').hidden = !supported || signedIn || installing;
@@ -1030,8 +1081,10 @@
   }
   // Each call follows a button press on this page, or polls read-only status while a download or
   // sign-in is unfinished.
+  /** @param {string} action @param {string | null} [account] */
   async function updateClaudeConnection(action, account = null) {
     const status = $(action === 'add_model' ? 'claude-model-status' : 'claude-connection-status');
+    /** @type {OwnerJson} */
     const options = {};
     if (action === 'login' && account) options.account_type = account;
     if (action === 'add_model') {
@@ -1091,7 +1144,9 @@
       if (result.saved_model) {
         await refreshProviderSettings();
         await refreshModelChoices();
-        const saved = state.modelChoices.find((choice) => choice.model_id === result.saved_model);
+        const saved = state.modelChoices.find(
+          (/** @type {SavedChoice} */ choice) => choice.model_id === result.saved_model,
+        );
         showModelsOverview({
           provider_id: saved?.provider_id,
           canonical_model_id: result.saved_model,
@@ -1139,9 +1194,10 @@
       status.textContent = 'Provider settings are unavailable.';
     }
   }
+  /** @param {string} providerId */
   function editConfiguredProvider(providerId) {
     const configured = (state.providerSettings && state.providerSettings.configured) || [];
-    const provider = configured.find((item) => item.provider_id === providerId);
+    const provider = configured.find((/** @type {OwnerJson} */ item) => item.provider_id === providerId);
     if (!provider) return;
     beginModelConnection(provider.mode === 'local' ? 'local' : 'api', provider.provider_id, provider.models?.[0]?.id);
     if (provider.preset_id === 'chatgpt_subscription' || provider.preset_id === CLAUDE_RUNTIME_PRESET) return;
@@ -1153,10 +1209,11 @@
         : 'Editing this saved connection.');
   }
   function privateProviderHeaders() {
+    /** @type {Record<string, string>} */
     const headers = {};
     $('provider-headers')
       .value.split(/\r?\n/)
-      .forEach((rawLine) => {
+      .forEach((/** @type {string} */ rawLine) => {
         const line = rawLine.trim();
         if (!line) return;
         const separator = line.indexOf(':');
@@ -1167,11 +1224,13 @@
       });
     return headers;
   }
+  /** @param {string} value @param {string} label @param {number} maximum */
   function requireTextLength(value, label, maximum) {
     const count = [...value].length;
     if (count > maximum) throw new Error(label + ' allows ' + maximum + ' characters; you entered ' + count + '.');
     return value;
   }
+  /** @returns {OwnerJson} */
   function providerEditorCommand() {
     const presetId = $('provider-preset').value;
     const capacity = state.providerCapacity || normalizeProviderCapacity();
@@ -1212,7 +1271,7 @@
   function renderDiscoveredProviderModels() {
     const select = $('provider-discovered-models');
     select.innerHTML = state.providerDiscovery.models
-      .map((model, index) => {
+      .map((/** @type {OwnerJson} */ model, /** @type {number} */ index) => {
         const capacity = normalizeProviderCapacity(model);
         const detail =
           capacity.runtime !== null
@@ -1236,7 +1295,7 @@
     let command;
     try {
       command = providerEditorCommand();
-    } catch (e) {
+    } catch (/** @type {any} */ e) {
       status.textContent = e.message;
       return;
     }
@@ -1259,7 +1318,9 @@
         models: append ? state.providerDiscovery.models.concat(models) : models,
       };
       renderDiscoveredProviderModels();
-      const refreshedIndex = state.providerDiscovery.models.findIndex((model) => model.id === selectedModelId);
+      const refreshedIndex = state.providerDiscovery.models.findIndex(
+        (/** @type {OwnerJson} */ model) => model.id === selectedModelId,
+      );
       if (refreshedIndex >= 0) {
         $('provider-discovered-models').value = String(refreshedIndex);
         applyDiscoveredProviderModel(
@@ -1284,6 +1345,7 @@
     }
   }
   // Show an actionable category without echoing raw network responses or private headers.
+  /** @param {any} error @param {string} action */
   function providerSetupError(error, action) {
     const detail = String(error?.message || error || '');
     // A lost response cannot establish whether the owner committed a save. Never replay it.
@@ -1317,7 +1379,9 @@
     if (/output.*(unknown|exceeds)|output limit|context capacity/.test(detail)) {
       return 'Check the model’s context allowance and reply cap under Advanced, then save again.';
     }
-    const preset = state.providerSettings?.presets?.find((item) => item.provider_id === $('provider-preset').value);
+    const preset = state.providerSettings?.presets?.find(
+      (/** @type {OwnerJson} */ item) => item.provider_id === $('provider-preset').value,
+    );
     if (preset?.mode === 'local') {
       return 'Could not reach the model server. Start it, check its address and key, then try again.';
     }
@@ -1329,6 +1393,10 @@
     if (!model) return;
     applyDiscoveredProviderModel(model, null, null);
   }
+  /**
+   * @param {OwnerJson} model @param {number | null} configuredContext @param {string | null} configuredObservedAt
+   * @param {number | null} [configuredOutput] @param {number | null} [builderOutput]
+   */
   function applyDiscoveredProviderModel(
     model,
     configuredContext,
@@ -1391,7 +1459,7 @@
     if (
       providerEffectiveOutput() !== null &&
       state.providerCapacity?.effective !== null &&
-      providerEffectiveOutput() > state.providerCapacity?.effective
+      /** @type {number} */ (providerEffectiveOutput()) > state.providerCapacity?.effective
     ) {
       status.textContent = 'The output limit must fit within the available context limit.';
       $('provider-model-advanced').open = true;
@@ -1437,9 +1505,9 @@
     try {
       const results = (await state.bridge.detect_local_providers()) || [];
       if (editor !== state.modelEditor) return;
-      const detected = results.filter((item) => item.reachable);
+      const detected = results.filter((/** @type {OwnerJson} */ item) => item.reachable);
       status.textContent = detected.length
-        ? `Detected: ${detected.map((item) => item.name).join(', ')}.`
+        ? `Detected: ${detected.map((/** @type {OwnerJson} */ item) => item.name).join(', ')}.`
         : 'No local model service was found. Start one, or enter its address manually.';
       if (detected.length === 1) {
         state.modelEditor = { ...state.modelEditor, providerId: null, modelId: null };
@@ -1451,7 +1519,9 @@
       status.textContent = 'Local detection was unavailable. Enter the server address manually.';
     }
   }
+  /** @param {string} key @param {string} value */
   function providerCheckText(key, value) {
+    /** @type {Record<string, Record<string, string>>} */
     const descriptions = {
       reachability: {
         passed: 'Server connected',
@@ -1488,6 +1558,7 @@
     };
     return (descriptions[key] && descriptions[key][value]) || 'Not checked';
   }
+  /** @param {OwnerJson} report */
   function renderProviderValidation(report) {
     const panel = $('provider-validation-report');
     const checks = [
@@ -1533,7 +1604,7 @@
     let command;
     try {
       command = providerEditorCommand();
-    } catch (e) {
+    } catch (/** @type {any} */ e) {
       status.textContent = e.message;
       return;
     }
@@ -1551,6 +1622,7 @@
       status.textContent = 'The model test could not run. Check that the service is available.';
     }
   }
+  /** @param {string} providerId */
   async function removeConfiguredProvider(providerId) {
     if (!state.bridge || !state.bridge.remove_provider_settings) return;
     if (
@@ -1643,7 +1715,9 @@
   function visibleAdminAuditTraces() {
     const query = $('admin-audit-search').value.trim().toLowerCase();
     if (!query) return state.adminAuditTraces;
-    return state.adminAuditTraces.filter((trace) => JSON.stringify(trace).toLowerCase().includes(query));
+    return state.adminAuditTraces.filter((/** @type {unknown} */ trace) =>
+      JSON.stringify(trace).toLowerCase().includes(query),
+    );
   }
   function renderAdminAuditTraces() {
     const container = $('admin-audit-traces');
@@ -1653,7 +1727,7 @@
       return;
     }
     container.innerHTML = traces
-      .map((trace, index) => {
+      .map((/** @type {any} */ trace, /** @type {number} */ index) => {
         const provider = (trace && trace.provider) || {};
         const wireRequest = (trace && trace.request) || {};
         const kind = String((trace && trace.kind) || 'audit_record');
