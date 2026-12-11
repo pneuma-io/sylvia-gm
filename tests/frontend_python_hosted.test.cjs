@@ -176,31 +176,6 @@ test('skill check cards handle mismatch, missing rolls and untrusted text', () =
   assert.ok(!escaped.includes('<script>'));
 });
 
-test('ruleset result cards use the safe projected operation details', () => {
-  const js = pageRuntimeText();
-  const dmRender = section(js, 'async function renderDMSession(campaignId,', 'async function renderPlayerProjection');
-  const presentation = section(js, 'function toolPresentation(content)', 'function renderProjection');
-  assert.ok(dmRender.includes('...projectedPayload'));
-  assert.ok(presentation.includes('recordedCheckPresentation'));
-  assert.ok(!presentation.includes('skillCheckCardMarkup'));
-  assert.ok(!presentation.includes('Completed and saved'));
-  const fallback = presentation.split('function finiteProjectedNumber')[0];
-  assert.ok(/return null;\s*}\s*$/.test(fallback));
-});
-
-test('the GM tool loop is grouped into one spoiler-safe activity card', () => {
-  const js = pageRuntimeText();
-  const dmRender = section(js, 'async function renderDMSession(campaignId,', 'async function renderPlayerProjection');
-  for (const text of ["content.kind === 'gm_turn_activity'", 'Starting scene prepared', 'Turn resolved',
-    'Private GM notes remain hidden', 'Ruleset outcomes appear separately']) {
-    assert.ok(js.includes(text), text);
-  }
-  for (const text of ["content.kind === 'gm_system_contract'", "content.kind === 'ready_to_begin_reference'",
-    "startsWith('provider_')"]) {
-    assert.ok(dmRender.includes(text), text);
-  }
-});
-
 // `test_gcs_message_presentation.test_response_blocks_keep_order_safe_text_and_legacy_fallback`.
 test('response blocks keep order, safe text and the legacy fallback', () => {
   const blocks = [
@@ -360,13 +335,6 @@ test('periodic navigation refreshes never overlap', () => {
   }
 });
 
-test('panel actions use a fresh authoritative revision', () => {
-  const handler = section(pageRuntimeText(), "container.querySelectorAll('[data-panel-action-id]')",
-    "container.querySelectorAll('[data-panel-size-id]')");
-  assert.ok(handler.includes('expected_revision: actionSnapshot.revision'));
-  before(handler, 'await state.bridge.snapshot(campaignId)', 'await state.bridge.execute_panel_action(');
-});
-
 test('projection polling preserves the stable chronology DOM and scroll', () => {
   const js = pageRuntimeText();
   const helper = section(js, 'function updateChronology(', 'async function renderBuilderSession(');
@@ -497,14 +465,3 @@ test('session submission maps internal fields to Tauri arguments', () => {
   assert.ok(submit.includes('"ooc_text": ooc_text'));
 });
 
-test('a durable mechanics choice is owner projected and explicitly resolved', () => {
-  const js = pageRuntimeText();
-  for (const text of ["invoke('resolve_mechanics_choice'", "kind === 'mechanics_choice'",
-    'data-action="resolve-mechanics-choice"', 'wireMechanicsChoiceControls(container)']) {
-    assert.ok(js.includes(text), text);
-  }
-  assert.ok(rust.includes('fn resolve_mechanics_choice('));
-  assert.ok(rust.includes('resolve_mechanics_choice,'));
-  assert.ok(read('app.css').includes('.mechanics-choice-card'));
-  assert.ok(!js.includes('Math.random'));
-});

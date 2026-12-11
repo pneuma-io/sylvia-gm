@@ -1867,6 +1867,29 @@ function configureGM(h) {
   h.state.bridge.interrupt_stream = async (...args) => h.calls.stop.push(args);
 }
 
+test('GM history hides the system contract, ready reference and provider records', async () => {
+  const h = harness();
+  configureGM(h);
+  const reply = { text: 'The gate opens.' };
+  h.state.bridge.session_history_page = async () => ({ latest_sequence: 5, messages: [
+    { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'Knock.' } },
+    { sequence: 2, message_id: 'contract', kind: 'evidence',
+      content: { kind: 'gm_system_contract', text: 'SECRET CONTRACT' } },
+    { sequence: 3, message_id: 'ready', kind: 'evidence',
+      content: { kind: 'ready_to_begin_reference', text: 'SECRET READY' } },
+    { sequence: 4, message_id: 'request', kind: 'evidence',
+      content: { kind: 'provider_request', text: 'SECRET PROVIDER' } },
+    { sequence: 5, message_id: 'reply-1', kind: 'canonical_reference', canonical_sequence: 1,
+      content: { event_type: 'talk', safe_payload: reply } },
+  ] });
+  h.state.bridge.player_projection_page = async () => [{ kind: 'talk', sequence: 1, safe_payload: reply }];
+  await h.openCampaign('campaign', 'gm');
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Knock\./);
+  assert.match(html, /The gate opens\./);
+  assert.doesNotMatch(html, /SECRET/);
+});
+
 for (const pendingPoll of [false, true]) {
   test(`completed GM reply refreshes history after submission (pending poll: ${pendingPoll})`, async () => {
     const h = harness();
