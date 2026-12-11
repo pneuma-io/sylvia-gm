@@ -4,8 +4,10 @@
 //!   test can compare a Rust-written database with a Python-written one the same way the
 //!   sessions do.
 //! - [`diff`]: normalise two recordings under declared rules and list where they differ.
+//! - [`journal_chain`]: whether a recorded database's context-ledger journal links up.
 //!
 //! The `sylvia-compare` executable (`main.rs`) builds on these.
 
 pub mod dbdump;
 pub mod diff;
+pub mod journal_chain;

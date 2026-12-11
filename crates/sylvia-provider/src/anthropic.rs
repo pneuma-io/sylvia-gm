@@ -282,15 +282,24 @@ pub fn format_request(
             }
             converted_tools.push(Json::Object(item));
         }
-        let forced = kwargs.get("tool_choice") == Some(&Json::String("required".into()))
-            && accepts_forced_tool_choice(model_id);
-        let choice = forced.then(|| {
-            if converted_tools.len() == 1 {
-                object(&[("type", Json::String("tool".into())), ("name", converted_tools[0]["name"].clone())])
-            } else {
-                object(&[("type", Json::String("any".into()))])
-            }
-        });
+        let requested = kwargs.get("tool_choice").and_then(Json::as_str);
+        let forced = requested == Some("required") && accepts_forced_tool_choice(model_id);
+        // A step that can call nothing (#789 D44): every model takes "none", with or without
+        // thinking, and it keeps the tool and system caches.
+        let choice = if requested == Some("none") {
+            Some(object(&[("type", Json::String("none".into()))]))
+        } else {
+            forced.then(|| {
+                if converted_tools.len() == 1 {
+                    object(&[
+                        ("type", Json::String("tool".into())),
+                        ("name", converted_tools[0]["name"].clone()),
+                    ])
+                } else {
+                    object(&[("type", Json::String("any".into()))])
+                }
+            })
+        };
         request.insert("tools".into(), Json::Array(converted_tools));
         if let Some(choice) = choice {
             request.insert("tool_choice".into(), choice);

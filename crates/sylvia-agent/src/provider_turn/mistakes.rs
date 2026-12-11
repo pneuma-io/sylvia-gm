@@ -23,6 +23,7 @@ pub enum Mistake {
     RulesetFailure,
     AbandonedCorrection,
     ToolSyntaxAsText,
+    UncallableTool,
 }
 
 impl Mistake {
@@ -40,6 +41,7 @@ impl Mistake {
             }
             Self::AbandonedCorrection => "it did not correct a rejected tool call",
             Self::ToolSyntaxAsText => "it wrote a tool call as text instead of making it",
+            Self::UncallableTool => "it called a tool where none could be called",
         }
     }
 
@@ -55,6 +57,7 @@ impl Mistake {
             Self::RulesetFailure => "ruleset_failure",
             Self::AbandonedCorrection => "abandoned_correction",
             Self::ToolSyntaxAsText => "tool_syntax_as_text",
+            Self::UncallableTool => "uncallable_tool",
         }
     }
 }

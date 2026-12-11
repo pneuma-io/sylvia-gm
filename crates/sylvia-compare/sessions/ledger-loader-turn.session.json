@@ -2,7 +2,6 @@
   "name": "ledger-loader-turn",
   "description": "srd-mechanics-turn in context-ledger mode with the deferred tool list, which on the stand-in's route is Sylvia's tool loader: the GM calls the skill check before reading it (refused with its definition), calls a mechanic that is not offered and one with no readable envelope (each refused), reads the check's arguments (read_tool_arguments) and calls it through call_mechanic, and the ledger journals the definitions, callable and choices records.",
   "standin": true,
-  "env": {"SYLVIA_GM_TOOL_LIST": "deferred"},
   "summarise_tables": ["^package_", "^packages$"],
   "steps": [
     {"method": "save_provider_settings", "expect_ok": true, "params": {
@@ -107,8 +106,6 @@
     ],
     "alias": [
       {"name": "inference", "pattern": "inference-[0-9a-f]{32}", "keys": ["message_id", "inference_id", "response_id"]},
-      {"name": "journal", "pattern": "[0-9a-f]{32}", "keys": ["journal_record_id"]},
-      {"name": "journal-message", "pattern": "wire-journal-[0-9a-f]{32}", "keys": ["message_id"]},
       {"name": "action", "pattern": "action-[0-9a-f]{32}", "keys": ["action_id", "message_id", "content"]},
       {"name": "provider-call", "pattern": "provider-[0-9a-f]{32}", "keys": ["idempotency_key"]}
     ],
@@ -121,18 +118,7 @@
     ],
     "ignore_pointers": [
       "/model_requests/6/headers/4/1",
-      "/database/tables/agent_session_messages/rows/34/content_json/$json/head",
-      "/database/tables/agent_session_messages/rows/37/content_json/$json/head",
-      "/database/tables/agent_session_messages/rows/37/content_json/$json/previous_head",
-      "/database/tables/agent_session_messages/rows/40/content_json/$json/head",
-      "/database/tables/agent_session_messages/rows/40/content_json/$json/previous_head",
-      "/database/tables/agent_session_messages/rows/43/content_json/$json/head",
-      "/database/tables/agent_session_messages/rows/43/content_json/$json/previous_head",
-      "/database/tables/agent_session_messages/rows/46/content_json/$json/head",
-      "/database/tables/agent_session_messages/rows/46/content_json/$json/previous_head",
-      "/database/tables/agent_session_messages/rows/51/content_json/$json/entries/2/h",
-      "/database/tables/agent_session_messages/rows/51/content_json/$json/head",
-      "/database/tables/agent_session_messages/rows/51/content_json/$json/previous_head"
+      "/database/tables/agent_session_messages/rows/51/content_json/$json/entries/2/h"
     ],
     "volatile_files": ["^diagnostics/"],
     "ignore_headers_row_8": ["User-Agent", "Accept-Encoding", "Connection", "X-Stainless-*"],

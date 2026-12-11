@@ -126,10 +126,10 @@ fn snapshot() -> J {
     json!({"campaign_id": "campaign", "display_name": "Retry check", "revision": 7, "package_lock": {"entries": []}, "state": {}, "participants": []})
 }
 
-/// The owner reads the GM's messages make, each answered with nothing to add.
-/// The owner reads a narration Retry makes after a committed player action.
+/// The owner reads a narration Retry makes after a committed player action, each answered with
+/// nothing to add.
 fn reads() -> Vec<J> {
-    recorded(&[
+    let mut reads = recorded(&[
         ("model_context_owner", json!(["campaign"]), J::Null),
         ("player_action_context", json!(["campaign"]), json!([])),
         ("action_sequence_response_results", json!(["session-dm", "message-1"]), json!([])),
@@ -138,19 +138,73 @@ fn reads() -> Vec<J> {
         ("model_context_snapshot", json!(["campaign"]), json!([snapshot(), null])),
         ("snapshot", json!(["campaign"]), snapshot()),
         ("campaign_construction_basis", json!(["campaign"]), J::Null),
+    ]);
+    reads.extend(ledger_reads());
+    reads
+}
+
+/// The context ledger's calls for the Retry's request (the session's tool list, listed once,
+/// and the request's journal record), after the GM's messages are assembled.
+fn ledger_reads() -> Vec<J> {
+    let mut reads = recorded(&[
+        ("model_context_owner", json!(["campaign"]), J::Null),
+        ("snapshot", json!(["campaign"]), snapshot()),
+        ("model_context_snapshot", json!(["campaign"]), json!([snapshot(), null])),
+        ("catalog", json!(["campaign", true]), json!([])),
+        ("snapshot", json!(["campaign"]), snapshot()),
+    ]);
+    reads.push(
+        json!({"event": "call", "name": "accepted_campaign_plan", "args": ["campaign"], "result": null,
+        "raised": {"code": "command_rejected", "message": "Accepted Campaign Plan is unavailable"}}),
+    );
+    reads.extend(recorded(&[
+        ("campaign_narrative_options", json!(["session-dm"]), json!({})),
+        ("snapshot", json!(["campaign"]), snapshot()),
+        ("record_admin_full_audit", json!([{"kind": "mcp_list_tools"}]), J::Null),
+        ("snapshot", json!(["campaign"]), snapshot()),
+        ("model_context_owner", json!(["campaign"]), J::Null),
+        (
+            "current_package_lock",
+            json!(["campaign"]),
+            json!({"lock_id": "lock-1", "package_lock": {"entries": []}}),
+        ),
         ("model_context_owner", json!(["campaign"]), J::Null),
         ("model_context_owner", json!(["campaign"]), J::Null),
         (
             "current_package_lock",
             json!(["campaign"]),
             json!({"lock_id": "lock-1", "package_lock": {"entries": []}}),
+        ),
+        (
+            "append_agent_message",
+            json!(["session-dm", "wire-journal", "evidence", {"kind": "gm_wire_journal"}]),
+            json!({"session_id": "session-dm", "sequence": 1, "message_id": "wire-journal", "kind": "evidence", "content": {"kind": "gm_wire_journal"}}),
+        ),
+    ]));
+    reads
+}
+
+/// The calls a Retry's next round makes after a refused tool call.
+fn next_round_reads() -> Vec<J> {
+    let lock = || json!({"lock_id": "lock-1", "package_lock": {"entries": []}});
+    recorded(&[
+        ("model_context_owner", json!(["campaign"]), J::Null),
+        ("model_context_owner", json!(["campaign"]), J::Null),
+        ("current_package_lock", json!(["campaign"]), lock()),
+        ("model_context_owner", json!(["campaign"]), J::Null),
+        ("model_context_owner", json!(["campaign"]), J::Null),
+        ("current_package_lock", json!(["campaign"]), lock()),
+        (
+            "append_agent_message",
+            json!(["session-dm", "wire-journal", "evidence", {"kind": "gm_wire_journal"}]),
+            json!({"session_id": "session-dm", "sequence": 2, "message_id": "wire-journal", "kind": "evidence", "content": {"kind": "gm_wire_journal"}}),
         ),
     ])
 }
 
 /// The owner reads an opening Retry makes.
 fn opening_reads() -> Vec<J> {
-    recorded(&[
+    let mut reads = recorded(&[
         ("model_context_owner", json!(["campaign"]), J::Null),
         ("player_action_context", json!(["campaign"]), json!([])),
         ("action_sequence_response_results", json!(["session-dm", "message-1"]), json!([])),
@@ -165,14 +219,9 @@ fn opening_reads() -> Vec<J> {
         ("snapshot", json!(["campaign"]), snapshot()),
         ("campaign_construction_basis", json!(["campaign"]), J::Null),
         ("snapshot", json!(["campaign"]), snapshot()),
-        ("model_context_owner", json!(["campaign"]), J::Null),
-        ("model_context_owner", json!(["campaign"]), J::Null),
-        (
-            "current_package_lock",
-            json!(["campaign"]),
-            json!({"lock_id": "lock-1", "package_lock": {"entries": []}}),
-        ),
-    ])
+    ]);
+    reads.extend(ledger_reads());
+    reads
 }
 
 fn recorded(reads: &[(&str, J, J)]) -> Vec<J> {
@@ -189,10 +238,27 @@ struct Run {
 }
 
 async fn narrate(model_id: &str, history: Vec<J>, input: RetryNarrationInput, stream: &[J]) -> Run {
-    let reads = if input.action_receipt.is_some() || model_id.is_empty() { reads() } else { opening_reads() };
+    narrate_rounds(&J::Null, model_id, history, input, &[stream]).await
+}
+
+/// [`narrate`] on `model` (none: a provider without model details), its replies `rounds`, one
+/// stream each.
+async fn narrate_rounds(
+    model: &J,
+    model_id: &str,
+    history: Vec<J>,
+    input: RetryNarrationInput,
+    rounds: &[&[J]],
+) -> Run {
+    let mut reads =
+        if input.action_receipt.is_some() || model_id.is_empty() { reads() } else { opening_reads() };
+    for _ in 1..rounds.len() {
+        reads.extend(next_round_reads());
+    }
     // The session is read from the history the narrator was given.
     let owner = Arc::new(Recorded::from_reads(reads).lacking(&json!(["session_context"])));
-    let provider = Arc::new(Scripted::new(&J::Null, &chunks(stream)));
+    let events: Vec<J> = rounds.iter().flat_map(|round| chunks(round)).collect();
+    let provider = Arc::new(Scripted::new(model, &events));
     let control = Arc::new(ProviderControl::new());
     let emitted = Emitted::default();
     let outcome = narrate_with(
@@ -278,7 +344,7 @@ async fn a_committed_action_is_narrated_from_its_receipt() {
     assert!(run.outcome.is_ok(), "{:?}", run.outcome);
     assert_eq!(run.emitted, vec![("talk".to_owned(), "The keeper nods.".to_owned())]);
     // The context ledger keeps the session's one tool list in every request, a Retry's too, so
-    // the cached prefix holds; a Retry's call is refused (`a_retry_cannot_call_tools`).
+    // the cached prefix holds; a Retry's call gets a tool error (`a_retry_answers_a_tool_call_with_a_tool_error`).
     assert!(run.sent[0]["tools"].as_array().is_some_and(|tools| !tools.is_empty()), "the session's tools");
     let (control, data) = retry_messages(&run);
     assert!(control.starts_with("SYLVIA_GM_RETRY_CONTROL (trusted application instruction):\n"), "{control}");
@@ -367,16 +433,68 @@ async fn refused_reply(stream: &[J]) -> (String, String) {
     refusal(&run)
 }
 
+/// A tool call the Retry's reply makes.
+fn tool_call(id: &str) -> J {
+    json!({"tool_call_delta": {"index": 0, "id": id, "function": {"name": "update_campaign_file", "arguments": "{}"}}})
+}
+
 #[tokio::test]
-async fn a_retry_cannot_call_tools() {
-    let delta =
-        json!({"index": 0, "id": "call-1", "function": {"name": "update_campaign_file", "arguments": "{}"}});
-    let refused =
-        refused_reply(&[json!({"content": "The keeper "}), json!({"tool_call_delta": delta})]).await;
+async fn a_retry_answers_a_tool_call_with_a_tool_error() {
+    // D44: a model that calls a tool anyway is told no tool can be called, and narrates next.
+    let first = [json!({"content": "The keeper "}), tool_call("call-1")];
+    let second = [json!({"content": "The keeper nods."})];
+    let run =
+        narrate_rounds(&J::Null, "model-1", player_history(), retry(Some(receipt())), &[&first, &second])
+            .await;
+    assert!(run.outcome.is_ok(), "{:?}", run.outcome);
+    assert_eq!(run.emitted, vec![("talk".to_owned(), "The keeper nods.".to_owned())]);
+    assert_eq!(run.sent.len(), 2);
+    // A provider without model details is not sent `tool_choice`.
+    assert!(run.sent[0]["options"].get("tool_choice").is_none(), "{}", run.sent[0]["options"]);
+    let messages = run.sent[1]["messages"].as_array().unwrap();
+    let call = messages.iter().rev().find(|message| message["role"] == "assistant").unwrap();
+    assert_eq!(call["tool_calls"][0]["id"], "call-1");
+    assert_eq!(call["content"], "The keeper ");
+    let answer = messages.last().unwrap();
+    assert_eq!((answer["role"].as_str(), answer["tool_call_id"].as_str()), (Some("tool"), Some("call-1")));
+    let result: J = serde_json::from_str(answer["content"].as_str().unwrap()).unwrap();
     assert_eq!(
-        refused,
-        ("command_rejected".to_owned(), "Narration Retry cannot request package tools".to_owned())
+        result,
+        json!({"code": "no_tool_callable", "instruction": "No tool can be called at this step; reply with narration.", "state_changed": false, "status": "rejected"})
     );
+}
+
+#[tokio::test]
+async fn a_retry_asks_the_player_after_three_tool_calls_in_a_row() {
+    let rounds: Vec<[J; 1]> = (1..=3).map(|n| [tool_call(&format!("call-{n}"))]).collect();
+    let rounds: Vec<&[J]> = rounds.iter().map(|round| &round[..]).collect();
+    let run = narrate_rounds(&J::Null, "model-1", player_history(), retry(Some(receipt())), &rounds).await;
+    assert_eq!(run.sent.len(), 3);
+    assert!(run.emitted.is_empty(), "{:?}", run.emitted);
+    let Err(SessionFailure::Turn(sylvia_agent::provider_turn::TurnFailure::Coded(error))) = &run.outcome
+    else {
+        panic!("expected the player's question, got {:?}", run.outcome)
+    };
+    assert_eq!(error.code, "provider_turn_needs_player");
+    assert_eq!(sylvia_agent::provider_turn::mistakes::asked_player_about(error), Some("uncallable_tool"));
+}
+
+#[tokio::test]
+async fn a_route_that_can_is_sent_tool_choice_none() {
+    // D44: the session's tool list stays declared, so the cached prefix holds, and a route whose
+    // API takes it is told no tool can be called.
+    let model = json!({"id": "model-1", "name": "Model", "provider_name": "Provider", "provider_key": "openai_compatible", "provider_mode": "cloud", "transport": "chat_completions", "provider_model_id": "model-1", "context_window": 128000, "max_output_tokens": 4096});
+    let run = narrate_rounds(
+        &model,
+        "model-1",
+        player_history(),
+        retry(Some(receipt())),
+        &[&[json!({"content": "The keeper nods."})]],
+    )
+    .await;
+    assert!(run.outcome.is_ok(), "{:?}", run.outcome);
+    assert!(run.sent[0]["tools"].as_array().is_some_and(|tools| !tools.is_empty()), "the session's tools");
+    assert_eq!(run.sent[0]["options"]["tool_choice"], "none");
 }
 
 #[tokio::test]

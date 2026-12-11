@@ -309,6 +309,23 @@ fn kwargs_with_max_tokens(kwargs: &Value) -> JsonMap {
     kwargs
 }
 
+/// Differences D44: a step that can call nothing is sent `tool_choice: none` with the tools
+/// still declared, on every model (forced choices are only for models that take them).
+#[test]
+fn tool_choice_none_keeps_the_tools_declared() {
+    let tools = [
+        serde_json::json!({"type": "function", "function": {"name": "update_campaign_file", "description": "", "parameters": {"type": "object"}}}),
+    ];
+    let messages = [serde_json::json!({"role": "user", "content": "Continue."})];
+    let mut kwargs = JsonMap::new();
+    kwargs.insert("tool_choice".into(), "none".into());
+    for model in ["claude-opus-5-5", "claude-sonnet-4-6"] {
+        let request = anthropic::format_request(model, &messages, Some(&tools), false, &kwargs).unwrap();
+        assert_eq!(request["tool_choice"], serde_json::json!({"type": "none"}), "{model}");
+        assert_eq!(request["tools"][0]["name"], "update_campaign_file", "{model}");
+    }
+}
+
 #[test]
 fn format_request_matches_python() {
     let vectors = vectors();

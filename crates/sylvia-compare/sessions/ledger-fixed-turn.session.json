@@ -3,6 +3,7 @@
   "description": "ruleless-turn in context-ledger mode with the fixed tool list: the GM's opening and one player turn are planned, journaled and sent by the context ledger, its journal saved as session evidence.",
   "standin": true,
   "env": {"SYLVIA_GM_TOOL_LIST": "fixed"},
+  "tool_list_reason": "It traces the fixed list's opening and turn: the whole catalog sent once, with refusal at call time.",
   "summarise_tables": ["^package_", "^packages$"],
   "steps": [
     {"method": "save_provider_settings", "expect_ok": true, "params": {
@@ -76,11 +77,8 @@
   "rules": {
     "ignore_keys": ["elapsed_ms", "quiet_ms"],
     "alias": [
-      {"name": "inference", "pattern": "inference-[0-9a-f]{32}", "keys": ["message_id", "inference_id", "response_id"]},
-      {"name": "journal", "pattern": "[0-9a-f]{32}", "keys": ["journal_record_id"]},
-      {"name": "journal-message", "pattern": "wire-journal-[0-9a-f]{32}", "keys": ["message_id"]}
+      {"name": "inference", "pattern": "inference-[0-9a-f]{32}", "keys": ["message_id", "inference_id", "response_id"]}
     ],
-    "ignore_pointers": ["/database/tables/agent_session_messages/rows/25/content_json/$json/head"],
     "scrub": [
       {"pattern": "data: [A-Za-z0-9+/=]{40,}", "with": "data: <protected credential>"}
     ],
