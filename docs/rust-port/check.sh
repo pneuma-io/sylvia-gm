@@ -15,10 +15,11 @@
 #                                            timers (webui-remote-capacity)
 #
 # The parts:
-#   lint                 rustfmt and clippy on every crate, the import-cycle guard (`cargo xtask
-#                        cycles`), the ratchet (`cargo xtask ratchet`), the shipped owner's
-#                        feature gates (`cargo xtask owner-features`) and the allowed dependencies
-#                        between workspace crates (`cargo xtask deps`)
+#   lint                 rustfmt and clippy on every crate and on the desktop host (src-tauri),
+#                        the import-cycle guard (`cargo xtask cycles`), the ratchet (`cargo xtask
+#                        ratchet`), the shipped owner's feature gates (`cargo xtask
+#                        owner-features`) and the allowed dependencies between workspace crates
+#                        (`cargo xtask deps`)
 #   release-inputs       `cargo xtask check-release source`: versions, notices, the WebUI
 #                        inventory, the bundle's resources (docs/rust-port/release-build.md)
 #   tests-<crate>        `cargo test` of one workspace crate (a run without --share or --part
@@ -58,7 +59,7 @@ command -v cargo >/dev/null 2>&1 || . "$HOME/.cargo/env"
 CRATES=(sylvia-base sylvia-domain sylvia-engine sylvia-store sylvia-app sylvia-provider
   sylvia-agent sylvia-owner sylvia-compare sylvia-update-signing xtask)
 declare -A WEIGHT=(
-  [lint]=8 [release-inputs]=3 [update-vectors]=6 [desktop]=12 [sessions]=25 [browser]=10 [frontend]=8
+  [lint]=14 [release-inputs]=3 [update-vectors]=6 [desktop]=12 [sessions]=25 [browser]=10 [frontend]=8
   [tests-sylvia-base]=3 [tests-sylvia-domain]=6 [tests-sylvia-engine]=6 [tests-sylvia-store]=6
   [tests-sylvia-app]=20 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14
   [tests-sylvia-compare]=3 [tests-sylvia-update-signing]=1 [tests-xtask]=8
@@ -138,10 +139,13 @@ failed=()
 part_lint() {
   # One package at a time: `cargo fmt --all` passes every target to rustfmt on one command line,
   # which passed Windows' 32,767-character limit in deep worktrees (os error 206).
-  for manifest in crates/*/Cargo.toml xtask/Cargo.toml; do
+  for manifest in crates/*/Cargo.toml xtask/Cargo.toml src-tauri/Cargo.toml; do
     cargo fmt --manifest-path "$manifest" --check || return 1
   done
   cargo clippy --workspace --all-targets -- -D warnings || return 1
+  # The desktop host is its own workspace; each platform lints its own cfg(target_os) code.
+  host_placeholders
+  cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings || return 1
   # No new import cycle of more than three files (xtask/cycles-allowlist.txt names the knots
   # still waiting to be broken).
   cargo xtask cycles || return 1
@@ -183,20 +187,26 @@ part_update_vectors() {
     --test update_vectors --test controller_vectors --test diagnostics_vectors
 }
 
-# The desktop host's tests. src-tauri is its own workspace with its own target folder; its build
-# script wants the bundled owner and its resources folder to exist, which only a release build
-# stages, so a test build gets empty placeholders (git-ignored; never shipped: the release build
-# stages both afresh). The integration tests and the development-owner test start the
-# workspace's debug owner.
-part_desktop() {
-  cargo build -p sylvia-owner || return 1
-  local triple root
+# src-tauri is its own workspace with its own target folder. Its build script wants the bundled
+# owner and its resources folder to exist, which only a release build stages, so a lint or test
+# build gets empty placeholders (git-ignored; never shipped: the release build stages both
+# afresh).
+host_placeholders() {
+  local triple
   triple="$(rustc -vV | sed -n 's/^host: //p')"
-  root="$(pwd -W 2>/dev/null || pwd)"
   if [ ! -e "src-tauri/binaries/sylvia-gm-owner-$triple$exe" ]; then
     mkdir -p src-tauri/binaries && : >"src-tauri/binaries/sylvia-gm-owner-$triple$exe"
   fi
   mkdir -p src-tauri/owner-resources
+}
+
+# The desktop host's tests. The integration tests and the development-owner test start the
+# workspace's debug owner.
+part_desktop() {
+  cargo build -p sylvia-owner || return 1
+  local root
+  root="$(pwd -W 2>/dev/null || pwd)"
+  host_placeholders
   cargo test --manifest-path src-tauri/Cargo.toml || return 1
   cargo test --manifest-path src-tauri/Cargo.toml --lib a_development_build_starts_the_rust_owner     -- --ignored || return 1
   SYLVIA_GM_TEST_OWNER_EXECUTABLE="$root/target/debug/sylvia-gm-owner$exe"     cargo test --manifest-path src-tauri/Cargo.toml --test release_sidecar -- --ignored
