@@ -9,7 +9,14 @@ const path = require('node:path');
 const ts = require('typescript');
 
 const frontend = path.join(__dirname, '../src-tauri/frontend');
-const STRICT = ['app-state.js', 'host-commands.js', 'local-diagnostics.js', 'webui-mobile.js'];
+const STRICT = [
+  'app-state.js',
+  'desktop-updates.js',
+  'host-commands.js',
+  'local-diagnostics.js',
+  'update-recovery.js',
+  'webui-mobile.js',
+];
 
 function strictErrors() {
   const configPath = path.join(frontend, 'jsconfig.strict.json');
