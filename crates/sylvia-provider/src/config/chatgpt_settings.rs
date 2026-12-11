@@ -10,8 +10,9 @@ use super::data::{from_json, reply_json};
 use super::provider_settings::{provider_settings, ConfigSources};
 use super::provider_writes::{refresh_subscription_reasoning, save_provider_settings, SaveProvider};
 use super::{ConfigFailure, Data};
-use crate::chatgpt_account::ChatGPTAccount;
-use crate::codex_rpc::{python_resolve, CodexConnection, CodexError};
+use crate::chatgpt::account::ChatGPTAccount;
+use crate::chatgpt::process::{CodexConnection, CodexError};
+use crate::runtime_process::resolve_path;
 use crate::json_value::text_of;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -54,7 +55,7 @@ fn accounts() -> &'static Mutex<BTreeMap<PathBuf, Arc<ChatGPTAccount>>> {
 /// `_account(storage_root)`: one account controller per owner profile, never the user's
 /// ordinary Codex home.
 pub fn account(storage_root: &Path, executable: Option<&Path>) -> Arc<ChatGPTAccount> {
-    let home = python_resolve(storage_root).join("chatgpt-runtime");
+    let home = resolve_path(storage_root).join("chatgpt-runtime");
     let mut accounts = accounts().lock().expect("account lock");
     Arc::clone(accounts.entry(home.clone()).or_insert_with(|| {
         Arc::new(ChatGPTAccount::new(CodexConnection::new(&home, executable, BTreeSet::new())))

@@ -1,4 +1,4 @@
-//! The account runtimes' process layer (`claude::process`, `codex_rpc`, `runtime_process`)
+//! The account runtimes' process layer (`claude::process`, `chatgpt::process`, `runtime_process`)
 //! against the frozen Python (`vectors/generate_runtime_vectors.py`), and the process
 //! behaviour Python relies on: what reaches the child, how its output is read, and how it stops.
 //!
@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use sylvia_base::Json;
 use sylvia_provider::claude::process::{self, ClaudeConnection, Platform, RuntimeEvent};
-use sylvia_provider::codex_rpc::{self, CodexConnection, CodexError};
+use sylvia_provider::chatgpt::process::{self as codex, CodexConnection, CodexError};
 use sylvia_provider::runtime_process::{self, Captured, RunError, LINE_SEPARATOR};
 
 const SCRIPT: &str = "fake-script.json";
@@ -201,7 +201,7 @@ fn environments() {
         assert_eq!(ours, pairs(&case["environment"]), "native environment {}", case["name"]);
     }
     for case in vectors["isolated_environments"].as_array().unwrap() {
-        let ours = codex_rpc::isolated_environment_for(
+        let ours = codex::isolated_environment_for(
             &pairs(&case["environ"]),
             OsString::from(case["home"].as_str().unwrap()).as_os_str(),
             OsString::from(case["drive"].as_str().unwrap()).as_os_str(),
@@ -210,8 +210,8 @@ fn environments() {
         assert_eq!(ours, pairs(&case["environment"]), "isolated environment {}", case["name"]);
     }
     if cfg!(windows) {
-        assert_eq!(codex_rpc::path_drive(Path::new(r"C:\Users\dev")), "C:");
-        assert_eq!(codex_rpc::path_drive(Path::new(r"\\server\share\x")), r"\\server\share");
+        assert_eq!(codex::path_drive(Path::new(r"C:\Users\dev")), "C:");
+        assert_eq!(codex::path_drive(Path::new(r"\\server\share\x")), r"\\server\share");
     }
 }
 
@@ -266,8 +266,8 @@ fn versions_and_statuses() {
     assert_eq!(process::MINIMUM_VERSION_TEXT, vectors["minimum_version"].as_str().unwrap());
     assert_eq!(process::MAX_FRAME_BYTES as u64, vectors["max_frame_bytes"].as_u64().unwrap());
     let missing = &vectors["missing_runtime"];
-    assert_eq!(codex_rpc::missing_runtime_message(true), missing["windows"].as_str().unwrap());
-    assert_eq!(codex_rpc::missing_runtime_message(false), missing["other"].as_str().unwrap());
+    assert_eq!(codex::missing_runtime_message(true), missing["windows"].as_str().unwrap());
+    assert_eq!(codex::missing_runtime_message(false), missing["other"].as_str().unwrap());
 }
 
 fn runtimes() {
@@ -307,21 +307,21 @@ fn which_and_codex_lookup() {
         std::fs::write(other.join("codex"), b"").unwrap();
         // Not executable: skipped, as `os.access(X_OK)` skips it.
         let path = std::env::join_paths([other.clone(), directory.clone()]).unwrap();
-        assert_eq!(codex_rpc::which("codex", Some(&path), None), None);
+        assert_eq!(runtime_process::which("codex", Some(&path), None), None);
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-        assert_eq!(codex_rpc::which("codex", Some(&path), None), Some(program.clone()));
+        assert_eq!(runtime_process::which("codex", Some(&path), None), Some(program.clone()));
         let _ = std::fs::remove_dir_all(&other);
     }
     #[cfg(windows)]
     {
         let path = OsString::from(directory.as_os_str());
         assert_eq!(
-            codex_rpc::which("codex", Some(&path), Some(".COM;.EXE")),
+            runtime_process::which("codex", Some(&path), Some(".COM;.EXE")),
             Some(directory.join("codex.EXE"))
         );
-        assert_eq!(codex_rpc::which("codex", Some(&path), Some(".BAT")), None);
+        assert_eq!(runtime_process::which("codex", Some(&path), Some(".BAT")), None);
     }
-    assert_eq!(codex_rpc::which("codex", Some(OsString::new().as_os_str()), None), None);
+    assert_eq!(runtime_process::which("codex", Some(OsString::new().as_os_str()), None), None);
     let _ = std::fs::remove_dir_all(&directory);
 }
 
@@ -621,10 +621,10 @@ fn codex_handshake_and_calls() {
     // Account changes are announced before the request goes out, once per listener.
     let heard = std::sync::Arc::new(std::sync::Mutex::new(Vec::<PathBuf>::new()));
     let ear = heard.clone();
-    let listener: codex_rpc::AccountListener =
+    let listener: codex::AccountListener =
         std::sync::Arc::new(move |home: &Path| ear.lock().unwrap().push(home.to_owned()));
-    codex_rpc::add_account_change_listener(listener.clone());
-    codex_rpc::add_account_change_listener(listener);
+    codex::add_account_change_listener(listener.clone());
+    codex::add_account_change_listener(listener);
     let home = folder("codex-account");
     let connection = codex(&home, json!([{"copy": true}]), &[]);
     let unstarted = connection.call("account/logout", json!({}), Duration::from_millis(50)).unwrap_err();

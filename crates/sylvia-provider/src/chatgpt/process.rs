@@ -1,5 +1,4 @@
-//! `provider/_codex_rpc.py`: the private stdio connection to Sylvia's isolated Codex App Server
-//! process. Lane 5.
+//! The private stdio connection to Sylvia's isolated Codex App Server process.
 //!
 //! The child manages ChatGPT credentials. Sylvia never reads its credential files, inherits
 //! another Codex profile, or forwards a server request to a host tool. Raw server errors and
@@ -9,16 +8,17 @@ use crate::runtime_process::{self, allowed_variables, set_variable, Spawn, TextL
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
+use crate::runtime_process::which;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, ChildStdin};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use sylvia_base::{Json, JsonMap};
 
-/// `CodexConnectionError` and its subclass `CodexCancelledError`: privacy-safe failures for the
-/// settings surface. `Io` is an `OSError` Python lets escape as it is.
+/// Privacy-safe failures for the settings surface: a connection failure, a cancelled call, or
+/// an operating-system failure passed on as it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CodexError {
     Connection(String),
@@ -27,14 +27,14 @@ pub enum CodexError {
 }
 
 impl CodexError {
-    /// `str(error)`.
+    /// The message shown for the failure.
     pub fn message(&self) -> &str {
         match self {
             Self::Connection(message) | Self::Cancelled(message) | Self::Io(message) => message,
         }
     }
 
-    /// Python's class name.
+    /// The class name audits record for the failure.
     pub fn class_name(&self) -> &'static str {
         match self {
             Self::Connection(_) => "CodexConnectionError",
@@ -43,7 +43,7 @@ impl CodexError {
         }
     }
 
-    /// `isinstance(error, CodexConnectionError)`.
+    /// Whether this is a connection failure (a cancelled call is one too).
     pub fn is_connection_error(&self) -> bool {
         !matches!(self, Self::Io(_))
     }
@@ -61,7 +61,7 @@ fn connection_error(message: &str) -> CodexError {
     CodexError::Connection(message.to_owned())
 }
 
-/// `_ACCOUNT_CHANGES`: requests that change which account a runtime home is signed in to.
+/// Requests that change which account a runtime home is signed in to.
 pub const ACCOUNT_CHANGES: [&str; 2] = ["account/login/start", "account/logout"];
 
 /// A listener told a runtime home's account is about to change.
@@ -72,8 +72,7 @@ fn listeners() -> &'static Mutex<Vec<AccountListener>> {
     LISTENERS.get_or_init(|| Mutex::new(Vec::new()))
 }
 
-/// `add_account_change_listener(listener)`: be told before a runtime home's account changes.
-/// The same listener is added once.
+/// Be told before a runtime home's account changes. The same listener is added once.
 pub fn add_account_change_listener(listener: AccountListener) {
     let mut registered = listeners().lock().expect("listener lock");
     if !registered.iter().any(|existing| Arc::ptr_eq(existing, &listener)) {
@@ -81,12 +80,12 @@ pub fn add_account_change_listener(listener: AccountListener) {
     }
 }
 
-/// `account_changed(home)`: tell listeners a runtime home's account has just changed.
+/// Tell listeners a runtime home's account has just changed.
 pub fn account_changed(home: &Path) {
     announce_account_change(home);
 }
 
-/// `_announce_account_change(home)`: a listener that fails is ignored.
+/// A listener that fails is ignored.
 fn announce_account_change(home: &Path) {
     let registered: Vec<AccountListener> = listeners().lock().expect("listener lock").clone();
     for listener in registered {
@@ -113,7 +112,7 @@ const ISOLATED_ALLOWED: [&str; 16] = [
     "systemdrive",
 ];
 
-/// `Path.drive`: the drive or UNC share of a Windows path, else empty.
+/// The drive or UNC share of a Windows path, else empty.
 pub fn path_drive(home: &Path) -> OsString {
     match home.components().next() {
         Some(Component::Prefix(prefix)) => prefix.as_os_str().to_owned(),
@@ -121,8 +120,8 @@ pub fn path_drive(home: &Path) -> OsString {
     }
 }
 
-/// `isolated_environment(home)`: operating-system essentials, without provider secrets or Codex
-/// overrides. `home` is resolved.
+/// Operating-system essentials, without provider secrets or Codex overrides. `home` is
+/// resolved.
 pub fn isolated_environment(home: &Path) -> Vec<(OsString, OsString)> {
     isolated_environment_for(
         &runtime_process::process_environment(),
@@ -160,7 +159,7 @@ pub fn isolated_environment_for(
     environment
 }
 
-/// `missing_runtime_message(windows)`.
+/// What to tell a player who has no Codex runtime.
 pub fn missing_runtime_message(windows: bool) -> String {
     let message = "Install the Codex runtime before connecting ChatGPT.";
     if windows {
@@ -173,94 +172,11 @@ pub fn missing_runtime_message(windows: bool) -> String {
     )
 }
 
-/// `shutil.which(cmd)` (Python 3.12) for a bare command name, against `PATH` (and `PATHEXT` on
-/// Windows) as given.
-pub fn which(command: &str, path: Option<&OsStr>, pathext: Option<&str>) -> Option<PathBuf> {
-    let path = match path {
-        Some(path) => path.to_owned(),
-        // `os.confstr("CS_PATH")`, else `os.defpath`.
-        None if cfg!(windows) => OsString::from(".;C:\\bin"),
-        None => OsString::from("/bin:/usr/bin"),
-    };
-    if path.is_empty() {
-        return None;
-    }
-    // `path.split(os.pathsep)`: every entry as written, empty ones and quotes included (Rust's
-    // `split_paths` would strip quotes on Windows).
-    let mut directories: Vec<PathBuf> = split_on_pathsep(&path);
-    if cfg!(windows) && std::env::var_os("NoDefaultCurrentDirectoryInExePath").is_none() {
-        // `NeedCurrentDirectoryForExePath`: the current folder comes first.
-        directories.insert(0, PathBuf::from("."));
-    }
-    let files: Vec<String> = if cfg!(windows) {
-        let source =
-            pathext.filter(|text| !text.is_empty()).unwrap_or(".COM;.EXE;.BAT;.CMD;.VBS;.JS;.WS;.MSC");
-        let extensions: Vec<String> = source
-            .split(';')
-            .filter(|ext| !ext.is_empty())
-            .map(|ext| ext.trim_end_matches('.').to_owned())
-            .collect();
-        let mut files: Vec<String> = extensions.iter().map(|ext| format!("{command}{ext}")).collect();
-        let upper = command.to_uppercase();
-        if extensions.iter().any(|ext| upper.ends_with(&ext.to_uppercase())) {
-            files.insert(0, command.to_owned());
-        }
-        files
-    } else {
-        vec![command.to_owned()]
-    };
-    let mut seen = BTreeSet::new();
-    for directory in directories {
-        let normal = if cfg!(windows) {
-            directory.to_string_lossy().to_lowercase().replace('/', "\\")
-        } else {
-            directory.to_string_lossy().into_owned()
-        };
-        if !seen.insert(normal) {
-            continue;
-        }
-        for file in &files {
-            let name = directory.join(file);
-            if executable_file(&name) {
-                return Some(name);
-            }
-        }
-    }
-    None
-}
-
-fn split_on_pathsep(path: &OsStr) -> Vec<PathBuf> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        path.as_bytes()
-            .split(|byte| *byte == b':')
-            .map(|entry| PathBuf::from(OsStr::from_bytes(entry)))
-            .collect()
-    }
-    #[cfg(not(unix))]
-    {
-        path.to_string_lossy().split(';').map(PathBuf::from).collect()
-    }
-}
-
-/// `_access_check(name, os.F_OK | os.X_OK)`: it exists, may be executed, and is not a folder.
-fn executable_file(path: &Path) -> bool {
-    let Ok(metadata) = std::fs::metadata(path) else { return false };
-    // On Windows `os.access` grants execution to anything that exists.
-    #[cfg(target_os = "linux")]
-    let allowed = rustix::fs::access(path, rustix::fs::Access::EXISTS | rustix::fs::Access::EXEC_OK).is_ok();
-    #[cfg(not(target_os = "linux"))]
-    let allowed = true;
-    allowed && !metadata.is_dir()
-}
-
 fn is_exe(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext.to_string_lossy().to_lowercase() == "exe")
 }
 
-/// `find_codex_runtime()`: a native runtime on `PATH`, or in the Windows Codex desktop
-/// installation.
+/// A native runtime on `PATH`, or in the Windows Codex desktop installation.
 pub fn find_codex_runtime() -> Option<PathBuf> {
     let path = std::env::var_os("PATH");
     let pathext = std::env::var("PATHEXT").ok();
@@ -274,7 +190,7 @@ pub fn find_codex_runtime() -> Option<PathBuf> {
         let directory = Path::new(&local).join("OpenAI").join("Codex").join("bin");
         let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
         for entry in std::fs::read_dir(&directory).ok()?.flatten() {
-            // `glob("*/codex.exe")`: hidden names are not matched by `*`.
+            // Hidden folders are skipped.
             if entry.file_name().to_string_lossy().starts_with('.') {
                 continue;
             }
@@ -291,25 +207,7 @@ pub fn find_codex_runtime() -> Option<PathBuf> {
     None
 }
 
-/// `Path.resolve()`: absolute, with links resolved where the path exists, and on Windows
-/// without the `\\?\` prefix `canonicalize` adds.
-pub fn python_resolve(path: &Path) -> PathBuf {
-    let resolved = std::fs::canonicalize(path)
-        .or_else(|_| std::path::absolute(path))
-        .unwrap_or_else(|_| path.to_owned());
-    if cfg!(windows) {
-        let text = resolved.to_string_lossy();
-        if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
-            return PathBuf::from(format!(r"\\{rest}"));
-        }
-        if let Some(rest) = text.strip_prefix(r"\\?\") {
-            return PathBuf::from(rest);
-        }
-    }
-    resolved
-}
-
-/// The arguments `_start_process` starts the App Server with.
+/// The arguments the App Server starts with.
 pub const APP_SERVER_ARGUMENTS: [&str; 46] = [
     "app-server",
     "--stdio",
@@ -362,14 +260,8 @@ pub const APP_SERVER_ARGUMENTS: [&str; 46] = [
 /// The notifications a connection keeps for its reader.
 const NOTIFICATION_LIMIT: usize = 8192;
 
-/// `_lifecycle_observer(name, start_ns, end_ns, status)`: local boundary timings only.
+/// Told each boundary's name, start and end (nanoseconds) and status: local timings only.
 pub type LifecycleObserver = Arc<dyn Fn(&str, u128, u128, &str) + Send + Sync>;
-
-/// `time.perf_counter_ns()`: nanoseconds on a monotonic clock.
-pub fn perf_counter_ns() -> u128 {
-    static ORIGIN: OnceLock<Instant> = OnceLock::new();
-    ORIGIN.get_or_init(Instant::now).elapsed().as_nanos()
-}
 
 /// A connection's queues, replaced each time its process starts. The sending ends sit apart
 /// from the receiving ones, so `request_stop` can wake a call that is waiting.
@@ -399,20 +291,19 @@ struct Inner {
     dynamic_tools: BTreeSet<String>,
     overflow: AtomicBool,
     child: Mutex<Option<Child>>,
-    /// The pipe, and `_write_lock`.
+    /// The pipe, locked for each write.
     stdin: Mutex<Option<ChildStdin>>,
-    /// `_call_lock`.
+    /// Held for each call, so calls run one at a time.
     calls: Mutex<()>,
     queues: Mutex<Arc<Queues>>,
     next_id: AtomicU64,
     stop_requested: AtomicBool,
     observer: Mutex<Option<LifecycleObserver>>,
-    /// Which process the reader belongs to (`self._process is not process`).
+    /// Which process the reader belongs to.
     generation: AtomicU64,
 }
 
-/// `CodexConnection`: RPC calls one at a time, with notifications and failures drained
-/// independently. Unexpected server requests are denied; only the Sylvia tools named in
+/// RPC calls one at a time, with notifications and failures drained independently. Unexpected server requests are denied; only the Sylvia tools named in
 /// `dynamic_tools` are forwarded to the provider, which keeps their execution. A clone is a
 /// handle to the same child.
 #[derive(Clone)]
@@ -436,7 +327,7 @@ impl Inner {
         self.child.lock().expect("child lock").as_mut().is_some_and(|child| !runtime_process::exited(child))
     }
 
-    /// `_write(message)`: one indivisible protocol record, never part of an error.
+    /// One indivisible protocol record, never part of an error.
     fn write(&self, message: &Json) -> Result<(), CodexError> {
         let mut stdin = self.stdin.lock().expect("stdin lock");
         let closed = || connection_error("The ChatGPT connection has closed. Reconnect to continue.");
@@ -449,8 +340,7 @@ impl Inner {
             .map_err(|_| connection_error("The ChatGPT connection could not send a request."))
     }
 
-    /// `_read(process, responses, notifications)`: drain only this child's protocol and deny any
-    /// unsolicited action request.
+    /// Drain only this child's protocol and deny any unsolicited action request.
     fn read(
         &self,
         generation: u64,
@@ -459,7 +349,7 @@ impl Inner {
         notifications: SyncSender<JsonMap>,
     ) {
         let mut lines = TextLines::new(stdout);
-        // The end of the output, or an `OSError` or `UnicodeDecodeError`, ends the reading.
+        // The end of the output, a read failure or text that is not UTF-8 ends the reading.
         while let Ok(Some(line)) = lines.read_line(None) {
             if self.generation.load(Ordering::SeqCst) != generation {
                 break;
@@ -508,7 +398,7 @@ impl Inner {
     }
 
     fn measure<T>(&self, name: &str, work: impl FnOnce() -> Result<T, CodexError>) -> Result<T, CodexError> {
-        let start = perf_counter_ns();
+        let start = crate::lifecycle::monotonic_ns();
         let outcome = work();
         let status = match &outcome {
             Ok(_) => "completed",
@@ -516,14 +406,14 @@ impl Inner {
             Err(_) => "error",
         };
         if let Some(observer) = self.observer.lock().expect("observer lock").clone() {
-            let end = perf_counter_ns();
+            let end = crate::lifecycle::monotonic_ns();
             let _ =
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| observer(name, start, end, status)));
         }
         outcome
     }
 
-    /// `_start_process()`.
+    /// Starts the child and its reader.
     fn start_process(self: &Arc<Self>) -> Result<(), CodexError> {
         let resolved = self.executable.clone().or_else(find_codex_runtime);
         let resolved = match resolved {
@@ -556,7 +446,7 @@ impl Inner {
         Ok(())
     }
 
-    /// `call(...)` with the call lock held.
+    /// [`Self::call`] with the call lock held.
     fn call_locked(&self, method: &str, params: Json, timeout: Duration) -> Result<JsonMap, CodexError> {
         self.check_stopped()?;
         let request_id = self.next_id.fetch_add(1, Ordering::SeqCst) + 1;
@@ -590,7 +480,7 @@ impl Inner {
         }
     }
 
-    /// `close()` with the call lock held.
+    /// [`Self::close`] with the call lock held.
     fn close_locked(&self) {
         let mut child = self.child.lock().expect("child lock");
         let Some(mut process) = child.take() else { return };
@@ -602,9 +492,9 @@ impl Inner {
 }
 
 impl CodexConnection {
-    /// `CodexConnection(home, executable, dynamic_tools=...)`.
+    /// A connection for the runtime home `home`; nothing starts until [`Self::start`].
     pub fn new(home: &Path, executable: Option<&Path>, dynamic_tools: BTreeSet<String>) -> Self {
-        let home = python_resolve(home);
+        let home = crate::runtime_process::resolve_path(home);
         Self {
             inner: Arc::new(Inner {
                 workspace: home.join("workspace"),
@@ -624,30 +514,30 @@ impl CodexConnection {
         }
     }
 
-    /// `home` (resolved).
+    /// The runtime home, resolved.
     pub fn home(&self) -> &Path {
         &self.inner.home
     }
 
-    /// `set_lifecycle_observer(observer)`.
+    /// Report boundary timings to `observer`.
     pub fn set_lifecycle_observer(&self, observer: LifecycleObserver) {
         *self.inner.observer.lock().expect("observer lock") = Some(observer);
     }
 
-    /// `_check_stopped()`: `CodexCancelledError` once a stop was requested.
+    /// A cancelled failure once a stop was requested.
     pub fn check_stopped(&self) -> Result<(), CodexError> {
         self.inner.check_stopped()
     }
 
-    /// `request_stop()`: fence this connection and wake its pending call.
+    /// Fence this connection and wake its pending call.
     pub fn request_stop(&self) {
         if !self.inner.stop_requested.swap(true, Ordering::SeqCst) {
             let _ = self.inner.queues().responder.lock().expect("responder lock").send(None);
         }
     }
 
-    /// `start()`: a dedicated stdio child with its own profile and no environment access, then
-    /// the `initialize` handshake.
+    /// A dedicated stdio child with its own profile and no environment access, then the
+    /// `initialize` handshake.
     pub fn start(&self) -> Result<(), CodexError> {
         let inner = &self.inner;
         let _calls = inner.calls.lock().expect("call lock");
@@ -674,15 +564,15 @@ impl CodexConnection {
         Ok(())
     }
 
-    /// The process alone, without the `initialize` handshake (`_start_process`).
+    /// The process alone, without the `initialize` handshake.
     #[doc(hidden)]
     pub fn start_process(&self) -> Result<(), CodexError> {
         let _calls = self.inner.calls.lock().expect("call lock");
         self.inner.start_process()
     }
 
-    /// `call(method, params, timeout=30)`: wait for the correlated reply; a timeout closes the
-    /// connection so stale work is never reused.
+    /// Wait for the correlated reply; a timeout closes the connection so stale work is never
+    /// reused.
     pub fn call(&self, method: &str, params: Json, timeout: Duration) -> Result<JsonMap, CodexError> {
         if ACCOUNT_CHANGES.contains(&method) {
             announce_account_change(&self.inner.home);
@@ -691,13 +581,13 @@ impl CodexConnection {
         self.inner.call_locked(method, params, timeout)
     }
 
-    /// `respond(request_id, result)`: answer a server request this connection forwarded.
+    /// Answer a server request this connection forwarded.
     pub fn respond(&self, request_id: &Json, result: JsonMap) -> Result<(), CodexError> {
         self.inner.check_stopped()?;
         self.inner.write(&serde_json::json!({"id": request_id, "result": result}))
     }
 
-    /// `notifications()`: every pending notification, without waiting.
+    /// Every pending notification, without waiting.
     pub fn notifications(&self) -> Result<Vec<JsonMap>, CodexError> {
         if self.inner.overflow.load(Ordering::SeqCst) {
             return Err(connection_error("The ChatGPT event stream exceeded its safe buffer."));
@@ -707,8 +597,7 @@ impl CodexConnection {
         Ok(std::iter::from_fn(|| notifications.try_recv().ok()).collect())
     }
 
-    /// `next_event(timeout=0.25)`: one event, with a short wait so cancellation stays
-    /// responsive.
+    /// One event, with a short wait so cancellation stays responsive.
     pub fn next_event(&self, timeout: Duration) -> Result<Option<JsonMap>, CodexError> {
         self.inner.check_stopped()?;
         if self.inner.overflow.load(Ordering::SeqCst) {
@@ -728,7 +617,7 @@ impl CodexConnection {
         }
     }
 
-    /// `close()`: stop only the child this connection created; its sign-in stays saved.
+    /// Stop only the child this connection created; its sign-in stays saved.
     pub fn close(&self) {
         let _calls = self.inner.calls.lock().expect("call lock");
         self.inner.close_locked();

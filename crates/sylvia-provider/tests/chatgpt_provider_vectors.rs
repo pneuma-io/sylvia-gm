@@ -11,9 +11,9 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
-use sylvia_provider::chatgpt::{close_all_kept_threads, kept_threads};
-use sylvia_provider::chatgpt_provider::ChatGPTProvider;
-use sylvia_provider::codex_rpc::python_resolve;
+use sylvia_provider::chatgpt::thread::{close_all_kept_threads, kept_threads};
+use sylvia_provider::chatgpt::ChatGPTProvider;
+use sylvia_provider::runtime_process::resolve_path;
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::context_mode::{set_ledger_request, with_ledger_request_scope};
 use sylvia_provider::hooks::{HookContext, ProviderHook};
@@ -34,7 +34,7 @@ fn folder(name: &str) -> PathBuf {
             .unwrap_or_else(|error| panic!("cannot clear {}: {error}", path.display()));
     }
     std::fs::create_dir_all(&path).unwrap();
-    python_resolve(&path)
+    resolve_path(&path)
 }
 
 // ── The stand-in app-server ──────────────────────────────────────────────────────────────

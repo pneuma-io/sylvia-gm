@@ -489,7 +489,7 @@ fn settings() {
         let name = case["name"].as_str().unwrap();
         let root = folder(&format!("settings-{name}")).join("owner");
         std::fs::create_dir_all(&root).unwrap();
-        let home = sylvia_provider::codex_rpc::python_resolve(&root).join("claude-runtime");
+        let home = sylvia_provider::runtime_process::resolve_path(&root).join("claude-runtime");
         if !case["runtime"].is_null() {
             let install = home.join("install").join("2.1.400");
             std::fs::create_dir_all(&install).unwrap();

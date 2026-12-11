@@ -226,7 +226,7 @@ pub fn gpgv_verdict(run: Result<Captured, RunError>) -> Result<(), ProviderError
 pub fn verify_manifest(manifest: &[u8], signature: &[u8], key: &[u8]) -> Result<(), ProviderError> {
     let path = std::env::var_os("PATH");
     let pathext = std::env::var("PATHEXT").ok();
-    let Some(gpgv) = crate::codex_rpc::which("gpgv", path.as_deref(), pathext.as_deref()) else {
+    let Some(gpgv) = crate::runtime_process::which("gpgv", path.as_deref(), pathext.as_deref()) else {
         return Err(connection(
             "Sylvia needs gpgv, part of GnuPG, to check Anthropic's signature on Claude Code. Install GnuPG, then try again.",
         ));

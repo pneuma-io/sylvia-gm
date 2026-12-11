@@ -66,7 +66,7 @@ fn main() {
     sylvia_provider::config::chatgpt_settings::close_all();
     sylvia_provider::config::claude_settings::cancel_all();
     sylvia_provider::claude::process::close_all();
-    sylvia_provider::chatgpt::close_all_kept_threads();
+    sylvia_provider::chatgpt::thread::close_all_kept_threads();
     // The stdin reader thread may still be blocked in a read; exit without waiting for it.
     std::process::exit(code);
 }

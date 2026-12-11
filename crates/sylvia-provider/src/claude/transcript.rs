@@ -655,7 +655,7 @@ fn remove(path: &Path) -> bool {
 
 /// Is `path` (resolved) inside `home` (resolved)? Case-insensitive on Windows.
 pub fn inside(path: &Path, home: &Path) -> bool {
-    let (path, home) = (crate::codex_rpc::python_resolve(path), crate::codex_rpc::python_resolve(home));
+    let (path, home) = (crate::runtime_process::resolve_path(path), crate::runtime_process::resolve_path(home));
     if cfg!(windows) {
         let lower = |path: &Path| PathBuf::from(path.to_string_lossy().to_lowercase());
         return lower(&path).starts_with(lower(&home));
@@ -704,14 +704,14 @@ fn remember_failed(home: &Path, path: &Path) {
     failed()
         .lock()
         .expect("failed lock")
-        .entry(crate::codex_rpc::python_resolve(home))
+        .entry(crate::runtime_process::resolve_path(home))
         .or_default()
         .insert(path.to_owned());
 }
 
 /// Delete again what this process could not delete before.
 pub fn retry_failed_deletions(home: &Path) -> usize {
-    let key = crate::codex_rpc::python_resolve(home);
+    let key = crate::runtime_process::resolve_path(home);
     let pending: Vec<PathBuf> = failed()
         .lock()
         .expect("failed lock")

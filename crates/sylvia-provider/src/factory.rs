@@ -7,7 +7,7 @@
 //! subscription a [`ChatGPTProvider`] over Sylvia's Codex runtime home.
 
 use crate::anthropic::{AnthropicEnvironment, AnthropicProvider};
-use crate::chatgpt_provider::ChatGPTProvider;
+use crate::chatgpt::ChatGPTProvider;
 use crate::claude::ClaudeProvider;
 use crate::gemini::GeminiProvider;
 use crate::http::HttpTransport;

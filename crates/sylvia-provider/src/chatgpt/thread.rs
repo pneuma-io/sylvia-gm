@@ -1,15 +1,12 @@
-//! `provider/_chatgpt.py`: subscription inference through Codex, with Sylvia retaining the tool
-//! loop. Lane 5.
-//!
-//! This part holds the request side, the rules and the kept-thread pool: which thread mode
+//! The ChatGPT request side, the rules and the kept-thread pool: which thread mode
 //! applies ([`thread_setting`]), the App Server projection of a request
 //! ([`app_server_request`]), the usage the runtime reports, the late crediting of a pending
 //! call's usage, whether a request answers a kept thread's call ([`call_tail`],
 //! [`in_place_answer`]), and the process-wide pool of idle runtime threads ([`KeptThreads`]).
-//! `ChatGPTProvider` follows in its own PR.
 
 use crate::claude::process::Timer;
-use crate::codex_rpc::{python_resolve, CodexConnection};
+use super::process::CodexConnection;
+use crate::runtime_process::resolve_path;
 use crate::config::env::Environment;
 use crate::error::{ErrorKind, ProviderError};
 use crate::hooks::LateUsageListener;
@@ -22,32 +19,32 @@ use std::time::{Duration, Instant};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
-/// `_USAGE_SETTLE_SECONDS`: how long the runtime may record a finished response before a turn
+/// How long the runtime may record a finished response before a turn
 /// that ends in a tool call is interrupted (0.15 s lost 2 of 32 reports in a live fight).
 pub const USAGE_SETTLE_SECONDS: f64 = 0.3;
-/// `_USAGE_REPORT_SECONDS`: how long the usage report is awaited after the interrupt.
+/// How long the usage report is awaited after the interrupt.
 pub const USAGE_REPORT_SECONDS: f64 = 1.0;
-/// `_THREAD_SWITCH`.
+/// The environment variable that picks the thread mode.
 pub const THREAD_SWITCH: &str = "SYLVIA_CHATGPT_THREAD";
-/// `_FRESH_THREADS`.
+/// The thread setting that starts a fresh thread for every request.
 pub const FRESH_THREADS: &str = "fresh";
-/// `_DEFAULT_THREAD_MODE`.
+/// The thread setting when none, or an unknown one, is given.
 pub const DEFAULT_THREAD_MODE: &str = "answer";
-/// `_THREAD_MODES`: the switch's values and the mode each runs.
+/// The switch's values and the mode each runs.
 pub const THREAD_MODES: [(&str, &str); 3] =
     [("stable", "interrupt"), ("answer", "answer"), ("answer-draft", "answer")];
-/// `_DRAFT_KEEPING_VALUE`.
+/// The `answer` setting that also accepts a request that dropped the model's draft text.
 pub const DRAFT_KEEPING_VALUE: &str = "answer-draft";
-/// `_KEPT_THREAD_LIMIT`.
+/// The most idle threads kept at once.
 pub const KEPT_THREAD_LIMIT: usize = 4;
-/// `_KEPT_THREAD_IDLE_SECONDS`.
+/// How long an idle thread whose last turn ended is kept.
 pub const KEPT_THREAD_IDLE_SECONDS: f64 = 600.0;
-/// `_PENDING_TURN_IDLE_SECONDS`: a thread whose turn waits for a call's result (the player's
+/// How long a thread is kept whose turn waits for a call's result (the player's
 /// reading and typing time; the runtime and the provider's cache keep at least 30 minutes).
 pub const PENDING_TURN_IDLE_SECONDS: f64 = 1800.0;
-/// `_ABANDONED_REPORT_LIMIT`.
+/// The most usage reports of unanswered closed threads held per home.
 pub const ABANDONED_REPORT_LIMIT: usize = 64;
-/// `_TURN_MOVED_ON`: events of a waiting turn showing the runtime went on without the answer.
+/// Events of a waiting turn showing the runtime went on without the answer.
 pub const TURN_MOVED_ON: [&str; 6] = [
     "turn/completed",
     "item/tool/call",
@@ -57,7 +54,7 @@ pub const TURN_MOVED_ON: [&str; 6] = [
     "error",
 ];
 
-/// `thread_setting(environ)`: the `SYLVIA_CHATGPT_THREAD` value that applies, one of
+/// The `SYLVIA_CHATGPT_THREAD` value that applies, one of
 /// [`THREAD_MODES`]' names or [`FRESH_THREADS`]. Unset or unknown: `answer`, since every GM
 /// request extends the previous one (the context ledger).
 pub fn thread_setting(environment: &Environment) -> String {
@@ -69,7 +66,7 @@ pub fn thread_setting(environment: &Environment) -> String {
     DEFAULT_THREAD_MODE.to_owned()
 }
 
-/// `type(value) is int and value >= 0`.
+/// A whole number of at least zero (not a boolean).
 fn count(map: &JsonMap, key: &str) -> Option<i64> {
     match map.get(key)? {
         Json::Number(number) if !number.is_f64() => number.as_i64().filter(|value| *value >= 0),
@@ -77,7 +74,7 @@ fn count(map: &JsonMap, key: &str) -> Option<i64> {
     }
 }
 
-/// `_reported_usage(params)`: the runtime's last response, never its cumulative thread total.
+/// The runtime's last response, never its cumulative thread total.
 pub fn reported_usage(params: &Json) -> Option<(TokenUsage, CacheUsage)> {
     let last = params.get("tokenUsage")?.as_object()?.get("last")?.as_object()?;
     let (prompt, output, total) =
@@ -94,7 +91,7 @@ pub fn reported_usage(params: &Json) -> Option<(TokenUsage, CacheUsage)> {
     ))
 }
 
-/// `_usage_figures(usage, cache)`.
+/// The usage figures an audit records.
 pub fn usage_figures(usage: &TokenUsage, cache: &CacheUsage) -> JsonMap {
     let mut figures = JsonMap::new();
     figures.insert("input".into(), usage.prompt_tokens.to_json());
@@ -111,7 +108,7 @@ pub struct AppServerRequest {
     pub system_instructions: Vec<Json>,
 }
 
-/// `app_server_request(model_id, messages, tools)`.
+/// A request in App Server form.
 pub fn app_server_request(
     model_id: &str,
     messages: &[Json],
@@ -153,18 +150,18 @@ pub fn app_server_request(
     Ok(AppServerRequest { dynamic_tools, items, system_instructions })
 }
 
-/// `_KeptThreadMismatchError` (and its `_AnswerInPlaceError`): a kept thread cannot serve this
-/// request, a fresh thread must. A `ProviderConnectionError` with a reason code.
+/// A kept thread cannot serve this request; a fresh thread must. A connection error with a
+/// reason code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeptThreadMismatch {
     pub reason: &'static str,
     pub message: &'static str,
-    /// `_AnswerInPlaceError`: the request cannot be delivered as the pending call's answer.
+    /// The request cannot be delivered as the pending call's answer.
     pub in_place: bool,
 }
 
 impl KeptThreadMismatch {
-    /// The `ProviderConnectionError` Python raises.
+    /// The connection error a request sees.
     pub fn error(&self) -> ProviderError {
         ProviderError::new(ErrorKind::Connection, self.message)
     }
@@ -178,7 +175,7 @@ fn is(item: &Json, key: &str, value: &str) -> bool {
     get(item, key).and_then(Json::as_str) == Some(value)
 }
 
-/// `_item_text(item)`.
+/// A message's text: its string content, or its parts' texts joined.
 pub fn item_text(item: &Json) -> String {
     match get(item, "content") {
         Some(Json::String(text)) => text.clone(),
@@ -191,7 +188,7 @@ pub fn item_text(item: &Json) -> String {
     }
 }
 
-/// `_strings(value)`: every text in a JSON value, depth first.
+/// Every text in a JSON value, depth first.
 pub fn strings(value: &Json) -> Vec<String> {
     match value {
         Json::String(text) => vec![text.clone()],
@@ -201,7 +198,7 @@ pub fn strings(value: &Json) -> Vec<String> {
     }
 }
 
-/// `_call_tail(tail, call_id, spoken, error, dropped_draft_ok)`: Sylvia's copy of the kept
+/// Sylvia's copy of the kept
 /// thread's call, its result and what follows. A request continues the thread only when it
 /// appends exactly what the model streamed (`spoken`), its call `call_id` and the result.
 pub fn call_tail<'a>(
@@ -246,7 +243,7 @@ pub fn call_tail<'a>(
     Ok((call, output, &tail[index + 2..]))
 }
 
-/// What follows a kept thread's prose reply in the request that continues it (#228), and whether
+/// What follows a kept thread's prose reply in the request that continues it, and whether
 /// the request dropped that prose. A request continues a thread whose last turn ended in prose
 /// when it appends exactly that prose (`spoken`), or no assistant text at all (Sylvia discarded
 /// the prose, as a required-tool-call correction does), and then something new.
@@ -272,7 +269,7 @@ pub fn prose_tail<'a>(tail: &'a [Json], spoken: &str) -> Result<(&'a [Json], boo
     Ok((&tail[index..], text.is_empty()))
 }
 
-/// `_in_place_answer(tail, call_id, spoken, dropped_draft_ok)`: the pending call's result and
+/// The pending call's result and
 /// the user-role texts that follow it. An assistant message after the result is accepted (and
 /// not sent) only when it is exactly one text value of the result or the call's arguments.
 pub fn in_place_answer(
@@ -314,7 +311,7 @@ pub fn in_place_answer(
     Ok((result, texts))
 }
 
-/// `_PendingCall`: a Sylvia tool call the runtime is still waiting on, inside an open turn.
+/// A Sylvia tool call the runtime is still waiting on, inside an open turn.
 #[derive(Clone)]
 pub struct PendingCall {
     pub request_id: Json,
@@ -351,7 +348,7 @@ impl PendingCall {
         }
     }
 
-    /// `credit(usage, cache)`: hand the late report to each listener (a failing one is
+    /// Hand the late report to each listener (a failing one is
     /// logged) and return its figures for the audit.
     pub fn credit(&mut self, usage: TokenUsage, cache: CacheUsage) -> JsonMap {
         self.usage_owed = false;
@@ -393,9 +390,9 @@ pub struct ThreadState {
     pub ordinal: u64,
 }
 
-/// `_KeptThread`: an idle runtime thread a later request may continue. Its last turn ended in
-/// an interrupted Sylvia tool call, or in prose (no `call_id`, #228), or (`pending`) is still
-/// open, waiting for that call's result.
+/// An idle runtime thread a later request may continue. Its last turn ended in an interrupted
+/// Sylvia tool call, or in prose (no `call_id`), or (`pending`) is still open, waiting for that
+/// call's result.
 pub struct KeptThread {
     pub connection: CodexConnection,
     pub home: PathBuf,
@@ -432,7 +429,7 @@ impl KeptThread {
         })
     }
 
-    /// `extended_by(...)`: the request holds everything this thread holds, in order, and more.
+    /// The request holds everything this thread holds, in order, and more.
     pub fn extended_by(
         &self,
         home: &Path,
@@ -456,7 +453,7 @@ impl KeptThread {
         }
     }
 
-    /// `collect_owed_usage()`: end a waiting turn whose response's usage is unreported, and
+    /// End a waiting turn whose response's usage is unreported, and
     /// return that report. Bounded; never fails.
     pub fn collect_owed_usage(&self) -> Option<JsonMap> {
         let turn_id = {
@@ -488,7 +485,7 @@ impl KeptThread {
         None
     }
 
-    /// `close_quietly(pool, collect=...)`.
+    /// Close the thread, holding its owed usage report in `pool` when `collect` is set.
     pub fn close_quietly(&self, pool: Option<&KeptThreads>, collect: bool) {
         self.stop_timer();
         let figures = if collect { self.collect_owed_usage() } else { None };
@@ -509,7 +506,7 @@ struct Pool {
     abandoned: Vec<(PathBuf, u64, JsonMap)>,
 }
 
-/// `_KeptThreads`: process-wide idle runtime threads, keyed by runtime home and matched by
+/// Process-wide idle runtime threads, keyed by runtime home and matched by
 /// content. A thread is removed while a request uses it; callers close what these methods
 /// return outside the lock.
 pub struct KeptThreads {
@@ -544,8 +541,8 @@ impl KeptThreads {
         self.lock().generations.get(home).copied().unwrap_or(0)
     }
 
-    /// `next_ordinal(home, take=...)`: number this home's requests in order; `take=false` only
-    /// says which number the next request will get.
+    /// Number this home's requests in order; with `take` false, only say which number the next
+    /// request will get.
     pub fn next_ordinal(&self, home: &Path, take: bool) -> u64 {
         let mut pool = self.lock();
         let ordinal = pool.ordinals.get(home).copied().unwrap_or(0) + 1;
@@ -555,7 +552,7 @@ impl KeptThreads {
         ordinal
     }
 
-    /// `abandon(home, ordinal, figures)`: hold the report of a thread closed unanswered.
+    /// Hold the report of a thread closed unanswered.
     pub fn abandon(&self, home: &Path, ordinal: u64, figures: JsonMap) {
         let mut pool = self.lock();
         pool.abandoned.push((home.to_owned(), ordinal, figures));
@@ -563,7 +560,7 @@ impl KeptThreads {
         pool.abandoned.drain(..excess);
     }
 
-    /// `take_abandoned(home, ordinal)`: this home's held reports, each saying how many requests
+    /// This home's held reports, each saying how many requests
     /// before `ordinal` it is.
     pub fn take_abandoned(&self, home: &Path, ordinal: u64) -> Vec<JsonMap> {
         let mine: Vec<(PathBuf, u64, JsonMap)> = {
@@ -589,7 +586,7 @@ impl KeptThreads {
             .collect()
     }
 
-    /// `idle_limit(kept)`.
+    /// How long `kept` may stay idle.
     pub fn idle_limit(&self, kept: &KeptThread) -> f64 {
         if kept.state.lock().expect("thread state").pending.is_none() {
             self.idle_seconds
@@ -598,7 +595,7 @@ impl KeptThreads {
         }
     }
 
-    /// `take(...)`: remove the thread this request extends furthest, and the threads now to
+    /// Remove the thread this request extends furthest, and the threads now to
     /// close (another home's, ones idle too long, and without a match this model's threads
     /// whose history starts like this request's: its superseded earlier forms).
     pub fn take(
@@ -627,7 +624,7 @@ impl KeptThreads {
         for kept in &candidates {
             if kept.extended_by(home, model, instructions, dynamic_tools, items) {
                 let held = kept.state.lock().expect("thread state").items.len();
-                // `max(..., key=len)`: the first of the longest.
+                // The first of the longest.
                 if chosen.is_none() || held > longest {
                     chosen = Some(Arc::clone(kept));
                     longest = held;
@@ -657,7 +654,7 @@ impl KeptThreads {
         (chosen, close)
     }
 
-    /// `keep(kept)`: hold an idle thread; return the threads to close, including it when
+    /// Hold an idle thread; return the threads to close, including it when
     /// refused (its home's generation moved on).
     pub fn keep(self: &Arc<Self>, kept: Arc<KeptThread>) -> Vec<Arc<KeptThread>> {
         let mut pool = self.lock();
@@ -684,7 +681,7 @@ impl KeptThreads {
         evicted
     }
 
-    /// `_expire(kept)`.
+    /// Close `kept` when it has stayed idle too long.
     fn expire(&self, kept: &Arc<KeptThread>) {
         {
             let mut pool = self.lock();
@@ -696,7 +693,7 @@ impl KeptThreads {
         kept.close_quietly(Some(self), true);
     }
 
-    /// `release(home, model)`: remove idle threads of a home (and model), and move each
+    /// Remove idle threads of a home (and model), and move each
     /// affected home's generation on so a busy thread of it is not kept.
     pub fn release(&self, home: Option<&Path>, model: Option<&str>) -> Vec<Arc<KeptThread>> {
         let mut pool = self.lock();
@@ -723,7 +720,7 @@ impl KeptThreads {
         released
     }
 
-    /// `close_all()`: every kept thread at process exit, without collecting usage.
+    /// Close every kept thread at process exit, without collecting usage.
     pub fn close_all(&self) {
         for kept in self.release(None, None) {
             kept.close_quietly(Some(self), false);
@@ -736,36 +733,36 @@ impl KeptThreads {
     }
 }
 
-/// `_KEPT_THREADS`, with `_close_kept_threads_for` registered as an account-change listener when
-/// it is first used (Python registers it at import, before any request).
+/// The process's kept threads, with [`close_kept_threads_for`] registered as an account-change
+/// listener when first used.
 pub fn kept_threads() -> &'static Arc<KeptThreads> {
     static POOL: OnceLock<Arc<KeptThreads>> = OnceLock::new();
     POOL.get_or_init(|| {
-        crate::codex_rpc::add_account_change_listener(Arc::new(|home: &Path| close_kept_threads_for(home)));
+        super::process::add_account_change_listener(Arc::new(|home: &Path| close_kept_threads_for(home)));
         KeptThreads::new(KEPT_THREAD_LIMIT, KEPT_THREAD_IDLE_SECONDS, PENDING_TURN_IDLE_SECONDS)
     })
 }
 
-/// `_close_kept_threads_for(home)`: a sign-in or sign-out changes the account a kept child
+/// A sign-in or sign-out changes the account a kept child
 /// would answer for.
 pub fn close_kept_threads_for(home: &Path) {
     let pool = kept_threads();
-    for kept in pool.release(Some(&python_resolve(home)), None) {
+    for kept in pool.release(Some(&resolve_path(home)), None) {
         kept.close_quietly(Some(pool), true);
     }
 }
 
-/// `_close_all_kept_threads()`, Python's `atexit` hook: the owner calls it at exit.
+/// Close every kept thread; the owner calls it at exit.
 pub fn close_all_kept_threads() {
     kept_threads().close_all();
 }
 
-/// `kept_thread_models()`.
+/// The models kept threads are held for.
 pub fn kept_thread_models() -> BTreeSet<String> {
     kept_threads().models()
 }
 
-/// `release_kept_threads(models)`: close these models' kept threads in every home without
+/// Close these models' kept threads in every home without
 /// waiting on them; each waiting turn's usage is still collected on a background thread
 /// (returned) and held for its home's next request.
 pub fn release_kept_threads(models: &[String]) -> Option<std::thread::JoinHandle<()>> {
@@ -789,9 +786,8 @@ pub fn release_kept_threads(models: &[String]) -> Option<std::thread::JoinHandle
     )
 }
 
-/// `_continuation_failed(error)`: an error a continued thread may cause that a fresh thread can
-/// be expected to avoid (`ProviderConnectionError`, `ModelNotFoundError`,
-/// `AuthenticationError`, or exactly `ProviderError`).
+/// An error a continued thread may cause that a fresh thread can be expected to avoid: a
+/// connection, model-not-found or authentication error, or a plain provider error.
 pub fn continuation_failed(error: &ProviderError) -> bool {
     error.is(ErrorKind::Connection)
         || error.is(ErrorKind::ModelNotFound)

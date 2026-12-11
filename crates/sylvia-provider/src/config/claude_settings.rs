@@ -85,7 +85,7 @@ impl ClaudeAccount {
             return Ok(());
         }
         // A process kept for the account being replaced must not serve the next one.
-        process::release_kept_processes(Some(&crate::codex_rpc::python_resolve(&self.home)), None);
+        process::release_kept_processes(Some(&crate::runtime_process::resolve_path(&self.home)), None);
         let mut command_line = process::native_auth_command(executable, "login");
         if api_account {
             command_line.push("--console".into());
@@ -107,7 +107,7 @@ impl ClaudeAccount {
     /// `logout(executable)`: sign Sylvia's profile out through the binary.
     pub fn logout(&self, executable: &Path) -> Result<(), ClaudeSettingsError> {
         self.cancel();
-        process::release_kept_processes(Some(&crate::codex_rpc::python_resolve(&self.home)), None);
+        process::release_kept_processes(Some(&crate::runtime_process::resolve_path(&self.home)), None);
         let command_line = process::native_auth_command(executable, "logout");
         let failed = || refused("Claude Code could not sign out. Try again.");
         let mut command = Command::new(&command_line[0]);
@@ -201,7 +201,7 @@ pub fn claude_settings_action(
     else {
         return Err(refused("Claude connection options are invalid."));
     };
-    let home = crate::codex_rpc::python_resolve(storage_root).join("claude-runtime");
+    let home = crate::runtime_process::resolve_path(storage_root).join("claude-runtime");
     let account = {
         let mut accounts = accounts().lock().expect("account lock");
         Arc::clone(

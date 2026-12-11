@@ -26,7 +26,7 @@ use sylvia_provider::chat::ChatError;
 use sylvia_provider::claude::transcript::{self, RecordIds};
 use sylvia_provider::claude::ClaudeProvider;
 use sylvia_provider::claude::process::{self, Platform};
-use sylvia_provider::codex_rpc::python_resolve;
+use sylvia_provider::runtime_process::resolve_path;
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::provider::BoxFuture;
 use sylvia_provider::types::{transport, ModelInfo, ProviderResponse, ProviderStreamChunk};
@@ -267,7 +267,7 @@ fn figures(model: &ModelInfo) -> Value {
 
 async fn run_case(case: &Value, now: &str) -> Vec<String> {
     let name = case["name"].as_str().unwrap();
-    let home = python_resolve(&folder(name)).join("claude-runtime");
+    let home = resolve_path(&folder(name)).join("claude-runtime");
     std::fs::create_dir_all(&home).unwrap();
     if case["no_runtime"] != json!(true) {
         let install = home.join("install").join("2.1.322");

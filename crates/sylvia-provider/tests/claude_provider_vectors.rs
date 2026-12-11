@@ -15,7 +15,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_provider::claude::transcript::{with_native_route, NativeCollection, NativeRoute};
 use sylvia_provider::claude::ClaudeProvider;
 use sylvia_provider::claude::process;
-use sylvia_provider::codex_rpc::python_resolve;
+use sylvia_provider::runtime_process::resolve_path;
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::provider::BoxFuture;
 use sylvia_provider::types::{transport, ModelInfo, ProviderResponse, ProviderStreamChunk};
@@ -257,7 +257,7 @@ fn sorted(value: &Value) -> String {
 
 async fn run_case(case: &Value, now: &str) {
     let name = case["name"].as_str().unwrap();
-    let home = python_resolve(&folder(name)).join("claude-runtime");
+    let home = resolve_path(&folder(name)).join("claude-runtime");
     let install = home.join("install").join("2.1.322");
     std::fs::create_dir_all(&install).unwrap();
     std::fs::copy(std::env::current_exe().unwrap(), install.join(process::executable_name())).unwrap();
@@ -366,7 +366,7 @@ async fn run_case(case: &Value, now: &str) {
 /// Rust's side of differences row 45: a step dropped after its first chunk (Stop) closes its
 /// process and removes its files from the drop guard.
 async fn dropped_step(case: &Value, now: &str) {
-    let home = python_resolve(&folder("dropped")).join("claude-runtime");
+    let home = resolve_path(&folder("dropped")).join("claude-runtime");
     let install = home.join("install").join("2.1.322");
     std::fs::create_dir_all(&install).unwrap();
     std::fs::copy(std::env::current_exe().unwrap(), install.join(process::executable_name())).unwrap();

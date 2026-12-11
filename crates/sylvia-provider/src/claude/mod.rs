@@ -16,7 +16,7 @@ pub mod install;
 pub mod process;
 pub mod transcript;
 
-use crate::codex_rpc::python_resolve;
+use crate::runtime_process::resolve_path;
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::generator::{generator, Co};
@@ -482,7 +482,7 @@ impl ClaudeProvider {
             Some(Json::Array(history)) => history.clone(),
             _ => Vec::new(),
         };
-        let home = python_resolve(&self.home);
+        let home = resolve_path(&self.home);
         let generation = kept_processes().generation(&home);
         Ok(KeepPlan {
             home,
@@ -769,7 +769,7 @@ impl ClaudeProvider {
         let cache = variable(&environment, "XDG_CACHE_HOME").map(PathBuf::from);
         let session_id = self.session_id();
         let step_folder = steps.join(&session_id);
-        let resolved_home = python_resolve(&self.home);
+        let resolved_home = resolve_path(&self.home);
         let running = {
             let mut active = active_steps().lock().expect("active steps");
             let set = active.entry(resolved_home.clone()).or_default();
@@ -1838,7 +1838,7 @@ impl ClaudeProvider {
 
     /// Close the processes kept for this home and model.
     async fn release(&self) {
-        let released = kept_processes().release(Some(&python_resolve(&self.home)), Some(self.wire()));
+        let released = kept_processes().release(Some(&resolve_path(&self.home)), Some(self.wire()));
         Self::close_kept(released).await;
     }
 }
@@ -1874,7 +1874,7 @@ fn closer(
             remove_step_folder(&step, &home);
         }
         remove_debug_logs(cache.as_deref(), &home);
-        discard_active(&python_resolve(&home), &session_id);
+        discard_active(&resolve_path(&home), &session_id);
     })
 }
 
