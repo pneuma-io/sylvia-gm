@@ -63,12 +63,7 @@ pub(crate) fn spawn_owned(
         if unsafe { CreatePipe(&mut read, &mut write, &security, 0) } == 0 {
             return Err("The updater's private pipes could not be created".into());
         }
-        Ok(unsafe {
-            (
-                OwnedHandle::from_raw_handle(read),
-                OwnedHandle::from_raw_handle(write),
-            )
-        })
+        Ok(unsafe { (OwnedHandle::from_raw_handle(read), OwnedHandle::from_raw_handle(write)) })
     }
 
     struct AttributeGuard(LPPROC_THREAD_ATTRIBUTE_LIST);
@@ -95,8 +90,7 @@ pub(crate) fn spawn_owned(
         let mut user: FILETIME = unsafe { std::mem::zeroed() };
         let pid = unsafe { GetProcessId(source) };
         if pid == 0
-            || unsafe { GetProcessTimes(source, &mut created, &mut exited, &mut kernel, &mut user) }
-                == 0
+            || unsafe { GetProcessTimes(source, &mut created, &mut exited, &mut kernel, &mut user) } == 0
         {
             return Err("The owned process identity is unavailable".into());
         }
@@ -107,10 +101,8 @@ pub(crate) fn spawn_owned(
         }
         let copy = unsafe { OwnedHandle::from_raw_handle(copy) };
         let birth = ((created.dwHighDateTime as u64) << 32) | created.dwLowDateTime as u64;
-        receipts.push(
-            json!({"role": role, "handle": copy.as_raw_handle() as usize,
-                            "pid": pid, "creation_time": birth}),
-        );
+        receipts.push(json!({"role": role, "handle": copy.as_raw_handle() as usize,
+                            "pid": pid, "creation_time": birth}));
         copies.push(copy);
     }
 
@@ -144,35 +136,19 @@ pub(crate) fn spawn_owned(
     }
 
     let app_name = wide(executable.as_os_str())?;
-    if executable
-        .as_os_str()
-        .encode_wide()
-        .any(|c| c == b'"' as u16)
-    {
+    if executable.as_os_str().encode_wide().any(|c| c == b'"' as u16) {
         return Err("The helper executable location is invalid".into());
     }
     let mut command_line = OsString::from("\"");
     command_line.push(executable);
     command_line.push("\" --desktop-update-helper");
     let mut command_line = wide(&command_line)?;
-    let cwd = wide(
-        executable
-            .parent()
-            .ok_or("The helper folder is unavailable")?
-            .as_os_str(),
-    )?;
+    let cwd = wide(executable.parent().ok_or("The helper folder is unavailable")?.as_os_str())?;
     // Same-user inheritance remains in memory. No environment block or value is logged.
     let mut environment: Vec<_> = std::env::vars_os()
-        .filter(|(name, _)| {
-            !name
-                .to_string_lossy()
-                .eq_ignore_ascii_case("PYINSTALLER_RESET_ENVIRONMENT")
-        })
+        .filter(|(name, _)| !name.to_string_lossy().eq_ignore_ascii_case("PYINSTALLER_RESET_ENVIRONMENT"))
         .collect();
-    environment.push((
-        OsString::from("PYINSTALLER_RESET_ENVIRONMENT"),
-        OsString::from("1"),
-    ));
+    environment.push((OsString::from("PYINSTALLER_RESET_ENVIRONMENT"), OsString::from("1")));
     environment.sort_by_key(|(name, _)| name.to_string_lossy().to_lowercase());
     let mut environment_block = Vec::new();
     for (name, value) in environment {
@@ -210,12 +186,7 @@ pub(crate) fn spawn_owned(
     let process_handle = unsafe { OwnedHandle::from_raw_handle(process.hProcess) };
     let _thread = unsafe { OwnedHandle::from_raw_handle(process.hThread) };
     // The child retains the copied handles. Parent copies close by RAII here.
-    Ok((
-        HelperProcess(process_handle),
-        File::from(parent_write),
-        File::from(parent_read),
-        receipts,
-    ))
+    Ok((HelperProcess(process_handle), File::from(parent_write), File::from(parent_read), receipts))
 }
 
 #[cfg(not(windows))]

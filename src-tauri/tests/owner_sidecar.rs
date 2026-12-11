@@ -6,14 +6,8 @@ use support::{await_clean_shutdown, spawn_test_owner};
 mod support;
 
 fn test_directory() -> PathBuf {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock before epoch")
-        .as_nanos();
-    std::env::temp_dir().join(format!(
-        "sylvia-gm-owner-rust-{}-{nonce}",
-        std::process::id()
-    ))
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH).expect("clock before epoch").as_nanos();
+    std::env::temp_dir().join(format!("sylvia-gm-owner-rust-{}-{nonce}", std::process::id()))
 }
 
 #[test]
@@ -22,14 +16,8 @@ fn rust_host_handshakes_and_reopens_authority_child() {
     std::fs::create_dir_all(&root).expect("create test directory");
     let database = root.join("authority.sqlite3");
     {
-        let bridge = spawn_test_owner(&database)
-            .expect("Rust host launches verified owner");
-        assert_eq!(
-            bridge
-                .request("campaign_index", json!({}))
-                .expect("empty index"),
-            json!([])
-        );
+        let bridge = spawn_test_owner(&database).expect("Rust host launches verified owner");
+        assert_eq!(bridge.request("campaign_index", json!({})).expect("empty index"), json!([]));
         let confirmed = bridge
             .request(
                 "confirm_new_campaign",
@@ -43,9 +31,7 @@ fn rust_host_handshakes_and_reopens_authority_child() {
                 }),
             )
             .expect("confirm canonical no-rules campaign");
-        let campaign_id = confirmed["campaign_id"]
-            .as_str()
-            .expect("owner-assigned campaign identity");
+        let campaign_id = confirmed["campaign_id"].as_str().expect("owner-assigned campaign identity");
         bridge
             .request(
                 "begin_campaign_construction",
@@ -58,14 +44,10 @@ fn rust_host_handshakes_and_reopens_authority_child() {
                 }),
             )
             .expect("begin canonical campaign construction");
-        let plan_path = root
-            .join("campaigns")
-            .join(campaign_id)
-            .join("campaign-plan.md");
+        let plan_path = root.join("campaigns").join(campaign_id).join("campaign-plan.md");
         std::fs::create_dir_all(plan_path.parent().expect("campaign plan parent"))
             .expect("create campaign plan directory");
-        std::fs::write(&plan_path, "# Rust Sidecar Plan\n")
-            .expect("write Builder campaign-plan fixture");
+        std::fs::write(&plan_path, "# Rust Sidecar Plan\n").expect("write Builder campaign-plan fixture");
         let finalized = bridge
             .request(
                 "finalize_campaign_construction",
@@ -82,11 +64,8 @@ fn rust_host_handshakes_and_reopens_authority_child() {
     }
 
     {
-        let reopened = spawn_test_owner(&database)
-            .expect("Rust host reopens verified owner");
-        let index = reopened
-            .request("campaign_index", json!({}))
-            .expect("reopened campaign index");
+        let reopened = spawn_test_owner(&database).expect("Rust host reopens verified owner");
+        let index = reopened.request("campaign_index", json!({})).expect("reopened campaign index");
         assert_eq!(index[0]["display_name"], "Rust Sidecar");
         assert_eq!(index[0]["playable"], true);
         assert_eq!(index[0]["provider_id"], "test.rust-sidecar");

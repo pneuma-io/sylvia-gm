@@ -48,17 +48,17 @@ mod windows {
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows_sys::Win32::Graphics::Gdi::{
         BeginPaint, CreateFontIndirectW, DeleteObject, DrawTextW, EndPaint, FillRect, GetSysColor,
-        GetSysColorBrush, SelectObject, SetBkMode, SetTextColor, COLOR_WINDOW, COLOR_WINDOWTEXT,
-        DT_CENTER, DT_NOPREFIX, DT_WORDBREAK, HFONT, PAINTSTRUCT, TRANSPARENT,
+        GetSysColorBrush, SelectObject, SetBkMode, SetTextColor, COLOR_WINDOW, COLOR_WINDOWTEXT, DT_CENTER,
+        DT_NOPREFIX, DT_WORDBREAK, HFONT, PAINTSTRUCT, TRANSPARENT,
     };
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetMessageW,
         IsIconic, LoadIconW, PostMessageW, PostQuitMessage, RegisterClassExW, SetForegroundWindow,
-        ShowWindow, SystemParametersInfoW, TranslateMessage, MSG, NONCLIENTMETRICSW,
-        SPI_GETNONCLIENTMETRICS, SPI_GETWORKAREA, SW_RESTORE, WM_APP, WM_CLOSE, WM_DESTROY, WM_PAINT,
-        WNDCLASSEXW, WS_CAPTION, WS_VISIBLE,
+        ShowWindow, SystemParametersInfoW, TranslateMessage, MSG, NONCLIENTMETRICSW, SPI_GETNONCLIENTMETRICS,
+        SPI_GETWORKAREA, SW_RESTORE, WM_APP, WM_CLOSE, WM_DESTROY, WM_PAINT, WNDCLASSEXW, WS_CAPTION,
+        WS_VISIBLE,
     };
 
     /// The window handle: 0 before it exists, CLOSED once closing was asked for.
@@ -75,7 +75,8 @@ mod windows {
     }
 
     pub(super) fn show() {
-        let _ = std::thread::Builder::new().name("sylvia-gm-starting-window".into()).spawn(|| unsafe { run() });
+        let _ =
+            std::thread::Builder::new().name("sylvia-gm-starting-window".into()).spawn(|| unsafe { run() });
     }
 
     pub(super) fn close() {
@@ -120,7 +121,13 @@ mod windows {
         let scale = f64::from(GetDpiForSystem().max(96)) / 96.0;
         let mut metrics: NONCLIENTMETRICSW = std::mem::zeroed();
         metrics.cbSize = std::mem::size_of::<NONCLIENTMETRICSW>() as u32;
-        if SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, metrics.cbSize, (&mut metrics as *mut NONCLIENTMETRICSW).cast(), 0) != 0 {
+        if SystemParametersInfoW(
+            SPI_GETNONCLIENTMETRICS,
+            metrics.cbSize,
+            (&mut metrics as *mut NONCLIENTMETRICSW).cast(),
+            0,
+        ) != 0
+        {
             let mut headline = metrics.lfMessageFont;
             headline.lfHeight = (f64::from(headline.lfHeight) * 1.5).round() as i32;
             headline.lfWeight = 600;
@@ -131,7 +138,10 @@ mod windows {
         let (width, height) = ((420.0 * scale) as i32, (150.0 * scale) as i32);
         let mut area: RECT = std::mem::zeroed();
         let (x, y) = if SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut area as *mut RECT).cast(), 0) != 0 {
-            (area.left + (area.right - area.left - width) / 2, area.top + (area.bottom - area.top - height) / 2)
+            (
+                area.left + (area.right - area.left - width) / 2,
+                area.top + (area.bottom - area.top - height) / 2,
+            )
         } else {
             (100, 100)
         };
@@ -171,7 +181,12 @@ mod windows {
         }
     }
 
-    unsafe extern "system" fn procedure(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    unsafe extern "system" fn procedure(
+        window: HWND,
+        message: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
         match message {
             WM_PAINT => {
                 paint(window);
@@ -207,10 +222,18 @@ mod windows {
         ];
         for (text, font, top, bottom) in lines {
             let font = font.load(Ordering::Acquire);
-            let previous = if font != 0 { SelectObject(context, font as HFONT) } else { std::ptr::null_mut() };
+            let previous =
+                if font != 0 { SelectObject(context, font as HFONT) } else { std::ptr::null_mut() };
             let mut text: Vec<u16> = text.encode_utf16().collect();
-            let mut rectangle = RECT { left: client.left + margin, top, right: client.right - margin, bottom };
-            DrawTextW(context, text.as_mut_ptr(), text.len() as i32, &mut rectangle, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX);
+            let mut rectangle =
+                RECT { left: client.left + margin, top, right: client.right - margin, bottom };
+            DrawTextW(
+                context,
+                text.as_mut_ptr(),
+                text.len() as i32,
+                &mut rectangle,
+                DT_CENTER | DT_WORDBREAK | DT_NOPREFIX,
+            );
             if !previous.is_null() {
                 SelectObject(context, previous);
             }
