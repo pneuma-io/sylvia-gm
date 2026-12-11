@@ -1071,10 +1071,7 @@
       .map((message) => message.canonical_sequence);
     activity.acknowledgedSequence =
       context?.latest_canonical_sequence ?? (canonicalSequences.length ? Math.max(...canonicalSequences) : 0);
-    if (!displayStatus) {
-      activity.retryBasis = null;
-      activity.interruptedAttemptId = null;
-    }
+    if (!displayStatus) activity.retryBasis = null;
 
     const sequenceOutcomes = actionSequenceOutcomes(messages);
     const committed = messages.map((message, messageIndex) => {
@@ -1336,7 +1333,6 @@
     const activity = ensureSessionActivity({ sessionId, sessionRole, campaignId });
     activity.acknowledgedSequence = canonicalSequences.length ? Math.max(...canonicalSequences) : 0;
     activity.retryBasis = null;
-    activity.interruptedAttemptId = null;
     const container = $('chronology');
     if (!projections.length) {
       updateChronology(
@@ -1435,7 +1431,8 @@
     const button = (action, label, primary = false) =>
       `<button class="btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-sm" data-action="${action}">${label}</button>`;
     const saved = 'Everything already saved stays saved.';
-    if (activity && interruptionId && activity.discardInterruptionId === interruptionId)
+    const choice = activity?.interruptChoice;
+    if (interruptionId && choice?.kind === 'left' && choice.interruptionId === interruptionId)
       return {
         message: `Stopped here. ${saved} Your next message continues the game.`,
         buttons: button('manual-retry', 'Retry instead'),
@@ -1446,7 +1443,7 @@
         : payload.saved_changes === true
           ? "Game changes were saved, but Sylvia couldn't finish the narration."
           : "No game changes were saved for this turn. Sylvia couldn't finish the response.";
-    if (activity?.heldSend)
+    if (choice?.kind === 'held')
       return {
         message: `${interrupted} Your message is waiting: retry this turn first, or discard it and send your message.`,
         buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'Discard and send', true),
@@ -1469,14 +1466,14 @@
   function wireRetryCard(container, activity, campaignId) {
     container.querySelectorAll('[data-action="manual-retry"]').forEach((button) => {
       replaceClickHandler(button, () => {
-        if (activity) activity.heldSend = null;
+        if (activity?.interruptChoice?.kind === 'held') activity.interruptChoice = null;
         void retry();
       });
     });
     container.querySelectorAll('[data-action="leave-interrupted-turn"]').forEach((button) => {
       replaceClickHandler(button, () => {
         if (!activity?.retryBasis?.interruption_id || activityIsWorking(activity)) return;
-        activity.discardInterruptionId = activity.retryBasis.interruption_id;
+        activity.interruptChoice = { kind: 'left', interruptionId: activity.retryBasis.interruption_id };
         refreshSessionInputAdmission();
         void renderPlayerProjection(campaignId, activity.sessionId, { loadPanels: false }).then(() => {
           if (selectedActivityMatches(activity)) $('player-input').focus();
@@ -1485,9 +1482,9 @@
     });
     container.querySelectorAll('[data-action="discard-and-send"]').forEach((button) => {
       replaceClickHandler(button, () => {
-        const held = activity?.heldSend;
-        if (!held || activityIsWorking(activity)) return;
-        activity.heldSend = null;
+        const held = activity?.interruptChoice;
+        if (held?.kind !== 'held' || activityIsWorking(activity)) return;
+        activity.interruptChoice = null;
         void submitInput(held.text, { discardInterruption: true });
       });
     });
@@ -1555,11 +1552,9 @@
     if (kind === 'retry') {
       const working = activityIsWorking(activity);
       if (activity)
-        activity.interruptedAttemptId = (p.safe_payload && p.safe_payload.failed_attempt_id) || p.attempt_id;
-      if (activity)
         activity.retryBasis = {
           interruption_id: p.safe_payload && p.safe_payload.interruption_id,
-          failed_attempt_id: activity.interruptedAttemptId,
+          failed_attempt_id: (p.safe_payload && p.safe_payload.failed_attempt_id) || p.attempt_id,
           resolving_retry_id: payload.resolving_retry_id || null,
           can_redirect: payload.can_redirect === true,
         };

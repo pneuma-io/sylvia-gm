@@ -1721,7 +1721,7 @@ test('Stop waits for owner cancellation to settle before starting another reques
   const oldRequest = h.submitInput('First');
   const stopping = h.stop();
   await h.flush();
-  assert.equal(h.state.sessionActivities.get('a').phase, 'working');
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopping');
   assert.equal(h.node('stop-btn').disabled, true);
   h.pending.get(h.calls.submissions[0].attempt_id).reject(new Error('late cancellation'));
   await stopping;
@@ -1735,6 +1735,28 @@ test('Stop waits for owner cancellation to settle before starting another reques
   assert.ok(h.timers.has(current.projectionTimer));
   h.pending.get(h.calls.submissions[1].attempt_id).resolve({ status: 'completed' });
   await newRequest;
+});
+
+test('a saved stopped outcome read during Stop keeps the request stopped when it settles', async () => {
+  const h = harness();
+  await h.openBuilderChat('a');
+  const request = h.submitInput('First');
+  await h.flush();
+  const interrupt = deferred();
+  h.state.bridge.interrupt_provider_stream = () => interrupt.promise;
+  const stopping = h.stop();
+  await h.flush();
+  const attemptId = h.calls.submissions[0].attempt_id;
+  h.state.bridge.session_context = async () => ({ messages: [], activity: { attempt_id: attemptId, status: 'stopped' } });
+  await h.renderBuilderSession('a');
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopped');
+  h.pending.get(attemptId).resolve({ status: 'completed' });
+  await request;
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopped');
+  assert.equal(h.state.sessionActivities.get('a').terminalLabel, 'Stopped');
+  interrupt.resolve();
+  await stopping;
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopped');
 });
 
 test('a late projection cannot repaint another chat or a newer attempt', async () => {
@@ -2270,7 +2292,7 @@ test('a GM turn that stopped to ask the player offers Keep trying or Stop here, 
   assert.match(html, /data-action="manual-retry"[^>]*>Keep trying/);
   assert.match(html, /data-action="leave-interrupted-turn"[^>]*>Stop here/);
   // Stop here: the card says so, and the next message continues the game without asking.
-  h.state.sessionActivities.get('gm').discardInterruptionId = 'asked-turn';
+  h.state.sessionActivities.get('gm').interruptChoice = { kind: 'left', interruptionId: 'asked-turn' };
   await h.openCampaign('campaign', 'gm');
   html = h.node('chronology').dataset.chronologyHtml;
   assert.match(html, /Stopped here\. Everything already saved stays saved\./);
