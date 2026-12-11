@@ -267,10 +267,6 @@ fn project_configured_model(
         ("default_reasoning_effort", row_get(row, "default_reasoning_effort", Data::None)),
         ("service_tiers", row_get(row, "service_tiers", Data::None)),
     ]);
-    // Only a model that chose Classic carries it (#117); every other row reads as before.
-    if let Some(choice @ Data::Str(_)) = row.get_str("gm_context") {
-        pairs.push(("gm_context", choice.clone()));
-    }
     Ok(dict(pairs))
 }
 

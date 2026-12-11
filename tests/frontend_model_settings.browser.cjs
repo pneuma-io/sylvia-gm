@@ -232,14 +232,11 @@ test('automatic model limits preserve overrides and reset for a different identi
     await page.locator('#provider-model-id').fill('gpt-6-sol');
     assert.equal(await page.locator('#provider-transport').inputValue(), 'responses');
     assert.match(await page.locator('#provider-output-summary').textContent(), /128,000/);
-    // #117: Standard unless the player picks Classic for this model.
-    assert.equal(await page.locator('#provider-gm-context').inputValue(), 'standard');
-    await page.locator('#provider-gm-context').selectOption('classic');
     await page.locator('#save-provider-btn').click();
     await page.waitForFunction(() => window.fixture.calls.some(c => c.kind === 'save'));
     const calls = await page.evaluate(() => window.fixture.calls);
     const saved = calls.find(c => c.kind === 'save');
-    assert.equal(saved.gm_context, 'classic');
+    assert.equal(Object.hasOwn(saved, 'gm_context'), false);
     assert.equal(saved.model_id, 'gpt-6-sol');
     assert.equal(saved.max_output_tokens, null);
     assert.equal(saved.declared_max_output_tokens, 128000);

@@ -214,7 +214,6 @@
       'headers?',
       'supportsStreaming?',
       'supportsTools?',
-      'gmContext?',
     ],
     remove_provider_settings: ['providerId'],
     switch_session_model: ['sessionId', 'providerId', 'modelId', 'mode'],
@@ -591,7 +590,6 @@
    * @property {unknown} [headers]
    * @property {boolean | null} [supports_streaming]
    * @property {boolean | null} [supports_tools]
-   * @property {string | null} [gm_context]
    */
 
   /**
@@ -1247,7 +1245,6 @@
           headers: command.headers,
           supportsStreaming: command.supports_streaming,
           supportsTools: command.supports_tools,
-          gmContext: command.gm_context,
         }),
       /**
        * @param {string} providerId

@@ -23,8 +23,8 @@ pub const LEGACY_MODE: &str = "legacy";
 /// `LEDGER_MODE`.
 pub const LEDGER_MODE: &str = "ledger";
 /// `DEFAULT_CONTEXT_MODE`: every route ships with the context ledger (#117, differences row 74;
-/// Python shipped it on Claude Code, the ChatGPT subscription and the Claude API only). A
-/// connection's Game Master context "Classic" or `SYLVIA_GM_CONTEXT_MODE=legacy` goes back.
+/// Python shipped it on Claude Code, the ChatGPT subscription and the Claude API only).
+/// `SYLVIA_GM_CONTEXT_MODE=legacy` goes back.
 pub const DEFAULT_CONTEXT_MODE: &str = LEDGER_MODE;
 /// `ANTHROPIC_API_ROUTE`: the first-party Claude API connection.
 pub const ANTHROPIC_API_ROUTE: &str = "anthropic_api";

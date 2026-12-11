@@ -10,26 +10,26 @@ python-comments crates/sylvia-compare 26
 python-comments crates/sylvia-domain 358
 python-comments crates/sylvia-engine 549
 python-comments crates/sylvia-owner 768
-python-comments crates/sylvia-provider 915
+python-comments crates/sylvia-provider 914
 python-comments crates/sylvia-store 837
 python-comments xtask 22
 python-comments tests 17
 
 # history-comments: comment lines citing issues, port rows, lanes or what code used to do
-history-comments crates/sylvia-agent 82
+history-comments crates/sylvia-agent 80
 history-comments crates/sylvia-app 187
 history-comments crates/sylvia-base 24
 history-comments crates/sylvia-compare 8
 history-comments crates/sylvia-domain 28
 history-comments crates/sylvia-engine 26
 history-comments crates/sylvia-owner 192
-history-comments crates/sylvia-provider 195
+history-comments crates/sylvia-provider 187
 history-comments crates/sylvia-store 53
 history-comments crates/sylvia-update-signing 1
 history-comments xtask 11
 history-comments src-tauri/src 12
 history-comments src-tauri/frontend 41
-history-comments tests 41
+history-comments tests 40
 
 # name-only-docs: doc comments that only repeat a name
 name-only-docs crates/sylvia-agent 181

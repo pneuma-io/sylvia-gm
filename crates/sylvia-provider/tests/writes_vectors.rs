@@ -83,7 +83,6 @@ fn save_request(params: &J) -> SaveProvider {
         headers: get("headers"),
         supports_streaming: get("supports_streaming"),
         supports_tools: get("supports_tools"),
-        gm_context: get("gm_context"),
         supported_reasoning_efforts: get("supported_reasoning_efforts"),
         default_reasoning_effort: get("default_reasoning_effort"),
         service_tiers: get("service_tiers"),
@@ -208,25 +207,21 @@ fn settings_writes_match_python() {
     );
 }
 
-/// #117, beyond Python's cases: a model's Game Master context is saved only as Classic
-/// (`gm_context: classic`); Standard removes it, a save that does not name one keeps the saved
-/// choice, the settings read shows it only when set, and any other value is refused.
+/// A `gm_context` an earlier 0.4.2 build saved on a model is ignored when the settings are read
+/// and dropped on the model's next save.
 #[test]
-fn the_game_master_context_is_saved_only_when_classic() {
+fn a_saved_game_master_context_is_ignored_then_dropped() {
     let folder = temporary_folder();
     let path = folder.join("config.yaml");
     let env = Environment::default();
     let default_config = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../config/config.yaml");
     let sources = ConfigSources { default_config: &default_config, seal: &FakeSeal, env: &env };
-    let save = |gm_context: Option<&str>| {
-        let mut params = json!({
+    let save = || {
+        let params = json!({
             "provider_id": "custom-host", "preset_id": "custom", "display_name": "Hosted",
             "base_url": "https://models.example.test/v1", "credential": "test-key", "model_id": "model-a",
             "model_name": "Model A", "transport": "responses", "max_output_tokens": 4096,
         });
-        if let Some(choice) = gm_context {
-            params["gm_context"] = json!(choice);
-        }
         save_provider_settings(sources, &path, &save_request(&params), &|| "2026-12-07T00:00:00+00:00".into())
     };
     let saved_choice = || {
@@ -243,18 +238,14 @@ fn the_game_master_context_is_saved_only_when_classic() {
         (model.get("gm_context").cloned(), file.contains("gm_context"))
     };
 
-    save(None).unwrap();
-    assert_eq!(saved_choice(), (None, false), "a model that never chose saves nothing");
-    save(Some("classic")).unwrap();
-    assert_eq!(saved_choice(), (Some(json!("classic")), true));
-    save(None).unwrap();
-    assert_eq!(saved_choice(), (Some(json!("classic")), true), "a save that does not name one keeps it");
-    save(Some("standard")).unwrap();
-    assert_eq!(saved_choice(), (None, false), "Standard removes the choice");
-    let refused = save(Some("fast")).unwrap_err();
-    assert!(
-        format!("{refused:?}").contains("Game Master context must be standard or classic"),
-        "{refused:?}"
-    );
+    save().unwrap();
+    assert_eq!(saved_choice(), (None, false));
+    let file = std::fs::read_to_string(&path).unwrap();
+    let line = file.lines().find(|line| line.trim_start().starts_with("name: Model A")).unwrap();
+    let indent = &line[..line.len() - line.trim_start().len()];
+    std::fs::write(&path, file.replacen(line, &format!("{line}\n{indent}gm_context: classic"), 1)).unwrap();
+    assert_eq!(saved_choice(), (None, true), "the settings read ignores it");
+    save().unwrap();
+    assert_eq!(saved_choice(), (None, false), "the next save drops it");
     let _ = std::fs::remove_dir_all(&folder);
 }
