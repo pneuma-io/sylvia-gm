@@ -839,7 +839,7 @@ fn validate_reference_value(value: &Json, schema: &JsonMap, participant_ids: &[&
 
 #[cfg(test)]
 mod tests {
-    use super::validate_json_schema;
+    use super::{validate_json_schema, validate_json_value};
     use serde_json::json;
 
     fn input(schema: serde_json::Value) -> Result<(), String> {
@@ -882,5 +882,19 @@ mod tests {
             input(json!({"type": "string", "x-sylvia-gm-role": "guess"})),
             Err("input has an invalid x-sylvia-gm-role (choice or ruling)".into())
         );
+    }
+
+    /// Enum membership and `uniqueItems` compare JSON values, so `1` and `1.0` differ.
+    #[test]
+    fn enum_and_unique_items_compare_json_values() {
+        let check = |value: serde_json::Value, schema: serde_json::Value| {
+            validate_json_value(&value, schema.as_object().unwrap(), "value").is_ok()
+        };
+        let one = json!({"type": "number", "enum": [1]});
+        assert!(check(json!(1), one.clone()));
+        assert!(!check(json!(1.0), one));
+        let unique = json!({"type": "array", "items": {"type": "number"}, "uniqueItems": true});
+        assert!(check(json!([1, 1.0]), unique.clone()));
+        assert!(!check(json!([1, 1]), unique));
     }
 }
