@@ -1737,6 +1737,28 @@ test('Stop waits for owner cancellation to settle before starting another reques
   await newRequest;
 });
 
+test('a saved stopped outcome read during Stop keeps the request stopped when it settles', async () => {
+  const h = harness();
+  await h.openBuilderChat('a');
+  const request = h.submitInput('First');
+  await h.flush();
+  const interrupt = deferred();
+  h.state.bridge.interrupt_provider_stream = () => interrupt.promise;
+  const stopping = h.stop();
+  await h.flush();
+  const attemptId = h.calls.submissions[0].attempt_id;
+  h.state.bridge.session_context = async () => ({ messages: [], activity: { attempt_id: attemptId, status: 'stopped' } });
+  await h.renderBuilderSession('a');
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopped');
+  h.pending.get(attemptId).resolve({ status: 'completed' });
+  await request;
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopped');
+  assert.equal(h.state.sessionActivities.get('a').terminalLabel, 'Stopped');
+  interrupt.resolve();
+  await stopping;
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopped');
+});
+
 test('a late projection cannot repaint another chat or a newer attempt', async () => {
   const h = harness();
   await h.openBuilderChat('a');

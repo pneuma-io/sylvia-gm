@@ -369,8 +369,9 @@
       if (!playerAction && !compact && !campaignEndingChoice && !builderQuestionAnswers) {
         controllers.tutorials?.notify(activity.sessionRole === 'dm' ? 'player-message' : 'builder-message', sessionId);
       }
-      // Stop finishes only after this request settles, so a Stop in flight still reads `stopping`.
-      const stopped = activity.phase === 'stopping';
+      // Stop finishes only after this request settles, so a Stop in flight still reads `stopping`;
+      // a saved outcome read meanwhile may already have finished this attempt as stopped.
+      const stopped = activity.phase === 'stopping' || activity.phase === 'stopped';
       const interrupted = result && (result.interruption || result.status === 'interrupted');
       finishSessionActivity(
         activity,
@@ -385,7 +386,7 @@
       );
     } catch (e) {
       const error = /** @type {{ code?: string, message?: string } | null | undefined} */ (e);
-      const stopped = activity.phase === 'stopping';
+      const stopped = activity.phase === 'stopping' || activity.phase === 'stopped';
       // The action was already committed; only its narration request failed or went unconfirmed.
       const uncertain = error?.code === 'outcome_unknown';
       if (playerAction && !stopped)
