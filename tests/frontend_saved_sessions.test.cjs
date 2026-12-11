@@ -2270,7 +2270,7 @@ test('a GM turn that stopped to ask the player offers Keep trying or Stop here, 
   assert.match(html, /data-action="manual-retry"[^>]*>Keep trying/);
   assert.match(html, /data-action="leave-interrupted-turn"[^>]*>Stop here/);
   // Stop here: the card says so, and the next message continues the game without asking.
-  h.state.sessionActivities.get('gm').discardInterruptionId = 'asked-turn';
+  h.state.sessionActivities.get('gm').interruptChoice = { kind: 'left', interruptionId: 'asked-turn' };
   await h.openCampaign('campaign', 'gm');
   html = h.node('chronology').dataset.chronologyHtml;
   assert.match(html, /Stopped here\. Everything already saved stays saved\./);

@@ -1,5 +1,6 @@
 // @ts-check
 /* Sylvia GM — the play loop: drafts, submit, live streaming, Stop, Retry and reconnect (window.SylviaPlayLoop). */
+/** @typedef {{ campaignId: string, sessionId: string, actionId: string, automatic?: boolean }} PlayerAction */
 (() => {
   'use strict';
   // ---- Imports ----
@@ -32,6 +33,9 @@
   // Defined in scripts that load after this one: looked up when called.
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
   // ---- End of imports ----
+  /** @typedef {{ provider_id?: string, model_id?: string, model_name?: string }} ModelChoice */
+  /** @typedef {{ session_id: string, role: string }} SessionEntry */
+  /** @typedef {{ campaign_id: string, turn_id?: string | null, sessions?: SessionEntry[] }} CampaignEntry */
 
   // ---- Submit player input through the configured canonical session loop ----
   function saveSelectedSessionDraft() {
@@ -56,7 +60,10 @@
     $('ooc-input').value = draft.oocText || '';
     $('ooc-note').open = Boolean(draft.oocOpen);
   }
-  // Clear only the accepted session's draft; navigating to another chat must not erase its text.
+  /**
+   * Clear only the accepted session's draft; navigating to another chat must not erase its text.
+   * @param {SessionActivity | null} activity
+   */
   function clearAcceptedInput(activity) {
     const submitted = activity && activity.pendingInput;
     if (!submitted || !currentActivity(activity)) return;
@@ -76,7 +83,11 @@
     }
     activity.pendingInput = null;
   }
-  // Render only owner-projected block kinds and labels; model HTML and image paths are not UI.
+  /**
+   * Render only owner-projected block kinds and labels; model HTML and image paths are not UI.
+   * @param {unknown} blocks
+   * @param {string} fallbackText
+   */
   function renderResponseBlocks(blocks, fallbackText) {
     if (!Array.isArray(blocks) || !blocks.length) {
       return `<div class="story-text">${renderNarrationMarkdown(fallbackText)}</div>`;
@@ -101,9 +112,10 @@
       })
       .join('');
   }
+  /** @param {string} reference */
   function modelChoiceFromReference(reference) {
     const folded = reference.toLowerCase();
-    const matches = state.modelChoices
+    const matches = /** @type {ModelChoice[]} */ (state.modelChoices)
       .map((choice, index) => {
         const prefix = String(choice.provider_id || '').replaceAll('_', '-') + '/';
         const upstream = String(choice.model_id || '').startsWith(prefix)
@@ -117,6 +129,7 @@
       .filter(Boolean);
     return matches.length === 1 ? matches[0] : null;
   }
+  /** @param {string} text */
   async function handleModelSlashCommand(text) {
     const parts = text.split(/\s+/).filter(Boolean);
     if (!parts.length || parts[0].toLowerCase() !== '/model') return false;
@@ -157,6 +170,11 @@
     setInlineStatus('Session model switched');
     return true;
   }
+  /**
+   * @param {string} campaignId
+   * @param {string} sessionId
+   * @param {string} actionId
+   */
   async function respondToPlayerAction(campaignId, sessionId, actionId) {
     // Main already schedules the response after a forwarded action commits.
     if (window.__sylviaPanelContext) return;
@@ -179,6 +197,12 @@
       );
     }
   }
+  /**
+   * @param {string} text
+   * @param {{ builderStart?: boolean, builderSessionId?: string | null, playerAction?: PlayerAction | null,
+   *   campaignEndingChoice?: unknown, builderQuestionAnswers?: unknown, discardInterruption?: boolean,
+   *   queued?: QueuedSend | null }} [options]
+   */
   async function submitInput(
     text,
     {
@@ -229,7 +253,7 @@
     }
     if (activityIsWorking(activity) && sessionRole === 'builder') {
       if (builderQuestionAnswers) return;
-      if (!state.bridge.steer_session || activity.stopRequestedAttemptId || !text.trim()) return;
+      if (!state.bridge.steer_session || activity.phase === 'stopping' || !text.trim()) return;
       if (selectedActivityMatches(activity)) {
         currentDictation()?.cancel('', { announce: false });
       }
@@ -263,11 +287,12 @@
       selectedStatus(activity, 'Stop or finish the current model turn first');
       return;
     }
-    const campaign = state.campaigns.find((entry) => entry.campaign_id === campaignId);
+    const campaign = /** @type {CampaignEntry[]} */ (state.campaigns).find((entry) => entry.campaign_id === campaignId);
+    const choice = activity.interruptChoice;
     const discarding =
       plainDmInput &&
       Boolean(activity.retryBasis) &&
-      (discardInterruption || activity.discardInterruptionId === activity.retryBasis.interruption_id);
+      (discardInterruption || (choice?.kind === 'left' && choice.interruptionId === activity.retryBasis.interruption_id));
     if (
       !compact &&
       sessionRole !== 'builder' &&
@@ -278,7 +303,7 @@
     ) {
       if (activity.retryBasis && plainDmInput && campaign?.turn_id) {
         // Ask on the interrupted turn's card: Retry it, or discard it and send this message.
-        activity.heldSend = { text };
+        activity.interruptChoice = { kind: 'held', text };
         selectedStatus(activity, 'Retry the interrupted turn, or discard it and send your message.');
         if (selectedActivityMatches(activity))
           await renderPlayerProjection(campaignId, sessionId, { loadPanels: false });
@@ -287,7 +312,7 @@
       selectedStatus(activity, activity.retryBasis ? 'Retry or resolve the interrupted turn first' : 'No active turn');
       return;
     }
-    activity.heldSend = null;
+    if (choice?.kind === 'held') activity.interruptChoice = null;
     const command = {
       session_id: sessionId,
       turn_id: campaign ? campaign.turn_id : null,
@@ -343,7 +368,8 @@
       if (!playerAction && !compact && !campaignEndingChoice && !builderQuestionAnswers) {
         controllers.tutorials?.notify(activity.sessionRole === 'dm' ? 'player-message' : 'builder-message', sessionId);
       }
-      const stopped = activity.stopRequestedAttemptId === command.attempt_id;
+      // Stop finishes only after this request settles, so a Stop in flight still reads `stopping`.
+      const stopped = activity.phase === 'stopping';
       const interrupted = result && (result.interruption || result.status === 'interrupted');
       finishSessionActivity(
         activity,
@@ -357,16 +383,17 @@
               : 'Completed',
       );
     } catch (e) {
-      const stopped = activity.stopRequestedAttemptId === command.attempt_id;
+      const error = /** @type {{ code?: string, message?: string } | null | undefined} */ (e);
+      const stopped = activity.phase === 'stopping';
       // The action was already committed; only its narration request failed or went unconfirmed.
-      const uncertain = e?.code === 'outcome_unknown';
+      const uncertain = error?.code === 'outcome_unknown';
       if (playerAction && !stopped)
         narrationNotices.set(
           narrationNoticeKey(sessionId, playerAction.actionId),
           // The desktop bridge rejects with "owner_code: message"; show only the owner's words.
           {
             uncertain,
-            reason: String(e?.message || e || '')
+            reason: String(error?.message || e || '')
               .replace(/^Error:\s*/, '')
               .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
               .trim(),
@@ -404,7 +431,14 @@
     }
   }
   // ---- Messages queued while the Game Master works (G22) or queued actions save (G23) ----
+  /** @param {...(string | null | undefined)} parts */
   const joinedText = (...parts) => parts.filter((part) => part && part.trim()).join('\n\n');
+  /**
+   * @param {SessionActivity} activity
+   * @param {string} text
+   * @param {string} oocText
+   * @param {boolean} behindActions
+   */
   function queueSend(activity, text, oocText, behindActions) {
     const queued = activity.queuedSend;
     activity.queuedSend = {
@@ -430,7 +464,10 @@
     );
     refreshActivityControls(activity);
   }
-  // Put a queued message back in its session's message box, ahead of anything typed since.
+  /**
+   * Put a queued message back in its session's message box, ahead of anything typed since.
+   * @param {QueuedSend} queued
+   */
   function returnQueuedSend(queued) {
     if (state.activeSessionId === queued.sessionId) {
       $('player-input').value = joinedText(queued.text, $('player-input').value);
@@ -448,7 +485,9 @@
     state.desktopDrafts?.changed();
   }
   /** Send a session's queued message once nothing is ahead of it: after a completed turn; after a
-   * Stop or an interruption it goes back to the message box for the player to decide. */
+   * Stop or an interruption it goes back to the message box for the player to decide.
+   * @param {string} sessionId
+   */
   function releaseQueuedSend(sessionId) {
     const activity = activityForSession(sessionId);
     const queued = activity?.queuedSend;
@@ -479,6 +518,7 @@
     renderSidebarState();
     renderHome();
   }
+  /** @param {SessionActivity | null} activity */
   function refreshActivityControls(activity) {
     if (!selectedActivityMatches(activity)) return;
     publishPanelWorkspace();
@@ -489,6 +529,11 @@
     $('attach-builder-sources-btn').disabled = !builderAvailable;
     $('allow-public-web').disabled = !builderAvailable;
   }
+  /**
+   * @param {SessionActivity | null} activity
+   * @param {'completed' | 'stopped' | 'interrupted'} phase
+   * @param {string} label
+   */
   function finishSessionActivity(activity, phase, label) {
     if (!currentActivity(activity)) return;
     if (state.displayHistory?.sessionId === activity.sessionId) state.displayHistory.generation++;
@@ -506,6 +551,7 @@
     renderActivityIndexes();
   }
   // ---- Live streaming projection: read-only owner polling while pending ----
+  /** @param {SessionActivity | null} activity */
   function startProjectionPolling(activity) {
     if (!activity) return;
     stopProjectionPolling(activity);
@@ -521,6 +567,7 @@
           if (statusMethod) {
             const attempt = await statusMethod(activity.ownerId, activity.attemptId);
             if (!currentActivity(activity) || !activityIsWorking(activity)) return;
+            /** @type {Record<string, ['completed' | 'stopped' | 'interrupted', string]>} */
             const terminal = {
               completed: ['completed', 'Completed'],
               cancelled: ['stopped', 'Stopped'],
@@ -528,8 +575,9 @@
               interrupted: ['interrupted', 'Generation was interrupted'],
               failed: ['interrupted', 'Generation was interrupted'],
               unavailable: ['interrupted', 'Previous generation could not be restored · Saved work retained'],
-            }[attempt.status];
-            if (terminal) finishSessionActivity(activity, ...terminal);
+            };
+            const ending = terminal[attempt.status];
+            if (ending) finishSessionActivity(activity, ...ending);
             else if (attempt.status === 'disconnected') {
               await reconnect(
                 activity.attemptId,
@@ -555,12 +603,17 @@
     }, 500);
     void poll();
   }
+  /** @param {SessionActivity | null} [activity] */
   function stopProjectionPolling(activity = selectedActivity()) {
     if (!activity) return;
     if (activity.projectionTimer != null) clearInterval(activity.projectionTimer);
     activity.projectionTimer = null;
     activity.projectionPollBusy = false;
   }
+  /**
+   * @param {SessionActivity | null} activity
+   * @param {boolean} [immediate]
+   */
   function startStreamHeartbeat(activity, immediate = false) {
     if (!activity) return;
     stopStreamHeartbeat(activity);
@@ -612,6 +665,7 @@
     }, 2000);
     if (immediate) void heartbeat();
   }
+  /** @param {SessionActivity | null} [activity] */
   function stopStreamHeartbeat(activity = selectedActivity()) {
     if (!activity) return;
     if (activity.heartbeatTimer != null) clearInterval(activity.heartbeatTimer);
@@ -621,20 +675,13 @@
   // ---- Stop: interrupt the narration through authority command ----
   async function stop() {
     const activity = selectedActivity();
-    if (
-      !state.bridge ||
-      !activityIsWorking(activity) ||
-      !activity.ownerId ||
-      !activity.attemptId ||
-      activity.stopRequestedAttemptId
-    )
-      return;
+    if (!state.bridge || activity?.phase !== 'working' || !activity.ownerId || !activity.attemptId) return;
     const interrupt =
       activity.sessionRole === 'builder' || activity.contextCompaction
         ? state.bridge.interrupt_provider_stream
         : state.bridge.interrupt_stream;
     if (!interrupt) return;
-    activity.stopRequestedAttemptId = activity.attemptId;
+    activity.phase = 'stopping';
     refreshActivityControls(activity);
     selectedStatus(activity, 'Stopping…');
     try {
@@ -647,7 +694,7 @@
         refreshActivityControls(activity);
       }
     } catch {
-      activity.stopRequestedAttemptId = null;
+      if (activity.phase === 'stopping') activity.phase = 'working';
       selectedStatus(activity, 'Stop failed');
       refreshActivityControls(activity);
     }
@@ -664,9 +711,9 @@
       return;
     }
     let interruption = activity.retryBasis;
-    if ((!interruption || !interruption.interruption_id) && activity.interruptedAttemptId) {
+    if (!interruption?.interruption_id && interruption?.failed_attempt_id) {
       try {
-        interruption = await state.bridge.retryable_interruption(campaignId, activity.interruptedAttemptId);
+        interruption = await state.bridge.retryable_interruption(campaignId, interruption.failed_attempt_id);
       } catch {
         interruption = null;
       }
@@ -677,8 +724,7 @@
       return;
     }
     const retryId = interruption.resolving_retry_id || 'retry-' + crypto.randomUUID();
-    activity.heldSend = null;
-    activity.discardInterruptionId = null;
+    activity.interruptChoice = null;
     activity = beginSessionActivity(activity, retryId);
     activity.activityPhase = 'retrying';
     refreshActivityControls(activity);
@@ -692,7 +738,6 @@
       await submission;
       if (!currentActivity(activity)) return;
       activity.retryBasis = null;
-      activity.interruptedAttemptId = null;
       finishSessionActivity(activity, 'completed', 'Completed');
     } catch {
       let nextBasis = null;
@@ -703,8 +748,7 @@
       }
       if (!currentActivity(activity)) return;
       activity.retryBasis = nextBasis || activity.retryBasis;
-      activity.interruptedAttemptId = nextBasis ? retryId : activity.interruptedAttemptId;
-      const stopped = activity.stopRequestedAttemptId === retryId;
+      const stopped = activity.phase === 'stopping' || activity.phase === 'stopped';
       finishSessionActivity(
         activity,
         stopped ? 'stopped' : 'interrupted',
@@ -761,6 +805,7 @@
     }
   }
   let browserVisibilityGeneration = 0;
+  /** @param {boolean} visible */
   async function setBrowserVisibility(visible) {
     if (!window.__sylviaBrowserInvoke || window.SylviaWebUI?.isStopped()) return;
     const generation = ++browserVisibilityGeneration;
@@ -814,11 +859,15 @@
         (hint.attachment_generation != null && !Number.isSafeInteger(hint.attachment_generation))
       )
         continue;
-      const campaign = state.campaigns.find((entry) => entry.campaign_id === hint.campaign_id);
+      const campaign = /** @type {CampaignEntry[]} */ (state.campaigns).find(
+        (entry) => entry.campaign_id === hint.campaign_id,
+      );
       const session = campaign
         ? (campaign.sessions || []).find((entry) => entry.session_id === hint.session_id)
         : !hint.campaign_id &&
-          state.builderChats.find((entry) => entry.session && entry.session.session_id === hint.session_id)?.session;
+          /** @type {{ session?: SessionEntry }[]} */ (state.builderChats).find(
+            (entry) => entry.session && entry.session.session_id === hint.session_id,
+          )?.session;
       if (!session || !['builder', 'dm'].includes(session.role)) continue;
       const previous = ensureSessionActivity({
         sessionId: session.session_id,
@@ -827,6 +876,7 @@
       });
       if (activityIsWorking(previous)) continue;
       // Restore all identities before saving the combined set or awaiting a single reconnect.
+      /** @type {SessionActivity} */
       const activity = {
         ...previous,
         attemptId: hint.attempt_id,
@@ -850,6 +900,12 @@
     );
     renderActivityIndexes();
   }
+  /**
+   * @param {string | null} attemptId
+   * @param {number} acknowledgedSequence
+   * @param {number | null} attachmentGeneration
+   * @param {SessionActivity | null} [activity]
+   */
   async function reconnect(attemptId, acknowledgedSequence, attachmentGeneration, activity = selectedActivity()) {
     if (!state.bridge || !currentActivity(activity) || activity.attemptId !== attemptId) return null;
     try {
