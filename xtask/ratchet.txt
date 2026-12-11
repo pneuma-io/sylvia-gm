@@ -28,8 +28,8 @@ history-comments crates/sylvia-store 53
 history-comments crates/sylvia-update-signing 1
 history-comments xtask 11
 history-comments src-tauri/src 12
-history-comments src-tauri/frontend 41
-history-comments tests 40
+history-comments src-tauri/frontend 1
+history-comments tests 0
 
 # name-only-docs: doc comments that only repeat a name
 name-only-docs crates/sylvia-agent 181
