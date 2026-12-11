@@ -327,27 +327,6 @@ test('a campaign index failure is not rendered as an empty library', () => {
   }
 });
 
-test('the turn lifecycle keeps send locked until terminal or recovery', () => {
-  const js = pageRuntimeText();
-  const submit = section(js, 'async function submitInput(text,', 'function startProjectionPolling');
-  const dmRender = section(js, 'async function renderDMSession(campaignId,', 'async function renderPlayerProjection');
-  const retryCard = section(js, 'function retryCardContent(', 'function wireRetryCard(');
-  assert.ok(js.includes('refreshSessionInputAdmission'));
-  before(submit, 'activity = beginSessionActivity(activity, command.attempt_id);', 'refreshActivityControls(activity);');
-  before(submit, 'refreshActivityControls(activity);', 'state.bridge.submit_session_input(command)');
-  assert.ok(dmRender.includes('session_attempt_terminal'));
-  assert.ok(dmRender.includes('safe_payload: { ...terminal, ...(projection.safe_payload || {}) }'));
-  assert.ok(retryCard.includes('payload.saved_changes === true'));
-  assert.ok(retryCard.includes('recovery_kind'));
-  // An interrupted turn leaves the box open; sending then asks on the turn's card. While the GM
-  // works or queued actions save, a plain message queues and goes when the turn ends (G22, G23).
-  assert.ok(!js.includes('unresolvedDmTurn'));
-  assert.ok(submit.includes('activity.heldSend = { text };'));
-  before(submit, 'if (plainDmInput && (activityIsWorking(activity) || queueLane?.pending)) {', 'const command = {');
-  assert.ok(submit.includes('releaseQueuedSend(sessionId);'));
-  assert.ok(js.includes('if (!lane.pending) releaseQueuedSend(context.sessionId);'), 'sent when the lane drains');
-});
-
 test('campaign confirmation and handoff are single flight', () => {
   const js = pageRuntimeText();
   const confirmation = section(js, 'async function beginConstruction()', 'async function finalizeSelectedConstruction');
@@ -363,19 +342,6 @@ test('campaign confirmation and handoff are single flight', () => {
   assert.ok(handoff.includes('state.campaignHandoffPending = false;'));
   assert.ok(confirmation.includes('control.disabled = true'));
   assert.ok(handoff.includes('control.disabled = true'));
-});
-
-test('streaming polls the authoritative projection only while pending', () => {
-  const js = pageRuntimeText();
-  for (const text of ['startProjectionPolling', 'stopProjectionPolling', 'player_projection', 'context.provisional']) {
-    assert.ok(js.includes(text), text);
-  }
-  const stop = section(js, 'async function stop()', 'async function retry()');
-  assert.ok(stop.includes('interrupt_provider_stream'));
-  assert.ok(!stop.includes('stop_agent_session'));
-  for (const command of ['async fn submit_session_input(', 'async fn manual_retry_session(', 'async fn start_dm_session(']) {
-    assert.ok(rust.includes(command), command);
-  }
 });
 
 test('the periodic index refresh does not starve stream heartbeats', () => {

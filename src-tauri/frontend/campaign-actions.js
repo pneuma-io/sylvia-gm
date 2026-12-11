@@ -475,7 +475,7 @@
     $('ooc-input').disabled = !canSubmit || state.activeSessionRole !== 'dm';
     $('ooc-note').hidden = state.activeSessionRole !== 'dm';
     $('send-btn').disabled = !canSubmit;
-    $('stop-btn').disabled = !activityIsWorking(activity) || Boolean(activity.stopRequestedAttemptId);
+    $('stop-btn').disabled = activity?.phase !== 'working';
     $('stop-btn').hidden = !activityIsWorking(activity);
     $('send-btn').hidden = activityIsWorking(activity);
     $('composer-steering-hint').hidden = !canSubmit || !activityIsWorking(activity);
