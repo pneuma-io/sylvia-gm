@@ -4,19 +4,17 @@
 //! - **TLS:** reqwest over rustls, trusting this machine ([`Trust::System`]). On Windows (and
 //!   macOS) the operating system verifies each chain (`rustls-platform-verifier`): its own chain
 //!   building and every root installed on the machine, so antivirus that scans HTTPS with its own
-//!   root keeps working, as it did with Python's `ssl.create_default_context()`. On Linux the
-//!   system store is read (`rustls-native-certs`, which also honours `SSL_CERT_FILE` and
-//!   `SSL_CERT_DIR`), with the bundled webpki roots only when the system has none.
-//! - **Proxies:** the system's, chosen per hop as Python's `urllib` chose them
-//!   ([`SystemProxies`]): the environment's `https_proxy` and `no_proxy`, else (Windows) the
-//!   Internet Settings proxy and its override list. Credentials in the proxy URL go as Basic
-//!   proxy authentication on the `CONNECT` tunnel. reqwest's own proxy lookup is off.
+//!   root keeps working. On Linux the system store is read (`rustls-native-certs`, which also
+//!   honours `SSL_CERT_FILE` and `SSL_CERT_DIR`), with the bundled webpki roots only when the
+//!   system has none.
+//! - **Proxies:** the system's ([`crate::proxy`]). Credentials in the proxy URL go as Basic proxy
+//!   authentication.
 //! - **Redirects:** reqwest follows none. Each `Location` goes through the caller's
 //!   [`Redirects`] rule, which decides the next URL *and* checks it, before anything is sent there.
 //!   The same location may repeat `max_repeats` times, and at most `max_redirections` are followed.
 //!   Past either limit, or for a redirect without a location, the redirect status is the answer.
 
-use crate::proxy::SystemProxies;
+use crate::proxy::{Proxies, ProxySettings};
 #[cfg(any(test, feature = "test-trust"))]
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -70,7 +68,7 @@ pub struct Settings {
     /// Where trusted certificates come from.
     pub trust: Trust,
     /// The proxies.
-    pub proxies: SystemProxies,
+    pub proxies: ProxySettings,
 }
 
 /// Where the downloads' trusted roots come from.
@@ -206,34 +204,19 @@ fn latin1(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| char::from(*byte)).collect()
 }
 
-/// The host as a proxy's bypass rules read it: the host, and the port when one is written.
-fn bypass_host(url: &Url) -> String {
-    let host = url.host_str().unwrap_or_default();
-    match url.port() {
-        Some(port) => format!("{host}:{port}"),
-        None => host.to_owned(),
-    }
-}
-
-/// The client for one hop: its proxy (or none), the trust, HTTP/1.1, no redirects.
-fn client(settings: &Settings, url: &Url) -> Result<reqwest::Client, Failure> {
-    let route = settings.proxies.route(url.scheme(), &bypass_host(url)).map_err(Failure::Invalid)?;
-    let mut builder = reqwest::Client::builder()
+/// The client for one hop: the proxies, the trust, HTTP/1.1, no redirects.
+fn client(settings: &Settings) -> Result<reqwest::Client, Failure> {
+    let proxies = Proxies::new(&settings.proxies).map_err(|error| Failure::Invalid(error.to_string()))?;
+    reqwest::Client::builder()
         .http1_only()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(settings.timeout)
         .read_timeout(settings.timeout)
-        .no_proxy();
-    if let Some(route) = route {
-        let mut proxy =
-            reqwest::Proxy::all(&route.url).map_err(|error| Failure::Invalid(error.to_string()))?;
-        if let Some((user, password)) = &route.credentials {
-            proxy = proxy.basic_auth(user, password);
-        }
-        builder = builder.proxy(proxy);
-    }
-    builder = builder.use_preconfigured_tls(tls_config(&settings.trust).map_err(Failure::Network)?);
-    builder.build().map_err(|error| Failure::Network(error.to_string()))
+        .no_proxy()
+        .proxy(proxies.reqwest())
+        .use_preconfigured_tls(tls_config(&settings.trust).map_err(Failure::Network)?)
+        .build()
+        .map_err(|error| Failure::Network(error.to_string()))
 }
 
 /// `GET url`, following redirects by `settings.redirects`.
@@ -282,7 +265,7 @@ async fn exchange(settings: &Settings, url: &str, interrupt: &Interrupt) -> Resu
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(Failure::Invalid(format!("unsupported scheme {}", parsed.scheme())));
     }
-    let client = client(settings, &parsed)?;
+    let client = client(settings)?;
     let mut request = client.get(parsed);
     for (name, value) in &settings.headers {
         request = request.header(name, value);

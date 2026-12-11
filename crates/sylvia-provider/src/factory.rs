@@ -11,9 +11,9 @@ use crate::chatgpt_provider::ChatGPTProvider;
 use crate::claude_provider::ClaudeProvider;
 use crate::gemini::GeminiProvider;
 use crate::http::HttpTransport;
+use crate::net::ClientError;
 use crate::openai_compat::{BuildError, OpenAICompatProvider, SdkEnvironment};
 use crate::provider::Provider;
-use crate::proxy::ProxyError;
 use crate::registry::ProviderFactory;
 use crate::routes::inference_base_url;
 use crate::types::{transport, ModelInfo, ProviderConfig, TimeoutConfig};
@@ -33,7 +33,7 @@ fn internal(class: &'static str, message: impl Into<String>) -> CodedError {
 }
 
 /// Builds the HTTP client for one provider, from that provider's timeouts.
-pub type ClientBuilder = dyn Fn(&TimeoutConfig) -> Result<Arc<dyn HttpTransport>, ProxyError> + Send + Sync;
+pub type ClientBuilder = dyn Fn(&TimeoutConfig) -> Result<Arc<dyn HttpTransport>, ClientError> + Send + Sync;
 
 /// The product's factory.
 pub struct DefaultProviderFactory {
@@ -161,8 +161,8 @@ impl DefaultProviderFactory {
             transport::CHAT_COMPLETIONS | transport::RESPONSES => {
                 let timeouts = TimeoutConfig::for_model(&model_info);
                 let client = (self.client)(&timeouts).map_err(|error| match error {
-                    ProxyError::Value(message) => value_error(message),
-                    ProxyError::Internal(message) => internal("InvalidURL", message),
+                    ClientError::Proxy(error) => value_error(error.to_string()),
+                    ClientError::Setup(message) => internal("InvalidURL", message),
                 })?;
                 let provider = OpenAICompatProvider::new(
                     &base_url,
@@ -185,8 +185,8 @@ impl DefaultProviderFactory {
             transport::ANTHROPIC_MESSAGES => {
                 let timeouts = TimeoutConfig::for_model(&model_info);
                 let client = (self.client)(&timeouts).map_err(|error| match error {
-                    ProxyError::Value(message) => value_error(message),
-                    ProxyError::Internal(message) => internal("InvalidURL", message),
+                    ClientError::Proxy(error) => value_error(error.to_string()),
+                    ClientError::Setup(message) => internal("InvalidURL", message),
                 })?;
                 let provider = AnthropicProvider::new(
                     &base_url,
@@ -207,8 +207,8 @@ impl DefaultProviderFactory {
             }
             transport::GEMINI_GENERATE_CONTENT => {
                 let client = (self.plain_client)(&GEMINI_CLIENT_TIMEOUTS).map_err(|error| match error {
-                    ProxyError::Value(message) => value_error(message),
-                    ProxyError::Internal(message) => internal("InvalidURL", message),
+                    ClientError::Proxy(error) => value_error(error.to_string()),
+                    ClientError::Setup(message) => internal("InvalidURL", message),
                 })?;
                 Ok(BuiltProvider::Gemini(GeminiProvider::new(
                     &base_url,
