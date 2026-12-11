@@ -182,7 +182,7 @@ const runningAnimations = page => page.evaluate(() => document.getAnimations()
   .map(animation => animation.animationName));
 
 // Wait until keyboard focus is on `locator` (a state wait): the page moves it after the control
-// that had it is disabled, hidden or removed (#221), never leaving it on the page itself.
+// that had it is disabled, hidden or removed, never leaving it on the page itself.
 const focusMovesTo = (page, locator, label) => locator.evaluate(element => new Promise((resolve, reject) => {
   const started = performance.now();
   const check = () => {
@@ -288,7 +288,7 @@ test('reduced motion: the working indicator animates only when motion is allowed
     assert.deepEqual(working.reduce, [], 'nothing animates while the GM works under reduced motion');
   });
 
-// Every element is held to the minimum in every theme (#222 raised the Sylvia and Dark colours).
+// Every element is held to the minimum in every theme.
 test('themes: interruption and recovery text and controls keep readable contrast in each theme',
   { timeout: 120000 }, async () => {
     for (const theme of THEMES) {

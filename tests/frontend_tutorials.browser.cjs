@@ -307,7 +307,7 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       await start(page, 'customize');
       assert.match(await page.locator('#tutorial-title').innerText(), /Choose a Ruleset/);
       assert.equal(await page.evaluate(() => window.tutorialTest.state.activeCampaignId), 'synthetic');
-      // No Ruleset has a Plan step (#571) but still no Setting step.
+      // No Ruleset has a Plan step but still no Setting step.
       await page.evaluate(() => {
         window.tutorialTest.state.constructionStep = 1;
         window.tutorialTest.controller().refresh();

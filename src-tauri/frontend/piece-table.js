@@ -1,14 +1,27 @@
 // @ts-check
 /* Ruleset-neutral presentation of owner-projected pieces and grouped table areas. */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
+  /** @typedef {{ id: string, label?: string, available?: boolean, bindings?: Record<string, string> }} PieceAction */
+  /** @typedef {{ id?: string, action_id?: string, label?: string, detail?: string, emphasis?: string }} Piece */
+  /** @typedef {{ label?: string, concealed?: boolean, count?: number, pieces?: Piece[] }} PieceGroup */
+  /** @typedef {{ label?: string, position?: string, groups?: PieceGroup[] }} TableArea */
+  /**
+   * @typedef {{ format?: number, layout?: string, title?: string, status?: { label?: string, value?: unknown }[],
+   *   areas?: TableArea[] }} TableData
+   */
+  /** @type {Record<string, string>} */
+  const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  /** @param {unknown} value */
   function escape(value) {
-    return String(value ?? '').replace(
-      /[&<>"']/g,
-      (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char],
-    );
+    return String(value ?? '').replace(/[&<>"']/g, (char) => ENTITIES[char]);
   }
 
+  /**
+   * @param {TableData | null | undefined} data
+   * @param {PieceAction} action
+   * @param {unknown} pieceId
+   */
   function selection(data, action, pieceId) {
     if (
       typeof pieceId !== 'string' ||
@@ -27,18 +40,23 @@
     return permitted ? { piece: pieceId } : null;
   }
 
+  /**
+   * @param {TableData | null | undefined} data
+   * @param {PieceAction[]} [actions]
+   */
   function render(data, actions = []) {
     if (!data || data.format !== 1 || !Array.isArray(data.areas))
       return '<p class="panel-empty" role="status">Table unavailable.</p>';
     if (data.layout === 'four_sided' && root.SylviaTileTable && root.SylviaTileFaces)
       return root.SylviaTileTable.render(data, actions);
+    /** @type {Map<string | undefined, PieceAction>} */
     const controls = new Map(actions.map((action) => [action.id, action]));
     const statuses = (data.status || [])
       .map((row) => `<div><dt>${escape(row.label)}</dt><dd>${escape(row.value)}</dd></div>`)
       .join('');
     const areas = data.areas
       .map((area) => {
-        const position = ['top', 'left', 'center', 'right', 'bottom'].includes(area.position)
+        const position = ['top', 'left', 'center', 'right', 'bottom'].includes(area.position ?? '')
           ? area.position
           : 'center';
         const groups = (area.groups || [])
@@ -54,7 +72,7 @@
               pieces = `<ol class="piece-table-pieces">${(group.pieces || [])
                 .map((piece) => {
                   const action = controls.get(piece.action_id);
-                  const emphasis = ['accent', 'muted'].includes(piece.emphasis) ? piece.emphasis : 'normal';
+                  const emphasis = ['accent', 'muted'].includes(piece.emphasis ?? '') ? piece.emphasis : 'normal';
                   const text = `<span>${escape(piece.label)}</span>${
                     piece.detail ? `<small>${escape(piece.detail)}</small>` : ''
                   }`;

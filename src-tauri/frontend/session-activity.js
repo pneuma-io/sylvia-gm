@@ -1,5 +1,43 @@
 // @ts-check
 /* Sylvia GM — each session's model-turn activity, and the status line (window.SylviaSessionActivity). */
+/**
+ * The interrupted turn a retry or a redirected message resolves.
+ * @typedef {object} RetryBasis
+ * @property {string} [interruption_id]
+ * @property {string} [failed_attempt_id]
+ * @property {string | null} [resolving_retry_id]
+ * @property {boolean} [can_redirect]
+ */
+/**
+ * The player's answer to an interrupted turn: a message held until they choose, or the turn they left.
+ * @typedef {null | { kind: 'held', text: string } | { kind: 'left', interruptionId: string }} InterruptChoice
+ */
+/** @typedef {{ sessionId: string, campaignId: string | null, text: string, oocText: string }} QueuedSend */
+/**
+ * One session's model turn. A `stopping` turn is still working: its Stop request is in flight.
+ * @typedef {object} SessionActivity
+ * @property {string} sessionId
+ * @property {string} sessionRole
+ * @property {string | null} campaignId
+ * @property {string | null} ownerId
+ * @property {'idle' | 'working' | 'stopping' | 'completed' | 'stopped' | 'interrupted'} phase
+ * @property {string | null} attemptId
+ * @property {string} [activityPhase]
+ * @property {string | null} [terminalLabel]
+ * @property {number} acknowledgedSequence
+ * @property {number | null} attachmentGeneration
+ * @property {boolean} restored
+ * @property {boolean} [contextCompaction]
+ * @property {RetryBasis | null} retryBasis
+ * @property {InterruptChoice} interruptChoice
+ * @property {{ sessionId: string, messageId: string, text: string, oocText: string } | null} pendingInput
+ * @property {QueuedSend | null} [queuedSend]
+ * @property {Promise<unknown>} [submissionSettled]
+ * @property {ReturnType<typeof setInterval> | null} projectionTimer
+ * @property {boolean} projectionPollBusy
+ * @property {ReturnType<typeof setInterval> | null} heartbeatTimer
+ * @property {boolean} heartbeatBusy
+ */
 (() => {
   'use strict';
   // ---- Imports ----
@@ -23,7 +61,10 @@
   ]);
   // ---- End of imports ----
 
-  // Keep every provider turn's renderer-owned lifecycle under its session identity.
+  /**
+   * @param {{ sessionId?: string | null, sessionRole?: string, campaignId?: string | null, ownerId?: string | null }} [options]
+   * @returns {SessionActivity | null}
+   */
   function ensureSessionActivity({
     sessionId = state.activeSessionId,
     sessionRole = state.activeSessionRole,
@@ -43,12 +84,8 @@
         acknowledgedSequence: 0,
         attachmentGeneration: null,
         restored: false,
-        stopRequestedAttemptId: null,
         retryBasis: null,
-        interruptedAttemptId: null,
-        // The interrupted turn the player chose to leave, and a message waiting on that choice.
-        discardInterruptionId: null,
-        heldSend: null,
+        interruptChoice: null,
         pendingInput: null,
         projectionTimer: null,
         projectionPollBusy: false,
@@ -67,16 +104,26 @@
     }
     return activity;
   }
+  /**
+   * @param {string | null | undefined} sessionId
+   * @returns {SessionActivity | null}
+   */
   function activityForSession(sessionId) {
     return sessionId ? state.sessionActivities.get(sessionId) || null : null;
   }
   function selectedActivity() {
     return activityForSession(state.activeSessionId);
   }
-  // A new attempt owns a new object, so callbacks from an older attempt cannot change it.
+  /**
+   * A new attempt owns a new object, so callbacks from an older attempt cannot change it.
+   * @param {SessionActivity} previous
+   * @param {string} attemptId
+   * @returns {SessionActivity}
+   */
   function beginSessionActivity(previous, attemptId) {
     stopStreamHeartbeat(previous);
     stopProjectionPolling(previous);
+    /** @type {SessionActivity} */
     const activity = {
       ...previous,
       attemptId,
@@ -85,7 +132,6 @@
       attachmentGeneration: null,
       terminalLabel: null,
       restored: false,
-      stopRequestedAttemptId: null,
       pendingInput: null,
       projectionTimer: null,
       projectionPollBusy: false,
@@ -96,14 +142,20 @@
     persistDisconnectedActivities();
     return activity;
   }
+  /**
+   * @param {SessionActivity | null | undefined} activity
+   * @returns {activity is SessionActivity}
+   */
   function currentActivity(activity) {
     return Boolean(activity && activityForSession(activity.sessionId) === activity);
   }
+  /** @param {SessionActivity | null | undefined} activity */
   function selectedActivityMatches(activity) {
     return currentActivity(activity) && state.view === 'session' && state.activeSessionId === activity.sessionId;
   }
+  /** @param {SessionActivity | null | undefined} activity */
   function activityIsWorking(activity) {
-    return Boolean(activity && activity.phase === 'working');
+    return activity?.phase === 'working' || activity?.phase === 'stopping';
   }
   function selectedSessionIsWorking() {
     if (window.__sylviaPanelContext) return Boolean(state.panelWindowBusy);
@@ -112,18 +164,27 @@
   function anySessionIsWorking() {
     return [...state.sessionActivities.values()].some(activityIsWorking);
   }
+  const STATUS_LABELS = {
+    idle: '',
+    working: 'Working…',
+    stopping: 'Working…',
+    completed: 'Completed',
+    stopped: 'Stopped',
+    interrupted: 'Interrupted',
+  };
+  /**
+   * @param {string} sessionId
+   * @param {string} [fallback]
+   */
   function activityStatusLabel(sessionId, fallback = 'active') {
     const activity = activityForSession(sessionId);
-    if (!activity || activity.phase === 'idle') return fallback;
-    const labels = {
-      working: 'Working…',
-      completed: 'Completed',
-      stopped: 'Stopped',
-      interrupted: 'Interrupted',
-    };
-    return labels[activity.phase] || fallback;
+    return (activity && STATUS_LABELS[activity.phase]) || fallback;
   }
-  // Put feedback beside its action; collapsed panels fall back to the visible composer.
+  /**
+   * Put feedback beside its action; collapsed panels fall back to the visible composer.
+   * @param {unknown} message
+   * @param {string} [target]
+   */
   function setInlineStatus(message, target = 'chat') {
     let id = 'session-status-text';
     // Detached windows have one status element and none of the main shell's destinations.
@@ -143,29 +204,40 @@
     output.textContent = String(message || '');
     output.hidden = !message;
   }
+  /**
+   * @param {SessionActivity | null | undefined} activity
+   * @param {string} text
+   * @param {string} [target]
+   */
   function selectedStatus(activity, text, target = 'chat') {
     if (selectedActivityMatches(activity)) {
       setInlineStatus(text, target);
     }
   }
-  // Saved outcomes can finish the same attempt, but cannot replace a newer local submission.
+  /** @type {Record<string, 'working' | 'completed' | 'stopped' | 'interrupted'>} */
+  const REPORTED_PHASES = {
+    active: 'working',
+    completed: 'completed',
+    stopped: 'stopped',
+    interrupted: 'interrupted',
+    unavailable: 'interrupted',
+  };
+  /**
+   * Saved outcomes can finish the same attempt, but cannot replace a newer local submission.
+   * @param {SessionActivity | null} activity
+   * @param {{ attempt_id?: unknown, status: string } | null | undefined} reported
+   */
   function reconcileBuilderActivity(activity, reported) {
     if (!currentActivity(activity) || !reported || typeof reported.attempt_id !== 'string') return;
     if (activity.phase !== 'idle' && activity.attemptId !== reported.attempt_id) return;
-    const phase = {
-      active: 'working',
-      completed: 'completed',
-      stopped: 'stopped',
-      interrupted: 'interrupted',
-      unavailable: 'interrupted',
-    }[reported.status];
+    const phase = REPORTED_PHASES[reported.status];
     if (!phase) return;
     const wasIdle = activity.phase === 'idle';
     if (!wasIdle && !activityIsWorking(activity) && phase === 'working') return;
     activity.attemptId = reported.attempt_id;
     if (phase === 'working') {
-      activity.phase = phase;
       if (wasIdle) {
+        activity.phase = phase;
         activity.restored = true;
         persistDisconnectedActivities();
         startStreamHeartbeat(activity, true);
@@ -184,6 +256,7 @@
           : 'Builder generation was interrupted · Saved work retained',
     );
   }
+  /** @param {boolean} enabled */
   function setWebResearchPermission(enabled) {
     const button = $('allow-public-web');
     button.setAttribute('aria-pressed', enabled ? 'true' : 'false');

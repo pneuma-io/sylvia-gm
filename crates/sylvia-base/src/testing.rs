@@ -1,14 +1,9 @@
 //! Test helpers every crate's tests share.
 //!
-//! [`assert_same_json`] compares JSON values the way Python's output is compared: the same
-//! values, and the same key order in every object. `serde_json`'s `==` cannot do that: with the
-//! `preserve_order` feature a map is an `IndexMap`, and `IndexMap`'s `==` ignores order. A vector
-//! test comparing `Value`s with `assert_eq!` therefore passes when the Rust side writes a
-//! result's keys in another order, although a model or a client reads that order (`json.dumps`
-//! writes a dict in insertion order).
-//!
-//! The comparison is on the serialized text, so it also tells an integer from a float of the
-//! same value (`1` and `1.0`), as Python's text does.
+//! [`assert_same_json`] compares JSON values and the key order in every object. `serde_json`'s
+//! `==` ignores order (with `preserve_order` a map is an `IndexMap`, whose `==` ignores it), yet
+//! a model or a client reads that order. The comparison is on the serialized text, so it also
+//! tells an integer from a float of the same value (`1` and `1.0`).
 
 use crate::Json;
 use serde_json::json;
@@ -28,8 +23,7 @@ const INSERTION_MATCH: usize = 64;
 ///
 /// Recordings keep these insertions instead of the served bytes, so the host's own edits (the
 /// WebUI bridge scripts, the mobile stylesheet, the remote attribute) are compared exactly
-/// while the frontend files themselves can change. `generate_webui_file_vectors.py` has the
-/// same function, `inserted_text`.
+/// while the frontend files themselves can change.
 pub fn frontend_insertions(file: &str, served: &str) -> Option<Json> {
     let file: Vec<char> = file.chars().collect();
     let served: Vec<char> = served.chars().collect();
@@ -262,7 +256,7 @@ mod tests {
         assert_eq!(difference.as_deref(), Some(r#"at $: keys differ: found ["a"], expected ["a", "b"]"#));
         let difference = json_difference(&parsed("[1, 2]"), &parsed("[1]"));
         assert_eq!(difference.as_deref(), Some("at $: lengths differ: found 2, expected 1"));
-        // Python writes `1` and `1.0` differently.
+        // `1` and `1.0` are written differently.
         assert_eq!(
             json_difference(&parsed("1"), &parsed("1.0")).as_deref(),
             Some("at $: found 1, expected 1.0")

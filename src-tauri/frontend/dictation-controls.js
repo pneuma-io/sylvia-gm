@@ -10,10 +10,33 @@
   const { saveSelectedSessionDraft } = lateBound('SylviaPlayLoop', ['saveSelectedSessionDraft']);
   // ---- End of imports ----
 
+  /**
+   * @typedef {object} DictationSnapshot
+   * @property {string} phase
+   * @property {string} message
+   * @property {string} transcript
+   * @property {boolean} canUndo
+   */
+  /**
+   * The composer's dictation controller (window.SylviaDictation.create).
+   * @typedef {object} DictationController
+   * @property {(options?: { redo?: boolean }) => Promise<void>} start
+   * @property {() => Promise<void>} stop
+   * @property {(message?: string, options?: { announce?: boolean }) => void} cancel
+   * @property {() => void} sync
+   * @property {() => DictationSnapshot} snapshot
+   * @property {(text: string) => boolean} insertReview
+   * @property {() => void} undo
+   * @property {(message?: string) => void} clearError
+   */
+
+  /** @type {DictationController | null} */
   let dictation = null;
   let dictationRevision = 0;
+  /** @type {{ id: string, bridge: any } | null} */
   let dictationModelJob = null;
   let dictationOptionsEpoch = 0;
+  /** @param {string} name */
   function savedDictationChoice(name) {
     try {
       return localStorage.getItem(`sylvia-dictation-${name}`) || '';
@@ -22,11 +45,16 @@
     }
   }
   // Metadata/readiness never starts audio or downloads a model.
+  /**
+   * @param {any} bridge
+   * @param {string | null} [attemptId]
+   */
   async function refreshDictationOptions(bridge, attemptId = null) {
     if (!bridge.dictation_capabilities) throw { code: 'unavailable' };
     const epoch = dictationOptionsEpoch;
     const capabilities = await bridge.dictation_capabilities(attemptId);
     if (epoch !== dictationOptionsEpoch) return capabilities;
+    /** @type {{ id: string, label?: string, language: string }[] | undefined} */
     const engines = capabilities?.engines;
     if (!Array.isArray(engines) || !engines.length) throw { code: 'unavailable' };
     const select = $('dictation-language');
@@ -47,6 +75,7 @@
       );
     select.value = (preferred || engines[0]).id;
     const device = $('dictation-device');
+    /** @type {{ id: string, label: string, previous?: string[] }[]} */
     const devices = capabilities.devices || [{ id: 'default', label: 'System default input' }];
     let selectedDevice = device.value || savedDictationChoice('device');
     // A microphone saved under an earlier audio library's list: the worker names the device
@@ -83,6 +112,10 @@
     $('dictation-options').hidden = false;
     return capabilities;
   }
+  /**
+   * @param {any} bridge
+   * @param {string} attemptId
+   */
   async function dictationEngine(bridge, attemptId) {
     const capabilities = await refreshDictationOptions(bridge, attemptId);
     if (capabilities.ready === false) {
@@ -119,11 +152,12 @@
       await bridge.dictation_prepare(job.id);
       if (dictationModelJob !== job) return;
       await refreshDictationOptions(bridge);
-      if (dictationModelJob === job) dictation.clearError();
+      if (dictationModelJob === job) /** @type {DictationController} */ (dictation).clearError();
     } catch (error) {
       if (dictationModelJob !== job) return;
       $('dictation-model-status').textContent =
-        (typeof error === 'string' ? error : error?.code) === 'storage'
+        (typeof error === 'string' ? error : /** @type {{ code?: string } | null | undefined} */ (error)?.code) ===
+        'storage'
           ? 'Not enough space for the speech model. Free some space and retry. Your draft is kept.'
           : 'Speech model download failed. Check your connection and retry. Your draft is kept.';
     } finally {
@@ -137,9 +171,10 @@
   // Dictation edits this composer only; the normal Send path owns all submissions.
   function initDictation() {
     if (dictation || !window.SylviaDictation || !$('dictation-toggle')) return;
-    dictation = window.SylviaDictation.create({
+    /** @type {DictationController} */
+    const controller = window.SylviaDictation.create({
       backend: {
-        start: async ({ signal }) => {
+        start: async (/** @type {{ signal: AbortSignal }} */ { signal }) => {
           const bridge = state.bridge;
           if (!bridge?.dictation_start || !bridge.dictation_stop || !bridge.dictation_cancel) {
             throw { code: 'unavailable' };
@@ -188,7 +223,7 @@
         start: $('player-input').selectionStart,
         end: $('player-input').selectionEnd,
       }),
-      replace: (text, caret) => {
+      replace: (/** @type {string} */ text, /** @type {number} */ caret) => {
         const input = $('player-input');
         input.value = text;
         dictationRevision += 1;
@@ -198,6 +233,7 @@
       },
       changed: renderDictation,
     });
+    dictation = controller;
     $('dictation-toggle').addEventListener('click', toggleDictation);
     $('dictation-download').addEventListener('click', () => {
       void prepareDictationModel();
@@ -211,17 +247,17 @@
         }
       });
     $('dictation-cancel').addEventListener('click', () => {
-      dictation.cancel();
+      controller.cancel();
       $('dictation-toggle').focus();
     });
-    $('dictation-undo').addEventListener('click', () => dictation.undo());
+    $('dictation-undo').addEventListener('click', () => controller.undo());
     $('dictation-redo').addEventListener('click', () => {
-      void dictation.start({ redo: true });
+      void controller.start({ redo: true });
     });
-    $('dictation-insert').addEventListener('click', () => dictation.insertReview($('dictation-review').value));
+    $('dictation-insert').addEventListener('click', () => controller.insertReview($('dictation-review').value));
     $('player-input').addEventListener('input', () => {
       dictationRevision += 1;
-      dictation.sync();
+      controller.sync();
     });
     document.addEventListener('keydown', (event) => {
       if (event.isComposing || event.repeat) return;
@@ -239,15 +275,15 @@
         cancelDictationDownload();
       } else if (
         event.key === 'Escape' &&
-        ['requesting', 'recording', 'transcribing'].includes(dictation.snapshot().phase)
+        ['requesting', 'recording', 'transcribing'].includes(controller.snapshot().phase)
       ) {
         event.preventDefault();
-        dictation.cancel();
+        controller.cancel();
         $('dictation-toggle').focus();
       }
     });
     window.addEventListener('pagehide', () => {
-      dictation.cancel('', { announce: false });
+      controller.cancel('', { announce: false });
       cancelDictationDownload();
     });
   }
