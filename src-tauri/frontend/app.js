@@ -187,6 +187,9 @@ const SylviaGMFrontend = (() => {
   } = window.SylviaShell;
   // ---- End of imports ----
 
+  /** A click whose target is an element: the page's handlers look up the control it landed in. */
+  /** @typedef {MouseEvent & { target: Element }} ElementClick */
+
   document.addEventListener(
     'pointerdown',
     () => {
@@ -236,6 +239,7 @@ const SylviaGMFrontend = (() => {
       }, 500);
       return;
     }
+    /** @type {{ pending: false } | { pending: true, operation_id: string }} */
     let updateStartup = { pending: false };
     try {
       if (state.bridge.desktop_update_startup_state) {
@@ -279,7 +283,7 @@ const SylviaGMFrontend = (() => {
       state.desktopUpdater = window.SylviaDesktopUpdates?.mount(
         $('desktop-updates'),
         state.bridge,
-        async (operationId) => {
+        async (/** @type {string} */ operationId) => {
           const frame = $('session-frame'),
             wasInert = frame.inert;
           let closing = false;
@@ -340,7 +344,8 @@ const SylviaGMFrontend = (() => {
           );
         }
       } catch (error) {
-        const rejection = typeof error === 'string' ? error : error?.message;
+        const rejection =
+          typeof error === 'string' ? error : /** @type {{ message?: unknown } | null | undefined} */ (error)?.message;
         const code = typeof rejection === 'string' ? /^([a-z_]{1,64}):/.exec(rejection)?.[1] : null;
         $('connecting-overlay').classList.remove('hidden');
         $('connecting-overlay').querySelector('.connecting-text').textContent =
@@ -364,12 +369,13 @@ const SylviaGMFrontend = (() => {
   }
 
   // Restore presentation through read-only opens; no guided draft continuation or stream replay.
+  /** @param {string} operationId */
   async function restoreUpdateView(operationId) {
     const saved = state.desktopDrafts?.updateView?.(operationId);
     if (saved?.kind !== 'session') return;
     if (saved.campaign_id) {
       const campaign = state.campaigns.find(
-        (item) =>
+        (/** @type {{ campaign_id: string, lifecycle?: string, sessions?: { session_id: string }[] }} */ item) =>
           item.campaign_id === saved.campaign_id &&
           item.lifecycle === 'active' &&
           item.sessions?.some((session) => session.session_id === saved.session_id),
@@ -377,7 +383,8 @@ const SylviaGMFrontend = (() => {
       if (campaign) await openCampaign(saved.campaign_id, saved.session_id, { restoreOnly: true });
     } else if (
       state.builderChats.some(
-        (chat) => chat.session?.session_id === saved.session_id && chat.session.status !== 'stopped',
+        (/** @type {{ session?: { session_id: string, status?: string } }} */ chat) =>
+          chat.session?.session_id === saved.session_id && chat.session?.status !== 'stopped',
       )
     ) {
       await openBuilderChat(saved.session_id);
@@ -402,15 +409,17 @@ const SylviaGMFrontend = (() => {
         if (button.dataset.settingsTab === 'packages') void refreshRulesetBrowser();
       });
     });
-    $('settings-overlay').addEventListener('click', (event) => {
+    $('settings-overlay').addEventListener('click', (/** @type {MouseEvent} */ event) => {
       if (event.target === $('settings-overlay')) closeSettings();
     });
     // Arrow keys move between sections while focus is in the section list (vertical or narrow strip).
-    document.querySelector('.settings-nav')?.addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
+    const settingsNav = /** @type {HTMLElement | null} */ (document.querySelector('.settings-nav'));
+    settingsNav?.addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
       const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'];
       if (!keys.includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
       const tabs = [...document.querySelectorAll('[data-settings-tab]')].filter((tab) => !tab.disabled);
-      const current = tabs.indexOf(document.activeElement);
+      const active = document.activeElement;
+      const current = active ? tabs.indexOf(active) : -1;
       if (current < 0) return;
       const next =
         event.key === 'Home'
@@ -478,11 +487,11 @@ const SylviaGMFrontend = (() => {
     $('ruleset-export-btn').addEventListener('click', () => {
       void exportRulesetCandidate();
     });
-    $('ruleset-package-list').addEventListener('click', (event) => {
+    $('ruleset-package-list').addEventListener('click', (/** @type {ElementClick} */ event) => {
       const button = event.target.closest('[data-ruleset-package-index]');
       if (button) selectRulesetPackage(Number(button.dataset.rulesetPackageIndex));
     });
-    $('ruleset-file-list').addEventListener('click', (event) => {
+    $('ruleset-file-list').addEventListener('click', (/** @type {ElementClick} */ event) => {
       const button = event.target.closest('[data-ruleset-file-path]');
       if (button && !button.disabled) void previewRulesetFile(button.dataset.rulesetFilePath);
     });
@@ -513,7 +522,8 @@ const SylviaGMFrontend = (() => {
     $('set-added-model-default-btn').addEventListener('click', () => {
       const saved = state.savedModelNotice;
       const index = state.modelChoices.findIndex(
-        (choice) => choice.provider_id === saved?.provider_id && choice.model_id === saved?.canonical_model_id,
+        (/** @type {{ provider_id: string, model_id: string }} */ choice) =>
+          choice.provider_id === saved?.provider_id && choice.model_id === saved?.canonical_model_id,
       );
       if (index < 0) return;
       $('model-choice').value = String(index);
@@ -621,11 +631,12 @@ const SylviaGMFrontend = (() => {
     $('export-admin-audit-btn').addEventListener('click', () => {
       void exportAdminAudit();
     });
-    $('configured-provider-list').addEventListener('click', (event) => {
+    $('configured-provider-list').addEventListener('click', (/** @type {ElementClick} */ event) => {
       const model = event.target.closest('[data-edit-model]');
       if (model) {
         const provider = state.providerSettings?.configured?.find(
-          (item) => item.provider_id === model.dataset.modelProvider,
+          (/** @type {{ provider_id: string, mode?: string }} */ item) =>
+            item.provider_id === model.dataset.modelProvider,
         );
         if (provider)
           beginModelConnection(
@@ -638,7 +649,7 @@ const SylviaGMFrontend = (() => {
       const add = event.target.closest('[data-add-provider]');
       if (add) {
         const provider = state.providerSettings?.configured?.find(
-          (item) => item.provider_id === add.dataset.addProvider,
+          (/** @type {{ provider_id: string, mode?: string }} */ item) => item.provider_id === add.dataset.addProvider,
         );
         if (provider) beginModelConnection(provider.mode === 'local' ? 'local' : 'api', provider.provider_id);
         return;
@@ -681,8 +692,8 @@ const SylviaGMFrontend = (() => {
       storage: window.localStorage,
       uuid: () => crypto.randomUUID(),
       catalog: () => state.bridge.ready_campaign_catalog(),
-      start: (command) => state.bridge.start_ready_campaign(command),
-      customize: (command) => state.bridge.customize_ready_campaign(command),
+      start: (/** @type {unknown} */ command) => state.bridge.start_ready_campaign(command),
+      customize: (/** @type {unknown} */ command) => state.bridge.customize_ready_campaign(command),
       // The Game Master's opening follows the start, so its settings are chosen first. The dialog
       // starts from the defaults saved in Settings, not from whichever chat happens to be open.
       model: async () => {
@@ -700,6 +711,11 @@ const SylviaGMFrontend = (() => {
       customizationModel: () => newChatModelChoice(),
       error: friendlyCommandError,
       onStarted: openReadyCampaign,
+      /**
+       * @param {{ title: string }} row
+       * @param {{ characters: { name: string }[] }} result
+       * @param {{ provider_id: string, model_id: string, operation_id?: string }} draftRequest
+       */
       onCustomize: async (row, result, draftRequest) => {
         const draft = await startCampaignBuilder(draftRequest);
         if (!draft) throw new Error('Party files are saved, but campaign setup did not open. Retry to resume it.');
@@ -745,7 +761,7 @@ const SylviaGMFrontend = (() => {
     $('campaign-sequel-cancel').addEventListener('click', () => {
       if (!state.sequelDialog?.busy) $('campaign-sequel-dialog').close();
     });
-    $('campaign-sequel-dialog').addEventListener('cancel', (event) => {
+    $('campaign-sequel-dialog').addEventListener('cancel', (/** @type {Event} */ event) => {
       if (state.sequelDialog?.busy) event.preventDefault();
     });
     $('campaign-sequel-dialog').addEventListener('close', () => {
@@ -787,17 +803,17 @@ const SylviaGMFrontend = (() => {
     initOnePromptControls();
     $('delete-reusable-player-btn').addEventListener('click', () => {
       const item = (state.campaignPartyOptions?.player_archetypes || []).find(
-        (candidate) => candidate.id === $('rift-archetype').value,
+        (/** @type {{ id: string }} */ candidate) => candidate.id === $('rift-archetype').value,
       );
       if (item) void deleteReusableLibraryEntry(item);
     });
-    $('rift-companions').addEventListener('click', (event) => {
+    $('rift-companions').addEventListener('click', (/** @type {ElementClick} */ event) => {
       const button = event.target.closest('[data-delete-reusable-companion]');
       if (!button) return;
       event.preventDefault();
       event.stopPropagation();
       const item = (state.campaignPartyOptions?.companions || []).find(
-        (candidate) => candidate.id === button.dataset.deleteReusableCompanion,
+        (/** @type {{ id: string }} */ candidate) => candidate.id === button.dataset.deleteReusableCompanion,
       );
       if (item) void deleteReusableLibraryEntry(item);
     });
@@ -830,7 +846,7 @@ const SylviaGMFrontend = (() => {
       root: $('campaign-rules-update'),
       bridge: () => state.bridge,
       campaign: () => (state.activeSessionRole === 'dm' ? state.activeCampaignId : null),
-      adopted: async (campaignId) => {
+      adopted: async (/** @type {string} */ campaignId) => {
         if (state.activeCampaignId === campaignId) await refreshSelectedCampaign();
       },
     });
@@ -869,7 +885,7 @@ const SylviaGMFrontend = (() => {
       }
     });
     $('chat-model-search').addEventListener('input', renderChatModelPicker);
-    $('chat-model-results').addEventListener('click', (event) => {
+    $('chat-model-results').addEventListener('click', (/** @type {ElementClick} */ event) => {
       const result = event.target.closest('[data-chat-model-index]');
       if (!result) return;
       $('chat-model-choice').value = result.dataset.chatModelIndex;
@@ -962,11 +978,11 @@ const SylviaGMFrontend = (() => {
         disclosure.querySelector('summary')?.focus();
       }
     });
-    $('player-input').addEventListener('keydown', (event) => {
+    $('player-input').addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
       if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
       if (window.__sylviaBrowserInvoke && window.matchMedia?.('(pointer: coarse)').matches) return;
       event.preventDefault();
-      void submitInput(event.currentTarget.value);
+      void submitInput(/** @type {HTMLTextAreaElement} */ (event.currentTarget).value);
     });
     $('player-input').addEventListener('input', saveSelectedSessionDraft);
     initDictation();
@@ -1010,9 +1026,9 @@ const SylviaGMFrontend = (() => {
           modelReady: Boolean(defaultModelChoice()),
           hasModels: state.modelChoices.length > 0,
           signedIn: chatgptAccountSnapshot().signed_in === true,
-          subscriptionModel: state.modelChoices.some((choice) =>
+          subscriptionModel: state.modelChoices.some((/** @type {{ provider_id: string }} */ choice) =>
             state.providerSettings?.configured?.some(
-              (provider) =>
+              (/** @type {{ provider_id: string, preset_id?: string }} */ provider) =>
                 provider.provider_id === choice.provider_id && provider.preset_id === 'chatgpt_subscription',
             ),
           ),
@@ -1025,7 +1041,7 @@ const SylviaGMFrontend = (() => {
           localRoute: state.modelEditor.route === 'local',
         };
       },
-      navigate: async (route) => {
+      navigate: async (/** @type {string} */ route) => {
         if ($('ready-campaign-dialog').open) $('ready-campaign-dialog').close();
         if (route === 'home') {
           closeSettings();

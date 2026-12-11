@@ -4,9 +4,8 @@
 //! space, tab, line feed, vertical tab, form feed and carriage return, NEL, the no-break and other
 //! Unicode spaces, and the line and paragraph separators) plus the four information separators
 //! U+001C to U+001F. Counting those keeps a name or label made of them refused as blank, and
-//! authors' patterns' `\s` as it was in 0.4.1.
+//! keeps what authors' patterns match with `\s`.
 
-/// One whitespace character.
 pub fn is_space(character: char) -> bool {
     character.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&character)
 }

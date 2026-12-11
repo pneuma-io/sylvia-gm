@@ -1,14 +1,55 @@
 // @ts-check
-/* Recovery has a separate fixed bridge and never initializes campaign or model controls. */
 (function () {
   'use strict';
+  /**
+   * The host's recovery status (`desktop_update_recovery_state`).
+   * @typedef {object} RecoveryStatus
+   * @property {string} operation_id
+   * @property {boolean} can_recover
+   * @property {boolean} can_keep_data
+   * @property {string} previous_version
+   * @property {string | null} restart_nonce
+   * @property {string} [message]
+   * @property {string} [restore_warning]
+   */
+  /** @typedef {'keep' | 'restore'} RecoveryChoice */
+  /**
+   * @typedef {object} RecoveryBridge
+   * @property {() => Promise<unknown>} state
+   * @property {(operationId: string, choice: RecoveryChoice, restartNonce: string | null) => Promise<unknown>} recover
+   */
+  /**
+   * @param {unknown} value
+   * @returns {RecoveryStatus}
+   */
+  function parseStatus(value) {
+    const status = /** @type {Partial<RecoveryStatus> | null} */ (value);
+    if (
+      !status ||
+      !/^[0-9a-f]{32}$/.test(status.operation_id || '') ||
+      typeof status.can_recover !== 'boolean' ||
+      typeof status.can_keep_data !== 'boolean' ||
+      typeof status.previous_version !== 'string' ||
+      (status.restart_nonce !== null && !/^[0-9a-f]{32}$/.test(status.restart_nonce || ''))
+    )
+      throw new Error('Invalid recovery state');
+    return /** @type {RecoveryStatus} */ (status);
+  }
+  /**
+   * @param {Element} root
+   * @param {RecoveryBridge} bridge
+   */
   function mount(root, bridge) {
-    const node = (name) => root.querySelector(`#recovery-${name}`);
-    let snapshot = null,
-      pending = false,
-      closing = false,
-      reviewed = null;
+    /** @param {string} name */
+    const node = (name) => /** @type {HTMLInputElement} */ (root.querySelector(`#recovery-${name}`));
+    let pending = false,
+      closing = false;
+    /** @type {RecoveryStatus | null} */
+    let snapshot = null;
+    /** @type {{ operation: string, choice: RecoveryChoice, restartNonce: string | null } | null} */
+    let reviewed = null;
 
+    /** @returns {RecoveryChoice | null} */
     function selected() {
       if (!snapshot || snapshot.can_recover !== true) return null;
       if (node('keep').checked && snapshot.can_keep_data === true) return 'keep';
@@ -43,16 +84,7 @@
       node('status').setAttribute('role', 'status');
       node('status').textContent = 'Checking retained update files. Saved campaigns remain closed.';
       try {
-        const value = await bridge.state();
-        if (
-          !value ||
-          !/^[0-9a-f]{32}$/.test(value.operation_id || '') ||
-          typeof value.can_recover !== 'boolean' ||
-          typeof value.can_keep_data !== 'boolean' ||
-          typeof value.previous_version !== 'string' ||
-          (value.restart_nonce !== null && !/^[0-9a-f]{32}$/.test(value.restart_nonce || ''))
-        )
-          throw new Error('Invalid recovery state');
+        const value = parseStatus(await bridge.state());
         snapshot = value;
         node('status').textContent = value.message || 'Choose a data recovery option.';
         node('version').textContent = `Previous application: ${value.previous_version}`;
@@ -82,7 +114,7 @@
     });
     node('review').addEventListener('click', () => {
       const choice = selected();
-      if (pending || closing || !choice) return;
+      if (pending || closing || !choice || !snapshot) return;
       reviewed = { operation: snapshot.operation_id, choice, restartNonce: snapshot.restart_nonce };
       node('confirm-text').textContent = snapshot.restart_nonce
         ? 'This retries opening the already restored application using current data. Previous restart records are retained. No data will be restored again.'
@@ -102,6 +134,7 @@
         pending ||
         closing ||
         !reviewed ||
+        !snapshot ||
         choice !== reviewed.choice ||
         snapshot.operation_id !== reviewed.operation ||
         snapshot.restart_nonce !== reviewed.restartNonce
@@ -112,8 +145,10 @@
       invalidate();
       node('status').textContent = 'Preparing recovery. Waiting for the retained helper before closing Sylvia.';
       try {
-        const result = await bridge.recover(request.operation, request.choice, request.restartNonce);
-        if (!['closing', 'owner_closed', 'owner_unavailable'].includes(result?.status))
+        const result = /** @type {{ status?: string } | null} */ (
+          await bridge.recover(request.operation, request.choice, request.restartNonce)
+        );
+        if (!result?.status || !['closing', 'owner_closed', 'owner_unavailable'].includes(result.status))
           throw new Error('Recovery not admitted');
         closing = true;
         node('status').textContent =
@@ -139,13 +174,12 @@
   document.addEventListener('DOMContentLoaded', () => {
     const internals = window.__TAURI_INTERNALS__?.invoke;
     if (typeof internals !== 'function' || !window.SylviaHost) {
-      document.getElementById('recovery-status').textContent =
+      /** @type {HTMLElement} */ (document.getElementById('recovery-status')).textContent =
         'Open update recovery from the installed or portable Sylvia application.';
       return;
     }
-    // The recovery page reaches the host only through host-commands.js.
     const invoke = window.SylviaHost.using(internals);
-    mount(document.getElementById('update-recovery'), {
+    mount(/** @type {HTMLElement} */ (document.getElementById('update-recovery')), {
       state: () => invoke('desktop_update_recovery_state'),
       recover: (operationId, choice, restartNonce) =>
         invoke('desktop_update_recover', { operationId, choice, restartNonce }),

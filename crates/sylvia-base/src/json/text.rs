@@ -33,8 +33,8 @@
 //!
 //! [`Dump`] names the options of one piece of text: key sorting, ASCII escaping (`\uxxxx`,
 //! lowercase, a surrogate pair above U+FFFF, for every character outside U+0020..U+007E), the
-//! two separators and indentation. The named styles keep their bytes in 0.4.2: a model reads
-//! some of them (tool results), and prompt caching and the comparison sessions rely on that.
+//! two separators and indentation. The named styles' bytes don't change: a model reads some of
+//! them (tool results), and prompt caching and the comparison sessions rely on that.
 //!
 //! - [`Dump::CANONICAL`]: canonical JSON v1, above.
 //! - [`Dump::WIRE`]: one owner protocol line (compact, ASCII, keys in insertion order).
@@ -318,8 +318,7 @@ mod tests {
     use super::*;
 
     #[test]
-    // The tie cases are written out exactly on purpose.
-    #[allow(clippy::excessive_precision)]
+    #[expect(clippy::excessive_precision, reason = "the tie cases are written out exactly")]
     fn float_spelling_follows_canonical_json_v1() {
         for (value, expected) in [
             (1.0, "1.0"),

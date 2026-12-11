@@ -14,7 +14,7 @@
 const HOLD = '[hold]', FAIL = '[fail]', LATE = '[late]';
 const PROVIDER = 'test.transport', MODEL = 'test.transport/model0';
 // A hosted provider's connection failure: the advice about a local model server is only for a
-// connection to one (#261).
+// connection to one.
 const FAILURE = 'provider_error: Your message was saved. Sylvia could not connect to the provider. ' +
   "Check your network and this connection's settings in Settings, then retry. Saved work is kept.";
 
@@ -77,7 +77,7 @@ class ScriptedOwner {
   // Resolve when the named campaign's GM is working on a reply (or at once if it already is).
   working(name) { return this.#until(() => this.campaign(name).attempt?.status === 'working'); }
 
-  // Resolve once the named campaign's GM is no longer working on a reply.
+  // Resolve once the named campaign's GM has stopped working on a reply.
   settled(name) { return this.#until(() => this.campaign(name).attempt?.status !== 'working'); }
 
   // Finish a [late] reply for the named campaign.

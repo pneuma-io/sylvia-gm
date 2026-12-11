@@ -1,4 +1,4 @@
-// The No Ruleset Party and World panels (#571) draw the owner's player-known records and notes:
+// The No Ruleset Party and World panels draw the owner's player-known records and notes:
 // the Party unfiltered with the Player Character marked, the World in sections with a filter that
 // survives the panel being drawn again, and every value escaped.
 const { test } = require('node:test');

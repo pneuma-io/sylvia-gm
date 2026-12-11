@@ -1,6 +1,8 @@
-//! Python's strict UTF-8 decode, with `str(UnicodeDecodeError)` as CPython words it.
+//! Strict UTF-8 decoding.
 
-/// `data.decode("utf-8")`: the text, or the `str(UnicodeDecodeError)` Python gives.
+/// The text of `data`, or a message naming the first bad byte's position and why it is bad
+/// (`'utf-8' codec can't decode byte 0x.. in position N: invalid start byte`), the wording saved
+/// reports and authors already know.
 pub fn utf8_decode(data: &[u8]) -> Result<String, String> {
     match std::str::from_utf8(data) {
         Ok(text) => Ok(text.to_owned()),

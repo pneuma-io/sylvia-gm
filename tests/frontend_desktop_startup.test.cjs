@@ -91,6 +91,22 @@ test('ordinary startup preserves its existing stream attachment behavior without
   assert.equal(f.calls.includes('confirm'), false);
 });
 
+test('the periodic navigation refresh waits while a session is working', async () => {
+  const f = fixture({ pending: false });
+  let tick, every;
+  f.context.setInterval = (fn, ms) => { tick = fn; every = ms; };
+  await f.run();
+  assert.equal(every, 15000);
+  let working = true;
+  f.context.anySessionIsWorking = () => working;
+  f.calls.length = 0;
+  tick();
+  assert.deepEqual(f.calls, [], 'stream heartbeats keep the owner lane while a session works');
+  working = false;
+  tick();
+  assert.deepEqual(f.calls, ['navigation-ready']);
+});
+
 test('failed update confirmation keeps the overlay and never retries or reconnects automatically', async () => {
   const f = fixture({ pending: true }, new Error('controlled owner rejection'));
   await f.run();
