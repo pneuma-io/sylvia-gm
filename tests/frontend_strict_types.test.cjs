@@ -11,11 +11,19 @@ const ts = require('typescript');
 const frontend = path.join(__dirname, '../src-tauri/frontend');
 const STRICT = [
   'app-state.js',
+  'app.js',
+  'campaign-actions.js',
   'desktop-updates.js',
+  'dictation-controls.js',
+  'dom.js',
   'host-commands.js',
   'local-diagnostics.js',
   'play-loop.js',
+  'ready-campaigns.js',
   'session-activity.js',
+  'settings-models.js',
+  'shell.js',
+  'support-report.js',
   'update-recovery.js',
   'webui-mobile.js',
 ];
