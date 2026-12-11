@@ -1788,8 +1788,9 @@ the ledger resets. Builder and participant requests do not use it.
   index, naming the step, and the engine refuses one it reaches anyway. A name that isn't a path
   reads a parameter or variable as before. Before, a path read
   as nothing: a loop over one ran zero times, so a group fight's turn start reached no combatant
-  and the map offered no castable spells (#839), and a push to one replaced the saved list with
-  its one new item. This holds for every package, older SRD Lite versions in saved campaigns
+  and the map offered no castable spells (#839), and a push to one never reached the saved list:
+  SRD Lite's concentration targets and clone vessels stayed empty, and its light-weapon list kept
+  only the latest weapon. This holds for every package, older SRD Lite versions in saved campaigns
   included. `begin_srd_creature_attack` refuses a creature attacking itself before it commits;
   such a call was accepted and then failed (#836).
 - **ChatGPT runtime thread.** On `codex_app_server` the provider keeps the Codex runtime process

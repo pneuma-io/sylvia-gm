@@ -2312,7 +2312,8 @@ fn a_group_fight_turn_reaches_every_combatant() {
             ]
         }]
     });
-    let mut saved = (J::Null, J::Null);
+    // Empty when another `SYLVIA_SRD_SCENARIO_SHARD` plays the scenario.
+    let mut saved = None;
     let result = play_then(scenario, |directory| {
         passes_startup_check(directory);
         let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
@@ -2323,10 +2324,10 @@ fn a_group_fight_turn_reaches_every_combatant() {
                 })
                 .map_or(J::Null, |text| serde_json::from_str(&text).unwrap())
         };
-        saved = (read("combat"), read("state"));
+        saved = Some((read("combat"), read("state")));
     });
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-    let (combat, state) = saved;
+    let Some((combat, state)) = saved else { return };
     assert_eq!(combat["active_actor"], json!("neri"), "the bard's turn, after the wolf's");
     let castable = &state["castable_spells"]["actors"]["neri"];
     assert!(
