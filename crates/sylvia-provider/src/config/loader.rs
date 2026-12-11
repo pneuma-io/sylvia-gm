@@ -295,19 +295,17 @@ fn sylvia_config(document: &Data) -> Valid<SylviaGMConfig> {
 fn load_yaml_file(path: &Path) -> Result<Data, ConfigFailure> {
     let shown = path.display().to_string();
     let bytes = std::fs::read(path).map_err(|error| match error.kind() {
-        std::io::ErrorKind::NotFound => ConfigFailure::python(
-            "FileNotFoundError",
-            format!("[Errno 2] No such file or directory: {}", sylvia_base::text::repr(&shown)),
-        ),
-        _ => ConfigFailure::python("OSError", error.to_string()),
+        std::io::ErrorKind::NotFound => ConfigFailure::Missing(format!(
+            "[Errno 2] No such file or directory: {}",
+            sylvia_base::text::repr(&shown)
+        )),
+        _ => ConfigFailure::Unreadable(error.to_string()),
     })?;
-    let text =
-        yaml::read_text(&bytes).map_err(|message| ConfigFailure::python("UnicodeDecodeError", message))?;
-    let loaded = yaml::safe_load_stream(&text, &shown)
-        .map_err(|error| ConfigFailure::python(error.class_name(), error.to_string()))?;
+    let text = yaml::read_text(&bytes).map_err(ConfigFailure::NotUtf8File)?;
+    let loaded = yaml::safe_load_stream(&text, &shown).map_err(ConfigFailure::Yaml)?;
     let data = loaded
         .to_data()
-        .map_err(|_| ConfigFailure::python("RecursionError", "maximum recursion depth exceeded"))?;
+        .map_err(|_| ConfigFailure::SelfContaining("maximum recursion depth exceeded".into()))?;
     match data {
         None | Some(Data::None) => Ok(Data::Dict(Vec::new())),
         Some(document @ Data::Dict(_)) => Ok(document),
@@ -467,7 +465,7 @@ pub fn provider_credentials(
         let (mut key, mut headers) = unprotect_credentials(seal, &envelope, true, env)?;
         if let Some(overrides) = &definition.credential_overrides {
             let overrides = sylvia_base::json::loads(overrides.expose())
-                .map_err(|error| ConfigFailure::python("JSONDecodeError", error.to_string()))
+                .map_err(|error| ConfigFailure::NotJson(error.to_string()))
                 .and_then(|json| from_json(&json))?;
             if let Some(Data::Str(text)) = overrides.get_str("api_key") {
                 key = text.clone();

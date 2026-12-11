@@ -124,9 +124,7 @@ pub(super) fn base_url(preset: &Preset, value: &Data) -> Result<String, ConfigFa
     }
     match plain_base_url(&candidate) {
         Ok(()) => Ok(candidate),
-        Err(BaseUrlRefusal::Unreadable(error)) => {
-            Err(ConfigFailure::Python { class: "ValueError", message: error.0 })
-        }
+        Err(BaseUrlRefusal::Unreadable(error)) => Err(ConfigFailure::Invalid(error.0)),
         Err(BaseUrlRefusal::NotPlain) => {
             Err(config("Provider endpoint must be a plain HTTP(S) API base URL"))
         }
@@ -847,7 +845,7 @@ pub fn refresh_subscription_reasoning(
             &Advertised::from_data(advertised.get_str("supported_reasoning_efforts")),
             suggested_from_data(advertised.get_str("default_reasoning_effort")),
         )
-        .map_err(|message| ConfigFailure::Python { class: "ValueError", message })?;
+        .map_err(ConfigFailure::Invalid)?;
         let tiers =
             speed_options(&AdvertisedTiers::from_data(advertised.get_str("service_tiers"))).unwrap_or(None);
         let projected: Result<Vec<Data>, ConfigFailure> =
