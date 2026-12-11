@@ -1,9 +1,8 @@
-//! Lane 2 (game engine): the Rust home of `src/sylvia_gm/runtime`, `ruleset`, `spatial` and
-//! `dice.py`.
+//! The game engine: Rulesets, their expression language and effects, dice and the spatial
+//! engine.
 //!
-//! A mechanic takes an in-memory view of campaign state and returns proposed changes
-//! (`MechanicOutcome` in Python). Nothing here touches SQLite or an async runtime. Rolls must
-//! reproduce Python's seeded `random.Random` stream exactly; see `docs/rust-port/README.md`.
+//! A mechanic takes an in-memory view of campaign state and returns proposed changes. Nothing here
+//! touches SQLite or an async runtime. Seeded rolls repeat exactly (`dice_stream`).
 
 pub mod dice;
 pub mod dice_expr;

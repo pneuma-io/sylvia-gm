@@ -1,5 +1,4 @@
-//! `runtime/_collections.py`: bounded operations on package-declared cards, pieces and
-//! ordered collections. Every message is copied from the snapshot.
+//! Bounded operations on package-declared cards, pieces and ordered collections.
 
 use super::compare::sorted;
 use super::eval::ExecutionBudget;
@@ -8,14 +7,13 @@ use crate::error::{int_range_error, EngineError};
 use crate::json_sum::{sum_numbers, JsonNumber};
 use indexmap::IndexMap;
 
-/// `LIMIT`.
 pub const LIMIT: usize = 1024;
 
 fn value_error(message: &str) -> EngineError {
     EngineError::value(message)
 }
 
-/// `collection(value)`: a list or tuple of at most 1,024 items, copied.
+/// A list or tuple of at most [`LIMIT`] items, copied.
 pub fn collection(value: &Value) -> Result<Vec<Value>, EngineError> {
     match value.sequence() {
         Some(items) if items.len() <= LIMIT => Ok(items.to_vec()),
@@ -23,7 +21,6 @@ pub fn collection(value: &Value) -> Result<Vec<Value>, EngineError> {
     }
 }
 
-/// `indices(stop)`.
 pub fn indices(stop: &Value) -> Result<Value, EngineError> {
     match stop {
         Value::Int(count) if (0..=1024).contains(count) => {
@@ -33,7 +30,7 @@ pub fn indices(stop: &Value) -> Result<Value, EngineError> {
     }
 }
 
-/// Python's slice `[start:stop]` bounds for a sequence of `len` items.
+/// The slice `[start:stop]` bounds for a sequence of `len` items.
 fn slice_bounds(len: usize, start: i64, stop: i64) -> (usize, usize) {
     let len = i64::try_from(len).expect("bounded length");
     let clamp = |index: i64| {
@@ -44,7 +41,6 @@ fn slice_bounds(len: usize, start: i64, stop: i64) -> (usize, usize) {
     (start, stop.max(start))
 }
 
-/// `portion(value, start, stop)`.
 pub fn portion(value: &Value, start: &Value, stop: &Value) -> Result<Value, EngineError> {
     let (Value::Int(start), Value::Int(stop)) = (start, stop) else {
         return Err(value_error("Sequence offsets must be integers"));
@@ -54,7 +50,6 @@ pub fn portion(value: &Value, start: &Value, stop: &Value) -> Result<Value, Engi
     Ok(Value::list(items[from..to].to_vec()))
 }
 
-/// `joined(first, second)`.
 pub fn joined(first: &Value, second: &Value) -> Result<Value, EngineError> {
     let mut items = collection(first)?;
     items.extend(collection(second)?);
@@ -64,7 +59,6 @@ pub fn joined(first: &Value, second: &Value) -> Result<Value, EngineError> {
     Ok(Value::list(items))
 }
 
-/// `replaced(value, index, item)`.
 pub fn replaced(value: &Value, index: &Value, item: &Value) -> Result<Value, EngineError> {
     let mut items = collection(value)?;
     let slot = match index {
@@ -78,7 +72,7 @@ pub fn replaced(value: &Value, index: &Value, item: &Value) -> Result<Value, Eng
     Ok(Value::list(items))
 }
 
-/// `without(value, removed)`: remove each item once, the first equal one.
+/// Remove each item once, the first equal one.
 pub fn without(value: &Value, removed: &Value) -> Result<Value, EngineError> {
     let mut items = collection(value)?;
     for item in collection(removed)? {
@@ -90,13 +84,11 @@ pub fn without(value: &Value, removed: &Value) -> Result<Value, EngineError> {
     Ok(Value::list(items))
 }
 
-/// `occurrences(value, item)`.
 pub fn occurrences(value: &Value, item: &Value) -> Result<Value, EngineError> {
     let count = collection(value)?.iter().filter(|candidate| py_eq(candidate, item)).count();
     Ok(Value::Int(i64::try_from(count).expect("bounded count")))
 }
 
-/// `text(value)`.
 pub fn text(value: &Value) -> Result<Value, EngineError> {
     match value {
         Value::Str(_) | Value::Int(_) | Value::Float(_) | Value::Bool(_) => {
@@ -110,7 +102,7 @@ pub fn text(value: &Value) -> Result<Value, EngineError> {
     }
 }
 
-/// `total(value)`: Python's `sum()` of ints and floats (not bools).
+/// The sum of ints and floats (not bools).
 pub fn total(value: &Value) -> Result<Value, EngineError> {
     let items = collection(value)?;
     let mut numbers = Vec::with_capacity(items.len());
@@ -127,17 +119,15 @@ pub fn total(value: &Value) -> Result<Value, EngineError> {
     }
 }
 
-/// `one(value)`.
 pub fn one(value: &Value) -> Value {
     Value::list(vec![value.clone()])
 }
 
-/// `ordered(value)`.
 pub fn ordered(value: &Value) -> Result<Value, EngineError> {
     Ok(Value::list(sorted(&collection(value)?)?))
 }
 
-/// A pattern item: `int` or `str` (not `bool`).
+/// A pattern item: an int or a string (not a bool).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Identity {
     Int(i64),
@@ -152,7 +142,7 @@ fn identity(value: &Value) -> Option<Identity> {
     }
 }
 
-/// A `collections.Counter` in insertion order.
+/// A multiset in insertion order.
 type Counter = IndexMap<Identity, i64>;
 
 fn counter(items: &[Identity]) -> Counter {
@@ -226,8 +216,8 @@ impl Search<'_> {
     }
 }
 
-/// `partitions(items, patterns, sizes, consume=...)`: every exact cover of the items by the
-/// declared patterns, as sorted lists of pattern indices, first-found order, without repeats.
+/// Every exact cover of the items by the declared patterns, as sorted lists of pattern indices,
+/// in first-found order, without repeats.
 pub fn partitions(
     items: &Value,
     patterns: &Value,
@@ -272,7 +262,7 @@ pub fn partitions(
     ))
 }
 
-/// `completions(items, patterns, sizes, universe, consume=...)`.
+/// The items of `universe` that, added to `items`, leave some exact cover.
 pub fn completions(
     items: &Value,
     patterns: &Value,

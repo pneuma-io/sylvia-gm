@@ -129,16 +129,53 @@ fn tool_deltas_match_python() {
     }
 }
 
+/// `Retry-After` values whose reading departs from 0.4.1's (ledger row 94): Sylvia reads RFC 9110's
+/// forms only (seconds, or an IMF, RFC 850 or asctime date in GMT), not Python's other float
+/// spellings and email date forms.
+const RETRY_AFTER_DEPARTURES: [(&str, Option<f64>); 24] = [
+    ("Sat Nov 21 13:00:00 2026", Some(1784.75)),
+    ("1_000", None),
+    ("Sat, 21 Nov 2026 12:31:00 +0000", None),
+    ("Sat, 21 Nov 2026 13:00 EST", None),
+    ("Sat, 21 Nov 2026 13:00:00 PDT", None),
+    ("Sat,21 Nov 2026 13:00:00 GMT", None),
+    ("21 November 2026 13:00:00 UT", None),
+    ("Nov 21 2026 13:00:00 GMT", None),
+    ("Sat, 21 Nov 26 13.00 GMT", None),
+    ("Sat, 21 Nov 2026 13.00.30 GMT", None),
+    ("Sat, 21 Nov 68 13:00:00 GMT", None),
+    ("Mon, 29 Feb 2028 13:00:00 GMT", None),
+    ("21 Nov 2026 13:00:00-0130", None),
+    ("21 Nov 2026 13:00:00 GMT extra", None),
+    ("Sat, 21 Nov 2026 1_3:00:00 GMT", None),
+    ("Sat, 21 Nov 2026 +13:00:00 GMT", None),
+    ("Sat 21 Nov 2026 13:00:00 GMT", None),
+    ("21 Nov 2026 13:00:00 z", None),
+    ("٥", None),
+    ("١٠", None),
+    ("１２", None),
+    ("०.१", None),
+    ("Sat, ٢١ Nov 2026 13:00:00 GMT", None),
+    ("21 Nov 2026 1٣:00:00 GMT", None),
+];
+
 #[test]
 fn retry_after_matches_python() {
     let vectors = vectors();
     let now = vectors["now_micros"].as_i64().unwrap();
+    let mut differing = Vec::new();
     for pair in vectors["retry_after"].as_array().unwrap() {
         let value = pair[0].as_str();
         let actual = retry_after_seconds_at(value, now);
-        let expected = optional_float(&pair[1]);
-        assert_eq!(actual, expected, "retry-after {value:?}");
+        let expected = match RETRY_AFTER_DEPARTURES.iter().find(|(departing, _)| Some(*departing) == value) {
+            Some((_, ours)) => *ours,
+            None => optional_float(&pair[1]),
+        };
+        if actual != expected {
+            differing.push(format!("{value:?}: {actual:?}, not {expected:?}"));
+        }
     }
+    assert!(differing.is_empty(), "{differing:#?}");
 }
 
 /// One of the policies Python's vectors were recorded with (its default and its per-provider
