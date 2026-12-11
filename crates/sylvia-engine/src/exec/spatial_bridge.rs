@@ -1,6 +1,6 @@
-//! `application/package_runtime.py`'s `AuthorityMemoryStateBridge`, its spatial part: the
-//! package-local spatial engines one mechanic execution opens, their snapshots, query results,
-//! mutations and evidence, and which context variables are spatial and so private.
+//! The spatial part of the authority state bridge: the package-local spatial engines one
+//! mechanic execution opens, their snapshots, query results, mutations and evidence, and which
+//! context variables are spatial and so private.
 //!
 //! The bridge reads each scene from package state itself (and, for a player's preview, through
 //! the player-known scene boundary); this part takes the scene value it read.
@@ -16,13 +16,11 @@ use std::collections::{HashMap, HashSet};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 
-/// `_MAX_SPATIAL_EVIDENCE`.
 const MAX_SPATIAL_EVIDENCE: usize = 128;
-/// `_MAX_SPATIAL_RESULT_BYTES`.
 const MAX_SPATIAL_RESULT_BYTES: usize = 2 * 1024 * 1024;
 
-/// A spatial exception as Python raises it from the bridge: `SpatialValidationError`, or one
-/// Python lets through.
+/// A spatial failure as the bridge raises it: a validation error, or one admission does not
+/// classify.
 pub fn spatial_error(error: SpatialError) -> ExecError {
     match error {
         SpatialError::Validation(error) => {
@@ -32,7 +30,7 @@ pub fn spatial_error(error: SpatialError) -> ExecError {
     }
 }
 
-/// `scene_path.partition(".")` with `root == "state"`: the scene's field in package state.
+/// The scene's field in package state, from a `state.<field>` scene path.
 pub fn scene_field(scene_path: &str) -> Result<&str, ExecError> {
     match scene_path.split_once('.') {
         Some(("state", field)) if !field.is_empty() => Ok(field),
@@ -40,7 +38,7 @@ pub fn scene_field(scene_path: &str) -> Result<&str, ExecError> {
     }
 }
 
-/// The scene value read from package state: a mapping, or Python's "unavailable" refusal.
+/// The scene value read from package state: a mapping, or the "unavailable" refusal.
 pub fn scene_value(value: &Value) -> Result<Json, ExecError> {
     match value {
         Value::Dict(_) => super::bridge::json_safe(value),
@@ -48,7 +46,7 @@ pub fn scene_value(value: &Value) -> Result<Json, ExecError> {
     }
 }
 
-/// `_spatial_proof_number(value)`: geometry's float arithmetic in proof keys, `0.0` for any zero.
+/// Geometry's float arithmetic in proof keys, `0.0` for any zero.
 fn proof_number(value: &Json) -> Json {
     let number = value.as_f64().expect("an admitted number");
     let number = if number == 0.0 { 0.0 } else { number };
@@ -81,8 +79,8 @@ impl std::fmt::Debug for SpatialBridge {
 }
 
 impl SpatialBridge {
-    /// `_spatial_engine(scene_path)` past reading the scene: one engine per scene path, advanced
-    /// when the scene's snapshot changed.
+    /// One engine per scene path, advanced when the scene's snapshot changed (past reading the
+    /// scene).
     pub fn engine(&mut self, scene_path: &str, scene: &Json) -> Result<&mut SpatialEngine, ExecError> {
         let admitted = admit_spatial_scene(scene).map_err(spatial_error)?;
         match self.engines.get_index_of(scene_path) {
@@ -100,7 +98,6 @@ impl SpatialBridge {
         Ok(&mut self.engines[scene_path])
     }
 
-    /// `_record_spatial_evidence(operation=..., query=..., result=...)`.
     fn record_evidence(&mut self, operation: &str, query: &Json, result: &JsonMap) -> Result<(), ExecError> {
         if self.evidence.len() >= MAX_SPATIAL_EVIDENCE {
             return Err(ExecError::package_runtime("Spatial query evidence exceeds the action limit"));
@@ -126,8 +123,7 @@ impl SpatialBridge {
         Ok(())
     }
 
-    /// `spatial_snapshot(scene_path)`: the current snapshot's provenance, recorded as evidence
-    /// once per scene and snapshot.
+    /// The current snapshot's provenance, recorded as evidence once per scene and snapshot.
     pub fn snapshot(&mut self, scene_path: &str, scene: &Json) -> Result<Json, ExecError> {
         let snapshot = self.engine(scene_path, scene)?.snapshot().clone();
         let mut result = JsonMap::new();
@@ -148,9 +144,8 @@ impl SpatialBridge {
         Ok(Json::Object(result))
     }
 
-    /// `spatial_query(scene_path, operation=..., query=..., snapshot=...)` past its input check:
-    /// one admitted query, answered from this action's results when the same proof was already
-    /// resolved, otherwise resolved and recorded as evidence.
+    /// One admitted query (past its input check), answered from this action's results when the
+    /// same proof was already resolved, otherwise resolved and recorded as evidence.
     pub fn query(
         &mut self,
         scene_path: &str,
@@ -238,8 +233,8 @@ impl SpatialBridge {
         Ok(Json::Object(result))
     }
 
-    /// `spatial_mutation(scene_path, request)` past its input check: the advanced scene, which
-    /// the bridge writes back to package state, and the mutation's evidence payload.
+    /// The advanced scene (past the input check), which the bridge writes back to package
+    /// state, and the mutation's evidence payload.
     pub fn mutation(
         &mut self,
         scene_path: &str,
@@ -255,17 +250,15 @@ impl SpatialBridge {
         Ok((advanced, Json::Object(result)))
     }
 
-    /// `register_spatial_private_variable(name)`.
     pub fn register_private(&mut self, name: &str) {
         self.private.insert(name.to_owned());
     }
 
-    /// `register_state_parameter(name, source)`.
     pub fn register_state_parameter(&mut self, name: &str, source: &str) {
         self.state_parameters.insert(name.to_owned(), source.to_owned());
     }
 
-    /// `register_spatial_aggregate(name, source)`: every text in the source expression.
+    /// Registers every text in the source expression as a spatial aggregate.
     pub fn register_aggregate(&mut self, name: &str, source: &Value) {
         fn visit(value: &Value, expressions: &mut Vec<String>) {
             match value {
@@ -284,8 +277,8 @@ impl SpatialBridge {
         visit(source, self.aggregates.entry(name.to_owned()).or_default());
     }
 
-    /// `spatial_private_variables`: the spatial results, the state parameters read from an open
-    /// scene, and every aggregate built from either, to a fixed point.
+    /// The spatial results, the state parameters read from an open scene, and every aggregate
+    /// built from either, to a fixed point.
     pub fn private_variables(&self) -> HashSet<String> {
         let paths: Vec<&String> = self.engines.keys().collect();
         let mut private = self.private.clone();
@@ -318,15 +311,13 @@ impl SpatialBridge {
         private
     }
 
-    /// `spatial_evidence`.
     pub fn evidence(&self) -> &[JsonMap] {
         &self.evidence
     }
 
-    /// `record_shot_effect(request)`: project one shot against the snapshot it fired on. An
-    /// invalid request, an unknown snapshot, another map or a suppressed cue only marks the
-    /// presentation unavailable; a partial or failed action never plays back. `scene_of` is the
-    /// bridge's `_spatial_engine` read of a scene path.
+    /// Projects one shot against the snapshot it fired on. An invalid request, an unknown
+    /// snapshot, another map or a suppressed cue only marks the presentation unavailable; a
+    /// partial or failed action never plays back. `scene_of` reads a scene path's engine.
     pub fn record_shot(
         &mut self,
         request: &Value,
@@ -336,8 +327,8 @@ impl SpatialBridge {
             Ok(Some(cue)) => self.shots.push(cue),
             Ok(None) => self.shots_unavailable = true,
             Err(error) => {
-                // `except (TypeError, ValueError, KeyError, PackageRuntimeError)`;
-                // `SpatialValidationError` is a `ValueError`.
+                // Type, value, key and package-runtime errors are caught; a spatial validation error is a
+                // value error.
                 let caught = matches!(
                     error.class_name(),
                     "TypeError"
@@ -396,7 +387,7 @@ impl SpatialBridge {
     }
 }
 
-/// `re.findall(r"[A-Za-z_][A-Za-z0-9_]*", expression)`.
+/// The identifiers `[A-Za-z_][A-Za-z0-9_]*` in the expression.
 fn identifiers(expression: &str) -> Vec<&str> {
     let bytes = expression.as_bytes();
     let mut tokens = Vec::new();
@@ -415,12 +406,13 @@ fn identifiers(expression: &str) -> Vec<&str> {
     tokens
 }
 
-/// Python's `\w` on one character.
+/// A word character.
 fn word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// `re.search(r"(?<![\w.])" + re.escape(path) + r"(?=$|[.\s\[])", expression)`.
+/// Whether the expression names `path` with no word character or `.` before it and the end,
+/// `.`, whitespace or `[` after it.
 fn names_path(expression: &str, path: &str) -> bool {
     let mut start = 0;
     while let Some(offset) = expression[start..].find(path) {
@@ -440,7 +432,7 @@ fn names_path(expression: &str, path: &str) -> bool {
     false
 }
 
-/// `_mutable_json` of a resolved spatial input, as admission reads it.
+/// A resolved spatial input as the JSON admission reads.
 pub fn input_json(value: &Value) -> Result<Json, ExecError> {
     super::bridge::json_safe(value)
 }
