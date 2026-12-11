@@ -8,7 +8,13 @@
 //! wrong type a `TypeError`. Only the text is Sylvia's (`differences.md`, "Value parsing", `VD*`).
 
 use crate::error::{DomainError, DomainResult};
-use sylvia_base::Json;
+use sylvia_base::{Json, JsonMap};
+
+/// The object a `json!({...})` literal built.
+pub(crate) fn into_object(value: Json) -> JsonMap {
+    let Json::Object(map) = value else { unreachable!("built as an object") };
+    map
+}
 
 /// The JSON type of a value, for messages.
 pub fn json_type(value: &Json) -> &'static str {

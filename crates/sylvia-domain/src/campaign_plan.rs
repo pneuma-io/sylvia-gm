@@ -4,7 +4,9 @@ use crate::authority::{canonical_payload_is_safe, validate_authority_identity_va
 use crate::campaign_ending::validate_ending;
 use crate::content::validate_content_shape;
 use crate::error::{DomainError, DomainResult, RulesetDiagnostic};
+use crate::json_read::into_object;
 use crate::no_ruleset_plan::{is_no_ruleset_plan, validate_no_ruleset_world};
+use crate::package_library::record::object;
 use crate::package_library::{canonical_json_bytes, validate_portable_path};
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -37,7 +39,9 @@ pub struct PackageBinding {
 
 impl PackageBinding {
     pub fn as_payload(&self) -> JsonMap {
-        object(json!({"id": self.package_id, "version": self.version, "content_sha256": self.content_sha256}))
+        into_object(
+            json!({"id": self.package_id, "version": self.version, "content_sha256": self.content_sha256}),
+        )
     }
 }
 
@@ -61,7 +65,7 @@ pub struct CampaignPlanCharacterReference {
 
 impl CampaignPlanCharacterReference {
     pub fn as_payload(&self) -> JsonMap {
-        object(json!({"id": self.character_id, "path": self.path}))
+        into_object(json!({"id": self.character_id, "path": self.path}))
     }
 }
 
@@ -82,7 +86,7 @@ impl StartingPartyPolicy {
         if let Some(fixed) = &self.fixed_player_character {
             player.insert("character".into(), Json::Object(fixed.as_payload()));
         }
-        object(json!({
+        into_object(json!({
             "player_character": player,
             "required_companions": self.required_companions.iter().map(|item| item.as_payload()).collect::<Vec<_>>(),
             "custom_companions": {"minimum": self.custom_companion_minimum, "maximum": self.custom_companion_maximum},
@@ -100,20 +104,8 @@ pub struct CampaignPlanExpectations<'a> {
     pub setting_knowledge_ids: &'a BTreeSet<String>,
 }
 
-fn object(value: Json) -> JsonMap {
-    match value {
-        Json::Object(map) => map,
-        _ => unreachable!("built as an object"),
-    }
-}
-
 fn value_error(message: impl Into<String>) -> DomainError {
     DomainError::value(message)
-}
-
-/// `value` as an object. JSON keys are always text, so only the type is checked.
-fn as_object<'a>(value: &'a Json, label: &str) -> DomainResult<&'a JsonMap> {
-    value.as_object().ok_or_else(|| value_error(format!("{label} must be an object")))
 }
 
 /// Whether `name` is a safe field name: `[A-Za-z_][A-Za-z0-9_]{0,63}`, whole.
@@ -282,9 +274,9 @@ fn validate_party_placements(value: &Json, ruleset_id: &str) -> DomainResult<()>
         return Err(value_error("Party placements must contain one to 64 ordered slots"));
     };
     for raw in slots {
-        let slot = as_object(raw, "Party placement")?;
+        let slot = object(raw, "Party placement")?;
         exact(slot, &["entity_state", "append"], "Party placement", &[], None)?;
-        let entity_state = as_object(&slot["entity_state"], "Party placement entity state")?;
+        let entity_state = object(&slot["entity_state"], "Party placement entity state")?;
         if entity_state.contains_key("$participant") {
             return Err(value_error("Party placement entity state must remain an object"));
         }
@@ -292,7 +284,7 @@ fn validate_party_placements(value: &Json, ruleset_id: &str) -> DomainResult<()>
             return Err(value_error("Party placement append list is invalid"));
         };
         for raw_append in appends {
-            let entry = as_object(raw_append, "Party placement append")?;
+            let entry = object(raw_append, "Party placement append")?;
             exact(entry, &["namespace", "key", "value"], "Party placement append", &[], None)?;
             let (namespace, key, value) = state_value(entry)?;
             if !belongs_to(namespace, ruleset_id) {
@@ -320,7 +312,7 @@ fn validate_party_placements(value: &Json, ruleset_id: &str) -> DomainResult<()>
 }
 
 fn package_binding(value: &Json, label: &str) -> DomainResult<PackageBinding> {
-    let item = as_object(value, label)?;
+    let item = object(value, label)?;
     exact(item, &["id", "version", "content_sha256"], label, &[], None)?;
     let content_sha256 = text(&item["content_sha256"], &format!("{label} content hash"), 64)?;
     if content_sha256.len() != 64 || !content_sha256.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
@@ -347,7 +339,7 @@ fn character_reference(
     label: &str,
     path: &str,
 ) -> DomainResult<CampaignPlanCharacterReference> {
-    let item = as_object(value, label)?;
+    let item = object(value, label)?;
     exact(item, &["id", "path"], label, &[], Some(path))?;
     let character_id = identity(&item["id"], &format!("{label} identity"))?;
     let reference = text(&item["path"], &format!("{label} path"), 512)?;
@@ -356,7 +348,7 @@ fn character_reference(
 
 /// `parse_starting_party_policy(value)`: the portable starting-party policy.
 pub fn parse_starting_party_policy(value: &Json) -> DomainResult<StartingPartyPolicy> {
-    let party = as_object(value, "Starting party")?;
+    let party = object(value, "Starting party")?;
     exact(
         party,
         &["custom_companions", "player_character", "required_companions"],
@@ -364,7 +356,7 @@ pub fn parse_starting_party_policy(value: &Json) -> DomainResult<StartingPartyPo
         &[],
         Some("$.starting_party"),
     )?;
-    let player = as_object(&party["player_character"], "Starting player character")?;
+    let player = object(&party["player_character"], "Starting player character")?;
     let mode = text(player.get("mode").unwrap_or(&Json::Null), "Starting player character mode", 20)?;
     let fixed = match mode.as_str() {
         "compatible" => {
@@ -400,7 +392,7 @@ pub fn parse_starting_party_policy(value: &Json) -> DomainResult<StartingPartyPo
     if identities.len() != count {
         return Err(value_error("Required companion references must be unique"));
     }
-    let custom = as_object(&party["custom_companions"], "Custom companion policy")?;
+    let custom = object(&party["custom_companions"], "Custom companion policy")?;
     exact(custom, &["maximum", "minimum"], "Custom companion policy", &[], None)?;
     let int = |value: &Json| match value {
         Json::Number(number) if number.is_i64() || number.is_u64() => {
@@ -513,7 +505,7 @@ pub fn validate_campaign_plan(
     readable_markdown: &str,
     expected: CampaignPlanExpectations<'_>,
 ) -> DomainResult<ValidatedCampaignPlan> {
-    let plan = as_object(payload, "Campaign Plan")?;
+    let plan = object(payload, "Campaign Plan")?;
     exact(plan, &PLAN_FIELDS, "Campaign Plan", &["opening_direction", "ending"], Some("$"))?;
     if plan["format_id"] != CAMPAIGN_PLAN_FORMAT_ID || plan["format_version"] != CAMPAIGN_PLAN_FORMAT_VERSION
     {
@@ -538,7 +530,7 @@ pub fn validate_campaign_plan(
         text(opening, "Campaign Plan opening direction", 4_000)?;
     }
 
-    let bindings = as_object(&plan["bindings"], "Campaign Plan bindings")?;
+    let bindings = object(&plan["bindings"], "Campaign Plan bindings")?;
     exact(
         bindings,
         &["campaign_setting", "package_closure_sha256", "ruleset"],
@@ -577,7 +569,7 @@ pub fn validate_campaign_plan(
     references.extend(party.required_companions.iter().map(|item| item.path.clone()));
     references.push(setting_reference(&plan["starting_location"], "Starting location", None)?);
 
-    let initial_state = as_object(&plan["initial_state"], "Initial state")?;
+    let initial_state = object(&plan["initial_state"], "Initial state")?;
     exact(
         initial_state,
         &["entities", "facts"],
@@ -596,7 +588,7 @@ pub fn validate_campaign_plan(
     };
     let mut state_keys: Vec<(&str, &str)> = Vec::new();
     for raw in mechanics {
-        let state = as_object(raw, "Initial mechanical state entry")?;
+        let state = object(raw, "Initial mechanical state entry")?;
         exact(state, &["namespace", "key", "value"], "Initial mechanical state entry", &[], None)?;
         let (namespace, key, value) = state_value(state)?;
         if !belongs_to(namespace, &ruleset_id) {
@@ -616,7 +608,7 @@ pub fn validate_campaign_plan(
     let mut entity_ids = Vec::with_capacity(entities.len());
     for (index, raw) in entities.iter().enumerate() {
         let entity_path = format!("$.initial_state.entities[{index}]");
-        let entity = as_object(raw, "Initial state entity")?;
+        let entity = object(raw, "Initial state entity")?;
         exact(
             entity,
             &["id", "kind", "source_ref", "state"],
@@ -631,7 +623,7 @@ pub fn validate_campaign_plan(
             "Initial state entity source_ref",
             Some(&format!("{entity_path}.source_ref")),
         )?);
-        as_object(&entity["state"], "Initial state entity state")?;
+        object(&entity["state"], "Initial state entity state")?;
     }
     if !unique(&entity_ids) {
         return Err(value_error("Initial state entity identities must be unique"));
@@ -645,7 +637,7 @@ pub fn validate_campaign_plan(
             text(raw, "Initial state fact", 20_000)?;
             continue;
         }
-        let fact = as_object(raw, "Initial state fact")?;
+        let fact = object(raw, "Initial state fact")?;
         exact(fact, &["fact", "id", "known_by"], "Initial state fact", &[], None)?;
         fact_ids.push(identity(&fact["id"], "Initial state fact identity")?);
         text(&fact["fact"], "Initial state fact text", 20_000)?;
@@ -655,7 +647,7 @@ pub fn validate_campaign_plan(
         return Err(value_error("Initial state fact identities must be unique"));
     }
 
-    let reference_groups = as_object(&plan["setting_references"], "Setting references")?;
+    let reference_groups = object(&plan["setting_references"], "Setting references")?;
     let groups = ["creatures", "factions", "items", "locations", "lore", "npcs"];
     exact(reference_groups, &groups, "Setting references", &[], None)?;
     for group in groups {
@@ -679,7 +671,7 @@ pub fn validate_campaign_plan(
     };
     let mut act_ids = Vec::with_capacity(structure.len());
     for raw in structure {
-        let act = as_object(raw, "Campaign act")?;
+        let act = object(raw, "Campaign act")?;
         exact(act, &ACT_FIELDS, "Campaign act", &[], None)?;
         act_ids.push(identity(&act["id"], "Campaign act identity")?);
         text(&act["title"], "Campaign act title", 160)?;
@@ -714,7 +706,7 @@ pub fn validate_campaign_plan(
             text(raw, "Campaign Plan secret", 20_000)?;
             continue;
         }
-        let secret = as_object(raw, "Campaign Plan secret")?;
+        let secret = object(raw, "Campaign Plan secret")?;
         let has =
             |fields: &[&str]| secret.len() == fields.len() && fields.iter().all(|f| secret.contains_key(*f));
         let secret_id = if has(&["fact", "id", "known_by", "reveal"]) {
@@ -740,7 +732,7 @@ pub fn validate_campaign_plan(
             return Err(value_error("Campaign Plan secret fields do not match the portable format"));
         };
         secret_ids.push(secret_id);
-        let reveal = as_object(&secret["reveal"], "Campaign Plan secret reveal")?;
+        let reveal = object(&secret["reveal"], "Campaign Plan secret reveal")?;
         exact(reveal, &["condition", "from_act"], "Campaign Plan secret reveal", &[], None)?;
         text(&reveal["condition"], "Campaign Plan secret reveal condition", 20_000)?;
         let from_act = identity(&reveal["from_act"], "Campaign Plan secret reveal act")?;
@@ -758,7 +750,7 @@ pub fn validate_campaign_plan(
     };
     let mut objective_ids = Vec::with_capacity(objectives.len());
     for raw in objectives {
-        let objective = as_object(raw, "Campaign objective")?;
+        let objective = object(raw, "Campaign objective")?;
         exact(
             objective,
             &["completion_conditions", "description", "id", "title"],
@@ -775,7 +767,7 @@ pub fn validate_campaign_plan(
         return Err(value_error("Campaign objective identities must be unique"));
     }
     for (index, raw) in structure.iter().enumerate() {
-        let act = as_object(raw, "Campaign act")?;
+        let act = object(raw, "Campaign act")?;
         let act_id = act["id"].as_str().unwrap_or_default();
         // `raw is structure[-1]`: JSON gives each act its own object, so identity is position.
         let ongoing_final = ongoing && index + 1 == structure.len();
@@ -793,7 +785,7 @@ pub fn validate_campaign_plan(
         }
     }
 
-    let guidance = as_object(&plan["gm_guidance"], "GM guidance")?;
+    let guidance = object(&plan["gm_guidance"], "GM guidance")?;
     exact(
         guidance,
         &["instructions", "player_freedom", "preparation_detail", "railroading"],

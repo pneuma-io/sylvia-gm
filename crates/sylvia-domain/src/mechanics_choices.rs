@@ -6,22 +6,15 @@ use crate::authority::{
     MechanicsChoiceOption, MechanicsChoiceRequest,
 };
 use crate::error::{DomainError, DomainResult};
-use crate::json_read::has_exact_keys;
+use crate::json_read::{has_exact_keys, into_object};
 use serde_json::json;
 use sylvia_base::{Json, JsonMap};
-
-fn object(value: Json) -> JsonMap {
-    match value {
-        Json::Object(map) => map,
-        _ => unreachable!("built as an object"),
-    }
-}
 
 /// `choice_payload(choice)`: only the public descriptor, without an interpreter continuation.
 pub fn choice_payload(choice: &MechanicsChoiceRequest) -> JsonMap {
     let options: Vec<Json> =
         choice.options.iter().map(|o| json!({"option_id": o.option_id, "label": o.label})).collect();
-    object(json!({"choice_id": choice.choice_id, "prompt": choice.prompt, "options": options}))
+    into_object(json!({"choice_id": choice.choice_id, "prompt": choice.prompt, "options": options}))
 }
 
 /// Whether `value` is not an object with exactly the members `names`.
@@ -64,7 +57,7 @@ pub fn choice_from_payload(value: &Json) -> DomainResult<MechanicsChoiceRequest>
 
 /// `answer_payload(answer)`: the exact request and caller identity needed for safe retries.
 pub fn answer_payload(answer: &MechanicsChoiceAnswer) -> JsonMap {
-    object(json!({
+    into_object(json!({
         "resolution_id": answer.resolution_id,
         "request": choice_payload(&answer.request),
         "option_id": answer.option_id,

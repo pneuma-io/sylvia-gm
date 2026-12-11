@@ -8,7 +8,7 @@
 mod declarations;
 mod graph;
 mod manifest;
-mod record;
+pub(crate) mod record;
 mod strict_json;
 
 pub use declarations::*;
