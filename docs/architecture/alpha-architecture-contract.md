@@ -1769,6 +1769,22 @@ the ledger resets. Builder and participant requests do not use it.
   naming the fields), so every save has a modifier; a creature saved without scores gets its
   missing saves at turn start, at +0 with a note on the creature when it has no scores. Saved
   campaigns take the update: the review accepts fixed panel casts replaced by a cast template.
+- **List paths in Ruleset effects (SRD Lite 0.3.32).** Every effect field that takes a list by
+  name (`for_each` and `sort` `collection`, `list_push` and `list_pop` `list`, `initiative`
+  `combatants`, `reroll` `source`, and a `request_choice`'s variable `options`) also takes a path
+  into the parameters or the saved state, such as `combat.order` or `actor_state.weapons`. The
+  engine reads a path as an expression; `list_push`, `list_pop` and `sort` write the changed list
+  back to it, as `set` writes a field. Only a saved entity's field or a combat field can take the
+  changed list: the package check (install, import and Builder submit, and so `cargo xtask
+  srd-lite check`) refuses a change to a path inside a context variable, a loop variable or an
+  index, naming the step, and the engine refuses one it reaches anyway. A name that isn't a path
+  reads a parameter or variable as before. Before, a path read
+  as nothing: a loop over one ran zero times, so a group fight's turn start reached no combatant
+  and the map offered no castable spells (#839), and a push to one never reached the saved list:
+  SRD Lite's concentration targets and clone vessels stayed empty, and its light-weapon list kept
+  only the latest weapon. This holds for every package, older SRD Lite versions in saved campaigns
+  included. `begin_srd_creature_attack` refuses a creature attacking itself before it commits;
+  such a call was accepted and then failed (#836).
 - **ChatGPT runtime thread.** On `codex_app_server` the provider keeps the Codex runtime process
   and thread between the requests of a GM turn and between turns. At a Sylvia tool call the turn
   is left waiting, and the next request, which brings the call's result, answers the call inside

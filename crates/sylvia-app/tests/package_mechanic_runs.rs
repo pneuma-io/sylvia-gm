@@ -77,6 +77,11 @@ fn every_recorded_package_mechanic_context_runs_as_python() {
     let overrides: Json =
         serde_json::from_str(include_str!("vectors/package_mechanic_runs.linux-overrides.json"))
             .expect("valid JSON");
+    // Where the engine now differs from these records on purpose (a port difference row), on every
+    // platform.
+    let differences: Json =
+        serde_json::from_str(include_str!("vectors/package_mechanic_runs.port-differences.json"))
+            .expect("valid JSON");
     let mut known = std::collections::HashMap::new();
     let mut failures = Vec::new();
     for case in cases {
@@ -92,7 +97,11 @@ fn every_recorded_package_mechanic_context_runs_as_python() {
         input.insert("context".into(), expand(&case["context"], shared));
         let name = input["declaration"]["name"].clone();
         let actual = record(&Json::Object(input), &runtimes);
-        let wanted = overrides["records"].get(case["identity"].as_str().unwrap()).unwrap_or(&case["record"]);
+        let identity = case["identity"].as_str().unwrap();
+        let wanted = differences["records"]
+            .get(identity)
+            .or_else(|| overrides["records"].get(identity))
+            .unwrap_or(&case["record"]);
         let (a, w) = (serde_json::to_string(&actual).unwrap(), serde_json::to_string(wanted).unwrap());
         if a != w {
             failures.push(format!(

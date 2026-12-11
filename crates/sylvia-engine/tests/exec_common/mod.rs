@@ -87,7 +87,7 @@ fn request_of(json: &Json) -> MechanicsChoiceRequest {
 }
 
 /// A JSON value as `Data`, as `json.loads` gives it to Python: an integer stays an integer.
-fn data_from_json(value: &Json) -> Data {
+pub fn data_from_json(value: &Json) -> Data {
     match value {
         Json::Null => Data::None,
         Json::Bool(flag) => Data::Bool(*flag),

@@ -178,6 +178,29 @@
           }
         }
       ]
+    },
+    {
+      "found": "accepted_then_failed: a creature attacking itself (#836)",
+      "setting": "creature",
+      "steps": [
+        {
+          "tool": "begin_srd_creature_attack",
+          "parameters": {
+            "target": "wolf-1",
+            "attack_name": "Claw",
+            "attack_mode": "ranged",
+            "attack_modifier": 19,
+            "damage_expression": "d12",
+            "damage_modifier": 19,
+            "damage_type": "radiant",
+            "normal_range": 19,
+            "long_range": 19,
+            "advantage": false,
+            "disadvantage": false,
+            "fear_source_in_sight": false
+          }
+        }
+      ]
     }
   ]
 }

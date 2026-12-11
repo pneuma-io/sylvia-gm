@@ -4,7 +4,8 @@
 
 use super::context::{ExecutionContext, ListRef};
 use super::effects::{
-    execute_effect, iterate, refresh_entity_snapshots, resolve_entity_ref, resolve_int, resolve_value, to_int,
+    assign_field, execute_effect, iterate, refresh_entity_snapshots, resolve_entity_ref, resolve_int,
+    resolve_value, to_int,
 };
 use super::error::ExecError;
 use super::template::resolve_template;
@@ -299,7 +300,12 @@ pub(crate) fn handle_reroll(
     let predicate = get(map, "predicate", text("all"));
     let consequence = get(map, "consequence", Value::list(Vec::new()));
     let store_as = get(effect, "store_as", text("_reroll_result"));
-    let previous = match ctx.vars.get(&source.to_str()) {
+    let found = if is_path(&source.to_str(), ctx) {
+        Some(evaluate(&source, ctx)?)
+    } else {
+        ctx.vars.get(&source.to_str()).cloned()
+    };
+    let previous = match found.as_ref() {
         None | Some(Value::None) => {
             return Err(ExecError::effect("reroll", format!("Source var '{}' not found", source.to_str())));
         }
@@ -488,8 +494,54 @@ pub(crate) fn handle_random_table(
     Ok(())
 }
 
+/// Whether a list reference is a path (`combat.order`, `actor_state.items`, `event.rows[0]`)
+/// rather than a parameter or variable name. A path is read as an expression, so a loop over it
+/// visits every item, and a step that changes the list writes it back to the path.
+fn is_path(key: &str, ctx: &ExecutionContext<'_>) -> bool {
+    (key.contains('.') || key.contains('[')) && !ctx.params.contains_key(key) && !ctx.vars.contains_key(key)
+}
+
+/// The list a path reads: its items, an empty list when the path holds nothing, or a type error.
+fn path_list(key: &str, handler: &str, ctx: &ExecutionContext<'_>) -> Result<Vec<Value>, ExecError> {
+    match evaluate(&Value::str(key), ctx)? {
+        Value::List(items) => Ok((*items).clone()),
+        Value::Tuple(items) => Ok((*items).clone()),
+        Value::None => Ok(Vec::new()),
+        other => {
+            Err(ExecError::effect(handler, format!("'{key}' holds a {}, not a list", other.type_name())))
+        }
+    }
+}
+
+/// Write a changed list back to the path it was read from. A path inside a context variable
+/// can't be written, so it is refused rather than dropped.
+fn write_path(
+    key: &str,
+    handler: &str,
+    items: Vec<Value>,
+    ctx: &mut ExecutionContext<'_>,
+) -> Result<(), ExecError> {
+    let head = key.split('.').next().unwrap_or_default();
+    let saved = head == "combat"
+        || resolve_entity_ref(head, ctx)
+            .is_some_and(|id| ctx.state_bridge.as_deref().is_some_and(|bridge| bridge.entity_exists(&id)));
+    if !saved || key.contains('[') {
+        return Err(ExecError::effect(handler, write_path_refusal(key)));
+    }
+    assign_field(ctx, key, Value::list(items))
+}
+
+/// Why a step can't change the list at `key`: only a saved entity's field or a combat field
+/// (`actor_state.items`, `combat.order`) can be written back.
+pub fn write_path_refusal(key: &str) -> String {
+    format!(
+        "'{key}' isn't a saved entity's field or a combat field, so the changed list can't be saved there; \
+         change a variable (`_name`) or a saved field instead"
+    )
+}
+
 /// `_resolve_collection(ref, ctx)`: the list object itself (`live`), or a sequence's members
-/// copied into a new list, or `None`.
+/// copied into a new list, or `None`. A path's list is a copy ([`is_path`]).
 pub(crate) fn resolve_collection(
     reference: &Value,
     ctx: &ExecutionContext<'_>,
@@ -501,7 +553,11 @@ pub(crate) fn resolve_collection(
         }
         _ => return Ok(None),
     };
-    let value = ctx.params.get(&key).or_else(|| ctx.vars.get(&key)).cloned().unwrap_or(Value::None);
+    let value = if is_path(&key, ctx) {
+        evaluate(reference, ctx)?
+    } else {
+        ctx.params.get(&key).or_else(|| ctx.vars.get(&key)).cloned().unwrap_or(Value::None)
+    };
     Ok(match value {
         Value::List(items) => Some((items, true)),
         Value::Tuple(items) => Some((Arc::new((*items).clone()), false)),
@@ -619,7 +675,9 @@ pub(crate) fn handle_sort(body: &Value, ctx: &mut ExecutionContext<'_>) -> Resul
     };
     let by = get(map, "by", text(""));
     let direction = get(map, "direction", text("desc"));
-    let Some((items, live)) = resolve_collection(&get(map, "collection", text("")), ctx)? else {
+    let collection = get(map, "collection", text(""));
+    let path = matches!(&collection, Value::Str(key) if is_path(key, ctx));
+    let Some((items, live)) = resolve_collection(&collection, ctx)? else {
         return Ok(());
     };
     if items.is_empty() || !by.truthy() {
@@ -635,8 +693,12 @@ pub(crate) fn handle_sort(body: &Value, ctx: &mut ExecutionContext<'_>) -> Resul
     let by = by.to_str();
     let keys: Vec<Value> = items.iter().map(|item| sort_key(item, &by)).collect();
     let mut sorted = (*items).clone();
-    if sort_by_key(&mut sorted, keys, reverse).is_ok() && live {
-        ctx.replace_list(&items, sorted);
+    if sort_by_key(&mut sorted, keys, reverse).is_ok() {
+        if path {
+            write_path(&collection.to_str(), "sort", sorted, ctx)?;
+        } else if live {
+            ctx.replace_list(&items, sorted);
+        }
     }
     Ok(())
 }
@@ -662,11 +724,20 @@ pub(crate) fn handle_list_push(
     if list_ref.is_empty() {
         return Ok(());
     }
-    let store_as = effect.get("store_as").map_or_else(|| list_ref.clone(), Value::to_str);
     let value = match map.get("value") {
         None | Some(Value::None) => Value::None,
         Some(expr) => resolve_value(expr, ctx)?,
     };
+    if is_path(&list_ref, ctx) {
+        let mut grown = path_list(&list_ref, "list_push", ctx)?;
+        grown.push(value);
+        write_path(&list_ref, "list_push", grown.clone(), ctx)?;
+        if let Some(store_as) = effect.get("store_as").map(Value::to_str) {
+            ctx.vars.insert(store_as, Value::list(grown));
+        }
+        return Ok(());
+    }
+    let store_as = effect.get("store_as").map_or_else(|| list_ref.clone(), Value::to_str);
     let (list, live) = context_list(ctx, &list_ref);
     let mut grown = (*list).clone();
     grown.push(value);
@@ -687,6 +758,15 @@ pub(crate) fn handle_list_pop(
     let map = body_dict(body, "list_pop", "body must be a dict")?;
     let list_ref = get(map, "list", text("")).to_str();
     let store_as = effect.get("store_as").map_or_else(|| "_popped".to_owned(), Value::to_str);
+    if is_path(&list_ref, ctx) {
+        let mut shrunk = path_list(&list_ref, "list_pop", ctx)?;
+        let value = shrunk.pop();
+        if value.is_some() {
+            write_path(&list_ref, "list_pop", shrunk, ctx)?;
+        }
+        ctx.vars.insert(store_as, value.unwrap_or(Value::None));
+        return Ok(());
+    }
     let (list, live) = context_list(ctx, &list_ref);
     let mut shrunk = (*list).clone();
     let Some(value) = shrunk.pop() else {
@@ -788,7 +868,7 @@ pub(crate) fn handle_request_choice(
     let (choice_id, prompt) = (get(map, "choice_id", Value::None), get(map, "prompt", Value::None));
     let mut raw_options = get(map, "options", Value::None);
     if let Value::Str(name) = &raw_options {
-        if private_name(name) {
+        if private_name(name) || (name.starts_with('_') && is_path(name, ctx)) {
             raw_options = match resolve_collection(&raw_options, ctx)? {
                 Some((items, _)) => Value::List(items),
                 None => Value::None,

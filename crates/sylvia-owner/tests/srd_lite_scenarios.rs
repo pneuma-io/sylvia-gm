@@ -2275,3 +2275,63 @@ fn a_saved_creature_without_ability_scores_takes_saves_at_zero() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// A group fight's turn reaches every combatant: the turn start loops over the Initiative order
+/// (`combat.order`, a path into the saved fight), recording each combatant's castable spells and
+/// completing its saves. In a group fight the two-combatant fallback (`order_first`,
+/// `order_second`) is empty, so the loop alone must reach the bard for the map to offer her spells.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_group_fight_turn_reaches_every_combatant() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut hound = wolf();
+    hound["arguments"]["creature_id"] = json!("hound-1");
+    let scenario = json!({
+        "id": "group-turn-every-combatant",
+        "description": "A three-creature group fight: the wolf's turn, then the bard's; the second wolf acts last.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 18}, {"sides": 20, "value": 4}, {"sides": 20, "value": 1}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "Two wolves close on me.",
+            "replies": [
+                wolf(),
+                hound,
+                tool("start_group_combat_encounter", json!({
+                    "combatants": ["wolf-1", "neri", "hound-1"],
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast"),
+                                                 body("hound-1", [-30.0, 0.0, 0.0], "beast")])]})),
+                tool("end_combat_turn", json!({})),
+                {"kind": "narration", "text": "The wolf circles, and it's Neri's turn."}
+            ],
+            "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"}
+            ]
+        }]
+    });
+    // Empty when another `SYLVIA_SRD_SCENARIO_SHARD` plays the scenario.
+    let mut saved = None;
+    let result = play_then(scenario, |directory| {
+        passes_startup_check(directory);
+        let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+        let read = |key: &str| -> J {
+            connection
+                .query_row("SELECT value_json FROM campaign_state WHERE state_key = ?1", [key], |row| {
+                    row.get::<_, String>(0)
+                })
+                .map_or(J::Null, |text| serde_json::from_str(&text).unwrap())
+        };
+        saved = Some((read("combat"), read("state")));
+    });
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some((combat, state)) = saved else { return };
+    assert_eq!(combat["active_actor"], json!("neri"), "the bard's turn, after the wolf's");
+    let castable = &state["castable_spells"]["actors"]["neri"];
+    assert!(
+        castable.as_array().is_some_and(|spells| !spells.is_empty()),
+        "the bard's castable spells: {castable}"
+    );
+}

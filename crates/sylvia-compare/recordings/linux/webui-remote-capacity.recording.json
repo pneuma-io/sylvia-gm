@@ -51,9 +51,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:46:16 GMT",
+     "date": "Fri, 11 Dec 2026 01:43:50 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -107,9 +107,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:46:16 GMT",
+     "date": "Fri, 11 Dec 2026 01:43:50 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -163,9 +163,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:46:16 GMT",
+     "date": "Fri, 11 Dec 2026 01:43:50 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -219,9 +219,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:46:16 GMT",
+     "date": "Fri, 11 Dec 2026 01:43:50 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -275,9 +275,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:46:16 GMT",
+     "date": "Fri, 11 Dec 2026 01:43:50 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -335,9 +335,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:47:17 GMT",
+     "date": "Fri, 11 Dec 2026 01:44:51 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -391,9 +391,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:47:17 GMT",
+     "date": "Fri, 11 Dec 2026 01:44:51 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -447,9 +447,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:47:17 GMT",
+     "date": "Fri, 11 Dec 2026 01:44:51 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -503,9 +503,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:47:17 GMT",
+     "date": "Fri, 11 Dec 2026 01:44:51 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -559,9 +559,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:47:17 GMT",
+     "date": "Fri, 11 Dec 2026 01:44:51 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -619,9 +619,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:48:18 GMT",
+     "date": "Fri, 11 Dec 2026 01:45:52 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -675,9 +675,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:48:18 GMT",
+     "date": "Fri, 11 Dec 2026 01:45:52 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -731,9 +731,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:48:18 GMT",
+     "date": "Fri, 11 Dec 2026 01:45:52 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -787,9 +787,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:48:18 GMT",
+     "date": "Fri, 11 Dec 2026 01:45:52 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -843,9 +843,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:48:18 GMT",
+     "date": "Fri, 11 Dec 2026 01:45:52 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -903,9 +903,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:49:19 GMT",
+     "date": "Fri, 11 Dec 2026 01:46:53 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -959,9 +959,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:49:19 GMT",
+     "date": "Fri, 11 Dec 2026 01:46:53 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1015,9 +1015,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:49:19 GMT",
+     "date": "Fri, 11 Dec 2026 01:46:53 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1071,9 +1071,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:49:19 GMT",
+     "date": "Fri, 11 Dec 2026 01:46:53 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1127,9 +1127,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:49:19 GMT",
+     "date": "Fri, 11 Dec 2026 01:46:53 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1187,9 +1187,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:50:20 GMT",
+     "date": "Fri, 11 Dec 2026 01:47:54 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1243,9 +1243,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:50:20 GMT",
+     "date": "Fri, 11 Dec 2026 01:47:54 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1299,9 +1299,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:50:20 GMT",
+     "date": "Fri, 11 Dec 2026 01:47:54 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1355,9 +1355,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:50:20 GMT",
+     "date": "Fri, 11 Dec 2026 01:47:54 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1411,9 +1411,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:50:20 GMT",
+     "date": "Fri, 11 Dec 2026 01:47:54 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1471,9 +1471,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:51:21 GMT",
+     "date": "Fri, 11 Dec 2026 01:48:55 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1527,9 +1527,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:51:21 GMT",
+     "date": "Fri, 11 Dec 2026 01:48:55 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1583,9 +1583,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:51:21 GMT",
+     "date": "Fri, 11 Dec 2026 01:48:55 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1639,9 +1639,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:51:21 GMT",
+     "date": "Fri, 11 Dec 2026 01:48:55 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1695,9 +1695,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:51:21 GMT",
+     "date": "Fri, 11 Dec 2026 01:48:55 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1755,9 +1755,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:52:22 GMT",
+     "date": "Fri, 11 Dec 2026 01:49:56 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1811,9 +1811,9 @@
      "content-length": "12",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:52:22 GMT",
+     "date": "Fri, 11 Dec 2026 01:49:56 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "set-cookie": "__Host-sylvia_webui=<session>; HttpOnly; Max-Age=43200; Path=/; SameSite=Strict; Secure",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
@@ -1867,9 +1867,9 @@
      "content-length": "53",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/plain; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:52:22 GMT",
+     "date": "Fri, 11 Dec 2026 01:49:56 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
     },
@@ -1904,9 +1904,9 @@
      "content-length": "<frontend file>",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/javascript",
-     "date": "Mon, 30 Nov 2026 18:52:23 GMT",
+     "date": "Fri, 11 Dec 2026 01:49:56 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
     },
@@ -1958,9 +1958,9 @@
      "content-length": "44",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "application/json; charset=utf-8",
-     "date": "Mon, 30 Nov 2026 18:52:26 GMT",
+     "date": "Fri, 11 Dec 2026 01:49:57 GMT",
      "referrer-policy": "no-referrer",
-     "server": "Python/3.12 aiohttp/3.14.3",
+     "server": "SylviaGM/0.4.2",
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
     },
@@ -3263,8 +3263,8 @@
      "chunk_sha256",
      "data"
     ],
-    "row_count": 340,
-    "rows_sha256": "f0113c482e72258ce20978081d5f078ca9cb59d9aa302540ff6f85fbe8417426"
+    "row_count": 342,
+    "rows_sha256": "ae1fbcc323e4b2914835c8f03b995614442726c4c9925a37bc7f9c427f1ef123"
    },
    "package_blobs": {
     "columns": [
@@ -3273,7 +3273,7 @@
      "chunk_count"
     ],
     "row_count": 58,
-    "rows_sha256": "6d7535d027e97acd3d2c76000c5c061a55c852a2026443602451f41233ab6640"
+    "rows_sha256": "15b12a071cd9428699d0296e4bbd10e72449dade6b53c0095fd4a4e075b22180"
    },
    "package_candidate_memberships": {
     "columns": [
@@ -3284,7 +3284,7 @@
      "content_sha256"
     ],
     "row_count": 4,
-    "rows_sha256": "58eaa87feb44c31b4dc1399f61b83e42198b748f9f04f5d6c73667af4698f5f4"
+    "rows_sha256": "013e0d10e57e9747617b5c221c557031f2393ce3b8456e1da870c150a36f137c"
    },
    "package_candidates": {
     "columns": [
@@ -3295,7 +3295,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "e588f60245a8165d7ceaf674c0ffbe995a9327247fa72a56d8b5d030de145d98"
+    "rows_sha256": "047e556c129e924863432f3e79390be342c669ce93826f8f28290821a36069e3"
    },
    "package_capabilities": {
     "columns": [
@@ -3306,7 +3306,7 @@
      "capability"
     ],
     "row_count": 16,
-    "rows_sha256": "9f5dd33222cf1a28e67edca38173cee77a43857b21b762e52de4768a07e3f933"
+    "rows_sha256": "8791f59bfc5c959812fc608ec77630b3c3f2d00bd93be7c7c346c7c9875451d4"
    },
    "package_dependencies": {
     "columns": [
@@ -3321,7 +3321,7 @@
      "dependency_namespace"
     ],
     "row_count": 2,
-    "rows_sha256": "4791c9cf7f670910482d82ff027cdcc278cea553dccc8da94582c8966388d476"
+    "rows_sha256": "55826393ad4830041de39240526359df034b5151b100a725a3d88321ef67180a"
    },
    "package_exact_dependencies": {
     "columns": [
@@ -3336,7 +3336,7 @@
      "dependency_content_sha256"
     ],
     "row_count": 2,
-    "rows_sha256": "9790656ce276bde405f979a15fece98767f9530640ae80c56d756b4ac5e167ce"
+    "rows_sha256": "27e0687fec1c2aa1e93687a52a79bc6cd90507bf8706710919eb290bd0d699fd"
    },
    "package_manifest_files": {
     "columns": [
@@ -3349,7 +3349,7 @@
      "blob_sha256"
     ],
     "row_count": 64,
-    "rows_sha256": "3ce331b435a9cfde280a1e376b08b3239b650c35945d7649aa61f2cadefbfd7d"
+    "rows_sha256": "17f4dd152bb74a5ebe183bf8c81e3a04267c3aff3216119351b63134d29cf917"
    },
    "package_manifests": {
     "columns": [
@@ -3364,7 +3364,7 @@
      "status"
     ],
     "row_count": 4,
-    "rows_sha256": "ae7965cded66d43313612398a56f3545d33517cd05d0b53d4e04014a4e24b8b7"
+    "rows_sha256": "6d6764fe268369bed1ee5750789d0084ddbbb7a2a6e33974fc489f1b2802e454"
    },
    "package_participant_artifacts": {
     "columns": [
@@ -3378,7 +3378,7 @@
      "schema_json"
     ],
     "row_count": 2,
-    "rows_sha256": "c1724be2acaaa0276c2f10637e0ae586fcecd1acaaa9177f90c2a614734f5a55"
+    "rows_sha256": "96841c58750f5b94925ea8904447c3b5c862096d325968453ebd7469b098c56a"
    },
    "package_prompt_fragments": {
     "columns": [
@@ -3390,7 +3390,7 @@
      "capability"
     ],
     "row_count": 2,
-    "rows_sha256": "20ab355e2fe5b9cc7abe4c7acd9bfb1595e60a9bd80aff22009827684ab8c142"
+    "rows_sha256": "ce5d43df95c25a9e592d3e8d285960e87fc6221f0d2f3585aa78fd6f9a60145e"
    },
    "package_read_leases": {
     "columns": [
@@ -3416,7 +3416,7 @@
      "report_json"
     ],
     "row_count": 2,
-    "rows_sha256": "8175431babc001d77e69a5aa91441547a341d1b29fead24afec62b0445739655"
+    "rows_sha256": "a6d7967b0a2dc42965a90f3a7e2f93765466248f36dbc8c26f92a3812d728fcc"
    },
    "package_staging_chunks": {
     "columns": [
@@ -3430,8 +3430,8 @@
      "chunk_sha256",
      "data"
     ],
-    "row_count": 346,
-    "rows_sha256": "2964f0e2f69e7c5eed25bae4bc05f025f2ecf7078bc977751f30a220b66f5fb5"
+    "row_count": 348,
+    "rows_sha256": "8b997dbd86b383920310f8de56010338b0c29e7cf15759e59484ebbb9a33f5d1"
    },
    "package_tools": {
     "columns": [
@@ -3446,8 +3446,8 @@
      "turn_statuses_json",
      "writers_json"
     ],
-    "row_count": 186,
-    "rows_sha256": "e73aab0c4600c545fc906efdaebeda84afb7547f6e1a976646cd55ea44aa7f18"
+    "row_count": 190,
+    "rows_sha256": "3fbc339308f0e1b4c252e5d14c6306ff0776d581e101eb30ec6cb95494bae93c"
    },
    "package_ui_surfaces": {
     "columns": [
@@ -3459,7 +3459,7 @@
      "capability"
     ],
     "row_count": 6,
-    "rows_sha256": "54dd046542e7758f8f3e70f764ee2b2fdeba6d54504d125549d973978905f36d"
+    "rows_sha256": "0b8a5ab64ac304542588c4e66861431ab5d4c354536d71c5341dbd937832f172"
    },
    "packages": {
     "columns": [
@@ -3469,7 +3469,7 @@
      "capabilities_json"
     ],
     "row_count": 4,
-    "rows_sha256": "aa7abb7d6f585e980ceb446957c81e9a9e4d2843bcdeabaa98b3af44887e92f2"
+    "rows_sha256": "746d961fa4f9966efa2669743d83bf6e72fd86ac165fc1ea55dac91ef50c0f89"
    },
    "participant_adaptations": {
     "columns": [
@@ -3712,10 +3712,178 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "86e7bc0e9c904bc7b31ba7ee60432abd",
-     "session": "e6cfdf446b3c49c6977f398059e82d1a",
-     "first_seen": 1796064361.474887,
-     "last_seen": 1796064361.474887,
+     "id": "06aec28d333f4b438067dd0244bcfddc",
+     "session": "c78a84b65f6b4d20b5f466e31351723d",
+     "first_seen": 1796953429.271673,
+     "last_seen": 1796953429.271673,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_open_store",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 143.8,
+     "id": "c4ea2b51c6c3499cab2de45ebbb89091",
+     "session": "c78a84b65f6b4d20b5f466e31351723d",
+     "first_seen": 1796953429.2718544,
+     "last_seen": 1796953429.2718544,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_prepare_storage",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 29.5,
+     "id": "54a55d110fd44e528c25a7f52ef93cb4",
+     "session": "c78a84b65f6b4d20b5f466e31351723d",
+     "first_seen": 1796953429.3014474,
+     "last_seen": 1796953429.3014474,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_srd",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1565.8,
+     "id": "9ad91a04e00242fdbc02f2dfdacd7533",
+     "session": "c78a84b65f6b4d20b5f466e31351723d",
+     "first_seen": 1796953430.8673186,
+     "last_seen": 1796953430.8673186,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_srd_validation_pinned",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.3,
+     "id": "0631a759afff4a418112b20f35f8140c",
+     "session": "c78a84b65f6b4d20b5f466e31351723d",
+     "first_seen": 1796953430.8674011,
+     "last_seen": 1796953430.8674011,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_riichi",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 110.3,
+     "id": "2591b133bf434d1aa1781e13815627df",
+     "session": "c78a84b65f6b4d20b5f466e31351723d",
+     "first_seen": 1796953430.9777217,
+     "last_seen": 1796953430.9777217,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_builder_chats",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 0.8,
+     "id": "fa5f5c8b9e6648e8aa798b5dc5f33a15",
+     "session": "c78a84b65f6b4d20b5f466e31351723d",
+     "first_seen": 1796953430.978526,
+     "last_seen": 1796953430.978526,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_purge_reconcile",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 0.8,
+     "id": "db9c502c0bbe4cb897e4c6fbb0ea8e4b",
+     "session": "c78a84b65f6b4d20b5f466e31351723d",
+     "first_seen": 1796953430.9794421,
+     "last_seen": 1796953430.9794421,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_total",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1852.9,
+     "id": "c05053363f88408d9dfbea7686068832",
+     "session": "c78a84b65f6b4d20b5f466e31351723d",
+     "first_seen": 1796953430.9795406,
+     "last_seen": 1796953430.9795406,
      "count": 1
     },
     {
@@ -3733,10 +3901,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "6d7b3460dea44594b2480cc81131efec",
-     "session": "e6cfdf446b3c49c6977f398059e82d1a",
-     "first_seen": 1796064743.0334013,
-     "last_seen": 1796064743.0334013,
+     "id": "ecc24a22a7964682aa0f304c6a34992c",
+     "session": "c78a84b65f6b4d20b5f466e31351723d",
+     "first_seen": 1796953797.0458882,
+     "last_seen": 1796953797.0458882,
      "count": 1
     }
    ]
