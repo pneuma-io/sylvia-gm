@@ -534,22 +534,24 @@ pub(crate) struct Dictation(Mutex<Registry>, PathBuf);
 
 /// A development build's speech worker is the workspace owner's `--dictation-worker`. A release
 /// build's is the bundled owner.
-#[cfg(debug_assertions)]
+#[cfg(all(windows, debug_assertions))]
 fn development_rust_worker() -> Option<PathBuf> {
     crate::development_rust_owner().ok()
 }
 
-#[cfg(not(debug_assertions))]
+#[cfg(all(windows, not(debug_assertions)))]
 fn development_rust_worker() -> Option<PathBuf> {
     None
 }
 
 /// Where a development worker finds its native speech libraries; a packaged worker looks beside
 /// itself.
+#[cfg(windows)]
 const RUST_WORKER_NATIVES: &str = "SYLVIA_DICTATION_NATIVE_DIR";
 
 /// The worker program and its first argument: a given owner, the development owner, or the owner
 /// beside the desktop executable.
+#[cfg(windows)]
 fn worker_program(
     given: Option<std::ffi::OsString>,
     rust: Option<PathBuf>,
@@ -571,44 +573,40 @@ fn worker_program(
 }
 
 // Only fixed entry points and cache paths enter argv; recording options travel over bounded stdin.
+#[cfg(windows)]
 fn command(cache: &Path) -> Result<Command, String> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        let adjacent = std::env::current_exe()
-            .map_err(|_| "unavailable")?
-            .parent()
-            .ok_or("unavailable")?
-            .join("sylvia-gm-owner.exe");
-        let (mut command, rust) = worker_program(
-            std::env::var_os("SYLVIA_GM_OWNER_EXECUTABLE"),
-            development_rust_worker(),
-            adjacent,
-        );
-        command.arg(cache).env_clear();
-        if rust {
-            if let Some(natives) = std::env::var_os(RUST_WORKER_NATIVES) {
-                command.env(RUST_WORKER_NATIVES, natives);
-            }
+    use std::os::windows::process::CommandExt;
+    let adjacent = std::env::current_exe()
+        .map_err(|_| "unavailable")?
+        .parent()
+        .ok_or("unavailable")?
+        .join("sylvia-gm-owner.exe");
+    let (mut command, rust) =
+        worker_program(std::env::var_os("SYLVIA_GM_OWNER_EXECUTABLE"), development_rust_worker(), adjacent);
+    command.arg(cache).env_clear();
+    if rust {
+        if let Some(natives) = std::env::var_os(RUST_WORKER_NATIVES) {
+            command.env(RUST_WORKER_NATIVES, natives);
         }
-        for key in ["SystemRoot", "WINDIR", "PATH", "TEMP", "TMP", "LOCALAPPDATA"] {
-            if let Some(value) = std::env::var_os(key) {
-                command.env(key, value);
-            }
+    }
+    for key in ["SystemRoot", "WINDIR", "PATH", "TEMP", "TMP", "LOCALAPPDATA"] {
+        if let Some(value) = std::env::var_os(key) {
+            command.env(key, value);
         }
-        command
-            .env("OMP_NUM_THREADS", "2")
-            .env("MKL_NUM_THREADS", "2")
-            .env("TOKENIZERS_PARALLELISM", "false")
-            .env("HF_HUB_OFFLINE", "1")
-            .env("HF_HUB_DISABLE_TELEMETRY", "1");
-        command.creation_flags(0x0800_0000);
-        Ok(command)
     }
-    #[cfg(not(windows))]
-    {
-        Err("unavailable".into())
-    }
+    command
+        .env("OMP_NUM_THREADS", "2")
+        .env("MKL_NUM_THREADS", "2")
+        .env("TOKENIZERS_PARALLELISM", "false")
+        .env("HF_HUB_OFFLINE", "1")
+        .env("HF_HUB_DISABLE_TELEMETRY", "1");
+    command.creation_flags(0x0800_0000);
+    Ok(command)
+}
+
+#[cfg(not(windows))]
+fn command(_cache: &Path) -> Result<Command, String> {
+    Err("unavailable".into())
 }
 
 fn valid_id(id: &str) -> bool {
@@ -649,7 +647,7 @@ impl Dictation {
         Arc::new(capture)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     pub(crate) fn capabilities(&self) -> Reply {
         self.capabilities_for(None)
     }
@@ -736,7 +734,7 @@ impl Dictation {
         Ok(())
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     fn start_with(&self, id: &str, engine: &str, command: Command) -> Result<(), String> {
         self.start_one_shot_with(id, engine, "default", command)
     }
@@ -773,7 +771,7 @@ impl Dictation {
         result
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     fn start_one_shot_with(
         &self,
         id: &str,

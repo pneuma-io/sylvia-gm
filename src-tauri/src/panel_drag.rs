@@ -21,12 +21,14 @@ struct Observation {
 
 impl Observation {
     // The first terminal input wins; Escape followed by releasing the mouse is still cancellation.
+    #[cfg(any(windows, test))]
     fn release(&mut self, point: Point) {
         if !self.cancelled && self.released.is_none() {
             self.released = Some(point);
         }
     }
 
+    #[cfg(any(windows, test))]
     fn cancel(&mut self) {
         if self.released.is_none() {
             self.cancelled = true;

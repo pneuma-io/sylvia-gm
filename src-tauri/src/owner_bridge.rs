@@ -1,5 +1,6 @@
 //! The owner process: launch, handshake, requests and collection.
 
+#[cfg(windows)]
 use crate::dictation;
 use crate::trust::trusted_caller;
 use hmac::{Hmac, Mac};
