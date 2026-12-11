@@ -1,8 +1,8 @@
-//! `RulesetRuntime(None, data)` from `runtime/_runtime.py`, its loading step only
-//! (`_parse_ruleset`): the tool and procedure tables a package runtime is checked against.
+//! A Ruleset runtime's loading step: the tool and procedure tables a package runtime is
+//! checked against.
 //!
-//! Python keeps whatever values the Ruleset holds (the dataclasses do no validation), so the
-//! fields here are the loaded [`Data`] as is. Execution comes later in the port.
+//! The tables keep whatever values the Ruleset holds (there is no validation here), so the
+//! fields are the loaded [`Data`] as is.
 
 use super::data_ops::{self, declared};
 use super::parameter_declarations::resolve_parameter_declarations;
@@ -10,7 +10,7 @@ use super::schema_validator::validate_parameter_declarations;
 use crate::error::{EngineError, EngineResult};
 use sylvia_base::yaml::Data;
 
-/// `ToolParameter`: one declared tool parameter, its fields as authored.
+/// One declared tool parameter, its fields as authored.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolParameter {
     pub name: Data,
@@ -29,7 +29,6 @@ pub struct ToolParameter {
     pub from_state: Data,
 }
 
-/// `ToolDef`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolDef {
     pub name: Data,
@@ -42,7 +41,6 @@ pub struct ToolDef {
     pub range: Data,
 }
 
-/// `ProcedureDef`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProcedureDef {
     pub name: Data,
@@ -56,16 +54,15 @@ pub struct ProcedureDef {
 /// The loaded tables, in the Ruleset's order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RuntimeTables {
-    /// The resolved Ruleset data (`runtime._ruleset`).
+    /// The resolved Ruleset data.
     pub ruleset: Vec<(Data, Data)>,
     pub tools: Vec<(Data, ToolDef)>,
     pub procedures: Vec<(Data, ProcedureDef)>,
-    /// `permanently_refused_tool_names`: tools whose first effect is a literal-false `require`.
+    /// Tools whose first effect is a literal-false `require`.
     pub permanently_refused: Vec<Data>,
 }
 
 impl RuntimeTables {
-    /// `runtime.tools.get(name)`.
     pub fn tool(&self, name: &str) -> Option<&ToolDef> {
         self.tools
             .iter()
@@ -74,7 +71,7 @@ impl RuntimeTables {
     }
 }
 
-/// `value.get(key, default) or default_when_falsy`.
+/// The key's value (`default` when absent), or `default_when_falsy` when that is falsy.
 fn get_or(map: &Data, key: &str, default: Data) -> Data {
     match map.get_str(key) {
         Some(value) if declared(value) => value.clone(),
@@ -86,9 +83,9 @@ fn get(map: &Data, key: &str, default: Data) -> Data {
     map.get_str(key).cloned().unwrap_or(default)
 }
 
-/// `for pd in value` over what `defn.get("parameters", []) or []` gives: the dicts among a
-/// list's items. A mapping iterates its keys and text its characters, neither of which is a
-/// dict; anything else is not iterable.
+/// The dicts among a `parameters` list's items (an absent or falsy value is an empty list).
+/// A mapping iterates its keys and text its characters, neither of which is a dict; anything
+/// else is not iterable.
 fn parameter_items(value: &Data) -> EngineResult<Vec<&Data>> {
     match value {
         Data::List(items) | Data::Tuple(items) | Data::Set(items) => {
@@ -101,8 +98,8 @@ fn parameter_items(value: &Data) -> EngineResult<Vec<&Data>> {
     }
 }
 
-/// `RulesetRuntime(None, data)`: Python raises `ValueError` with the declaration errors joined
-/// by `"; "`, or what building the tables raises.
+/// Builds the tables: a `ValueError` with the declaration errors joined by `"; "`, or what
+/// building the tables raises.
 pub fn load_runtime_tables(data: &[(Data, Data)]) -> EngineResult<RuntimeTables> {
     let declaration_errors = validate_parameter_declarations(data)?;
     if !declaration_errors.is_empty() {
@@ -183,8 +180,7 @@ pub fn load_runtime_tables(data: &[(Data, Data)]) -> EngineResult<RuntimeTables>
     Ok(RuntimeTables { ruleset, tools, procedures, permanently_refused })
 }
 
-/// `tool.effects and isinstance(tool.effects[0].get("require"), dict) and (condition is False
-/// or condition == "false")`.
+/// Whether the tool's first effect is a `require` whose condition is `false` or `"false"`.
 fn refused_from_the_start(effects: &Data) -> EngineResult<bool> {
     if !declared(effects) {
         return Ok(false);
