@@ -25,17 +25,15 @@ const ATTACHMENT_ID_PREFIX: &str = "~attach-";
 /// until one is granted, and `reconnect_stream` when an established attachment's heartbeat is
 /// refused. Answers before the attempt is admitted, or after it ends, carry no generation.
 #[derive(Debug, Clone)]
-pub struct Attachment {
+pub(crate) struct Attachment {
     pub campaign_id: String,
     pub attempt_id: String,
 }
 
 /// How to start the owner under test.
 #[derive(Debug, Clone, Default)]
-pub struct OwnerCommand {
-    /// Program to run.
+pub(crate) struct OwnerCommand {
     pub program: String,
-    /// Arguments.
     pub args: Vec<String>,
     /// Extra environment variables.
     pub env: Vec<(String, String)>,
@@ -47,13 +45,13 @@ pub struct OwnerCommand {
 }
 
 /// What a launch gave: a ready owner, or the owner's refusal and its exit code.
-pub enum Launch {
+pub(crate) enum Launch {
     Ready(Owner),
     Refused { reply: Json, exit_code: Option<i32> },
 }
 
 /// A running owner.
-pub struct Owner {
+pub(crate) struct Owner {
     child: Child,
     stdin: Option<ChildStdin>,
     lines: Receiver<Option<Json>>,
@@ -68,7 +66,7 @@ impl Owner {
     /// for example), send it and verify the handshake reply. A launch the owner refuses with a
     /// reply (`ok` is not true) is a result, not an error: the reply and the owner's exit code
     /// are returned.
-    pub fn launch_with(
+    pub(crate) fn launch_with(
         command: &OwnerCommand,
         database: &Path,
         owner_id: &str,
@@ -137,8 +135,8 @@ impl Owner {
 
         let mut ready = match owner.lines.recv_timeout(timeout) {
             Ok(Some(ready)) => ready,
-            // An owner that ends its launch without a reply (Python's "startup failed") is a
-            // refusal too, recorded with a null reply and its exit code.
+            // An owner that ends its launch without a reply is a refusal too, recorded with a null
+            // reply and its exit code.
             Ok(None) => {
                 let exit_code = owner.close(Duration::from_secs(60))?;
                 return Ok(Launch::Refused { reply: Json::Null, exit_code });
@@ -170,7 +168,7 @@ impl Owner {
     }
 
     /// Send a request without waiting for its reply.
-    pub fn request(&mut self, id: &str, method: &str, params: &Json) -> Result<(), String> {
+    pub(crate) fn request(&mut self, id: &str, method: &str, params: &Json) -> Result<(), String> {
         let mut request = JsonMap::new();
         request.insert("id".into(), id.into());
         request.insert("method".into(), method.into());
@@ -179,12 +177,12 @@ impl Owner {
     }
 
     /// Wait for the reply to `id`. Replies to other requests are kept for their own waiters.
-    pub fn reply(&mut self, id: &str, timeout: Duration) -> Result<Json, String> {
+    pub(crate) fn reply(&mut self, id: &str, timeout: Duration) -> Result<Json, String> {
         self.reply_attached(id, timeout, None)
     }
 
     /// [`Owner::reply`], keeping `attachment`'s narration stream attached meanwhile.
-    pub fn reply_attached(
+    pub(crate) fn reply_attached(
         &mut self,
         id: &str,
         timeout: Duration,
@@ -268,7 +266,7 @@ impl Owner {
     }
 
     /// Close the owner's input and wait for it to exit. Returns its exit code.
-    pub fn close(mut self, timeout: Duration) -> Result<Option<i32>, String> {
+    pub(crate) fn close(mut self, timeout: Duration) -> Result<Option<i32>, String> {
         drop(self.stdin.take());
         let deadline = Instant::now() + timeout;
         loop {

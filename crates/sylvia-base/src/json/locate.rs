@@ -3,8 +3,8 @@
 //!
 //! Sylvia shows these reasons to the model when a tool call's arguments are not JSON
 //! (`provider_tool_arguments_invalid_json` carries the reason, line, column and position), and in
-//! the refusals of files authors and players edit. Their wording and positions are fixed in 0.4.2,
-//! so the rules below are exact. Positions count characters (Unicode scalar values) from 0.
+//! the refusals of files authors and players edit. Their wording and positions are part of what
+//! those readers see, so the rules below are exact. Positions count characters (Unicode scalar values) from 0.
 //!
 //! Text is read as one value with optional whitespace (space, tab, line feed, carriage return)
 //! around it. The first rule broken gives the refusal:
@@ -35,7 +35,7 @@
 //!
 //! What JSON allows but a `serde_json` value cannot hold is refused only when nothing above
 //! applies: integers outside `i64`/`u64` and an escaped lone surrogate. Nesting of 128 levels or
-//! more stops the pass where it starts (`docs/rust-port/differences.md` rows 1, 3 and 4).
+//! more stops the pass where it starts (`docs/rust-port/differences.md` D13).
 
 use super::read::HookPolicy;
 use std::collections::HashSet;
@@ -60,7 +60,7 @@ pub(super) struct Located {
     /// The character index after the value (a raw read leaves what follows alone).
     pub end: usize,
     /// A number overflowed to infinity, or an accepted `NaN`/`Infinity` is part of the value
-    /// (a repeated key's replaced value no longer counts).
+    /// (not counting a repeated key's replaced value).
     pub non_finite: bool,
     /// The first part of the value `serde_json` cannot hold, if any.
     pub unsupported: Option<String>,

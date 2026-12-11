@@ -1,12 +1,13 @@
-//! The comparison tool's reusable parts, for crates that compare with Python below the owner.
+//! The comparison tool's reusable parts, for crates that compare with recordings below the owner.
 //!
 //! - [`dbdump`]: dump a SQLite database table by table in the recording format, so a store
-//!   test can compare a Rust-written database with a Python-written one the same way the
-//!   sessions do.
+//!   test can compare a database with a recorded one the same way the sessions do.
 //! - [`diff`]: normalise two recordings under declared rules and list where they differ.
 //! - [`journal_chain`]: whether a recorded database's context-ledger journal links up.
 //!
 //! The `sylvia-compare` executable (`main.rs`) builds on these.
+
+#![warn(unreachable_pub)]
 
 pub mod dbdump;
 pub mod diff;

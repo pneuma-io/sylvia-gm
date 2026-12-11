@@ -46,7 +46,7 @@ fn hooked_reads_keep_their_values_and_refusals() {
                         == Some(json::dumps(&hooked.value, Dump::DEFAULT.sorted(true)).as_str())
                         && want["non_finite"].as_bool() == Some(hooked.non_finite)
                 }
-                // Python reads it; Rust may only refuse it for a declared limit.
+                // 0.4.1 read it; Sylvia may only refuse it for a declared limit.
                 (Err(HookFailure::Unsupported(_)), want) => want.get("ok").is_some(),
                 _ => false,
             };

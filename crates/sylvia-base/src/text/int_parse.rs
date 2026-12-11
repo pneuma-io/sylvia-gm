@@ -1,19 +1,16 @@
-//! `int(text)` for a `str`, base 10, as CPython 3.12 parses it (`PyLong_FromUnicodeObject`),
-//! and the conversion step it shares with `float(text)`.
+//! A base-10 integer from number text, and the digit conversion it shares with [`super::parse_float`].
 
 use super::repr::repr_200;
 use super::whitespace::is_space;
 
-// Generated; kept exactly as the generator writes it.
 #[rustfmt::skip]
 #[path = "digit_table.rs"]
 mod table;
 
-/// A `ValueError` from `int(text)` or `float(text)`; `message` is its `str()`, as CPython words it.
+/// Number text that does not parse, with the message authors and the model are shown.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct ValueError {
-    /// `str(error)`.
     pub message: String,
 }
 
@@ -23,9 +20,9 @@ impl ValueError {
     }
 }
 
-/// `_PyUnicode_TransformDecimalAndSpaceToASCII`, the first step of both `int(text)` and
-/// `float(text)`: ASCII stays as it is, other whitespace becomes a space, a decimal digit of any
-/// script becomes its ASCII digit, and anything else becomes `?` (which neither parser accepts).
+/// The first step of both number parsers: ASCII stays as it is, other whitespace becomes a
+/// space, a decimal digit of any script becomes its ASCII digit, and anything else becomes `?`
+/// (which neither parser accepts).
 pub(super) fn decimal_and_space_to_ascii(text: &str) -> Vec<u8> {
     text.chars()
         .map(|c| {
@@ -42,16 +39,16 @@ pub(super) fn decimal_and_space_to_ascii(text: &str) -> Vec<u8> {
         .collect()
 }
 
-/// `Py_ISSPACE`: the ASCII whitespace C's `isspace` knows, which the number parsers strip. It
-/// leaves out `\x1c`-`\x1f`, which `str.isspace()` accepts.
+/// The ASCII whitespace the number parsers strip: C's `isspace`, without the `\x1c`-`\x1f`
+/// that [`super::is_space`] counts.
 pub(super) fn is_ascii_c_space(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r')
 }
 
-/// `sys.get_int_max_str_digits()` default: the most decimal digits `int()` converts.
+/// The most decimal digits [`parse_int`] converts.
 pub const INT_MAX_STR_DIGITS: usize = 4300;
 
-/// `unicodedata.decimal(c, None)`: the value of a decimal digit (category Nd) of any script.
+/// The value of a decimal digit (category Nd) of any script.
 pub fn decimal(c: char) -> Option<u32> {
     let code = u32::from(c);
     let index = table::DECIMAL_ZEROS.partition_point(|zero| *zero <= code);
@@ -62,21 +59,19 @@ pub fn decimal(c: char) -> Option<u32> {
     (offset < 10).then_some(offset)
 }
 
-/// The one message the port gives when an integer from content, the model or the player, or a
-/// result computed from one, lies outside the signed 64-bit range (`differences.md` row 5).
-/// Python computes such integers exactly.
+/// The one message given when an integer from content, the model or the player, or a result
+/// computed from one, lies outside the signed 64-bit range.
 pub const INT_RANGE_MESSAGE: &str = "integer result exceeds the supported 64-bit range";
 
 /// Why [`parse_int`] gave no `i64`.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum IntParseError {
-    /// Python raises this `ValueError` too.
     #[error("{0}")]
     Invalid(ValueError),
-    /// Python returns an exact integer beyond the `i64` range, below zero when `negative`.
-    /// A caller that only compares the value with a limit takes Python's branch by treating it
-    /// as beyond every limit on that side; a caller that stores it or computes with it refuses
-    /// it with [`IntParseError::refusal`].
+    /// A valid integer beyond the `i64` range, below zero when `negative`. A caller that only
+    /// compares the value with a limit treats it as beyond every limit on that side
+    /// ([`IntParseError::bound_for_comparison`]); a caller that stores it or computes with it
+    /// refuses it ([`IntParseError::refusal`]).
     #[error("{INT_RANGE_MESSAGE}")]
     OutOfRange {
         /// The integer is below `i64::MIN` (otherwise above `i64::MAX`).
@@ -85,7 +80,7 @@ pub enum IntParseError {
 }
 
 impl IntParseError {
-    /// The error a storing or computing caller raises: Python's `ValueError` for invalid text,
+    /// The error a storing or computing caller gives: the invalid-text message, or
     /// [`INT_RANGE_MESSAGE`] for an integer beyond `i64`.
     pub fn refusal(&self) -> ValueError {
         match self {
@@ -106,11 +101,10 @@ impl IntParseError {
     }
 }
 
-/// `int(text)`.
-///
-/// After the digit and whitespace conversion it shares with `float()`, CPython accepts ASCII
-/// whitespace, one sign, digits with single underscores between them, and ASCII whitespace.
-/// Anything else is `invalid literal for int() with base 10: %.200R` of the original text. A
+/// A base-10 integer: after the digit and whitespace conversion it shares with
+/// [`super::parse_float`], ASCII whitespace, one sign, digits with single underscores between
+/// them, and ASCII whitespace. Anything else is `invalid literal for int() with base 10: ` and
+/// the quoted text cut to 200 characters ([`super::repr_200`]). A
 /// valid string of more than 4,300 digits (underscores not counted) is refused with the
 /// int-max-str-digits message; an invalid one gets the invalid-literal message first. A valid
 /// integer outside `i64` is [`IntParseError::OutOfRange`], never a clamped value.

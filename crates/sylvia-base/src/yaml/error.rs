@@ -1,4 +1,4 @@
-//! YAML marks and errors, as `str(error)` words them (`MarkedYAMLError`'s layout).
+//! YAML marks and errors, and the text an error shows: its context, problem and marks.
 
 use std::sync::Arc;
 
@@ -19,7 +19,7 @@ impl std::fmt::Display for Mark {
     }
 }
 
-/// Which PyYAML error class.
+/// Which stage refused the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MarkedKind {
     Scanner,
@@ -29,7 +29,7 @@ pub enum MarkedKind {
 }
 
 impl MarkedKind {
-    /// The Python class name.
+    /// The error's kind as reports name it.
     pub fn class_name(self) -> &'static str {
         match self {
             Self::Scanner => "ScannerError",
@@ -40,7 +40,7 @@ impl MarkedKind {
     }
 }
 
-/// A `MarkedYAMLError` and its pieces.
+/// An error with a context, a problem and their marks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkedError {
     pub kind: MarkedKind,
@@ -64,7 +64,6 @@ impl MarkedError {
 }
 
 impl std::fmt::Display for MarkedError {
-    /// `MarkedYAMLError.__str__`.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut lines: Vec<String> = Vec::new();
         if let Some(context) = &self.context {
@@ -96,28 +95,27 @@ impl std::fmt::Display for MarkedError {
     }
 }
 
-/// Everything loading or dumping can raise.
+/// Everything loading or dumping can fail with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum YamlError {
-    /// `ReaderError`: a character YAML does not allow.
+    /// A character YAML does not allow.
     Reader { name: Arc<str>, position: usize, character: u32, reason: &'static str },
-    /// `ScannerError`, `ParserError`, `ComposerError`, `ConstructorError`.
+    /// A scanner, parser, composer or constructor error.
     Marked(MarkedError),
-    /// `RepresenterError` and `EmitterError` while dumping.
+    /// A value that can't be written.
     Dump { class: &'static str, message: String },
-    /// A Python built-in exception PyYAML lets through (`ValueError` from `int()`,
-    /// `KeyError` from the bool table, `AttributeError` for a malformed `!!timestamp`, ...), or
-    /// one raised by a caller's loader hook. `class` is the Python class name.
+    /// A value refused outside the marked stages (an integer out of range, a malformed
+    /// `!!timestamp`, ...), or by a caller's loader hook, with the kind reports name it by.
     Python { class: &'static str, message: String },
 }
 
 impl YamlError {
-    /// Whether Python would catch it as `yaml.YAMLError`.
+    /// Whether it is one of the marked YAML errors rather than a refused value.
     pub fn is_yaml_error(&self) -> bool {
         !matches!(self, Self::Python { .. })
     }
 
-    /// The Python class name.
+    /// The error's kind as reports name it.
     pub fn class_name(&self) -> &'static str {
         match self {
             Self::Reader { .. } => "ReaderError",
@@ -140,7 +138,6 @@ impl YamlError {
 }
 
 impl std::fmt::Display for YamlError {
-    /// `str(error)`.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Reader { name, position, character, reason } => write!(

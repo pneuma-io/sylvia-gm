@@ -1,5 +1,5 @@
 //! The stand-in's other wire formats: OpenAI Responses, Anthropic Messages and Gemini
-//! `generateContent`, beside Chat Completions (#117).
+//! `generateContent`, beside Chat Completions.
 //!
 //! Each request is read into the Chat Completions shape the stand-in's script reads
 //! (`messages` with `tool_calls` and `tool` results, `tools` as functions), so the same markers
