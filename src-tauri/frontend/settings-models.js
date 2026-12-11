@@ -109,10 +109,8 @@
         ? `New chats use ${chatDefaultsSummary(state.modelChoices[defaultIndex])}.`
         : 'Choose a default for new Builder and Game Master chats.';
   }
-  /**
-   * What new chats start with, in the words the Settings card uses.
-   * @param {ModelChoice} choice
-   */
+  // What new chats start with, in the words the Settings card uses.
+  /** @param {ModelChoice} choice */
   function chatDefaultsSummary(choice) {
     const start = window.SylviaChatStart;
     if (!start) return choice.model_name || choice.model_id;

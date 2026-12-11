@@ -711,11 +711,12 @@ const SylviaGMFrontend = (() => {
       customizationModel: () => newChatModelChoice(),
       error: friendlyCommandError,
       onStarted: openReadyCampaign,
-      onCustomize: async (
-        /** @type {{ title: string }} */ row,
-        /** @type {{ characters: { name: string }[] }} */ result,
-        /** @type {{ provider_id: string, model_id: string, operation_id?: string }} */ draftRequest,
-      ) => {
+      /**
+       * @param {{ title: string }} row
+       * @param {{ characters: { name: string }[] }} result
+       * @param {{ provider_id: string, model_id: string, operation_id?: string }} draftRequest
+       */
+      onCustomize: async (row, result, draftRequest) => {
         const draft = await startCampaignBuilder(draftRequest);
         if (!draft) throw new Error('Party files are saved, but campaign setup did not open. Retry to resume it.');
         setInlineStatus(
