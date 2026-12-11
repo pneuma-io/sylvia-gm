@@ -1721,7 +1721,7 @@ test('Stop waits for owner cancellation to settle before starting another reques
   const oldRequest = h.submitInput('First');
   const stopping = h.stop();
   await h.flush();
-  assert.equal(h.state.sessionActivities.get('a').phase, 'working');
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopping');
   assert.equal(h.node('stop-btn').disabled, true);
   h.pending.get(h.calls.submissions[0].attempt_id).reject(new Error('late cancellation'));
   await stopping;
