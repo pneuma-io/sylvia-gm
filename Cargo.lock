@@ -3690,6 +3690,7 @@ dependencies = [
  "num-bigint",
  "num-rational",
  "num-traits",
+ "proptest",
  "rand_mt",
  "serde",
  "serde_json",
