@@ -446,7 +446,7 @@
       phases.forEach((phase) => {
         timers.push(
           setTimeout(() => {
-            // A drawing that is no longer in the document (panel hidden or behind another tab) has stopped.
+            // A drawing out of the document (panel hidden or behind another tab) has stopped.
             if (!current() || !rigMotionAllowed() || !live.svg.isConnected) {
               live.finish();
               rigRuns.delete(key);
@@ -468,7 +468,7 @@
         }, at + 120),
       );
     });
-    // A rig whose stage is no longer drawn anywhere in this document (actor switch, panel hidden or behind another
+    // A rig whose stage isn't drawn anywhere in this document (actor switch, panel hidden or behind another
     // tab) stops, and what was observed for it is forgotten: when it returns, its first sight is the current committed
     // state, never a replay of commits made while it was absent. A drawing still live elsewhere keeps its owner.
     const shown = (key) => {

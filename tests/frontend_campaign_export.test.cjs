@@ -1,4 +1,4 @@
-// #603: while the desktop host writes a campaign export, the page says it is in progress.
+// While the desktop host writes a campaign export, the page says it is in progress.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');

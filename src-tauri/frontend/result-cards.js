@@ -23,6 +23,26 @@
   const { respondToPlayerAction } = lateBound('SylviaPlayLoop', ['respondToPlayerAction']);
   // ---- End of imports ----
 
+  /** A saved tool result as the owner projects it; each reader checks the fields it uses. */
+  /** @typedef {Record<string, any>} ToolContent */
+  /**
+   * How an application result shows in the chronology.
+   * @typedef {object} ResultPresentation
+   * @property {boolean} [feedback]  a one-line notice instead of a card
+   * @property {string} [title]
+   * @property {string} [summary]
+   * @property {string} [detail]
+   * @property {string} [preview]
+   * @property {string[]} [actions]
+   * @property {string} [campaignPlanId]
+   * @property {string} [setupId]
+   * @property {string} [testDetails]
+   */
+
+  /**
+   * @param {ToolContent | null | undefined} content
+   * @returns {ResultPresentation | null}
+   */
   function toolPresentation(content) {
     const toolName = String((content && content.tool_name) || '');
     const result = content && content.result && typeof content.result === 'object' ? content.result : content || {};
@@ -38,8 +58,9 @@
     }
     if (tests && typeof tests === 'object') {
       const scenarios = Array.isArray(tests.scenarios) ? tests.scenarios : [];
-      const passed = scenarios.filter((item) => item.status === 'passed').length;
+      const passed = scenarios.filter((/** @type {ToolContent} */ item) => item.status === 'passed').length;
       const status = String(tests.status || 'error');
+      /** @type {Record<string, string>} */
       const labels = {
         passed: 'Ruleset tests passed',
         failed: 'Ruleset tests failed',
@@ -49,7 +70,7 @@
         timed_out: 'Ruleset tests timed out',
       };
       const lines = [];
-      const value = (item) => JSON.stringify(item)?.slice(0, 2000) ?? 'unavailable';
+      const value = (/** @type {unknown} */ item) => JSON.stringify(item)?.slice(0, 2000) ?? 'unavailable';
       for (const scenario of scenarios) {
         for (const step of scenario.steps || []) {
           for (const failure of step.failures || []) {
@@ -117,12 +138,12 @@
     }
     if (toolName === 'discover_campaign_content') {
       const items = Array.isArray(result.items) ? result.items : [];
-      const plans = items.filter((item) => item && item.kind === 'campaign_plan');
+      const plans = items.filter((/** @type {ToolContent | null} */ item) => item && item.kind === 'campaign_plan');
       const directSetup = plans.length === 1 ? plans[0] : null;
       return {
         title: 'Campaign content searched',
         summary: plans.length
-          ? plans.map((item) => item.title || item.id).join(', ')
+          ? plans.map((/** @type {ToolContent} */ item) => item.title || item.id).join(', ')
           : items.length
             ? `${items.length} matching artifacts`
             : 'No matching content',
@@ -163,7 +184,7 @@
         detail: ready
           ? 'Review and select the saved artifact to continue.'
           : result.boundary_conflicts
-              .filter((item) => typeof item === 'string')
+              .filter((/** @type {unknown} */ item) => typeof item === 'string')
               .slice(0, 16)
               .join('\n'),
       };
@@ -327,8 +348,7 @@
             : `Builder could not ${toolName === 'copy_builder_reference' ? 'copy' : 'read'} a selected reference. Saved work is kept. Check the selected source${toolName === 'copy_builder_reference' ? ' and draft workspace' : ''} before continuing.`,
       };
     }
-    // A draft that fails its check is work in progress the Builder goes on to correct, not a
-    // refused action (#616).
+    // A draft that fails its check is work in progress the Builder goes on to correct, not a refused action.
     if (
       rejected &&
       ['check_ruleset_draft', 'check_campaign_setting_draft', 'check_campaign_plan_draft'].includes(toolName)
@@ -350,6 +370,10 @@
     // pending choice and narration have their own renderers; keep this receipt silent.
     return null;
   }
+  /**
+   * @param {unknown} value
+   * @returns {number | null}
+   */
   function finiteProjectedNumber(value) {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
   }
@@ -357,6 +381,7 @@
 
   // Display saved Ruleset fields without reading current entities or calculating an outcome.
   // Show only the recorded equation; the renderer never rolls, sums modifiers or judges success.
+  /** @param {ToolContent | null | undefined} content */
   function recordedCheckPresentation(content) {
     const parameters =
       content && content.parameters && typeof content.parameters === 'object' ? content.parameters : {};
@@ -364,7 +389,8 @@
     const context = result.context && typeof result.context === 'object' ? result.context : {};
     const dice = context._d20_test && typeof context._d20_test === 'object' ? context._d20_test : {};
     const rawSkill = typeof parameters.skill === 'string' ? parameters.skill : '';
-    const displayName = (value) => value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const displayName = (/** @type {string} */ value) =>
+      value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
     const skill = displayName(rawSkill);
     const ability = typeof parameters.ability === 'string' ? displayName(parameters.ability) : '';
     const actorData =
@@ -381,7 +407,7 @@
     const dieTotal = finiteProjectedNumber(dice.total);
     const dc = finiteProjectedNumber(parameters.target_number);
     const results = Array.isArray(dice.results)
-      ? dice.results.map(finiteProjectedNumber).filter((value) => value !== null)
+      ? dice.results.map(finiteProjectedNumber).filter((/** @type {number | null} */ value) => value !== null)
       : [];
     const modifier = finiteProjectedNumber(dice.modifier);
     const guidance = finiteProjectedNumber(context._guidance_bonus);
@@ -397,7 +423,11 @@
           : disadvantage
             ? 'Disadvantage'
             : 'Normal';
-    const row = (label, value, emphasis = false) => ({ label, value, emphasis });
+    const row = (/** @type {unknown} */ label, /** @type {unknown} */ value, emphasis = false) => ({
+      label,
+      value,
+      emphasis,
+    });
     const summary = [row('Outcome', outcome, true)];
     if (actor) summary.push(row('Actor', actor));
     if (ability) summary.push(row('Ability', ability));
@@ -434,6 +464,10 @@
           : `${skill || ability || 'D20'} check`;
     return { version: 1, footprint: 'compact', title, summary, details, details_label: 'Calculation', actions: [] };
   }
+  /**
+   * @param {ToolContent | null | undefined} content
+   * @param {string} key  the card's chronology attributes
+   */
   function toolResultMarkup(content, key) {
     if (content?.kind === 'working_context_checkpoint') {
       return applicationResultMarkup(
@@ -478,6 +512,10 @@
       return applicationResultMarkup({ feedback: true, summary: 'The saved Ruleset result cannot be displayed.' }, key);
     return '';
   }
+  /**
+   * @param {ResultPresentation | null} presentation
+   * @param {string} key
+   */
   function applicationResultMarkup(presentation, key) {
     if (!presentation) return '';
     if (presentation.feedback) {
@@ -531,38 +569,46 @@
       actionMarkup + preview + testDetails,
     );
   }
+  /** @param {any} container  the chronology, whose result cards this file rendered */
   function wireBuilderResultActions(container) {
-    container.querySelectorAll('[data-builder-result-action="preview_campaign_plan"]').forEach((button) =>
-      replaceClickHandler(button, () => {
-        const preview = button.closest('.result-card').querySelector('.campaign-plan-preview');
-        if (!preview) return;
-        preview.hidden = !preview.hidden;
-        button.textContent = preview.hidden ? 'Preview' : 'Hide preview';
-      }),
-    );
-    for (const action of ['configure_campaign', 'use_campaign_plan']) {
-      container.querySelectorAll(`[data-builder-result-action="${action}"]`).forEach((button) =>
-        replaceClickHandler(button, async () => {
-          const planId = button.dataset.campaignPlanId;
-          if (button.disabled) return;
-          if (!planId) {
-            if (action === 'use_campaign_plan') await finalizeSelectedConstruction();
-            return;
-          }
-          button.disabled = true;
-          try {
-            if (!state.activeCampaignId || state.constructionDraftId !== state.activeCampaignId) {
-              const draft = await startCampaignBuilder();
-              if (!draft) return;
-            }
-            await showConstructionPanel(planId);
-          } finally {
-            button.disabled = false;
-          }
+    container
+      .querySelectorAll('[data-builder-result-action="preview_campaign_plan"]')
+      .forEach((/** @type {HTMLButtonElement} */ button) =>
+        replaceClickHandler(button, () => {
+          const preview = /** @type {Element} */ (button.closest('.result-card')).querySelector(
+            '.campaign-plan-preview',
+          );
+          if (!preview) return;
+          preview.hidden = !preview.hidden;
+          button.textContent = preview.hidden ? 'Preview' : 'Hide preview';
         }),
       );
+    for (const action of ['configure_campaign', 'use_campaign_plan']) {
+      container
+        .querySelectorAll(`[data-builder-result-action="${action}"]`)
+        .forEach((/** @type {HTMLButtonElement} */ button) =>
+          replaceClickHandler(button, async () => {
+            const planId = button.dataset.campaignPlanId;
+            if (button.disabled) return;
+            if (!planId) {
+              if (action === 'use_campaign_plan') await finalizeSelectedConstruction();
+              return;
+            }
+            button.disabled = true;
+            try {
+              if (!state.activeCampaignId || state.constructionDraftId !== state.activeCampaignId) {
+                const draft = await startCampaignBuilder();
+                if (!draft) return;
+              }
+              await showConstructionPanel(planId);
+            } finally {
+              button.disabled = false;
+            }
+          }),
+        );
     }
   }
+  /** @param {ToolContent} content */
   function packageActivityLabel(content) {
     const result = content.result || {};
     const label = result.activity_label;
@@ -575,9 +621,11 @@
       return null;
     return typeof label === 'string' && label.trim() && label.length <= 80 ? label : null;
   }
+  /** @param {Record<string, any> | null | undefined} equation */
   function resultEquationMarkup(equation) {
     if (!equation) return '';
     const { die_sides: sides, roll, modifier, total } = equation;
+    /** @type {Record<number, string>} */
     const shapes = {
       4: '<polygon points="24,3 45,43 3,43"/>',
       6: '<rect x="5" y="5" width="38" height="38" rx="5"/>',
@@ -589,7 +637,7 @@
         '<path class="result-die-facets" d="M24 2L24 9L4 12L8 35L24 46L40 35L44 12L24 9L8 35L40 35L24 9M4 35L8 35M40 35L44 35"/>',
     };
     const signed = modifier >= 0 ? `+${modifier}` : String(modifier);
-    const die = (face) => {
+    const die = (/** @type {unknown} */ face) => {
       const label = `D${sides} roll: ${face}`;
       return (
         `<svg class="result-die" viewBox="0 0 48 48" role="img" aria-label="${escapeHtml(label)}">` +
@@ -610,6 +658,15 @@
       `<div class="result-total">${escapeHtml(String(total))}<div class="result-equation-label">Total</div></div></div></div>`
     );
   }
+  /**
+   * Validate a saved Ruleset card and render it, or return null when it does not validate.
+   * @param {Record<string, any> | null | undefined} card  unvalidated until the checks below
+   * @param {string} key
+   * @param {string | null} [sourceActionId]
+   * @param {unknown[] | null} [actionAvailability]
+   * @param {unknown[] | null} [actionReasons]
+   * @param {string} [extraMarkup]
+   */
   function rulesetCardMarkup(
     card,
     key,
@@ -618,12 +675,12 @@
     actionReasons = null,
     extraMarkup = '',
   ) {
-    const scalar = (value) =>
+    const scalar = (/** @type {unknown} */ value) =>
       value === null ||
       typeof value === 'string' ||
       typeof value === 'boolean' ||
       (typeof value === 'number' && Number.isFinite(value));
-    const equationValid = (equation) =>
+    const equationValid = (/** @type {Record<string, any> | null | undefined} */ equation) =>
       equation &&
       Number.isInteger(equation.die_sides) &&
       equation.die_sides >= 2 &&
@@ -635,8 +692,10 @@
         (Array.isArray(equation.rolls) &&
           equation.rolls.length >= 1 &&
           equation.rolls.length <= 64 &&
-          equation.rolls.every((face) => Number.isInteger(face) && face >= 1 && face <= equation.die_sides)));
-    const rowsValid = (rows) =>
+          equation.rolls.every(
+            (/** @type {number} */ face) => Number.isInteger(face) && face >= 1 && face <= equation.die_sides,
+          )));
+    const rowsValid = (/** @type {unknown} */ rows) =>
       Array.isArray(rows) &&
       rows.every(
         (row) =>
@@ -657,7 +716,9 @@
       (card.subtitle !== undefined && typeof card.subtitle !== 'string') ||
       (card.equation !== undefined && !equationValid(card.equation)) ||
       (card.equations !== undefined &&
-        (!rowsValid(card.equations) || card.equations.length > 16 || card.equations.some((row) => !row.equation))) ||
+        (!rowsValid(card.equations) ||
+          card.equations.length > 16 ||
+          card.equations.some((/** @type {ToolContent} */ row) => !row.equation))) ||
       !rowsValid(card.summary) ||
       !rowsValid(card.details) ||
       !Array.isArray(card.actions) ||
@@ -672,9 +733,9 @@
       )
     )
       return null;
-    const valueText = (value) =>
+    const valueText = (/** @type {unknown} */ value) =>
       value === null ? '—' : String(typeof value === 'number' ? presentNumber(value) : value);
-    const equationRowKey = (row) =>
+    const equationRowKey = (/** @type {Record<string, any>} */ row) =>
       JSON.stringify([
         row.label,
         row.value,
@@ -692,7 +753,10 @@
         const identity = equationRowKey(row);
         promotedEquations.set(identity, (promotedEquations.get(identity) || 0) + 1);
       });
-    const rowsMarkup = (rows, textOnlyEquations = null) =>
+    const rowsMarkup = (
+      /** @type {Record<string, any>[]} */ rows,
+      /** @type {Map<string, number> | null} */ textOnlyEquations = null,
+    ) =>
       rows
         .map((row) => {
           const value = Array.isArray(row.value) ? row.value.map(valueText).join(', ') : valueText(row.value);
@@ -709,8 +773,10 @@
               ? ''
               : `<span class="result-card-label">${escapeHtml(label)}</span>`;
           const identity = row.equation && textOnlyEquations ? equationRowKey(row) : null;
-          const remaining = identity === null ? 0 : textOnlyEquations.get(identity) || 0;
-          if (remaining) textOnlyEquations.set(identity, remaining - 1);
+          const remaining =
+            identity === null ? 0 : /** @type {Map<string, number>} */ (textOnlyEquations).get(identity) || 0;
+          if (remaining)
+            /** @type {Map<string, number>} */ (textOnlyEquations).set(/** @type {string} */ (identity), remaining - 1);
           if (row.equation && !remaining) {
             return (
               `<div class="result-card-roll-row${row.emphasis ? ' result-card-emphasis' : ''}">` +
@@ -773,8 +839,9 @@
     );
   }
   // Execute saved card requests through current owner admission, never through DOM tool arguments.
+  /** @param {any} container  the chronology, whose result cards this file rendered */
   function wireResultCardActions(container) {
-    container.querySelectorAll('[data-result-card-button-index]').forEach((button) => {
+    container.querySelectorAll('[data-result-card-button-index]').forEach((/** @type {HTMLButtonElement} */ button) => {
       replaceClickHandler(button, async () => {
         const sourceActionId = button.dataset.resultCardSourceActionId;
         const buttonIndex = Number(button.dataset.resultCardButtonIndex);
