@@ -1,8 +1,8 @@
 //! Host commands: a session's turns, streams, Stop, Retry and reconnect, and its display reads.
 
+use crate::owner_bridge::owner_call_async;
 use serde_json::{json, Value};
 use tauri::WebviewWindow;
-use crate::owner_bridge::owner_call_async;
 
 #[tauri::command]
 pub async fn display_snapshot(
@@ -10,22 +10,13 @@ pub async fn display_snapshot(
     campaign_id: String,
     load_id: Option<String>,
 ) -> Result<Value, String> {
-    owner_call_async(
-        window,
-        "display_snapshot",
-        json!({"campaign_id": campaign_id, "load_id": load_id}),
-    )
-    .await
+    owner_call_async(window, "display_snapshot", json!({"campaign_id": campaign_id, "load_id": load_id}))
+        .await
 }
 
 #[tauri::command]
 pub async fn snapshot(window: WebviewWindow, campaign_id: String) -> Result<Value, String> {
-    owner_call_async(
-        window.clone(),
-        "snapshot",
-        json!({"campaign_id": campaign_id}),
-    )
-    .await
+    owner_call_async(window.clone(), "snapshot", json!({"campaign_id": campaign_id})).await
 }
 
 #[tauri::command]
@@ -80,12 +71,7 @@ pub async fn session_history_page(
 
 #[tauri::command]
 pub async fn session_context(window: WebviewWindow, session_id: String) -> Result<Value, String> {
-    owner_call_async(
-        window.clone(),
-        "session_context",
-        json!({"session_id": session_id}),
-    )
-    .await
+    owner_call_async(window.clone(), "session_context", json!({"session_id": session_id})).await
 }
 
 #[tauri::command]
@@ -119,6 +105,10 @@ pub async fn steer_session(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn submit_session_input(
     window: WebviewWindow,
     session_id: String,
@@ -388,20 +378,10 @@ pub async fn start_dm_session(
 
 #[tauri::command]
 pub async fn stop_agent_session(window: WebviewWindow, session_id: String) -> Result<Value, String> {
-    owner_call_async(
-        window.clone(),
-        "stop_agent_session",
-        json!({"session_id": session_id}),
-    )
-    .await
+    owner_call_async(window.clone(), "stop_agent_session", json!({"session_id": session_id})).await
 }
 
 #[tauri::command]
 pub async fn resume_agent_session(window: WebviewWindow, session_id: String) -> Result<Value, String> {
-    owner_call_async(
-        window.clone(),
-        "resume_agent_session",
-        json!({"session_id": session_id}),
-    )
-    .await
+    owner_call_async(window.clone(), "resume_agent_session", json!({"session_id": session_id})).await
 }

@@ -1,11 +1,11 @@
 //! Host commands: Builder chats, guided creation, import repair and character cards.
 
+use crate::commands::files::file_dialog;
+use crate::owner_bridge::owner_call_async;
+use crate::trust::trusted_caller;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use tauri::WebviewWindow;
-use crate::owner_bridge::owner_call_async;
-use crate::trust::trusted_caller;
-use crate::commands::files::file_dialog;
 
 #[tauri::command]
 pub async fn builder_chat_index(window: WebviewWindow) -> Result<Value, String> {
@@ -53,22 +53,12 @@ pub async fn rename_builder_chat(
 
 #[tauri::command]
 pub async fn archive_builder_chat(window: WebviewWindow, session_id: String) -> Result<Value, String> {
-    owner_call_async(
-        window,
-        "archive_builder_chat",
-        json!({"session_id": session_id}),
-    )
-    .await
+    owner_call_async(window, "archive_builder_chat", json!({"session_id": session_id})).await
 }
 
 #[tauri::command]
 pub async fn restore_builder_chat(window: WebviewWindow, session_id: String) -> Result<Value, String> {
-    owner_call_async(
-        window,
-        "restore_builder_chat",
-        json!({"session_id": session_id}),
-    )
-    .await
+    owner_call_async(window, "restore_builder_chat", json!({"session_id": session_id})).await
 }
 
 #[tauri::command]
@@ -88,14 +78,19 @@ pub async fn delete_builder_chat(
 #[tauri::command]
 pub async fn preview_character_card_file(window: WebviewWindow) -> Result<Value, String> {
     trusted_caller(&window)?;
-    let Some(source) = file_dialog(&window)
-        .add_filter("Character Card JSON / PNG", &["json", "png"]).pick_file().await
-    else { return Ok(json!({"status":"cancelled"})); };
+    let Some(source) =
+        file_dialog(&window).add_filter("Character Card JSON / PNG", &["json", "png"]).pick_file().await
+    else {
+        return Ok(json!({"status":"cancelled"}));
+    };
     owner_call_async(window, "preview_character_card_file", json!({"source_path":source.path()})).await
 }
 
 #[tauri::command]
-pub async fn confirm_character_card_import(window: WebviewWindow, source_sha256: String) -> Result<Value, String> {
+pub async fn confirm_character_card_import(
+    window: WebviewWindow,
+    source_sha256: String,
+) -> Result<Value, String> {
     owner_call_async(window, "confirm_character_card_import", json!({"source_sha256":source_sha256})).await
 }
 
@@ -129,19 +124,13 @@ pub async fn ingest_builder_sources(
 ) -> Result<Value, String> {
     trusted_caller(&window)?;
     let Some(sources) = file_dialog(&window)
-        .add_filter(
-            "Builder sources",
-            &["txt", "md", "json", "yaml", "yml", "csv", "pdf"],
-        )
+        .add_filter("Builder sources", &["txt", "md", "json", "yaml", "yml", "csv", "pdf"])
         .pick_files()
         .await
     else {
         return Ok(json!({"status": "cancelled"}));
     };
-    let sources: Vec<PathBuf> = sources
-        .iter()
-        .map(|source| source.path().to_path_buf())
-        .collect();
+    let sources: Vec<PathBuf> = sources.iter().map(|source| source.path().to_path_buf()).collect();
     owner_call_async(
         window,
         "ingest_builder_sources",
@@ -155,6 +144,10 @@ pub async fn ingest_builder_sources(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn start_guided_creation_subflow(
     window: WebviewWindow,
     operation_id: String,
@@ -199,7 +192,7 @@ pub async fn start_guided_creation_subflow(
     .await
 }
 
-/// A one-prompt build's progress (#722), read from the Interview's Plan chat.
+/// A one-prompt build's progress, read from the Interview's Plan chat.
 #[tauri::command]
 pub async fn one_prompt_build_status(
     window: WebviewWindow,
@@ -214,7 +207,7 @@ pub async fn one_prompt_build_status(
     .await
 }
 
-/// Save the proposal cards the player kept as character cards (#722).
+/// Save the proposal cards the player kept as character cards.
 #[tauri::command]
 pub async fn adopt_proposed_characters(
     window: WebviewWindow,
@@ -262,7 +255,10 @@ pub async fn return_guided_creation_subflow(
 }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn character_chat(
     window: WebviewWindow,
     action: String,

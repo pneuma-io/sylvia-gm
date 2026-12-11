@@ -1,12 +1,12 @@
 //! Host commands: campaigns, from creation and ready campaigns to lifecycle, export and recovery.
 
-use serde_json::{json, Value};
-use tauri::{Emitter, State, WebviewWindow};
-use crate::owner_bridge::{owner_call_async, OwnerBridge};
-use crate::trust::trusted_caller;
 use crate::commands::files::{
     campaign_export_file_name, export_finished, export_started, file_dialog, handoff_export_archive,
 };
+use crate::owner_bridge::{owner_call_async, OwnerBridge};
+use crate::trust::trusted_caller;
+use serde_json::{json, Value};
+use tauri::{Emitter, State, WebviewWindow};
 
 #[tauri::command]
 pub async fn campaign_index(window: WebviewWindow) -> Result<Value, String> {
@@ -107,6 +107,10 @@ pub async fn navigate_guided_campaign_draft(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn advance_guided_campaign_draft(
     window: WebviewWindow,
     operation_id: String,
@@ -234,6 +238,10 @@ pub async fn customize_ready_campaign(window: WebviewWindow, command: Value) -> 
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn start_guided_campaign(
     window: WebviewWindow,
     _state: State<'_, OwnerBridge>,
@@ -263,7 +271,7 @@ pub async fn start_guided_campaign(
         "companion_ids": companion_ids,
         "construction_intent": construction_intent,
     });
-    // A typed No Ruleset Player Character (#571); absent otherwise, as before.
+    // Only a No Ruleset campaign sends a typed Player Character.
     if let Some(player_character) = player_character {
         command["player_character"] = player_character;
     }
@@ -320,12 +328,7 @@ pub async fn finalize_campaign_construction(
 
 #[tauri::command]
 pub async fn catalog(window: WebviewWindow, campaign_id: String) -> Result<Value, String> {
-    owner_call_async(
-        window.clone(),
-        "catalog",
-        json!({"campaign_id": campaign_id}),
-    )
-    .await
+    owner_call_async(window.clone(), "catalog", json!({"campaign_id": campaign_id})).await
 }
 
 pub(crate) async fn lifecycle_call(
@@ -415,15 +418,8 @@ pub async fn restore_trashed_campaign(
     campaign_id: String,
     expected_revision: u64,
 ) -> Result<Value, String> {
-    lifecycle_call(
-        &window,
-        "restore_trashed_campaign",
-        operation_id,
-        campaign_id,
-        expected_revision,
-        None,
-    )
-    .await
+    lifecycle_call(&window, "restore_trashed_campaign", operation_id, campaign_id, expected_revision, None)
+        .await
 }
 
 #[tauri::command]
@@ -470,12 +466,7 @@ pub async fn purge_campaign(
 
 #[tauri::command]
 pub async fn backup_authority(window: WebviewWindow, backup_id: String) -> Result<Value, String> {
-    owner_call_async(
-        window.clone(),
-        "backup_database",
-        json!({"backup_id": backup_id}),
-    )
-    .await
+    owner_call_async(window.clone(), "backup_database", json!({"backup_id": backup_id})).await
 }
 
 #[tauri::command]
@@ -530,10 +521,11 @@ pub async fn export_campaign_file(
     if confirmed != rfd::MessageDialogResult::Ok {
         return Ok(json!({"status": "cancelled"}));
     }
-    let title = tauri::async_runtime::spawn_blocking(move || title_receiver.recv_timeout(TITLE_WAIT).ok().flatten())
-        .await
-        .ok()
-        .flatten();
+    let title =
+        tauri::async_runtime::spawn_blocking(move || title_receiver.recv_timeout(TITLE_WAIT).ok().flatten())
+            .await
+            .ok()
+            .flatten();
     let suggested = campaign_export_file_name(title.as_deref());
     let Some(destination) = file_dialog(&window)
         .add_filter("Sylvia GM Campaign", &["sylvia-gm-campaign"])
@@ -546,7 +538,7 @@ pub async fn export_campaign_file(
     let destination = destination.path().to_path_buf();
     // A close while this runs waits for it instead of reporting an unresponsive owner.
     let mut export = export_started(&window, &destination);
-    // The page shows "Exporting…" from here until the command returns (frontend half of #603).
+    // The page shows "Exporting…" from here until the command returns.
     let _ = window.emit("campaign-export-writing", json!({"export_id": &export_id}));
     let exported = async {
         let payload = owner_call_async(
@@ -599,15 +591,10 @@ pub async fn recover_campaign(
 }
 
 #[tauri::command]
-pub async fn recover_campaign_file(
-    window: WebviewWindow,
-    recovery_id: String,
-) -> Result<Value, String> {
+pub async fn recover_campaign_file(window: WebviewWindow, recovery_id: String) -> Result<Value, String> {
     trusted_caller(&window)?;
-    let Some(source) = file_dialog(&window)
-        .add_filter("Sylvia GM Campaign", &["sylvia-gm-campaign"])
-        .pick_file()
-        .await
+    let Some(source) =
+        file_dialog(&window).add_filter("Sylvia GM Campaign", &["sylvia-gm-campaign"]).pick_file().await
     else {
         return Ok(json!({"status": "cancelled"}));
     };
