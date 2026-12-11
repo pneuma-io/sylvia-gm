@@ -269,20 +269,6 @@
         ]
       },
       {
-        "name": "journal",
-        "pattern": "[0-9a-f]{32}",
-        "keys": [
-          "journal_record_id"
-        ]
-      },
-      {
-        "name": "journal-message",
-        "pattern": "wire-journal-[0-9a-f]{32}",
-        "keys": [
-          "message_id"
-        ]
-      },
-      {
         "name": "interruption",
         "pattern": "^interruption-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
         "keys": [
@@ -317,9 +303,6 @@
           "record_id"
         ]
       }
-    ],
-    "ignore_pointers": [
-      "/database/tables/agent_session_messages/rows/25/content_json/$json/head"
     ],
     "scrub": [
       {

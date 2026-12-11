@@ -347,32 +347,131 @@ pub fn lock_record(value: &J) -> PackageLockRecord {
     }
 }
 
-/// The environment a traced Python case ran with, the Game Master context included (differences
-/// row 74, #117). Python chose the context mode and tool list by route when the environment named
-/// none: the ledger and the `deferred` list on Claude Code, the ChatGPT subscription and the Claude
-/// API, and the `legacy` assembly with the tool list of each round elsewhere. 0.4.2 ships the
-/// ledger and `deferred` everywhere, so a variable the case left unset is named here as Python's
-/// default for the model's route gave it; one the case named is kept.
+/// Departure D43: what may differ when a trace ran an assembly 0.4.2 dropped, and nothing
+/// else. The owner's allowances ([`Recorded::ledger_departure`],
+/// [`Recorded::round_list_departure`]) are named as they are used, so a test can see which
+/// applied; the others are applied where named: the request bodies ([`replay::Scripted::check`]
+/// compares their number), the unavailable-tool refusal's wording ([`departed`]), the ledger's
+/// own identities ([`departed_ledger_ids`], legacy traces only) and the ledger's tags
+/// ([`turn_state::without_ledger_tags`], legacy lists only).
+pub const D43_OWNER_ALLOWANCES: [&str; 6] = [
+    "whole-catalog read",
+    "ledger journal write",
+    "ledger session read",
+    "fixed-list audit",
+    "repeated pure read",
+    "round-list journal",
+];
+
+thread_local! {
+    /// Departure D43: the case being replayed ran an assembly 0.4.2 dropped, as its owner
+    /// was told ([`Recorded::with_assembly`]); the state comparison's tag allowances read it.
+    static DEPARTED_CASE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the case being replayed on this thread takes departure D43.
+pub fn departed_case() -> bool {
+    DEPARTED_CASE.with(std::cell::Cell::get)
+}
+
+/// Departure D43: identities for the context ledger where the trace drew none (its tool listing
+/// and journal), so Rust's other draws take 0.4.1's recorded values in 0.4.1's order.
+pub fn departed_ledger_ids() -> std::sync::Arc<dyn Fn() -> String + Send + Sync> {
+    let drawn = std::sync::atomic::AtomicU64::new(0);
+    std::sync::Arc::new(move || {
+        format!("d43{:029x}", drawn.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    })
+}
+
+/// Owner reads with no effect, which the context ledger repeats where the legacy assembly
+/// read once (departure D43).
+const PURE_READS: [&str; 8] = [
+    "accepted_campaign_plan",
+    "campaign_narrative_options",
+    "model_context_owner",
+    "model_context_snapshot",
+    "snapshot",
+    "campaign_construction_basis",
+    "current_package_lock",
+    "ruleset_gm_operating_guide",
+];
+
+/// The environment a traced 0.4.1 case ran with. 0.4.1 chose the
+/// tool list by route when the environment named none: `deferred` on Claude Code, the ChatGPT
+/// subscription and the Claude API, and the legacy assembly with the tool list of each round
+/// elsewhere. 0.4.2 ships the ledger and `deferred` everywhere; a legacy-route case replays on
+/// the ledger with the `stable` list, which builds its one list from the round's tools as the
+/// legacy assembly did, so it needs the fewest reads 0.4.1 never made (departure D43). A list
+/// the case named is kept; `rounds`, the tool list of each round, replays as `stable` too.
 pub fn traced_environment(
     pairs: Vec<(String, Option<String>)>,
     model: Option<&ModelInfo>,
 ) -> sylvia_provider::config::env::Environment {
+    let list = if shipped_ledger(model) { "deferred" } else { "stable" };
+    let mut pairs = pairs;
+    match pairs.iter_mut().find(|(key, _)| key == "SYLVIA_GM_TOOL_LIST") {
+        Some((_, slot))
+            if slot.as_deref().is_some_and(|value| value.trim().eq_ignore_ascii_case("rounds")) =>
+        {
+            *slot = Some("stable".to_owned());
+        }
+        Some((_, slot)) if !slot.as_deref().is_some_and(names_a_list) => *slot = Some(list.to_owned()),
+        Some(_) => {}
+        None => pairs.push(("SYLVIA_GM_TOOL_LIST".to_owned(), Some(list.to_owned()))),
+    }
+    sylvia_provider::config::env::Environment::from_vars(pairs, cfg!(windows))
+}
+
+/// Whether 0.4.1 shipped the ledger and the `deferred` list on the model's route.
+fn shipped_ledger(model: Option<&ModelInfo>) -> bool {
     let (transport, provider_key) =
         (model.map(|model| model.transport.as_str()), model.map(|model| model.provider_key.as_str()));
     let route = sylvia_provider::context_mode::gm_route(transport, provider_key);
-    let shipped_ledger =
-        ["claude_code", "codex_app_server", sylvia_provider::context_mode::ANTHROPIC_API_ROUTE]
-            .contains(&route.as_str());
-    let defaults = if shipped_ledger { ["ledger", "deferred"] } else { ["legacy", "rounds"] };
-    let mut pairs = pairs;
-    for (variable, value) in ["SYLVIA_GM_CONTEXT_MODE", "SYLVIA_GM_TOOL_LIST"].into_iter().zip(defaults) {
-        match pairs.iter_mut().find(|(key, _)| key == variable) {
-            Some((_, slot @ None)) => *slot = Some(value.to_owned()),
-            Some(_) => {}
-            None => pairs.push((variable.to_owned(), Some(value.to_owned()))),
-        }
+    ["claude_code", "codex_app_server", sylvia_provider::context_mode::ANTHROPIC_API_ROUTE]
+        .contains(&route.as_str())
+}
+
+/// Whether `SYLVIA_GM_TOOL_LIST`'s value names one of the lists 0.4.2 keeps.
+fn names_a_list(value: &str) -> bool {
+    ["stable", "fixed", "deferred"].contains(&value.trim().to_lowercase().as_str())
+}
+
+/// Departure D43: whether a traced case ran 0.4.1's legacy assembly: named, or 0.4.1's default
+/// off Claude Code, the ChatGPT subscription and the Claude API where the case named no mode.
+pub fn legacy_mode(adapter: &J, model: Option<&ModelInfo>) -> bool {
+    match adapter["__env__"]["SYLVIA_GM_CONTEXT_MODE"].as_str().map(|mode| mode.trim().to_lowercase()) {
+        Some(mode) if mode == "legacy" => true,
+        Some(mode) if mode == "ledger" => false,
+        _ => !shipped_ledger(model),
     }
-    sylvia_provider::config::env::Environment::from_vars(pairs, cfg!(windows))
+}
+
+/// Departure D43: whether a traced case forced 0.4.1's legacy assembly onto a route that
+/// shipped the ledger (Claude Code, the ChatGPT subscription, the Claude API), where no saved
+/// session ran it.
+pub fn forced_legacy(adapter: &J, model: &J) -> bool {
+    let model = (!model.is_null()).then(|| self::model(model));
+    adapter["__env__"]["SYLVIA_GM_CONTEXT_MODE"]
+        .as_str()
+        .is_some_and(|mode| mode.trim().eq_ignore_ascii_case("legacy"))
+        && shipped_ledger(model.as_ref())
+}
+
+/// Departure D43: whether a traced case ran 0.4.1's tool list of each round (`rounds`): named,
+/// or 0.4.1's default off Claude Code, the ChatGPT subscription and the Claude API where the
+/// case named no list, in either context mode. 0.4.2 sends one list, so such a case replays on
+/// its route's list and its requests and journals follow from Rust's.
+pub fn round_lists(adapter: &J, model: Option<&ModelInfo>) -> bool {
+    match adapter["__env__"]["SYLVIA_GM_TOOL_LIST"].as_str() {
+        Some(value) if value.trim().eq_ignore_ascii_case("rounds") => true,
+        Some(value) if names_a_list(value) => false,
+        _ => !shipped_ledger(model),
+    }
+}
+
+/// A recorded model, or none recorded.
+pub fn model_of(value: &J) -> Option<ModelInfo> {
+    (!value.is_null()).then(|| model(value))
 }
 
 pub fn model(value: &J) -> ModelInfo {
@@ -418,6 +517,15 @@ pub struct Recorded {
     /// Sessions whose Claude Code journal moved its thinking floor where Python's did not
     /// (differences row 72).
     pub claude_floors: Mutex<Vec<J>>,
+    /// Departure D43: the recording traces 0.4.1's legacy assembly ([`legacy_mode`]), which
+    /// 0.4.2 dropped; see [`Recorded::ledger_departure`]. Set by [`Recorded::with_assembly`].
+    pub legacy_trace: bool,
+    /// Departure D43: the recording ran 0.4.1's tool list of each round ([`round_lists`]).
+    pub round_lists: bool,
+    /// The D43 allowances used ([`D43_OWNER_ALLOWANCES`]).
+    pub departures: Mutex<std::collections::BTreeSet<&'static str>>,
+    /// Every call answered so far, for [`Recorded::ledger_departure`].
+    pub answered: Mutex<Vec<J>>,
     /// Sessions whose wire journal holds a correction control whose count differs from
     /// Python's (differences row 85).
     pub count_journals: Mutex<Vec<J>>,
@@ -432,7 +540,11 @@ impl Recorded {
 
     /// The given reads, already the `call` rows, answered in order.
     pub fn from_reads(reads: Vec<J>) -> Self {
+        DEPARTED_CASE.with(|departed| departed.set(false));
         Self {
+            legacy_trace: false,
+            round_lists: false,
+            departures: Mutex::default(),
             reads: Mutex::new(reads),
             failures: Mutex::default(),
             fixed_timing: false,
@@ -443,8 +555,29 @@ impl Recorded {
             session_answers: Mutex::default(),
             lacks: Vec::new(),
             claude_floors: Mutex::default(),
+            answered: Mutex::default(),
             count_journals: Mutex::default(),
         }
+    }
+
+    /// The same owner, told the assembly 0.4.1 ran from the adapter's recorded environment
+    /// (`__env__`) and the model's route (departure D43). Without it a trace compares exactly.
+    pub fn with_assembly(mut self, adapter: &J, model: Option<&ModelInfo>) -> Self {
+        self.legacy_trace = legacy_mode(adapter, model);
+        self.round_lists = round_lists(adapter, model);
+        let departed = self.departed();
+        DEPARTED_CASE.with(|case| case.set(departed));
+        self
+    }
+
+    /// The D43 allowances this replay used.
+    pub fn departures(&self) -> std::collections::BTreeSet<&'static str> {
+        self.departures.lock().unwrap().clone()
+    }
+
+    fn depart(&self, allowance: &'static str) {
+        debug_assert!(D43_OWNER_ALLOWANCES.contains(&allowance));
+        self.departures.lock().unwrap().insert(allowance);
     }
 
     /// The same owner, lacking the methods a recorded `owner_lacks` names.
@@ -531,6 +664,12 @@ impl Recorded {
                 }
             }
         }
+        let python_next = reads.iter().find(|read| mine(read)).map(|read| read["name"].clone());
+        if self.departed() && python_next.as_ref().and_then(J::as_str) != Some(name) {
+            if let Some(read) = self.ledger_departure(name, &args, &reads) {
+                return read;
+            }
+        }
         let position = match &actor {
             // The caller's own next call.
             Some(actor) => reads.iter().position(|read| read.get("actor") == Some(actor)),
@@ -540,6 +679,7 @@ impl Recorded {
             panic!("Rust made an extra call: {name} {args} (caller {actor:?})")
         };
         let read = reads.remove(position);
+        self.answered.lock().unwrap().push(read.clone());
         if read["name"] == "session_context" {
             self.session_answers.lock().unwrap().push((read["args"].clone(), read.clone()));
         }
@@ -561,6 +701,7 @@ impl Recorded {
         let mut recorded = read["args"].as_array().cloned().unwrap_or_default();
         recorded.extend(read["kwargs"].as_object().into_iter().flat_map(|kwargs| kwargs.values().cloned()));
         if name == "append_agent_message" {
+            self.round_list_departure(&args, &mut recorded);
             self.claude_floor_departure(&args, &mut recorded);
             self.mistake_count_departure(&args, &mut recorded);
             builder_pause_departure(&args, &mut recorded);
@@ -591,13 +732,82 @@ impl Recorded {
         read
     }
 
+    /// Departure D43: GM play always assembles its request through the context ledger, while a
+    /// legacy trace records 0.4.1's legacy assembly, which made none of the ledger's own calls
+    /// (such a trace replays on the `stable` list, which needs the fewest; see
+    /// [`traced_environment`]).
+    /// Where Rust makes one 0.4.1's next call is not, it is answered without taking 0.4.1's:
+    /// a pure read gets 0.4.1's answer to the same read anywhere in the trace (an accepted
+    /// Campaign Plan 0.4.1 never read is unavailable, as 0.4.1's owner refuses it, and the
+    /// Campaign File's note options are none); the fixed
+    /// list's whole catalog (`catalog(campaign, true)`) gets the catalog 0.4.1 read for that
+    /// campaign (its round's tools), or none; the fixed list's audits (its catalog listing, and
+    /// its refusal of a tool it cannot call) and the journal's record of each request are
+    /// accepted. The requests themselves are not compared for such a trace.
+    fn ledger_departure(&self, name: &str, args: &J, reads: &[J]) -> Option<J> {
+        let (allowance, read) = self.ledger_answer(name, args, reads)?;
+        self.depart(allowance);
+        Some(read)
+    }
+
+    fn ledger_answer(&self, name: &str, args: &J, reads: &[J]) -> Option<(&'static str, J)> {
+        let answered = self.answered.lock().unwrap();
+        let reply = |result: J| Some(serde_json::json!({"name": name, "args": args, "result": result}));
+        let read = match name {
+            "catalog" if args[1] == true => {
+                let campaign = &args[0];
+                let python = answered.iter().rev().chain(reads.iter()).find(|read| {
+                    read["name"] == "catalog" && read["args"][0] == *campaign && read.get("raised").is_none()
+                });
+                reply(python.map_or_else(|| serde_json::json!([]), |read| read["result"].clone()))
+                    .map(|read| ("whole-catalog read", read))
+            }
+            "append_agent_message"
+                if ["gm_wire_journal", "gm_native_records"]
+                    .contains(&args[3]["kind"].as_str().unwrap_or("")) =>
+            {
+                reply(serde_json::json!({"session_id": args[0], "sequence": 1, "message_id": args[1],
+                                         "kind": args[2], "content": args[3]}))
+                .map(|read| ("ledger journal write", read))
+            }
+            // The ledger reads the request's history instead, as for an owner without the read.
+            "session_context" if !reads.iter().any(|read| read["name"] == "session_context") => Some((
+                "ledger session read",
+                serde_json::json!({"name": name, "args": args, "result": null,
+                    "raised": {"code": "internal_error", "message": "no session_context"}}),
+            )),
+            "record_admin_full_audit"
+                if args[0]["kind"] == "gm_fixed_tool_refusal"
+                    || args[0]["purpose"] == "fixed_session_catalog" =>
+            {
+                reply(J::Null).map(|read| ("fixed-list audit", read))
+            }
+            _ if PURE_READS.contains(&name) => {
+                let python = answered
+                    .iter()
+                    .rev()
+                    .chain(reads.iter())
+                    .find(|read| read["name"] == name && read["args"] == *args)
+                    .cloned();
+                python
+                    .or_else(|| match name {
+                        "accepted_campaign_plan" => Some(serde_json::json!({"name": name, "args": args,
+                        "result": null, "raised": {"code": "command_rejected",
+                        "message": "Accepted Campaign Plan is unavailable"}})),
+                        "campaign_narrative_options" => reply(serde_json::json!({})),
+                        _ => None,
+                    })
+                    .map(|read| ("repeated pure read", read))
+            }
+            _ => None,
+        };
+        read
+    }
+
     /// The next call's result, or the refusal Python's call raised.
     pub fn next_result(&self, name: &str, args: J) -> CodedResult<J> {
-        let raised = {
-            let reads = self.reads.lock().unwrap();
-            reads.first().and_then(|read| read.get("raised")).cloned()
-        };
-        let result = self.next(name, args);
+        let read = self.next_read(name, args);
+        let (result, raised) = (read["result"].clone(), read.get("raised").cloned());
         match raised {
             Some(raised) => Err(sylvia_base::CodedError::new(
                 raised["code"].as_str().unwrap_or("internal_error"),
@@ -605,6 +815,24 @@ impl Recorded {
             )
             .with_error_type("CommandRejected")),
             None => Ok(result),
+        }
+    }
+
+    /// Departure D43: the recording traces a request assembly 0.4.2 dropped (the legacy
+    /// assembly, or the tool list of each round).
+    pub fn departed(&self) -> bool {
+        self.legacy_trace || self.round_lists
+    }
+
+    /// Departure D43: a journal of a request sent with the tool list of each round is not
+    /// 0.4.2's, which sends one list (its tools, its callable-tools record and the chain of
+    /// heads from them); Rust's journal is taken into 0.4.1's record.
+    fn round_list_departure(&self, args: &J, recorded: &mut [J]) {
+        let (ours, theirs) = (&args[3], recorded.get(3).cloned().unwrap_or(J::Null));
+        if self.round_lists && ours["kind"] == "gm_wire_journal" && theirs["kind"] == "gm_wire_journal" {
+            self.depart("round-list journal");
+            recorded[1] = args[1].clone();
+            recorded[3] = ours.clone();
         }
     }
 
@@ -826,12 +1054,20 @@ const PENDING_INTENT_BEFORE: &str = concat!(
     "the Campaign File first."
 );
 
+/// Departure D43: GM play always sends one tool list, so a tool it cannot call is refused as
+/// not callable at this step, where 0.4.1's legacy assembly said it was absent from the request.
+const ONE_LIST_REFUSAL: &str = "This provider tool cannot be called at this step.";
+const ABSENT_REFUSAL: &str = "This provider tool is absent from the current request and cannot be called.";
+
 /// A recorded value as compared with the 0.4.1 recordings: without the mistake counts and with
-/// the held-prose control's 0.4.1 wording.
+/// the held-prose control's and the unavailable-tool refusal's 0.4.1 wording.
 pub fn departed(value: &J) -> J {
     fn reworded(value: &J) -> J {
         match value {
-            J::String(text) => J::String(text.replace(PENDING_INTENT_NOW, PENDING_INTENT_BEFORE)),
+            J::String(text) => J::String(
+                text.replace(PENDING_INTENT_NOW, PENDING_INTENT_BEFORE)
+                    .replace(ONE_LIST_REFUSAL, ABSENT_REFUSAL),
+            ),
             J::Array(items) => J::Array(items.iter().map(reworded).collect()),
             J::Object(map) => {
                 J::Object(map.iter().map(|(key, item)| (key.clone(), reworded(item))).collect())

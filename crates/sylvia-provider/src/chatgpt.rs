@@ -11,7 +11,6 @@
 use crate::claude_kept::Timer;
 use crate::codex_rpc::{python_resolve, CodexConnection};
 use crate::config::env::Environment;
-use crate::context_mode::{context_mode, LEDGER_MODE};
 use crate::error::{ErrorKind, ProviderError};
 use crate::hooks::LateUsageListener;
 use crate::json_value::text_of;
@@ -59,17 +58,15 @@ pub const TURN_MOVED_ON: [&str; 6] = [
 ];
 
 /// `thread_setting(environ)`: the `SYLVIA_CHATGPT_THREAD` value that applies, one of
-/// [`THREAD_MODES`]' names or [`FRESH_THREADS`]. Unset or unknown: `answer` with the context
-/// ledger, `fresh` without it.
+/// [`THREAD_MODES`]' names or [`FRESH_THREADS`]. Unset or unknown: `answer`, since every GM
+/// request extends the previous one (the context ledger).
 pub fn thread_setting(environment: &Environment) -> String {
     let value = environment.get(THREAD_SWITCH).and_then(Result::ok).unwrap_or("");
     let setting = sylvia_base::text::casefold(sylvia_base::text::strip(value));
     if setting == FRESH_THREADS || THREAD_MODES.iter().any(|(name, _)| *name == setting) {
         return setting;
     }
-    // A kept thread only pays with requests that extend the previous one (the ledger).
-    let ledger = context_mode(environment, Some("codex_app_server"), None) == LEDGER_MODE;
-    (if ledger { DEFAULT_THREAD_MODE } else { FRESH_THREADS }).to_owned()
+    DEFAULT_THREAD_MODE.to_owned()
 }
 
 /// `type(value) is int and value >= 0`.

@@ -14,8 +14,7 @@ use sylvia_agent::native_continuation::{attach_chat_metadata, requires_reasoning
 use sylvia_agent::owner_port::{OpeningReads, TurnOwner};
 use sylvia_agent::provider_session::context::ProviderSessionAdapter;
 use sylvia_agent::provider_session::request::{
-    contains_serialized_tool_call, forced_single_tool_call_from_json, legacy_tool_exchange,
-    native_content_for_text_operation,
+    contains_serialized_tool_call, forced_single_tool_call_from_json, native_content_for_text_operation,
 };
 use sylvia_agent::provider_turn::state::ToolCallAssembly;
 use sylvia_agent::session_loop::{ProviderControl, SessionProviderInput};
@@ -82,22 +81,7 @@ fn text_helpers_match_python() {
                 .unwrap();
         assert_eq!(text(&result.map_or(J::Null, maps_json)), text(&case["result"]), "{case}");
     }
-    for case in vectors["legacy_exchange"].as_array().unwrap() {
-        let changes: IndexMap<String, Option<String>> = case["changes"]
-            .as_object()
-            .unwrap()
-            .iter()
-            .map(|(key, value)| (key.clone(), value.as_str().map(str::to_owned)))
-            .collect();
-        let result = legacy_tool_exchange(
-            &map(&case["assistant"]),
-            case["calls"].as_array().unwrap(),
-            &maps(&case["results"]),
-            &changes,
-        )
-        .unwrap();
-        assert_eq!(text(&maps_json(result)), text(&case["result"]), "{case}");
-    }
+    // Departure D43: `legacy_exchange` tested the legacy assembly's alias replay, gone with it.
     for case in vectors["chat_metadata"].as_array().unwrap() {
         let result = attach_chat_metadata(
             &map(&case["message"]),
@@ -197,22 +181,7 @@ async fn native_continuation_matches_python() {
     }
 }
 
-#[tokio::test]
-async fn legacy_adoption_matches_python() {
-    let model = serde_json::json!({
-        "id": "openai_compat/standin-narrator", "name": "standin-narrator", "provider_name": "openai_compat",
-        "provider_key": "openai_compat", "provider_mode": "api", "transport": "chat_completions",
-        "provider_model_id": "standin-narrator", "context_window": null, "max_output_tokens": null,
-    });
-    for case in vectors()["adoption"].as_array().unwrap() {
-        let name = case["name"].as_str().unwrap();
-        let owner = Arc::new(Recorded::new(case["calls"].as_array().unwrap()));
-        let adapter = adapter(&model, Arc::clone(&owner));
-        let result = adapter.legacy_adopted_history(maps(&case["messages"]), "campaign-1").await;
-        assert_eq!(text(&coded_outcome(result)), text(&case["outcome"]), "{name}");
-        owner.check(name);
-    }
-}
+// Departure D43: `adoption` tested the legacy assembly's saved-history adoption, gone with it.
 
 /// #220 (differences row 72), beyond Python's cases: on Claude Code a tool-call exchange is
 /// replayed with its saved native content, thinking included, so a fresh process sends what a
@@ -323,41 +292,33 @@ fn every_route_ships_the_ledger_and_one_list() {
     ] {
         let adapter = adapter_for(transport, provider_key, model_id, &[]);
         let name = format!("{transport} {provider_key} {model_id}");
-        assert_eq!(adapter.context_mode(), "ledger", "{name}");
         assert_eq!(adapter.deferred_tool_list(), Some(deferral), "{name}");
         assert_eq!(adapter.loader_by_room(), by_room, "{name}");
         assert!(adapter.fixed_tool_list() && adapter.one_tool_list(), "{name}");
     }
-    // Named settings: the loader asked for is kept whatever the room; rounds and the legacy
-    // assembly come back.
+    // Named settings: the loader asked for is kept whatever the room; `fixed` declares the
+    // whole catalog; `rounds` names no list and reads as naming none.
     let named = adapter_for("responses", "custom", "hosted/model-a", &[("SYLVIA_GM_TOOL_LIST", "deferred")]);
     assert_eq!((named.deferred_tool_list(), named.loader_by_room()), (Some("loader"), false));
-    let rounds = adapter_for(
-        "responses",
-        "custom",
-        "hosted/model-a",
-        &[("SYLVIA_GM_CONTEXT_MODE", "legacy"), ("SYLVIA_GM_TOOL_LIST", "rounds")],
-    );
-    assert_eq!(rounds.context_mode(), "legacy");
-    assert_eq!(rounds.deferred_tool_list(), None);
-    assert!(!rounds.fixed_tool_list() && !rounds.one_tool_list() && !rounds.loader_by_room());
+    let fixed = adapter_for("responses", "custom", "hosted/model-a", &[("SYLVIA_GM_TOOL_LIST", "fixed")]);
+    assert_eq!(fixed.deferred_tool_list(), None);
+    assert!(fixed.fixed_tool_list() && fixed.one_tool_list() && !fixed.loader_by_room());
+    let rounds = adapter_for("responses", "custom", "hosted/model-a", &[("SYLVIA_GM_TOOL_LIST", "rounds")]);
+    assert_eq!((rounds.deferred_tool_list(), rounds.loader_by_room()), (Some("loader"), true));
 }
 
-/// Ruleset scenarios' scripted replies run on the Classic Game Master context unless the
-/// environment names a mode or a list (differences row 74).
+/// Ruleset scenarios' scripted replies call tools directly: the `stable` list, never the loader,
+/// unless the environment names a list (differences D43).
 #[test]
-fn classic_defaults_fill_only_what_is_not_named() {
+fn direct_calls_fill_only_an_unnamed_list() {
     use sylvia_agent::context_ledger::{
-        context_mode, deferred_tool_list, fixed_tool_list, tool_list_setting, with_classic_defaults,
+        deferred_tool_list, fixed_tool_list, tool_list_setting, with_direct_calls,
     };
-    let unnamed = with_classic_defaults(Environment::of(&[("SYLVIA_GM_TOOL_LIST", "something else")]));
-    assert_eq!(context_mode(&unnamed, None, None), "legacy");
-    assert_eq!(tool_list_setting(&unnamed, None, None), "rounds");
+    let unnamed = with_direct_calls(Environment::of(&[("SYLVIA_GM_TOOL_LIST", "something else")]));
+    assert_eq!(tool_list_setting(&unnamed, None, None), "stable");
+    assert!(!fixed_tool_list(&unnamed));
     assert_eq!(deferred_tool_list(&unnamed, None, None, None), None);
-    let named = with_classic_defaults(Environment::of(&[
-        ("SYLVIA_GM_CONTEXT_MODE", "ledger"),
-        ("SYLVIA_GM_TOOL_LIST", "fixed"),
-    ]));
-    assert_eq!(context_mode(&named, None, None), "ledger");
-    assert!(fixed_tool_list(&named));
+    let named = with_direct_calls(Environment::of(&[("SYLVIA_GM_TOOL_LIST", "deferred")]));
+    assert_eq!(tool_list_setting(&named, None, None), "deferred");
+    assert!(!fixed_tool_list(&named));
 }

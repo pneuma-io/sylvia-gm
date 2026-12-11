@@ -606,9 +606,7 @@ async fn play_turn(
             None,
             None,
             None,
-            // A scenario's scripted replies call mechanics directly, so they run on the Classic
-            // Game Master context.
-            &crate::context_ledger::with_classic_defaults(Environment::current()),
+            &crate::context_ledger::with_direct_calls(Environment::current()),
         )?
         .with_turn_owner(Arc::clone(context.turn_owner), Arc::new(rank_references)),
     );

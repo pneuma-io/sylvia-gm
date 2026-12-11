@@ -122,7 +122,8 @@ A session is a JSON file in `crates/sylvia-compare/sessions`:
   are not searched (`diagnostics-injection`).
 - `seed_files` (session): files or folders written under the work folder before the first launch (`{"path": "data/...", "text"|"json"|"copy_from"|"directory": ...}`; `copy_from` copies a checkout file, relative to the checkout root, byte for byte, and `"base64_into": "<name>"` with it keeps the bytes as `${<name>}` in standard base64, for a step that sends an archive inline; `json` is written in Python's canonical encoding). `${work}`, `${data_root}` and `${app_root}` (an empty `app` folder beside the data folder) may be used.
 - `launch` (session): extra launch-envelope fields, such as the desktop's `desktop_update_context`. A `relaunch` step may give its own `launch` and its own `seed`, written before the owner starts again.
-- `env` (session): environment variables for the owner under test, Python's and Rust's alike, such as a forced context mode: `{"NAME": "value"}`, text only. They are set after the tool's own profile folders (`USERPROFILE`, `HOME`, `APPDATA`, `LOCALAPPDATA` and the four `XDG_*` folders), which a session may not set, and a variable `--env` also sets is refused, so a run can't differ from its session file unseen. A session with `env` records it, in name order, as the recording's top-level `env`, so a check against a recording made with other values fails; a session without `env` records nothing, and its recordings are unchanged. Unless `--env` or the session names them, the owner also gets `SYLVIA_GM_CONTEXT_MODE=legacy` and `SYLVIA_GM_TOOL_LIST=rounds`, the 0.4.1 Game Master context every recording traces, which 0.4.2 no longer ships by default (differences row 74); they are not recorded.
+- `env` (session): environment variables for the owner under test, Python's and Rust's alike, such as a named tool list: `{"NAME": "value"}`, text only. They are set after the tool's own profile folders (`USERPROFILE`, `HOME`, `APPDATA`, `LOCALAPPDATA` and the four `XDG_*` folders), which a session may not set, and a variable `--env` also sets is refused, so a run can't differ from its session file unseen. A session with `env` records it, in name order, as the recording's top-level `env`, so a check against a recording made with other values fails; a session without `env` records nothing, and its recordings are unchanged. Unless `--env` or the session names a tool list, the owner gets `SYLVIA_GM_TOOL_LIST` empty, which reads as unset, so a session runs on its route's production tool list, the one a player gets with nothing set, whatever the shell has set (differences D43); it is not recorded.
+- `tool_list_reason` (session): one line saying why the session's `env` names `SYLVIA_GM_TOOL_LIST`. Required when it does and refused when it does not, so a session leaves the production list only for a stated reason.
 - A launch the owner refuses (its first reply is not `ok`, or it exits without one) is recorded with that reply (or `null`) and the owner's exit code; only a `relaunch` may follow it. A `shutdown` the owner refuses does not close the session.
 - End with `shutdown`, so the database is closed cleanly before it is dumped.
 
@@ -133,8 +134,8 @@ derives campaign and session identities from them, so they come out the same on 
 
 Two runs of the same Python owner already differ in a few places. Those, and only those, are
 declared as rules. The built-in defaults cover wall-clock times, measured durations, the
-random identities of diagnostics records and the stand-in's port in a model request's `Host`
-header. A session adds its own under `rules`:
+random identities of diagnostics records, the context ledger's journal identities (below) and
+the stand-in's port in a model request's `Host` header. A session adds its own under `rules`:
 
 ```json
 "rules": {
@@ -205,6 +206,18 @@ share one `diagnostic_id` only when both land in the same minute. A run that cro
 boundary between them gives the later reply a fresh identity, in Python too. So the built-in
 defaults ignore `diagnostic_id`'s value everywhere (its presence is still compared), and no
 session needs to declare it; `sylvia-owner`'s diagnostics tests cover the sharing itself.
+
+Every Game Master turn runs the context ledger (differences D43), which saves a journal record
+per request with fresh `uuid4` identities: the record's `journal_record_id`, its session
+message's `wire-journal-…` `message_id`, and the `inference-…` identity a journaled reply's
+native reference keeps (`response_id`). The built-in defaults alias all three. The record's
+`head` and `previous_head` hash those identities, so their values are ignored; instead the
+recording's top-level `journal_chain` (present only when the run saved a journal) says, worked
+out on the run before any `scrub`, how many records there are and which links are broken: for
+each session, epoch and generation, the first record must extend the generation's starting
+head, each later one the head before it, and each `head` must be the hash of its entries
+(`sylvia_compare::journal_chain`, its hash pinned to Python's). That verdict is compared exactly,
+so a broken chain fails the session.
 
 **How to find the rules for a new session:** record it from Python twice and `diff` the two
 recordings. Whatever differs between two Python runs is what a rule may cover. Add the
@@ -437,6 +450,7 @@ reply, following `JourneyGM` in `tests/stop_resume_owner_fixture.py`:
 | `[fail-hold]` | fails like `[fail]` the first time it sees that player message, then holds every later request with it like `[hold]` | a lost connection, then a Retry that runs until Stop |
 | `[fail-opening]` | looked for anywhere in the request's messages, once: fails like `[fail]`. Put in a campaign's name, it reaches the opening | an opening that fails, then a Retry that succeeds |
 | `[hold-opening]` | looked for the same way, once: holds like `[hold]` | an opening in progress, until Stop |
+| `[call-anyway]` | looked for anywhere in the request's messages: where the latest callable-tools record says no tool can be called, calls the Campaign File tool anyway, until a tool result answers it | a model that ignores `tool_choice: none` (differences D44) |
 | `[call:<suffix> <json>]` | calls the first offered tool (in request order) named `<suffix>` or ending `_<suffix>`, with `<json>` as its arguments byte for byte | a GM tool call, such as a rules check or an attack |
 | `[call-text:<suffix> <json string>]` | the same, but the arguments are the string's content, which need not be JSON: `[call-text:roll "{\"dice\": tru"]` sends `{"dice": tru` | tool-call arguments the owner must refuse as not JSON |
 
@@ -509,10 +523,11 @@ mid-body need control of the socket.
 | `account-connections` | The Claude Code connection on an empty folder, offline: its status before Sylvia's copy is installed, the refused actions and options, sign-in, model registration and sign-out refused until the copy exists, and cancel; then the ChatGPT connection's refused actions (unknown, a number, none), refused before any Codex runtime is looked for | recorded on Windows and Linux; reproduces on a second run |
 | `compact` | `/compact` on a No Ruleset campaign's DM session after its opening and one player turn: the working-context checkpoint written from the saved history, and the request and terminal evidence around it | recorded on Windows and Linux; reproduces on a second run |
 | `opening-retry` | A GM opening that fails (the campaign's name carries the stand-in's `[fail-opening]` marker), the Retry offer and history, then a Manual Retry of the opening, its replay and the read-backs | recorded on Windows and Linux; reproduces on a second run |
+| `opening-retry-call-anyway` | `opening-retry` with a model that calls a tool where none can be called (the stand-in's `[call-anyway]` marker): the narration Retry answers the call with a tool error, counted as one mistake, and the model narrates next (differences D44) | recorded on Windows and Linux; reproduces on a second run |
 | `action-queue` | The SRD Lite campaign from the bundled A Debt in Iron plan opened by the GM, then one player turn in which the GM, through the stand-in's call markers, reads the action-queue controls (the campaign's panels), reads the queue (none yet), composes an empty queue, executes it with its confirmation, reads it back and executes it again without one: the agent's three queue operations inside the turn's own campaign work | recorded on Windows and Linux; reproduces on a second run |
-| `ledger-fixed-turn` | `ruleless-turn` in context-ledger mode with the fixed tool list (`env`: `SYLVIA_GM_CONTEXT_MODE=ledger`, `SYLVIA_GM_TOOL_LIST=fixed`): the GM's opening and one player turn planned, journaled and sent by the context ledger, its journal records saved as session evidence. Each journal record's identity and the inference identity a journaled reply's native reference carries are fresh `uuid4` values, so they are aliases; the second record's `head` hashes that reference and is ignored by exact pointer | recorded on Windows and Linux; reproduces on a second run |
-| `ledger-fixed-reopen` | `reopen` in context-ledger mode with the fixed tool list (the same `env`): a held reply and a failed reply stopped, the owner restarted after each, so the context ledger rebuilds the journal from its saved records before the redirect and the Manual Retry are planned. Its aliases are `ledger-fixed-turn`'s; the journal heads that hash an inference identity are ignored by exact pointer | recorded on Windows and Linux; reproduces on a second run |
-| `ledger-loader-turn` | `srd-mechanics-turn` in context-ledger mode with the deferred tool list (`env`: `SYLVIA_GM_CONTEXT_MODE=ledger`, `SYLVIA_GM_TOOL_LIST=deferred`), which on the stand-in's route is Sylvia's tool loader: the GM calls the skill check before reading it (refused with its definition), calls a mechanic that is not offered and one with no readable envelope (each refused), reads the check's arguments (`read_tool_arguments`) and calls it through `call_mechanic`; the ledger journals the definitions, callable and choices records. `srd-mechanics-turn`'s dice rules, `ledger-fixed-turn`'s aliases, and exact pointers for the journal heads, the one journaled record that hashes the roll, and the roll-carrying request's `Content-Length` | recorded on Windows and Linux; reproduces on a second run |
+| `ledger-fixed-turn` | `ruleless-turn` with the fixed tool list (`env`: `SYLVIA_GM_TOOL_LIST=fixed`): the GM's opening and one player turn planned, journaled and sent by the context ledger, its journal records saved as session evidence. Its journal identities are the built-in aliases and its chain is checked by the recording's `journal_chain` (see the defaults above) | recorded on Windows and Linux; reproduces on a second run |
+| `ledger-fixed-reopen` | `reopen` in context-ledger mode with the fixed tool list (the same `env`): a held reply and a failed reply stopped, the owner restarted after each, so the context ledger rebuilds the journal from its saved records before the redirect and the Manual Retry are planned. Its journal is compared as `ledger-fixed-turn`'s is, the rebuilt chain checked by `journal_chain` | recorded on Windows and Linux; reproduces on a second run |
+| `ledger-loader-turn` | `srd-mechanics-turn` on the production tool list, which on the stand-in's route is Sylvia's tool loader: the GM calls the skill check before reading it (refused with its definition), calls a mechanic that is not offered and one with no readable envelope (each refused), reads the check's arguments (`read_tool_arguments`) and calls it through `call_mechanic`; the ledger journals the definitions, callable and choices records. `srd-mechanics-turn`'s dice rules, `ledger-fixed-turn`'s inference alias, and exact pointers for the one journaled record that hashes the roll and the roll-carrying request's `Content-Length` | recorded on Windows and Linux; reproduces on a second run |
 
 `srd-mechanics-turn` declares more rules than the others, because a mechanic is random on
 every Python run:

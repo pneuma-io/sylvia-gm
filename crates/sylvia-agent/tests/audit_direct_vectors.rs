@@ -262,8 +262,14 @@ fn maps(value: &J) -> Vec<JsonMap> {
 /// adapter over one owner answering all of them: its caches carry between them as Python's did.
 fn adapter_group(group: &[(String, J)]) {
     let rows: Vec<J> = group.iter().flat_map(|(_, case)| case["rows"].as_array().unwrap().clone()).collect();
-    let owner = Arc::new(Recorded::new(&rows).lacking(&group[0].1["start"]["owner_lacks"]));
+    let start = &group[0].1["start"];
     let provider = Arc::new(ModelOnly(std::sync::RwLock::new(None)));
+    provider.set(start);
+    let owner = Arc::new(
+        Recorded::new(&rows)
+            .lacking(&start["owner_lacks"])
+            .with_assembly(&start["adapter"], provider.model_info()),
+    );
     let adapter = recorded_adapter(&group[0].1["start"], &owner, &provider);
     for (name, case) in group {
         provider.set(&case["start"]);
@@ -289,11 +295,6 @@ fn adapter_method(name: &str, case: &J, adapter: &ProviderSessionAdapter) {
                 arguments["has_tools"].as_bool().unwrap(),
                 usize::try_from(arguments["thinking_before"].as_u64().unwrap()).unwrap(),
             )
-            .now_or_never()
-            .expect("no waiting")
-            .map(|messages| J::Array(messages.into_iter().map(J::Object).collect())),
-        "_legacy_adopted_history" => adapter
-            .legacy_adopted_history(maps(&arguments["messages"]), arguments["campaign_id"].as_str().unwrap())
             .now_or_never()
             .expect("no waiting")
             .map(|messages| J::Array(messages.into_iter().map(J::Object).collect())),
@@ -379,7 +380,11 @@ fn messages(name: &str, case: &J, adapter: &ProviderSessionAdapter) {
                 }
             }
             assert_same_json(&actual, &end["messages"], format!("{name}: the messages"));
-            assert_same_json(&tags, &end["tags"], format!("{name}: the tags"));
+            // Departure D43: a legacy assembly's tags are compared without the ledger's own.
+            match common::turn_state::without_ledger_tags(&tags, &end["tags"]) {
+                Some((ours, theirs)) => assert_same_json(&ours, &theirs, format!("{name}: the tags (D43)")),
+                None => assert_same_json(&tags, &end["tags"], format!("{name}: the tags")),
+            }
         }
         (Err(error), Some(raised)) => {
             assert_eq!(J::from(error.message.as_str()), raised["message"], "{name}: the refusal");
@@ -413,12 +418,18 @@ fn python_test_direct_calls_match_python() {
             eprintln!("replaying {name}");
             replay::guarded(&name, &mut failures, || replay::block_on(mcp(&name, &case)));
         }
-        let assemblies = assemblies
+        let assemblies: Vec<J> = assemblies
             .into_iter()
             .map(|mut case| {
                 case["adapter_instance"] = case["start"]["adapter_instance"].clone();
                 case
             })
+            .collect();
+        // Departure D43: the legacy assembly's saved-history adoption
+        // is gone with the assembly, so its calls and their owner reads are left out.
+        let assemblies = assemblies
+            .into_iter()
+            .filter(|case| case["start"]["method"] != "_legacy_adopted_history")
             .collect();
         for group in replay::adapter_groups(assemblies) {
             let name = group[0].0.clone();

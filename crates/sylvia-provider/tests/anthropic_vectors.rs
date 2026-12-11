@@ -309,6 +309,23 @@ fn kwargs_with_max_tokens(kwargs: &Value) -> JsonMap {
     kwargs
 }
 
+/// Differences D44: a step that can call nothing is sent `tool_choice: none` with the tools
+/// still declared, on every model (forced choices are only for models that take them).
+#[test]
+fn tool_choice_none_keeps_the_tools_declared() {
+    let tools = [
+        serde_json::json!({"type": "function", "function": {"name": "update_campaign_file", "description": "", "parameters": {"type": "object"}}}),
+    ];
+    let messages = [serde_json::json!({"role": "user", "content": "Continue."})];
+    let mut kwargs = JsonMap::new();
+    kwargs.insert("tool_choice".into(), "none".into());
+    for model in ["claude-opus-5-5", "claude-sonnet-4-6"] {
+        let request = anthropic::format_request(model, &messages, Some(&tools), false, &kwargs).unwrap();
+        assert_eq!(request["tool_choice"], serde_json::json!({"type": "none"}), "{model}");
+        assert_eq!(request["tools"][0]["name"], "update_campaign_file", "{model}");
+    }
+}
+
 #[test]
 fn format_request_matches_python() {
     let vectors = vectors();
@@ -546,19 +563,10 @@ fn the_model_table_is_the_locked_sdks() {
     assert_eq!(anthropic::TOOL_CHANGES_BETA, vectors()["tool_changes_beta"].as_str().unwrap());
 }
 
-/// `context_mode(transport="anthropic_messages", provider_key=...)` decides the cache
-/// breakpoints: first-party Anthropic only, unless `SYLVIA_GM_CONTEXT_MODE` names `legacy`.
+/// Cache breakpoints mark first-party Anthropic requests only.
 #[test]
-fn the_context_mode_decides_the_cache_breakpoints() {
-    let cases = [
-        ("anthropic", None, true),
-        ("anthropic", Some(" Legacy\n"), false),
-        ("anthropic", Some("LEDGER"), true),
-        ("anthropic", Some("something else"), true),
-        ("byok", None, false),
-        ("byok", Some("ledger"), false),
-    ];
-    for (provider_key, mode, marked) in cases {
+fn the_provider_decides_the_cache_breakpoints() {
+    for (provider_key, marked) in [("anthropic", true), ("byok", false)] {
         let mut info =
             ModelInfo::new("anthropic/claude-sonnet-5-5", "Model", "Anthropic", provider_key, "byok");
         info.transport = "anthropic_messages".into();
@@ -570,7 +578,7 @@ fn the_context_mode_decides_the_cache_breakpoints() {
             None,
             4096,
             Vec::new(),
-            AnthropicEnvironment { custom_headers: None, context_mode: mode.map(str::to_owned) },
+            AnthropicEnvironment { custom_headers: None },
             Arc::new(ScriptedTransport::new(Vec::new())),
         )
         .unwrap();
@@ -581,10 +589,6 @@ fn the_context_mode_decides_the_cache_breakpoints() {
                 &JsonMap::new(),
             )
             .unwrap();
-        assert_eq!(
-            dumps(&Json::Object(request)).contains("cache_control"),
-            marked,
-            "{provider_key} {mode:?}"
-        );
+        assert_eq!(dumps(&Json::Object(request)).contains("cache_control"), marked, "{provider_key}");
     }
 }

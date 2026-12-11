@@ -20,7 +20,7 @@ const MAX_SETTING_SOURCE_EXCERPT_CHARS: usize = 2_000;
 /// `package_reads.DEFAULT_MAXIMUM_BYTES`, `package_text_file`'s default.
 pub const DEFAULT_MAXIMUM_BYTES: i64 = 64 * 1024;
 
-pub use sylvia_provider::context_mode::{context_mode, gm_route, LEDGER_MODE, LEGACY_MODE, MODE_ENV};
+pub use sylvia_provider::context_mode::gm_route;
 
 pub use crate::session_loop::SessionProviderInput;
 
@@ -32,7 +32,6 @@ pub struct ProviderSessionAdapter {
     pub(crate) campaign_plan_text: Option<String>,
     pub(crate) campaign_plan: Option<JsonMap>,
     pub(crate) campaign_knowledge: Option<JsonMap>,
-    pub(crate) context_mode: String,
     /// How the route defers tools, if it does.
     pub(crate) deferred_tool_list: Option<&'static str>,
     /// The full catalog, opted in or implied by deferral.
@@ -49,15 +48,14 @@ pub struct ProviderSessionAdapter {
     pub(crate) rank: Option<Arc<RankFn>>,
     /// `uuid.uuid4().hex`, for the turn's inference and discovery identities.
     pub(crate) ids: Arc<dyn Fn() -> String + Send + Sync>,
+    /// The context ledger's own identities, when they come from another source than `ids`.
+    pub(crate) ledger_ids: Option<Arc<dyn Fn() -> String + Send + Sync>>,
     /// Each provider request's timeout, in seconds.
     pub(crate) timeout: f64,
     /// The latest working context of each session, whose continuation notes the next round starts
     /// from.
     pub(crate) working:
         std::sync::Mutex<HashMap<String, Arc<crate::working_context::WorkingContextProvider>>>,
-    /// Each immutable lock's retired or remapped aliases.
-    pub(crate) legacy_alias_changes:
-        std::sync::Mutex<HashMap<String, indexmap::IndexMap<String, Option<String>>>>,
     /// The application owner a turn's commands name.
     pub(crate) owner_id: String,
     /// Where a content-free provider warning goes, if anywhere.
@@ -119,7 +117,6 @@ impl ProviderSessionAdapter {
         let model = provider.model_info();
         let (transport, provider_key) =
             (model.map(|model| model.transport.as_str()), model.map(|model| model.provider_key.as_str()));
-        let context_mode = context_mode(environment, transport, provider_key);
         // `deferred` declares the fixed catalog once with Ruleset mechanics deferred: `native`
         // where the route's provider defers tools itself, else Sylvia's `loader`.
         let deferred_tool_list = crate::context_ledger::deferred_tool_list(
@@ -145,7 +142,6 @@ impl ProviderSessionAdapter {
             campaign_plan_text,
             campaign_plan,
             campaign_knowledge,
-            context_mode,
             deferred_tool_list,
             fixed_tool_list,
             loader_by_room,
@@ -153,9 +149,9 @@ impl ProviderSessionAdapter {
             turn: None,
             rank: None,
             ids: Arc::new(crate::working_context::uuid4_hex),
+            ledger_ids: None,
             timeout,
             working: std::sync::Mutex::default(),
-            legacy_alias_changes: std::sync::Mutex::default(),
             owner_id: owner_id.to_owned(),
             record_warning: None,
             context_ledgers: Arc::default(),
@@ -215,6 +211,19 @@ impl ProviderSessionAdapter {
         self
     }
 
+    /// Draw the context ledger's identities (its tool listing and journal) from `ids` instead
+    /// of the adapter's source: for a test replaying a trace that never drew them.
+    #[must_use]
+    pub fn with_ledger_ids(mut self, ids: Arc<dyn Fn() -> String + Send + Sync>) -> Self {
+        self.ledger_ids = Some(ids);
+        self
+    }
+
+    /// The source the context ledger draws its identities from.
+    pub(crate) fn ledger_id_source(&self) -> Arc<dyn Fn() -> String + Send + Sync> {
+        self.ledger_ids.clone().unwrap_or_else(|| Arc::clone(&self.ids))
+    }
+
     /// The owner a GM turn calls.
     pub(crate) fn turn_owner(&self) -> CodedResult<&dyn TurnOwner> {
         self.turn.as_deref().ok_or_else(|| {
@@ -262,11 +271,6 @@ impl ProviderSessionAdapter {
         Ok(crate::inference_identity::inference_context_id(&owner, self.provider.model_info()))
     }
 
-    /// The request assembly this adapter's route uses.
-    pub fn context_mode(&self) -> &str {
-        &self.context_mode
-    }
-
     /// `native`, `provider` or `loader`, or `None`.
     pub fn deferred_tool_list(&self) -> Option<&'static str> {
         self.deferred_tool_list
@@ -285,11 +289,9 @@ impl ProviderSessionAdapter {
         self.one_tool_list
     }
 
-    /// GM play on a ledger-mode route.
+    /// GM play in a campaign, which the context ledger assembles.
     pub fn ledger_active(&self, input: &SessionProviderInput) -> bool {
-        self.context_mode == LEDGER_MODE
-            && input.session.role() == WriterRole::Dm
-            && input.session.campaign_id().is_some()
+        input.session.role() == WriterRole::Dm && input.session.campaign_id().is_some()
     }
 
     fn plan(&self) -> JsonMap {

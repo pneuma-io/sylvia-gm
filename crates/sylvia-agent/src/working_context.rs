@@ -4,7 +4,7 @@
 //! [`WorkingContextProvider`] wraps the turn's provider: it projects each request over the saved
 //! continuation notes, compacts history in bounded pieces when it would not fit, and keeps the
 //! unmodified source history for `read_session_history`. The context ledger's hooks
-//! ([`LedgerHooks`]) are plumbed here but unset in the legacy assembly.
+//! ([`LedgerHooks`]) are plumbed here and unset where no ledger runs.
 //!
 //! `compact_saved_messages` (the explicit Compact request) and the `/compact` command's
 //! `compact_provider` run under the session loop's `run_compaction`.
@@ -342,7 +342,7 @@ pub type WireTools = Arc<dyn Fn(Option<Vec<Json>>) -> Option<Vec<Json>> + Send +
 /// `uuid4().hex`, for a new checkpoint's identity.
 pub type CheckpointId = Arc<dyn Fn() -> String + Send + Sync>;
 
-/// The context ledger's hooks; every one is unset in the legacy assembly.
+/// The context ledger's hooks; every one is unset where no ledger runs.
 #[derive(Clone, Default)]
 pub struct LedgerHooks {
     pub finalize_request: Option<FinalizeRequest>,
@@ -1175,13 +1175,28 @@ impl WorkingContextProvider {
             let bytes = sylvia_base::json::dump_bytes(&planned, sylvia_base::json::Dump::CANONICAL).len();
             self.token_estimator.hook().record_planned(bytes, model);
         }
+        let sent = self.sent_tools(tools);
+        let mut options = options.clone();
+        if self.calls_nothing(tools, sent.as_deref()) {
+            options.insert("tool_choice".into(), "none".into());
+        }
         Ok(ProviderRequest {
             messages: crate::request_data::strip_data_markers(&wire).into_iter().map(Json::Object).collect(),
-            tools: self.sent_tools(tools),
+            tools: sent,
             stream: false,
             timeout,
-            options: options.clone(),
+            options,
         })
+    }
+
+    /// Whether this request declares tools none of which can be called (differences D44): the
+    /// ledger keeps its declared list so the prefix stays the same, and a route that can say so
+    /// is sent `tool_choice: none`. Elsewhere (the account runtimes, Ollama's native API) a call
+    /// is answered with a tool error instead.
+    fn calls_nothing(&self, tools: Option<&[Json]>, sent: Option<&[Json]>) -> bool {
+        let declared = self.ledger.wire_tools.is_some() && sent.is_some_and(|sent| !sent.is_empty());
+        let offered = self.request_tools(tools).is_some_and(|offered| !offered.is_empty());
+        declared && !offered && self.model().is_some_and(sends_tool_choice_none)
     }
 
     fn with_context_options(&self, mut options: JsonMap) -> JsonMap {
@@ -1189,6 +1204,18 @@ impl WorkingContextProvider {
             options.insert(key, value);
         }
         options
+    }
+}
+
+/// The routes whose API takes `tool_choice: none` from Sylvia (differences D44): Chat
+/// Completions (but not Ollama's native API, which has no such field), Responses, Anthropic
+/// Messages and Gemini. The account runtimes manage their own tool choice.
+pub fn sends_tool_choice_none(model: &ModelInfo) -> bool {
+    use sylvia_provider::types::transport;
+    match model.transport.as_str() {
+        transport::CHAT_COMPLETIONS => !sylvia_provider::ollama_native::speaks_native(model),
+        transport::RESPONSES | transport::ANTHROPIC_MESSAGES | transport::GEMINI_GENERATE_CONTENT => true,
+        _ => false,
     }
 }
 

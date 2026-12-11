@@ -42,6 +42,9 @@
 //! - `[prose-only]` makes every request answering that player message answer with the narration
 //!   only, never a tool call, as qwen3:14b did on SRD Lite: Sylvia's corrections ask for
 //!   the required Campaign File call until the turn stops and asks the player.
+//! - `[call-anyway]` is looked for in the whole request, like `[fail-opening]`: where the latest
+//!   callable-tools record says no tool can be called, the stand-in calls the Campaign File tool
+//!   anyway, until a tool result answers it, as a model that ignores `tool_choice: none` does.
 //! - `[think-only]` makes the first request answering that player message spend its whole reply
 //!   thinking: reasoning only, no text or call, cut off at its length limit, as a thinking model
 //!   does when its allowance is too small. The marker is left out of the echoed narration.
@@ -708,6 +711,27 @@ fn offered_tool(request: &Json, suffix: &str) -> Option<String> {
 /// A marker call's id prefix.
 const MECHANIC_CALL: &str = "standin-mechanic-";
 
+/// The id prefix of a marker call made through Sylvia's tool loader (`call_mechanic`), because
+/// the request did not list the marker's tool itself: a Ruleset mechanic on the production list.
+const LOADED_CALL: &str = "standin-mechanic-loaded-";
+
+/// The id prefix of a loader read (`read_tool_arguments`) made before a loaded call. A read
+/// does not use up its marker.
+const READ_CALL: &str = "standin-mechanic-read-";
+
+/// The loader's tool for calling a mechanic it has not listed, its reader, the note on a
+/// mechanic whose arguments must be read first, the field a result that gave a definition
+/// carries, and the refusal that hands back a definition so the call can be made again.
+const LOADER_TOOL: &str = "call_mechanic";
+const READER_TOOL: &str = "read_tool_arguments";
+const LISTED_NOTE: &str = "(read its arguments first)";
+const DEFINED_KEY: &str = "mechanic_definition";
+const UNREAD_CODE: &str = "mechanic_arguments_unread";
+
+/// The latest callable-tools record's opening, and its list of mechanics usable now.
+const CALLABLE_LABEL: &str = "SYLVIA_GM_CALLABLE_TOOLS";
+const MECHANICS_NOW: &str = "mechanics you can use now with call_mechanic: ";
+
 fn calls_of(message: &Json) -> impl Iterator<Item = &str> {
     message
         .get("tool_calls")
@@ -736,14 +760,115 @@ fn marker_call(request: &Json, player: &str) -> Option<Reply> {
         message.get("role").and_then(Json::as_str) == Some("user")
             && content_text(message.get("content")) == player
     })?;
-    let called = messages[player_index + 1..]
+    let since = &messages[player_index + 1..];
+    // A loaded call refused only to hand back the mechanic's definition is made again, as the
+    // refusal asks; it does not use up its marker.
+    let called = since
         .iter()
-        .filter(|message| calls_of(message).any(|id| id.starts_with(MECHANIC_CALL)))
+        .flat_map(calls_of)
+        .filter(|id| {
+            id.starts_with(MECHANIC_CALL)
+                && !id.starts_with(READ_CALL)
+                && !(id.starts_with(LOADED_CALL) && unread(since, id))
+        })
         .count();
     let marker = markers.get(called)?;
-    let tool = offered_tool(request, &marker.suffix)?;
     let round = messages.iter().filter(|message| calls_of(message).next().is_some()).count() + 1;
-    Some(Reply::ToolCall { tool, arguments: marker.arguments.clone(), id: format!("{MECHANIC_CALL}{round}") })
+    if let Some(tool) = offered_tool(request, &marker.suffix) {
+        if !callable_now(messages, &tool) {
+            return None;
+        }
+        return Some(Reply::ToolCall {
+            tool,
+            arguments: marker.arguments.clone(),
+            id: format!("{MECHANIC_CALL}{round}"),
+        });
+    }
+    // Not listed: a Ruleset mechanic behind Sylvia's tool loader, called the way a model on the
+    // production tool list calls it: only when the latest callable-tools record names it, after
+    // reading its arguments when the definitions say to.
+    let tool = offered_tool(request, LOADER_TOOL)?;
+    if !usable_now(messages, &marker.suffix) {
+        return None;
+    }
+    if must_read(messages, &marker.suffix) {
+        return Some(Reply::ToolCall {
+            tool: offered_tool(request, READER_TOOL)?,
+            arguments: json!({"tool": marker.suffix}).to_string(),
+            id: format!("{READ_CALL}{round}"),
+        });
+    }
+    let arguments: Json = serde_json::from_str(&marker.arguments).ok()?;
+    Some(Reply::ToolCall {
+        tool,
+        arguments: json!({"name": marker.suffix, "arguments": arguments}).to_string(),
+        id: format!("{LOADED_CALL}{round}"),
+    })
+}
+
+/// The latest callable-tools record among `messages`, the one that applies.
+fn callable_record(messages: &[Json]) -> Option<String> {
+    messages
+        .iter()
+        .rev()
+        .map(|message| content_text(message.get("content")))
+        .find(|content| content.contains(CALLABLE_LABEL))
+}
+
+/// The names `record` lists after `opening`, up to the sentence's full stop.
+fn named_after<'a>(record: &'a str, opening: &str) -> Option<Vec<&'a str>> {
+    let start = record.find(opening)? + opening.len();
+    let list = &record[start..];
+    Some(list[..list.find('.').unwrap_or(list.len())].split(", ").collect())
+}
+
+/// Whether the latest callable-tools record lets the listed tool `name` be called, as a model
+/// following it would read it. With no record nothing says otherwise.
+fn callable_now(messages: &[Json], name: &str) -> bool {
+    let Some(record) = callable_record(messages) else { return true };
+    if record.contains("no tool can be called") {
+        return false;
+    }
+    if let Some(only) = named_after(&record, "only these listed tools can be called: ") {
+        return only.contains(&name);
+    }
+    for refused in ["every listed tool can be called except: ", "These listed tools cannot be called now: "] {
+        if let Some(refused) = named_after(&record, refused) {
+            return !refused.contains(&name);
+        }
+    }
+    true
+}
+
+/// Whether the latest callable-tools record lets `mechanic` be called through the loader. With
+/// no record, or one that lists no mechanics, nothing says otherwise.
+fn usable_now(messages: &[Json], mechanic: &str) -> bool {
+    let Some(record) = callable_record(messages) else { return true };
+    match named_after(&record, MECHANICS_NOW) {
+        Some(usable) => usable.contains(&mechanic),
+        None => !record.contains("no mechanic can be used now") && !record.contains("no tool can be called"),
+    }
+}
+
+/// Whether the definitions say to read `mechanic`'s arguments first and no tool result has given
+/// its definition yet.
+fn must_read(messages: &[Json], mechanic: &str) -> bool {
+    let listed = format!("## {mechanic} {LISTED_NOTE}");
+    let defined = messages.iter().any(|message| {
+        message.get("role").and_then(Json::as_str) == Some("tool")
+            && serde_json::from_str::<Json>(&content_text(message.get("content")))
+                .is_ok_and(|result| result.get(DEFINED_KEY).and_then(Json::as_str) == Some(mechanic))
+    });
+    !defined && messages.iter().any(|message| content_text(message.get("content")).contains(&listed))
+}
+
+/// Whether the tool result for call `id` among `messages` is the loader's unread refusal.
+fn unread(messages: &[Json], id: &str) -> bool {
+    messages.iter().any(|message| {
+        message.get("role").and_then(Json::as_str) == Some("tool")
+            && message.get("tool_call_id").and_then(Json::as_str) == Some(id)
+            && content_text(message.get("content")).contains(UNREAD_CODE)
+    })
 }
 
 /// `scripted_reply`: Python's `str.strip()` also strips `\x1c`-`\x1f`.
@@ -797,10 +922,19 @@ const PROSE_ONLY: &str = "[prose-only]";
 /// `[file-as-text]`: the Campaign File update written as JSON text.
 const FILE_AS_TEXT: &str = "[file-as-text]";
 
+/// `[call-anyway]`, anywhere in the request's messages: where no tool can be called, the
+/// Campaign File tool is called anyway until a tool result answers it, as a model that ignores
+/// `tool_choice: none` and the callable-tools record does (differences D44).
+const CALL_ANYWAY: &str = "[call-anyway]";
+
 /// The reply without a marker call: the Campaign File update, then the narration.
 fn file_reply(request: &Json, player: &str, narration: Narration) -> Reply {
-    let tool = campaign_file_tool_name(request);
-    let last = request.get("messages").and_then(Json::as_array).and_then(|messages| messages.last());
+    let messages = request.get("messages").and_then(Json::as_array).map_or(&[][..], Vec::as_slice);
+    let anyway = request.get("messages").is_some_and(|messages| messages.to_string().contains(CALL_ANYWAY))
+        && callable_record(messages).is_some_and(|record| record.contains("no tool can be called"));
+    // A Campaign File tool the latest callable-tools record forbids is as good as not offered.
+    let tool = campaign_file_tool_name(request).filter(|tool| anyway || callable_now(messages, tool));
+    let last = messages.last();
     // A marker call's result is not the Campaign File's: the update still follows it.
     let last_is_tool_result = last.and_then(|last| last.get("role")).and_then(Json::as_str) == Some("tool")
         && !last
@@ -1350,6 +1484,100 @@ mod tests {
         messages.push(json!({"role": "assistant", "tool_calls": [{"id": update.2}]}));
         messages.push(json!({"role": "tool", "tool_call_id": update.2, "content": "{}"}));
         assert_eq!(call_reply(&request(&messages), player), None);
+    }
+
+    #[test]
+    fn an_unlisted_mechanic_is_called_through_the_loader() {
+        let player = "[call:attack {\"target\": \"wolf-1\"}] then [call:dodge {}] done";
+        let tools = json!([
+            {"function": {"name": "read_tool_arguments"}}, {"function": {"name": "call_mechanic"}},
+            {"function": {"name": "tool_x_dodge"}},
+            {"function": {"name": "tool_x_update_campaign_file"}},
+        ]);
+        let mut messages = vec![json!({"role": "user", "content": player})];
+        let request = |messages: &Vec<Json>| json!({"tools": tools, "messages": messages});
+        let loaded = call_reply(&request(&messages), player).unwrap();
+        assert_eq!(loaded.0, "call_mechanic");
+        assert_eq!(
+            serde_json::from_str::<Json>(&loaded.1).unwrap(),
+            json!({"name": "attack", "arguments": {"target": "wolf-1"}})
+        );
+        assert_eq!(loaded.2, "standin-mechanic-loaded-1");
+        // Refused only to hand back the definition: the same call again, as the refusal asks.
+        messages.push(json!({"role": "assistant", "tool_calls": [{"id": loaded.2}]}));
+        messages.push(json!({"role": "tool", "tool_call_id": loaded.2,
+                             "content": "{\"code\":\"mechanic_arguments_unread\",\"mechanic_definition\":\"attack\"}"}));
+        let again = call_reply(&request(&messages), player).unwrap();
+        assert_eq!(
+            (again.0.as_str(), again.1.as_str(), again.2.as_str()),
+            ("call_mechanic", loaded.1.as_str(), "standin-mechanic-loaded-2")
+        );
+        // Run: the next marker, whose tool is listed, is called directly.
+        messages.push(json!({"role": "assistant", "tool_calls": [{"id": again.2}]}));
+        messages.push(json!({"role": "tool", "tool_call_id": again.2, "content": "{\"status\":\"ok\"}"}));
+        let direct = call_reply(&request(&messages), player).unwrap();
+        assert_eq!((direct.0.as_str(), direct.2.as_str()), ("tool_x_dodge", "standin-mechanic-3"));
+        // A mechanic the definitions list to be read first is read, then called; the read does
+        // not use up the marker.
+        let listed = "[call:grapple {\"target\": \"wolf-1\"}] done";
+        let mut messages = vec![
+            json!({"role": "user", "content": "SYLVIA_GM_LOADED_DEFINITIONS\n## grapple (read its arguments first)\nGrab."}),
+            json!({"role": "user", "content": listed}),
+        ];
+        let read = call_reply(&request(&messages), listed).unwrap();
+        assert_eq!((read.0.as_str(), read.2.as_str()), ("read_tool_arguments", "standin-mechanic-read-1"));
+        assert_eq!(serde_json::from_str::<Json>(&read.1).unwrap(), json!({"tool": "grapple"}));
+        messages.push(json!({"role": "assistant", "tool_calls": [{"id": read.2}]}));
+        messages.push(json!({"role": "tool", "tool_call_id": read.2,
+                             "content": "{\"status\":\"ok\",\"mechanic_definition\":\"grapple\"}"}));
+        let call = call_reply(&request(&messages), listed).unwrap();
+        assert_eq!((call.0.as_str(), call.2.as_str()), ("call_mechanic", "standin-mechanic-loaded-2"));
+        // Not usable now by the latest callable-tools record: no loaded call (the Campaign File
+        // update instead).
+        let record = "SYLVIA_GM_CALLABLE_TOOLS (application control): mechanics you can use now with call_mechanic: dodge, grapple. Any other call is refused.";
+        let blocked = json!({"tools": tools, "messages": [{"role": "user", "content": record}, {"role": "user", "content": player}]});
+        assert_eq!(call_reply(&blocked, player).map(|reply| reply.2), Some("standin-call-1".into()));
+        let open = json!({"tools": tools, "messages": [{"role": "user", "content": record.replace("dodge", "attack")}, {"role": "user", "content": player}]});
+        assert_eq!(call_reply(&open, player).map(|reply| reply.0), Some("call_mechanic".into()));
+        // A listed tool the record forbids is not called: here no tool at all, so the narration.
+        let none = "SYLVIA_GM_CALLABLE_TOOLS (application control): no tool can be called at this step. Reply without a tool call; a tool call now is refused.";
+        let quiet = json!({"tools": tools, "messages": [{"role": "user", "content": none}, {"role": "user", "content": "[call:dodge {}] wait"}]});
+        assert_eq!(call_reply(&quiet, "[call:dodge {}] wait"), None);
+        let except = "SYLVIA_GM_CALLABLE_TOOLS (application control): at this step every listed tool can be called except: tool_x_dodge. A call to one of those is refused.";
+        let held = json!({"tools": tools, "messages": [{"role": "user", "content": except}, {"role": "user", "content": "[call:dodge {}] wait"}]});
+        assert_eq!(
+            call_reply(&held, "[call:dodge {}] wait").map(|reply| reply.0),
+            Some("tool_x_update_campaign_file".into())
+        );
+        // Without the loader an unlisted marker falls back as before.
+        let bare = json!({"tools": [{"function": {"name": "tool_x_update_campaign_file"}}],
+                          "messages": [{"role": "user", "content": player}]});
+        assert_eq!(call_reply(&bare, player).map(|reply| reply.2), Some("standin-call-1".into()));
+    }
+
+    #[test]
+    fn call_anyway_calls_where_no_tool_can_be_called_until_refused() {
+        let none = "SYLVIA_GM_CALLABLE_TOOLS (application control): no tool can be called at this step. Reply without a tool call; a tool call now is refused.";
+        let tools = json!([{"function": {"name": "update_campaign_file"}}]);
+        let named = |marker: &str| json!({"role": "system", "content": format!("# Storm Courier {marker}")});
+        let ask = |marker: &str, tail: Vec<Json>| {
+            let mut messages = vec![named(marker), json!({"role": "user", "content": none})];
+            messages.extend(tail);
+            json!({"tools": tools, "messages": messages})
+        };
+        let called =
+            |request: &Json| matches!(file_reply(request, "", Narration::Fixed), Reply::ToolCall { .. });
+        // Without the marker the record is obeyed; with it the tool is called anyway, once.
+        assert!(!called(&ask("", vec![])));
+        assert!(called(&ask(CALL_ANYWAY, vec![])));
+        let refused = vec![
+            json!({"role": "assistant", "content": null, "tool_calls": [{"id": CAMPAIGN_FILE_CALL, "type": "function", "function": {"name": "update_campaign_file", "arguments": "{}"}}]}),
+            json!({"role": "tool", "tool_call_id": CAMPAIGN_FILE_CALL, "content": "{\"code\":\"no_tool_callable\"}"}),
+        ];
+        assert!(!called(&ask(CALL_ANYWAY, refused)));
+        // Where a tool can be called the marker changes nothing.
+        let open = json!({"tools": tools, "messages": [named(CALL_ANYWAY), {"role": "user", "content": "SYLVIA_GM_CALLABLE_TOOLS (application control): every tool listed in this request can be called at this step."}]});
+        assert!(called(&open));
     }
 
     #[test]

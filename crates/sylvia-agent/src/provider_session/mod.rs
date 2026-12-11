@@ -2,7 +2,7 @@
 //!
 //! - [`tools`]: the tool list a provider is shown.
 //! - [`context`]: the adapter's construction and the campaign context it projects.
-//! - [`messages`]: the GM request's legacy assembly.
+//! - [`messages`]: the GM request's canonical messages.
 //! - [`tagged`]: a message and its context-ledger tags.
 //! - [`request`]: one provider round's request.
 //! - [`texts`]: the GM request's fixed texts and the small messages built from them.

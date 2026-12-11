@@ -1,8 +1,8 @@
-//! The GM request's messages in their legacy assembly.
+//! The GM request's canonical messages, which the context ledger plans each request from.
 //!
 //! The context ledger's tags (`stable`, `identity`, `tagged`) never reach a provider or a
-//! measurement: each message is a [`Tagged`], the message with its tags kept apart. In legacy
-//! mode only the fresh-state message carries a tag (its active records). Keys that are items
+//! measurement: each message is a [`Tagged`], the message with its tags kept apart. Without a
+//! campaign only the fresh-state message carries a tag (its active records). Keys that are items
 //! (`_context_owner`, `_native_reference`, `_application_data`) are kept: they are measured and
 //! stripped later.
 
@@ -198,9 +198,10 @@ impl ProviderSessionAdapter {
         if let Some(owner) = &context_owner {
             first.insert("_context_owner".into(), Json::Object(owner.clone()));
         }
-        // Ledger mode tags the canonical list for the context ledger: stable instruction blocks,
-        // saved message identities and application-created user-role records. Tags are kept
-        // apart from the message, so every message is what it was; legacy mode adds none.
+        // GM play in a campaign tags the canonical list for the context ledger: stable instruction
+        // blocks, saved message identities and application-created user-role records. Tags are
+        // kept apart from the message, so every message is what it was; without a campaign there
+        // are none.
         let ledger = self.ledger_active(input);
         let stable = |message: JsonMap| {
             if ledger {

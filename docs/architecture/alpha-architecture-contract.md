@@ -1542,8 +1542,8 @@ and reminds the GM to leave follow-up observation or investigation for a later p
 
 #### 13.1.1 GM request assembly: frozen prefix and append-only context
 
-The canonical assembly above decides what the GM should know. Where it is selected (see *Mode
-switch* below; the previous assembly is the shipped default), a separate wire layer, the context
+The canonical assembly above decides what the GM should know. In GM play (see *One assembly*
+below), a separate wire layer, the context
 ledger (`agent/_context_ledger.py`), decides how that reaches the provider, so that within a
 **context epoch** each GM request's messages are a byte-exact extension of the previous request's
 messages and the system prefix is identical. Correctness wins over prefix reuse: when in doubt,
@@ -1631,10 +1631,10 @@ the ledger resets. Builder and participant requests do not use it.
 - **Declared resets.** A new working-context checkpoint or a changed context owner (campaign,
   session, package lock, model context, route) starts a new epoch. A journaled player or narration
   identity missing from canonical history (rewind, restore, edit) starts a new generation, as does
-  saved journal evidence that fails validation. Working-context compaction is decided exactly
-  as in the previous assembly, from the canonical request and its tools, in both modes, so the
-  ledger never compacts where the previous assembly sends. The wire decides only a rebase: when
-  the previous assembly's rule says send and the wire's excess over the fixed term passes 0.85
+  saved journal evidence that fails validation. Working-context compaction is decided from the
+  canonical request and its tools, as 0.4.1's previous assembly decided it, so the ledger never
+  compacts where that rule sends. The wire decides only a rebase: when
+  that rule says send and the wire's excess over the fixed term passes 0.85
   of the remaining budget (superseded journal records), the journal restarts from canonical
   history (`journal_rebased`, a new generation and a full re-send). Right after a rebase that
   excess is about canonical history, at most 0.70, so the next rebase is at least 0.15 of the
@@ -1682,29 +1682,21 @@ the ledger resets. Builder and participant requests do not use it.
   are removed after every step as well. The first-party
   `anthropic` provider adds ephemeral `cache_control` breakpoints on the last tool definition, the
   last system block and the last non-thinking block of the last message; other Messages-compatible
-  endpoints are unchanged. The breakpoints follow the connection's assembly setting, not the
-  session, so with the ledger (this connection's default) its Builder, NPC-decision and summary
-  requests carry them too; their content is otherwise unchanged. Other routes rely on automatic prefix matching; OpenRouter keeps its
+  endpoints are unchanged. The breakpoints belong to the connection, not the session, so its
+  Builder, NPC-decision and summary requests carry them too; their content is otherwise
+  unchanged. Other routes rely on automatic prefix matching; OpenRouter keeps its
   request context identifier.
-- **Mode switch.** The previous assembly is the shipped default (`DEFAULT_CONTEXT_MODE`) on
-  every route except those named in `DEFAULT_CONTEXT_MODE_BY_TRANSPORT`, which lists a route
-  once its measured results support the ledger. A route is its transport, except the
-  first-party Claude API connection (provider `anthropic` on `anthropic_messages`), which is
-  the route `anthropic_api` (`gm_route`); other services that speak the Messages protocol
-  (OpenCode Zen and Go, MiniMax, custom endpoints) stay on their transport's default.
-  `claude_code`, `codex_app_server` and `anthropic_api` are listed: they ship with the ledger.
-  `anthropic_api` was measured live on 19 November 2026: under the previous assembly every
-  multi-round fight turn on Fable 5.2, Opus 5.5 and Sonnet 5.5 was rejected for a replayed
-  thinking block, while the ledger with one tool list ended every turn on the four current
-  models. `SYLVIA_GM_CONTEXT_MODE=ledger` or `=legacy`, read once per GM
-  adapter, selects an assembly for every route. The previous assembly is byte for byte what it
-  was before the ledger existed (including no Anthropic breakpoints).
-  On `claude_code` legacy mode keeps the previous transcript and flags, with the fixed working
-  directory and LF system bytes.
-- **Tool list switch.** In the ledger assembly, per-round tool lists are the shipped default
-  (`DEFAULT_TOOL_LIST`) on every route except those named in `DEFAULT_TOOL_LIST_BY_TRANSPORT`,
-  which send one tool list for the session. `claude_code`, `codex_app_server` and
-  `anthropic_api` are listed. `codex_app_server` (ChatGPT) ships `deferred` with Sylvia's
+- **One assembly.** GM play in a campaign always uses the context ledger (differences D43). 0.4.1
+  shipped the previous assembly on every route except Claude Code, ChatGPT and the first-party
+  Claude API connection (provider `anthropic` on `anthropic_messages`, the route `anthropic_api`
+  in `gm_route`); 0.4.2 removed it, its `SYLVIA_GM_CONTEXT_MODE` setting and the per-model Game
+  Master context choice. `anthropic_api` was measured live on 19 November 2026: under the previous
+  assembly every multi-round fight turn on Fable 5.2, Opus 5.5 and Sonnet 5.5 was rejected for a
+  replayed thinking block, while the ledger with one tool list ended every turn on the four current
+  models.
+- **Tool list.** Every route sends one tool list for the session: `deferred` by default
+  (`DEFAULT_TOOL_LIST`), or the `stable` or `fixed` list `SYLVIA_GM_TOOL_LIST` names. 0.4.1's
+  tool list of each round is gone (differences D43). `codex_app_server` (ChatGPT) ships `deferred` with Sylvia's
   loader: Codex fixes a thread's tools at `thread/start` and loads every tool in Sylvia's
   direct-only `sylvia` namespace whatever `deferLoading` says, so a list that grew cost a
   fresh runtime thread. The loader declares a small constant list, so one runtime thread
@@ -1805,9 +1797,8 @@ the ledger resets. Builder and participant requests do not use it.
   provider close, a chat's change away from its model, a settings reload that no longer offers
   its model, and process exit; its owed usage report is collected first except at process exit.
   `SYLVIA_CHATGPT_THREAD=fresh` starts a new process and thread for every request, as before kept
-  threads; unset or any other value means `answer` with the ledger and `fresh` without it, so
-  `SYLVIA_GM_CONTEXT_MODE=legacy` alone restores the whole previous behaviour on that route. Any
-  value applies only to ledger-built requests. `stable` (interrupt and continue) and
+  threads; unset or any other value means `answer` for ledger-built requests and `fresh` for the
+  others. Any value applies only to ledger-built requests. `stable` (interrupt and continue) and
   `answer-draft` are experimental values.
 - **Claude Code process.** On `claude_code` the provider keeps the Claude Code process that served
   a ledger-built request (one with the ledger's native route) and continues it through stdin

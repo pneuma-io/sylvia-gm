@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 use sylvia_base::{Json, JsonMap};
-use sylvia_compare::dbdump;
 use sylvia_compare::diff::Rules;
+use sylvia_compare::{dbdump, journal_chain};
 
 /// A scripted session: the same requests are sent to whichever owner is under test.
 #[derive(Debug, Clone, Deserialize)]
@@ -94,6 +94,11 @@ pub struct Session {
     /// values fails.
     #[serde(default)]
     pub env: std::collections::BTreeMap<String, String>,
+    /// Why `env` names `SYLVIA_GM_TOOL_LIST`, in one line: required when it does and refused
+    /// otherwise. Without it a session runs on the route's production tool list, the one a
+    /// player gets with nothing set (differences D43).
+    #[serde(default)]
+    pub tool_list_reason: Option<String>,
     /// The requests, in order.
     pub steps: Vec<Step>,
     /// What may differ between runs of this session, on top of the built-in defaults.
@@ -358,8 +363,9 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
             command.env.push((key.to_owned(), value));
         }
     }
+    check_tool_list_reason(session)?;
     apply_session_env(&session.env, &mut command)?;
-    pin_traced_gm_context(&mut command);
+    unset_tool_list(&mut command);
     let stderr_file = work.join("owner-stderr.txt");
     if session.record_stderr {
         command.stderr_file = Some(stderr_file.clone());
@@ -457,6 +463,11 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
     }
     recording.insert("model_requests".into(), Json::Array(model_requests));
     let mut dumped = if database.exists() { dbdump::dump(&database)? } else { Json::Null };
+    // Present only when the run saved a context-ledger journal: whether its chain links up, as
+    // run (the head values themselves are fresh and not compared).
+    if let Some(verdict) = journal_chain::verdict(&dumped) {
+        recording.insert("journal_chain".into(), verdict);
+    }
     summarise_tables(&mut dumped, &session.summarise_tables)?;
     recording.insert("database".into(), dumped);
     recording.insert("files".into(), list_files(&data_root)?);
@@ -1106,18 +1117,25 @@ fn apply_session_env(
     Ok(())
 }
 
-/// The Game Master context the sessions trace: 0.4.1's request assembly with the tool list of
-/// each round, which 0.4.2 ships only when asked for (differences row 74).
-const TRACED_GM_CONTEXT: [(&str, &str); 2] =
-    [("SYLVIA_GM_CONTEXT_MODE", "legacy"), ("SYLVIA_GM_TOOL_LIST", "rounds")];
+/// The variable that chooses the Game Master's tool list.
+const TOOL_LIST: &str = "SYLVIA_GM_TOOL_LIST";
 
-/// Give the owner [`TRACED_GM_CONTEXT`] where neither `--env` nor the session's `env` names the
-/// variable. Not recorded: it is what every recording was made with.
-fn pin_traced_gm_context(command: &mut OwnerCommand) {
-    for (key, value) in TRACED_GM_CONTEXT {
-        if !command.env.iter().any(|(existing, _)| existing.eq_ignore_ascii_case(key)) {
-            command.env.push((key.to_owned(), value.to_owned()));
-        }
+/// Refuse a session that names a tool list without saying why, or gives a reason for none.
+fn check_tool_list_reason(session: &Session) -> Result<(), String> {
+    let named = session.env.keys().any(|key| key.eq_ignore_ascii_case(TOOL_LIST));
+    let reason = session.tool_list_reason.as_deref().is_some_and(|reason| !reason.trim().is_empty());
+    match (named, reason) {
+        (true, false) => Err(format!("session env names {TOOL_LIST}; tool_list_reason must say why")),
+        (false, true) => Err(format!("tool_list_reason is given but env does not name {TOOL_LIST}")),
+        _ => Ok(()),
+    }
+}
+
+/// Set the tool list empty, which the owner reads as unset, unless `--env` or the session names
+/// one: the route's production list, whatever the shell running the tool has set.
+fn unset_tool_list(command: &mut OwnerCommand) {
+    if !command.env.iter().any(|(existing, _)| existing.eq_ignore_ascii_case(TOOL_LIST)) {
+        command.env.push((TOOL_LIST.to_owned(), String::new()));
     }
 }
 
@@ -1139,22 +1157,38 @@ mod tests {
     }
 
     #[test]
-    fn the_traced_gm_context_is_pinned_unless_named() {
+    fn the_tool_list_is_the_production_one_unless_named() {
         let mut command = OwnerCommand::default();
-        command.env.push(("SYLVIA_GM_TOOL_LIST".into(), "deferred".into()));
-        pin_traced_gm_context(&mut command);
-        assert_eq!(
-            command.env,
-            [
-                ("SYLVIA_GM_TOOL_LIST".to_owned(), "deferred".to_owned()),
-                ("SYLVIA_GM_CONTEXT_MODE".to_owned(), "legacy".to_owned()),
-            ]
+        unset_tool_list(&mut command);
+        assert_eq!(command.env, [("SYLVIA_GM_TOOL_LIST".to_owned(), String::new())]);
+        let mut named = OwnerCommand::default();
+        named.env.push(("SYLVIA_GM_TOOL_LIST".into(), "stable".into()));
+        unset_tool_list(&mut named);
+        assert_eq!(named.env, [("SYLVIA_GM_TOOL_LIST".to_owned(), "stable".to_owned())]);
+    }
+
+    #[test]
+    fn a_named_tool_list_needs_a_reason() {
+        let session = |env: Json, reason: Json| -> Session {
+            serde_json::from_value(
+                json!({"name": "s", "description": "d", "steps": [], "env": env, "tool_list_reason": reason}),
+            )
+            .unwrap()
+        };
+        assert!(check_tool_list_reason(&session(json!({}), Json::Null)).is_ok());
+        assert!(
+            check_tool_list_reason(&session(json!({"SYLVIA_GM_TOOL_LIST": "fixed"}), json!("why"))).is_ok()
         );
+        let error = check_tool_list_reason(&session(json!({"SYLVIA_GM_TOOL_LIST": "fixed"}), json!(" ")))
+            .unwrap_err();
+        assert!(error.contains("must say why"), "{error}");
+        let error = check_tool_list_reason(&session(json!({"A_FLAG": "1"}), json!("why"))).unwrap_err();
+        assert!(error.contains("does not name"), "{error}");
     }
 
     #[test]
     fn session_env_is_text_applied_to_the_owner_and_recorded() {
-        let session = session_with_env(json!({"SYLVIA_GM_CONTEXT_MODE": "ledger", "A_FLAG": "1"})).unwrap();
+        let session = session_with_env(json!({"SYLVIA_GM_TOOL_LIST": "stable", "A_FLAG": "1"})).unwrap();
         let mut command = OwnerCommand {
             program: "owner".into(),
             args: Vec::new(),
@@ -1168,15 +1202,15 @@ mod tests {
             vec![
                 ("HOME".to_owned(), "h".to_owned()),
                 ("A_FLAG".to_owned(), "1".to_owned()),
-                ("SYLVIA_GM_CONTEXT_MODE".to_owned(), "ledger".to_owned()),
+                ("SYLVIA_GM_TOOL_LIST".to_owned(), "stable".to_owned()),
             ]
         );
         // Recorded in name order, so a recording made with other values differs.
         assert_eq!(
             recorded_env(&session.env).map(|env| env.to_string()),
-            Some(r#"{"A_FLAG":"1","SYLVIA_GM_CONTEXT_MODE":"ledger"}"#.to_owned())
+            Some(r#"{"A_FLAG":"1","SYLVIA_GM_TOOL_LIST":"stable"}"#.to_owned())
         );
-        let other = session_with_env(json!({"SYLVIA_GM_CONTEXT_MODE": "full", "A_FLAG": "1"})).unwrap();
+        let other = session_with_env(json!({"SYLVIA_GM_TOOL_LIST": "fixed", "A_FLAG": "1"})).unwrap();
         assert_ne!(recorded_env(&session.env), recorded_env(&other.env));
         // A session without `env` records nothing, so existing recordings are unchanged.
         let plain: Session =

@@ -81,6 +81,15 @@ fn python_test_turns_match_python() {
                 skipped.push(format!("{seam} (control {})", case["control_class"]));
                 continue;
             }
+            if group.iter().any(|(_, case)| common::forced_legacy(&case["adapter"], &case["model"])) {
+                skipped.push(format!("{name} (departure D43: the legacy assembly forced on a ledger route)"));
+                continue;
+            }
+            // Departure D43: the legacy assembly's saved-history adoption is gone with it.
+            if name.contains("test_gm_context_contract.py::test_legacy_tool_history_after_package_adoption") {
+                skipped.push(format!("{name} (departure D43: the legacy assembly's history adoption)"));
+                continue;
+            }
             if let Some(test) = ENDED_BY_THE_ONE_COUNT.iter().find(|test| name.contains(*test)) {
                 skipped.push(format!("{test} (differences row 85: the one count of mistakes)"));
                 continue;
@@ -101,7 +110,9 @@ fn python_test_turns_match_python() {
                 .filter_map(|item| item.as_str().map(str::to_owned))
                 .collect();
             if replaced.is_empty() {
-                replay::guarded(&name, &mut failures, || replay::block_on(replay::replay_turn_group(&group)));
+                replay::guarded(&name, &mut failures, || {
+                    replay::block_on(replay::replay_turn_group(&group));
+                });
             } else {
                 let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     replay::block_on(replay::replay_turn_group(&group))

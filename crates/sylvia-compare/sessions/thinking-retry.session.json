@@ -3,9 +3,9 @@
   "description": "ledger-fixed-turn with no output limit set, so the reply allowance is Sylvia's default: the player's turn is first answered with thinking only, cut off at that allowance, so the round asks once more with twice the room (#229) and is answered. The journal matches ledger-fixed-turn's, with no record saved twice, plus one provider_reply_thinking_retry evidence row.",
   "standin": true,
   "env": {
-    "SYLVIA_GM_CONTEXT_MODE": "ledger",
     "SYLVIA_GM_TOOL_LIST": "fixed"
   },
+  "tool_list_reason": "Its journal is ledger-fixed-turn's plus the thinking retry, so it uses the same list.",
   "summarise_tables": [
     "^package_",
     "^packages$"
@@ -226,24 +226,7 @@
           "inference_id",
           "response_id"
         ]
-      },
-      {
-        "name": "journal",
-        "pattern": "[0-9a-f]{32}",
-        "keys": [
-          "journal_record_id"
-        ]
-      },
-      {
-        "name": "journal-message",
-        "pattern": "wire-journal-[0-9a-f]{32}",
-        "keys": [
-          "message_id"
-        ]
       }
-    ],
-    "ignore_pointers": [
-      "/database/tables/agent_session_messages/rows/25/content_json/$json/head"
     ],
     "scrub": [
       {

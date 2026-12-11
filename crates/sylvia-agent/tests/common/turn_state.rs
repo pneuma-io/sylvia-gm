@@ -6,7 +6,9 @@
 use super::{boundary, map, maps, participant, session_message, strings, text, tool};
 use indexmap::{IndexMap, IndexSet};
 use serde_json::{json, Value as J};
-use sylvia_agent::provider_session::tagged::Tagged;
+use sylvia_agent::provider_session::tagged::{
+    Tagged, HOST_RECORD_KEY, LEDGER_ENTRY_KEY, LEDGER_KEY, STABLE_KEY,
+};
 use sylvia_agent::provider_turn::state::{ProviderTurnState, ToolCallAssembly};
 use sylvia_agent::stateless_mcp::ModelMechanicsTool;
 use sylvia_base::JsonMap;
@@ -45,7 +47,7 @@ fn identity(key: &str, value: &J) -> Option<J> {
 
 fn tagged_list(messages: &J, tags: &J) -> Vec<Tagged> {
     let tags = tags.as_array().cloned().unwrap_or_default();
-    messages
+    let list: Vec<Tagged> = messages
         .as_array()
         .unwrap()
         .iter()
@@ -54,7 +56,42 @@ fn tagged_list(messages: &J, tags: &J) -> Vec<Tagged> {
             message: map(message),
             tags: tags.get(index).map(map).unwrap_or_default(),
         })
-        .collect()
+        .collect();
+    if super::departed_case() && !list.iter().any(|message| message.tags.contains_key(STABLE_KEY)) {
+        return list.into_iter().enumerate().map(|(index, message)| ledger_stable(index, message)).collect();
+    }
+    list
+}
+
+/// Departure D43: 0.4.1's legacy assembly gave no ledger tags, and GM play now always goes
+/// through the context ledger, so a list 0.4.1 tagged nothing stable is read with the stable
+/// tags the assembly gives on the ledger: the first system message and each fixed block.
+fn ledger_stable(index: usize, mut message: Tagged) -> Tagged {
+    let system = message.message.get("role").and_then(J::as_str) == Some("system");
+    let content = message.message.get("content").and_then(J::as_str).unwrap_or("");
+    let fixed =
+        sylvia_agent::context_ledger::FIXED_BLOCK_PREFIXES.iter().any(|prefix| content.starts_with(prefix));
+    if system && (index == 0 || fixed) {
+        message.tags.insert(STABLE_KEY.into(), J::Bool(true));
+    }
+    message
+}
+
+/// Departure D43: a legacy list's tags (none stable) and Rust's, both without the ledger's own
+/// tags; `None` for a list 0.4.1 tagged on the ledger, or a case that takes no departure.
+pub fn without_ledger_tags(ours: &J, theirs: &J) -> Option<(J, J)> {
+    let legacy = super::departed_case() && theirs.as_array()?.iter().all(|tag| tag.get(STABLE_KEY).is_none());
+    let strip = |tags: &J| {
+        let stripped = tags.as_array().into_iter().flatten().map(|tag| {
+            let mut tag = tag.as_object().cloned().unwrap_or_default();
+            for key in [STABLE_KEY, LEDGER_KEY, HOST_RECORD_KEY, LEDGER_ENTRY_KEY] {
+                tag.shift_remove(key);
+            }
+            J::Object(tag)
+        });
+        J::Array(stripped.collect())
+    };
+    legacy.then(|| (strip(ours), strip(theirs)))
 }
 
 fn set_of(value: &J) -> IndexSet<String> {
@@ -648,6 +685,12 @@ pub fn compare(name: &str, ours: &J, theirs: &J) {
         for (key, value) in b {
             if group == "locals" && PYTHON_COUNTERS.contains(&key.as_str()) {
                 continue;
+            }
+            if group == "locals" && key.ends_with("__tags") {
+                if let Some((ours, theirs)) = a.get(key).and_then(|ours| without_ledger_tags(ours, value)) {
+                    assert_eq!(text(&ours), text(&theirs), "{name}: {group}.{key} differs (D43)");
+                    continue;
+                }
             }
             if group == "locals" && READ_ONLY.contains(&key.as_str()) {
                 if let (Some(theirs), Some(ours)) = (identity(key, value), a.get(key)) {

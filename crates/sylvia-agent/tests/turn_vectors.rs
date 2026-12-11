@@ -32,7 +32,9 @@ async fn turn_setup_matches_python() {
             continue;
         }
         let events = case["events"].as_array().unwrap();
-        let owner = Arc::new(Recorded::new(events));
+        let owner = Arc::new(
+            Recorded::new(events).with_assembly(&case["adapter"], common::model_of(&case["model"]).as_ref()),
+        );
         let ids = uuids(events);
         let provider = Arc::new(Scripted::new(&case["model"], events));
         let adapter = adapter(case, &owner, &provider, &ids);
@@ -42,6 +44,7 @@ async fn turn_setup_matches_python() {
             input.reference_reader = None;
         }
         let mut sink = Loop::new(events);
+        sink.departed = owner.departed();
         let mut state = turn_state::load(&case["before"]);
         let outcome = match phase {
             "prepare_turn_recovery" => prepare_turn_recovery(&adapter, &mut state, &input, &mut sink).await,

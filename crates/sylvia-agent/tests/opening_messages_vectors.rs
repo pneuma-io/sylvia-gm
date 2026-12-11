@@ -3,7 +3,8 @@
 //! Regenerate with `tests/vectors/generate_opening_messages_vectors.py`. Each vector holds the
 //! adapter's inputs, the provider input, every owner read the Python assembly made (arguments
 //! and full result, in order) and the messages it returned with their ledger tags, once on the
-//! route's own (legacy) mode and once with the ledger mode forced. The fake reads below answer
+//! route's own (legacy) mode and once with the ledger mode forced. Departure D43: GM play is
+//! always on the ledger, so only the ledger opening is compared. The fake reads below answer
 //! from those results and check that Rust makes the same reads with the same arguments, in the
 //! same order; the messages must then be Python's, byte for byte, with Python's tags. Domain
 //! records are built from the recorded values by the shared `tests/common` helpers.
@@ -16,9 +17,7 @@ use serde_json::Value as J;
 use std::sync::Arc;
 use sylvia_agent::campaign_memory::KnowledgeReference;
 use sylvia_agent::owner_port::OpeningReads;
-use sylvia_agent::provider_session::context::{
-    ProviderSessionAdapter, SessionProviderInput, LEDGER_MODE, MODE_ENV,
-};
+use sylvia_agent::provider_session::context::{ProviderSessionAdapter, SessionProviderInput};
 use sylvia_agent::session_loop::ProviderControl;
 use sylvia_base::{CodedResult, JsonMap};
 use sylvia_provider::config::env::Environment;
@@ -55,8 +54,8 @@ fn no_facts(_query: &str, references: &[KnowledgeReference]) -> CodedResult<Vec<
 }
 
 /// Assemble one case's request in one mode and compare the reads, the messages and the tags.
-fn check(case: &J, mode: &str, recorded: &J, environment: &Environment) {
-    let name = format!("{} ({mode})", case["name"].as_str().unwrap());
+fn check(case: &J, recorded: &J, environment: &Environment) {
+    let name = format!("{} (ledger)", case["name"].as_str().unwrap());
     let reads = Arc::new(Recorded::from_reads(recorded["reads"].as_array().unwrap().clone()));
     let adapter_args = &case["adapter"];
     let adapter = ProviderSessionAdapter::new(
@@ -71,7 +70,6 @@ fn check(case: &J, mode: &str, recorded: &J, environment: &Environment) {
         environment,
     )
     .expect("the recorded adapter inputs are valid");
-    assert_eq!(adapter.context_mode(), mode, "{name}: the adapter's context mode");
     let input = &case["input"];
     let mut provider_input = SessionProviderInput::new(
         session_record(&input["session"]),
@@ -131,12 +129,6 @@ fn check(case: &J, mode: &str, recorded: &J, environment: &Environment) {
 fn opening_messages_match_python() {
     let vectors = vectors();
     for case in vectors["cases"].as_array().unwrap() {
-        // The route's own mode as Python shipped it (legacy for these openings; differences row
-        // 74), then the ledger mode forced.
-        let model = model(&case["model"]);
-        let traced = common::traced_environment(Vec::new(), Some(&model));
-        check(case, case["context_mode"].as_str().unwrap(), case, &traced);
-        let ledger = Environment::from_vars(vec![(MODE_ENV.to_owned(), Some(LEDGER_MODE.to_owned()))], false);
-        check(case, LEDGER_MODE, &case["ledger"], &ledger);
+        check(case, &case["ledger"], &Environment::default());
     }
 }

@@ -198,7 +198,7 @@ part_desktop() {
 }
 
 # The Rust owner against every session recorded for this platform (comparison-tool.md). Sessions
-# that set SYLVIA_GM_FIXED_IDS (the combat sessions, whose initiative follows action identities)
+# that set SYLVIA_GM_FIXED_IDS (sessions whose dice follow action identities: combat, a skill check)
 # or SYLVIA_GM_SESSION_UPDATES (the desktop update sessions, whose update checks must not reach
 # GitHub) run the test owner, built with `fixed-ids` and `session-updates` in its own target
 # folder.

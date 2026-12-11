@@ -34,8 +34,9 @@ fn vectors() -> Json {
 
 /// `SYLVIA_RERECORD_VECTORS=1`: the tracked skills follow the shipped content (the Builder's worked
 /// examples are byte copies of shipped Plans), so their expected loads, and the hashes of the
-/// prompts that embed them, are re-recorded from Rust when that content changes on purpose (docs/rust-port/comparison-tool.md, "Re-recording a
-/// behaviour vector"). Everything else in this file stays Python's.
+/// prompts that embed them, are re-recorded from Rust when that content changes on purpose
+/// (docs/rust-port/comparison-tool.md, "Re-recording a behaviour vector"). Everything else in this
+/// file stays Python's.
 fn rerecording() -> bool {
     std::env::var_os("SYLVIA_RERECORD_VECTORS").is_some_and(|value| value == "1")
 }
@@ -116,18 +117,19 @@ fn list(items: Vec<JsonMap>) -> Json {
     Json::Array(items.into_iter().map(Json::Object).collect())
 }
 
-/// Differences row 74 (#117): the Ruleset skill's scenario paragraph gained one sentence (200
-/// characters): scenarios run on the Classic Game Master context and don't exercise the tool
-/// loader. Python recorded only the hashes and lengths of that skill and of the Ruleset Builder
-/// prompt that includes it, so their new values are named here, replacing only Python's old ones.
+/// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph gained one
+/// sentence (178 characters): scenarios run without the tool loader, each request listing the tools
+/// offered so far and which can be called. 0.4.1 recorded only the hashes and lengths of that skill
+/// and of the Ruleset Builder prompt that includes it, so their new values are named here,
+/// replacing only Python's old ones.
 fn row_74(python: &Json) -> Json {
     const SKILL: (&str, &str) = (
         "4efb46ab4919d3942b63c91ab8d5a940b5eb38afc4ead2e01e091e187665c5c2",
-        "6746a45fcba82c341f7f2969aacb5aa06cb4d23e5ed403e3a7d46f66527fde8c",
+        "e34767855a288b7806ae23f0ce183b6aa221cf5e6c8481d31aa4bb50e54e289b",
     );
     const PROMPT: (&str, &str) = (
         "8a1ebb75c80d936009abde42e32711ba367be71f652be60851e11116f3209b72",
-        "bb4502c028672f4ba9b791f28936a8661fd6b0e59221d963da61371994070abf",
+        "c99cd8630c507debc944678b75fffd2957d6dd1f214acab3af753f7a6aba625d",
     );
     let mut value = python.clone();
     if value == json!(["ok", SKILL.0]) {
@@ -135,7 +137,7 @@ fn row_74(python: &Json) -> Json {
     }
     if value["sha256"] == PROMPT.0 && value["length"] == 19_018 {
         value["sha256"] = json!(PROMPT.1);
-        value["length"] = json!(19_218);
+        value["length"] = json!(19_196);
     }
     value
 }

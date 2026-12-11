@@ -262,9 +262,10 @@ fn stand_in_reader() -> sylvia_agent::builder::character_tools::ParticipantReade
     Arc::new(|_: &str, _: &str, _: Option<&str>| Ok(JsonMap::new()))
 }
 
-/// Differences row 74 (#117): the Ruleset skill's scenario paragraph says scenarios run on the
-/// Classic Game Master context and don't exercise the tool loader. Python's recorded skill text
-/// gets that sentence, and its hash the new text's hash, wherever they appear.
+/// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph says scenarios
+/// run without the tool loader, each request listing the tools offered so far and which can be
+/// called. 0.4.1's recorded skill text gets that sentence, and its hash the new text's hash,
+/// wherever they appear.
 fn with_row_74_skill_note(vectors: &mut Json) {
     const OLD: &str = concat!(
         "storage; they do not call an external model or evaluate prose quality. Use request expectations to\n",
@@ -272,9 +273,9 @@ fn with_row_74_skill_note(vectors: &mut Json) {
     );
     const NEW: &str = concat!(
         "storage; they do not call an external model or evaluate prose quality. Scripted replies call tools\n",
-        "directly, so scenarios run on the Classic Game Master context, where every offered tool can be\n",
-        "called at once; they do not exercise the tool loader that live play may use. Use request\n",
-        "expectations to check when narration is withheld or control returns to the player.\n",
+        "directly, so scenarios run without the tool loader that live play may use: each request lists every\n",
+        "tool offered so far and says which can be called. Use request expectations to check when narration\n",
+        "is withheld or control returns to the player.\n",
     );
     fn hashes(value: &Json, found: &mut Vec<(String, String)>) {
         match value {

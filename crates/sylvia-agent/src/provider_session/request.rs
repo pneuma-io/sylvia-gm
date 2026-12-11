@@ -6,9 +6,9 @@
 //! cancelled control first, then any checkpoint write the working context hands over, then the
 //! next chunk.
 
+use super::context::truthy;
 use super::context::{ProviderSessionAdapter, SessionProviderInput};
 use super::tagged::Tagged;
-use super::tools::package_tool_alias;
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
 use crate::provider_turn::state::ToolCallAssembly;
 use crate::provider_turn::{TurnFailure, TurnResult};
@@ -31,9 +31,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{text, CodedError, CodedResult, Json, JsonMap};
-use sylvia_domain::authority::{PackageLockEntry, WriterRole};
 use sylvia_domain::json_read::python_text;
-use sylvia_domain::package_library::PackageLockRecord;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_provider::catalog::output_allowance;
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
@@ -137,109 +135,6 @@ pub fn native_content_for_text_operation(
     }
     Ok(Some(normalized))
 }
-
-fn field<'a>(value: &'a Json, key: &str) -> CodedResult<&'a Json> {
-    value.get(key).ok_or_else(|| key_error(key))
-}
-
-/// Surviving pairs kept structured, retired operations quoted as historical data.
-pub fn legacy_tool_exchange(
-    assistant: &JsonMap,
-    calls: &[Json],
-    results: &[JsonMap],
-    changes: &IndexMap<String, Option<String>>,
-) -> CodedResult<Vec<JsonMap>> {
-    let result_by_id: IndexMap<String, &JsonMap> = results
-        .iter()
-        .map(|result| {
-            Ok((
-                json::dumps(result.get("tool_call_id").ok_or_else(|| key_error("tool_call_id"))?, Dump::WIRE),
-                result,
-            ))
-        })
-        .collect::<CodedResult<_>>()?;
-    let mut kept_calls = Vec::new();
-    let mut names_by_id: IndexMap<String, Option<String>> = IndexMap::new();
-    let mut retired = Vec::new();
-    for call in calls {
-        let function = field(call, "function")?;
-        let name = field(function, "name")?;
-        let Some(current) = name.as_str().and_then(|name| changes.get(name)) else {
-            kept_calls.push(call.clone());
-            continue;
-        };
-        let id = json::dumps(field(call, "id")?, Dump::WIRE);
-        names_by_id.insert(id.clone(), current.clone());
-        match current {
-            None => {
-                let result = result_by_id.get(&id).ok_or_else(|| key_error(&id))?;
-                let mut entry = JsonMap::new();
-                entry.insert("call".into(), function.clone());
-                entry.insert("result".into(), field(&Json::Object((*result).clone()), "content")?.clone());
-                retired.push(Json::Object(entry));
-            }
-            Some(current) => {
-                let mut call = call.as_object().cloned().unwrap_or_default();
-                let mut renamed = function.as_object().cloned().unwrap_or_default();
-                renamed.insert("name".into(), current.as_str().into());
-                call.insert("function".into(), Json::Object(renamed));
-                kept_calls.push(Json::Object(call));
-            }
-        }
-    }
-    // Native continuations can encode the original alias: rebuild this request from public
-    // evidence while the original continuation stays in the campaign.
-    let mut message: JsonMap = assistant
-        .iter()
-        .filter(|(key, _)| !matches!(key.as_str(), "_native_reference" | "tool_calls"))
-        .map(|(key, value)| (key.clone(), value.clone()))
-        .collect();
-    if !kept_calls.is_empty() {
-        message.insert("tool_calls".into(), Json::Array(kept_calls));
-    }
-    if !retired.is_empty() {
-        let note = format!(
-            "Earlier tool calls and results (historical data): {}",
-            json::dumps(&Json::Array(retired), Dump::DEFAULT.ascii(false).separators(",", ":"))
-        );
-        let content = match message.get("content") {
-            Some(content) if truthy(content) => format!("{}\n{note}", python_text(content)),
-            _ => note,
-        };
-        message.insert("content".into(), content.into());
-    }
-    let mut replayed = vec![message];
-    for result in results {
-        let id =
-            json::dumps(result.get("tool_call_id").ok_or_else(|| key_error("tool_call_id"))?, Dump::WIRE);
-        match names_by_id.get(&id) {
-            None => replayed.push(result.clone()),
-            Some(None) => {}
-            Some(Some(current)) => {
-                let mut result = result.clone();
-                if result.contains_key("name") {
-                    result.insert("name".into(), current.as_str().into());
-                }
-                replayed.push(result);
-            }
-        }
-    }
-    Ok(replayed)
-}
-
-fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null => false,
-        Json::Bool(flag) => *flag,
-        Json::Number(number) => number.as_f64() != Some(0.0),
-        Json::String(text) => !text.is_empty(),
-        Json::Array(items) => !items.is_empty(),
-        Json::Object(map) => !map.is_empty(),
-    }
-}
-
-/// The aliases a pin's declared tools had (`(package, name, capability) -> alias`).
-type DeclaredAliases = IndexMap<(String, String, String), String>;
 
 /// A turn's request stream ([`ProviderSessionAdapter::stream_round`]).
 pub struct RoundStream {
@@ -590,136 +485,9 @@ impl ProviderSessionAdapter {
         Ok(prepared)
     }
 
-    async fn declared_tool_aliases(&self, pin: &PackageLockEntry) -> CodedResult<DeclaredAliases> {
-        let record = self.turn_owner()?.package_record(pin.package_id(), pin.version(), pin.sha256()).await?;
-        let tools = record.get("tools").and_then(Json::as_array).ok_or_else(|| key_error("tools"))?;
-        let mut aliases = DeclaredAliases::new();
-        for tool in tools {
-            let name = python_text(field(tool, "name")?);
-            let capability = python_text(field(tool, "capability")?);
-            let alias = package_tool_alias(pin.package_id(), pin.version(), pin.sha256(), &name, &capability);
-            aliases.insert((pin.package_id().to_owned(), name, capability), alias);
-        }
-        Ok(aliases)
-    }
-
-    /// Earlier declared aliases remapped or retired, once per immutable lock.
-    async fn legacy_alias_replacements(
-        &self,
-        current: &PackageLockRecord,
-    ) -> CodedResult<IndexMap<String, Option<String>>> {
-        if let Some(changes) = self
-            .legacy_alias_changes
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(&current.lock_id)
-        {
-            return Ok(changes.clone());
-        }
-        let lineage = self.turn_owner()?.package_lock_lineage(&current.campaign_id).await?;
-        let mut current_aliases = DeclaredAliases::new();
-        for pin in current.package_lock.entries() {
-            current_aliases.extend(self.declared_tool_aliases(pin).await?);
-        }
-        let current_names: HashSet<&String> = current_aliases.values().collect();
-        let mut prior_pins: Vec<PackageLockEntry> = Vec::new();
-        let mut predecessor = current.predecessor_lock_id.clone();
-        while let Some(lock_id) = predecessor {
-            let prior =
-                lineage.iter().find(|lock| lock.lock_id == lock_id).ok_or_else(|| key_error(&lock_id))?;
-            for pin in prior.package_lock.entries() {
-                if !prior_pins.contains(pin) {
-                    prior_pins.push(pin.clone());
-                }
-            }
-            predecessor = prior.predecessor_lock_id.clone();
-        }
-        let mut changes = IndexMap::new();
-        for pin in prior_pins.iter().filter(|pin| !current.package_lock.entries().contains(pin)) {
-            let past = match self.declared_tool_aliases(pin).await {
-                Ok(past) => past,
-                Err(error) if error.code == "package_unavailable" => current_aliases
-                    .keys()
-                    .filter(|(package, _, _)| *package == pin.package_id())
-                    .map(|(package, name, capability)| {
-                        (
-                            (package.clone(), name.clone(), capability.clone()),
-                            package_tool_alias(package, pin.version(), pin.sha256(), name, capability),
-                        )
-                    })
-                    .collect(),
-                Err(error) => return Err(error),
-            };
-            for (operation, old_alias) in past {
-                if !current_names.contains(&old_alias) {
-                    changes.insert(old_alias, current_aliases.get(&operation).cloned());
-                }
-            }
-        }
-        self.legacy_alias_changes
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(current.lock_id.clone(), changes.clone());
-        Ok(changes)
-    }
-
-    /// Saved exchanges whose aliases a newer lock retired or remapped, replayed under the current
-    /// names.
-    pub async fn legacy_adopted_history(
-        &self,
-        messages: Vec<JsonMap>,
-        campaign_id: &str,
-    ) -> CodedResult<Vec<JsonMap>> {
-        let pending: Vec<(usize, Vec<Json>)> = messages
-            .iter()
-            .enumerate()
-            .filter(|(_, message)| {
-                message.contains_key("_native_reference") && message.get("tool_calls").is_some_and(truthy)
-            })
-            .map(|(index, message)| (index, message["tool_calls"].as_array().cloned().unwrap_or_default()))
-            .collect();
-        if pending.is_empty() {
-            return Ok(messages);
-        }
-        let current = self.turn_owner()?.current_package_lock(campaign_id).await?;
-        if current.predecessor_lock_id.is_none() {
-            return Ok(messages);
-        }
-        let changes = self.legacy_alias_replacements(&current).await?;
-        let mut projected = messages.clone();
-        for (index, calls) in pending.iter().rev() {
-            let renamed = calls.iter().any(|call| {
-                call.get("function")
-                    .and_then(|f| f.get("name"))
-                    .and_then(Json::as_str)
-                    .is_some_and(|name| changes.contains_key(name))
-            });
-            if !renamed {
-                continue;
-            }
-            let end = (index + 1 + calls.len()).min(messages.len());
-            let results = &messages[index + 1..end];
-            let result_ids: HashSet<String> = results
-                .iter()
-                .filter(|result| result.get("role").and_then(Json::as_str) == Some("tool"))
-                .map(|result| json::dumps(result.get("tool_call_id").unwrap_or(&Json::Null), Dump::WIRE))
-                .collect();
-            let call_ids: HashSet<String> = calls
-                .iter()
-                .map(|call| call.get("id").map_or_else(|| "null".into(), |id| json::dumps(id, Dump::WIRE)))
-                .collect();
-            if results.len() == calls.len() && result_ids == call_ids {
-                let replayed = legacy_tool_exchange(&messages[*index], calls, results, &changes)?;
-                projected.splice(*index..end, replayed);
-            }
-        }
-        Ok(projected)
-    }
-
     /// One round's request through the session's working context.
     ///
-    /// In ledger mode the session's context ledger plans, journals and sends the request
-    /// ([`Self::ledger_hooks`]); otherwise the legacy assembly adopts saved history. With
+    /// GM play's context ledger plans, journals and sends the request ([`Self::ledger_hooks`]). With
     /// `more_room`, the reply may use twice the model's allowance (a thinking model's retry).
     pub(crate) async fn stream_round(
         self: &Arc<Self>,
@@ -755,12 +523,7 @@ impl ProviderSessionAdapter {
         } else {
             None
         };
-        let mut messages: Vec<JsonMap> = messages.into_iter().map(|message| message.message).collect();
-        if !ledger && input.session.role() == WriterRole::Dm {
-            if let Some(campaign_id) = input.session.campaign_id() {
-                messages = self.legacy_adopted_history(messages, campaign_id).await?;
-            }
-        }
+        let messages: Vec<JsonMap> = messages.into_iter().map(|message| message.message).collect();
         let record_owner = self.gm_context_owner(input).await?;
         let request_context_id = self.gm_request_context_id(input).await?;
         let control = Arc::clone(&input.control);

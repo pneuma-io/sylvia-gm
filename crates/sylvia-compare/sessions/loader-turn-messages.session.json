@@ -2,10 +2,6 @@
  "name": "loader-turn-messages",
  "description": "ledger-loader-turn on the Anthropic Messages wire (#117): the same SRD Lite turn in context-ledger mode with the deferred tool list, Sylvia's tool loader, against the stand-in speaking that wire. The GM calls the skill check before reading it (refused with its definition), calls a mechanic that is not offered and one with no readable envelope (each refused), reads the check's arguments (read_tool_arguments), calls it through call_mechanic and the turn completes.",
  "standin": true,
- "env": {
-  "SYLVIA_GM_CONTEXT_MODE": "ledger",
-  "SYLVIA_GM_TOOL_LIST": "deferred"
- },
  "summarise_tables": [
   "^package_",
   "^packages$"
@@ -300,20 +296,6 @@
     ]
    },
    {
-    "name": "journal",
-    "pattern": "[0-9a-f]{32}",
-    "keys": [
-     "journal_record_id"
-    ]
-   },
-   {
-    "name": "journal-message",
-    "pattern": "wire-journal-[0-9a-f]{32}",
-    "keys": [
-     "message_id"
-    ]
-   },
-   {
     "name": "action",
     "pattern": "action-[0-9a-f]{32}",
     "keys": [
@@ -364,18 +346,7 @@
   "header_name_case_row_40": true,
   "ignore_pointers": [
    "/model_requests/6/headers/5/1",
-   "/database/tables/agent_session_messages/rows/34/content_json/$json/head",
-   "/database/tables/agent_session_messages/rows/37/content_json/$json/head",
-   "/database/tables/agent_session_messages/rows/37/content_json/$json/previous_head",
-   "/database/tables/agent_session_messages/rows/40/content_json/$json/head",
-   "/database/tables/agent_session_messages/rows/40/content_json/$json/previous_head",
-   "/database/tables/agent_session_messages/rows/43/content_json/$json/head",
-   "/database/tables/agent_session_messages/rows/43/content_json/$json/previous_head",
-   "/database/tables/agent_session_messages/rows/46/content_json/$json/head",
-   "/database/tables/agent_session_messages/rows/46/content_json/$json/previous_head",
-   "/database/tables/agent_session_messages/rows/51/content_json/$json/entries/2/h",
-   "/database/tables/agent_session_messages/rows/51/content_json/$json/head",
-   "/database/tables/agent_session_messages/rows/51/content_json/$json/previous_head"
+   "/database/tables/agent_session_messages/rows/51/content_json/$json/entries/2/h"
   ]
  }
 }

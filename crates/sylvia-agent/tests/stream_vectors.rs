@@ -40,7 +40,9 @@ async fn stream_round_matches_python() {
     for case in vectors()["cases"].as_array().unwrap() {
         let name = format!("stream_provider_round ({})", case["variant"].as_str().unwrap_or("recorded"));
         let events = case["events"].as_array().unwrap();
-        let owner = Arc::new(Recorded::new(events));
+        let owner = Arc::new(
+            Recorded::new(events).with_assembly(&case["adapter"], common::model_of(&case["model"]).as_ref()),
+        );
         let ids: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(
             events
                 .iter()
@@ -51,26 +53,31 @@ async fn stream_round_matches_python() {
         let provider = Arc::new(Scripted::new(&case["model"], events));
         let args = &case["adapter"];
         let draw = Arc::clone(&ids);
-        let adapter = Arc::new(
-            ProviderSessionAdapter::new(
-                Arc::clone(&owner) as Arc<dyn OpeningReads>,
-                Arc::clone(&provider) as Arc<dyn Provider>,
-                args["owner_id"].as_str().unwrap(),
-                common::opt(&args["gm_system_prompt"]),
-                120.0,
-                common::opt(&args["campaign_plan_text"]),
-                args["campaign_plan"].as_object().cloned(),
-                args["campaign_knowledge"].as_object().cloned(),
-                &common::traced_environment(Vec::new(), provider.model_info()), // differences row 74
-            )
-            .expect("the recorded adapter inputs are valid")
-            .with_turn_owner(Arc::clone(&owner) as Arc<dyn TurnOwner>, Arc::new(no_facts))
-            .with_ids(Arc::new(move || {
-                let mut ids = draw.lock().unwrap();
-                assert!(!ids.is_empty(), "Rust drew more uuid4 values than Python");
-                ids.remove(0)
-            })),
-        );
+        let adapter = ProviderSessionAdapter::new(
+            Arc::clone(&owner) as Arc<dyn OpeningReads>,
+            Arc::clone(&provider) as Arc<dyn Provider>,
+            args["owner_id"].as_str().unwrap(),
+            common::opt(&args["gm_system_prompt"]),
+            120.0,
+            common::opt(&args["campaign_plan_text"]),
+            args["campaign_plan"].as_object().cloned(),
+            args["campaign_knowledge"].as_object().cloned(),
+            &common::traced_environment(Vec::new(), provider.model_info()), // differences row 74
+        )
+        .expect("the recorded adapter inputs are valid")
+        .with_turn_owner(Arc::clone(&owner) as Arc<dyn TurnOwner>, Arc::new(no_facts))
+        .with_ids(Arc::new(move || {
+            let mut ids = draw.lock().unwrap();
+            assert!(!ids.is_empty(), "Rust drew more uuid4 values than Python");
+            ids.remove(0)
+        }));
+        // D43: 0.4.1's legacy assembly drew no ledger identities, so the ledger draws its own here.
+        let adapter = Arc::new(if owner.legacy_trace {
+            adapter.with_ledger_ids(common::departed_ledger_ids())
+        } else {
+            adapter
+        });
+        provider.departed.store(owner.departed(), std::sync::atomic::Ordering::Relaxed);
         let input = &case["input"];
         let control = Arc::new(ProviderControl::new());
         if input["cancelled"].as_bool().unwrap() {

@@ -4,9 +4,9 @@
  "standin": true,
  "standin_narration": "journey",
  "env": {
-  "SYLVIA_GM_CONTEXT_MODE": "ledger",
   "SYLVIA_GM_TOOL_LIST": "fixed"
  },
+ "tool_list_reason": "It traces the fixed list's journal rebuilt after a restart, which the production list's loader would change.",
  "summarise_tables": [
   "^package_",
   "^packages$"
@@ -361,27 +361,7 @@
      "interruption_id",
      "redirect_interruption_id"
     ]
-   },
-   {
-    "name": "journal",
-    "pattern": "[0-9a-f]{32}",
-    "keys": [
-     "journal_record_id"
-    ]
-   },
-   {
-    "name": "journal-message",
-    "pattern": "wire-journal-[0-9a-f]{32}",
-    "keys": [
-     "message_id"
-    ]
    }
-  ],
-  "ignore_pointers": [
-   "/database/tables/agent_session_messages/rows/25/content_json/$json/head",
-   "/database/tables/agent_session_messages/rows/28/content_json/$json/head",
-   "/database/tables/agent_session_messages/rows/34/content_json/$json/head",
-   "/database/tables/agent_session_messages/rows/34/content_json/$json/previous_head"
   ],
   "scrub": [
    {

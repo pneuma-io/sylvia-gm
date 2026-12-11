@@ -63,7 +63,7 @@ async fn replay(text: &str) {
         let phase = case["phase"].as_str().unwrap();
         let name = format!("{index} {phase}");
         let events = case["events"].as_array().unwrap();
-        let owner = Arc::new(Recorded::new(events));
+        let owner = Arc::new(Recorded::new(events).with_assembly(&case["adapter"], None));
         let ids: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(
             events
                 .iter()
@@ -100,6 +100,7 @@ async fn replay(text: &str) {
         );
         let callbacks = Callbacks::install(events, &mut provider_input);
         let mut sink = Loop::new(events);
+        sink.departed = owner.departed();
         // A snapshot left from an earlier batch is not read: each call reads its own first.
         let mut before = case["before"].clone();
         before["locals"].as_object_mut().unwrap().shift_remove("snapshot");

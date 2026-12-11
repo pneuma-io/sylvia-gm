@@ -112,6 +112,13 @@ impl Rules {
                 "last_seen".into(),
                 "diagnostic_id".into(),
                 "body_encoding".into(),
+                // The context ledger's journal chain: each record's hash covers the inference
+                // identity its reply's native reference carries, a fresh `uuid4` (aliased
+                // below), so every head after the first reply differs between runs. The
+                // recording's `journal_chain` says instead whether every link holds, worked out
+                // on the run (`journal_chain`), and the records themselves are compared aliased.
+                "$json/head".into(),
+                "$json/previous_head".into(),
             ],
             ignore_pointers: Vec::new(),
             scrub: vec![
@@ -129,11 +136,32 @@ impl Rules {
             ],
             // `uuid4().hex` identities of diagnostics records and of one owner run. A reply's
             // `diagnostic_id` is ignored above, so only the records' own keys are aliased.
-            alias: vec![Alias {
-                name: "diagnostic".into(),
-                pattern: "^[0-9a-f]{32}$".into(),
-                keys: vec!["id".into(), "session".into()],
-            }],
+            //
+            // The context ledger, which every Game Master turn runs: its journal records'
+            // `uuid4().hex` identities, the session messages that carry them, and the inference
+            // identity a journaled reply's native reference keeps.
+            alias: vec![
+                Alias {
+                    name: "diagnostic".into(),
+                    pattern: "^[0-9a-f]{32}$".into(),
+                    keys: vec!["id".into(), "session".into()],
+                },
+                Alias {
+                    name: "journal".into(),
+                    pattern: "^[0-9a-f]{32}$".into(),
+                    keys: vec!["journal_record_id".into()],
+                },
+                Alias {
+                    name: "journal-message".into(),
+                    pattern: "^wire-journal-[0-9a-f]{32}$".into(),
+                    keys: vec!["message_id".into()],
+                },
+                Alias {
+                    name: "native-reference".into(),
+                    pattern: "^inference-[0-9a-f]{32}$".into(),
+                    keys: vec!["response_id".into()],
+                },
+            ],
             volatile_files: Vec::new(),
             optional_files: Vec::new(),
             ignore_headers_row_8: Vec::new(),
@@ -709,6 +737,28 @@ mod tests {
         let differences = compare(&normal(&first), &normal(&third), 10);
         assert_eq!(differences.len(), 1);
         assert_eq!(differences[0].pointer, "/hp");
+    }
+
+    #[test]
+    fn journal_identities_are_fresh_but_the_chain_verdict_is_not() {
+        let rules = Rules::defaults();
+        let normal = |value: Json| normalise(&value, &rules).unwrap();
+        let run = |id: &str, inference: &str, head: &str, broken: Json| {
+            json!({
+                "journal_chain": {"records": 1, "broken": broken},
+                "row": {"message_id": format!("wire-journal-{id}"), "content_json": {"$json": {
+                    "journal_record_id": id, "head": head, "previous_head": head,
+                    "entries": [{"m": {"_native_reference": {"response_id": format!("inference-{inference}")}}}],
+                }}},
+            })
+        };
+        let first = run(&"a".repeat(32), &"b".repeat(32), "1", json!([]));
+        let second = run(&"c".repeat(32), &"d".repeat(32), "2", json!([]));
+        assert!(compare(&normal(first.clone()), &normal(second), 10).is_empty());
+        let broken = run(&"c".repeat(32), &"d".repeat(32), "2", json!([{"sequence": 4, "problem": "p"}]));
+        let differences = compare(&normal(first), &normal(broken), 10);
+        assert_eq!(differences.len(), 1);
+        assert_eq!(differences[0].pointer, "/journal_chain/broken");
     }
 
     #[test]

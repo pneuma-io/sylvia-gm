@@ -2,6 +2,7 @@
   "name": "text-json-call",
   "description": "srd-mechanics-turn with a model that writes calls as text (#231): after the skill check the stand-in writes its required Campaign File update as one JSON object in its reply text instead of a tool call, and the owner reads it as that call, commits it and releases the narration.",
   "standin": true,
+  "env": {"SYLVIA_GM_FIXED_IDS": "srd-mechanics-turn.1"},
   "summarise_tables": [
     "^package_",
     "^packages$"
