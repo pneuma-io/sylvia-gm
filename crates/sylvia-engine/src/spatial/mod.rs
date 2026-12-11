@@ -16,7 +16,7 @@ mod scene;
 mod session;
 
 pub use mutation::{mutate_spatial_scene, AdmittedSpatialMutation};
-pub use query::{admit_spatial_query, AdmittedSpatialQuery};
+pub use query::{admit_spatial_query, AdmittedSpatialQuery, QueryKind};
 pub use result::{admit_spatial_result, AdmittedSpatialResult};
 pub use scene::{admit_spatial_scene, AdmittedSpatialScene};
 pub use session::SpatialEngine;
@@ -92,5 +92,5 @@ pub fn resolve_spatial_query(
     scene: &AdmittedSpatialScene,
     query: &AdmittedSpatialQuery,
 ) -> Result<sylvia_base::JsonMap, SpatialValidationError> {
-    engine::resolve(&engine::compile(scene), query.payload())
+    engine::resolve(&engine::compile(scene), query)
 }

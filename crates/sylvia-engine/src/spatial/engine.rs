@@ -7,7 +7,8 @@
 
 use super::clearance::swept_footprint_hits_box;
 use super::convex::{convex_overlap, V3};
-use super::{AdmittedSpatialScene, SpatialValidationError, SPATIAL_ALGORITHM_VERSION};
+use super::query::QueryKind;
+use super::{AdmittedSpatialQuery, AdmittedSpatialScene, SpatialValidationError, SPATIAL_ALGORITHM_VERSION};
 use crate::float_math::{
     atan2, cos, dist, float_mod, hypot, max_first, min_first, remainder, round_digits, sin, sum_floats,
 };
@@ -68,15 +69,56 @@ impl Shape {
     }
 }
 
+/// What a scene object is. The variants are in name order, so kinds sort as their names do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum ObjectKind {
+    Entity,
+    Geometry,
+    Zone,
+}
+
+impl ObjectKind {
+    pub(crate) const ALL: [Self; 3] = [Self::Entity, Self::Geometry, Self::Zone];
+
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Entity => "entity",
+            Self::Geometry => "geometry",
+            Self::Zone => "zone",
+        }
+    }
+
+    pub(crate) fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == name)
+    }
+
+    /// The scene collection holding this kind, as queries' `include` names it.
+    pub(crate) const fn collection(self) -> &'static str {
+        match self {
+            Self::Entity => "entities",
+            Self::Geometry => "geometry",
+            Self::Zone => "zones",
+        }
+    }
+}
+
+impl serde::Serialize for ObjectKind {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
 /// `_SpatialObject`.
 #[derive(Debug, Clone)]
 pub(crate) struct SpatialObject {
-    pub kind: &'static str,
+    pub kind: ObjectKind,
     pub id: String,
     pub shape: Shape,
     pub active: bool,
-    pub movement: String,
-    pub visibility: String,
+    /// Its `movement` is `blocking`.
+    pub blocks_movement: bool,
+    /// Its `visibility` is `opaque`.
+    pub opaque: bool,
     pub metadata: Json,
     pub occupies_cells: bool,
 }
@@ -228,14 +270,14 @@ fn entity_shape(value: &Json) -> Shape {
     }
 }
 
-fn object(kind: &'static str, value: &Json, shape: Shape) -> SpatialObject {
+fn object(kind: ObjectKind, value: &Json, shape: Shape) -> SpatialObject {
     SpatialObject {
         kind,
         id: value["id"].as_str().expect("an admitted identity").to_owned(),
         shape,
         active: value.get("active").is_none_or(|flag| flag == &json!(true)),
-        movement: value.get("movement").and_then(Json::as_str).unwrap_or("passable").to_owned(),
-        visibility: value.get("visibility").and_then(Json::as_str).unwrap_or("clear").to_owned(),
+        blocks_movement: value.get("movement").and_then(Json::as_str) == Some("blocking"),
+        opaque: value.get("visibility").and_then(Json::as_str) == Some("opaque"),
         metadata: value["metadata"].clone(),
         occupies_cells: value.get("occupies_cells").is_none_or(|flag| flag == &json!(true)),
     }
@@ -251,10 +293,10 @@ pub(crate) fn compile(scene: &AdmittedSpatialScene) -> CompiledScene {
     let cell_counts = [0, 1].map(|i| ((upper[i] - lower[i]) / cell_size).ceil() as i64);
     let mut objects = Vec::new();
     for value in payload["geometry"].as_array().expect("admitted geometry") {
-        objects.push(object("geometry", value, shape_from_payload(&value["volume"])));
+        objects.push(object(ObjectKind::Geometry, value, shape_from_payload(&value["volume"])));
     }
     for value in payload["entities"].as_array().expect("admitted entities") {
-        let mut entity = object("entity", value, entity_shape(value));
+        let mut entity = object(ObjectKind::Entity, value, entity_shape(value));
         entity.occupies_cells = true;
         objects.push(entity);
     }
@@ -263,10 +305,10 @@ pub(crate) fn compile(scene: &AdmittedSpatialScene) -> CompiledScene {
         .expect("admitted zones")
         .iter()
         .map(|value| {
-            let mut zone = object("zone", value, shape_from_payload(&value["shape"]));
+            let mut zone = object(ObjectKind::Zone, value, shape_from_payload(&value["shape"]));
             zone.active = true;
-            zone.movement = "passable".into();
-            zone.visibility = "clear".into();
+            zone.blocks_movement = false;
+            zone.opaque = false;
             zone
         })
         .collect();
@@ -489,7 +531,7 @@ fn shape_interval(shape: &Shape, origin: V3, delta: V3) -> Interval {
 /// `_RayHit`.
 #[derive(Debug, Clone)]
 struct RayHit {
-    kind: &'static str,
+    kind: ObjectKind,
     id: String,
     distance: f64,
     parameter: f64,
@@ -502,21 +544,13 @@ fn length_of(delta: V3) -> f64 {
     sum_floats(delta.iter().map(|value| value * value)).sqrt()
 }
 
-fn plural(kind: &str) -> &'static str {
-    match kind {
-        "geometry" => "geometry",
-        "entity" => "entities",
-        _ => "zones",
-    }
-}
-
 /// `_ray_hits(scene, origin, destination, include)`.
 fn ray_hits(scene: &CompiledScene, origin: V3, destination: V3, include: &[&str]) -> Vec<RayHit> {
     let delta = [0, 1, 2].map(|i| destination[i] - origin[i]);
     let length = length_of(delta);
     let mut hits = Vec::new();
     for item in &scene.objects {
-        if !item.active || !include.contains(&plural(item.kind)) {
+        if !item.active || !include.contains(&item.kind.collection()) {
             continue;
         }
         let Some((parameter, _exit, normal)) = shape_interval(&item.shape, origin, delta) else { continue };
@@ -534,7 +568,7 @@ fn ray_hits(scene: &CompiledScene, origin: V3, destination: V3, include: &[&str]
         clean(a.parameter)
             .partial_cmp(&clean(b.parameter))
             .expect("finite parameters")
-            .then_with(|| (a.kind != "geometry").cmp(&(b.kind != "geometry")))
+            .then_with(|| (a.kind != ObjectKind::Geometry).cmp(&(b.kind != ObjectKind::Geometry)))
             .then_with(|| a.id.cmp(&b.id))
     });
     hits
@@ -549,7 +583,7 @@ fn hit_payload(hit: &RayHit) -> Json {
 }
 
 /// `_provenance(scene, kind)`.
-pub(crate) fn provenance(scene: &CompiledScene, kind: &str) -> JsonMap {
+pub(crate) fn provenance(scene: &CompiledScene, kind: QueryKind) -> JsonMap {
     let Json::Object(map) = json!({
         "kind": kind, "map_id": scene.admitted.map_id, "snapshot_id": scene.admitted.snapshot_id,
         "geometry_revision": scene.admitted.geometry_revision, "algorithm_version": SPATIAL_ALGORITHM_VERSION,
@@ -582,7 +616,7 @@ fn resolve_ray(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let maximum = int(&query["max_intersections"]) as usize;
     let hits = ray_hits(scene, origin, destination, &strings(&query["include"]));
     with(
-        provenance(scene, "ray"),
+        provenance(scene, QueryKind::Ray),
         json!({
             "cells": supercover(scene, origin, destination),
             "intersections": hits.iter().take(maximum).map(hit_payload).collect::<Vec<_>>(),
@@ -670,7 +704,7 @@ pub(crate) fn matches_metadata(item: &SpatialObject, selector: Option<&Json>) ->
     }
 }
 
-fn find<'s>(scene: &'s CompiledScene, kind: &str, id: &str) -> Option<&'s SpatialObject> {
+fn find<'s>(scene: &'s CompiledScene, kind: ObjectKind, id: &str) -> Option<&'s SpatialObject> {
     scene.objects.iter().find(|item| item.kind == kind && item.id == id)
 }
 
@@ -678,7 +712,7 @@ fn find<'s>(scene: &'s CompiledScene, kind: &str, id: &str) -> Option<&'s Spatia
 fn resolve_exposure(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let observer = vec3(&query["observer"]["point"]);
     let target_id = query["target"]["entity_id"].as_str().expect("an admitted target");
-    let target = find(scene, "entity", target_id).expect("an admitted target entity");
+    let target = find(scene, ObjectKind::Entity, target_id).expect("an admitted target entity");
     let samples = target_samples(
         &target.shape,
         observer,
@@ -688,7 +722,7 @@ fn resolve_exposure(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let include = strings(&query["include"]);
     let selector = query.get("metadata_filter");
     let mut sample_results = Vec::new();
-    let mut references: BTreeMap<(String, String), Json> = BTreeMap::new();
+    let mut references: BTreeMap<(ObjectKind, String), Json> = BTreeMap::new();
     let mut visible_count = 0i64;
     for sample in &samples {
         let occluding: Vec<RayHit> = ray_hits(scene, observer, *sample, &include)
@@ -697,7 +731,7 @@ fn resolve_exposure(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
                 let item = find(scene, hit.kind, &hit.id).expect("a hit object");
                 hit.id != target_id
                     && hit.parameter < 1.0 - EPSILON
-                    && item.visibility == "opaque"
+                    && item.opaque
                     && matches_metadata(item, selector)
                     && crosses_shape_interior(&item.shape, observer, *sample)
             })
@@ -707,7 +741,7 @@ fn resolve_exposure(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         visible_count += i64::from(visible);
         for hit in &occluding {
             references.insert(
-                (hit.kind.to_owned(), hit.id.clone()),
+                (hit.kind, hit.id.clone()),
                 json!({"kind": hit.kind, "id": hit.id, "metadata": hit.metadata}),
             );
         }
@@ -717,7 +751,7 @@ fn resolve_exposure(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         }));
     }
     with(
-        provenance(scene, "exposure"),
+        provenance(scene, QueryKind::Exposure),
         json!({
             "samples": sample_results, "visible_samples": visible_count,
             "exposure": clean(visible_count as f64 / samples.len() as f64),
@@ -752,10 +786,10 @@ fn blocked_cells(
     let mut blocked = HashSet::new();
     for item in &scene.objects {
         if !item.active
-            || item.movement != "blocking"
+            || !item.blocks_movement
             || !item.occupies_cells
-            || (item.kind == "entity" && !include_entities)
-            || (item.kind == "entity" && Some(item.id.as_str()) == moving)
+            || (item.kind == ObjectKind::Entity && !include_entities)
+            || (item.kind == ObjectKind::Entity && Some(item.id.as_str()) == moving)
             || !matches_metadata(item, selector)
         {
             continue;
@@ -799,10 +833,10 @@ impl<'s> Clearance<'s> {
         let mut edge_cells: HashMap<Cell, Vec<usize>> = HashMap::new();
         let mut edge_shapes = Vec::new();
         for item in &scene.objects {
-            if item.kind != "geometry"
+            if item.kind != ObjectKind::Geometry
                 || item.occupies_cells
                 || !item.active
-                || item.movement != "blocking"
+                || !item.blocks_movement
                 || !matches_metadata(item, selector)
             {
                 continue;
@@ -922,7 +956,7 @@ impl Ord for Key {
 
 fn path_not_found(scene: &CompiledScene, expanded: i64, truncated: bool) -> JsonMap {
     with(
-        provenance(scene, "path"),
+        provenance(scene, QueryKind::Path),
         json!({"found": false, "cells": [], "cost": null, "expanded": expanded, "truncated": truncated}),
     )
 }
@@ -937,7 +971,7 @@ fn resolve_path(scene: &CompiledScene, query: &JsonMap) -> Resolved {
     let mut moving = None;
     if let Some(id) = moving_id {
         let Some(entity) =
-            scene.objects.iter().find(|item| item.kind == "entity" && item.id == id && item.active)
+            scene.objects.iter().find(|item| item.kind == ObjectKind::Entity && item.id == id && item.active)
         else {
             return Err(SpatialValidationError {
                 message: "Moving entity is unavailable",
@@ -1028,7 +1062,7 @@ fn resolve_path(scene: &CompiledScene, query: &JsonMap) -> Resolved {
     }
     retained.reverse();
     Ok(with(
-        provenance(scene, "path"),
+        provenance(scene, QueryKind::Path),
         json!({
             "found": true, "cells": retained.iter().map(|cell| [cell.0, cell.1]).collect::<Vec<_>>(),
             "cost": clean(costs[&goal]), "expanded": expanded, "truncated": false,
@@ -1083,7 +1117,7 @@ fn resolve_zones(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         .sort_by(|a, b| clean(a.0).partial_cmp(&clean(b.0)).expect("finite").then_with(|| a.1.cmp(&b.1)));
     let maximum = int(&query["max_crossings"]) as usize;
     with(
-        provenance(scene, "crossed_zones"),
+        provenance(scene, QueryKind::CrossedZones),
         json!({
             "crossings": candidates.iter().take(maximum).map(|candidate| candidate.2.clone()).collect::<Vec<_>>(),
             "truncated": candidates.len() > maximum,
@@ -1250,7 +1284,7 @@ fn resolve_area(scene: &CompiledScene, query: &JsonMap) -> Resolved {
     let include = strings(&query["include"]);
     let mut retained = Vec::new();
     for item in scene.objects.iter().chain(&scene.zones) {
-        if !include.contains(&plural(item.kind)) || !item.active || !overlap(&area, &item.shape)? {
+        if !include.contains(&item.kind.collection()) || !item.active || !overlap(&area, &item.shape)? {
             continue;
         }
         retained.push((
@@ -1262,7 +1296,7 @@ fn resolve_area(scene: &CompiledScene, query: &JsonMap) -> Resolved {
     retained.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
     let maximum = int(&query["max_results"]) as usize;
     Ok(with(
-        provenance(scene, "area"),
+        provenance(scene, QueryKind::Area),
         json!({
             "results": retained.iter().take(maximum).map(|item| item.2.clone()).collect::<Vec<_>>(),
             "truncated": retained.len() > maximum,
@@ -1398,7 +1432,7 @@ fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let radius = num(&query["radius"]);
     let hit = minimum <= radius + EPSILON;
     let mut result = with(
-        provenance(scene, "body_proximity"),
+        provenance(scene, QueryKind::BodyProximity),
         json!({"hit": hit, "entry": null, "exit": null, "minimum_distance": clean(minimum)}),
     );
     if !hit {
@@ -1451,7 +1485,7 @@ fn circle_overlap(scene: &CompiledScene, query: &OverlapQuery<'_>) -> JsonMap {
     let lower = center[2] - num(&moving["height"]);
     let upper = center[2] + num(&fixed["height"]);
     let result = with(
-        provenance(scene, "circle_overlap"),
+        provenance(scene, QueryKind::CircleOverlap),
         json!({"hit": false, "entry": null, "exit": null, "starts_inside": false, "ends_inside": false}),
     );
     let offset = [start[0] - center[0], start[1] - center[1]];
@@ -1521,12 +1555,12 @@ struct SweepQuery<'q> {
 
 /// `_resolve_sweep(scene, query, start=...)`.
 fn sweep(scene: &CompiledScene, query: &SweepQuery<'_>, start: Option<V3>) -> JsonMap {
-    let mover = find(scene, "entity", query.moving).expect("an admitted mover");
+    let mover = find(scene, ObjectKind::Entity, query.moving).expect("an admitted mover");
     let mover_value = entity_row(scene, query.moving);
     let origin = start.unwrap_or_else(|| vec3(&mover_value["position"]));
     let destination = query.destination;
     let result = with(
-        provenance(scene, "sweep"),
+        provenance(scene, QueryKind::Sweep),
         json!({
             "supported": true, "clear": false, "distance": clean(dist(&origin, &destination)),
             "blockers": [], "reason": "out_of_bounds",
@@ -1537,8 +1571,8 @@ fn sweep(scene: &CompiledScene, query: &SweepQuery<'_>, start: Option<V3>) -> Js
         .iter()
         .filter(|item| {
             item.active
-                && item.movement == "blocking"
-                && (item.kind != "entity"
+                && item.blocks_movement
+                && (item.kind != ObjectKind::Entity
                     || (query.include_entities
                         && item.id != query.moving
                         && !query.excluded.contains(&item.id.as_str())))
@@ -1561,7 +1595,7 @@ fn sweep(scene: &CompiledScene, query: &SweepQuery<'_>, start: Option<V3>) -> Js
     {
         return result;
     }
-    let mut blockers: Vec<(&str, &str)> = selected
+    let mut blockers: Vec<(ObjectKind, &str)> = selected
         .iter()
         .filter(|item| sweep_enters_solid(&mover.shape, &item.shape, origin, destination, half, height))
         .map(|item| (item.kind, item.id.as_str()))
@@ -1611,7 +1645,7 @@ fn resolve_circle_route(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         edge_costs.insert((point_key(vec3(&row["start"])), point_key(vec3(&row["end"]))), num(&row["cost"]));
     }
     let base = with(
-        provenance(scene, "circle_route"),
+        provenance(scene, QueryKind::CircleRoute),
         json!({"found": false, "points": [], "distance": null, "truncated": false, "tests": 0}),
     );
     let tests = std::cell::Cell::new(0i64);
@@ -1765,18 +1799,18 @@ fn resolve_circle_route(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
 }
 
 /// The resolver for an admitted query's kind.
-pub(crate) fn resolve(scene: &CompiledScene, query: &JsonMap) -> Resolved {
-    Ok(match query["kind"].as_str().unwrap_or_default() {
-        "ray" => resolve_ray(scene, query),
-        "exposure" => resolve_exposure(scene, query),
-        "path" => return resolve_path(scene, query),
-        "crossed_zones" => resolve_zones(scene, query),
-        "area" => return resolve_area(scene, query),
-        "body_proximity" => resolve_body_proximity(scene, query),
-        "circle_overlap" => resolve_circle_overlap(scene, query),
-        "sweep" => resolve_sweep(scene, query),
-        "circle_route" => resolve_circle_route(scene, query),
-        "placement" => super::placement::resolve_placement(scene, query),
-        other => unreachable!("no resolver for {other}"),
+pub(crate) fn resolve(scene: &CompiledScene, query: &AdmittedSpatialQuery) -> Resolved {
+    let payload = query.payload();
+    Ok(match query.kind {
+        QueryKind::Ray => resolve_ray(scene, payload),
+        QueryKind::Exposure => resolve_exposure(scene, payload),
+        QueryKind::Path => return resolve_path(scene, payload),
+        QueryKind::CrossedZones => resolve_zones(scene, payload),
+        QueryKind::Area => return resolve_area(scene, payload),
+        QueryKind::BodyProximity => resolve_body_proximity(scene, payload),
+        QueryKind::CircleOverlap => resolve_circle_overlap(scene, payload),
+        QueryKind::Sweep => resolve_sweep(scene, payload),
+        QueryKind::CircleRoute => resolve_circle_route(scene, payload),
+        QueryKind::Placement => super::placement::resolve_placement(scene, payload),
     })
 }

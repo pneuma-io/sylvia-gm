@@ -1,5 +1,6 @@
 //! `spatial/_interface.py`: scene admission (`admit_spatial_scene` and the validators it uses).
 
+use super::engine::ObjectKind;
 use super::{SpatialError, SpatialValidationError, SPATIAL_ALGORITHM_VERSION};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -280,6 +281,19 @@ pub(super) fn cell(value: &Json, code: &'static str, path: &str) -> Admit<[i64; 
 pub(super) fn choice(value: &Json, allowed: &[&str], code: &'static str, path: &str) -> Admit<String> {
     match value {
         Json::String(text) if allowed.contains(&text.as_str()) => Ok(text.clone()),
+        _ => reject("Spatial enum value is invalid", code, path),
+    }
+}
+
+/// One of the `allowed` object kinds, refused as `choice` refuses.
+pub(super) fn object_kind(
+    value: &Json,
+    allowed: &[ObjectKind],
+    code: &'static str,
+    path: &str,
+) -> Admit<ObjectKind> {
+    match value.as_str().and_then(ObjectKind::parse) {
+        Some(kind) if allowed.contains(&kind) => Ok(kind),
         _ => reject("Spatial enum value is invalid", code, path),
     }
 }

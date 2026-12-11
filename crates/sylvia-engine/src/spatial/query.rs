@@ -1,10 +1,11 @@
 //! `spatial/_interface.py`: query admission (`admit_spatial_query` and the area shapes,
 //! includes and metadata selectors it uses).
 
+use super::engine::ObjectKind;
 use super::scene::{
     array, boolean, capture_payload, cell, choice, coordinate, float, floats, identity, integer, number,
-    object, reject, shape, Admit, Bounds, CROSS_MAP, MAX_ABSOLUTE_COORDINATE, MAX_TOTAL_CELLS, OUT_OF_BOUNDS,
-    POSITIVE,
+    object, object_kind, reject, shape, Admit, Bounds, CROSS_MAP, MAX_ABSOLUTE_COORDINATE, MAX_TOTAL_CELLS,
+    OUT_OF_BOUNDS, POSITIVE,
 };
 use super::{AdmittedSpatialScene, SpatialError};
 use crate::float_math::{dist, hypot};
@@ -14,80 +15,148 @@ use sylvia_base::{Json, JsonMap};
 const QUERY_INVALID: &str = "spatial_query_invalid";
 const INCLUDE_ORDER: [&str; 3] = ["geometry", "entities", "zones"];
 
-/// `_QUERY_KEYS`.
-fn query_keys(kind: &str) -> Option<&'static [&'static str]> {
-    Some(match kind {
-        "circle_route" => &[
-            "kind",
-            "map_id",
-            "moving_entity_id",
-            "destination",
-            "moving_radius",
-            "circles",
-            "metadata_filter",
-            "max_tests",
-            "edge_costs",
-        ],
-        "circle_overlap" => &[
-            "kind",
-            "map_id",
-            "moving_entity_id",
-            "fixed_entity_id",
-            "destination",
-            "moving_radius",
-            "fixed_radius",
-            "origin",
-        ],
-        "body_proximity" => {
-            &["kind", "map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius"]
+/// What a spatial query asks; its result answers the same kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum QueryKind {
+    Ray,
+    Exposure,
+    Path,
+    CrossedZones,
+    Area,
+    BodyProximity,
+    CircleOverlap,
+    Sweep,
+    CircleRoute,
+    Placement,
+}
+
+impl QueryKind {
+    pub const ALL: [Self; 10] = [
+        Self::Ray,
+        Self::Exposure,
+        Self::Path,
+        Self::CrossedZones,
+        Self::Area,
+        Self::BodyProximity,
+        Self::CircleOverlap,
+        Self::Sweep,
+        Self::CircleRoute,
+        Self::Placement,
+    ];
+
+    /// The name a payload's `kind` carries.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ray => "ray",
+            Self::Exposure => "exposure",
+            Self::Path => "path",
+            Self::CrossedZones => "crossed_zones",
+            Self::Area => "area",
+            Self::BodyProximity => "body_proximity",
+            Self::CircleOverlap => "circle_overlap",
+            Self::Sweep => "sweep",
+            Self::CircleRoute => "circle_route",
+            Self::Placement => "placement",
         }
-        "sweep" => &[
-            "kind",
-            "map_id",
-            "moving_entity_id",
-            "destination",
-            "include_entities",
-            "exclude_entity_ids",
-            "metadata_filter",
-        ],
-        "placement" => &[
-            "kind",
-            "map_id",
-            "moving_entity_id",
-            "origin",
-            "exclude_entity_ids",
-            "metadata_filter",
-            "max_candidates",
-            "containing_zone_id",
-            "reference_face",
-        ],
-        "ray" => &["kind", "map_id", "origin", "destination", "include", "max_intersections"],
-        "exposure" => &["kind", "map_id", "observer", "target", "samples", "include", "metadata_filter"],
-        "path" => &[
-            "kind",
-            "map_id",
-            "start",
-            "goal",
-            "allow_diagonal",
-            "corner_policy",
-            "include_entities",
-            "moving_entity_id",
-            "metadata_filter",
-            "max_steps",
-        ],
-        "crossed_zones" => &["kind", "map_id", "path", "max_crossings"],
-        "area" => &["kind", "map_id", "shape", "include", "max_results"],
-        _ => return None,
-    })
+    }
+
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == name)
+    }
+
+    /// The query's keys, in the order admission checks them.
+    const fn keys(self) -> &'static [&'static str] {
+        match self {
+            Self::CircleRoute => &[
+                "kind",
+                "map_id",
+                "moving_entity_id",
+                "destination",
+                "moving_radius",
+                "circles",
+                "metadata_filter",
+                "max_tests",
+                "edge_costs",
+            ],
+            Self::CircleOverlap => &[
+                "kind",
+                "map_id",
+                "moving_entity_id",
+                "fixed_entity_id",
+                "destination",
+                "moving_radius",
+                "fixed_radius",
+                "origin",
+            ],
+            Self::BodyProximity => {
+                &["kind", "map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius"]
+            }
+            Self::Sweep => &[
+                "kind",
+                "map_id",
+                "moving_entity_id",
+                "destination",
+                "include_entities",
+                "exclude_entity_ids",
+                "metadata_filter",
+            ],
+            Self::Placement => &[
+                "kind",
+                "map_id",
+                "moving_entity_id",
+                "origin",
+                "exclude_entity_ids",
+                "metadata_filter",
+                "max_candidates",
+                "containing_zone_id",
+                "reference_face",
+            ],
+            Self::Ray => &["kind", "map_id", "origin", "destination", "include", "max_intersections"],
+            Self::Exposure => {
+                &["kind", "map_id", "observer", "target", "samples", "include", "metadata_filter"]
+            }
+            Self::Path => &[
+                "kind",
+                "map_id",
+                "start",
+                "goal",
+                "allow_diagonal",
+                "corner_policy",
+                "include_entities",
+                "moving_entity_id",
+                "metadata_filter",
+                "max_steps",
+            ],
+            Self::CrossedZones => &["kind", "map_id", "path", "max_crossings"],
+            Self::Area => &["kind", "map_id", "shape", "include", "max_results"],
+        }
+    }
+
+    /// The keys a query of this kind may leave out.
+    const fn optional_keys(self) -> &'static [&'static str] {
+        match self {
+            Self::CircleOverlap => &["origin"],
+            Self::CircleRoute => &["edge_costs"],
+            Self::Path => &["moving_entity_id", "metadata_filter"],
+            Self::Exposure => &["metadata_filter"],
+            Self::Sweep => &["metadata_filter", "exclude_entity_ids"],
+            Self::Placement => &["containing_zone_id", "reference_face"],
+            Self::Ray | Self::CrossedZones | Self::Area | Self::BodyProximity => &[],
+        }
+    }
+}
+
+impl serde::Serialize for QueryKind {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
 }
 
 /// `AdmittedSpatialQuery`: one closed bounded query against an admitted scene.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AdmittedSpatialQuery {
     payload: JsonMap,
-    /// `kind`.
-    pub kind: String,
-    /// `map_id`.
+    pub kind: QueryKind,
     pub map_id: String,
 }
 
@@ -293,28 +362,15 @@ pub fn admit_spatial_query(
 fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQuery> {
     let code = QUERY_INVALID;
     let payload = capture_payload(value, code)?;
-    let Some(kind) = payload.get("kind").and_then(Json::as_str).filter(|kind| query_keys(kind).is_some())
-    else {
+    let Some(kind) = payload.get("kind").and_then(Json::as_str).and_then(QueryKind::parse) else {
         return reject("Spatial query kind is invalid", code, "$.kind");
     };
-    let kind = kind.to_owned();
-    let mut expected: Vec<&str> = query_keys(&kind).expect("a known kind").to_vec();
-    let drop_unless_given = |names: &[&str], expected: &mut Vec<&str>| {
-        for name in names {
-            if !payload.contains_key(*name) {
-                expected.retain(|key| key != name);
-            }
-        }
-    };
-    match kind.as_str() {
-        "circle_overlap" => drop_unless_given(&["origin"], &mut expected),
-        "circle_route" => drop_unless_given(&["edge_costs"], &mut expected),
-        "path" => drop_unless_given(&["moving_entity_id", "metadata_filter"], &mut expected),
-        "exposure" => drop_unless_given(&["metadata_filter"], &mut expected),
-        "sweep" => drop_unless_given(&["metadata_filter", "exclude_entity_ids"], &mut expected),
-        "placement" => drop_unless_given(&["containing_zone_id", "reference_face"], &mut expected),
-        _ => {}
-    }
+    let expected: Vec<&str> = kind
+        .keys()
+        .iter()
+        .filter(|key| !kind.optional_keys().contains(key) || payload.contains_key(**key))
+        .copied()
+        .collect();
     let root = Json::Object(payload.clone());
     let item = object(&root, &expected, code, "$")?;
     if item["map_id"].as_str() != Some(scene.map_id.as_str()) {
@@ -323,13 +379,13 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
     let admitted = scene.payload();
     let bounds = scene_bounds(admitted);
     let mut normalized = JsonMap::new();
-    normalized.insert("kind".into(), json!(kind));
+    normalized.insert("kind".into(), json!(kind.as_str()));
     normalized.insert("map_id".into(), json!(scene.map_id));
     let mut put = |key: &str, value: Json| {
         normalized.insert(key.to_owned(), value);
     };
-    match kind.as_str() {
-        "ray" => {
+    match kind {
+        QueryKind::Ray => {
             let origin = coordinate(&item["origin"], 3, code, "$.origin")?;
             let destination = coordinate(&item["destination"], 3, code, "$.destination")?;
             if !bounds.inside(&floats(&origin)) || !bounds.inside(&floats(&destination)) {
@@ -342,7 +398,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
             put("include", json!(include));
             put("max_intersections", json!(maximum));
         }
-        "exposure" => {
+        QueryKind::Exposure => {
             let observer = object(&item["observer"], &["point"], code, "$.observer")?;
             let point = coordinate(&observer["point"], 3, code, "$.observer.point")?;
             if !bounds.inside(&floats(&point)) {
@@ -368,7 +424,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 );
             }
         }
-        "circle_route" => {
+        QueryKind::CircleRoute => {
             let active = ids(admitted, "entities", true);
             let moving = identity(&item["moving_entity_id"], code, "$.moving_entity_id")?;
             if !active.contains(&moving) {
@@ -431,7 +487,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
             }
             put("edge_costs", Json::Array(edge_costs));
         }
-        "body_proximity" | "circle_overlap" => {
+        QueryKind::BodyProximity | QueryKind::CircleOverlap => {
             let active = ids(admitted, "entities", true);
             let mut names = Vec::new();
             for name in ["moving_entity_id", "fixed_entity_id"] {
@@ -447,14 +503,14 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 return reject("Destination is outside map bounds", OUT_OF_BOUNDS, "$.destination");
             }
             put("destination", json!(destination));
-            if kind == "circle_overlap" && item.contains_key("origin") {
+            if kind == QueryKind::CircleOverlap && item.contains_key("origin") {
                 let origin = coordinate(&item["origin"], 3, code, "$.origin")?;
                 if !bounds.inside(&floats(&origin)) {
                     return reject("Origin is outside map bounds", code, "$.origin");
                 }
                 put("origin", json!(origin));
             }
-            if kind == "body_proximity" {
+            if kind == QueryKind::BodyProximity {
                 put("radius", number(&item["radius"], Some(0.0), code, "$.radius")?);
             } else {
                 if names[0] == names[1] {
@@ -473,7 +529,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 }
             }
         }
-        "sweep" => {
+        QueryKind::Sweep => {
             let moving = identity(&item["moving_entity_id"], code, "$.moving_entity_id")?;
             let active = ids(admitted, "entities", true);
             if !active.contains(&moving) {
@@ -499,7 +555,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
             put("exclude_entity_ids", json!(excluded));
             put("metadata_filter", filter);
         }
-        "placement" => {
+        QueryKind::Placement => {
             let moving = identity(&item["moving_entity_id"], code, "$.moving_entity_id")?;
             let active = ids(admitted, "entities", true);
             if !active.contains(&moving) {
@@ -554,11 +610,14 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 let path = "$.reference_face";
                 let reference = object(&item["reference_face"], &["target", "face"], code, path)?;
                 let target = object(&reference["target"], &["kind", "id"], code, &format!("{path}.target"))?;
-                let target_kind =
-                    choice(&target["kind"], &["geometry", "entity"], code, &format!("{path}.target.kind"))?;
+                let target_kind = object_kind(
+                    &target["kind"],
+                    &[ObjectKind::Geometry, ObjectKind::Entity],
+                    code,
+                    &format!("{path}.target.kind"),
+                )?;
                 let target_id = identity(&target["id"], code, &format!("{path}.target.id"))?;
-                let collection = if target_kind == "geometry" { "geometry" } else { "entities" };
-                let entries = admitted[collection].as_array().expect("an admitted collection");
+                let entries = admitted[target_kind.collection()].as_array().expect("an admitted collection");
                 let Some(source) =
                     entries.iter().find(|entry| entry["id"].as_str() == Some(target_id.as_str()))
                 else {
@@ -583,7 +642,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 );
             }
         }
-        "path" => {
+        QueryKind::Path => {
             let start = cell(&item["start"], code, "$.start")?;
             let goal = cell(&item["goal"], code, "$.goal")?;
             let axis_cells = grid_cell_counts(admitted);
@@ -626,7 +685,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 );
             }
         }
-        "crossed_zones" => {
+        QueryKind::CrossedZones => {
             let points = array(&item["path"], 2, 256, code, "$.path")?;
             let mut path = Vec::new();
             for (index, point) in points.iter().enumerate() {
@@ -639,7 +698,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
             put("path", json!(path));
             put("max_crossings", json!(max_crossings));
         }
-        _ => {
+        QueryKind::Area => {
             let area = area_shape(&item["shape"], &bounds, code, "$.shape")?;
             let include = query_include(&item["include"], &["geometry", "entities", "zones"], "$.include")?;
             let max_results = integer(&item["max_results"], 1, 4096, code, "$.max_results")?;

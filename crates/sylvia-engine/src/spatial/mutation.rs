@@ -1,7 +1,8 @@
 //! `spatial/_interface.py`: `mutate_spatial_scene`, one neutral object patch that advances the
 //! map revision.
 
-use super::scene::{capture_payload, choice, hex, identity, integer, object, reject, Admit};
+use super::engine::ObjectKind;
+use super::scene::{capture_payload, hex, identity, integer, object, object_kind, reject, Admit};
 use super::{admit_spatial_scene, AdmittedSpatialScene, SpatialError, SPATIAL_ALGORITHM_VERSION};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -41,7 +42,7 @@ fn sha256(value: &Json) -> String {
 }
 
 /// The request's checks, in Python's order, before the scene is touched.
-fn admit_request(scene: &AdmittedSpatialScene, value: &Json) -> Admit<(String, String, JsonMap)> {
+fn admit_request(scene: &AdmittedSpatialScene, value: &Json) -> Admit<(ObjectKind, String, JsonMap)> {
     let code = MUTATION_INVALID;
     let captured = Json::Object(capture_payload(value, code)?);
     let request = object(&captured, MUTATION_KEYS, code, "$")?;
@@ -57,10 +58,11 @@ fn admit_request(scene: &AdmittedSpatialScene, value: &Json) -> Admit<(String, S
         );
     }
     let target = object(&request["target"], MUTATION_TARGET_KEYS, code, "$.target")?;
-    let kind = choice(&target["kind"], &["geometry", "entity"], code, "$.target.kind")?;
+    let kind =
+        object_kind(&target["kind"], &[ObjectKind::Geometry, ObjectKind::Entity], code, "$.target.kind")?;
     let id = identity(&target["id"], code, "$.target.id")?;
     let patch = capture_payload(&request["patch"], code)?;
-    let fields = if kind == "geometry" { GEOMETRY_FIELDS } else { ENTITY_FIELDS };
+    let fields = if kind == ObjectKind::Geometry { GEOMETRY_FIELDS } else { ENTITY_FIELDS };
     if patch.is_empty() || patch.keys().any(|key| !fields.contains(&key.as_str())) {
         return reject("Spatial mutation patch uses unsupported fields", code, "$.patch");
     }
@@ -75,8 +77,7 @@ pub fn mutate_spatial_scene(
 ) -> Result<AdmittedSpatialMutation, SpatialError> {
     let (kind, id, patch) = admit_request(scene, value)?;
     let mut scene_payload = scene.as_payload();
-    let collection_name = if kind == "geometry" { "geometry" } else { "entities" };
-    let collection = scene_payload[collection_name].as_array_mut().expect("an admitted collection");
+    let collection = scene_payload[kind.collection()].as_array_mut().expect("an admitted collection");
     // An admitted scene's identities are unique, so the target matches at most once.
     let Some(position) = collection.iter().position(|item| item["id"].as_str() == Some(id.as_str())) else {
         return Err(reject::<()>(
@@ -98,7 +99,7 @@ pub fn mutate_spatial_scene(
     let next_revision = scene.geometry_revision as u64 + 1;
     scene_payload["map"]["revision"] = json!(next_revision);
     let advanced = admit_spatial_scene(&Json::Object(scene_payload))?;
-    let after_target = advanced.payload()[collection_name]
+    let after_target = advanced.payload()[kind.collection()]
         .as_array()
         .expect("an admitted collection")
         .iter()

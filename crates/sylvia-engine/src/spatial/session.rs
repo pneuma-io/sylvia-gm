@@ -84,7 +84,7 @@ impl SpatialEngine {
             return Ok(self.cache[last].clone());
         }
         let compiled = &self.compiled[&admitted_scene.snapshot_id];
-        let resolved = resolve(compiled, query.payload())?;
+        let resolved = resolve(compiled, &query)?;
         let result = admit_spatial_result(&admitted_scene, &Json::Object(resolved))?;
         self.cache.insert(cache_key, result.clone());
         while self.cache.len() > CACHE_LIMIT {
