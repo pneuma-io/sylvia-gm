@@ -79,13 +79,9 @@ fn panel_label(id: &str) -> String {
 fn validate_simple_id(value: &str, name: &str) -> Result<(), String> {
     if value.is_empty()
         || value.len() > MAX_ID_BYTES
-        || !value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        || !value.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
     {
-        return Err(format!(
-            "{name} must contain only letters, numbers, hyphens, or underscores"
-        ));
+        return Err(format!("{name} must contain only letters, numbers, hyphens, or underscores"));
     }
     Ok(())
 }
@@ -100,8 +96,8 @@ fn validate_context(context: &PanelContext) -> Result<(), String> {
             return Err(format!("{name} is invalid"));
         }
     }
-    let encoded = serde_json::to_vec(context)
-        .map_err(|_| "Panel context could not be encoded".to_string())?;
+    let encoded =
+        serde_json::to_vec(context).map_err(|_| "Panel context could not be encoded".to_string())?;
     if encoded.len() > MAX_CONTEXT_BYTES {
         return Err("Panel context is too large".to_string());
     }
@@ -109,9 +105,8 @@ fn validate_context(context: &PanelContext) -> Result<(), String> {
 }
 
 fn validate_payload(payload: &Value) -> Result<(), String> {
-    let size = serde_json::to_vec(payload)
-        .map_err(|_| "Panel message could not be encoded".to_string())?
-        .len();
+    let size =
+        serde_json::to_vec(payload).map_err(|_| "Panel message could not be encoded".to_string())?.len();
     if size > MAX_PAYLOAD_BYTES {
         return Err("Panel message is too large".to_string());
     }
@@ -126,19 +121,15 @@ fn validate_reply_parts(result: &Option<Value>, error: &Option<String>) -> Resul
 }
 
 fn trusted_local_asset(window: &WebviewWindow, path: &str) -> Result<(), String> {
-    let url = window
-        .url()
-        .map_err(|_| "Panel caller URL is unavailable".to_string())?;
+    let url = window.url().map_err(|_| "Panel caller URL is unavailable".to_string())?;
     let host = url.host_str().unwrap_or_default();
     let release_origin = match url.scheme() {
         "http" | "https" => host == "tauri.localhost" && url.port().is_none(),
         "tauri" => matches!(host, "localhost" | "tauri.localhost") && url.port().is_none(),
         _ => false,
     };
-    let debug_origin = cfg!(debug_assertions)
-        && url.scheme() == "http"
-        && host == "127.0.0.1"
-        && url.port() == Some(1430);
+    let debug_origin =
+        cfg!(debug_assertions) && url.scheme() == "http" && host == "127.0.0.1" && url.port() == Some(1430);
     if !(release_origin || debug_origin)
         || !url.username().is_empty()
         || url.password().is_some()
@@ -165,18 +156,12 @@ fn registered_child(
 ) -> Result<RegisteredWindow, String> {
     trusted_local_asset(window, "/panel.html")?;
     let registered = {
-        let registry = state
-            .registry
-            .lock()
-            .map_err(|_| "Panel window registry is unavailable".to_string())?;
+        let registry =
+            state.registry.lock().map_err(|_| "Panel window registry is unavailable".to_string())?;
         if registry.context.as_ref() != Some(context) {
             return Err("Panel context is no longer active".to_string());
         }
-        registry
-            .windows
-            .values()
-            .find(|entry| entry.label == window.label())
-            .cloned()
+        registry.windows.values().find(|entry| entry.label == window.label()).cloned()
     }
     .ok_or_else(|| "Panel window is not registered".to_string())?;
     if registered.context != *context {
@@ -194,12 +179,7 @@ pub(crate) fn check_drag_source(
     validate_context(context)?;
     if window.label() == "main" {
         trusted_main(window)?;
-        if state
-            .registry
-            .lock()
-            .map_err(|_| "Panel registry is unavailable")?
-            .context
-            .as_ref()
+        if state.registry.lock().map_err(|_| "Panel registry is unavailable")?.context.as_ref()
             != Some(context)
         {
             return Err("Panel context is no longer active".into());
@@ -218,9 +198,7 @@ pub(crate) fn placement_at_drop(
     width: f64,
     height: f64,
 ) -> Result<WindowPlacement, String> {
-    let monitors = window
-        .available_monitors()
-        .map_err(|_| "Display geometry is unavailable")?;
+    let monitors = window.available_monitors().map_err(|_| "Display geometry is unavailable")?;
     let scale = monitors
         .iter()
         .find(|monitor| {
@@ -237,12 +215,7 @@ pub(crate) fn placement_at_drop(
         .ok_or_else(|| "No display is available for the panel".into())
 }
 
-fn drop_geometry(
-    point: crate::panel_drag::Point,
-    width: f64,
-    height: f64,
-    scale: f64,
-) -> WindowPlacement {
+fn drop_geometry(point: crate::panel_drag::Point, width: f64, height: f64, scale: f64) -> WindowPlacement {
     WindowPlacement {
         x: point.x.saturating_sub((32.0 * scale).round() as i32),
         y: point.y.saturating_sub((20.0 * scale).round() as i32),
@@ -268,41 +241,26 @@ fn recover_placement(
     if monitors.is_empty() {
         return None;
     }
-    let monitor = monitors
-        .iter()
-        .max_by_key(|monitor| intersect_area(preferred, monitor))?;
+    let monitor = monitors.iter().max_by_key(|monitor| intersect_area(preferred, monitor))?;
     let available_width = monitor.width.saturating_sub(WINDOW_FRAME_WIDTH).max(1);
     let available_height = monitor.height.saturating_sub(WINDOW_FRAME_HEIGHT).max(1);
     let width = preferred.width.max(MIN_WINDOW_WIDTH).min(available_width);
-    let height = preferred
-        .height
-        .max(MIN_WINDOW_HEIGHT)
-        .min(available_height);
-    let max_x = i64::from(monitor.x) + i64::from(monitor.width)
-        - i64::from(width)
-        - i64::from(WINDOW_FRAME_WIDTH);
-    let max_y = i64::from(monitor.y) + i64::from(monitor.height)
-        - i64::from(height)
-        - i64::from(WINDOW_FRAME_HEIGHT);
+    let height = preferred.height.max(MIN_WINDOW_HEIGHT).min(available_height);
+    let max_x =
+        i64::from(monitor.x) + i64::from(monitor.width) - i64::from(width) - i64::from(WINDOW_FRAME_WIDTH);
+    let max_y =
+        i64::from(monitor.y) + i64::from(monitor.height) - i64::from(height) - i64::from(WINDOW_FRAME_HEIGHT);
     Some(WindowPlacement {
-        x: i64::from(preferred.x)
-            .clamp(i64::from(monitor.x), max_x)
-            .try_into()
-            .unwrap_or(monitor.x),
-        y: i64::from(preferred.y)
-            .clamp(i64::from(monitor.y), max_y)
-            .try_into()
-            .unwrap_or(monitor.y),
+        x: i64::from(preferred.x).clamp(i64::from(monitor.x), max_x).try_into().unwrap_or(monitor.x),
+        y: i64::from(preferred.y).clamp(i64::from(monitor.y), max_y).try_into().unwrap_or(monitor.y),
         width,
         height,
     })
 }
 
 fn monitor_bounds(window: &WebviewWindow) -> Result<Vec<MonitorBounds>, String> {
-    window
-        .available_monitors()
-        .map_err(|_| "Available displays could not be read".to_string())
-        .map(|monitors| {
+    window.available_monitors().map_err(|_| "Available displays could not be read".to_string()).map(
+        |monitors| {
             monitors
                 .into_iter()
                 .map(|monitor| MonitorBounds {
@@ -312,15 +270,14 @@ fn monitor_bounds(window: &WebviewWindow) -> Result<Vec<MonitorBounds>, String> 
                     height: monitor.size().height,
                 })
                 .collect()
-        })
+        },
+    )
 }
 
 fn emit_main(app: &AppHandle, event: &str, payload: Value) -> Result<(), String> {
-    let main = app
-        .get_webview_window("main")
-        .ok_or_else(|| "Sylvia's main window is unavailable".to_string())?;
-    main.emit(event, payload)
-        .map_err(|_| "Panel event could not be delivered".to_string())
+    let main =
+        app.get_webview_window("main").ok_or_else(|| "Sylvia's main window is unavailable".to_string())?;
+    main.emit(event, payload).map_err(|_| "Panel event could not be delivered".to_string())
 }
 
 fn actual_placement(window: &WebviewWindow) -> Option<WindowPlacement> {
@@ -347,18 +304,13 @@ fn attach_window_events(
     let callback_suppress_placement = Arc::clone(&suppress_placement);
     window.on_window_event(move |event| match event {
         WindowEvent::Destroyed => {
-            app.state::<crate::panel_drag::PanelDrags>()
-                .cancel_window(&label);
+            app.state::<crate::panel_drag::PanelDrags>().cancel_window(&label);
         }
         WindowEvent::CloseRequested { .. } => {
             let removed = {
                 let state = app.state::<PanelWindows>();
                 state.registry.lock().ok().and_then(|mut registry| {
-                    let entry = registry
-                        .windows
-                        .values()
-                        .find(|entry| entry.label == label)
-                        .cloned()?;
+                    let entry = registry.windows.values().find(|entry| entry.label == label).cloned()?;
                     registry.windows.remove(&entry.id)
                 })
             };
@@ -374,11 +326,7 @@ fn attach_window_events(
             let entry = {
                 let state = app.state::<PanelWindows>();
                 state.registry.lock().ok().and_then(|registry| {
-                    registry
-                        .windows
-                        .values()
-                        .find(|entry| entry.label == label)
-                        .cloned()
+                    registry.windows.values().find(|entry| entry.label == label).cloned()
                 })
             };
             let placement = actual_placement(&tracked_window);
@@ -429,26 +377,18 @@ fn create_panel_window(
     );
     let monitors = monitor_bounds(main)?;
     let recovered = recover_placement(spec.placement.as_ref(), &monitors);
-    let mut builder = WebviewWindowBuilder::new(
-        main.app_handle(),
-        label,
-        WebviewUrl::App("panel.html".into()),
-    )
-    .title(&spec.title)
-    .visible(false)
-    .resizable(true)
-    .disable_drag_drop_handler()
-    .min_inner_size(f64::from(MIN_WINDOW_WIDTH), f64::from(MIN_WINDOW_HEIGHT))
-    .initialization_script(init_script);
+    let mut builder =
+        WebviewWindowBuilder::new(main.app_handle(), label, WebviewUrl::App("panel.html".into()))
+            .title(&spec.title)
+            .visible(false)
+            .resizable(true)
+            .disable_drag_drop_handler()
+            .min_inner_size(f64::from(MIN_WINDOW_WIDTH), f64::from(MIN_WINDOW_HEIGHT))
+            .initialization_script(init_script);
     if recovered.is_none() {
-        builder = builder.inner_size(
-            f64::from(DEFAULT_WINDOW_WIDTH),
-            f64::from(DEFAULT_WINDOW_HEIGHT),
-        );
+        builder = builder.inner_size(f64::from(DEFAULT_WINDOW_WIDTH), f64::from(DEFAULT_WINDOW_HEIGHT));
     }
-    let window = builder
-        .build()
-        .map_err(|_| "Panel window could not be opened".to_string())?;
+    let window = builder.build().map_err(|_| "Panel window could not be opened".to_string())?;
     if let Some(placement) = recovered {
         window
             .set_position(PhysicalPosition::new(placement.x, placement.y))
@@ -457,9 +397,7 @@ fn create_panel_window(
     }
     let initial_placement = actual_placement(&window);
     let (last_placement, suppress_placement) = attach_window_events(&window, initial_placement);
-    window
-        .show()
-        .map_err(|_| "Panel window could not be shown".to_string())?;
+    window.show().map_err(|_| "Panel window could not be shown".to_string())?;
     // Geometry queries wait for the UI thread, whose resize callback also takes this mutex.
     let shown_placement = actual_placement(&window);
     if let Ok(mut last) = last_placement.lock() {
@@ -478,10 +416,7 @@ pub async fn sync_panel_windows(
     restore_layout: Option<bool>,
 ) -> Result<Value, String> {
     trusted_main(&window)?;
-    let _sync = state
-        .sync
-        .lock()
-        .map_err(|_| "Panel window synchronization is unavailable".to_string())?;
+    let _sync = state.sync.lock().map_err(|_| "Panel window synchronization is unavailable".to_string())?;
     if windows.len() > MAX_PANEL_WINDOWS {
         return Err("Too many panel windows were requested".to_string());
     }
@@ -503,10 +438,8 @@ pub async fn sync_panel_windows(
     }
 
     let (same_context, existing) = {
-        let registry = state
-            .registry
-            .lock()
-            .map_err(|_| "Panel window registry is unavailable".to_string())?;
+        let registry =
+            state.registry.lock().map_err(|_| "Panel window registry is unavailable".to_string())?;
         (registry.context == context, registry.windows.clone())
     };
     let mut kept = HashMap::new();
@@ -531,10 +464,8 @@ pub async fn sync_panel_windows(
         .map(|entry| entry.label.clone())
         .collect::<Vec<_>>();
     {
-        let mut registry = state
-            .registry
-            .lock()
-            .map_err(|_| "Panel window registry is unavailable".to_string())?;
+        let mut registry =
+            state.registry.lock().map_err(|_| "Panel window registry is unavailable".to_string())?;
         registry.context = context.clone();
         registry.windows = kept.clone();
     }
@@ -558,16 +489,12 @@ pub async fn sync_panel_windows(
                 label: panel_label(&spec.id),
             };
             let registration_result = {
-                let mut registry = state
-                    .registry
-                    .lock()
-                    .map_err(|_| "Panel window registry is unavailable".to_string())?;
+                let mut registry =
+                    state.registry.lock().map_err(|_| "Panel window registry is unavailable".to_string())?;
                 if registry.context.as_ref() != Some(context) {
                     Err("Panel context changed while windows were opening".to_string())
                 } else {
-                    registry
-                        .windows
-                        .insert(registered.id.clone(), registered.clone());
+                    registry.windows.insert(registered.id.clone(), registered.clone());
                     Ok(())
                 }
             };
@@ -592,12 +519,7 @@ pub async fn sync_panel_windows(
                 failed.push(spec.id.clone());
                 continue;
             }
-            if state
-                .registry
-                .lock()
-                .map_err(|_| "Panel window registry is unavailable")?
-                .context
-                .as_ref()
+            if state.registry.lock().map_err(|_| "Panel window registry is unavailable")?.context.as_ref()
                 != Some(context)
             {
                 if let Some(created) = window.app_handle().get_webview_window(&registered.label) {
@@ -626,28 +548,17 @@ pub fn focus_panel_window(
 ) -> Result<(), String> {
     trusted_main(&window)?;
     let label = {
-        let registry = state
-            .registry
-            .lock()
-            .map_err(|_| "Panel window registry is unavailable")?;
+        let registry = state.registry.lock().map_err(|_| "Panel window registry is unavailable")?;
         if registry.context.as_ref() != Some(&context) {
             return Err("Panel context is no longer active".to_string());
         }
         if window_id == "sidebar" {
             "main".to_string()
         } else {
-            registry
-                .windows
-                .get(&window_id)
-                .ok_or("Panel window is unavailable")?
-                .label
-                .clone()
+            registry.windows.get(&window_id).ok_or("Panel window is unavailable")?.label.clone()
         }
     };
-    let target = window
-        .app_handle()
-        .get_webview_window(&label)
-        .ok_or("Panel window is unavailable")?;
+    let target = window.app_handle().get_webview_window(&label).ok_or("Panel window is unavailable")?;
     target
         .unminimize()
         .and_then(|_| target.set_focus())
@@ -665,10 +576,8 @@ pub fn publish_panel_workspace(
     validate_context(&context)?;
     validate_payload(&payload)?;
     let targets = {
-        let registry = state
-            .registry
-            .lock()
-            .map_err(|_| "Panel window registry is unavailable".to_string())?;
+        let registry =
+            state.registry.lock().map_err(|_| "Panel window registry is unavailable".to_string())?;
         if registry.context.as_ref() != Some(&context) {
             return Err("Panel context is no longer active".to_string());
         }
@@ -737,18 +646,12 @@ pub fn panel_window_reply(
     });
     validate_payload(&envelope)?;
     let target = {
-        let registry = state
-            .registry
-            .lock()
-            .map_err(|_| "Panel window registry is unavailable".to_string())?;
+        let registry =
+            state.registry.lock().map_err(|_| "Panel window registry is unavailable".to_string())?;
         if registry.context.as_ref() != Some(&context) {
             return Err("Panel context is no longer active".to_string());
         }
-        registry
-            .windows
-            .get(&window_id)
-            .filter(|entry| entry.context == context)
-            .cloned()
+        registry.windows.get(&window_id).filter(|entry| entry.context == context).cloned()
     }
     .ok_or_else(|| "Panel reply target is unavailable".to_string())?;
     let panel = window
@@ -764,16 +667,10 @@ pub fn panel_window_reply(
 // Clears registration before destruction so app/session closure never looks like a manual redock.
 pub fn close_all(app: &AppHandle, state: &PanelWindows) -> Result<(), String> {
     let labels = {
-        let mut registry = state
-            .registry
-            .lock()
-            .map_err(|_| "Panel window registry is unavailable".to_string())?;
+        let mut registry =
+            state.registry.lock().map_err(|_| "Panel window registry is unavailable".to_string())?;
         registry.context = None;
-        registry
-            .windows
-            .drain()
-            .map(|(_, entry)| entry.label)
-            .collect::<Vec<_>>()
+        registry.windows.drain().map(|(_, entry)| entry.label).collect::<Vec<_>>()
     };
     for label in labels {
         if let Some(window) = app.get_webview_window(&label) {
@@ -792,30 +689,12 @@ mod tests {
     fn dropped_geometry_uses_destination_scale_and_negative_desktop_coordinates() {
         let point = crate::panel_drag::Point { x: -1800, y: 240 };
         let geometry = super::drop_geometry(point, 300.0, 420.0, 1.5);
-        assert_eq!(
-            geometry,
-            WindowPlacement {
-                x: -1848,
-                y: 210,
-                width: 600,
-                height: 630
-            }
-        );
+        assert_eq!(geometry, WindowPlacement { x: -1848, y: 210, width: 600, height: 630 });
         let recovered = recover_placement(
             Some(&geometry),
             &[
-                MonitorBounds {
-                    x: -1920,
-                    y: 0,
-                    width: 1920,
-                    height: 1080,
-                },
-                MonitorBounds {
-                    x: 0,
-                    y: 0,
-                    width: 1920,
-                    height: 1080,
-                },
+                MonitorBounds { x: -1920, y: 0, width: 1920, height: 1080 },
+                MonitorBounds { x: 0, y: 0, width: 1920, height: 1080 },
             ],
         )
         .unwrap();
@@ -826,16 +705,9 @@ mod tests {
     fn drop_near_screen_edge_recovers_without_changing_the_requested_geometry() {
         let point = crate::panel_drag::Point { x: 1900, y: 1070 };
         let geometry = super::drop_geometry(point, 600.0, 400.0, 1.0);
-        let recovered = recover_placement(
-            Some(&geometry),
-            &[MonitorBounds {
-                x: 0,
-                y: 0,
-                width: 1920,
-                height: 1080,
-            }],
-        )
-        .unwrap();
+        let recovered =
+            recover_placement(Some(&geometry), &[MonitorBounds { x: 0, y: 0, width: 1920, height: 1080 }])
+                .unwrap();
         assert!(recovered.x >= 0 && recovered.y >= 0);
         assert!(i64::from(recovered.x) + i64::from(recovered.width) <= 1920);
         assert!(i64::from(recovered.y) + i64::from(recovered.height) <= 1080);
@@ -846,10 +718,7 @@ mod tests {
     fn replacement_does_not_reuse_a_still_closing_webview_label() {
         let closing = super::panel_label("saved-map-window");
         let replacement = super::panel_label("saved-map-window");
-        assert_ne!(
-            closing, replacement,
-            "Tauri teardown can outlive the destroy request"
-        );
+        assert_ne!(closing, replacement, "Tauri teardown can outlive the destroy request");
     }
 
     #[test]
@@ -861,22 +730,10 @@ mod tests {
 
     #[test]
     fn unreachable_saved_geometry_recovers_inside_an_available_monitor() {
-        let saved = WindowPlacement {
-            x: 3000,
-            y: 100,
-            width: 1200,
-            height: 900,
-        };
-        let recovered = recover_placement(
-            Some(&saved),
-            &[MonitorBounds {
-                x: 0,
-                y: 0,
-                width: 1920,
-                height: 1080,
-            }],
-        )
-        .unwrap();
+        let saved = WindowPlacement { x: 3000, y: 100, width: 1200, height: 900 };
+        let recovered =
+            recover_placement(Some(&saved), &[MonitorBounds { x: 0, y: 0, width: 1920, height: 1080 }])
+                .unwrap();
         assert_eq!(recovered.x, 696);
         assert_eq!(recovered.y, 100);
         assert_eq!(recovered.width, 1200);
@@ -887,28 +744,10 @@ mod tests {
     #[test]
     fn oversized_geometry_is_fitted_to_the_selected_monitor() {
         let recovered = recover_placement(
-            Some(&WindowPlacement {
-                x: -1800,
-                y: -400,
-                width: 4000,
-                height: 2000,
-            }),
-            &[MonitorBounds {
-                x: -1920,
-                y: 0,
-                width: 1920,
-                height: 1080,
-            }],
+            Some(&WindowPlacement { x: -1800, y: -400, width: 4000, height: 2000 }),
+            &[MonitorBounds { x: -1920, y: 0, width: 1920, height: 1080 }],
         )
         .unwrap();
-        assert_eq!(
-            recovered,
-            WindowPlacement {
-                x: -1920,
-                y: 0,
-                width: 1896,
-                height: 1000,
-            }
-        );
+        assert_eq!(recovered, WindowPlacement { x: -1920, y: 0, width: 1896, height: 1000 });
     }
 }

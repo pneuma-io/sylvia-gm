@@ -1,13 +1,13 @@
 //! Host commands: the application's version and the desktop update.
 
+use crate::owner_bridge::{owner_request_async, OwnerBridge};
+use crate::trust::{trusted_caller, trusted_recovery_caller};
+use crate::{desktop_update, dictation};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{Manager, WebviewWindow};
-use crate::owner_bridge::{owner_request_async, OwnerBridge};
-use crate::trust::{trusted_caller, trusted_recovery_caller};
-use crate::{desktop_update, dictation};
 
 pub(crate) struct DesktopUpdateLaunch {
     pub(crate) portable: bool,
@@ -17,7 +17,9 @@ pub(crate) struct DesktopUpdateLaunch {
     pub(crate) applying: AtomicBool,
 }
 
-pub(crate) fn desktop_update_start_arguments(arguments: &[std::ffi::OsString]) -> Result<Option<Value>, String> {
+pub(crate) fn desktop_update_start_arguments(
+    arguments: &[std::ffi::OsString],
+) -> Result<Option<Value>, String> {
     let is_start = |part: &std::ffi::OsString| {
         part == "--sylvia-update-start" || part == "--sylvia-update-recovery-start"
     };
@@ -36,7 +38,9 @@ pub(crate) fn desktop_update_start_arguments(arguments: &[std::ffi::OsString]) -
         ids.push(value);
     }
     let mut request = json!({"operation_id": ids[0], "attempt": ids[1], "nonce": ids[2]});
-    if arguments[0] == "--sylvia-update-recovery-start" { request["recovery"] = Value::Bool(true); }
+    if arguments[0] == "--sylvia-update-recovery-start" {
+        request["recovery"] = Value::Bool(true);
+    }
     Ok(Some(request))
 }
 
@@ -46,10 +50,9 @@ pub(crate) fn desktop_update_launch_context(
     database: &Path,
     portable: bool,
 ) -> Result<Value, String> {
-    let app_root = application.parent()
-        .ok_or_else(|| "Sylvia GM application folder is unavailable".to_string())?;
-    let data_root = database.parent()
-        .ok_or_else(|| "Sylvia GM data folder is unavailable".to_string())?;
+    let app_root =
+        application.parent().ok_or_else(|| "Sylvia GM application folder is unavailable".to_string())?;
+    let data_root = database.parent().ok_or_else(|| "Sylvia GM data folder is unavailable".to_string())?;
     if !app_root.is_absolute() || !data_root.is_absolute() {
         return Err("Sylvia GM update folders must be absolute".to_string());
     }
@@ -157,7 +160,9 @@ pub(crate) fn desktop_update_host(portable: bool) -> Value {
 }
 
 pub(crate) fn install_desktop_update(app: &tauri::AppHandle, identity: &str) -> Result<Value, String> {
-    if !desktop_update::valid_id(identity) { return Err("Invalid update operation".into()); }
+    if !desktop_update::valid_id(identity) {
+        return Err("Invalid update operation".into());
+    }
     let launch = app.state::<DesktopUpdateLaunch>();
     let bridge = app.state::<OwnerBridge>();
     let host = desktop_update_host(launch.portable);
@@ -191,9 +196,17 @@ pub(crate) fn install_desktop_update(app: &tauri::AppHandle, identity: &str) -> 
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        let metadata = bridge.request("desktop_update_handoff", json!({"host": host, "operation_id": identity}))?;
-        let spec = desktop_update::HelperSpec::from_prepared(&launch.data, &launch.live, launch.portable, &metadata)?;
-        if spec.operation != identity { return Err("The prepared update operation changed".into()); }
+        let metadata =
+            bridge.request("desktop_update_handoff", json!({"host": host, "operation_id": identity}))?;
+        let spec = desktop_update::HelperSpec::from_prepared(
+            &launch.data,
+            &launch.live,
+            launch.portable,
+            &metadata,
+        )?;
+        if spec.operation != identity {
+            return Err("The prepared update operation changed".into());
+        }
         let helper = {
             let owner = bridge.child.lock().map_err(|_| "The owned authority handle is unavailable")?;
             desktop_update::Handoff::spawn(spec, &owner)?
@@ -228,7 +241,8 @@ pub async fn desktop_update_install(window: WebviewWindow, operation_id: String)
     }
     let app = window.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || install_desktop_update(&app, &operation_id))
-        .await.map_err(|_| "The native update worker could not complete".to_string())?
+        .await
+        .map_err(|_| "The native update worker could not complete".to_string())?
 }
 
 #[tauri::command]
@@ -239,14 +253,21 @@ pub async fn desktop_update_recovery_state(window: WebviewWindow) -> Result<Valu
 }
 
 pub(crate) fn recover_desktop_update(
-    app: &tauri::AppHandle, identity: &str, choice: &str, restart_nonce: Option<&str>,
+    app: &tauri::AppHandle,
+    identity: &str,
+    choice: &str,
+    restart_nonce: Option<&str>,
 ) -> Result<Value, String> {
-    if !desktop_update::valid_id(identity) || !["keep", "restore"].contains(&choice)
-        || restart_nonce.is_some_and(|nonce| !desktop_update::valid_id(nonce)) {
+    if !desktop_update::valid_id(identity)
+        || !["keep", "restore"].contains(&choice)
+        || restart_nonce.is_some_and(|nonce| !desktop_update::valid_id(nonce))
+    {
         return Err("The recovery choice is invalid".into());
     }
     let bridge = app.state::<OwnerBridge>();
-    if !bridge.recovery_only { return Err("This window is not in update recovery".into()); }
+    if !bridge.recovery_only {
+        return Err("This window is not in update recovery".into());
+    }
     let launch = app.state::<DesktopUpdateLaunch>();
     let host = desktop_update_host(launch.portable);
     let status = bridge.request("desktop_update_recovery_state", json!({"host": host}))?;
@@ -261,13 +282,21 @@ pub(crate) fn recover_desktop_update(
         return Err("Another recovery is already preparing".into());
     }
     let result = (|| {
-        let metadata = bridge.request("desktop_update_recovery_handoff", json!({
-            "host": host, "operation_id": identity, "choice": choice, "restart_nonce": restart_nonce,
-        }))?;
-        let spec = desktop_update::HelperSpec::from_recovery(
-            &launch.data, &launch.live, launch.portable, &metadata,
+        let metadata = bridge.request(
+            "desktop_update_recovery_handoff",
+            json!({
+                "host": host, "operation_id": identity, "choice": choice, "restart_nonce": restart_nonce,
+            }),
         )?;
-        if spec.operation != identity { return Err("The recovery selection changed".into()); }
+        let spec = desktop_update::HelperSpec::from_recovery(
+            &launch.data,
+            &launch.live,
+            launch.portable,
+            &metadata,
+        )?;
+        if spec.operation != identity {
+            return Err("The recovery selection changed".into());
+        }
         let helper = {
             let owner = bridge.child.lock().map_err(|_| "The owned recovery handle is unavailable")?;
             desktop_update::Handoff::spawn_recovery(spec, &owner, choice)?
@@ -279,19 +308,25 @@ pub(crate) fn recover_desktop_update(
     })();
     if result.is_err() {
         launch.applying.store(false, Ordering::Release);
-        if bridge.closed.load(Ordering::Acquire) { return Ok(json!({"status": "owner_unavailable"})); }
+        if bridge.closed.load(Ordering::Acquire) {
+            return Ok(json!({"status": "owner_unavailable"}));
+        }
     }
     result
 }
 
 #[tauri::command]
 pub async fn desktop_update_recover(
-    window: WebviewWindow, operation_id: String, choice: String, restart_nonce: Option<String>,
+    window: WebviewWindow,
+    operation_id: String,
+    choice: String,
+    restart_nonce: Option<String>,
 ) -> Result<Value, String> {
     trusted_recovery_caller(&window)?;
     let app = window.app_handle().clone();
-    tauri::async_runtime::spawn_blocking(move || recover_desktop_update(
-        &app, &operation_id, &choice, restart_nonce.as_deref(),
-    ))
-        .await.map_err(|_| "The native recovery worker could not complete".to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        recover_desktop_update(&app, &operation_id, &choice, restart_nonce.as_deref())
+    })
+    .await
+    .map_err(|_| "The native recovery worker could not complete".to_string())?
 }
