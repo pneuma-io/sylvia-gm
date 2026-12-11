@@ -4,7 +4,7 @@
 //! An owner start can fail for different reasons, and each has its own message:
 //! - the owner program (or its resources) is missing: the installation is incomplete;
 //! - another copy holds the data folder's owner lock: that copy is open;
-//! - the owner refused the data folder's drive (`startup_refused`, #658): which kind of drive;
+//! - the owner refused the data folder's drive (`startup_refused`): which kind of drive;
 //! - anything else: the data folder was refused, named in the message.
 
 use std::fs::{File, TryLockError};
@@ -100,9 +100,17 @@ pub(crate) fn owner_lock_held(database: &Path) -> bool {
 /// The packaged files a desktop program needs beside it, when one is missing: the owner
 /// program, and in a release build its staged resources folder. `None` when nothing is missing.
 /// Engineering launches that name their own owner or resources are not checked.
-pub(crate) fn missing_installation_part(program_folder: &Path, owner: &Path, check_resources: bool) -> Option<String> {
+pub(crate) fn missing_installation_part(
+    program_folder: &Path,
+    owner: &Path,
+    check_resources: bool,
+) -> Option<String> {
     if !owner.is_file() {
-        return Some(owner.file_name().map_or_else(|| owner.display().to_string(), |name| name.to_string_lossy().into_owned()));
+        return Some(
+            owner
+                .file_name()
+                .map_or_else(|| owner.display().to_string(), |name| name.to_string_lossy().into_owned()),
+        );
     }
     if check_resources && !resources_present(program_folder) {
         return Some("resources".into());
@@ -122,7 +130,9 @@ fn resources_present(program_folder: &Path) -> bool {
         return false;
     };
     std::fs::read_dir(libraries)
-        .map(|entries| entries.filter_map(Result::ok).any(|entry| entry.path().join("resources").join(MARKER).is_file()))
+        .map(|entries| {
+            entries.filter_map(Result::ok).any(|entry| entry.path().join("resources").join(MARKER).is_file())
+        })
         .unwrap_or(false)
 }
 
@@ -166,7 +176,12 @@ pub(crate) fn data_refused_text(data: &Path, detail: Option<&str>) -> String {
 
 /// The message for a data folder on a refused kind of drive: which kind, the folder, and what to
 /// do. A portable copy keeps its data beside the program, so it moves as a whole.
-pub(crate) fn drive_refused_text(data: &Path, drive: RefusedDrive, filesystem: Option<&str>, portable: bool) -> String {
+pub(crate) fn drive_refused_text(
+    data: &Path,
+    drive: RefusedDrive,
+    filesystem: Option<&str>,
+    portable: bool,
+) -> String {
     let kind = match drive {
         RefusedDrive::Removable => "a removable drive, such as a USB stick or a memory card".to_owned(),
         RefusedDrive::Network => "a network drive".to_owned(),
@@ -257,7 +272,10 @@ mod tests {
         assert_eq!(classify_start_failure(true, true, true, None), StartFailure::UpdateRepair);
         assert_eq!(classify_start_failure(true, false, false, None), StartFailure::UpdateRepair);
         let usb = Some(RefusedDrive::Removable);
-        assert_eq!(classify_start_failure(false, false, true, usb), StartFailure::DriveRefused(RefusedDrive::Removable));
+        assert_eq!(
+            classify_start_failure(false, false, true, usb),
+            StartFailure::DriveRefused(RefusedDrive::Removable)
+        );
         // A copy already open on that drive explains a held lock better than the drive does.
         assert_eq!(classify_start_failure(false, true, true, usb), StartFailure::AlreadyOpen);
         assert_eq!(classify_start_failure(true, false, true, usb), StartFailure::UpdateRepair);
@@ -289,7 +307,10 @@ mod tests {
             let portable = drive_refused_text(data, drive, filesystem, true);
             assert!(portable.starts_with(&format!("This data folder is on {kind}")), "{portable}");
             assert!(portable.contains(&data.display().to_string()), "{portable}");
-            assert!(portable.contains("Move the whole Sylvia GM folder to a drive inside this computer"), "{portable}");
+            assert!(
+                portable.contains("Move the whole Sylvia GM folder to a drive inside this computer"),
+                "{portable}"
+            );
             assert!(portable.ends_with("Nothing in the folder was changed."), "{portable}");
             let installed = drive_refused_text(data, drive, filesystem, false);
             assert!(!installed.contains("Move the whole Sylvia GM folder"), "{installed}");
@@ -338,7 +359,11 @@ mod tests {
 
         // Windows and portable: resources beside the program.
         std::fs::create_dir_all(program.join("resources")).unwrap();
-        assert_eq!(missing_installation_part(&program, &owner, true).as_deref(), Some("resources"), "unmarked");
+        assert_eq!(
+            missing_installation_part(&program, &owner, true).as_deref(),
+            Some("resources"),
+            "unmarked"
+        );
         std::fs::write(program.join("resources/sylvia-gm-resources.json"), b"{}").unwrap();
         assert_eq!(missing_installation_part(&program, &owner, true), None);
 
@@ -360,7 +385,8 @@ mod tests {
         assert!(data_refused_text(data, Some("Permission denied")).ends_with("Details: Permission denied"));
         let in_use = data_in_use_text(data);
         assert!(in_use.contains(&data.display().to_string()) && in_use.starts_with("Another Sylvia copy"));
-        let incomplete = installation_incomplete_text(Path::new("C:/Temp/Temp1_Sylvia"), "sylvia-gm-owner.exe");
+        let incomplete =
+            installation_incomplete_text(Path::new("C:/Temp/Temp1_Sylvia"), "sylvia-gm-owner.exe");
         assert!(incomplete.contains("Missing: sylvia-gm-owner.exe"));
         assert!(incomplete.contains("have not been changed"));
         if cfg!(windows) {
@@ -382,7 +408,10 @@ mod tests {
         for work_area in [(1024.0, 728.0), (1366.0, 728.0), (1536.0, 824.0), (800.0, 560.0)] {
             let first = first_window(Some(work_area));
             assert!(first.maximized, "{work_area:?}");
-            assert!(first.width + FRAME.0 <= work_area.0 && first.height + FRAME.1 <= work_area.1, "{work_area:?}");
+            assert!(
+                first.width + FRAME.0 <= work_area.0 && first.height + FRAME.1 <= work_area.1,
+                "{work_area:?}"
+            );
             assert!(first.min_width <= first.width && first.min_height <= first.height, "{work_area:?}");
         }
         let small = first_window(Some((1024.0, 728.0)));
