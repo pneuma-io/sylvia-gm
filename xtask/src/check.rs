@@ -11,7 +11,7 @@
 //! payload beside the owner, notices, and no private names or build-machine paths in what ships.
 //! `--dictation-model` (a folder with the pinned speech model, which does not ship) also
 //! transcribes a synthesised clip with the shipped owner in the portable and installed layouts.
-//! A Windows release must also trust an update key, carried by its owner (#615). `public` checks
+//! A Windows release must also trust an update key, carried by its owner. `public` checks
 //! a staged GitHub release (`public-release verify`): its files and sums, and its two signed
 //! update manifests, which must be present, verify under the trust list and match the release's
 //! files. Each check prints one line; the command exits 1 if any fails.
@@ -263,7 +263,7 @@ fn check_builder_skills(root: &Path) -> Result<String> {
     Ok(format!("{count} files match app-data/skills"))
 }
 
-/// The update trust list parses: format, derived key ids, no key twice (#615). An empty list
+/// The update trust list parses: format, derived key ids, no key twice. An empty list
 /// passes here; a release build refuses it (`check_trusts_update_key`).
 fn check_trust_list(root: &Path) -> Result<String> {
     let keys = update_key::trust_list(root)?;
@@ -471,7 +471,7 @@ $speaker.Dispose()
 ";
 
 /// A WAV's `fmt ` fields and samples, rewritten with the 16-byte `fmt ` chunk the speech worker
-/// reads (SAPI writes WAVEFORMATEX's 18 bytes). `wave` in Python did the same copy.
+/// reads (SAPI writes WAVEFORMATEX's 18 bytes).
 pub fn plain_wav(raw: &[u8]) -> Result<Vec<u8>> {
     if raw.len() < 12 || &raw[..4] != b"RIFF" || &raw[8..12] != b"WAVE" {
         fail!("not a RIFF WAVE file");
@@ -544,7 +544,7 @@ fn output_within(command: &mut Command, limit: Duration) -> Result<Option<std::p
     }
 }
 
-/// The shipped owner transcribes a clip in the packaged layout (#611). `files` are one layout's
+/// The shipped owner transcribes a clip in the packaged layout. `files` are one layout's
 /// files by install-folder path. They are written to a fresh folder and the owner runs
 /// `--dictation-check` there with the environment the desktop gives its speech worker, except
 /// that `PATH` holds only Windows' own folders and nothing else is passed: no `SYLVIA_*`

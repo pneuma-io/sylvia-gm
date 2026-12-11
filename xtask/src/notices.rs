@@ -93,7 +93,7 @@ fn compare_versions(left: &str, right: &str) -> Ordering {
         let order = match (a, b) {
             (Part::Number(a), Part::Number(b)) => a.cmp(b),
             (Part::Text(a), Part::Text(b)) => a.cmp(b),
-            // Python cannot compare these; no locked pair of one crate's versions has them.
+            // No locked pair of one crate's versions mixes a number and text here.
             (Part::Number(_), Part::Text(_)) => Ordering::Less,
             (Part::Text(_), Part::Number(_)) => Ordering::Greater,
         };
@@ -166,7 +166,7 @@ pub fn shipped_crates(root: &Path) -> Result<Vec<Crate>> {
     Ok(list)
 }
 
-/// Windows-1252, as Python's strict `cp1252` codec decodes it.
+/// Strict Windows-1252: the five undefined bytes are refused.
 fn decode_cp1252(raw: &[u8]) -> Option<String> {
     const HIGH: [u32; 32] = [
         0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0,

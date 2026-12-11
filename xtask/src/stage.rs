@@ -60,7 +60,7 @@ pub fn resolved(path: &Path) -> PathBuf {
     }
 }
 
-/// `shlex.quote`.
+/// `text` quoted for a POSIX shell: as is when every character is safe, else in single quotes.
 pub fn shell_quote(text: &str) -> String {
     let safe = !text.is_empty()
         && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || "@%+=:,./-".contains(c));
@@ -165,7 +165,7 @@ pub fn webui_files(root: &Path) -> Result<Vec<(PathBuf, String)>> {
         .collect()
 }
 
-/// `json.dumps(value, indent=1) + "\n"`.
+/// JSON indented by one, with a final newline.
 fn json_indent_one(value: &Value) -> Vec<u8> {
     use serde::Serialize;
     let mut out = Vec::new();

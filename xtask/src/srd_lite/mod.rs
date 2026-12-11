@@ -1,5 +1,4 @@
-//! SRD Lite's package claims, regenerated from its sources now that the Python build scripts are
-//! gone.
+//! SRD Lite's package claims, regenerated from its sources.
 //!
 //!     cargo xtask srd-lite record [--check]
 //!     cargo xtask srd-lite tools NAME... | --all
@@ -14,12 +13,12 @@
 //! (docs/rust-port/comparison-tool.md), and the versioned docs.
 //!
 //! `record` writes `rulesets/srd-lite/package-record.json` and `reference-package-record.json`
-//! as the retired `update_srd_lite_spell_repairs.py` did: it materializes the two SRD drafts
+//! It materializes the two SRD drafts
 //! (`BundledPackages::srd_source_drafts`, the authored record with every payload file) through the
 //! package materializer, and keeps each package's entry of the archive's `manifest.json`. The
 //! materializer recomputes the `files` list and `content_sha256`; everything else in a record
-//! (tools, surfaces, capabilities) is carried from the authored record. The files are written as
-//! Python's `json.dumps(record, indent=2, sort_keys=True) + "\n"`. `--check` writes nothing and
+//! (tools, surfaces, capabilities) is carried from the authored record. The files are sorted JSON
+//! indented by two, with a final newline. `--check` writes nothing and
 //! fails when either file would change.
 //!
 //! `record` also writes the owner's pin of the bundled SRD archive
@@ -28,8 +27,8 @@
 //! runtime validation a launch skips for a pinned archive, and writes the pin only if that
 //! passes. `--check` fails on a stale pin too.
 //!
-//! `tools` rebuilds the named public tools' `input_schema` from their runtime parameters, as the
-//! retired `_tool_schema` in `build_srd_5_2_1_mechanics.py` did, then runs `record`. Authored
+//! `tools` rebuilds the named public tools' `input_schema` from their runtime parameters, then
+//! runs `record`. Authored
 //! schema keys the runtime doesn't own (descriptions the runtime lacks, argument contracts,
 //! exposure, constraints) are kept. Run it for every tool whose parameters a change touches.
 //!
@@ -88,7 +87,7 @@ pub struct Regenerated {
     pub bytes: Vec<u8>,
 }
 
-/// `json.dumps(value, indent=2, sort_keys=True) + "\n"` (ASCII, Python's number forms).
+/// Sorted JSON indented by two, as the committed records are written, with a final newline.
 fn record_bytes(value: &Value) -> Vec<u8> {
     let mut text = dumps(value, Dump::INDENT2.sorted(true));
     text.push('\n');
@@ -270,7 +269,7 @@ pub fn tool_schema(tool: &Value, existing: &Map<String, Value>) -> Map<String, V
     schema
 }
 
-/// Python truthiness for a JSON value.
+/// Whether a JSON value counts as set: not null, false, zero or empty.
 fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,

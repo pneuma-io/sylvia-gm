@@ -13,8 +13,8 @@
 //!   seven FFmpeg libraries, after its source supplement and codec notices are checked against
 //!   `licenses/dictation` (the old owner is read as an archive and never run);
 //! - NumPy's OpenBLAS, CTranslate2 (with Intel's OpenMP runtime), ONNX Runtime and Silero VAD:
-//!   copied out of the exact CPython 3.12 Windows wheels 0.4.1 shipped (their files differ by
-//!   Python version), downloaded from PyPI;
+//!   copied out of the exact cp312 Windows wheels 0.4.1 shipped (their files differ by
+//!   interpreter version), downloaded from PyPI;
 //! - `ctranslate2.lib`: generated from the DLL's exports with MSVC's `dumpbin` and `lib`, with
 //!   empty `cpu_features`, `cublas` and `cublasLt` libraries for the names ct2rs 0.10.2's `system`
 //!   link step always emits (build.rs `link_system_libraries`; nothing references them).
@@ -53,7 +53,7 @@ pub struct Download {
     pub sha256: &'static str,
 }
 
-/// The CPython 3.12 Windows wheels 0.4.1's `uv.lock` pinned, and the members taken from each.
+/// The cp312 Windows wheels 0.4.1's `uv.lock` pinned, and the members taken from each.
 const WHEELS: [(Download, &[&str]); 4] = [
     (
         Download {

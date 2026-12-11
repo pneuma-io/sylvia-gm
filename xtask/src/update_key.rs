@@ -1,4 +1,4 @@
-//! The release signing key for in-app updates (#615).
+//! The release signing key for in-app updates.
 //!
 //!     cargo xtask update-key generate --out <new file outside the checkout> [--passphrase-file <file>]
 //!     cargo xtask update-key show --key <file> [--passphrase-file <file>]

@@ -7,8 +7,8 @@
 //! runs on distributions that old) writes the AppImage and LINUX-BUNDLED-LIBRARIES.txt. Both then
 //! write the release layout (layout.rs) and run `check-release` over it; the build fails if any
 //! check fails. A Windows build needs `--dictation-model`, the pinned speech model's folder (it
-//! does not ship): the checks transcribe a clip with the built owner in its packaged layouts
-//! (#611). Tauri's beforeBuildCommand builds the owner and stages its resources
+//! does not ship): the checks transcribe a clip with the built owner in its packaged layouts.
+//! Tauri's beforeBuildCommand builds the owner and stages its resources
 //! (`cargo xtask stage-owner`). The work folder (Cargo target, bundling tools) is kept on
 //! failure and removed on success unless --keep-work.
 //!

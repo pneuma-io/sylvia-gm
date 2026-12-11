@@ -21,7 +21,7 @@ impl std::error::Error for Error {}
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// `Err(Error(format!(...)))`.
+/// Returns `Err(Error(format!(...)))`.
 #[macro_export]
 macro_rules! fail {
     ($($arg:tt)*) => { return Err($crate::util::Error(format!($($arg)*))) };
@@ -98,7 +98,7 @@ pub fn sorted(value: &Value) -> Value {
     }
 }
 
-/// `json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"`.
+/// Compact sorted JSON, non-ASCII kept, with a final newline.
 pub fn canonical_json(value: &Value) -> Vec<u8> {
     let mut raw = serde_json::to_vec(&sorted(value)).expect("JSON values serialise");
     raw.push(b'\n');
@@ -129,8 +129,8 @@ pub fn pretty_json_ascii(value: &Value) -> Vec<u8> {
     out.into_bytes()
 }
 
-/// `str.casefold()` for the names these tools sort and compare: lower case, and the German
-/// sharp s as Python folds it.
+/// The case-free form of the names these tools sort and compare: lower case, with the German
+/// sharp s folded to "ss".
 pub fn casefold(text: &str) -> String {
     text.to_lowercase().replace('ß', "ss")
 }
@@ -285,7 +285,7 @@ pub fn which(name: &str) -> Option<PathBuf> {
     which_in(name, &std::env::var_os("PATH")?)
 }
 
-/// `shutil.which(name, path=path)`.
+/// The first executable `name` on `path` (on Windows, also with each PATHEXT extension).
 pub fn which_in(name: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
     let extensions: Vec<String> = if cfg!(windows) {
         std::env::var("PATHEXT")

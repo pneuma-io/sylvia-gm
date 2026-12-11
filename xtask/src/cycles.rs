@@ -1,4 +1,4 @@
-//! `cargo xtask cycles`: the import-cycle guard (issue #633).
+//! `cargo xtask cycles`: the import-cycle guard.
 //!
 //! For every Rust crate in the checkout (`crates/*`, `src-tauri`, `xtask`) it builds the graph of
 //! which source file uses which other file of the same crate, and finds the cycles in it
@@ -12,7 +12,7 @@
 //! A cycle of up to three files passes (small mutually recursive pairs and trios are fine). A
 //! larger one must be named in `xtask/cycles-allowlist.txt`, which lists the knots still waiting
 //! to be broken and the engine executor's designed recursion. The command fails on a cycle of
-//! more than three files that no entry covers, and on an entry that no longer matches a cycle,
+//! more than three files that no entry covers, and on an entry that matches no cycle,
 //! so the list only shrinks.
 //!
 //! `cargo xtask cycles --list` prints every cycle, small ones included, with its internal edges.

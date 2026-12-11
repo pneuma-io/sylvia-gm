@@ -1,4 +1,4 @@
-//! A bzip2 decoder, for ZIP members compressed with method 12 (Python's `zipfile` reads them;
+//! A bzip2 decoder, for ZIP members compressed with method 12 (release archives may hold them;
 //! one test fixture's nested package has one). Decoding only: the stream header, each block's
 //! Huffman-coded MTF/RLE2 symbols, the inverse Burrows-Wheeler transform and the final RLE1,
 //! with every block's CRC and the stream CRC checked.

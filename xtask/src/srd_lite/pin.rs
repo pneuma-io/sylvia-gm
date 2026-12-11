@@ -8,7 +8,7 @@
 //!   (`builder_texts.json`); both follow the Plans.
 //!
 //! Nothing else is edited. Test vectors and fixtures that quote these identities record saved
-//! data or frozen outcomes (a 0.4.1 campaign, Python's answer for the shipped package), so a
+//! data or frozen outcomes (a 0.4.1 campaign, 0.4.1's answer for the shipped package), so a
 //! changed identity there is a changed outcome for its test to re-record, not a pin to swap.
 //! Comparison recordings are re-recorded under docs/rust-port/comparison-tool.md.
 //!

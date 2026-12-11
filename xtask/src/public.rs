@@ -16,7 +16,7 @@
 //! but the Linux set) and SHA256SUMS-linux.txt (the Linux set). `verify` checks the finished
 //! folder.
 //!
-//! `sign` (#615), after RELEASE-NOTES.md and before `sums`, writes the two signed in-app update
+//! `sign`, after RELEASE-NOTES.md and before `sums`, writes the two signed in-app update
 //! manifests (`sylvia-gm-<v>-windows-x86_64-installed-update.json` and `-portable-update.json`)
 //! from the installer's and the portable ZIP's files, with the release key; the key's owner runs
 //! it and types the passphrase (docs/operations/update-signing-key.md). They are part of the
@@ -216,7 +216,7 @@ pub fn stage(root: &Path, windows: &Path, linux: &Path, supplement: &Path, outpu
 }
 
 // ---------------------------------------------------------------------------------------------
-// Signed in-app update manifests (#615)
+// Signed in-app update manifests
 
 /// Each distribution and the release file its manifest names.
 const UPDATE_ARTIFACTS: [(&str, &str); 2] = [("installed", "installer"), ("portable", "portable")];

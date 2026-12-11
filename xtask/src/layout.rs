@@ -1,6 +1,5 @@
 //! Shared pieces of the release build: versions, the release layout, archives and the portable
-//! ZIP. The layout keeps the 0.4.1 shape (format 3 became 4 when the Python toolchain fields
-//! went away): the artifacts, LICENSE, licenses/dependency-notices.txt with its companions,
+//! ZIP. The layout (format 4): the artifacts, LICENSE, licenses/dependency-notices.txt with its companions,
 //! UNSIGNED.txt, release-manifest.json and SHA256SUMS.txt, every byte listed and nothing else
 //! present.
 
@@ -329,8 +328,8 @@ pub fn zip_members(raw: &[u8], label: &str) -> Result<Vec<(String, Vec<u8>)>> {
     Ok(out)
 }
 
-/// `ZIP_BZIP2`: the package archive reader refuses it, but Python's `zipfile` reads it, so the
-/// tools that scan or open release archives do too.
+/// bzip2 compression: the package archive reader refuses it, but the tools that scan or open
+/// release archives read it.
 const ZIP_BZIP2: u16 = 12;
 
 /// A bzip2 member's bytes, from its local header, with its CRC-32 checked.

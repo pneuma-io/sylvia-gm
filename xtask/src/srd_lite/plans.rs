@@ -1,5 +1,5 @@
 //! Rebind the bundled SRD Lite Campaign Plans to the current SRD Lite, through the Builder's
-//! ordinary snapshot path, as the retired `scripts/refresh_public_lite_plans.py` did.
+//! ordinary snapshot path.
 //!
 //! Each Lite Plan in `campaign-plans/` (the public catalogue's, plus the retained
 //! `the-rift-awakening`) whose ruleset binding is not the bundled SRD Lite is rebuilt in a
@@ -91,7 +91,7 @@ fn setting(snapshot: &[u8]) -> Result<(Value, BTreeMap<String, Vec<u8>>)> {
     Ok((record, files))
 }
 
-/// `_install_source`: reuse an installed candidate with the same closure, or install it.
+/// Reuses an installed candidate with the same closure, or installs it.
 fn install(store: &AuthorityStore, snapshot: &[u8]) -> Result<PackageCandidate> {
     let admitted = admit_package_archive(snapshot).map_err(domain_error("admitting a snapshot"))?;
     let closure = closure_sha256(&admitted.package_lock);
