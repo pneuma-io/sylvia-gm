@@ -1,6 +1,6 @@
 //! One neutral object patch to a scene, advancing the map revision.
 
-use super::engine::ObjectKind;
+use super::kind::ObjectKind;
 use super::scene::{capture_payload, hex, identity, integer, object, object_kind, reject, Admit};
 use super::{admit_spatial_scene, AdmittedSpatialScene, SpatialError, SPATIAL_ALGORITHM_VERSION};
 use serde_json::json;

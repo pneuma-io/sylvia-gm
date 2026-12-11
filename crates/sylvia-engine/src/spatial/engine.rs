@@ -7,7 +7,7 @@
 
 use super::clearance::swept_footprint_hits_box;
 use super::convex::{convex_overlap, V3};
-use super::query::QueryKind;
+use super::kind::{ObjectKind, QueryKind};
 use super::{AdmittedSpatialQuery, AdmittedSpatialScene, SpatialValidationError, SPATIAL_ALGORITHM_VERSION};
 use crate::float_math::{
     atan2, cos, dist, float_mod, hypot, max_first, min_first, remainder, round_digits, sin, sum_floats,
@@ -65,45 +65,6 @@ impl Shape {
     }
     fn radius(&self) -> f64 {
         self.radius.expect("a round shape")
-    }
-}
-
-/// What a scene object is. The variants are in name order, so kinds sort as their names do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) enum ObjectKind {
-    Entity,
-    Geometry,
-    Zone,
-}
-
-impl ObjectKind {
-    pub(crate) const ALL: [Self; 3] = [Self::Entity, Self::Geometry, Self::Zone];
-
-    pub(crate) const fn as_str(self) -> &'static str {
-        match self {
-            Self::Entity => "entity",
-            Self::Geometry => "geometry",
-            Self::Zone => "zone",
-        }
-    }
-
-    pub(crate) fn parse(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.as_str() == name)
-    }
-
-    /// The scene collection holding this kind, as queries' `include` names it.
-    pub(crate) const fn collection(self) -> &'static str {
-        match self {
-            Self::Entity => "entities",
-            Self::Geometry => "geometry",
-            Self::Zone => "zones",
-        }
-    }
-}
-
-impl serde::Serialize for ObjectKind {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.as_str())
     }
 }
 
@@ -1772,18 +1733,4 @@ pub(crate) fn resolve(scene: &CompiledScene, query: &AdmittedSpatialQuery) -> Re
         QueryKind::CircleRoute => resolve_circle_route(scene, payload),
         QueryKind::Placement => super::placement::resolve_placement(scene, payload),
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::ObjectKind;
-
-    #[test]
-    fn object_kinds_sort_as_their_names() {
-        let mut kinds = ObjectKind::ALL;
-        kinds.sort();
-        let mut names = ObjectKind::ALL.map(ObjectKind::as_str);
-        names.sort_unstable();
-        assert_eq!(kinds.map(ObjectKind::as_str), names);
-    }
 }

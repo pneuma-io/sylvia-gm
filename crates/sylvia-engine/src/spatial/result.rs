@@ -1,7 +1,7 @@
 //! Result admission, with the intersection and reference shapes it checks.
 
-use super::engine::ObjectKind;
-use super::query::{grid_cell_counts, scene_bounds, QueryKind};
+use super::kind::{ObjectKind, QueryKind};
+use super::query::{grid_cell_counts, scene_bounds};
 use super::scene::{
     array, boolean, capture_payload, cell, choice, coordinate, float, floats, identity, integer, metadata,
     number, object, object_kind, reject, Admit, CROSS_MAP, MAX_ENTITIES, MAX_GEOMETRY, MAX_TOTAL_CELLS,

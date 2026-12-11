@@ -1,6 +1,6 @@
 //! Scene admission and the validators it uses.
 
-use super::engine::ObjectKind;
+use super::kind::ObjectKind;
 use super::{SpatialError, SpatialValidationError, SPATIAL_ALGORITHM_VERSION};
 use serde_json::json;
 use sha2::{Digest, Sha256};

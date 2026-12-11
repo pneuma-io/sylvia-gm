@@ -7,6 +7,7 @@
 mod clearance;
 mod convex;
 mod engine;
+mod kind;
 mod mutation;
 mod placement;
 pub mod player_known;
@@ -16,7 +17,8 @@ mod scene;
 mod session;
 
 pub use mutation::{mutate_spatial_scene, AdmittedSpatialMutation};
-pub use query::{admit_spatial_query, AdmittedSpatialQuery, QueryKind};
+pub use kind::QueryKind;
+pub use query::{admit_spatial_query, AdmittedSpatialQuery};
 pub use result::{admit_spatial_result, AdmittedSpatialResult};
 pub use scene::{admit_spatial_scene, AdmittedSpatialScene};
 pub use session::SpatialEngine;

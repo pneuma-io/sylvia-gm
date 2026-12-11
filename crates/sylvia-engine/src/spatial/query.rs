@@ -1,6 +1,6 @@
 //! Query admission, with the area shapes, includes and metadata selectors it uses.
 
-use super::engine::ObjectKind;
+use super::kind::{ObjectKind, QueryKind};
 use super::scene::{
     array, boolean, capture_payload, cell, choice, coordinate, float, floats, identity, integer, number,
     object, object_kind, reject, shape, Admit, Bounds, CROSS_MAP, MAX_ABSOLUTE_COORDINATE, MAX_TOTAL_CELLS,
@@ -14,55 +14,7 @@ use sylvia_base::{Json, JsonMap};
 const QUERY_INVALID: &str = "spatial_query_invalid";
 const INCLUDE_ORDER: [&str; 3] = ["geometry", "entities", "zones"];
 
-/// What a spatial query asks; its result answers the same kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum QueryKind {
-    Ray,
-    Exposure,
-    Path,
-    CrossedZones,
-    Area,
-    BodyProximity,
-    CircleOverlap,
-    Sweep,
-    CircleRoute,
-    Placement,
-}
-
 impl QueryKind {
-    pub const ALL: [Self; 10] = [
-        Self::Ray,
-        Self::Exposure,
-        Self::Path,
-        Self::CrossedZones,
-        Self::Area,
-        Self::BodyProximity,
-        Self::CircleOverlap,
-        Self::Sweep,
-        Self::CircleRoute,
-        Self::Placement,
-    ];
-
-    /// The name a payload's `kind` carries.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Ray => "ray",
-            Self::Exposure => "exposure",
-            Self::Path => "path",
-            Self::CrossedZones => "crossed_zones",
-            Self::Area => "area",
-            Self::BodyProximity => "body_proximity",
-            Self::CircleOverlap => "circle_overlap",
-            Self::Sweep => "sweep",
-            Self::CircleRoute => "circle_route",
-            Self::Placement => "placement",
-        }
-    }
-
-    pub fn parse(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.as_str() == name)
-    }
-
     /// The query's keys, in the order admission checks them.
     const fn keys(self) -> &'static [&'static str] {
         match self {
@@ -142,12 +94,6 @@ impl QueryKind {
             Self::Placement => &["containing_zone_id", "reference_face"],
             Self::Ray | Self::CrossedZones | Self::Area | Self::BodyProximity => &[],
         }
-    }
-}
-
-impl serde::Serialize for QueryKind {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.as_str())
     }
 }
 
