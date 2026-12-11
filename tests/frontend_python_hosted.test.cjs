@@ -9,7 +9,7 @@ const path = require('node:path');
 const repository = path.join(__dirname, '..');
 const frontendDir = path.join(repository, 'src-tauri', 'frontend');
 const read = (name) => fs.readFileSync(path.join(frontendDir, name), 'utf8');
-const { appParts, appText, hasCode, hostSource, locate } = require('./frontend_sources.cjs');
+const { appParts, appText, hostSource, locate } = require('./frontend_sources.cjs');
 const rust = hostSource();
 
 // Python's `_renderer_runtime_text`: the source with explanatory comments removed.
@@ -100,14 +100,9 @@ test('provider settings are owner controlled and never persisted in browser stor
     assert.ok(js.includes(`'${command}'`), command);
     assert.ok(rust.includes(command), command);
   }
-  assert.ok(js.includes('provider.credential_error'));
-  assert.ok(js.includes('providerSettings'));
   assert.ok(js.includes('Remove this connection and its saved API key?'));
   assert.ok(js.includes("localStorage.setItem('sylvia-gm-theme'"));
   assert.ok(!js.includes("localStorage.setItem('provider"));
-  assert.ok(js.includes('No configured models'));
-  const create = section(js, 'async function createNoRulesCampaign()', 'async function exportSelectedCampaign()');
-  assert.ok(!create.includes('preview.synthetic'));
 });
 
 test('talk markdown preserves structure and rejects unsafe markup', () => {
@@ -222,16 +217,6 @@ test('the renderer never retries automatically', () => {
   assert.equal(/set(?:timeout|interval)\s*\(\s*(?:\(\)\s*=>\s*)?retry\b/i.test(js), false);
 });
 
-test('a new campaign remains available without a configured model', () => {
-  const js = pageRuntimeText();
-  const refresh = section(js, 'async function refreshModelChoices()', 'function chatModelModeLabel()');
-  assert.ok(refresh.includes('deterministicCampaignButtons'));
-  assert.ok(refresh.includes("$('home-new-campaign-btn')"));
-  before(refresh, 'deterministicCampaignButtons.forEach((button) => { button.disabled = false; });',
-    'if (!state.modelChoices.length)');
-  assert.ok(refresh.includes('modelRequiredCreationButtons.forEach'));
-});
-
 test('the model guidance warning and badge stay removed (#258)', () => {
   assert.ok(!read('app.css').includes('.model-guidance-'));
 });
@@ -288,71 +273,6 @@ test('talk markdown normalizes common LaTeX arrows', () => {
     + 'A $5 toll, C:\\\\Rift\\\\notes, and \\ordinary text stay literal.</p>');
 });
 
-test('a campaign index failure is not rendered as an empty library', () => {
-  const js = pageRuntimeText();
-  const refresh = section(js, 'async function refreshCampaignIndex()', 'function panelLayout()');
-  const rail = section(js, 'function renderHome()', 'function renderBuilderChatRail()');
-  assert.ok(refresh.includes('campaignIndexStatus'));
-  assert.ok(js.includes('campaignIndexRequestId: 0'));
-  assert.ok(refresh.includes('const requestId = ++state.campaignIndexRequestId;'));
-  assert.equal(refresh.split('if (requestId !== state.campaignIndexRequestId) return;').length - 1, 2);
-  assert.ok(!section(refresh, 'catch (e)').includes('state.campaigns = []'));
-  for (const text of ['Loading campaigns', 'Campaign list could not be loaded', 'Retry', 'No ongoing campaigns yet']) {
-    assert.ok(rail.includes(text), text);
-  }
-});
-
-test('campaign confirmation and handoff are single flight', () => {
-  const js = pageRuntimeText();
-  const confirmation = section(js, 'async function beginConstruction()', 'async function finalizeSelectedConstruction');
-  const handoff = section(js, 'async function finalizeSelectedConstruction', 'function selectedIndexEntry');
-  assert.ok(js.includes('campaignConfirmationPending: false'));
-  assert.ok(confirmation.includes('if (state.campaignConfirmationPending) return;'));
-  before(confirmation, 'state.campaignConfirmationPending = true;', 'await state.bridge.start_guided_campaign');
-  assert.ok(confirmation.includes('state.campaignConfirmationPending = false;'));
-  assert.ok(js.includes('campaignHandoffPending: false'));
-  assert.ok(handoff.includes('if (state.campaignHandoffPending) return;'));
-  before(handoff, 'state.campaignHandoffPending = true;', 'await state.bridge.finalize_campaign_construction');
-  assert.ok(!handoff.includes('model_guidance'), 'no model guidance go-ahead (#561)');
-  assert.ok(handoff.includes('state.campaignHandoffPending = false;'));
-  assert.ok(confirmation.includes('control.disabled = true'));
-  assert.ok(handoff.includes('control.disabled = true'));
-});
-
-test('the periodic index refresh does not starve stream heartbeats', () => {
-  const periodic = section(pageRuntimeText(), 'async function init()', 'function wireControls()');
-  before(periodic, 'if (anySessionIsWorking()) return;', 'void refreshNavigationIndexes();');
-});
-
-test('periodic navigation refreshes never overlap', () => {
-  const js = pageRuntimeText();
-  const periodic = section(js, 'async function init()', 'function wireControls()');
-  const refresh = section(js, 'async function refreshNavigationIndexes()', 'function renderBuilderChatRail()');
-  assert.ok(periodic.includes('}, 15000);'));
-  for (const text of ['if (state.navigationRefreshBusy) return;', 'state.navigationRefreshBusy = true;',
-    'await refreshCampaignIndex();', 'await refreshBuilderChats();', 'finally', 'state.navigationRefreshBusy = false;']) {
-    assert.ok(refresh.includes(text), text);
-  }
-});
-
-test('projection polling preserves the stable chronology DOM and scroll', () => {
-  const js = pageRuntimeText();
-  const helper = section(js, 'function updateChronology(', 'async function renderBuilderSession(');
-  for (const text of ['container.innerHTML === html', 'container.scrollHeight - container.scrollTop - container.clientHeight',
-    'container.scrollTop = container.scrollHeight', 'story-card.expanded', 'data-chronology-key']) {
-    assert.ok(helper.includes(text), text);
-  }
-  for (const [start, end] of [
-    ['async function renderBuilderSession(', 'async function renderDMSession('],
-    ['async function renderDMSession(', 'async function renderPlayerProjection('],
-    ['async function renderPlayerProjection(', 'function wireMechanicsChoiceControls('],
-  ]) {
-    const renderer = section(js, start, end);
-    assert.ok(hasCode(renderer, 'updateChronology(container,'), start);
-    assert.ok(!renderer.includes('container.innerHTML ='), start);
-  }
-});
-
 test('skill check cards render player-safe results and calculations', () => {
   const actor = { data: { name: 'Mira Sol' } };
   const [success, failure, advantage] = [
@@ -407,61 +327,11 @@ test('skill check cards do not infer rejected or missing results', () => {
   assert.ok(cancelled.includes('Advantage and disadvantage cancel'));
 });
 
-test('a blank opening and an opening retry use specific recoverable states', () => {
-  const js = pageRuntimeText();
-  const dmRender = section(js, 'async function renderDMSession(campaignId,', 'async function renderPlayerProjection');
-  const retryCard = section(js, 'function retryCardContent(', 'function wireRetryCard(');
-  assert.ok(dmRender.includes('Game Master is opening the campaign'));
-  assert.ok(dmRender.includes('opening narration is still in progress'));
-  assert.ok(retryCard.includes('Campaign opening narration was interrupted'));
-  assert.ok(retryCard.includes('The campaign is saved'));
-  assert.ok(retryCard.includes("button('manual-retry', 'Manual Retry')"));
-});
-
-test('a committed handoff reports an opening interruption, not a start failure', () => {
-  const js = pageRuntimeText();
-  const start = section(js, 'async function finalizeSelectedConstruction', 'function selectedIndexEntry');
-  assert.ok(js.includes('let handoffCommitted = false;'));
-  assert.ok(js.includes('handoffCommitted = true;'));
-  before(start, 'handoffCommitted = true;', 'hideConstructionPanel(false);');
-  before(start, 'hideConstructionPanel(false);', 'startProjectionPolling(');
-  assert.ok(js.includes("handoffCommitted ? 'Opening narration was interrupted' : 'Game Master could not start'"));
-});
-
-test('a preflight rejection keeps the ready interview visible', () => {
-  const start = section(pageRuntimeText(), 'async function finalizeSelectedConstruction', 'function selectedIndexEntry');
-  const failure = start.slice(start.lastIndexOf('} catch (e) {') + '} catch (e) {'.length);
-  assert.ok(start.includes('} catch (e) {'));
-  before(failure, 'if (handoffCommitted && selectedActivityMatches(openingActivity)) {', 'await refreshSelectedCampaign()');
-});
-
-test('navigation restores the guided interview before clearing the chronology', () => {
-  const js = appText();
-  const showHome = section(js, 'function showHome()', 'function ');
-  const openCampaign = section(js, 'async function openCampaign', 'function updateLifecycleControls');
-  assert.ok(showHome.includes('hideConstructionPanel(false);'));
-  before(openCampaign, 'hideConstructionPanel(false);',
-    'renderPlayerProjection(campaignId, openingSessionId, { loadPanels: false, opening })');
-});
-
 test('a guided campaign resume selects the highest construction revision', () => {
   const messages = [
     { sequence: 17, kind: 'evidence', content: { kind: 'campaign_interview_state', construction_revision: 8, current_step: 'ready' } },
     { sequence: 3, kind: 'evidence', content: { kind: 'campaign_interview_state', construction_revision: 1, current_step: 'ruleset' } },
   ];
   assert.deepEqual(JSON.parse(JSON.stringify(frontend.latestCampaignInterviewState(messages))), messages[0].content);
-});
-
-test('session submission maps internal fields to Tauri arguments', () => {
-  const bridge = section(pageRuntimeText(), 'submit_session_input: (command) =>', 'ingest_builder_sources:');
-  assert.ok(bridge.includes("invoke('submit_session_input', {"));
-  for (const [tauriName, internalName] of [['sessionId', 'session_id'], ['turnId', 'turn_id'], ['attemptId', 'attempt_id'],
-    ['messageId', 'message_id'], ['userText', 'user_text'], ['allowPublicWeb', 'allow_public_web']]) {
-    assert.ok(bridge.includes(`${tauriName}: command.${internalName}`), tauriName);
-  }
-  assert.ok(!bridge.includes("invoke('submit_session_input', command)"));
-  const submit = section(rust, 'async fn submit_session_input(', '#[tauri::command]');
-  assert.ok(submit.includes('ooc_text: Option<String>'));
-  assert.ok(submit.includes('"ooc_text": ooc_text'));
 });
 

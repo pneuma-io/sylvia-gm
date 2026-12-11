@@ -2,7 +2,8 @@
 // they were tests/test_network_graph_frontend.py and tests/test_tactical_grid_frontend.py.
 // Only checks with no behavioural test elsewhere are kept (the network graph names no
 // intrusion mechanics; identities are escaped before they reach a selector; the desktop bridge
-// carries the selection without another route to the data).
+// carries the selection without another route to the data; the desktop host passes a
+// submission's out-of-character note on to the owner).
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -42,4 +43,10 @@ test('the desktop bridge carries the selection with no other route to the data',
     assert.ok(command.includes(fragment), fragment);
   }
   assert.ok(!command.toLowerCase().includes('sqlite'));
+});
+
+test('the desktop host passes a submission\'s out-of-character note on to the owner', () => {
+  const submit = between(hostSource(), 'async fn submit_session_input(', '#[tauri::command]');
+  assert.ok(submit.includes('ooc_text: Option<String>'));
+  assert.ok(submit.includes('"ooc_text": ooc_text'));
 });
