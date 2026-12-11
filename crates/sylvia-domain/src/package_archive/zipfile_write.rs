@@ -1,25 +1,22 @@
-//! CPython 3.12.11 `zipfile`'s write path, as `ZipFile(seekable_stream, "w")` with
-//! `writestr(ZipInfo, bytes)` uses it: the bytes Sylvia's package archives are hashed by.
+//! The ZIP write path of CPython 3.12.11's `zipfile`: the bytes Sylvia's package archives are
+//! hashed by.
 //!
 //! [`ZipWriter`] covers what materialization writes: regular members, `ZIP_STORED` or
 //! `ZIP_DEFLATED`, to a seekable stream, so no data descriptor and no ZIP64 (package archives
 //! are bounded far below `ZIP64_LIMIT`). [`StreamingZipWriter`] covers what the portable campaign
-//! export writes: stored members streamed with `open(info, "w")` to a seekable file, with the
-//! zip64 extras and end records of archives past `ZIP64_LIMIT` or `ZIP_FILECOUNT_LIMIT`. DEFLATE is zlib's, through flate2's zlib backend, with
-//! the parameters `zipfile._get_compressor` gives `zlib.compressobj`: level
-//! `Z_DEFAULT_COMPRESSION` (6), `DEFLATED`, `wbits=-15`, memLevel 8 and the default strategy.
+//! export writes: stored members streamed to a seekable file, with the zip64 extras and end
+//! records of archives past `ZIP64_LIMIT` or `ZIP_FILECOUNT_LIMIT`. DEFLATE is zlib's, through
+//! flate2's zlib backend, with the library's parameters: level 6, `DEFLATED`, `wbits=-15`,
+//! memLevel 8 and the default strategy.
 
 use super::zipfile::{ZIP_DEFLATED, ZIP_STORED};
 use crate::error::{DomainError, DomainResult};
 use flate2::{Compress, Compression, Crc, FlushCompress, Status};
 
-/// `ZIP64_LIMIT`.
 const ZIP64_LIMIT: u64 = (1 << 31) - 1;
-/// `ZIP_FILECOUNT_LIMIT`.
 const ZIP_FILECOUNT_LIMIT: usize = (1 << 16) - 1;
-/// `DEFAULT_VERSION`.
 const DEFAULT_VERSION: u8 = 20;
-/// `_MASK_UTF_FILENAME`.
+/// The general-purpose flag for a UTF-8 member name.
 const UTF_FILENAME: u16 = 0x800;
 
 /// The `ZipInfo` fields a write sets.
@@ -55,7 +52,7 @@ fn dos(date_time: (u16, u16, u16, u16, u16, u16)) -> (u16, u16) {
     (dosdate, dostime)
 }
 
-/// `_encodeFilenameFlags()`: ASCII names as they are, others as UTF-8 with the UTF-8 flag.
+/// ASCII names as they are, others as UTF-8 with the UTF-8 flag.
 fn encode_filename(filename: &str, flag_bits: u16) -> (&[u8], u16) {
     if filename.is_ascii() {
         (filename.as_bytes(), flag_bits)
@@ -112,7 +109,7 @@ impl ZipWriter {
         header
     }
 
-    /// `writestr(zinfo, data)`.
+    /// Writes one member with its data.
     pub fn writestr(&mut self, member: ZipMember, data: &[u8]) -> DomainResult<()> {
         if member.compress_type != ZIP_STORED && member.compress_type != ZIP_DEFLATED {
             return Err(DomainError::type_error("That compression method is not supported"));
@@ -133,8 +130,8 @@ impl ZipWriter {
                 "Compressed size too large, try using force_zip64",
             ));
         }
-        // Python writes a provisional header, the data, then seeks back and rewrites the header
-        // with the real CRC and sizes: the same bytes as writing the final header first.
+        // The library writes a provisional header, the data, then seeks back and rewrites the
+        // header with the real CRC and sizes: the same bytes as writing the final header first.
         let mut member = member;
         if member.external_attr == 0 {
             member.external_attr = 0o600 << 16;
@@ -145,7 +142,7 @@ impl ZipWriter {
         Ok(())
     }
 
-    /// `close()`: `_write_end_record()`, then the archive's bytes.
+    /// Writes the end record and returns the archive's bytes.
     pub fn finish(mut self) -> Vec<u8> {
         let start_dir = self.out.len() as u64;
         for written in &self.written {
@@ -188,16 +185,14 @@ impl ZipWriter {
     }
 }
 
-/// `ZIP64_VERSION`.
 const ZIP64_VERSION: u8 = 45;
 
-/// A failure of the streaming writer: the stream's own error, or the `RuntimeError` CPython's
-/// `_ZipWriteFile.close` raises when a member outgrows the size its header was opened for.
+/// A failure of the streaming writer: the stream's own error, or the refusal of a member that
+/// outgrew the size its header was opened for.
 #[derive(Debug)]
 pub enum ZipWriteError {
     /// `OSError` from the stream.
     Io(std::io::Error),
-    /// `RuntimeError(message)`.
     Runtime(&'static str),
 }
 
@@ -217,28 +212,23 @@ struct StreamedMember {
     zip64: bool,
 }
 
-/// `ZipFile(seekable_file, "w", compression=ZIP_STORED, allowZip64=True)` streaming stored
-/// members with `open(info, "w")`, as the portable campaign export writes its archive: each
-/// member's header is written with the size it was opened for, then its data, then the header
-/// again with the real CRC and sizes (`_ZipWriteFile.close` on a seekable stream, so never a
-/// data descriptor); the central directory and end records follow on
-/// [`StreamingZipWriter::finish`], with the zip64 extras and end records `_write_end_record`
-/// writes past `ZIP64_LIMIT` and `ZIP_FILECOUNT_LIMIT`.
+/// A seekable file streaming stored members, as the portable campaign export writes its
+/// archive: each member's header is written with the size it was opened for, then its data,
+/// then the header again with the real CRC and sizes (never a data descriptor); the central
+/// directory and end records follow on [`StreamingZipWriter::finish`], with the zip64 extras
+/// and end records past `ZIP64_LIMIT` and `ZIP_FILECOUNT_LIMIT`.
 ///
-/// Offsets are the stream's own positions, starting where it stands when the writer is made,
-/// as CPython 3.12's `start_dir = fp.tell()` and `header_offset = fp.tell()` are (it has no
-/// `_start_disk`). ZIP64 is always allowed, as the export allows it, so CPython's
-/// `LargeZipFile` refusals cannot arise.
+/// Offsets are the stream's own positions, starting where it stands when the writer is made.
+/// ZIP64 is always allowed, as the export allows it.
 pub struct StreamingZipWriter<W: std::io::Write + std::io::Seek> {
     out: W,
     start_dir: u64,
     written: Vec<StreamedMember>,
 }
 
-/// One member open for writing (`_ZipWriteFile`). It must be closed with
-/// [`StreamedMemberWriter::close`]: dropping it unclosed leaves the member's header provisional
-/// and the member out of the central directory, a corrupt archive (CPython raises `ValueError`
-/// when the archive is closed with a member still open).
+/// One member open for writing. It must be closed with [`StreamedMemberWriter::close`]:
+/// dropping it unclosed leaves the member's header provisional and the member out of the
+/// central directory, a corrupt archive.
 #[must_use = "a member writer must be closed, or the archive is corrupt"]
 pub struct StreamedMemberWriter<'a, W: std::io::Write + std::io::Seek> {
     writer: &'a mut StreamingZipWriter<W>,
@@ -321,7 +311,7 @@ impl<W: std::io::Write + std::io::Seek> StreamingZipWriter<W> {
         Ok(StreamedMemberWriter { writer: self, member, header_offset, zip64, size: 0, crc: Crc::new() })
     }
 
-    /// `close()`: `_write_end_record()` and a flush; the stream is handed back.
+    /// Writes the end record, flushes, and hands the stream back.
     pub fn finish(mut self) -> std::io::Result<W> {
         self.out.seek(std::io::SeekFrom::Start(self.start_dir))?;
         let mut central = Vec::new();
@@ -419,7 +409,6 @@ impl<W: std::io::Write + std::io::Seek> StreamingZipWriter<W> {
 }
 
 impl<W: std::io::Write + std::io::Seek> StreamedMemberWriter<'_, W> {
-    /// `write(data)`.
     pub fn write(&mut self, data: &[u8]) -> std::io::Result<()> {
         self.size += data.len() as u64;
         self.crc.update(data);

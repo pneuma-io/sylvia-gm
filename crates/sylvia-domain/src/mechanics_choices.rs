@@ -1,4 +1,4 @@
-//! `domain/mechanics_choices.py`: bounded public choice records used by durable deterministic
+//! Bounded public choice records used by durable deterministic
 //! action reservations.
 
 use crate::authority::{
@@ -40,8 +40,7 @@ pub fn choice_from_payload(value: &Json) -> DomainResult<MechanicsChoiceRequest>
     if options.iter().any(|o| !o.is_object() || keys_differ(o, &["option_id", "label"])) {
         return Err(DomainError::value("Saved mechanics choice option fields are invalid"));
     }
-    // Python builds the request from whatever the fields hold; `mechanic_outcome_is_safe`
-    // then refuses any field that is not text. The Rust record holds text only.
+    // The record holds text only, so the safety check never refuses a field for its type.
     let invalid = || DomainError::value("Saved mechanics choice is invalid");
     let text = |field: &Json| field.as_str().map(str::to_owned).ok_or_else(invalid);
     let mut parsed = Vec::with_capacity(options.len());

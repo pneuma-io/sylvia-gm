@@ -1,4 +1,4 @@
-//! `domain/no_ruleset_plan.py`: structured Campaign Plans for No Ruleset campaigns.
+//! Structured Campaign Plans for No Ruleset campaigns.
 //!
 //! A No Ruleset Plan is an ordinary format-2 Campaign Plan whose Ruleset and Campaign Setting
 //! bindings are both null. Its own `initial_state.entities` are its world: each person, place
@@ -12,7 +12,6 @@ use std::collections::BTreeSet;
 use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 
-/// `NO_RULESET_ENTITY_PREFIX`.
 pub const NO_RULESET_ENTITY_PREFIX: &str = "entities/";
 const ENTITY_CONTROL_FIELDS: [&str; 3] = ["name", "visibility", "known_by"];
 
@@ -26,7 +25,7 @@ pub fn is_no_ruleset_plan(plan: &JsonMap) -> bool {
     bindings.get("ruleset") == Some(&Json::Null) && bindings.get("campaign_setting") == Some(&Json::Null)
 }
 
-/// `_entities(plan)`: the mapping items of `initial_state.entities` when it is a list.
+/// The object items of `initial_state.entities` when it is a list.
 fn entities(plan: &JsonMap) -> Vec<&JsonMap> {
     let Some(Json::Object(initial_state)) = plan.get("initial_state") else { return Vec::new() };
     match initial_state.get("entities") {

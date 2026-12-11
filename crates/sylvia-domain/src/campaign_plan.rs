@@ -1,5 +1,4 @@
-//! `domain/campaign_plan.py`: versioned structured Campaign Plan artifacts used by Builder and
-//! campaign handoff.
+//! Versioned structured Campaign Plan artifacts used by Builder and campaign handoff.
 
 use crate::authority::{canonical_payload_is_safe, validate_authority_identity_value};
 use crate::campaign_ending::validate_ending;
@@ -13,13 +12,9 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 
-/// `CAMPAIGN_PLAN_FORMAT_ID`.
 pub const CAMPAIGN_PLAN_FORMAT_ID: &str = "sylvia-gm-campaign-plan";
-/// `CAMPAIGN_PLAN_FORMAT_VERSION`.
 pub const CAMPAIGN_PLAN_FORMAT_VERSION: i64 = 2;
-/// `CAMPAIGN_PLAN_BYTE_LIMIT`.
 pub const CAMPAIGN_PLAN_BYTE_LIMIT: usize = 512 * 1024;
-/// `CAMPAIGN_PLAN_REFERENCE_LIMIT`.
 pub const CAMPAIGN_PLAN_REFERENCE_LIMIT: usize = 512;
 
 const PRIVATE_KEYS: [&str; 7] = [
@@ -41,7 +36,6 @@ pub struct PackageBinding {
 }
 
 impl PackageBinding {
-    /// `as_payload()`.
     pub fn as_payload(&self) -> JsonMap {
         object(json!({"id": self.package_id, "version": self.version, "content_sha256": self.content_sha256}))
     }
@@ -66,7 +60,6 @@ pub struct CampaignPlanCharacterReference {
 }
 
 impl CampaignPlanCharacterReference {
-    /// `as_payload()`.
     pub fn as_payload(&self) -> JsonMap {
         object(json!({"id": self.character_id, "path": self.path}))
     }
@@ -83,7 +76,6 @@ pub struct StartingPartyPolicy {
 }
 
 impl StartingPartyPolicy {
-    /// `as_payload()`.
     pub fn as_payload(&self) -> JsonMap {
         let mut player = JsonMap::new();
         player.insert("mode".into(), Json::from(self.player_character_mode.as_str()));
@@ -119,12 +111,12 @@ fn value_error(message: impl Into<String>) -> DomainError {
     DomainError::value(message)
 }
 
-/// `_object(value, label)`: JSON keys are always text, so only the type is checked.
+/// `value` as an object. JSON keys are always text, so only the type is checked.
 fn as_object<'a>(value: &'a Json, label: &str) -> DomainResult<&'a JsonMap> {
     value.as_object().ok_or_else(|| value_error(format!("{label} must be an object")))
 }
 
-/// `re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", name)`.
+/// Whether `name` is a safe field name: `[A-Za-z_][A-Za-z0-9_]{0,63}`, whole.
 fn safe_field_name(name: &str) -> bool {
     let bytes = name.as_bytes();
     !bytes.is_empty()
@@ -133,7 +125,7 @@ fn safe_field_name(name: &str) -> bool {
         && bytes.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_')
 }
 
-/// `CampaignPlanFieldsError(value, keys, label, optional=..., path=...)`.
+/// The `CampaignPlanFieldsError` for an object whose fields are not exactly `keys`.
 pub fn fields_error(
     value: &JsonMap,
     keys: &[&str],
@@ -177,7 +169,7 @@ pub fn fields_error(
     }
 }
 
-/// `CampaignPlanReferenceError(label, path=...)`.
+/// The `CampaignPlanReferenceError` for an unresolvable reference.
 fn reference_error(label: &str, path: Option<&str>) -> DomainError {
     let message = format!("{label} must be an object with id and path fields");
     DomainError::Diagnosed {
@@ -198,7 +190,7 @@ fn reference_error(label: &str, path: Option<&str>) -> DomainError {
     }
 }
 
-/// `_exact(value, keys, label, optional=..., path=...)`: a closed Plan object's fields.
+/// A closed Plan object's fields: exactly `keys`, plus any of `optional`.
 fn exact(
     value: &JsonMap,
     keys: &[&str],
@@ -214,7 +206,6 @@ fn exact(
     Ok(())
 }
 
-/// `_text(value, label, maximum=...)`.
 fn text(value: &Json, label: &str, maximum: usize) -> DomainResult<String> {
     match value {
         Json::String(text)
@@ -229,7 +220,6 @@ fn text(value: &Json, label: &str, maximum: usize) -> DomainResult<String> {
     }
 }
 
-/// `_texts(value, label, minimum=..., maximum=...)`.
 fn texts(value: &Json, label: &str, minimum: usize, maximum: usize) -> DomainResult<Vec<String>> {
     let Some(items) = value.as_array().filter(|items| (minimum..=maximum).contains(&items.len())) else {
         return Err(value_error(format!("{label} is invalid")));
@@ -237,7 +227,7 @@ fn texts(value: &Json, label: &str, minimum: usize, maximum: usize) -> DomainRes
     items.iter().map(|item| text(item, label, 4_000)).collect()
 }
 
-/// `re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]*", text)`.
+/// Whether `text` is an identity: `[A-Za-z0-9][A-Za-z0-9._:-]*`, whole.
 fn identity_shape(text: &str) -> bool {
     let bytes = text.as_bytes();
     !bytes.is_empty()
@@ -245,7 +235,6 @@ fn identity_shape(text: &str) -> bool {
         && bytes.iter().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'-'))
 }
 
-/// `_identity(value, label)`.
 fn identity(value: &Json, label: &str) -> DomainResult<String> {
     let text = text(value, label, 160)?;
     if !identity_shape(&text) {
@@ -254,7 +243,7 @@ fn identity(value: &Json, label: &str) -> DomainResult<String> {
     Ok(text)
 }
 
-/// `re.fullmatch(r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*", key)`.
+/// Whether `key` is a state path: `[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*`, whole.
 fn state_path_shape(key: &str) -> bool {
     key.split('.').all(|part| {
         !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
@@ -272,7 +261,7 @@ fn belongs_to(namespace: &str, ruleset_id: &str) -> bool {
     namespace == ruleset_id || namespace.starts_with(&format!("{ruleset_id}."))
 }
 
-/// `template(item)` of `_validate_party_placements`: `{"$participant": "id" | "name"}` markers.
+/// A party placement's `{"$participant": "id" | "name"}` markers.
 fn placement_template(item: &Json) -> DomainResult<()> {
     match item {
         Json::Object(map) if map.contains_key("$participant") => {
@@ -287,8 +276,7 @@ fn placement_template(item: &Json) -> DomainResult<()> {
     }
 }
 
-/// `_validate_party_placements(value, ruleset_id)`: ordered party slots whose data belongs
-/// entirely to the selected Ruleset.
+/// Ordered party slots whose data belongs entirely to the selected Ruleset.
 fn validate_party_placements(value: &Json, ruleset_id: &str) -> DomainResult<()> {
     let Some(slots) = value.as_array().filter(|slots| (1..=64).contains(&slots.len())) else {
         return Err(value_error("Party placements must contain one to 64 ordered slots"));
@@ -331,7 +319,6 @@ fn validate_party_placements(value: &Json, ruleset_id: &str) -> DomainResult<()>
     Ok(())
 }
 
-/// `_package_binding(value, label)`.
 fn package_binding(value: &Json, label: &str) -> DomainResult<PackageBinding> {
     let item = as_object(value, label)?;
     exact(item, &["id", "version", "content_sha256"], label, &[], None)?;
@@ -346,7 +333,7 @@ fn package_binding(value: &Json, label: &str) -> DomainResult<PackageBinding> {
     })
 }
 
-/// `_setting_reference(value, label, path=...)`: a portable Setting path.
+/// A portable Setting path.
 fn setting_reference(value: &Json, label: &str, path: Option<&str>) -> DomainResult<String> {
     let Json::Object(item) = value else { return Err(reference_error(label, path)) };
     exact(item, &["id", "path"], label, &[], path)?;
@@ -355,7 +342,6 @@ fn setting_reference(value: &Json, label: &str, path: Option<&str>) -> DomainRes
     Ok(validate_portable_path(&reference)?.to_owned())
 }
 
-/// `_character_reference(value, label, path=...)`.
 fn character_reference(
     value: &Json,
     label: &str,
@@ -437,7 +423,7 @@ pub fn parse_starting_party_policy(value: &Json) -> DomainResult<StartingPartyPo
     })
 }
 
-/// `_ABSOLUTE_PATH.match(value)`: `^[A-Za-z]:[\\/]`, `^/` or `^\\\\`.
+/// Whether `value` is an absolute path: `^[A-Za-z]:[\\/]`, `^/` or `^\\\\`.
 fn absolute_path(value: &str) -> bool {
     let bytes = value.as_bytes();
     (bytes.len() >= 3
@@ -448,7 +434,7 @@ fn absolute_path(value: &str) -> bool {
         || value.starts_with("\\\\")
 }
 
-/// `_scan_private(value, path)`: credential-shaped fields and machine-private absolute paths.
+/// Refuses credential-shaped fields and machine-private absolute paths.
 fn scan_private(value: &Json, path: &str) -> DomainResult<()> {
     match value {
         Json::Object(map) => {
@@ -566,7 +552,7 @@ pub fn validate_campaign_plan(
             if !is_no_ruleset_plan(plan) {
                 return Err(value_error("Campaign Plan package bindings do not match the admitted closure"));
             }
-            // The Plan's own world, plus any its world file adds (#722): a No Ruleset caller's
+            // The Plan's own world, plus any its world file adds: a No Ruleset caller's
             // `setting_paths` are those extra `entities/<id>` paths, empty without a world file.
             let mut paths = validate_no_ruleset_world(plan)?;
             paths.extend(expected.setting_paths.iter().cloned());

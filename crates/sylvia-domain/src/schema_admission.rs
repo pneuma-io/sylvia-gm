@@ -1,9 +1,8 @@
-//! `application/schema_admission.py`: the small deterministic JSON-schema subset Sylvia admits
-//! for tool parameters, participant artifacts and starting state.
+//! The small deterministic JSON-schema subset Sylvia admits for tool parameters, participant
+//! artifacts and starting state.
 //!
-//! It lives in `sylvia-domain` rather than `sylvia-app` because package archive admission
-//! (also lane 1, in this crate) calls `validate_json_schema`, and the engine, store and agent
-//! lanes validate parameters with it.
+//! It lives here rather than in `sylvia-app` because package archive admission (in this crate)
+//! calls `validate_json_schema`, and the engine, store and agent validate parameters with it.
 //!
 //! - [`validate_json_schema`]: admit a schema to the subset (`CommandRejected` otherwise).
 //! - [`validate_parameters`]: collect every model-correctable issue and raise one
@@ -11,8 +10,7 @@
 //! - [`validate_json_value`] and [`validate_references`]: the first-failure checks behind
 //!   stored values and participant references.
 //!
-//! Python's `==` and `in` decide enum membership and duplicates (`True == 1`, `1 == 1.0`), and
-//! lengths count code points.
+//! Enum membership and duplicates use JSON equality, and lengths count code points.
 
 use crate::error::{DomainError, DomainResult, MechanicsDetails, MechanicsValidationIssue};
 use crate::value_ops::py_number_cmp;
@@ -59,12 +57,12 @@ fn rejected_code(message: impl Into<String>, code: &str) -> DomainError {
     DomainError::command_rejected_with(message, code, Vec::new())
 }
 
-/// `isinstance(value, int) and not isinstance(value, bool)`.
+/// A JSON integer, never a float or a boolean.
 fn is_int(value: &Json) -> bool {
     value.as_number().is_some_and(|n| n.is_i64() || n.is_u64())
 }
 
-/// `isinstance(value, (int, float)) and not isinstance(value, bool)`.
+/// A JSON number, never a boolean.
 fn is_number(value: &Json) -> bool {
     value.is_number()
 }
@@ -79,7 +77,7 @@ fn cmp_len(length: usize, bound: &Json) -> Ordering {
     py_number_cmp(&Json::from(length), bound).expect("bounds are checked numbers")
 }
 
-/// `_nullable_type(schema)`: the standard two-type nullable form.
+/// The standard two-type nullable form's non-null type.
 fn nullable_type(schema: &JsonMap) -> DomainResult<Option<String>> {
     let Some(Json::Array(value)) = schema.get("type") else { return Ok(None) };
     let invalid = || rejected("Nullable schema type must pair one type with null");
@@ -96,7 +94,7 @@ fn nullable_type(schema: &JsonMap) -> DomainResult<Option<String>> {
     }
 }
 
-/// `_value_schema(schema, value)`: type constraints apply only to a non-null nullable value.
+/// Type constraints apply only to a non-null nullable value.
 fn value_schema<'s>(schema: &'s JsonMap, value: &Json) -> DomainResult<Cow<'s, JsonMap>> {
     let Some(base) = nullable_type(schema)? else { return Ok(Cow::Borrowed(schema)) };
     if !value.is_null() {
@@ -279,7 +277,6 @@ pub fn validate_json_schema(schema: &JsonMap, label: &str) -> DomainResult<()> {
     Ok(())
 }
 
-/// `validate_json_value(value, schema, label=...)`.
 pub fn validate_json_value(value: &Json, schema: &JsonMap, label: &str) -> DomainResult<()> {
     validate_json_schema(schema, &format!("{label} schema"))?;
     validate_value(label, value, schema)
@@ -346,10 +343,8 @@ pub fn validate_references(
     validate_reference_value(&Json::Object(parameters.clone()), schema, participant_ids)
 }
 
-/// `for branch in _applied_branches(value, schema): apply(branch)`.
-///
-/// Python's generator yields the `allOf` branches first and only then checks the `if`
-/// condition, so an error from applying a branch comes before one from the condition.
+/// Applies each branch `value` meets: the `allOf` branches first, then the `if` condition, so
+/// an error from applying a branch comes before one from the condition.
 fn for_applied_branches(
     value: &Json,
     schema: &JsonMap,
@@ -370,7 +365,6 @@ fn for_applied_branches(
     Ok(())
 }
 
-/// `_contains_count(value, schema)`.
 fn contains_count(items: &[Json], schema: &JsonMap) -> DomainResult<usize> {
     let mut count = 0;
     for item in items {
@@ -381,7 +375,6 @@ fn contains_count(items: &[Json], schema: &JsonMap) -> DomainResult<usize> {
     Ok(count)
 }
 
-/// `_applicable_child_schema(schema, child_name)`.
 fn applicable_child_schema<'s>(schema: &'s JsonMap, child_name: &str) -> Option<&'s JsonMap> {
     let properties = match schema.get("properties") {
         None => None,
@@ -397,7 +390,6 @@ fn applicable_child_schema<'s>(schema: &'s JsonMap, child_name: &str) -> Option<
     }
 }
 
-/// `_json_type_name(value)`.
 fn json_type_name(value: &Json) -> &'static str {
     match value {
         Json::Null => "null",
@@ -422,7 +414,6 @@ fn truncate(text: &str, limit: usize) -> String {
     text.chars().take(limit).collect()
 }
 
-/// `_parameter_issue(path=..., kind=..., schema=..., actual=..., parent_path=...)`.
 fn parameter_issue(
     path: &str,
     kind: &str,
@@ -454,7 +445,6 @@ fn parameter_issue(
     }
 }
 
-/// `_value_matches_type(value, expected)`.
 fn value_matches_type(value: &Json, expected: &str) -> bool {
     match expected {
         "string" => value.is_string(),
@@ -473,13 +463,12 @@ fn in_enum(value: &Json, members: &[Json]) -> bool {
     members.iter().any(|member| member == value)
 }
 
-/// `any(item == prior for index, item in enumerate(value) for prior in value[:index])`.
+/// Whether any item equals an earlier one.
 fn has_duplicates(items: &[Json]) -> bool {
     items.iter().enumerate().any(|(index, item)| items[..index].iter().any(|prior| item == prior))
 }
 
-/// `_parameter_value_issues(value, schema, path=..., parent_path=...)`: every actionable
-/// mismatch, without copying parameter values.
+/// Every actionable mismatch, without copying parameter values.
 fn parameter_value_issues(
     value: &Json,
     schema: &JsonMap,
@@ -592,7 +581,6 @@ fn parameter_value_issues(
     Ok(issues)
 }
 
-/// `_parameter_object_issues(value, schema, path=...)`.
 fn parameter_object_issues(
     value: &JsonMap,
     schema: &JsonMap,
@@ -665,7 +653,7 @@ fn count_text(count: &Json) -> String {
     }
 }
 
-/// `_validate_value(name, value, schema)`: the first failure, as `CommandRejected`.
+/// The first failure, as `CommandRejected`.
 fn validate_value(name: &str, value: &Json, schema: &JsonMap) -> DomainResult<()> {
     let schema = value_schema(schema, value)?;
     let schema = schema.as_ref();
@@ -773,7 +761,6 @@ fn validate_value(name: &str, value: &Json, schema: &JsonMap) -> DomainResult<()
     for_applied_branches(value, schema, |branch| validate_value(name, value, branch))
 }
 
-/// `_validate_object_value(name, value, schema)`.
 fn validate_object_value(name: &str, value: &JsonMap, schema: &JsonMap) -> DomainResult<()> {
     let empty = JsonMap::new();
     let properties = match schema.get("properties") {
@@ -808,7 +795,6 @@ fn validate_object_value(name: &str, value: &JsonMap, schema: &JsonMap) -> Domai
     Ok(())
 }
 
-/// `_validate_reference_value(value, schema, participant_ids=...)`.
 fn validate_reference_value(value: &Json, schema: &JsonMap, participant_ids: &[&str]) -> DomainResult<()> {
     let schema = value_schema(schema, value)?;
     let schema = schema.as_ref();
@@ -860,7 +846,7 @@ mod tests {
         validate_json_schema(schema.as_object().unwrap(), "input").map_err(|error| error.message().to_owned())
     }
 
-    /// #291: an input may name the fact the engine measures for it, or its role.
+    /// An input may name the fact the engine measures for it, or its role.
     #[test]
     fn fact_and_role_annotations_are_admitted_in_their_shapes() {
         assert_eq!(
