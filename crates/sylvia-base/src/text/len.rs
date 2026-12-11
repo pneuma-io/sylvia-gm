@@ -1,7 +1,7 @@
-//! `len(text)` for a Python `str`.
+//! A text's length in characters.
 
-/// `len(text)`: the number of code points. Rust's `str::len` counts UTF-8 bytes; use that
-/// only where Python measured `bytes` (`len(text.encode("utf-8"))`).
+/// The number of code points, the length limits and positions in messages count. `str::len`
+/// counts UTF-8 bytes.
 pub fn len(text: &str) -> usize {
     text.chars().count()
 }

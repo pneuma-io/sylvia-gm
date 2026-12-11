@@ -5,11 +5,10 @@
 //! `generateContent` (`standin_wires.rs`), so a session can play any hosted transport: one
 //! model, fixed narration, and a Campaign File tool call when that tool is offered
 //! and the last message is not a tool result. Unlike that script it keeps the whole request,
-//! headers and body, because what the model is sent is one of the things the port must
-//! reproduce. No real model, credential or network is involved.
+//! headers and body, because what the model is sent is one of the things a recording pins. No real model, credential or network is involved.
 //!
-//! A session can script a reply by a marker in the latest player message, as `JourneyGM` in
-//! `tests/stop_resume_owner_fixture.py` and `tests/stop_resume/scripted-owner.cjs` do:
+//! A session can script a reply by a marker in the latest player message, as
+//! `tests/stop_resume/scripted-owner.cjs` does:
 //!
 //! - `[hold]` sends a partial chunk, then holds the connection until the owner closes it (Stop).
 //! - `[fail]` sends a partial chunk and drops the connection mid-stream, the first time a given
@@ -35,7 +34,7 @@
 //!   That is how a session gets the owner to refuse arguments that are not JSON.
 //! - `[file-as-text]` makes the stand-in write its Campaign File update as JSON text,
 //!   `{"name": <tool>, "arguments": {...}}`, instead of a tool call, as small local models
-//!   often do (#231). The marker is left out of the echoed narration.
+//!   often do. The marker is left out of the echoed narration.
 //! - `[full-context:<n>]` makes the first request answering that player message report `n`
 //!   prompt tokens, as a server that cut the prompt to fit an `n`-token window reports.
 //!   The marker is left out of the echoed narration.
@@ -56,7 +55,7 @@
 //! A session can also delay every answer (`standin_delay_ms`, off by default): the stand-in waits
 //! that long before the first byte of each completion it answers, after a `[late]` release too,
 //! while `[hold]` and `[fail]` behave as without it. A Builder turn batches its events every
-//! 50 ms (`_BUILDER_CANCEL_POLL_SECONDS`), so a delay above that makes each model round exactly one
+//! 50 ms (`BATCH_POLL` in sylvia-agent's `builder/turn.rs`), so a delay above that makes each model round exactly one
 //! batch on every owner, and the batch counts a recording keeps the same on every run.
 //!
 //! The session drives the holds with two step kinds (see `session.rs`): `wait_held` blocks
@@ -83,9 +82,9 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_compare::dbdump::encoding_of;
 
 /// Model identifier the stand-in lists.
-pub const MODEL: &str = "standin-narrator";
+pub(crate) const MODEL: &str = "standin-narrator";
 /// API key the owner must present.
-pub const KEY: &str = "standin-key";
+pub(crate) const KEY: &str = "standin-key";
 const CONTEXT_LENGTH: u64 = 4_000_000;
 const NARRATION: &str = "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?";
 const TURN_REPLY: &str = "The stand-in narrator resolves your action. The keeper nods, pours a cup of tea and slides it across the table. What do you do next?";
@@ -93,7 +92,7 @@ const CAMPAIGN_FILE_TOOL: &str = "update_campaign_file";
 /// Fixed so that anything the owner stores from a reply is the same on every run.
 const CREATED: u64 = 1_700_000_000;
 
-/// Markers in the latest player message, as in `tests/stop_resume_owner_fixture.py`.
+/// Markers in the latest player message.
 const HOLD: &str = "[hold]";
 const FAIL: &str = "[fail]";
 const FAIL_OPENING: &str = "[fail-opening]";
@@ -112,11 +111,11 @@ const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 /// What the stand-in narrates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Narration {
+pub(crate) enum Narration {
     /// The fixed narration of `cargo xtask standin`.
     #[default]
     Fixed,
-    /// `scripted_reply` of the Stop and resume fixture: "The Game Master answers: " and the
+    /// "The Game Master answers: " and the
     /// player's message without its markers, so a recording shows which message was answered.
     Journey,
 }
@@ -151,7 +150,7 @@ struct State {
 }
 
 /// A running stand-in.
-pub struct Standin {
+pub(crate) struct Standin {
     state: Arc<State>,
     address: SocketAddr,
     acceptor: Option<std::thread::JoinHandle<()>>,
@@ -161,7 +160,7 @@ pub struct Standin {
 
 impl Standin {
     /// Listen on a free loopback port, answering each completion after `delay`.
-    pub fn start(narration: Narration, delay: Duration) -> Result<Self, String> {
+    pub(crate) fn start(narration: Narration, delay: Duration) -> Result<Self, String> {
         let listener = TcpListener::bind("127.0.0.1:0")
             .map_err(|error| format!("stand-in could not listen: {error}"))?;
         let address = listener.local_addr().map_err(|error| format!("stand-in has no address: {error}"))?;
@@ -190,12 +189,12 @@ impl Standin {
     }
 
     /// `standin_usage: "measured"`: report about one prompt token per four request bytes.
-    pub fn measure_usage(&self) {
+    pub(crate) fn measure_usage(&self) {
         self.state.measured_usage.store(true, Ordering::SeqCst);
     }
 
     /// Wait until one more request is being held than earlier calls waited for.
-    pub fn wait_held(&self, timeout: Duration) -> Result<(), String> {
+    pub(crate) fn wait_held(&self, timeout: Duration) -> Result<(), String> {
         let deadline = Instant::now() + timeout;
         let mut holds = self.state.holds.lock().expect("hold lock");
         while holds.started <= holds.awaited {
@@ -210,14 +209,14 @@ impl Standin {
     }
 
     /// Let every `[late]` request being held answer.
-    pub fn release(&self) {
+    pub(crate) fn release(&self) {
         self.state.holds.lock().expect("hold lock").releases += 1;
         self.state.changed.notify_all();
     }
 
     /// Stop listening, close every connection and return every recorded request, in arrival
     /// order.
-    pub fn finish(mut self) -> Vec<Json> {
+    pub(crate) fn finish(mut self) -> Vec<Json> {
         self.state.closing.store(true, Ordering::SeqCst);
         self.state.changed.notify_all();
         // Wake the acceptor, which is blocked in `accept`.
@@ -607,8 +606,7 @@ fn think_only(player: &str, state: &State) -> bool {
         && state.failed.lock().expect("failed lock").insert("[think-only]".to_owned())
 }
 
-/// The player's text: the newest user message the application did not seal as its own
-/// record (`latest_player_message` in `tests/gm_context_contract.py`).
+/// The player's text: the newest user message the application did not seal as its own record.
 fn latest_player_message(request: &Json) -> String {
     static SEAL: OnceLock<Regex> = OnceLock::new();
     let seal = SEAL.get_or_init(|| Regex::new(r"^\[host-seal [0-9a-f]{12}\] ").expect("static pattern"));
@@ -871,7 +869,6 @@ fn unread(messages: &[Json], id: &str) -> bool {
     })
 }
 
-/// `scripted_reply`: Python's `str.strip()` also strips `\x1c`-`\x1f`.
 fn journey_reply(player: &str) -> String {
     static MARKERS: OnceLock<Regex> = OnceLock::new();
     let markers = MARKERS.get_or_init(|| {
@@ -880,7 +877,7 @@ fn journey_reply(player: &str) -> String {
     });
     let player = without_call_markers(player);
     let without = markers.replace_all(&player, "");
-    let stripped = without.trim_matches(|c: char| c.is_whitespace() || ('\x1c'..='\x1f').contains(&c));
+    let stripped = sylvia_base::text::strip(&without);
     format!("The Game Master answers: {stripped}")
 }
 

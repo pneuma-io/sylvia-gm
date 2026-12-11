@@ -1,8 +1,6 @@
 //! Letters and digits, for one character.
 
-/// A letter or digit: Unicode's `Alphabetic` or `Numeric` (`char::is_alphanumeric`). 0.4.1
-/// counted the letter categories and every character with a numeric value instead, which differs
-/// only for some combining marks (`docs/rust-port/differences.md`, "Text and numbers").
+/// A letter or digit: Unicode's `Alphabetic` or `Numeric` (`char::is_alphanumeric`).
 pub fn is_alnum(character: char) -> bool {
     character.is_alphanumeric()
 }
