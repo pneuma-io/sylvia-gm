@@ -1,12 +1,12 @@
 //! Host commands: packages, Ruleset updates and package exports.
 
-use serde_json::{json, Value};
-use tauri::WebviewWindow;
-use crate::owner_bridge::owner_call_async;
-use crate::trust::trusted_caller;
 use crate::commands::files::{
     export_finished, export_started, file_dialog, handoff_content_archive, handoff_package_archive,
 };
+use crate::owner_bridge::owner_call_async;
+use crate::trust::trusted_caller;
+use serde_json::{json, Value};
+use tauri::WebviewWindow;
 
 #[tauri::command]
 pub async fn package_candidates(window: WebviewWindow) -> Result<Value, String> {
@@ -18,12 +18,7 @@ pub async fn campaign_rules_update_options(
     window: WebviewWindow,
     campaign_id: String,
 ) -> Result<Value, String> {
-    owner_call_async(
-        window,
-        "campaign_rules_update_options",
-        json!({"campaign_id": campaign_id}),
-    )
-    .await
+    owner_call_async(window, "campaign_rules_update_options", json!({"campaign_id": campaign_id})).await
 }
 
 #[tauri::command]
@@ -61,16 +56,8 @@ pub async fn adopt_campaign_rules_update(
 }
 
 #[tauri::command]
-pub async fn inspect_package_candidate(
-    window: WebviewWindow,
-    candidate_id: String,
-) -> Result<Value, String> {
-    owner_call_async(
-        window.clone(),
-        "inspect_package_candidate",
-        json!({"candidate_id": candidate_id}),
-    )
-    .await
+pub async fn inspect_package_candidate(window: WebviewWindow, candidate_id: String) -> Result<Value, String> {
+    owner_call_async(window.clone(), "inspect_package_candidate", json!({"candidate_id": candidate_id})).await
 }
 
 #[tauri::command]
@@ -127,10 +114,7 @@ pub async fn install_package(
 pub async fn install_package_file(window: WebviewWindow, install_id: String) -> Result<Value, String> {
     trusted_caller(&window)?;
     let Some(source) = file_dialog(&window)
-        .add_filter(
-            "Sylvia GM Content",
-            &["sylvia-gm-package", "sylvia-gm-plan", "zip"],
-        )
+        .add_filter("Sylvia GM Content", &["sylvia-gm-package", "sylvia-gm-plan", "zip"])
         .pick_file()
         .await
     else {
