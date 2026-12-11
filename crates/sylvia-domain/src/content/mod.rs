@@ -1,7 +1,7 @@
 //! Content definitions and their validation.
 //!
 //! - [`catalog`]: the installed content definitions, as data.
-//! - [`validation`]: `validate_content_shape`.
+//! - [`validation`]: authoring-format checks (`validate_content_shape`).
 //! - [`schema`]: the JSON Schema Draft 2020-12 engine behind it, with `jsonschema`'s errors.
 //! - [`pattern`]: the definitions' patterns, in the dialect their authors write.
 
