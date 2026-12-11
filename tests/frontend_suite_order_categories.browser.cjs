@@ -1,4 +1,4 @@
-// The suite shows the package-declared turn-order values and spell categories (#29/#30) exactly as projected, and
+// The suite shows the package-declared turn-order values and spell categories exactly as projected, and
 // falls back to place numbers and resource-only spell lines when an entry is absent. The fixture is a real SRD-Lite
 // owner projection (tests/test_lite_panel_combat.py case: Fire Bolt caster against a guard, begin_combat_turn
 // committed). Shipped shell with a synthetic bridge; not native acceptance.

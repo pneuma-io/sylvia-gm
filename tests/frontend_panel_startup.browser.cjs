@@ -100,7 +100,7 @@ async function withPanel(failStartup, check, renderer = 'party') {
 for (const failStartup of [false, true]) test(`detached panel startup ${failStartup ? 'shows a recovery error' : 'renders the first owner projection'}`, { timeout: TEST_TIMEOUT_MS }, async () => {
   await withPanel(failStartup, async (page, status, content, errors) => {
     if (failStartup) {
-      // The desktop host's "owner_code: " prefix is not shown to the player (#240).
+      // The desktop host's "owner_code: " prefix is not shown to the player.
       assert.match(status, /Could not load campaign panels: Synthetic transport unavailable\./);
       assert.match(status, /Close this window to return the panels to the sidebar/);
     } else {

@@ -3,7 +3,10 @@
 (() => {
   'use strict';
   window.SylviaSupportReport = {
+    /** @param {any} bridge */
     init(bridge) {
+      // Typed loosely, as SylviaDom's $: each caller knows which control it asked for.
+      /** @type {(id: string) => any} */
       const get = (id) => document.getElementById(id);
       const preview = get('local-report-preview');
       const status = get('local-report-status');
@@ -11,6 +14,7 @@
       const save = get('save-local-report-btn');
       const cancel = get('cancel-local-report-btn');
       const fields = ['local-report-kind', 'local-report-reproduction', 'local-report-feedback'].map(get);
+      /** @type {string | null} the owner's id for the frozen preview */
       let pending = null;
       let revision = 0;
       let busy = false;
@@ -33,6 +37,7 @@
         if (old && cancelPending) void bridge.cancel_local_report(old).catch(() => {});
       }
 
+      /** @param {boolean} value */
       function setBusy(value) {
         busy = value;
         [prepare, save, cancel, ...fields].forEach((control) => {
@@ -40,6 +45,7 @@
         });
       }
 
+      /** @param {boolean} value */
       function setSaving(value) {
         saving = value;
         get('close-settings-btn').disabled = value;

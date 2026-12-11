@@ -30,10 +30,53 @@
   const { submitInput } = lateBound('SylviaPlayLoop', ['submitInput']);
   // ---- End of imports ----
 
+  /**
+   * @typedef {object} LockEntry
+   * @property {string} package_id
+   * @property {string} [label]
+   * @property {string} version
+   * @property {string} role
+   */
+  /**
+   * An installed ruleset candidate, as package_candidates lists it.
+   * @typedef {object} PackageCandidate
+   * @property {string} candidate_id
+   * @property {{ entries?: LockEntry[] }} [package_lock]
+   */
+  /**
+   * One package of an inspected candidate.
+   * @typedef {object} InspectedPackage
+   * @property {string} id
+   * @property {string} [label]
+   * @property {string} version
+   * @property {string} role
+   * @property {string} publisher
+   * @property {string} archive_format
+   * @property {string} content_sha256
+   * @property {{ host_contract?: string, runtime_format?: string }} [compatibility]
+   * @property {{ name: string }[]} [public_actions]
+   * @property {string[]} [private_mechanics]
+   * @property {Record<string, number>} [support_counts]
+   * @property {{ path: string, bytes: number }[]} [files]
+   */
+  /**
+   * @typedef {object} PackageChange
+   * @property {string} package_id
+   * @property {string} change
+   * @property {string[]} [changed_files]
+   */
+
+  /** @returns {InspectedPackage[]} */
+  function inspectedPackages() {
+    return (state.rulesetInspection && state.rulesetInspection.packages) || [];
+  }
+
   // Keep import outcomes visible in Settings, including when opened from Home.
+  /** @param {string} message */
   function setPackageInstallStatus(message) {
     $('package-install-status').textContent = message;
   }
+  /** @param {boolean} busy */
   function setCharacterCardBusy(busy) {
     state.characterCardBusy = busy;
     for (const id of ['import-character-card-btn', 'confirm-character-card-btn', 'cancel-character-card-btn'])
@@ -116,8 +159,9 @@
       }
       if (result.status === 'repairable') {
         state.pendingImportRepair = result;
-        const errors = (result.validation_errors || []).map((error) =>
-          [error.file, error.path, error.message].filter(Boolean).join(' · '),
+        const errors = (result.validation_errors || []).map(
+          (/** @type {{ file?: string, path?: string, message?: string }} */ error) =>
+            [error.file, error.path, error.message].filter(Boolean).join(' · '),
         );
         setPackageInstallStatus([result.message || 'This content needs corrections.', ...errors].join('\n'));
         $('repair-import-btn').hidden = false;
@@ -132,7 +176,9 @@
         const choice = resolveCampaignCreationOptions(state.campaignCreationCatalog, candidateId);
         $('construction-package').value = choice.rulesetChoice?.selection_id || '';
         updateConstructionCompatibility();
-        const setting = choice.settings.find((item) => item.candidate_id === candidateId);
+        const setting = choice.settings.find(
+          (/** @type {{ id: string, candidate_id?: string }} */ item) => item.candidate_id === candidateId,
+        );
         if (setting) {
           $('construction-setting').value = setting.id;
           updateConstructionPlans();
@@ -187,17 +233,23 @@
       $('repair-import-btn').disabled = false;
     }
   }
+  /**
+   * @param {string} packageId
+   * @param {string} [label]
+   */
   function rulesetPackageName(packageId, label = '') {
     // This saved package identity predates the current product name. Keep its
     // value for imports and saves while presenting the established display name.
     return packageId === 'sylvia.srd-lite.bg3' ? 'SRD Lite' : label || packageId;
   }
+  /** @param {PackageCandidate | null | undefined} candidate */
   function rulesetCandidateLabel(candidate) {
     const entries = (candidate && candidate.package_lock && candidate.package_lock.entries) || [];
     const primary = entries.find((entry) => entry.role === 'primary') || entries[0];
     if (!primary) return String((candidate && candidate.candidate_id) || 'Installed ruleset');
     return `${rulesetPackageName(primary.package_id, primary.label)} ${primary.version}`;
   }
+  /** @param {string} message */
   function resetRulesetBrowser(message) {
     state.rulesetInspection = null;
     state.rulesetPackageIndex = 0;
@@ -209,6 +261,7 @@
     $('ruleset-compare-result').hidden = true;
     $('ruleset-export-btn').disabled = true;
   }
+  /** @param {string | null} [preferredCandidateId] */
   async function refreshRulesetBrowser(preferredCandidateId = null) {
     if (!state.bridge || typeof state.bridge.package_candidates !== 'function') return;
     resetRulesetBrowser('Loading installed rulesets…');
@@ -218,9 +271,11 @@
     compareSelect.disabled = true;
     try {
       const candidates = await state.bridge.package_candidates();
-      state.rulesetCandidates = Array.isArray(candidates) ? candidates : [];
-      candidateSelect.innerHTML = state.rulesetCandidates.length
-        ? state.rulesetCandidates
+      /** @type {PackageCandidate[]} */
+      const installed = Array.isArray(candidates) ? candidates : [];
+      state.rulesetCandidates = installed;
+      candidateSelect.innerHTML = installed.length
+        ? installed
             .map(
               (candidate) =>
                 `<option value="${escapeHtml(candidate.candidate_id)}">` +
@@ -228,13 +283,13 @@
             )
             .join('')
         : '<option value="">No installed rulesets</option>';
-      candidateSelect.disabled = state.rulesetCandidates.length === 0;
+      candidateSelect.disabled = installed.length === 0;
       const requested = preferredCandidateId || candidateSelect.value;
-      if (requested && state.rulesetCandidates.some((item) => item.candidate_id === requested)) {
+      if (requested && installed.some((item) => item.candidate_id === requested)) {
         candidateSelect.value = requested;
       }
       renderRulesetCompareOptions();
-      if (!state.rulesetCandidates.length) {
+      if (!installed.length) {
         resetRulesetBrowser('No installed rulesets are available.');
         return;
       }
@@ -247,7 +302,9 @@
   }
   function renderRulesetCompareOptions() {
     const selected = $('ruleset-candidate-select').value;
-    const alternatives = state.rulesetCandidates.filter((candidate) => candidate.candidate_id !== selected);
+    /** @type {PackageCandidate[]} */
+    const installed = state.rulesetCandidates;
+    const alternatives = installed.filter((candidate) => candidate.candidate_id !== selected);
     $('ruleset-compare-select').innerHTML =
       '<option value="">Compare with…</option>' +
       alternatives
@@ -271,7 +328,7 @@
     try {
       state.rulesetInspection = await state.bridge.inspect_package_candidate(candidateId);
       state.rulesetPackageIndex = 0;
-      const packages = (state.rulesetInspection && state.rulesetInspection.packages) || [];
+      const packages = inspectedPackages();
       $('ruleset-inspection-status').textContent = packages.length
         ? `${packages.length} package${packages.length === 1 ? '' : 's'} included in this ruleset.`
         : 'No package files are available to view.';
@@ -290,14 +347,17 @@
       resetRulesetBrowser(friendlyCommandError('Ruleset inspection failed', error));
     }
   }
+  /** @param {string} path */
   function plainTextNoticePath(path) {
     return /(?:^|\/)(?:LICENSE|COPYRIGHT)$/i.test(String(path || ''));
   }
+  /** @param {string} path */
   function previewableRulesetPath(path) {
     return plainTextNoticePath(path) || /\.(?:ya?ml|json|md|txt)$/i.test(String(path || ''));
   }
+  /** @param {number} index */
   function selectRulesetPackage(index) {
-    const packages = (state.rulesetInspection && state.rulesetInspection.packages) || [];
+    const packages = inspectedPackages();
     if (!Number.isInteger(index) || index < 0 || index >= packages.length) return;
     state.rulesetPackageIndex = index;
     const item = packages[index];
@@ -308,7 +368,7 @@
     const actionNames = (item.public_actions || []).map((action) => action.name);
     const privateNames = item.private_mechanics || [];
     // An identity card: name and version, the publisher, format facts, then the long name lists folded.
-    const nameList = (label, names) =>
+    const nameList = (/** @type {string} */ label, /** @type {string[]} */ names) =>
       names.length
         ? `<details class="ruleset-identity-list"><summary>${label} <span>${names.length}</span></summary>` +
           `<div>${names.map((name) => `<code>${escapeHtml(name)}</code>`).join('')}</div></details>`
@@ -351,21 +411,23 @@
       .join('');
     $('ruleset-preview').hidden = true;
   }
+  /** @param {string} resolution */
   function rulesetSupportLabel(resolution) {
     return (
-      {
+      /** @type {Record<string, string>} */ ({
         not_applicable: 'Not applicable',
         engine_family: 'Shared game rules',
         engine_specialized: 'Specific game rules',
         hybrid: 'Game rules with GM judgement',
         gm_adjudicated: 'GM judgement',
         unsupported: 'Not supported',
-      }[resolution] || panelIdentifierLabel(resolution)
+      })[resolution] || panelIdentifierLabel(resolution)
     );
   }
+  /** @param {string} path */
   async function previewRulesetFile(path) {
     const candidateId = $('ruleset-candidate-select').value;
-    const packages = (state.rulesetInspection && state.rulesetInspection.packages) || [];
+    const packages = inspectedPackages();
     const item = packages[state.rulesetPackageIndex];
     if (!candidateId || !item || !state.bridge || !state.bridge.package_candidate_text) return;
     $('ruleset-inspection-status').textContent = `Reading ${path}…`;
@@ -393,6 +455,7 @@
     if (!left || !right || !state.bridge || !state.bridge.compare_package_candidates) return;
     try {
       const comparison = await state.bridge.compare_package_candidates(left, right);
+      /** @type {PackageChange[]} */
       const changes = comparison.changes || [];
       $('ruleset-compare-result').innerHTML = changes.length
         ? `<strong>${changes.length} package change${changes.length === 1 ? '' : 's'}</strong>` +
