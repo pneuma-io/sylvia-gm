@@ -25,6 +25,19 @@
   const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
   const { releaseQueuedSend, submitInput } = lateBound('SylviaPlayLoop', ['releaseQueuedSend', 'submitInput']);
   // ---- End of imports ----
+  /**
+   * @typedef {Record<string, any>} QueueStep
+   * @typedef {Record<string, any> & { steps: QueueStep[] }} ActionQueue
+   * @typedef {Record<string, any>} PanelSurface
+   * @typedef {Record<string, any>} PanelAction
+   * @typedef {{ step_id: string, source: unknown, selection: unknown }} IntendedStep
+   * @typedef {{ sequence_id: string | null, version: number }} QueueExpected
+   * @typedef {{ campaignId: string, sessionId: string, current: () => boolean, check: () => void }} QueueContext
+   * @typedef {{ tail: Promise<unknown>, flushing: boolean, operations: Map<string, Promise<any>>, pending: number,
+   *   flushPromise?: Promise<any> }} SequenceLane
+   * @typedef {{ current?: () => boolean, expected?: QueueExpected | null, operationId?: string | null,
+   *   responseActionId?: string | null }} QueueControlOptions
+   */
 
   // App-owned presentation participates in the same workspace as package panels.
   // Child windows receive this view, never the native confirmation or full receipts.
@@ -39,7 +52,7 @@
       pause_summary: panelPlayerReason(queue.pause_summary),
       pause_reason: panelPlayerReason(queue.pause_reason),
       committed_action_ids: (queue.committed_action_ids || []).slice(0, 32),
-      steps: (queue.steps || []).slice(0, 32).map((step) => ({
+      steps: (queue.steps || []).slice(0, 32).map((/** @type {QueueStep} */ step) => ({
         step_id: step.step_id,
         label: step.label,
         status: step.status,
@@ -54,13 +67,18 @@
             )
           : null,
         preview: step.preview
-          ? { summary: (step.preview.summary || []).filter((row) => /cost|distance/i.test(row.label || '')) }
+          ? {
+              summary: (step.preview.summary || []).filter((/** @type {{ label?: string, value?: unknown }} */ row) =>
+                /cost|distance/i.test(row.label || ''),
+              ),
+            }
           : null,
         error: step.status === 'committed' ? null : panelPlayerReason(step.error),
         warning: step.status === 'committed' ? null : panelPlayerReason(step.warning),
       })),
     };
   }
+  /** @param {Record<string, any> | null | undefined} projection */
   function queueProjection(projection) {
     if (!projection || projection.loading) {
       state.actionSequence = null;
@@ -68,14 +86,16 @@
         ? {
             ...projection,
             presentation_key: null,
-            surfaces: projection.surfaces.map((surface) =>
+            surfaces: projection.surfaces.map((/** @type {PanelSurface} */ surface) =>
               surface.id === ACTION_QUEUE_PANEL_ID ? { ...surface, data: undefined } : surface,
             ),
           }
         : null;
     }
     if (window.__sylviaPanelContext) return projection;
-    const surfaces = projection.surfaces.filter((surface) => surface.id !== ACTION_QUEUE_PANEL_ID);
+    const surfaces = projection.surfaces.filter(
+      (/** @type {PanelSurface} */ surface) => surface.id !== ACTION_QUEUE_PANEL_ID,
+    );
     if (
       state.activeSessionRole !== 'dm' ||
       !state.activeSessionId ||
@@ -120,6 +140,7 @@
     queueProjectionSources.set(result, nativePanelProjection(projection));
     return result;
   }
+  /** @param {Record<string, any> | null | undefined} projection */
   function nativePanelProjection(projection) {
     return queueProjectionSources.get(projection) || projection;
   }
@@ -128,6 +149,10 @@
       renderRulesetPanelProjection(state.panelProjection);
   }
   // The step a queued entry stands for: same declared panel action, bound to the same actor.
+  /**
+   * @param {QueueStep} step @param {PanelSurface} surface @param {PanelAction} action
+   * @param {string | undefined} actorId
+   */
   function queuedStepFor(step, surface, action, actorId) {
     if (
       !['pending', 'executing', 'awaiting_choice'].includes(step?.status) ||
@@ -143,24 +168,36 @@
   // that is already pending is never added twice (after a retry, an unknown reply, an edit or switching actors).
   // All missing steps go in one owner compose request; the owner prices and checks them, and nothing is executed
   // unless the declared response policy already runs it automatically.
+  /** @param {string} surfaceId @param {string | undefined} actorId */
   async function queueWeaponReloadSteps(surfaceId, actorId, { current = () => true } = {}) {
     const context = queueContext(current);
     return inSequenceLane(context, async () => {
-      const surface = state.panelProjection?.surfaces.find((entry) => entry.id === surfaceId);
-      const plan = weaponReloadPlan(surface?.data?.entities?.[actorId]?.weapon, surface?.actions);
+      const surface = state.panelProjection?.surfaces.find(
+        (/** @type {PanelSurface} */ entry) => entry.id === surfaceId,
+      );
+      const plan = weaponReloadPlan(
+        surface?.data?.entities?.[/** @type {string} */ (actorId)]?.weapon,
+        surface?.actions,
+      );
       if (!surface || !plan.steps.length) return { queued: [], present: [], summary: plan.summary };
       let queue = await readQueuedActions(context);
       if (queue?.status === 'completed' || automaticQueueCommitted(queue)) queue = null;
-      const present = plan.steps.filter((action) =>
+      const present = plan.steps.filter((/** @type {PanelAction} */ action) =>
         (queue?.steps || []).some((step) => queuedStepFor(step, surface, action, actorId)),
       );
-      const missing = plan.steps.filter((action) => !present.includes(action));
-      const blocked = missing.find((action) => !panelActionAvailable(surface, action, actorId));
+      const missing = plan.steps.filter((/** @type {PanelAction} */ action) => !present.includes(action));
+      const blocked = missing.find(
+        (/** @type {PanelAction} */ action) => !panelActionAvailable(surface, action, actorId),
+      );
       if (blocked) throw new Error(`${blocked.label || blocked.id} is unavailable now.`);
       if (!missing.length)
-        return { queued: [], present: present.map((action) => action.label || action.id), summary: plan.summary };
+        return {
+          queued: [],
+          present: present.map((/** @type {PanelAction} */ action) => action.label || action.id),
+          summary: plan.summary,
+        };
       const steps = intendedSteps(queue);
-      missing.forEach((action) =>
+      missing.forEach((/** @type {PanelAction} */ action) =>
         steps.push({
           step_id: `panel-${crypto.randomUUID()}`,
           source: { kind: 'panel', surface_id: surface.id, action_id: action.id },
@@ -170,14 +207,16 @@
       queue = await composeQueuedActions(context, queue, steps);
       if (queue?.steps.at(-1)?.response_policy === 'automatic') await executeQueuedActions(context, queue);
       return {
-        queued: missing.map((action) => action.label || action.id),
-        present: present.map((action) => action.label || action.id),
+        queued: missing.map((/** @type {PanelAction} */ action) => action.label || action.id),
+        present: present.map((/** @type {PanelAction} */ action) => action.label || action.id),
         summary: plan.summary,
       };
     });
   }
   // Reload click: one request in flight per session and actor; the owner queue decides what is already queued.
+  /** @type {Set<string>} */
   const weaponReloadsInFlight = new Set();
+  /** @param {Element} button */
   async function queueWeaponReload(button) {
     if (button.disabled || !sequenceModeActive() || !state.activeCampaignId || selectedSessionIsWorking()) return;
     const panel = button.closest('[data-panel-id]');
@@ -225,6 +264,7 @@
       )
     );
   }
+  /** @param {ActionQueue | null | undefined} queue */
   function automaticQueueCommitted(queue) {
     return Boolean(
       queue?.steps.length &&
@@ -239,6 +279,7 @@
     'Resolve the saved mechanics choice',
     'Saved commitment recovered; inspect the remaining intentions',
   ]);
+  /** @param {ActionQueue | null | undefined} queue */
   function resolvedChoicePause(queue) {
     return (
       queue?.status === 'paused' &&
@@ -259,6 +300,7 @@
       ? offer
       : null;
   }
+  /** @param {Set<string>} [previousSteps] @param {{ queue: ActionQueue | null, busy: boolean } | null} [view] */
   function sequenceMarkup(previousSteps = new Set(), view = null) {
     if (
       state.activeSessionRole !== 'dm' ||
@@ -266,28 +308,32 @@
       !(window.__sylviaPanelContext ? state.bridge?.queue_sequence_operation : state.bridge?.compose_action_sequence)
     )
       return '';
+    /** @type {ActionQueue | null | undefined} */
     const value = view ? view.queue : state.actionSequence;
     const queue = value?.session_id === state.activeSessionId ? value : null;
     const busy = view?.busy || state.sequencePending || selectedSessionIsWorking() || campaignDisplayPending();
     const steps = queue?.steps || [];
     const pending = steps.filter((step) => step.status !== 'committed').length;
     const multipleActors = new Set(steps.map((step) => step.actor).filter(Boolean)).size > 1;
-    const stepReason = (step) => (step.status === 'committed' ? '' : panelPlayerReason(step.error || step.warning));
+    const stepReason = (/** @type {QueueStep} */ step) =>
+      step.status === 'committed' ? '' : panelPlayerReason(step.error || step.warning);
     const queueReason = panelPlayerReason(queue?.error || queue?.pause_summary || queue?.pause_reason);
     const showQueueReason =
       queueReason &&
       !automaticQueueCommitted(queue) &&
       !resolvedChoicePause(queue) &&
       !steps.some((step) => stepReason(step) === queueReason);
-    const explanation = (reason, label) =>
+    const explanation = (/** @type {string} */ reason, /** @type {string} */ label) =>
       reason
         ? `<details class="sequence-issue"><summary>${escapeHtml(label)}</summary><p role="status">${escapeHtml(reason)}</p></details>`
         : '';
-    const targetLabel = (id) => {
-      const entities = (state.panelProjection?.surfaces || []).flatMap((surface) =>
+    const targetLabel = (/** @type {string} */ id) => {
+      const entities = (state.panelProjection?.surfaces || []).flatMap((/** @type {PanelSurface} */ surface) =>
         Array.isArray(surface.data?.entities) ? surface.data.entities : [],
       );
-      const target = entities.find((entity) => entity.id === id || entity.participant_ref === id);
+      const target = entities.find(
+        (/** @type {Record<string, any>} */ entity) => entity.id === id || entity.participant_ref === id,
+      );
       return target?.display?.label || target?.name || id;
     };
     const rows = steps
@@ -306,8 +352,8 @@
           step.selection?.destination ? `Destination: ${JSON.stringify(step.selection.destination)}` : '',
           step.selection?.aim_point ? `Map point: ${JSON.stringify(step.selection.aim_point)}` : '',
           ...(step.preview?.summary || [])
-            .filter((row) => /cost|distance/i.test(row.label || ''))
-            .map((row) => `${row.label}: ${row.value}`),
+            .filter((/** @type {{ label?: string, value?: unknown }} */ row) => /cost|distance/i.test(row.label || ''))
+            .map((/** @type {{ label?: string, value?: unknown }} */ row) => `${row.label}: ${row.value}`),
         ]
           .filter(Boolean)
           .join(' · ');
@@ -344,6 +390,7 @@
   }
   // One lane owns the selected session's intentions, including requests from detached panels.
   // Capture scope before awaiting: late replies cannot retarget another campaign or session.
+  /** @type {Map<string, SequenceLane>} */
   const sequenceLanes = new Map();
   function queueContext(extraCurrent = () => true) {
     const campaignId = state.activeCampaignId,
@@ -365,12 +412,20 @@
     check();
     return { campaignId, sessionId, current, check };
   }
+  /** @param {QueueContext} context */
   function sequenceLane(context) {
     const key = JSON.stringify([context.campaignId, context.sessionId]);
     if (!sequenceLanes.has(key))
-      sequenceLanes.set(key, { tail: Promise.resolve(), flushing: false, operations: new Map() });
-    return sequenceLanes.get(key);
+      sequenceLanes.set(
+        key,
+        /** @type {SequenceLane} */ ({ tail: Promise.resolve(), flushing: false, operations: new Map() }),
+      );
+    return /** @type {SequenceLane} */ (sequenceLanes.get(key));
   }
+  /**
+   * @param {QueueContext} context @param {(context: QueueContext) => Promise<any>} work
+   * @param {{ flush?: boolean, operationId?: string | null }} [options]
+   */
   function inSequenceLane(context, work, { flush = false, operationId = null } = {}) {
     const lane = sequenceLane(context);
     if (operationId && lane.operations.has(operationId)) return lane.operations.get(operationId);
@@ -412,14 +467,17 @@
     }
     return result;
   }
+  /** @param {QueueContext} context @returns {Promise<ActionQueue | null>} */
   async function readQueuedActions(context) {
     const queue = await state.bridge.action_sequence({ session_id: context.sessionId });
     context.check();
     return queue;
   }
+  /** @param {ActionQueue | null | undefined} queue @returns {IntendedStep[]} */
   function intendedSteps(queue) {
     return (queue?.steps || []).map(({ step_id, source, selection }) => ({ step_id, source, selection }));
   }
+  /** @param {QueueContext} context @param {ActionQueue | null} queue @param {IntendedStep[]} steps @returns {Promise<ActionQueue>} */
   async function composeQueuedActions(context, queue, steps) {
     const snapshot = await state.bridge.snapshot(context.campaignId);
     context.check();
@@ -436,11 +494,13 @@
     refreshQueuePresentation();
     return result;
   }
+  /** @param {QueueContext} context @param {ActionQueue | null} queue @returns {Promise<ActionQueue | null>} */
   async function executeQueuedActions(context, queue, { describeCommittedPrefix = false } = {}) {
     if (!queue?.steps.some((step) => ['pending', 'executing'].includes(step.status))) return queue;
     if (!['ready', 'running'].includes(queue.status))
       throw new Error('Review the stopped sequence and resolve its saved decision before executing.');
     context.check();
+    /** @type {ActionQueue} */
     const result = await state.bridge.execute_action_sequence({
       campaign_id: context.campaignId,
       session_id: context.sessionId,
@@ -483,6 +543,7 @@
     }
     return result;
   }
+  /** @param {{ operation_id: string, source: unknown, selection: unknown }} command */
   async function appendQueuedAction(command, { flush = false, current = () => true } = {}) {
     const context = queueContext(current);
     return inSequenceLane(
@@ -503,6 +564,7 @@
       { flush, operationId: command.operation_id },
     );
   }
+  /** @param {ActionQueue | null} queue @param {QueueExpected | null | undefined} expected */
   function checkQueueVersion(queue, expected) {
     if (
       expected &&
@@ -510,6 +572,7 @@
     )
       throw new Error('The queued actions changed. Wait for the current queue before trying again.');
   }
+  /** @param {QueueControlOptions} [options] */
   async function flushQueuedActions({
     current = () => true,
     expected = null,
@@ -546,6 +609,10 @@
       { flush: true, operationId },
     );
   }
+  /**
+   * @param {(steps: IntendedStep[], queue: ActionQueue | null) => IntendedStep[]} transform
+   * @param {QueueControlOptions} [options]
+   */
   async function editQueuedActions(transform, { current = () => true, expected = null, operationId = null } = {}) {
     const context = queueContext(current);
     return inSequenceLane(
@@ -558,6 +625,7 @@
       { operationId },
     );
   }
+  /** @param {string} operation @param {string | null | undefined} stepId @param {QueueControlOptions} [options] */
   function queueOperation(operation, stepId, { current = () => true, expected = null, responseActionId = null } = {}) {
     const operationId = expected
       ? JSON.stringify([
@@ -578,10 +646,13 @@
       return steps.filter((step) => step.step_id !== stepId);
     }, options);
   }
+  /** @param {Element} container */
   function wireSequence(container) {
     const campaignId = state.activeCampaignId,
       sessionId = state.activeSessionId;
-    const view = state.panelProjection?.surfaces.find((surface) => surface.id === ACTION_QUEUE_PANEL_ID)?.data;
+    const view = state.panelProjection?.surfaces.find(
+      (/** @type {PanelSurface} */ surface) => surface.id === ACTION_QUEUE_PANEL_ID,
+    )?.data;
     const queue = view?.queue || state.actionSequence;
     const expected = { sequence_id: queue?.sequence_id || null, version: queue?.version || 0 };
     const responseActionId = queueResponseAction()?.action_id || null;
@@ -590,6 +661,7 @@
       state.activeSessionId === sessionId &&
       state.activeSessionRole === 'dm' &&
       gamePanels().ownsPanel(ACTION_QUEUE_PANEL_ID);
+    /** @param {string} operation @param {string} [stepId] */
     const run = async (operation, stepId) => {
       try {
         if (!current()) throw new Error('This queued-action panel is no longer current.');

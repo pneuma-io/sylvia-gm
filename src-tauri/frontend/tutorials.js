@@ -1,10 +1,22 @@
 // @ts-check
 /* Optional guidance owns UI preferences only. Application commands remain with the player. */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   const STORAGE_KEY = 'sylvia-gm-tutorials-v1';
   const LEGACY_KEY = 'sylvia-gm-home-tutorial-v1';
+  /**
+   * @typedef {{ title: string, copy: string, target?: string, ready?: string, interviewUntil?: string, require?: string,
+   *   event?: string, click?: string, change?: string, waiting?: string, action?: [string, string],
+   *   routes?: [string, string][] }} TutorialStep
+   * @typedef {{ title: string, summary: string, time: string, route: string, steps: TutorialStep[], connection?: boolean }} Lesson
+   * @typedef {{ status: string, index: number }} LessonProgress
+   * @typedef {{ id: string, index: number, reviewing?: boolean }} ActiveLesson
+   * @typedef {{ document: Document, storage?: Storage, context: () => Record<string, any>,
+   *   navigate: (route: string) => unknown }} TutorialOptions
+   */
+  /** @param {string} title @param {string} copy @param {Partial<TutorialStep>} [extra] @returns {TutorialStep} */
   const step = (title, copy, extra = {}) => ({ title, copy, ...extra });
+  /** @type {Record<string, Lesson>} */
   const lessons = {
     home: {
       title: 'Find your way around',
@@ -511,6 +523,7 @@
     'review',
   ];
   const mainLessons = ['home', 'connect', 'ready', 'play', 'combat', 'customize', 'builder', 'layout', 'manage'];
+  /** @type {Record<string, string[]>} */
   const expressions = {
     home: ['welcome', 'point', 'point', 'sparkle', 'thumbs-up'],
     connect: ['thinking', 'reading', 'listening'],
@@ -537,17 +550,20 @@
     manage: ['welcome', 'reassuring', 'reading', 'listening'],
   };
 
+  /** @param {TutorialOptions} options */
   function create(options) {
     const doc = options.document,
-      win = doc.defaultView;
+      win = /** @type {Window & typeof globalThis} */ (doc.defaultView);
+    /** @type {(id: string) => any} */
     const node = (id) => doc.getElementById(id);
+    /** @type {Storage | undefined} */
     let storage;
     try {
       storage = options.storage || win.localStorage;
     } catch {
       /* Memory-only preferences still work. */
     }
-    const read = (key) => {
+    const read = (/** @type {string} */ key) => {
       try {
         return JSON.parse(storage?.getItem(key) || 'null');
       } catch {
@@ -555,7 +571,7 @@
       }
     };
     const saved = read(STORAGE_KEY),
-      progress = {};
+      progress = /** @type {Record<string, LessonProgress>} */ ({});
     for (const [id, value] of Object.entries(saved?.lessons || {})) {
       if (Object.hasOwn(lessons, id) && ['in_progress', 'completed', 'skipped'].includes(value?.status)) {
         progress[id] = {
@@ -570,10 +586,10 @@
     let welcomeSeen = saved?.welcomeSeen === true || legacyKnown;
     let journey = ['connect', 'ready', 'play'].includes(saved?.journey) ? saved.journey : null;
     let resumeId = Object.hasOwn(lessons, saved?.resumeId) ? saved.resumeId : null;
-    let active = null,
-      returnFocus = null,
-      frame = null,
-      finished = null,
+    let active = /** @type {ActiveLesson | null} */ (null),
+      returnFocus = /** @type {Element | null} */ (null),
+      frame = /** @type {number | null} */ (null),
+      finished = /** @type {string | null} */ (null),
       signature = '',
       generation = 0;
     const overlay = node('home-tutorial');
@@ -585,8 +601,10 @@
         /* No campaign data depends on tutorial persistence. */
       }
     };
-    const visible = (el) => Boolean(el && !el.closest('[hidden]') && el.getClientRects().length);
-    const targetFor = (selector) => (selector ? [...doc.querySelectorAll(selector)].find(visible) : null);
+    const visible = (/** @type {Element | null | undefined} */ el) =>
+      Boolean(el && !el.closest('[hidden]') && el.getClientRects().length);
+    const targetFor = (/** @type {string | undefined} */ selector) =>
+      selector ? [...doc.querySelectorAll(selector)].find(visible) : null;
     function saveActive() {
       if (active) progress[active.id] = { status: 'in_progress', index: active.index };
       persist();
@@ -606,6 +624,7 @@
       if (returnFocus?.isConnected && visible(returnFocus)) returnFocus.focus();
       updateOffers();
     }
+    /** @param {string | undefined} route */
     async function navigate(route) {
       if (!route) return;
       try {
@@ -615,12 +634,13 @@
       }
       schedule();
     }
+    /** @param {string} id */
     async function start(id, { restart = false } = {}) {
       if (!Object.hasOwn(lessons, id)) return;
       saveActive();
       const selectedGeneration = ++generation;
       returnFocus = doc.activeElement;
-      for (const dialog of doc.querySelectorAll('dialog[open]')) {
+      for (const dialog of /** @type {NodeListOf<HTMLDialogElement>} */ (doc.querySelectorAll('dialog[open]'))) {
         if (dialog.id.startsWith('tutorial-')) dialog.close();
       }
       const previous = progress[id];
@@ -633,8 +653,9 @@
       if (selectedGeneration === generation && active) render(true);
     }
     function complete() {
-      const id = active.id;
-      progress[id] = { status: 'completed', index: active.index };
+      const finishing = /** @type {ActiveLesson} */ (active);
+      const id = finishing.id;
+      progress[id] = { status: 'completed', index: finishing.index };
       active = null;
       hideGuide();
       finished = id;
@@ -740,6 +761,7 @@
       position(target);
     }
     // Keep the card away from its target where space permits, and within the viewport.
+    /** @param {any} target */
     function position(target) {
       const guide = node('tutorial-guide'),
         sprite = node('tutorial-sylvia'),
@@ -762,6 +784,7 @@
       let box = guide.getBoundingClientRect(),
         placement = 'center';
       if (rect) {
+        /** @type {Record<string, number>} */
         const rooms = { right: width - rect.right, left: rect.left, below: height - rect.bottom, above: rect.top };
         placement =
           ['right', 'left', 'below', 'above'].find(
@@ -792,7 +815,8 @@
       }
       guide.style.left = Math.max(margin, Math.min(left, width - box.width - margin)) + 'px';
       guide.style.top = Math.max(margin, Math.min(top, height - box.height - margin)) + 'px';
-      let expression = expressions[active.id][active.index];
+      const shown = /** @type {ActiveLesson} */ (active);
+      let expression = expressions[shown.id][shown.index];
       if (expression === 'point')
         expression =
           placement === 'right' ? 'point-left-full' : placement === 'left' ? 'point-right-full' : 'presenting';
@@ -806,6 +830,7 @@
         updateOffers();
       });
     }
+    /** @param {string} event @param {string | null} [sessionId] */
     function notify(event, sessionId = null) {
       if (!active) return;
       const current = lessons[active.id].steps[active.index],
@@ -821,7 +846,10 @@
         const required = button.dataset.tutorialRequire;
         button.hidden =
           Boolean(required && !ctx[required]) ||
-          Boolean(button.dataset.tutorialSuggest && progress[button.dataset.tutorialOffer]?.status === 'completed');
+          Boolean(
+            button.dataset.tutorialSuggest &&
+            progress[/** @type {string} */ (button.dataset.tutorialOffer)]?.status === 'completed',
+          );
       }
       const resumable = Object.entries(progress).find(([, value]) => value.status === 'in_progress');
       const resume = node('tutorial-resume-btn');
@@ -909,7 +937,7 @@
     node('tutorial-action-btn').addEventListener('click', () => {
       if (active) void navigate(lessons[active.id].steps[active.index].action?.[0]);
     });
-    doc.addEventListener('click', (event) => {
+    doc.addEventListener('click', (/** @type {any} */ event) => {
       const offer = event.target.closest('[data-tutorial-offer]');
       if (offer) {
         void start(offer.dataset.tutorialOffer);
@@ -921,7 +949,7 @@
         advance();
       schedule();
     });
-    doc.addEventListener('change', (event) => {
+    doc.addEventListener('change', (/** @type {any} */ event) => {
       if (!active) return;
       const current = lessons[active.id].steps[active.index];
       if (current.change && event.target.matches(current.change) && !event.target.disabled) advance();
@@ -958,7 +986,10 @@
       node('tutorial-finished').close();
       hub();
     });
-    node('tutorial-replay-btn').addEventListener('click', () => void start(finished, { restart: true }));
+    node('tutorial-replay-btn').addEventListener(
+      'click',
+      () => void start(/** @type {string} */ (finished), { restart: true }),
+    );
     node('tutorial-continue-btn').addEventListener('click', () => {
       if (journey) void start(journey);
     });
@@ -974,7 +1005,7 @@
     const observer = new win.MutationObserver((records) => {
       if (
         records.some(
-          (record) =>
+          (/** @type {{ target: any }} */ record) =>
             !record.target.closest?.(
               '#home-tutorial, #tutorial-hub, #tutorial-welcome, #tutorial-finished, .tutorial-entry',
             ),
@@ -998,7 +1029,7 @@
     mainLessons,
     expressions,
     STORAGE_KEY,
-    supportsCombat: (ruleset) => ruleset === 'sylvia.srd-lite.bg3',
+    supportsCombat: (/** @type {unknown} */ ruleset) => ruleset === 'sylvia.srd-lite.bg3',
   };
   if (typeof module !== 'undefined') module.exports = root.SylviaTutorials;
 })(typeof window === 'undefined' ? globalThis : window);
