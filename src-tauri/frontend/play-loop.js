@@ -292,7 +292,8 @@
     const discarding =
       plainDmInput &&
       Boolean(activity.retryBasis) &&
-      (discardInterruption || (choice?.kind === 'left' && choice.interruptionId === activity.retryBasis.interruption_id));
+      (discardInterruption ||
+        (choice?.kind === 'left' && choice.interruptionId === activity.retryBasis.interruption_id));
     if (
       !compact &&
       sessionRole !== 'builder' &&
@@ -520,7 +521,7 @@
   }
   /** @param {SessionActivity | null} activity */
   function refreshActivityControls(activity) {
-    if (!selectedActivityMatches(activity)) return;
+    if (!activity || !selectedActivityMatches(activity)) return;
     publishPanelWorkspace();
     const canSubmit = refreshSessionInputAdmission();
     updateModelSwitchButtons();
@@ -535,7 +536,7 @@
    * @param {string} label
    */
   function finishSessionActivity(activity, phase, label) {
-    if (!currentActivity(activity)) return;
+    if (!activity || !currentActivity(activity)) return;
     if (state.displayHistory?.sessionId === activity.sessionId) state.displayHistory.generation++;
     activity.phase = phase;
     activity.terminalLabel = label;
@@ -907,7 +908,7 @@
    * @param {SessionActivity | null} [activity]
    */
   async function reconnect(attemptId, acknowledgedSequence, attachmentGeneration, activity = selectedActivity()) {
-    if (!state.bridge || !currentActivity(activity) || activity.attemptId !== attemptId) return null;
+    if (!state.bridge || !activity || !currentActivity(activity) || activity.attemptId !== attemptId) return null;
     try {
       const replay =
         activity.sessionRole === 'builder' || activity.contextCompaction
