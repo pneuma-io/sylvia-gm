@@ -314,7 +314,7 @@ pub(crate) fn is_executable(path: &Path) -> bool {
 }
 
 #[cfg(not(unix))]
-pub fn is_executable(path: &Path) -> bool {
+pub(crate) fn is_executable(path: &Path) -> bool {
     path.is_file()
 }
 
@@ -325,11 +325,11 @@ pub(crate) fn set_mode(path: &Path, mode: u32) -> Result<()> {
 }
 
 #[cfg(not(unix))]
-pub fn set_mode(_path: &Path, _mode: u32) -> Result<()> {
+pub(crate) fn set_mode(_path: &Path, _mode: u32) -> Result<()> {
     Ok(())
 }
 
-/// A new folder with a random name under `parent` (`tempfile.mkdtemp(prefix=...)`).
+/// A new folder named `prefix` plus random hex under `parent`.
 pub(crate) fn temporary_folder(parent: &Path, prefix: &str) -> Result<PathBuf> {
     std::fs::create_dir_all(parent).context(parent.display())?;
     for _ in 0..100 {
