@@ -47,7 +47,7 @@ const MEDIA_PLUGINS: [&str; 12] = [
     "volume",
 ];
 
-pub struct Options {
+pub(crate) struct Options {
     pub platform: &'static Platform,
     pub output: PathBuf,
     pub name_file: PathBuf,
@@ -177,7 +177,7 @@ fn tools_digest(folder: &Path) -> Result<String> {
     Ok(hex::encode(digest.finalize()))
 }
 
-pub fn build(root: &Path, options: &Options) -> Result<()> {
+pub(crate) fn build(root: &Path, options: &Options) -> Result<()> {
     let platform = options.platform;
     let version = layout::release_version(root)?;
     if platform.name == "windows" && options.dictation_model.is_none() {
@@ -353,7 +353,7 @@ pub fn build(root: &Path, options: &Options) -> Result<()> {
     Ok(())
 }
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let usage = "usage: cargo xtask build-release windows|linux --output DIR --forbidden-name-file F [--dictation-model M] \
 [--keep-work] [--allow-newer-glibc] [--qualification STATE] [--appimage-tools DIR --appimage-tools-sha256 HEX]";
     let mut platform = None;

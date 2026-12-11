@@ -1549,7 +1549,7 @@ fn list_windows(env: &BTreeMap<String, String>) -> Vec<(String, String)> {
         .collect()
 }
 
-pub fn main(mut options: Options) -> i32 {
+pub(super) fn main(mut options: Options) -> i32 {
     options.appimage = util::absolute(&options.appimage);
     options.output = util::absolute(&options.output);
     let output = options.output.clone();

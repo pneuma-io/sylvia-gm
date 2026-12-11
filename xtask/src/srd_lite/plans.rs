@@ -36,7 +36,7 @@ const RETAINED_RIFT: &str = "the-rift-awakening";
 
 /// One Plan's identities before and after a refresh.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Rebound {
+pub(super) struct Rebound {
     pub id: String,
     pub before_plan_sha256: String,
     pub after_plan_sha256: String,
@@ -124,7 +124,7 @@ fn lite_plans(root: &Path) -> Result<Vec<(String, Value)>> {
 
 /// Rebind every stale Lite Plan. With `check`, nothing is written and each stale Plan is only
 /// reported.
-pub fn refresh(root: &Path, check: bool) -> Result<Vec<Rebound>> {
+pub(super) fn refresh(root: &Path, check: bool) -> Result<Vec<Rebound>> {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(root));
     let current_archive = bundled.bundled_srd_archive().map_err(domain_error("the bundled SRD Lite"))?;
     let current_record: Value =

@@ -217,7 +217,7 @@ fn block(bits: &mut Bits<'_>, size: usize, out: &mut Vec<u8>) -> Result<u32> {
 }
 
 /// Every stream in `raw`, decoded.
-pub fn decompress(raw: &[u8]) -> Result<Vec<u8>> {
+pub(crate) fn decompress(raw: &[u8]) -> Result<Vec<u8>> {
     let mut bits = Bits { raw, position: 0 };
     let mut out = Vec::new();
     loop {

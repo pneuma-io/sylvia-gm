@@ -82,7 +82,7 @@ const KNOWN_DRIFT: &[&str] = &[
 ];
 
 /// One regenerated record: where it lives and the bytes it should hold.
-pub struct Regenerated {
+pub(crate) struct Regenerated {
     pub path: &'static str,
     pub bytes: Vec<u8>,
 }
@@ -117,7 +117,7 @@ fn manifest_packages(archive: &[u8]) -> Result<Vec<Value>> {
 }
 
 /// Both SRD records as the materializer completes them from the current sources.
-pub fn regenerate(root: &Path) -> Result<Vec<Regenerated>> {
+pub(crate) fn regenerate(root: &Path) -> Result<Vec<Regenerated>> {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(root));
     let (primary, reference) =
         bundled.srd_source_drafts().map_err(|e| error(format!("SRD drafts: {}", e.message())))?;
@@ -138,7 +138,7 @@ pub fn regenerate(root: &Path) -> Result<Vec<Regenerated>> {
 }
 
 /// The records that differ from what is on disk.
-pub fn stale(root: &Path) -> Result<Vec<&'static str>> {
+pub(crate) fn stale(root: &Path) -> Result<Vec<&'static str>> {
     let mut differ = Vec::new();
     for record in regenerate(root)? {
         if read(&root.join(record.path))? != record.bytes {
@@ -169,7 +169,7 @@ fn pin_bytes(root: &Path) -> Result<Vec<u8>> {
 
 /// The runtime's tools, each with its parameter IDs expanded into copies of their pooled
 /// descriptors (`resolve_parameter_declarations`).
-pub fn runtime_tools(root: &Path) -> Result<Map<String, Value>> {
+pub(crate) fn runtime_tools(root: &Path) -> Result<Map<String, Value>> {
     let text = read_text(&root.join(RUNTIME))?;
     let loaded = sylvia_base::yaml::safe_load(&text).map_err(|e| error(format!("{RUNTIME}: {e}")))?;
     let runtime = loaded.to_json().map_err(|e| error(format!("{RUNTIME}: {e:?}")))?;
@@ -191,7 +191,7 @@ pub fn runtime_tools(root: &Path) -> Result<Map<String, Value>> {
 
 /// `_tool_schema(tool, existing_schema)`: a public tool's input schema from its runtime
 /// parameters, keeping the authored keys of `existing` that the runtime doesn't own.
-pub fn tool_schema(tool: &Value, existing: &Map<String, Value>) -> Map<String, Value> {
+pub(crate) fn tool_schema(tool: &Value, existing: &Map<String, Value>) -> Map<String, Value> {
     let empty = Map::new();
     let existing_properties = existing.get("properties").and_then(Value::as_object).unwrap_or(&empty);
     let mut properties = Map::new();
@@ -282,7 +282,7 @@ fn truthy(value: &Value) -> bool {
 }
 
 /// Public tools whose checked-in schema differs from the one their runtime parameters give.
-pub fn drifted(root: &Path) -> Result<Vec<String>> {
+pub(crate) fn drifted(root: &Path) -> Result<Vec<String>> {
     let tools = runtime_tools(root)?;
     let record = read_json(&root.join(PRIMARY_RECORD))?;
     let mut differ = Vec::new();
@@ -378,7 +378,7 @@ fn rebind(root: &Path, check: bool) -> Result<()> {
 }
 
 /// Everything `srd-lite check` checks; `check-release source` runs it too.
-pub fn check(root: &Path) -> Result<()> {
+pub(crate) fn check(root: &Path) -> Result<()> {
     record_files(root, true)?;
     rebind(root, true)?;
     let unexpected: Vec<String> =
@@ -474,7 +474,7 @@ fn record_files(root: &Path, check: bool) -> Result<()> {
     Ok(())
 }
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let result = match arguments.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["record"] => record_files(root, false),
         ["record", "--check"] => record_files(root, true),

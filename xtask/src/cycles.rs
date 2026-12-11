@@ -29,7 +29,7 @@ use regex::Regex;
 const SMALL: usize = 3;
 const ALLOWLIST: &str = "xtask/cycles-allowlist.txt";
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let list = match arguments {
         [] => false,
         [flag] if flag == "--list" => true,

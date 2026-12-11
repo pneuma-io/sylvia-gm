@@ -9,7 +9,7 @@ use std::process::{Command, Stdio};
 
 /// A release input or assembled byte that is not safe and coherent, or a step that failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Error(pub String);
+pub(crate) struct Error(pub String);
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -19,7 +19,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-pub type Result<T> = std::result::Result<T, Error>;
+pub(crate) type Result<T> = std::result::Result<T, Error>;
 
 /// Returns `Err(Error(format!(...)))`.
 #[macro_export]
@@ -28,12 +28,12 @@ macro_rules! fail {
 }
 
 /// An error with a fixed text.
-pub fn error(text: impl Into<String>) -> Error {
+pub(crate) fn error(text: impl Into<String>) -> Error {
     Error(text.into())
 }
 
 /// Adds the file name to an I/O error.
-pub trait Context<T> {
+pub(crate) trait Context<T> {
     fn context(self, what: impl fmt::Display) -> Result<T>;
 }
 
@@ -43,11 +43,11 @@ impl<T, E: fmt::Display> Context<T> for std::result::Result<T, E> {
     }
 }
 
-pub fn sha256(raw: &[u8]) -> String {
+pub(crate) fn sha256(raw: &[u8]) -> String {
     hex::encode(Sha256::digest(raw))
 }
 
-pub fn sha256_file(path: &Path) -> Result<String> {
+pub(crate) fn sha256_file(path: &Path) -> Result<String> {
     let mut file = std::fs::File::open(path).context(path.display())?;
     let mut digest = Sha256::new();
     let mut buffer = vec![0u8; 1 << 20];
@@ -61,28 +61,28 @@ pub fn sha256_file(path: &Path) -> Result<String> {
     Ok(hex::encode(digest.finalize()))
 }
 
-pub fn read(path: &Path) -> Result<Vec<u8>> {
+pub(crate) fn read(path: &Path) -> Result<Vec<u8>> {
     std::fs::read(path).context(path.display())
 }
 
-pub fn read_text(path: &Path) -> Result<String> {
+pub(crate) fn read_text(path: &Path) -> Result<String> {
     std::fs::read_to_string(path).context(path.display())
 }
 
-pub fn write(path: &Path, raw: impl AsRef<[u8]>) -> Result<()> {
+pub(crate) fn write(path: &Path, raw: impl AsRef<[u8]>) -> Result<()> {
     std::fs::write(path, raw).context(path.display())
 }
 
-pub fn read_json(path: &Path) -> Result<Value> {
+pub(crate) fn read_json(path: &Path) -> Result<Value> {
     serde_json::from_slice(&read(path)?).context(path.display())
 }
 
-pub fn parse_json(raw: &[u8], label: &str) -> Result<Value> {
+pub(crate) fn parse_json(raw: &[u8], label: &str) -> Result<Value> {
     serde_json::from_slice(raw).context(label)
 }
 
 /// Every object's keys in sorted order, recursively (`json.dumps(sort_keys=True)`).
-pub fn sorted(value: &Value) -> Value {
+pub(crate) fn sorted(value: &Value) -> Value {
     match value {
         Value::Object(map) => {
             let mut keys: Vec<&String> = map.keys().collect();
@@ -99,21 +99,21 @@ pub fn sorted(value: &Value) -> Value {
 }
 
 /// Compact sorted JSON, non-ASCII kept, with a final newline.
-pub fn canonical_json(value: &Value) -> Vec<u8> {
+pub(crate) fn canonical_json(value: &Value) -> Vec<u8> {
     let mut raw = serde_json::to_vec(&sorted(value)).expect("JSON values serialise");
     raw.push(b'\n');
     raw
 }
 
 /// `json.dumps(value, indent=2, ensure_ascii=False) + "\n"`, keys in their own order.
-pub fn pretty_json(value: &Value) -> Vec<u8> {
+pub(crate) fn pretty_json(value: &Value) -> Vec<u8> {
     let mut raw = serde_json::to_vec_pretty(value).expect("JSON values serialise");
     raw.push(b'\n');
     raw
 }
 
 /// [`pretty_json`] with every non-ASCII character escaped (`ensure_ascii=True`, the default).
-pub fn pretty_json_ascii(value: &Value) -> Vec<u8> {
+pub(crate) fn pretty_json_ascii(value: &Value) -> Vec<u8> {
     let text = String::from_utf8(pretty_json(value)).expect("serde_json writes UTF-8");
     let mut out = String::with_capacity(text.len());
     for character in text.chars() {
@@ -131,17 +131,17 @@ pub fn pretty_json_ascii(value: &Value) -> Vec<u8> {
 
 /// The case-free form of the names these tools sort and compare: lower case, with the German
 /// sharp s folded to "ss".
-pub fn casefold(text: &str) -> String {
+pub(crate) fn casefold(text: &str) -> String {
     text.to_lowercase().replace('ß', "ss")
 }
 
 /// Names sorted as `sorted(names, key=str.casefold)` sorts them (a stable sort).
-pub fn sort_casefold(names: &mut [String]) {
+pub(crate) fn sort_casefold(names: &mut [String]) {
     names.sort_by_cached_key(|name| casefold(name));
 }
 
 /// `Path.as_posix()` of a relative path.
-pub fn posix(path: &Path) -> String {
+pub(crate) fn posix(path: &Path) -> String {
     path.components()
         .filter_map(|component| match component {
             Component::Normal(part) => Some(part.to_string_lossy().into_owned()),
@@ -152,7 +152,7 @@ pub fn posix(path: &Path) -> String {
 }
 
 /// Every regular file under `root`, as sorted relative POSIX paths; links are left out.
-pub fn files_under(root: &Path) -> Result<Vec<String>> {
+pub(crate) fn files_under(root: &Path) -> Result<Vec<String>> {
     let mut found = Vec::new();
     let mut pending = vec![root.to_path_buf()];
     while let Some(folder) = pending.pop() {
@@ -174,7 +174,7 @@ pub fn files_under(root: &Path) -> Result<Vec<String>> {
 }
 
 /// `os.path.abspath`: absolute and lexically normalised, without touching the file system.
-pub fn absolute(path: &Path) -> PathBuf {
+pub(crate) fn absolute(path: &Path) -> PathBuf {
     let joined = if path.is_absolute() {
         path.to_path_buf()
     } else {
@@ -194,7 +194,7 @@ pub fn absolute(path: &Path) -> PathBuf {
 }
 
 /// A real file at exactly this path: no link, and no linked folder on the way to it.
-pub fn regular_file(path: &Path, label: &str) -> Result<PathBuf> {
+pub(crate) fn regular_file(path: &Path, label: &str) -> Result<PathBuf> {
     let absolute = absolute(path);
     let metadata =
         std::fs::symlink_metadata(&absolute).map_err(|_| error(format!("{label} cannot be read")))?;
@@ -213,12 +213,12 @@ pub fn regular_file(path: &Path, label: &str) -> Result<PathBuf> {
 }
 
 /// The repository root: the parent of this crate's folder.
-pub fn root() -> PathBuf {
+pub(crate) fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("xtask sits in the repository").to_path_buf()
 }
 
 /// `git <arguments>` in `root`, its standard output as text.
-pub fn git(root: &Path, arguments: &[&str]) -> Result<String> {
+pub(crate) fn git(root: &Path, arguments: &[&str]) -> Result<String> {
     let output = Command::new("git")
         .args(arguments)
         .current_dir(root)
@@ -233,7 +233,7 @@ pub fn git(root: &Path, arguments: &[&str]) -> Result<String> {
 }
 
 /// Runs a command, echoing it, and fails on a non-zero exit.
-pub fn run(command: &mut Command) -> Result<()> {
+pub(crate) fn run(command: &mut Command) -> Result<()> {
     eprintln!("+ {}", describe(command));
     let status = command.status().map_err(|e| error(format!("{} could not start: {e}", program(command))))?;
     if !status.success() {
@@ -243,7 +243,7 @@ pub fn run(command: &mut Command) -> Result<()> {
 }
 
 /// Runs a command and returns its trimmed standard output.
-pub fn capture(command: &mut Command) -> Result<String> {
+pub(crate) fn capture(command: &mut Command) -> Result<String> {
     let output = command
         .stdin(Stdio::null())
         .output()
@@ -281,12 +281,12 @@ fn describe_short(command: &Command) -> String {
 }
 
 /// `shutil.which(name)` on this process's PATH.
-pub fn which(name: &str) -> Option<PathBuf> {
+pub(crate) fn which(name: &str) -> Option<PathBuf> {
     which_in(name, &std::env::var_os("PATH")?)
 }
 
 /// The first executable `name` on `path` (on Windows, also with each PATHEXT extension).
-pub fn which_in(name: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
+pub(crate) fn which_in(name: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
     let extensions: Vec<String> = if cfg!(windows) {
         std::env::var("PATHEXT")
             .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into())
@@ -308,7 +308,7 @@ pub fn which_in(name: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
 }
 
 #[cfg(unix)]
-pub fn is_executable(path: &Path) -> bool {
+pub(crate) fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(path).map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
 }
@@ -319,7 +319,7 @@ pub fn is_executable(path: &Path) -> bool {
 }
 
 #[cfg(unix)]
-pub fn set_mode(path: &Path, mode: u32) -> Result<()> {
+pub(crate) fn set_mode(path: &Path, mode: u32) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).context(path.display())
 }
@@ -330,7 +330,7 @@ pub fn set_mode(_path: &Path, _mode: u32) -> Result<()> {
 }
 
 /// A new folder with a random name under `parent` (`tempfile.mkdtemp(prefix=...)`).
-pub fn temporary_folder(parent: &Path, prefix: &str) -> Result<PathBuf> {
+pub(crate) fn temporary_folder(parent: &Path, prefix: &str) -> Result<PathBuf> {
     std::fs::create_dir_all(parent).context(parent.display())?;
     for _ in 0..100 {
         let folder = parent.join(format!("{prefix}{}", random_hex(4)));
@@ -344,14 +344,14 @@ pub fn temporary_folder(parent: &Path, prefix: &str) -> Result<PathBuf> {
 }
 
 /// A temporary folder that is removed when dropped.
-pub struct TempDir(pub PathBuf);
+pub(crate) struct TempDir(pub PathBuf);
 
 impl TempDir {
-    pub fn new(prefix: &str) -> Result<Self> {
+    pub(crate) fn new(prefix: &str) -> Result<Self> {
         Ok(Self(temporary_folder(&std::env::temp_dir(), prefix)?))
     }
 
-    pub fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         &self.0
     }
 }
@@ -363,20 +363,20 @@ impl Drop for TempDir {
 }
 
 /// `bytes` random bytes as lower-case hex (`secrets.token_hex`).
-pub fn random_hex(bytes: usize) -> String {
+pub(crate) fn random_hex(bytes: usize) -> String {
     let mut raw = vec![0u8; bytes];
     getrandom::getrandom(&mut raw).expect("the system random source");
     hex::encode(raw)
 }
 
 /// The home folder.
-pub fn home() -> PathBuf {
+pub(crate) fn home() -> PathBuf {
     let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     std::env::var_os(variable).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// Writes `raw` to a new file `path`, refusing to replace one (`open(path, "xb")`).
-pub fn write_new(path: &Path, raw: &[u8]) -> Result<()> {
+pub(crate) fn write_new(path: &Path, raw: &[u8]) -> Result<()> {
     use std::io::Write;
     let mut file =
         std::fs::OpenOptions::new().write(true).create_new(true).open(path).context(path.display())?;
@@ -384,7 +384,7 @@ pub fn write_new(path: &Path, raw: &[u8]) -> Result<()> {
 }
 
 /// Copies a file, creating its parent folders.
-pub fn copy_file(source: &Path, target: &Path) -> Result<()> {
+pub(crate) fn copy_file(source: &Path, target: &Path) -> Result<()> {
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).context(parent.display())?;
     }
@@ -403,13 +403,13 @@ impl<T> CopyContext<T> for std::io::Result<T> {
 }
 
 /// Hex digits only, exactly `length` of them.
-pub fn is_hex(text: &str, length: usize) -> bool {
+pub(crate) fn is_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 /// `textwrap.fill(text, width, break_on_hyphens=False, break_long_words=False)` for text whose
 /// words are separated by single spaces.
-pub fn fill(text: &str, width: usize) -> String {
+pub(crate) fn fill(text: &str, width: usize) -> String {
     let mut lines: Vec<String> = Vec::new();
     let mut line = String::new();
     for word in text.split_whitespace() {

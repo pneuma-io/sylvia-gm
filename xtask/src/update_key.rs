@@ -20,19 +20,19 @@ use sylvia_update_signing::{self as signing, ReleaseKey, TrustedKey};
 use zeroize::Zeroizing;
 
 /// The keys this checkout's owner trusts.
-pub const TRUST_LIST: &str = "crates/sylvia-owner/trusted-update-keys.json";
+pub(crate) const TRUST_LIST: &str = "crates/sylvia-owner/trusted-update-keys.json";
 /// The first release that trusts a key: the oldest build an in-app update can start from.
-pub const FIRST_TRUSTED_RELEASE: &str = "0.4.2";
+pub(crate) const FIRST_TRUSTED_RELEASE: &str = "0.4.2";
 
 /// The checkout's trust list.
-pub fn trust_list(root: &Path) -> Result<Vec<TrustedKey>> {
+pub(crate) fn trust_list(root: &Path) -> Result<Vec<TrustedKey>> {
     signing::parse_trust_list(&util::read(&root.join(TRUST_LIST))?).map_err(|e| error(e.0))
 }
 
 /// A passphrase from a file (its first line, as the T3 secret prompt writes it) or typed at the
 /// terminal without echo. Never from an argument or the environment, which logs and process lists
 /// can show.
-pub fn passphrase(file: Option<&Path>, prompt: &str) -> Result<Zeroizing<String>> {
+pub(crate) fn passphrase(file: Option<&Path>, prompt: &str) -> Result<Zeroizing<String>> {
     let text = match file {
         Some(path) => {
             let raw = Zeroizing::new(util::read(path)?);
@@ -65,7 +65,7 @@ fn resolved(path: &Path) -> Result<PathBuf> {
 
 /// Refuses a key file inside the checkout or a release folder, where a commit, the source ZIP or
 /// an upload could carry it.
-pub fn require_outside(path: &Path, folders: &[&Path]) -> Result<()> {
+pub(crate) fn require_outside(path: &Path, folders: &[&Path]) -> Result<()> {
     let path = resolved(path)?;
     for folder in folders {
         if let Ok(folder) = std::fs::canonicalize(folder) {
@@ -81,7 +81,7 @@ pub fn require_outside(path: &Path, folders: &[&Path]) -> Result<()> {
 }
 
 /// Opens a key file with its passphrase. `folders` are the places it must not be in.
-pub fn open_key(path: &Path, passphrase_file: Option<&Path>, folders: &[&Path]) -> Result<ReleaseKey> {
+pub(crate) fn open_key(path: &Path, passphrase_file: Option<&Path>, folders: &[&Path]) -> Result<ReleaseKey> {
     require_outside(path, folders)?;
     let text = Zeroizing::new(util::read_text(path)?);
     let passphrase = passphrase(passphrase_file, "Passphrase for the update signing key: ")?;
@@ -144,7 +144,7 @@ fn write_and_reopen(out: &Path, passphrase: &str, reopen: &str) -> Result<Releas
 /// passphrase is read once from it, with one trailing newline removed, and never printed; there
 /// is no second entry to compare, so the written file is opened again with it instead. Without
 /// it, the passphrase is typed twice at the terminal.
-pub fn generate(root: &Path, out: &Path, passphrase_file: Option<&Path>) -> Result<()> {
+pub(crate) fn generate(root: &Path, out: &Path, passphrase_file: Option<&Path>) -> Result<()> {
     require_outside(out, &[root])?;
     if let Some(file) = passphrase_file {
         require_outside(file, &[root])?;
@@ -181,7 +181,7 @@ pub fn generate(root: &Path, out: &Path, passphrase_file: Option<&Path>) -> Resu
 }
 
 /// Opens a key file and prints its public key, id and trust-list row.
-pub fn show(root: &Path, key: &Path, passphrase_file: Option<&Path>) -> Result<()> {
+pub(crate) fn show(root: &Path, key: &Path, passphrase_file: Option<&Path>) -> Result<()> {
     let key = open_key(key, passphrase_file, &[root])?;
     println!("The key file opens.");
     describe(root, &key)?;
@@ -193,7 +193,7 @@ pub fn show(root: &Path, key: &Path, passphrase_file: Option<&Path>) -> Result<(
     Ok(())
 }
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let usage =
         "usage: cargo xtask update-key generate --out FILE | show --key FILE, each [--passphrase-file FILE]";
     let mut action = None;
