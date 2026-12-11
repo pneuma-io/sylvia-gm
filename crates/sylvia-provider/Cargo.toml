@@ -55,6 +55,9 @@ rcgen.workspace = true
 tokio-rustls.workspace = true
 futures-util.workspace = true
 serde_json.workspace = true
+# Property tests of the stream parsers (#744 C2): the SSE and text decoders on generated input,
+# and every recorded stream replayed at any cuts. A test-only dependency; nothing ships with it.
+proptest = "1"
 
 # The account runtimes' process layer. It is also its own stand-in runtime (started with
 # --fake-runtime or app-server), which must answer before a test harness reads its arguments.
