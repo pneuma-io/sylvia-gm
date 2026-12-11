@@ -245,6 +245,33 @@ test('Story keeps following the newest reply through layout changes; a player re
   } finally { await browser.close(); }
 });
 
+test('a poll keeps unchanged chronology cards, expanded cards and open disclosures', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1600, height: 1000 });
+    const kept = await page.evaluate(() => {
+      const story = document.getElementById('chronology');
+      const update = (html) => window.layoutTest.updateChronology(story, html, () => {});
+      const card = (key, text) => `<div class="story-card talk" data-chronology-key="${key}"><p>${text}</p>` +
+        `<details data-disclosure-key="${key}-more"><summary>More</summary>Detail</details></div>`;
+      update(card('a', 'First') + card('b', 'Second'));
+      const first = story.querySelector('[data-chronology-key="a"]');
+      story.querySelector('[data-chronology-key="b"]').classList.add('expanded');
+      story.querySelector('[data-chronology-key="b"] details').open = true;
+      const repeated = update(card('a', 'First') + card('b', 'Second'));
+      update(card('a', 'First') + card('b', 'Second, edited') + card('c', 'Third'));
+      return { repeated, sameNode: story.querySelector('[data-chronology-key="a"]') === first,
+        expanded: story.querySelector('[data-chronology-key="b"]').classList.contains('expanded'),
+        open: story.querySelector('[data-chronology-key="b"] details').open,
+        edited: story.querySelector('[data-chronology-key="b"] p').textContent, cards: story.children.length };
+    });
+    assert.deepEqual(kept, { repeated: false, sameNode: true, expanded: true, open: true, edited: 'Second, edited', cards: 3 });
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
 test('narrow windows switch between game panels and Story without horizontal overflow', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });

@@ -368,6 +368,73 @@ test('a handoff sends no model guidance go-ahead and shows no capability notice 
   assert.equal(h.state.campaignHandoffPending, false);
 });
 
+const settle = async () => { for (let n = 0; n < 10; n++) await Promise.resolve(); };
+
+test('a second Ready to Begin while one is confirming sends nothing more', async () => {
+  const h = constructionContext(chosen);
+  const releases = [];
+  const release = () => releases.forEach(resolve => resolve({ campaign_id: 'campaign', builder_session_id: 'interview' }));
+  h.state.bridge.start_guided_campaign = (command) => {
+    h.calls.push(command);
+    return new Promise(resolve => releases.push(resolve));
+  };
+  const first = h.beginConstruction();
+  await settle();
+  assert.equal(h.nodes['begin-construction-btn'].disabled, true);
+  const second = h.beginConstruction();
+  await settle();
+  assert.equal(h.calls.length, 1);
+  release();
+  await second;
+  await first;
+  assert.equal(h.calls.length, 2, 'the one confirmation, then its handoff');
+  assert.equal(h.state.campaignConfirmationPending, false);
+  assert.equal(h.nodes['begin-construction-btn'].disabled, false);
+});
+
+test('a second handoff while one is in flight sends nothing more', async () => {
+  const h = handoffContext({ answer: chosen });
+  const finalize = h.state.bridge.finalize_campaign_construction;
+  const releases = [];
+  const release = () => releases.forEach(resolve => resolve());
+  h.state.bridge.finalize_campaign_construction = (...args) =>
+    new Promise(resolve => releases.push(resolve)).then(() => finalize(...args));
+  const first = h.finalizeSelectedConstruction(chosen);
+  await settle();
+  assert.equal(h.$('finalize-construction-btn').disabled, true);
+  const second = h.finalizeSelectedConstruction(chosen);
+  await settle();
+  release();
+  await Promise.all([first, second]);
+  assert.deepEqual(h.calls.map(call => Object.keys(call)[0]), ['finalize', 'opening']);
+  assert.equal(h.state.campaignHandoffPending, false);
+});
+
+test('an opening that fails after the handoff commits reports an interrupted opening', async () => {
+  const h = handoffContext({ answer: chosen });
+  const order = [];
+  h.hideConstructionPanel = () => order.push('show chronology');
+  h.startProjectionPolling = () => order.push('poll');
+  h.refreshSelectedCampaign = async () => order.push('refresh');
+  h.state.bridge.start_dm_session = async () => { throw new Error('stream lost'); };
+  await h.finalizeSelectedConstruction(chosen);
+  assert.deepEqual(order, ['show chronology', 'poll', 'refresh']);
+  assert.match(h.status.at(-1), /^Opening narration was interrupted/);
+  assert.equal(h.state.activeSessionId, 'gm');
+});
+
+test('a handoff refused before it commits keeps the Ready interview as it was', async () => {
+  const h = handoffContext({ answer: chosen });
+  const order = [];
+  h.hideConstructionPanel = () => order.push('show chronology');
+  h.refreshSelectedCampaign = async () => order.push('refresh');
+  h.state.bridge.finalize_campaign_construction = async () => { throw new Error('preflight refused'); };
+  await h.finalizeSelectedConstruction(chosen);
+  assert.deepEqual(order, []);
+  assert.match(h.status.at(-1), /^Game Master could not start/);
+  assert.equal(h.state.activeSessionId, 'interview');
+});
+
 // ── Ready campaigns ──────────────────────────────────────────────────────────────────────
 
 function readyHarness(model) {

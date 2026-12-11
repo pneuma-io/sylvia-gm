@@ -76,6 +76,22 @@ test('the bridge sends only listed commands, only listed arguments, and every re
   }
 });
 
+test('a session submission reaches the host with each field under its host argument name', async () => {
+  const calls = [];
+  const window = { __TAURI__: { core: { invoke: async (command, args) => { calls.push({ command, args }); return {}; } } } };
+  await loadHost(window).createBridge().submit_session_input({
+    session_id: 'session', turn_id: 'turn', attempt_id: 'attempt', message_id: 'message', user_text: 'Knock.',
+    ooc_text: 'Keep it brief', allow_public_web: false,
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, 'submit_session_input');
+  assert.deepEqual({ ...calls[0].args }, {
+    sessionId: 'session', turnId: 'turn', attemptId: 'attempt', messageId: 'message', userText: 'Knock.',
+    oocText: 'Keep it brief', allowPublicWeb: false, builderStart: false, playerActionId: null,
+    automaticResponse: false, redirectInterruptionId: null, discardInterruption: false, campaignEndingChoice: null,
+  });
+});
+
 test('an unknown command is refused before it reaches the host', async () => {
   const sent = [];
   const host = loadHost({});
