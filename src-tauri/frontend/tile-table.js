@@ -1,14 +1,47 @@
 // @ts-check
 /* Four-sided layout of a safe owner projection. Selection is local; only explicit actions commit. */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
-  const escape = (value) =>
-    String(value ?? '').replace(
-      /[&<>"']/g,
-      (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char],
-    );
-  const flags = (piece) => new Set(piece.flags || []);
-  const description = (piece) =>
+  /**
+   * A tile or other piece on the table.
+   * @typedef {object} TablePiece
+   * @property {string} id
+   * @property {string} [label]
+   * @property {string} [detail]
+   * @property {unknown} [face]
+   * @property {unknown[]} [faces]
+   * @property {string[]} [flags]
+   * @property {string} [action_id]
+   */
+  /**
+   * A hand, discard pond, meld, indicator row, message list or action list.
+   * @typedef {object} TableGroup
+   * @property {string} role
+   * @property {string} [label]
+   * @property {boolean} [concealed]
+   * @property {number} [count]
+   * @property {string} [source]
+   * @property {TablePiece[]} [pieces]
+   */
+  /**
+   * A seat, or the table's centre.
+   * @typedef {object} TableArea
+   * @property {string} position
+   * @property {string} [label]
+   * @property {string} [badge]
+   * @property {unknown} [score]
+   * @property {boolean} [active]
+   * @property {TableGroup[]} groups
+   */
+  /** @typedef {{ title?: string, areas: TableArea[], status?: { label: string, value: unknown }[] }} TableData */
+  /** @typedef {{ id: string, available?: boolean }} TableAction */
+  /** @typedef {Map<string | undefined, TableAction>} TableControls */
+
+  /** @type {Record<string, string>} */
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const escape = (/** @type {unknown} */ value) => String(value ?? '').replace(/[&<>"']/g, (char) => entities[char]);
+  const flags = (/** @type {TablePiece} */ piece) => new Set(piece.flags || []);
+  const description = (/** @type {TablePiece} */ piece) =>
     [
       ...new Set(
         [
@@ -18,6 +51,13 @@
         ].filter(Boolean),
       ),
     ].join('. ');
+  /**
+   * @param {TablePiece[]} pieces
+   * @param {TableControls} controls
+   * @param {boolean} [rack]  the player's own hand, whose tiles can be selected
+   * @param {boolean} [pond]  a discard pond, laid out in rows of six
+   * @returns {string}
+   */
   function tiles(pieces, controls, rack = false, pond = false) {
     if (pond) {
       const visible = pieces.filter((piece) => !flags(piece).has('claimed'));
@@ -50,7 +90,12 @@
       })
       .join('')}</ol>`;
   }
+  /**
+   * @param {TableData} data
+   * @param {TableAction[]} actions
+   */
   function render(data, actions) {
+    /** @type {TableControls} */
     const controls = new Map(actions.map((action) => [action.id, action]));
     const canDiscard = data.areas.some((area) =>
       (area.groups || []).some(
@@ -69,6 +114,7 @@
           `<div class="table-indicators" role="group" aria-label="${escape(group.label)}"><span>${escape(group.label)}</span>${tiles(group.pieces || [], controls)}</div>`,
       )
       .join('');
+    /** @type {Map<string, unknown>} */
     const status = new Map((data.status || []).map((row) => [row.label, row.value]));
     const seated = data.areas.filter((area) => area.position !== 'center');
     const scores = seated
@@ -83,7 +129,8 @@
         const pond = area.groups.find((group) => group.role === 'pond');
         const melds = area.groups.filter((group) => group.role === 'meld');
         const concealed = rack?.concealed === true;
-        const count = concealed && Number.isInteger(rack.count) ? Math.min(18, Math.max(0, rack.count)) : 0;
+        const count =
+          concealed && Number.isInteger(rack.count) ? Math.min(18, Math.max(0, /** @type {number} */ (rack.count))) : 0;
         const rackContent = concealed
           ? `<span class="table-sr-only">${count} concealed tiles</span><ol class="table-tiles" aria-hidden="true">${Array.from({ length: count }, () => `<li class="table-tile-slot">${root.SylviaTileFaces.render(null, true)}</li>`).join('')}</ol>`
           : tiles(rack?.pieces || [], controls, true);
@@ -122,22 +169,27 @@
       }</div></div>`
     );
   }
+  /**
+   * @param {ParentNode} container
+   * @param {() => void} changed
+   * @param {() => boolean} [canSelect]
+   */
   function attach(container, changed, canSelect = () => true) {
     container.querySelectorAll('.tile-table').forEach((table) => {
-      const buttons = [...table.querySelectorAll('[data-table-select]')];
+      const buttons = /** @type {HTMLElement[]} */ ([...table.querySelectorAll('[data-table-select]')]);
       const discard = table.querySelector('[data-table-discard]');
       if (!discard) return;
-      function select(button) {
+      const select = (/** @type {HTMLElement} */ button) => {
         if (!canSelect()) return;
         buttons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
         discard.dataset.panelActionId = button.dataset.tableAction;
         discard.dataset.panelPieceId = button.dataset.tableSelect;
         discard.disabled = true;
-        const name = button.getAttribute('aria-label').replace(/^Select /, '');
+        const name = /** @type {string} */ (button.getAttribute('aria-label')).replace(/^Select /, '');
         discard.setAttribute('aria-label', `Discard ${name}`);
-        discard.querySelector('span').textContent = name.replace(/\. Drawn tile.*$/, '');
+        /** @type {Element} */ (discard.querySelector('span')).textContent = name.replace(/\. Drawn tile.*$/, '');
         changed();
-      }
+      };
       buttons.forEach((button, index) => {
         button.addEventListener('click', () => select(button));
         button.addEventListener('keydown', (event) => {
