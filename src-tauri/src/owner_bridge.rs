@@ -1,5 +1,8 @@
 //! The owner process: launch, handshake, requests and collection.
 
+#[cfg(windows)]
+use crate::dictation;
+use crate::trust::trusted_caller;
 use hmac::{Hmac, Mac};
 use rand::{rngs::OsRng, RngCore};
 use serde_json::{json, Value};
@@ -12,23 +15,27 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{Manager, WebviewWindow};
-use crate::trust::trusted_caller;
-use crate::dictation;
 
 pub(crate) const HANDSHAKE_TRANSCRIPT: &[u8] = b"sylvia-gm-f6-local-owner-handshake-v1";
 
 pub(crate) const MAX_MESSAGE_BYTES: usize = 67_108_864;
 
 // The bundled authority sits beside the desktop executable under its platform's file name.
-pub(crate) const OWNER_EXECUTABLE: &str = if cfg!(windows) { "sylvia-gm-owner.exe" } else { "sylvia-gm-owner" };
+pub(crate) const OWNER_EXECUTABLE: &str =
+    if cfg!(windows) { "sylvia-gm-owner.exe" } else { "sylvia-gm-owner" };
 
 pub(crate) type HmacSha256 = Hmac<Sha256>;
 
+/// The requests waiting for a reply, by request id.
+pub(crate) type PendingReplies = HashMap<String, mpsc::Sender<Result<Value, String>>>;
+
 pub(crate) const OWNER_CLOSE_PENDING: &str = "Sylvia GM owner is still running; close has not completed";
 
-pub(crate) const OWNER_CLOSE_PIPE_CLOSED: &str = "Sylvia GM owner reply pipe closed while its process is still running; close has not completed";
+pub(crate) const OWNER_CLOSE_PIPE_CLOSED: &str =
+    "Sylvia GM owner reply pipe closed while its process is still running; close has not completed";
 
-pub(crate) const OWNER_CLOSE_NO_ACK: &str = "Sylvia GM owner has not acknowledged shutdown; its process and saved data remain owned";
+pub(crate) const OWNER_CLOSE_NO_ACK: &str =
+    "Sylvia GM owner has not acknowledged shutdown; its process and saved data remain owned";
 
 // This bounds admission of a close request, not the owner's cleanup lifetime.
 pub(crate) const OWNER_SHUTDOWN_REPLY_TIMEOUT: Duration = Duration::from_secs(3);
@@ -49,7 +56,7 @@ pub struct OwnerBridge {
     pub(crate) recovery_only: bool,
     pub(crate) child: Arc<Mutex<Child>>,
     pub(crate) input: Arc<Mutex<ChildStdin>>,
-    pub(crate) pending: Arc<Mutex<HashMap<String, mpsc::Sender<Result<Value, String>>>>>,
+    pub(crate) pending: Arc<Mutex<PendingReplies>>,
     pub(crate) next_request_id: AtomicU64,
     pub(crate) closed: Arc<AtomicBool>,
     pub(crate) closing: AtomicBool,
@@ -66,8 +73,7 @@ impl OwnerBridge {
         Self::spawn_command(Command::new(executable), database, None, None)
     }
 
-    /// The Rust port's owner from the checkout's workspace build, through the same launch and
-    /// handshake as every other owner.
+    /// The workspace build's owner, through the same launch and handshake as every other owner.
     #[cfg(debug_assertions)]
     pub fn spawn_rust(database: &Path) -> Result<Self, String> {
         Self::spawn_packaged(&crate::development_rust_owner()?, database)
@@ -87,21 +93,24 @@ impl OwnerBridge {
         Some((folder, owner, resources))
     }
 
-    pub(crate) fn spawn_default(database: &Path, portable: bool, startup: Option<Value>) -> Result<Self, String> {
-        if startup.is_some() && (
-            !cfg!(all(windows, target_arch = "x86_64"))
-            || (cfg!(debug_assertions) && !portable)
-            || std::env::var_os("SYLVIA_GM_OWNER_EXECUTABLE").is_some()
-            || std::env::var_os("SYLVIA_GM_AUTHORITY_DATABASE").is_some()
-        ) {
+    pub(crate) fn spawn_default(
+        database: &Path,
+        portable: bool,
+        startup: Option<Value>,
+    ) -> Result<Self, String> {
+        if startup.is_some()
+            && (!cfg!(all(windows, target_arch = "x86_64"))
+                || (cfg!(debug_assertions) && !portable)
+                || std::env::var_os("SYLVIA_GM_OWNER_EXECUTABLE").is_some()
+                || std::env::var_os("SYLVIA_GM_AUTHORITY_DATABASE").is_some())
+        {
             return Err("Update restart is unavailable with this engineering launch".into());
         }
         if let Some(executable) = std::env::var_os("SYLVIA_GM_OWNER_EXECUTABLE") {
             return Self::spawn_packaged(Path::new(&executable), database);
         }
 
-        // A development build (not portable) starts the Rust owner from the checkout's workspace
-        // build, as the released desktop starts its bundled one.
+        // A development build (not portable) starts the workspace build's owner.
         #[cfg(debug_assertions)]
         if !portable {
             return Self::spawn_rust(database);
@@ -112,8 +121,8 @@ impl OwnerBridge {
             .parent()
             .ok_or_else(|| "Sylvia GM executable directory is unavailable".to_string())?
             .join(OWNER_EXECUTABLE);
-        let application = std::env::current_exe()
-            .map_err(|_| "Sylvia GM executable path is unavailable".to_string())?;
+        let application =
+            std::env::current_exe().map_err(|_| "Sylvia GM executable path is unavailable".to_string())?;
         let context = if !cfg!(all(windows, target_arch = "x86_64"))
             || std::env::var_os("SYLVIA_GM_AUTHORITY_DATABASE").is_some()
         {
@@ -136,13 +145,9 @@ impl OwnerBridge {
             use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, CREATE_SUSPENDED};
             command.creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED);
         }
-        command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        let mut child = command
-            .spawn()
-            .map_err(|_| "Sylvia GM authority process could not be launched".to_string())?;
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        let mut child =
+            command.spawn().map_err(|_| "Sylvia GM authority process could not be launched".to_string())?;
         #[cfg(windows)]
         let job = match dictation::ProcessJob::own(&child) {
             Ok(job) => Arc::new(job),
@@ -159,10 +164,8 @@ impl OwnerBridge {
             let _ = child.wait();
             return Err(error);
         }
-        let mut input = child
-            .stdin
-            .take()
-            .ok_or_else(|| "Sylvia GM authority input pipe is unavailable".to_string())?;
+        let mut input =
+            child.stdin.take().ok_or_else(|| "Sylvia GM authority input pipe is unavailable".to_string())?;
         let output = child
             .stdout
             .take()
@@ -195,12 +198,9 @@ impl OwnerBridge {
         secret.fill(0);
         secret_hex.clear();
 
-        let response = ready
-            .get("response_hex")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
+        let response = ready.get("response_hex").and_then(Value::as_str).unwrap_or_default();
         if ready.get("type").and_then(Value::as_str) == Some("startup_refused") {
-            // The owner refused the data folder's drive and closes by itself (#658).
+            // The owner refused the data folder's drive and closes by itself.
             let _ = child.wait();
             let code = ready.pointer("/error/code").and_then(Value::as_str).unwrap_or_default();
             let filesystem = ready.pointer("/error/filesystem").and_then(Value::as_str).unwrap_or_default();
@@ -220,8 +220,7 @@ impl OwnerBridge {
             return Err("Sylvia GM authority launch verification failed".to_string());
         }
 
-        let pending: Arc<Mutex<HashMap<String, mpsc::Sender<Result<Value, String>>>>> =
-            Arc::new(Mutex::new(HashMap::new()));
+        let pending = Arc::new(Mutex::new(PendingReplies::new()));
         let reader_pending = Arc::clone(&pending);
         let closed = Arc::new(AtomicBool::new(false));
         let reader_closed = Arc::clone(&closed);
@@ -337,8 +336,7 @@ impl OwnerBridge {
         if line.len() > MAX_MESSAGE_BYTES || !line.ends_with('\n') {
             return Err("Sylvia GM authority response exceeded its bounded protocol".to_string());
         }
-        serde_json::from_str(&line)
-            .map_err(|_| "Sylvia GM authority response was invalid".to_string())
+        serde_json::from_str(&line).map_err(|_| "Sylvia GM authority response was invalid".to_string())
     }
 
     pub fn request(&self, method: &str, params: Value) -> Result<Value, String> {
@@ -351,10 +349,7 @@ impl OwnerBridge {
         if !params.is_object() {
             return Err("Sylvia GM authority parameters must be an object".to_string());
         }
-        let request_id = format!(
-            "desktop-{}",
-            self.next_request_id.fetch_add(1, Ordering::Relaxed)
-        );
+        let request_id = format!("desktop-{}", self.next_request_id.fetch_add(1, Ordering::Relaxed));
         let (sender, receiver) = mpsc::channel();
         self.pending
             .lock()
@@ -380,19 +375,15 @@ impl OwnerBridge {
             }
             return Err(error);
         }
-        let reply = receiver
-            .recv()
-            .map_err(|_| "Sylvia GM authority response channel closed".to_string())??;
+        let reply =
+            receiver.recv().map_err(|_| "Sylvia GM authority response channel closed".to_string())??;
         if reply.get("id").and_then(Value::as_str) != Some(request_id.as_str()) {
             return Err("Sylvia GM authority response identity did not match".to_string());
         }
         if reply.get("ok") == Some(&Value::Bool(true)) {
             return Ok(reply.get("result").cloned().unwrap_or(Value::Null));
         }
-        let code = reply
-            .pointer("/error/code")
-            .and_then(Value::as_str)
-            .unwrap_or("command_rejected");
+        let code = reply.pointer("/error/code").and_then(Value::as_str).unwrap_or("command_rejected");
         let message = reply
             .pointer("/error/message")
             .and_then(Value::as_str)
@@ -408,9 +399,7 @@ impl OwnerBridge {
                         let diagnostic_message = diagnostic.get("message")?.as_str()?;
                         let file = diagnostic.get("file").and_then(Value::as_str).unwrap_or("");
                         let path = diagnostic.get("path").and_then(Value::as_str).unwrap_or("");
-                        Some(format!(
-                            "{diagnostic_code} · {file}{path}: {diagnostic_message}"
-                        ))
+                        Some(format!("{diagnostic_code} · {file}{path}: {diagnostic_message}"))
                     })
                     .collect::<Vec<_>>()
             })
@@ -418,10 +407,7 @@ impl OwnerBridge {
         if diagnostic_details.is_empty() {
             Err(format!("{code}: {message}"))
         } else {
-            Err(format!(
-                "{code}: {message}\n\n{}",
-                diagnostic_details.join("\n")
-            ))
+            Err(format!("{code}: {message}\n\n{}", diagnostic_details.join("\n")))
         }
     }
 
@@ -431,15 +417,24 @@ impl OwnerBridge {
         if verified != OWNER_EXIT_UNKNOWN {
             return Ok(Some(verified as i32));
         }
-        let status = self.child.try_lock()
+        let status = self
+            .child
+            .try_lock()
             .map_err(|error| match error {
                 std::sync::TryLockError::WouldBlock => OWNER_CLOSE_PENDING.to_string(),
-                std::sync::TryLockError::Poisoned(_) => "The owned authority handle is unavailable".to_string(),
+                std::sync::TryLockError::Poisoned(_) => {
+                    "The owned authority handle is unavailable".to_string()
+                }
             })?
-            .try_wait().map_err(|_| "The owned authority exit could not be checked".to_string())?;
-        let Some(status) = status else { return Ok(None); };
+            .try_wait()
+            .map_err(|_| "The owned authority exit could not be checked".to_string())?;
+        let Some(status) = status else {
+            return Ok(None);
+        };
         #[cfg(windows)]
-        if !self.job.is_empty()? { return Ok(None); }
+        if !self.job.is_empty()? {
+            return Ok(None);
+        }
         let code = status.code().unwrap_or(-1);
         self.exit_code.store(i64::from(code), Ordering::Release);
         Ok(Some(code))
@@ -449,18 +444,23 @@ impl OwnerBridge {
     // Repeated observations use one request, including a reply arriving after its deadline.
     pub fn shutdown(&self) -> Result<(), String> {
         if let Some(code) = self.poll_owner_exit()? {
-            return if code == 0 { Ok(()) } else {
+            return if code == 0 {
+                Ok(())
+            } else {
                 Err(format!("Sylvia GM authority did not close cleanly (exit {code})"))
             };
         }
         self.closing.store(true, Ordering::Release);
-        let mut shutdown_request = self.shutdown_request.try_lock()
-            .map_err(|_| OWNER_CLOSE_PENDING.to_string())?;
+        let mut shutdown_request =
+            self.shutdown_request.try_lock().map_err(|_| OWNER_CLOSE_PENDING.to_string())?;
         if shutdown_request.is_none() {
-            if self.closed.load(Ordering::Acquire) { return Err(OWNER_CLOSE_PIPE_CLOSED.into()); }
+            if self.closed.load(Ordering::Acquire) {
+                return Err(OWNER_CLOSE_PIPE_CLOSED.into());
+            }
             let request_id = format!("desktop-{}", self.next_request_id.fetch_add(1, Ordering::Relaxed));
             let (sender, receiver) = mpsc::channel();
-            self.pending.try_lock()
+            self.pending
+                .try_lock()
                 .map_err(|_| {
                     self.closing.store(false, Ordering::Release);
                     "The authority reply registry is busy".to_string()
@@ -470,42 +470,69 @@ impl OwnerBridge {
             let pending = Arc::clone(&self.pending);
             let write_id = request_id.clone();
             let spawn = std::thread::Builder::new().name("sylvia-gm-owner-close".into()).spawn(move || {
-                let result = input.lock()
+                let result = input
+                    .lock()
                     .map_err(|_| "The authority input pipe is unavailable".to_string())
-                    .and_then(|mut input| Self::write_to(&mut input, &json!({
-                        "id": write_id, "method": "shutdown", "params": {}
-                    })));
+                    .and_then(|mut input| {
+                        Self::write_to(
+                            &mut input,
+                            &json!({
+                                "id": write_id, "method": "shutdown", "params": {}
+                            }),
+                        )
+                    });
                 if let Err(error) = result {
                     if let Ok(mut registry) = pending.lock() {
-                        if let Some(sender) = registry.remove(&write_id) { let _ = sender.send(Err(error)); }
+                        if let Some(sender) = registry.remove(&write_id) {
+                            let _ = sender.send(Err(error));
+                        }
                     }
                 }
             });
             if spawn.is_err() {
-                if let Ok(mut pending) = self.pending.try_lock() { pending.remove(&request_id); }
+                if let Ok(mut pending) = self.pending.try_lock() {
+                    pending.remove(&request_id);
+                }
                 self.closing.store(false, Ordering::Release);
                 return Err("The owned shutdown request could not be started".into());
             }
-            *shutdown_request = Some(OwnerShutdownRequest { request_id, receiver, started: Instant::now(), reply: None, rejected: false });
+            *shutdown_request = Some(OwnerShutdownRequest {
+                request_id,
+                receiver,
+                started: Instant::now(),
+                reply: None,
+                rejected: false,
+            });
         }
         let request = shutdown_request.as_mut().unwrap();
         if request.reply.is_none() {
             let remaining = OWNER_SHUTDOWN_REPLY_TIMEOUT.saturating_sub(request.started.elapsed());
             match request.receiver.recv_timeout(remaining) {
                 Ok(Ok(reply)) => {
-                    request.rejected = reply.get("id").and_then(Value::as_str) == Some(request.request_id.as_str())
+                    request.rejected = reply.get("id").and_then(Value::as_str)
+                        == Some(request.request_id.as_str())
                         && reply.get("ok") == Some(&Value::Bool(false));
-                    request.reply = Some(if reply.get("id").and_then(Value::as_str) != Some(request.request_id.as_str()) {
-                        Err("The shutdown reply identity did not match".into())
-                    } else if reply.get("ok") != Some(&Value::Bool(true)) {
-                        Err("The authority rejected shutdown; its process and saved data remain owned".into())
-                    } else if reply.pointer("/result/status").and_then(Value::as_str) != Some("closed") {
-                        Err("The authority did not acknowledge shutdown; its process remains owned".into())
-                    } else { Ok(()) });
+                    request.reply = Some(
+                        if reply.get("id").and_then(Value::as_str) != Some(request.request_id.as_str()) {
+                            Err("The shutdown reply identity did not match".into())
+                        } else if reply.get("ok") != Some(&Value::Bool(true)) {
+                            Err("The authority rejected shutdown; its process and saved data remain owned"
+                                .into())
+                        } else if reply.pointer("/result/status").and_then(Value::as_str) != Some("closed") {
+                            Err("The authority did not acknowledge shutdown; its process remains owned"
+                                .into())
+                        } else {
+                            Ok(())
+                        },
+                    );
                 }
-                Ok(Err(error)) => request.reply = Some(Err(if self.closed.load(Ordering::Acquire) {
-                    OWNER_CLOSE_PIPE_CLOSED.into()
-                } else { error })),
+                Ok(Err(error)) => {
+                    request.reply = Some(Err(if self.closed.load(Ordering::Acquire) {
+                        OWNER_CLOSE_PIPE_CLOSED.into()
+                    } else {
+                        error
+                    }))
+                }
                 Err(mpsc::RecvTimeoutError::Timeout) => return Err(OWNER_CLOSE_NO_ACK.into()),
                 Err(mpsc::RecvTimeoutError::Disconnected) => return Err(OWNER_CLOSE_PIPE_CLOSED.into()),
             }
@@ -531,7 +558,9 @@ impl OwnerBridge {
         if reply.get("status").and_then(Value::as_str) != Some("closed") {
             return Err("The update owner did not admit a safe close".into());
         }
-        let status = self.child.lock()
+        let status = self
+            .child
+            .lock()
             .map_err(|_| "The owned authority handle is unavailable".to_string())?
             .wait()
             .map_err(|_| "The authority's normal exit could not be verified".to_string())?;
@@ -543,16 +572,26 @@ impl OwnerBridge {
     }
 
     pub(crate) fn shutdown_for_recovery(&self) -> Result<(), String> {
-        if !self.recovery_only { return Err("This is not the recovery server".into()); }
-        if self.closed.load(Ordering::Acquire) { return Ok(()); }
+        if !self.recovery_only {
+            return Err("This is not the recovery server".into());
+        }
+        if self.closed.load(Ordering::Acquire) {
+            return Ok(());
+        }
         let reply = self.request("shutdown", json!({}))?;
         if reply.get("status").and_then(Value::as_str) != Some("closed") {
             return Err("The recovery server did not admit a safe close".into());
         }
-        let status = self.child.lock().map_err(|_| "The owned recovery handle is unavailable")?
-            .wait().map_err(|_| "The recovery server exit could not be verified")?;
+        let status = self
+            .child
+            .lock()
+            .map_err(|_| "The owned recovery handle is unavailable")?
+            .wait()
+            .map_err(|_| "The recovery server exit could not be verified")?;
         self.closed.store(true, Ordering::Release);
-        if !status.success() { return Err("The recovery server did not close normally".into()); }
+        if !status.success() {
+            return Err("The recovery server did not close normally".into());
+        }
         Ok(())
     }
 }

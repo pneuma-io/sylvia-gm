@@ -1,11 +1,11 @@
 //! Files the player chooses: dialogs and checked archive handoff.
 
+use crate::exports::{ExportGuard, Exports};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use tauri::{Manager, WebviewWindow};
-use crate::exports::{ExportGuard, Exports};
 
 // Every file dialog belongs to the window that asked for it. A Linux AppImage runs with its own
 // read-only mount as the working folder, and must keep it because its web view finds helper
@@ -44,10 +44,8 @@ pub(crate) fn campaign_export_file_name(title: Option<&str>) -> String {
 
 fn file_stem_from_title(title: &str, fallback: &str) -> String {
     const LONGEST: usize = 80;
-    let cleaned: String = title
-        .chars()
-        .map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { ' ' } else { c })
-        .collect();
+    let cleaned: String =
+        title.chars().map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { ' ' } else { c }).collect();
     let words = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
     let stem: String = words.trim_start_matches(['.', ' ']).chars().take(LONGEST).collect();
     let stem = stem.trim_end_matches(['.', ' ']);
@@ -104,9 +102,7 @@ pub(crate) fn deliver_owner_archive(
     noun: &str,
 ) -> Result<Value, String> {
     if destination.extension().and_then(|value| value.to_str()) != Some(extension) {
-        return Err(format!(
-            "Sylvia GM {noun} exports require the .{extension} extension"
-        ));
+        return Err(format!("Sylvia GM {noun} exports require the .{extension} extension"));
     }
     let source_text = payload
         .get("artifact_path")
@@ -116,15 +112,11 @@ pub(crate) fn deliver_owner_archive(
         .canonicalize()
         .map_err(|_| format!("Authority {noun} export artifact is unavailable"))?;
     if !source.is_file() || source.extension().and_then(|value| value.to_str()) != Some(extension) {
-        return Err(format!(
-            "Authority export artifact is not a Sylvia GM {noun} archive"
-        ));
+        return Err(format!("Authority export artifact is not a Sylvia GM {noun} archive"));
     }
     // Choosing the working copy itself as the destination keeps it: it is then the person's file.
     if destination.canonicalize().ok().as_deref() == Some(source.as_path()) {
-        return Err(format!(
-            "Choose a place outside Sylvia GM's data folder for the {noun} archive"
-        ));
+        return Err(format!("Choose a place outside Sylvia GM's data folder for the {noun} archive"));
     }
     let delivered = deliver_checked_archive(&payload, &source, destination, noun);
     let _ = std::fs::remove_file(&source);
@@ -137,9 +129,8 @@ pub(crate) fn deliver_checked_archive(
     destination: &Path,
     noun: &str,
 ) -> Result<Value, String> {
-    let export = payload
-        .get("export")
-        .ok_or_else(|| format!("Authority {noun} export receipt is unavailable"))?;
+    let export =
+        payload.get("export").ok_or_else(|| format!("Authority {noun} export receipt is unavailable"))?;
     let expected_bytes = export
         .get("byte_count")
         .and_then(Value::as_u64)
@@ -154,16 +145,12 @@ pub(crate) fn deliver_checked_archive(
             .unwrap_or(false)
     };
     if !exact(source) {
-        return Err(format!(
-            "Authority {noun} export artifact failed exact-byte verification"
-        ));
+        return Err(format!("Authority {noun} export artifact failed exact-byte verification"));
     }
     std::fs::copy(source, destination)
         .map_err(|_| format!("Sylvia GM could not save the selected {noun} archive"))?;
     if !exact(destination) {
-        return Err(format!(
-            "The saved {noun} archive does not match the export; export it again"
-        ));
+        return Err(format!("The saved {noun} archive does not match the export; export it again"));
     }
     Ok(json!({
         "status": "exported",
@@ -183,7 +170,10 @@ mod export_file_name_tests {
     #[test]
     fn the_suggested_name_is_the_campaign_title() {
         assert_eq!(campaign_export_file_name(Some("A Debt in Iron")), "A Debt in Iron.sylvia-gm-campaign");
-        assert_eq!(campaign_export_file_name(Some("Ash & Ember: Part 2")), "Ash & Ember Part 2.sylvia-gm-campaign");
+        assert_eq!(
+            campaign_export_file_name(Some("Ash & Ember: Part 2")),
+            "Ash & Ember Part 2.sylvia-gm-campaign"
+        );
         assert_eq!(
             campaign_export_file_name(Some("  Who/what?  <the>  \"end\"\t\n.. ")),
             "Who what the end.sylvia-gm-campaign"
@@ -193,7 +183,16 @@ mod export_file_name_tests {
 
     #[test]
     fn unusable_titles_fall_back_to_a_plain_name() {
-        for title in [None, Some(""), Some("   "), Some("..."), Some("???"), Some("CON"), Some("nul.txt"), Some("Com3")] {
+        for title in [
+            None,
+            Some(""),
+            Some("   "),
+            Some("..."),
+            Some("???"),
+            Some("CON"),
+            Some("nul.txt"),
+            Some("Com3"),
+        ] {
             assert_eq!(campaign_export_file_name(title), "Sylvia campaign.sylvia-gm-campaign", "{title:?}");
         }
         assert_eq!(campaign_export_file_name(Some("Console")), "Console.sylvia-gm-campaign");
@@ -220,10 +219,8 @@ mod selected_file_handoff_tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn fixture_root(name: &str) -> PathBuf {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock follows Unix epoch")
-            .as_nanos();
+        let nonce =
+            SystemTime::now().duration_since(UNIX_EPOCH).expect("clock follows Unix epoch").as_nanos();
         let root = std::env::temp_dir().join(format!("sylvia-gm-handoff-{name}-{nonce}"));
         fs::create_dir_all(root.join("exports")).expect("create handoff fixture directory");
         root
@@ -243,21 +240,15 @@ mod selected_file_handoff_tests {
     #[test]
     fn selected_export_handoff_copies_exact_bytes_and_removes_the_working_copy() {
         let root = fixture_root("campaign");
-        let working = root
-            .join("exports")
-            .join("export-file-1.sylvia-gm-campaign");
+        let working = root.join("exports").join("export-file-1.sylvia-gm-campaign");
         let selected_destination = root.join("selected.sylvia-gm-campaign");
         let archive_bytes = b"sealed portable campaign fixture";
         fs::write(&working, archive_bytes).expect("write private owner artifact");
 
-        let result =
-            handoff_export_archive(receipt(&working, archive_bytes), &selected_destination)
-                .expect("copy owner artifact to selected destination");
+        let result = handoff_export_archive(receipt(&working, archive_bytes), &selected_destination)
+            .expect("copy owner artifact to selected destination");
 
-        assert_eq!(
-            fs::read(&selected_destination).expect("read selected destination"),
-            archive_bytes
-        );
+        assert_eq!(fs::read(&selected_destination).expect("read selected destination"), archive_bytes);
         assert!(!working.exists(), "no second copy stays in the data folder");
         assert_eq!(result["status"], "exported");
         assert_eq!(result["file_name"], "selected.sylvia-gm-campaign");
@@ -275,10 +266,7 @@ mod selected_file_handoff_tests {
             fs::write(&working, b"content archive").expect("write working copy");
             handoff_content_archive(receipt(&working, b"content archive"), &selected, extension)
                 .expect("deliver content archive");
-            assert_eq!(
-                fs::read(&selected).expect("read selected"),
-                b"content archive"
-            );
+            assert_eq!(fs::read(&selected).expect("read selected"), b"content archive");
             assert!(!working.exists(), "{extension}: working copy removed");
         }
         fs::remove_dir_all(root).expect("remove handoff fixture directory");
@@ -287,34 +275,23 @@ mod selected_file_handoff_tests {
     #[test]
     fn a_working_copy_that_fails_its_receipt_is_not_saved_and_is_still_removed() {
         let root = fixture_root("mismatch");
-        let working = root
-            .join("exports")
-            .join("export-file-2.sylvia-gm-campaign");
+        let working = root.join("exports").join("export-file-2.sylvia-gm-campaign");
         let selected_destination = root.join("selected.sylvia-gm-campaign");
         fs::write(&working, b"changed bytes").expect("write working copy");
 
-        let error =
-            handoff_export_archive(receipt(&working, b"original bytes"), &selected_destination)
-                .expect_err("a working copy that differs from its receipt is refused");
+        let error = handoff_export_archive(receipt(&working, b"original bytes"), &selected_destination)
+            .expect_err("a working copy that differs from its receipt is refused");
 
         assert!(error.contains("exact-byte verification"), "{error}");
-        assert!(
-            !selected_destination.exists(),
-            "nothing is written to the chosen place"
-        );
-        assert!(
-            !working.exists(),
-            "the refused working copy does not accumulate"
-        );
+        assert!(!selected_destination.exists(), "nothing is written to the chosen place");
+        assert!(!working.exists(), "the refused working copy does not accumulate");
         fs::remove_dir_all(root).expect("remove handoff fixture directory");
     }
 
     #[test]
     fn choosing_the_working_copy_itself_keeps_it() {
         let root = fixture_root("same");
-        let working = root
-            .join("exports")
-            .join("export-file-3.sylvia-gm-campaign");
+        let working = root.join("exports").join("export-file-3.sylvia-gm-campaign");
         fs::write(&working, b"archive").expect("write working copy");
 
         let error = handoff_export_archive(receipt(&working, b"archive"), &working)
