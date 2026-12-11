@@ -163,7 +163,7 @@ async function showReplies(page, count) {
 }
 
 // Wait until Story has settled: its box, content height and scroll position unchanged over
-// consecutive frames (#623). A fixed number of frames is not enough: a layout change can reach
+// consecutive frames. A fixed number of frames is not enough: a layout change can reach
 // Story through a resize the browser reports a frame later (the composer rewrapping, say), and
 // a measurement taken between that layout and Story's re-pin saw the newest reply out of view.
 async function settled(page) {
@@ -240,6 +240,33 @@ test('Story keeps following the newest reply through layout changes; a player re
     await showReplies(page, 36);
     await settled(page);
     assert.ok((await storyScroll(page)).latestInView, 'following resumes at the bottom');
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
+test('a poll keeps unchanged chronology cards, expanded cards and open disclosures', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1600, height: 1000 });
+    const kept = await page.evaluate(() => {
+      const story = document.getElementById('chronology');
+      const update = (html) => window.layoutTest.updateChronology(story, html, () => {});
+      const card = (key, text) => `<div class="story-card talk" data-chronology-key="${key}"><p>${text}</p>` +
+        `<details data-disclosure-key="${key}-more"><summary>More</summary>Detail</details></div>`;
+      update(card('a', 'First') + card('b', 'Second'));
+      const first = story.querySelector('[data-chronology-key="a"]');
+      story.querySelector('[data-chronology-key="b"]').classList.add('expanded');
+      story.querySelector('[data-chronology-key="b"] details').open = true;
+      const repeated = update(card('a', 'First') + card('b', 'Second'));
+      update(card('a', 'First') + card('b', 'Second, edited') + card('c', 'Third'));
+      return { repeated, sameNode: story.querySelector('[data-chronology-key="a"]') === first,
+        expanded: story.querySelector('[data-chronology-key="b"]').classList.contains('expanded'),
+        open: story.querySelector('[data-chronology-key="b"] details').open,
+        edited: story.querySelector('[data-chronology-key="b"] p').textContent, cards: story.children.length };
+    });
+    assert.deepEqual(kept, { repeated: false, sameNode: true, expanded: true, open: true, edited: 'Second, edited', cards: 3 });
     assert.deepEqual(errors, []);
     await page.close();
   } finally { await browser.close(); }
@@ -447,7 +474,7 @@ test('map resize observers are replaced, not accumulated, across renders and lea
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
-    // Track observers still observing, and every callback delivered for a target no longer in the page.
+    // Track observers still observing, and every callback delivered for a target out of the page.
     const live = await page.evaluate(() => {
       const active = new Set(), Base = ResizeObserver;
       window.detachedCallbacks = 0;

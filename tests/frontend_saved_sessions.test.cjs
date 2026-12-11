@@ -169,6 +169,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
       'saveSelectedProvider',
       'renderSessionModelState', 'renderReasoningPicker', 'switchSessionReasoning', 'switchSelectedSessionModel',
       'wireBuilderQuestionForms', 'wireBuilderStopCard',
+      'refreshCampaignIndex', 'refreshNavigationIndexes', 'retryCardContent',
     ] } });
   const api = context.window.sessionTest;
   api.state.campaignIndexStatus = 'ready';
@@ -645,7 +646,7 @@ test('account sign-in polls pending consent and stops after connection or leavin
   assert.ok(timer);
   signedIn = true;
   timer.fn();
-  // The poll keeps the one waiting instruction on screen instead of flashing "Connecting…" (#618).
+  // The poll keeps the one waiting instruction on screen instead of flashing "Connecting…".
   assert.match(h.node('chatgpt-connection-status').textContent, /update automatically/);
   await h.flush();
   assert.deepEqual(calls, ['status', 'status', 'models']);
@@ -1721,7 +1722,7 @@ test('Stop waits for owner cancellation to settle before starting another reques
   const oldRequest = h.submitInput('First');
   const stopping = h.stop();
   await h.flush();
-  assert.equal(h.state.sessionActivities.get('a').phase, 'working');
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopping');
   assert.equal(h.node('stop-btn').disabled, true);
   h.pending.get(h.calls.submissions[0].attempt_id).reject(new Error('late cancellation'));
   await stopping;
@@ -1735,6 +1736,28 @@ test('Stop waits for owner cancellation to settle before starting another reques
   assert.ok(h.timers.has(current.projectionTimer));
   h.pending.get(h.calls.submissions[1].attempt_id).resolve({ status: 'completed' });
   await newRequest;
+});
+
+test('a saved stopped outcome read during Stop keeps the request stopped when it settles', async () => {
+  const h = harness();
+  await h.openBuilderChat('a');
+  const request = h.submitInput('First');
+  await h.flush();
+  const interrupt = deferred();
+  h.state.bridge.interrupt_provider_stream = () => interrupt.promise;
+  const stopping = h.stop();
+  await h.flush();
+  const attemptId = h.calls.submissions[0].attempt_id;
+  h.state.bridge.session_context = async () => ({ messages: [], activity: { attempt_id: attemptId, status: 'stopped' } });
+  await h.renderBuilderSession('a');
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopped');
+  h.pending.get(attemptId).resolve({ status: 'completed' });
+  await request;
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopped');
+  assert.equal(h.state.sessionActivities.get('a').terminalLabel, 'Stopped');
+  interrupt.resolve();
+  await stopping;
+  assert.equal(h.state.sessionActivities.get('a').phase, 'stopped');
 });
 
 test('a late projection cannot repaint another chat or a newer attempt', async () => {
@@ -1844,6 +1867,29 @@ function configureGM(h) {
   };
   h.state.bridge.interrupt_stream = async (...args) => h.calls.stop.push(args);
 }
+
+test('GM history hides the system contract, ready reference and provider records', async () => {
+  const h = harness();
+  configureGM(h);
+  const reply = { text: 'The gate opens.' };
+  h.state.bridge.session_history_page = async () => ({ latest_sequence: 5, messages: [
+    { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'Knock.' } },
+    { sequence: 2, message_id: 'contract', kind: 'evidence',
+      content: { kind: 'gm_system_contract', text: 'SECRET CONTRACT' } },
+    { sequence: 3, message_id: 'ready', kind: 'evidence',
+      content: { kind: 'ready_to_begin_reference', text: 'SECRET READY' } },
+    { sequence: 4, message_id: 'request', kind: 'evidence',
+      content: { kind: 'provider_request', text: 'SECRET PROVIDER' } },
+    { sequence: 5, message_id: 'reply-1', kind: 'canonical_reference', canonical_sequence: 1,
+      content: { event_type: 'talk', safe_payload: reply } },
+  ] });
+  h.state.bridge.player_projection_page = async () => [{ kind: 'talk', sequence: 1, safe_payload: reply }];
+  await h.openCampaign('campaign', 'gm');
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /Knock\./);
+  assert.match(html, /The gate opens\./);
+  assert.doesNotMatch(html, /SECRET/);
+});
 
 for (const pendingPoll of [false, true]) {
   test(`completed GM reply refreshes history after submission (pending poll: ${pendingPoll})`, async () => {
@@ -2270,7 +2316,7 @@ test('a GM turn that stopped to ask the player offers Keep trying or Stop here, 
   assert.match(html, /data-action="manual-retry"[^>]*>Keep trying/);
   assert.match(html, /data-action="leave-interrupted-turn"[^>]*>Stop here/);
   // Stop here: the card says so, and the next message continues the game without asking.
-  h.state.sessionActivities.get('gm').discardInterruptionId = 'asked-turn';
+  h.state.sessionActivities.get('gm').interruptChoice = { kind: 'left', interruptionId: 'asked-turn' };
   await h.openCampaign('campaign', 'gm');
   html = h.node('chronology').dataset.chronologyHtml;
   assert.match(html, /Stopped here\. Everything already saved stays saved\./);
@@ -2332,6 +2378,53 @@ test('GM input and retry stay with the campaign while another Builder works', as
   await building;
 });
 
+test('a campaign opening with no narration yet shows the Game Master starting, not a ready DM', async () => {
+  const h = harness();
+  configureGM(h);
+  const interview = { session_id: 'interview', role: 'builder', status: 'active', provider_id: 'test', model_id: 'test' };
+  h.state.campaigns[0].sessions.push(interview);
+  h.state.modelChoices = [{ provider_id: 'test', model_id: 'test' }];
+  h.node('chat-model-choice').value = '0';
+  const opening = deferred();
+  h.state.bridge.finalize_campaign_construction = async () => ({
+    handoff: { dm_session_id: 'gm', resulting_campaign_revision: 2 },
+    dm_attempt_id: 'attempt-campaign-start-test', dm_turn_id: 'turn', plan: { plan_revision: 1 } });
+  h.state.bridge.start_dm_session = () => opening.promise;
+  h.state.bridge.session_history_page = async () => ({ messages: [], latest_sequence: 0 });
+  await h.openCampaign('campaign', 'interview');
+  const starting = h.finalizeSelectedConstruction();
+  await h.flush();
+  await h.renderDMSession('campaign', 'gm');
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /<summary>GM activity[^]*>Starting<\/span>/);
+  assert.doesNotMatch(html, /The DM is ready/);
+  opening.resolve({ status: 'completed' });
+  await starting;
+});
+
+test('an interrupted campaign opening says the campaign is saved and offers a retry', () => {
+  const h = harness();
+  const card = h.retryCardContent({ recovery_kind: 'opening' }, 'interruption', null);
+  assert.equal(card.message, 'Campaign opening narration was interrupted. The campaign is saved; retry the opening.');
+  assert.match(card.buttons, /data-action="manual-retry">Manual Retry</);
+});
+
+for (const exit of ['Home', 'another chat']) {
+  test(`leaving a guided Interview for ${exit} puts its form back on the page, hidden`, async () => {
+    const h = harness();
+    configureGM(h);
+    const panel = h.node('construction-panel');
+    const home = { children: [], insertBefore(child) { this.children.push(child); child.parentElement = this; } };
+    h.state.constructionPanelHome = home;
+    h.node('chronology').appendChild(panel);
+    panel.hidden = false;
+    if (exit === 'Home') h.showHome();
+    else await h.openCampaign('campaign', 'gm');
+    assert.equal(panel.parentElement, home);
+    assert.equal(panel.hidden, true);
+  });
+}
+
 test('campaign opening continues in its GM session after navigation to Builder', async () => {
   const h = harness();
   configureGM(h);
@@ -2360,7 +2453,7 @@ test('campaign opening continues in its GM session after navigation to Builder',
   assert.equal(h.state.activeSessionId, 'b');
   assert.equal(h.node('player-input').value, 'My draft');
   assert.equal(h.state.sessionActivities.get('gm').phase, 'completed');
-  // The next interview hands off as well, with no model guidance go-ahead (#561), and the
+  // The next interview hands off as well, with no model guidance go-ahead, and the
   // handoff control is usable again afterwards.
   const next = [];
   h.state.bridge.finalize_campaign_construction = async (...args) => { next.push(args); throw new Error('stop'); };
@@ -3050,6 +3143,48 @@ for (const navigateAway of [false, true]) {
     }
   });
 }
+
+test('a late campaign index read never replaces a newer one, and a failed read keeps the list', async () => {
+  const h = harness();
+  const reads = [];
+  h.state.bridge.campaign_index = () => { const read = deferred(); reads.push(read); return read.promise; };
+  const older = h.refreshCampaignIndex();
+  const newer = h.refreshCampaignIndex();
+  const fresh = [{ campaign_id: 'fresh', lifecycle: 'active', display_name: 'Fresh' }];
+  reads[1].resolve(fresh);
+  await h.flush();
+  reads[0].resolve([{ campaign_id: 'stale', lifecycle: 'active', display_name: 'Stale' }]);
+  await Promise.all([older, newer]);
+  assert.equal(h.state.campaigns, fresh);
+  assert.equal(h.state.campaignIndexStatus, 'ready');
+  h.state.bridge.campaign_index = async () => { throw new Error('index unavailable'); };
+  await h.refreshCampaignIndex();
+  assert.equal(h.state.campaignIndexStatus, 'error');
+  assert.equal(h.state.campaigns, fresh);
+});
+
+test('navigation refreshes never overlap, and a finished or failed one frees the next', async () => {
+  const h = harness();
+  const reads = [];
+  h.state.bridge.campaign_index = () => { const read = deferred(); reads.push(read); return read.promise; };
+  const first = h.refreshNavigationIndexes();
+  const overlapping = h.refreshNavigationIndexes();
+  await h.flush();
+  assert.equal(reads.length, 1);
+  reads.forEach(read => read.resolve([]));
+  await Promise.all([first, overlapping]);
+  h.state.bridge.builder_chat_index = async () => { throw new Error('chat index unavailable'); };
+  const second = h.refreshNavigationIndexes();
+  await h.flush();
+  assert.equal(reads.length, 2);
+  reads[1].resolve([]);
+  await second;
+  const third = h.refreshNavigationIndexes();
+  await h.flush();
+  assert.equal(reads.length, 3);
+  reads[2].resolve([]);
+  await third;
+});
 
 for (const indexStatus of ['loading', 'error']) {
   test(`campaign index ${indexStatus} is distinct from an empty library and can recover`, async () => {
