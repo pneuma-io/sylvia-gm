@@ -3,14 +3,60 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  if (root) root.SylviaCampaignRulesUpdate = api;
+  if (root) /** @type {any} */ (root).SylviaCampaignRulesUpdate = api;
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
 
+  /**
+   * @typedef {object} RulesCandidate
+   * @property {string} candidate_id
+   * @property {string} label
+   * @property {string} closure_sha256
+   */
+  /**
+   * @typedef {object} RulesOptions
+   * @property {string} current_label
+   * @property {RulesCandidate[]} [candidates]
+   */
+  /**
+   * @typedef {object} RulesChange
+   * @property {string} package_id
+   * @property {string} from_version
+   * @property {string} to_version
+   * @property {string[]} changed_files
+   */
+  /**
+   * The owner's preview of one candidate; `confirmation` hashes the rest.
+   * @typedef {object} RulesPreview
+   * @property {string} campaign_id
+   * @property {string} campaign_name
+   * @property {string} candidate_id
+   * @property {number} expected_revision
+   * @property {string} expected_lock_id
+   * @property {string} current_label
+   * @property {string} selected_label
+   * @property {RulesChange[]} [changes]
+   * @property {string[]} [added_panels]
+   * @property {{ message: string, path: string }[]} [conflicts]
+   * @property {boolean} compatible
+   * @property {string} recovery
+   * @property {string} confirmation
+   */
+  /**
+   * @typedef {object} RulesUpdateMount
+   * @property {HTMLElement} root
+   * @property {() => any} bridge
+   * @property {() => string | null} campaign  the campaign a review may act on, or null
+   * @property {(campaignId: string) => Promise<void>} adopted
+   */
+
+  /** @param {RulesUpdateMount} options */
   function mount({ root, bridge, campaign, adopted }) {
-    let reviewed = null,
-      operationId = null,
-      generation = 0;
+    /** @type {RulesPreview | null} */
+    let reviewed = null;
+    /** @type {string | null} */
+    let operationId = null;
+    let generation = 0;
     const doc = root.ownerDocument;
     root.innerHTML =
       '<h3>Update campaign rules</h3>' +
@@ -24,16 +70,23 @@
       '<button type="button" class="btn btn-primary" data-rules="adopt" hidden>Adopt reviewed version</button>' +
       '<button type="button" class="btn btn-secondary" data-rules="cancel" hidden>Cancel review</button>' +
       '<p data-rules="status" role="status" aria-live="polite"></p>';
-    const el = (name) => root.querySelector(`[data-rules="${name}"]`);
+    /** @param {string} name */
+    const el = (name) => /** @type {HTMLElement} */ (root.querySelector(`[data-rules="${name}"]`));
+    /** @param {string} text */
     const status = (text) => {
       el('status').textContent = text;
     };
     // The desktop host rejects with "owner_code: message"; show only the owner's words.
-    const words = (error) =>
+    const words = (/** @type {any} */ error) =>
       String(error?.message || error || '')
         .replace(/^Error:\s*/, '')
         .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
         .trim();
+    /**
+     * @param {HTMLElement} parent
+     * @param {string} tag
+     * @param {string} value
+     */
     const text = (parent, tag, value) => {
       const node = doc.createElement(tag);
       node.textContent = value;
@@ -53,6 +106,10 @@
       if (!id) throw new Error('Select an active campaign first.');
       return id;
     }
+    /**
+     * @param {string} id
+     * @param {number} request
+     */
     function current(id, request) {
       return campaign() === id && request === generation;
     }
@@ -64,7 +121,7 @@
       try {
         const id = context();
         status('Reading installed versions…');
-        const result = await bridge().campaign_rules_update_options(id);
+        const result = /** @type {RulesOptions} */ (await bridge().campaign_rules_update_options(id));
         if (!current(id, request)) return;
         el('versions').replaceChildren();
         (result.candidates || []).forEach((item) => {
@@ -96,7 +153,7 @@
         const id = context(),
           selected = el('versions').value;
         status('Checking compatibility…');
-        const result = await bridge().preview_campaign_rules_update(id, selected);
+        const result = /** @type {RulesPreview} */ (await bridge().preview_campaign_rules_update(id, selected));
         if (!current(id, request) || el('versions').value !== selected) return;
         reviewed = result;
         operationId = `rules-update-${crypto.randomUUID()}`;

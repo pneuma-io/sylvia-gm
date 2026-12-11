@@ -2,22 +2,24 @@
 (() => {
   'use strict';
 
-  // The audit window reaches the host only through host-commands.js.
+  /** @typedef {Record<string, any>} AuditRecord one Full Audit record as the host reports it */
   const tauriInvoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
   const invoke = tauriInvoke && window.SylviaHost.using(tauriInvoke);
   const listen = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
+  /** @type {AuditRecord[]} */
   const records = [];
   let paused = false;
   let polling = false;
   let nextIndex = 0;
+  /** @type {number | null} */
   let pageEnd = null;
   let totalCount = 0;
 
   // An element by id; each caller knows which kind it asked for.
   /** @type {(id: string) => any} */
   const $ = (id) => document.getElementById(id);
-  const text = (value) => (value == null ? '' : String(value));
-  const lowerJson = (value) => text(JSON.stringify(value)).toLowerCase();
+  const text = (/** @type {unknown} */ value) => (value == null ? '' : String(value));
+  const lowerJson = (/** @type {unknown} */ value) => text(JSON.stringify(value)).toLowerCase();
 
   function clearRecords() {
     records.length = 0;
@@ -27,6 +29,7 @@
     render();
   }
 
+  /** @param {AuditRecord} record */
   function privateReasoning(record) {
     const haystack = [record.kind, record.input_stage, record.output_stage, record.role]
       .map((value) => text(value).toLowerCase())
@@ -34,6 +37,10 @@
     return haystack.includes('reasoning') || haystack.includes('private');
   }
 
+  /**
+   * @param {AuditRecord} record
+   * @param {string[]} names
+   */
   function firstValue(record, names) {
     for (const name of names) {
       if (record && record[name] != null) return record[name];
@@ -41,6 +48,7 @@
     return null;
   }
 
+  /** @param {AuditRecord} record */
   function recordMeta(record) {
     const values = [
       firstValue(record, ['input_stage', 'output_stage', 'stage']),
@@ -54,6 +62,10 @@
     return values.length ? values.map(text).join(' · ') : 'No correlation fields supplied';
   }
 
+  /**
+   * @param {AuditRecord} record
+   * @param {number} index
+   */
   function makeRecord(record, index) {
     const details = document.createElement('details');
     details.className = 'record';
@@ -169,6 +181,7 @@
   }
 
   $('audit-search').addEventListener('input', render);
+  /** @param {number | null} end */
   function showPage(end) {
     if (polling) return;
     pageEnd = end;
@@ -189,7 +202,7 @@
   });
 
   if (listen) {
-    void listen('admin-full-audit-changed', (event) => {
+    void listen('admin-full-audit-changed', (/** @type {{ payload?: { enabled?: boolean } }} */ event) => {
       if (!event.payload || event.payload.enabled !== true) {
         clearRecords();
         $('audit-status').textContent = 'Full Audit is disabled. Enable it in Settings → Admin.';

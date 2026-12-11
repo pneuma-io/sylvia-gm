@@ -484,7 +484,7 @@ test('the Linux app says dictation is not available yet and keeps its button off
   }
 });
 
-// Sylvia sets up its own copy of Claude Code on Linux as on Windows (issue 170).
+// Sylvia sets up its own copy of Claude Code on Linux as on Windows.
 test('a Linux host is offered the same Claude Code setup as Windows', async () => {
   const browser = await chromium.launch();
   try {

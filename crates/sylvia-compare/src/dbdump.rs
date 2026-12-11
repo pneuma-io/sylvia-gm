@@ -114,7 +114,7 @@ fn text_value(text: &str) -> Json {
     if trimmed.starts_with('{') || trimmed.starts_with('[') {
         if let Ok(parsed) = serde_json::from_str::<Json>(text) {
             // Equal values stored with different encodings are a real difference for anything
-            // hashed later. Record which Python encoding reproduces the stored text exactly;
+            // hashed later. Record which JSON formatting reproduces the stored text exactly;
             // that survives run-specific identifiers inside the payload, which a hash of the
             // text would not.
             let mut wrapped = JsonMap::new();
@@ -126,7 +126,8 @@ fn text_value(text: &str) -> Json {
     Json::String(text.to_owned())
 }
 
-/// Name the `json.dumps` options that reproduce `text` from its parsed value, or `other`.
+/// Name the JSON formatting ([`sylvia_base::json::Dump`]) that reproduces `text` from its parsed
+/// value, or `other`.
 pub fn encoding_of(text: &str, parsed: &Json) -> &'static str {
     use sylvia_base::json::{dumps, Dump};
     let candidates = [

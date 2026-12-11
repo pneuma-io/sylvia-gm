@@ -1,9 +1,9 @@
-//! Every YAML file Sylvia ships or tests reads to the same values as on main before #625.
+//! Every YAML file Sylvia ships or tests reads to the same values as the recorded snapshot.
 //!
 //! The corpus is every `.yaml`/`.yml` file in the repository and every YAML member of every
 //! `.sylvia-gm-package` archive in it, each distinct content once. For each, the snapshot
 //! (`vectors/yaml_corpus.json`) holds the SHA-256 of the canonical JSON of the loaded value in a
-//! typed form (`typed`), as main's two loaders read it before the YAML loader was replaced (#625).
+//! typed form (`typed`), as both loaders read it when the snapshot was recorded.
 //!
 //! The snapshot is matched by content, so a text keeps its check wherever it lives: after a
 //! package bump, 0.4.1's shipped texts are read from `tests/fixtures/shipped-0.4.1`. A text main
@@ -204,7 +204,7 @@ fn every_shipped_and_test_yaml_reads_to_main_values() {
     assert!(differences.is_empty(), "{} inputs differ:\n{}", differences.len(), differences.join("\n"));
 }
 
-/// The decided YAML 1.1 edge cases (#625): implicit typing, the tags Sylvia does not read,
+/// The decided YAML 1.1 edge cases: implicit typing, the tags Sylvia does not read,
 /// merge keys, repeated keys, several documents, aliases, and parser leniencies. Each text's
 /// outcome under main's two loaders is in `vectors/yaml_edges.json`; a later change to a row is
 /// a reviewed difference (`docs/rust-port/differences.md`, "YAML").

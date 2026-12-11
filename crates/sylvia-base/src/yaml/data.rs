@@ -1,13 +1,13 @@
 //! [`Data`]: a loaded YAML value as an owned tree, for code that reads, edits and writes back
-//! documents (Sylvia's `config.yaml`), as Python code handles the dicts `yaml.safe_load` returns.
+//! documents (Sylvia's `config.yaml`).
 //!
-//! [`Loaded`] keeps containers in an arena so that an alias is the same object, as in Python.
-//! [`Data`] does not: a container the document reaches twice becomes two equal copies, and a
+//! [`Loaded`] keeps containers in an arena so that an alias is the same container. [`Data`] does
+//! not: a container the document reaches twice becomes two equal copies, and a
 //! document that contains itself is refused (`Loaded::to_data`).
 
 use super::value::{key_eq, Date, DateTime, Loaded, Object, ObjectId, Value};
 
-/// One owned value, with Python's types.
+/// One owned value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Data {
     None,
@@ -20,9 +20,9 @@ pub enum Data {
     DateTime(DateTime),
     Tuple(Vec<Data>),
     List(Vec<Data>),
-    /// A `dict` in insertion order.
+    /// A mapping in insertion order.
     Dict(Vec<(Data, Data)>),
-    /// A `set` in its iteration order.
+    /// A set in insertion order.
     Set(Vec<Data>),
 }
 
@@ -121,7 +121,7 @@ impl Data {
         }
     }
 
-    /// The text, if it is a `str`.
+    /// The text, if it is a string.
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Data::Str(text) => Some(text),
@@ -129,7 +129,7 @@ impl Data {
         }
     }
 
-    /// The pairs, if it is a `dict`.
+    /// The pairs, if it is a mapping.
     pub fn as_dict(&self) -> Option<&[(Data, Data)]> {
         match self {
             Data::Dict(pairs) => Some(pairs),
@@ -137,7 +137,7 @@ impl Data {
         }
     }
 
-    /// The pairs to change, if it is a `dict`.
+    /// The pairs to change, if it is a mapping.
     pub fn as_dict_mut(&mut self) -> Option<&mut Vec<(Data, Data)>> {
         match self {
             Data::Dict(pairs) => Some(pairs),
@@ -145,17 +145,17 @@ impl Data {
         }
     }
 
-    /// `mapping.get(key)` for a `dict` (Python's key equality).
+    /// The value under `key` in a mapping, keys compared as [`data_key_eq`] does.
     pub fn get(&self, key: &Data) -> Option<&Data> {
         self.as_dict()?.iter().find(|(existing, _)| data_key_eq(existing, key)).map(|(_, value)| value)
     }
 
-    /// `mapping.get("key")`.
+    /// The value under a string key in a mapping.
     pub fn get_str(&self, key: &str) -> Option<&Data> {
         self.get(&Data::Str(key.to_owned()))
     }
 
-    /// Whether it is hashable (`collections.abc.Hashable`).
+    /// Whether it can be a mapping key.
     pub fn hashable(&self) -> bool {
         match self {
             Data::List(_) | Data::Dict(_) | Data::Set(_) => false,
@@ -165,7 +165,7 @@ impl Data {
     }
 }
 
-/// Python's `==` for two hashable values, as a `dict` compares keys ([`key_eq`]).
+/// Whether two keys are the same key ([`key_eq`]).
 pub fn data_key_eq(a: &Data, b: &Data) -> bool {
     fn scalar(data: &Data) -> Option<Value> {
         Some(match data {

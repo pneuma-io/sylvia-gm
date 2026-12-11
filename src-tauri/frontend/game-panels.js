@@ -142,11 +142,9 @@
   function existingPanelHost() {
     return panelHost;
   }
-  // Tell detached panel windows the main window's current presentation.
   function publishPanelWorkspace() {
     if (panelHost && !panelHost.isChild) void panelHost.publish().catch(() => {});
   }
-  // The campaign, session and Ruleset the panels last rendered for.
   function currentPanelRenderContext() {
     return panelRenderContext;
   }
@@ -1327,7 +1325,7 @@
       `${display?.kind === 'drone' ? ' data-token-kind="drone"' : ''} aria-hidden="true">${escapeHtml(actorInitials(name || id))}</span>`
     );
   }
-  // ---- Game panel suite (accepted mockup ebf068e6): shared presentation pieces. Every value comes from the
+  // ---- Game panel suite: shared presentation pieces. Every value comes from the
   // projection; an absent maximum shows the number alone and never becomes a guessed bar. ----
   const SUITE_ICON = {
     stand:
@@ -1871,7 +1869,7 @@
         }))
       : [];
     // A redraw replaces every panel. Within the same campaign and session, keep where the player had scrolled: the
-    // column the panels sit in and each panel's own content (a hand choice once threw both back to the top).
+    // column the panels sit in and each panel's own content.
     const savedScroll = sameCharacterScope ? capturePanelScroll(container) : null;
     const nativeProjection = nativePanelProjection(projection);
     if (state.panelProjectionSource !== nativeProjection) state.panelActionChecks.clear();

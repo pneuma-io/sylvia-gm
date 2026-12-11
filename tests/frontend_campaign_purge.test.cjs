@@ -1,4 +1,4 @@
-// #620: Delete permanently asks the player to type DELETE; the owner still receives its exact
+// Delete permanently asks the player to type DELETE; the owner still receives its exact
 // confirmation, `permanently purge <campaign id>`.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

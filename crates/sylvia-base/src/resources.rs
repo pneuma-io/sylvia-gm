@@ -1,9 +1,5 @@
-//! Where a packaged build keeps the files Sylvia ships beside its programs.
-//!
-//! Python's frozen owner carried these files inside its one-file bundle (PyInstaller's
-//! `--add-data`), at the same paths they have in the repository. The Rust programs ship them in
-//! a `resources` folder instead, staged by `cargo xtask stage-owner` (xtask/src/stage.rs) with the
-//! repository's relative paths (`rulesets/srd-lite/...`, `campaign-plans/...`,
+//! Where a packaged build keeps the files Sylvia ships beside its programs: a `resources` folder,
+//! staged by `cargo xtask stage-owner` (xtask/src/stage.rs) with the repository's relative paths (`rulesets/srd-lite/...`, `campaign-plans/...`,
 //! `app-data/campaign/...`, `config/config.yaml`, `webui/...`) and a marker file,
 //! [`MARKER`], at its top.
 //!

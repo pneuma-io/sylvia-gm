@@ -4,7 +4,7 @@
 //! Sylvia's reading rules, on top of JSON itself:
 //! - integers stay integers and floats stay floats; `-0` is the integer `0`;
 //! - an integer outside `i64`/`u64`, an escaped lone surrogate and nesting of 128 levels or more
-//!   are refused (`docs/rust-port/differences.md` rows 1, 3 and 4);
+//!   are refused (`docs/rust-port/differences.md` D13);
 //! - a key repeated in one object keeps its first position and its last value, unless the caller
 //!   refuses duplicates;
 //! - [`loads`] refuses `NaN`, `Infinity`, `-Infinity` and numbers beyond the float range;
@@ -49,7 +49,7 @@ pub enum HookFailure {
     Constant(&'static str),
     /// This key appears twice in one object, and duplicates are refused.
     Duplicate(String),
-    /// JSON a `serde_json` value cannot hold (differences rows 1, 3 and 4).
+    /// JSON a `serde_json` value cannot hold.
     Unsupported(CodedError),
 }
 
@@ -286,7 +286,7 @@ mod tests {
         assert_eq!(loads_hooked("[1e999, Infinity]", refused), Err(HookFailure::Constant("Infinity")));
         // An overflowing number is not a literal: read as null even when literals are refused.
         assert!(loads_hooked("[1e999]", refused).unwrap().non_finite);
-        // A replaced value no longer counts.
+        // A repeated key's replaced value is not counted.
         assert!(!loads_hooked(r#"{"a":NaN,"a":1}"#, HookPolicy::default()).unwrap().non_finite);
         // `loads` reads none of them.
         assert!(loads("[NaN]").is_err());
