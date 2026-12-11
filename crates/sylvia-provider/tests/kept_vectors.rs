@@ -123,8 +123,7 @@ fn continuations() {
         }
     }
     for case in vectors["extends"].as_array().unwrap() {
-        let ours =
-            process::extends(case["history"].as_array().unwrap(), case["held"].as_array().unwrap());
+        let ours = process::extends(case["history"].as_array().unwrap(), case["held"].as_array().unwrap());
         assert_eq!(ours, case["extends"].as_bool().unwrap(), "{case}");
     }
     for (value, expected) in vectors["process_settings"].as_object().unwrap() {

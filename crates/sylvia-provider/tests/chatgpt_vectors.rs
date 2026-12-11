@@ -17,12 +17,12 @@ use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::chatgpt::account::{subscription_model_facts, ChatGPTAccount};
 use sylvia_provider::chatgpt::process::{self, CodexConnection, CodexError};
-use sylvia_provider::runtime_process::resolve_path;
 use sylvia_provider::config::chatgpt_settings::{self, ChatGPTSettingsError};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::config::protection::{self, Seal};
 use sylvia_provider::config::provider_settings::ConfigSources;
 use sylvia_provider::config::ConfigFailure;
+use sylvia_provider::runtime_process::resolve_path;
 use sylvia_provider::timestamp;
 
 fn vectors() -> Value {

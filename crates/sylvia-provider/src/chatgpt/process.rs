@@ -4,11 +4,11 @@
 //! another Codex profile, or forwards a server request to a host tool. Raw server errors and
 //! standard error are never surfaced, because they may contain secrets.
 
+use crate::runtime_process::which;
 use crate::runtime_process::{self, allowed_variables, set_variable, Spawn, TextLines};
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
-use crate::runtime_process::which;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, ChildStdin};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

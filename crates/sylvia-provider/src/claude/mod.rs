@@ -16,28 +16,23 @@ pub mod install;
 pub mod process;
 pub mod transcript;
 
-use crate::runtime_process::resolve_path;
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
 use crate::json_value::{is_set, text_of, Malformed};
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
+use crate::runtime_process::resolve_path;
 use crate::types::{
     CacheUsage, LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall,
 };
+use futures_util::StreamExt;
 use process::{
     continuation, documented_context_window, find_runtime, kept_processes, native_environment,
     process_setting, runtime_version, ClaudeConnection, ContinuationError, ContinuationMismatch, Delivery,
     KeptProcess, KeptState, RuntimeEvent, DOCUMENTED_CONTEXT_WINDOW_AT, KEPT_SESSION, PERSISTENT,
     PROCESS_SWITCH,
 };
-use transcript::{
-    collect, collect_answer, delete_session, object, prepare_request, random_uuid4, remove_debug_logs,
-    remove_step_folder, session_files, sweep, take_native_route, tool_search, wait_for_flush,
-    NativeCollection, NativeRoute, RecordIds, PREFIX, TOOL_SEARCH, TRANSIENT_SESSION, WEB_SEARCH,
-};
-use futures_util::StreamExt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -46,6 +41,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
+use transcript::{
+    collect, collect_answer, delete_session, object, prepare_request, random_uuid4, remove_debug_logs,
+    remove_step_folder, session_files, sweep, take_native_route, tool_search, wait_for_flush,
+    NativeCollection, NativeRoute, RecordIds, PREFIX, TOOL_SEARCH, TRANSIENT_SESSION, WEB_SEARCH,
+};
 
 /// The context ledger's continue record text, which a kept process may skip.
 pub const CONTINUE_RECORD_TEXT: &str = "SYLVIA_GM_CONTINUE (application invocation, not player speech): Continue the response to the saved Sylvia conversation, using the committed tool results above.";

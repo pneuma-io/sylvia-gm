@@ -12,8 +12,8 @@ use super::provider_writes::{refresh_subscription_reasoning, save_provider_setti
 use super::{ConfigFailure, Data};
 use crate::chatgpt::account::ChatGPTAccount;
 use crate::chatgpt::process::{CodexConnection, CodexError};
-use crate::runtime_process::resolve_path;
 use crate::json_value::text_of;
+use crate::runtime_process::resolve_path;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};

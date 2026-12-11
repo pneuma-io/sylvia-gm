@@ -10,7 +10,9 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_provider::anthropic::{
     server_web_search_tool, AnthropicEnvironment, AnthropicProvider, PAUSE_TURN,
 };
-use sylvia_provider::claude::transcript::{builtin_tools, prepare_request, RecordIds, TOOL_SEARCH, WEB_SEARCH};
+use sylvia_provider::claude::transcript::{
+    builtin_tools, prepare_request, RecordIds, TOOL_SEARCH, WEB_SEARCH,
+};
 use sylvia_provider::http::{ScriptedReply, ScriptedTransport};
 use sylvia_provider::openai_compat::{OpenAICompatProvider, SdkEnvironment};
 use sylvia_provider::provider::{wants_native_web_search, NATIVE_WEB_SEARCH};

@@ -868,7 +868,9 @@ impl KeptProcesses {
                 candidates
                     .iter()
                     .filter(|kept| {
-                        kept.model == model && kept.system == system && kept.held_first().as_ref() == history.first()
+                        kept.model == model
+                            && kept.system == system
+                            && kept.held_first().as_ref() == history.first()
                     })
                     .cloned(),
             );

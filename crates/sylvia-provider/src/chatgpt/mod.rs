@@ -21,11 +21,6 @@ pub mod account;
 pub mod process;
 pub mod thread;
 
-use thread::{
-    app_server_request, call_tail, continuation_failed, in_place_answer, kept_threads, prose_tail,
-    reported_usage, thread_setting, usage_figures, KeptThread, KeptThreadMismatch, PendingCall, ThreadState,
-    DRAFT_KEEPING_VALUE, THREAD_MODES, TURN_MOVED_ON, USAGE_REPORT_SECONDS, USAGE_SETTLE_SECONDS,
-};
 use crate::config::env::Environment;
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs};
 use crate::context_mode::take_ledger_request;
@@ -35,8 +30,8 @@ use crate::hooks::{HookContext, HookManager};
 use crate::json_value::is_set;
 use crate::json_value::text_of;
 use crate::lifecycle::{monotonic_ns, LifecycleTiming};
-use crate::runtime_process::resolve_path;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
+use crate::runtime_process::resolve_path;
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
 use process::{CodexConnection, CodexError};
@@ -46,6 +41,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
+use thread::{
+    app_server_request, call_tail, continuation_failed, in_place_answer, kept_threads, prose_tail,
+    reported_usage, thread_setting, usage_figures, KeptThread, KeptThreadMismatch, PendingCall, ThreadState,
+    DRAFT_KEEPING_VALUE, THREAD_MODES, TURN_MOVED_ON, USAGE_REPORT_SECONDS, USAGE_SETTLE_SECONDS,
+};
 
 const PROVIDER_KEY: &str = "chatgpt_subscription";
 /// How long a runtime call waits for its reply.

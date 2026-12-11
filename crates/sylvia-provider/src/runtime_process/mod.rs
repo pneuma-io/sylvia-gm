@@ -308,52 +308,6 @@ pub fn allowed_variables(source: &[(OsString, OsString)], allowed: &[&str]) -> V
         .collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn lines(data: &[u8], limit: Option<usize>) -> Vec<Result<String, String>> {
-        let mut reader = TextLines::new(data);
-        let mut out = Vec::new();
-        loop {
-            match reader.read_line(limit) {
-                Ok(Some(line)) => out.push(Ok(line)),
-                Ok(None) => return out,
-                Err(error) => {
-                    out.push(Err(format!("{error:?}")));
-                    return out;
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn universal_newlines_as_text_mode_reads_them() {
-        assert_eq!(
-            lines(b"a\nb\r\nc\rd", None),
-            vec![Ok("a\n".into()), Ok("b\n".into()), Ok("c\n".into()), Ok("d".into())]
-        );
-        assert_eq!(
-            lines("\u{e9}t\u{e9}\n".as_bytes(), Some(2)),
-            vec![Ok("\u{e9}t".into()), Ok("\u{e9}\n".into())]
-        );
-        assert_eq!(lines(b"\xff\n", None), vec![Err("Decode".into())]);
-        // The bad byte fails the whole read it arrived in.
-        assert_eq!(lines(b"ok\n\xff\n", None), vec![Err("Decode".into())]);
-    }
-
-    #[test]
-    fn frames_end_with_the_platform_separator() {
-        assert_eq!(LINE_SEPARATOR, if cfg!(windows) { "\r\n" } else { "\n" });
-        let frame = frame(&serde_json::json!({"type": "user", "text": "\u{e9}"}));
-        assert_eq!(
-            String::from_utf8(frame).unwrap(),
-            format!("{{\"type\": \"user\", \"text\": \"\\u00e9\"}}{LINE_SEPARATOR}")
-        );
-        assert_eq!(decode_output(b"1\r\n2\r3\xff"), "1\n2\n3\u{fffd}");
-    }
-}
-
 /// Finds a bare command name on `PATH` (and `PATHEXT` on Windows) as given.
 pub fn which(command: &str, path: Option<&OsStr>, pathext: Option<&str>) -> Option<PathBuf> {
     let path = match path {
@@ -451,4 +405,50 @@ pub fn resolve_path(path: &Path) -> PathBuf {
         }
     }
     resolved
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lines(data: &[u8], limit: Option<usize>) -> Vec<Result<String, String>> {
+        let mut reader = TextLines::new(data);
+        let mut out = Vec::new();
+        loop {
+            match reader.read_line(limit) {
+                Ok(Some(line)) => out.push(Ok(line)),
+                Ok(None) => return out,
+                Err(error) => {
+                    out.push(Err(format!("{error:?}")));
+                    return out;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn universal_newlines_as_text_mode_reads_them() {
+        assert_eq!(
+            lines(b"a\nb\r\nc\rd", None),
+            vec![Ok("a\n".into()), Ok("b\n".into()), Ok("c\n".into()), Ok("d".into())]
+        );
+        assert_eq!(
+            lines("\u{e9}t\u{e9}\n".as_bytes(), Some(2)),
+            vec![Ok("\u{e9}t".into()), Ok("\u{e9}\n".into())]
+        );
+        assert_eq!(lines(b"\xff\n", None), vec![Err("Decode".into())]);
+        // The bad byte fails the whole read it arrived in.
+        assert_eq!(lines(b"ok\n\xff\n", None), vec![Err("Decode".into())]);
+    }
+
+    #[test]
+    fn frames_end_with_the_platform_separator() {
+        assert_eq!(LINE_SEPARATOR, if cfg!(windows) { "\r\n" } else { "\n" });
+        let frame = frame(&serde_json::json!({"type": "user", "text": "\u{e9}"}));
+        assert_eq!(
+            String::from_utf8(frame).unwrap(),
+            format!("{{\"type\": \"user\", \"text\": \"\\u00e9\"}}{LINE_SEPARATOR}")
+        );
+        assert_eq!(decode_output(b"1\r\n2\r3\xff"), "1\n2\n3\u{fffd}");
+    }
 }

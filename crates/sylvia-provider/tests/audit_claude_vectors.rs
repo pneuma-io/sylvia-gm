@@ -23,12 +23,12 @@ use std::sync::{Arc, Mutex};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::chat::ChatError;
+use sylvia_provider::claude::process::{self, Platform};
 use sylvia_provider::claude::transcript::{self, RecordIds};
 use sylvia_provider::claude::ClaudeProvider;
-use sylvia_provider::claude::process::{self, Platform};
-use sylvia_provider::runtime_process::resolve_path;
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::provider::BoxFuture;
+use sylvia_provider::runtime_process::resolve_path;
 use sylvia_provider::types::{transport, ModelInfo, ProviderResponse, ProviderStreamChunk};
 use sylvia_provider::{Provider, ProviderRequest};
 
@@ -272,8 +272,7 @@ async fn run_case(case: &Value, now: &str) -> Vec<String> {
     if case["no_runtime"] != json!(true) {
         let install = home.join("install").join("2.1.322");
         std::fs::create_dir_all(&install).unwrap();
-        std::fs::copy(std::env::current_exe().unwrap(), install.join(process::executable_name()))
-            .unwrap();
+        std::fs::copy(std::env::current_exe().unwrap(), install.join(process::executable_name())).unwrap();
     }
     std::fs::write(home.join("standin.json"), json!({"runs": case["runs"]}).to_string()).unwrap();
     let wire = case["model"].as_str().unwrap();

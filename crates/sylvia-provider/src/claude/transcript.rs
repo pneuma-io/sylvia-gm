@@ -655,7 +655,8 @@ fn remove(path: &Path) -> bool {
 
 /// Is `path` (resolved) inside `home` (resolved)? Case-insensitive on Windows.
 pub fn inside(path: &Path, home: &Path) -> bool {
-    let (path, home) = (crate::runtime_process::resolve_path(path), crate::runtime_process::resolve_path(home));
+    let (path, home) =
+        (crate::runtime_process::resolve_path(path), crate::runtime_process::resolve_path(home));
     if cfg!(windows) {
         let lower = |path: &Path| PathBuf::from(path.to_string_lossy().to_lowercase());
         return lower(&path).starts_with(lower(&home));

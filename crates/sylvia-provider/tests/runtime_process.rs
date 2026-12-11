@@ -17,8 +17,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use sylvia_base::Json;
-use sylvia_provider::claude::process::{self, ClaudeConnection, Platform, RuntimeEvent};
 use sylvia_provider::chatgpt::process::{self as codex, CodexConnection, CodexError};
+use sylvia_provider::claude::process::{self, ClaudeConnection, Platform, RuntimeEvent};
 use sylvia_provider::runtime_process::{self, Captured, RunError, LINE_SEPARATOR};
 
 const SCRIPT: &str = "fake-script.json";
@@ -179,11 +179,7 @@ fn class_of(error: &sylvia_provider::ProviderError) -> &'static str {
 
 fn context_windows() {
     for case in vectors()["context_windows"].as_array().unwrap() {
-        assert_eq!(
-            process::documented_context_window(&case["model"]),
-            case["window"].as_i64(),
-            "{case}"
-        );
+        assert_eq!(process::documented_context_window(&case["model"]), case["window"].as_i64(), "{case}");
     }
 }
 
@@ -438,8 +434,7 @@ fn claude_process_behaviour() {
 
 fn oversized_frame() {
     let workspace = folder("oversized");
-    let line =
-        format!("{{\"type\": \"big\", \"text\": \"{}\"}}\n", "x".repeat(process::MAX_FRAME_BYTES));
+    let line = format!("{{\"type\": \"big\", \"text\": \"{}\"}}\n", "x".repeat(process::MAX_FRAME_BYTES));
     let connection = claude(&workspace, json!([{"write": line}, {"exit": 0}]));
     connection.start().expect("starts");
     let events = events_until_exit(&connection);

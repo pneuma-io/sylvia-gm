@@ -256,7 +256,8 @@ fn install_plan_snapshot(
 /// readable archive (`import_repair_sessions.offer_import_repair`).
 pub async fn handle_install_package_file(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let unavailable = || CodedError::rejected(UNAVAILABLE);
-    let source = sylvia_provider::runtime_process::resolve_path(&expand_user(&required(params, "source_path")?));
+    let source =
+        sylvia_provider::runtime_process::resolve_path(&expand_user(&required(params, "source_path")?));
     // `source.is_file()` is false for anything it cannot stat.
     if !source.is_file() {
         return Err(unavailable());

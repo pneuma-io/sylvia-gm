@@ -4,13 +4,13 @@
 //! call's usage, whether a request answers a kept thread's call ([`call_tail`],
 //! [`in_place_answer`]), and the process-wide pool of idle runtime threads ([`KeptThreads`]).
 
-use crate::claude::process::Timer;
 use super::process::CodexConnection;
-use crate::runtime_process::resolve_path;
+use crate::claude::process::Timer;
 use crate::config::env::Environment;
 use crate::error::{ErrorKind, ProviderError};
 use crate::hooks::LateUsageListener;
 use crate::json_value::text_of;
+use crate::runtime_process::resolve_path;
 use crate::types::{CacheUsage, ProviderResponse, TokenUsage};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
