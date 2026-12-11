@@ -405,7 +405,7 @@
     return (Number(a.order) || 0) - (Number(b.order) || 0) || String(a.id).localeCompare(String(b.id));
   }
 
-  // #269: is this saved layout the fallback arrangement the store built by itself (one row per surface
+  // Is this saved layout the fallback arrangement the store built by itself (one row per surface
   // or group, later surfaces appended below), untouched by the player since? Every change a player can
   // make leaves a trace here: a move makes new node ids or changes what a node holds, a divider changes
   // a ratio, closing hides, resizing records a size, and a window is a window. Saved layouts carry no

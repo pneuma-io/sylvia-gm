@@ -1,4 +1,4 @@
-// The page's side of the host command contract (#632). host-commands.js lists every desktop host
+// The page's side of the host command contract. host-commands.js lists every desktop host
 // command with its arguments (src-tauri's host_command_contract test checks that list against
 // the host). These checks hold every page script to that list: the bridge sends only listed
 // commands with listed arguments and every required one, the page calls only bridge methods that
@@ -74,6 +74,22 @@ test('the bridge sends only listed commands, only listed arguments, and every re
       assert.ok(args[key] !== undefined, `${method} sends ${command} without its required argument ${key}`);
     }
   }
+});
+
+test('a session submission reaches the host with each field under its host argument name', async () => {
+  const calls = [];
+  const window = { __TAURI__: { core: { invoke: async (command, args) => { calls.push({ command, args }); return {}; } } } };
+  await loadHost(window).createBridge().submit_session_input({
+    session_id: 'session', turn_id: 'turn', attempt_id: 'attempt', message_id: 'message', user_text: 'Knock.',
+    ooc_text: 'Keep it brief', allow_public_web: false,
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, 'submit_session_input');
+  assert.deepEqual({ ...calls[0].args }, {
+    sessionId: 'session', turnId: 'turn', attemptId: 'attempt', messageId: 'message', userText: 'Knock.',
+    oocText: 'Keep it brief', allowPublicWeb: false, builderStart: false, playerActionId: null,
+    automaticResponse: false, redirectInterruptionId: null, discardInterruption: false, campaignEndingChoice: null,
+  });
 });
 
 test('an unknown command is refused before it reaches the host', async () => {

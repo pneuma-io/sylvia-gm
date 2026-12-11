@@ -67,7 +67,7 @@ test('Start keeps provider setup separate and opens only after the local ready r
   h.options.model = () => ({ provider_id: 'test', model_id: 'test/model' });
   await h.controller.start();
   assert.equal(h.calls[0].expected_content_sha256, entries[0].content_sha256);
-  // No model guidance go-ahead: the owner doesn't ask for one (#561).
+  // No model guidance go-ahead: the owner doesn't ask for one.
   assert.equal('model_guidance_override' in h.calls[0], false);
   assert.deepEqual(h.calls[1], { opened: 'copy' });
   assert.equal(h.node('ready-campaign-dialog').open, false);

@@ -17,11 +17,50 @@
   const { rulesetCardMarkup } = lateBound('SylviaResultCards', ['rulesetCardMarkup']);
   // ---- End of imports ----
 
+  /** @typedef {{ id: string, label: string, enabled?: boolean, state?: string }} NetworkFunction */
+  /**
+   * A device in the visible graph.
+   * @typedef {object} NetworkNode
+   * @property {string} id
+   * @property {string} label
+   * @property {string} [kind]
+   * @property {string} [group_id]
+   * @property {NetworkFunction[]} [functions]
+   * @property {{ surface_id: string, entity_id: string }} [physical_binding]
+   * @property {unknown} [status]
+   * @property {unknown} [access]
+   * @property {unknown} [control]
+   * @property {unknown} [detection]
+   */
+  /** @typedef {{ id: string, source: string, target: string, direction?: string, label?: string }} NetworkLink */
+  /**
+   * The graph a network surface projects.
+   * @typedef {object} NetworkGraphData
+   * @property {string} [graph_id]
+   * @property {unknown} [graph_revision]
+   * @property {NetworkNode[]} nodes
+   * @property {NetworkLink[]} links
+   * @property {{ id: string, label: string }[]} [groups]
+   * @property {object} [selection]
+   */
+  /** @typedef {{ id: string, bindings?: Record<string, string> }} NetworkAction */
+  /** @typedef {{ id: string, renderer?: string, data: NetworkGraphData, actions?: NetworkAction[] }} NetworkSurface */
+  /** The actor, device, function and route a player chose, keyed as the action bindings name them. */
+  /** @typedef {Record<string, any>} NetworkSelection */
+  /** @typedef {{ id: string, name?: string, label?: string }} ControlledActor */
+  /** A button this panel rendered, with the data attributes it was given. */
+  /** @typedef {HTMLElement & { dataset: Record<string, string> }} NetworkButton */
+
   // Network actor choices require an explicit current Ruleset control scope.
+  /** @param {string} actorId */
   function networkControlsActor(actorId) {
     return state.panelProjection?.player_control?.available === true && playerControlsActor(actorId);
   }
   // Keep visible choices across graph updates; readiness is rechecked against the new revision.
+  /**
+   * @param {NetworkSurface} surface
+   * @returns {NetworkSelection}
+   */
   function networkSelection(surface) {
     const current = state.networkSelections[surface.id];
     const sameGraph = current && current.graph_id === surface.data.graph_id;
@@ -33,6 +72,7 @@
       surface.data && surface.data.selection && typeof surface.data.selection === 'object'
         ? surface.data.selection
         : {};
+    /** @type {NetworkSelection} */
     const selection = {
       ...projected,
       ...(current?.actor ? { actor: current.actor } : {}),
@@ -68,13 +108,20 @@
     state.networkSelections[surface.id] = selection;
     return selection;
   }
+  /**
+   * @param {string} surfaceId
+   * @param {string} selector
+   */
   function openBoundSurface(surfaceId, selector) {
-    const target = state.panelProjection && state.panelProjection.surfaces.find((surface) => surface.id === surfaceId);
+    const target =
+      state.panelProjection &&
+      state.panelProjection.surfaces.find((/** @type {NetworkSurface} */ surface) => surface.id === surfaceId);
     if (!target) return;
     void gamePanels().reveal(surfaceId);
     requestAnimationFrame(() => document.querySelector(selector)?.focus());
   }
   // Use the selected actor's current owner-checked preview; topology alone grants no access.
+  /** @param {NetworkSurface | null | undefined} surface */
   function networkAccessPreview(surface) {
     if (!surface) return '';
     const selection = networkSelection(surface);
@@ -96,20 +143,31 @@
     }
     return unavailableReason ? `<p class="network-access-reason">${escapeHtml(unavailableReason)}</p>` : '';
   }
+  /**
+   * @param {NetworkGraphData | null | undefined} data
+   * @param {string} surfaceId
+   */
   function renderNetworkGraphPanel(data, surfaceId) {
     if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.links)) {
       return '<div class="panel-empty">Network graph is unavailable.</div>';
     }
-    const surface = state.panelProjection && state.panelProjection.surfaces.find((entry) => entry.id === surfaceId);
+    /** @type {NetworkSurface | undefined} */
+    const surface =
+      state.panelProjection &&
+      state.panelProjection.surfaces.find((/** @type {NetworkSurface} */ entry) => entry.id === surfaceId);
+    /** @type {NetworkSelection} */
     const selection = surface
       ? networkSelection(surface)
       : {
           graph_revision: data.graph_revision,
         };
     const playerControl = state.panelProjection && state.panelProjection.player_control;
+    /** @type {ControlledActor[]} */
     const actorOptions =
       playerControl?.available === true && Array.isArray(playerControl.actors)
-        ? playerControl.actors.filter((actor) => typeof actor?.id === 'string' && actor.id)
+        ? playerControl.actors.filter(
+            (/** @type {ControlledActor | null} */ actor) => typeof actor?.id === 'string' && actor.id,
+          )
         : [];
     const actorControl = surface?.actions?.some(actionBindsActor)
       ? `<label>Actor <select data-network-actor aria-label="Controlled network actor" ` +
@@ -125,14 +183,16 @@
           .join('') +
         `</select></label>`
       : '';
+    /** @type {Map<string, string>} */
     const groupLabels = new Map(Array.isArray(data.groups) ? data.groups.map((group) => [group.id, group.label]) : []);
     const diagram = networkTopologyMarkup(data, selection);
+    /** @type {Map<string, NetworkNode[]>} */
     const grouped = new Map();
     data.nodes.forEach((node) => {
       if (diagram && node.id !== selection.node) return;
       const groupId = node.group_id || '__ungrouped';
       if (!grouped.has(groupId)) grouped.set(groupId, []);
-      grouped.get(groupId).push(node);
+      /** @type {NetworkNode[]} */ (grouped.get(groupId)).push(node);
     });
     const groups = Array.from(grouped.entries())
       .map(([groupId, nodes]) => {
@@ -163,7 +223,7 @@
                 `data-network-physical-surface="${escapeHtml(binding.surface_id)}" ` +
                 `data-network-physical-entity="${escapeHtml(binding.entity_id)}">Locate on map</button>`
               : '';
-            const states = ['status', 'access', 'control', 'detection']
+            const states = /** @type {const} */ (['status', 'access', 'control', 'detection'])
               .filter((field) => node[field])
               .map(
                 (field) =>
@@ -226,8 +286,13 @@
     );
   }
   // Lay out only the bounded public graph. Connections never imply access or privilege.
+  /**
+   * @param {NetworkGraphData} data
+   * @param {NetworkSelection} selection
+   */
   function networkTopologyMarkup(data, selection) {
     if (!data.nodes.length || data.nodes.length > 64) return '';
+    /** @type {Map<string, any>} */
     const neighbors = new Map(data.nodes.map((node) => [node.id, []]));
     for (const link of data.links) {
       if (!neighbors.has(link.source) || !neighbors.has(link.target)) continue;
@@ -292,19 +357,25 @@
       `<svg aria-hidden="true" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${lines}</svg>${nodes}</div></div>`
     );
   }
+  /**
+   * @param {any} container  the panel host, whose panels this file rendered
+   * @param {{ surfaces: NetworkSurface[] }} projection
+   */
   function wireNetworkGraph(container, projection) {
-    container.querySelectorAll('[data-panel-id]').forEach((panel) => {
+    container.querySelectorAll('[data-panel-id]').forEach((/** @type {any} */ panel) => {
       const surface = projection.surfaces.find((entry) => entry.id === panel.dataset.panelId);
       if (!surface || surface.renderer !== 'network_graph') return;
-      panel.querySelector('[data-network-actor]')?.addEventListener('change', (event) => {
-        const actorId = event.target.value;
-        if (actorId && !networkControlsActor(actorId)) return;
-        const selection = networkSelection(surface);
-        selection.actor = actorId || null;
-        gamePanels().choose(surface.id, { actor: selection.actor });
-        renderRulesetPanelProjection(projection);
-      });
-      panel.querySelectorAll('[data-network-node]').forEach((button) => {
+      panel
+        .querySelector('[data-network-actor]')
+        ?.addEventListener('change', (/** @type {Event & { target: HTMLSelectElement }} */ event) => {
+          const actorId = event.target.value;
+          if (actorId && !networkControlsActor(actorId)) return;
+          const selection = networkSelection(surface);
+          selection.actor = actorId || null;
+          gamePanels().choose(surface.id, { actor: selection.actor });
+          renderRulesetPanelProjection(projection);
+        });
+      panel.querySelectorAll('[data-network-node]').forEach((/** @type {NetworkButton} */ button) => {
         button.addEventListener('click', () => {
           const selection = networkSelection(surface);
           selection.node = button.dataset.networkNode;
@@ -313,7 +384,7 @@
           renderRulesetPanelProjection(projection);
         });
       });
-      panel.querySelectorAll('[data-network-function]').forEach((button) => {
+      panel.querySelectorAll('[data-network-function]').forEach((/** @type {NetworkButton} */ button) => {
         button.addEventListener('click', () => {
           const selection = networkSelection(surface);
           selection.node = button.dataset.networkFunctionNode;
@@ -322,7 +393,7 @@
           renderRulesetPanelProjection(projection);
         });
       });
-      panel.querySelectorAll('[data-network-link]').forEach((button) => {
+      panel.querySelectorAll('[data-network-link]').forEach((/** @type {NetworkButton} */ button) => {
         button.addEventListener('click', () => {
           const selection = networkSelection(surface);
           selection.link = button.dataset.networkLink;
@@ -335,7 +406,7 @@
           renderRulesetPanelProjection(projection);
         });
       });
-      panel.querySelectorAll('[data-network-physical-surface]').forEach((button) => {
+      panel.querySelectorAll('[data-network-physical-surface]').forEach((/** @type {NetworkButton} */ button) => {
         button.addEventListener('click', () => {
           state.crossSurfaceFocus = {
             surfaceId: button.dataset.networkPhysicalSurface,
@@ -348,7 +419,7 @@
         });
       });
     });
-    container.querySelectorAll('[data-network-return-surface]').forEach((button) => {
+    container.querySelectorAll('[data-network-return-surface]').forEach((/** @type {NetworkButton} */ button) => {
       button.addEventListener('click', () => {
         const network = projection.surfaces.find((surface) => surface.id === button.dataset.networkReturnSurface);
         if (!network) return;
@@ -357,10 +428,15 @@
       });
     });
   }
+  /**
+   * @param {NetworkSurface} surface
+   * @param {NetworkAction | null | undefined} action
+   */
   function networkActionSelection(surface, action) {
     const bindings = action && action.bindings;
     if (!bindings || typeof bindings !== 'object') return null;
     const current = networkSelection(surface);
+    /** @type {NetworkSelection} */
     const selected = { graph_revision: surface.data.graph_revision };
     Object.values(bindings).forEach((source) => {
       selected[source] = source === 'declared_action' ? action.id : current[source];
