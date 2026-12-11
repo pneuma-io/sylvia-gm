@@ -1,5 +1,5 @@
 // @ts-check
-/* Sylvia GM — one-prompt No Ruleset campaigns (#722): the prompt, the build and the setup to confirm (window.SylviaOnePrompt). */
+/* Sylvia GM — one-prompt No Ruleset campaigns: the prompt, the build and the setup to confirm (window.SylviaOnePrompt). */
 (() => {
   'use strict';
   // ---- Imports ----
@@ -24,7 +24,7 @@
   // ---- End of imports ----
 
   // ---- One-prompt campaigns ----
-  // The player gives one prompt; the Interview's No Ruleset Plan chat (#571) builds the whole
+  // The player gives one prompt; the Interview's No Ruleset Plan chat builds the whole
   // campaign from it and proposes a setup; the player confirms it here, and Begin answers the rest
   // of the Interview through its ordinary steps (docs/design/one-prompt-campaigns.md).
 
@@ -269,7 +269,7 @@
     setInlineStatus('', 'construction');
   }
 
-  /** The Player Character's card is hidden from the companions, as the party step does (#703). */
+  /** The Player Character's card is hidden from the companions, as the party step does. */
   function keepPlayerOutOfCompanions() {
     const player = reviewSelection().player;
     $('one-prompt-typed-player').hidden = player !== 'typed';
@@ -340,7 +340,6 @@
         choices: proposalChoices,
       });
       for (const item of result.adopted || []) adopted[item.choice] = item.artifact_id;
-      // The saved cards join the library the party step offers.
       state.campaignCreationCatalog = (await state.bridge.campaign_creation_catalog(false)) || [];
       renderCharacterProfiles();
     }
@@ -351,7 +350,7 @@
         : value.startsWith('card:')
           ? value.slice('card:'.length)
           : null;
-    // The No Ruleset Plan step always offers the Plan made in Builder; the owner checks it (#571).
+    // The No Ruleset Plan step always offers the Plan made in Builder; the owner checks it.
     renderNoRulesetPlanChoices();
     $('construction-template').value = 'builder-plan';
     $('construction-name').value = selection.name;
@@ -486,7 +485,7 @@
     try {
       setInlineStatus('Starting your campaign…', 'construction');
       if (currentConstructionStepId() === 'ruleset') {
-        // The structured No Ruleset Interview: its Plan comes from the chat launched next (#571).
+        // The structured No Ruleset Interview: its Plan comes from the chat launched next.
         await advanceConstructionInterview();
         if (currentConstructionStepId() !== 'plan') return;
       }

@@ -1,9 +1,5 @@
-// Frontend behaviour, safety and product-decision checks that Python's suite used to host
-// (`tests/test_alpha_f6c_canonical_frontend.py`, `tests/test_gcs_message_presentation.py`,
-// `tests/test_sylvia_gm_identity.py`), ported for the Rust owner so they keep running once the
-// Python suite is retired (lane 1 test audit, `docs/rust-port/test-audit/lane-1.md`, gap T).
-// Each test keeps its Python name and assertions. Wording-only pins stay out (the audit's policy:
-// text pins are not ported unless they guard a safety property or a product decision).
+// Frontend behaviour, safety and product-decision checks. Wording-only pins stay out: a text pin
+// stays only when it guards a safety property or a product decision.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');

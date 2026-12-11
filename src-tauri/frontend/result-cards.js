@@ -327,8 +327,7 @@
             : `Builder could not ${toolName === 'copy_builder_reference' ? 'copy' : 'read'} a selected reference. Saved work is kept. Check the selected source${toolName === 'copy_builder_reference' ? ' and draft workspace' : ''} before continuing.`,
       };
     }
-    // A draft that fails its check is work in progress the Builder goes on to correct, not a
-    // refused action (#616).
+    // A draft that fails its check is work in progress the Builder goes on to correct, not a refused action.
     if (
       rejected &&
       ['check_ruleset_draft', 'check_campaign_setting_draft', 'check_campaign_plan_draft'].includes(toolName)

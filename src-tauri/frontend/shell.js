@@ -58,7 +58,7 @@
   }
   /**
    * The header's "Ruleset · Setting" line. A Draft has no packages yet, so the owner labels both
-   * "Not selected"; once its Interview has chosen No Ruleset (#571), the line says so, as the
+   * "Not selected"; once its Interview has chosen No Ruleset, the line says so, as the
    * play view will.
    */
   function campaignSubtitle(campaign) {
