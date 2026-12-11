@@ -1,6 +1,6 @@
 {
   "name": "opening-retry-call-anyway",
-  "description": "As opening-retry, but the model ignores that no tool can be called (the stand-in's [call-anyway] marker in the campaign's name): the narration Retry answers its Campaign File call with a tool error, counted as one mistake, and the model narrates next (differences D44).",
+  "description": "As opening-retry, but the model ignores that no tool can be called (the stand-in's [call-anyway] marker in the campaign's name): the narration Retry answers its Campaign File call with a tool error, counted as one mistake, and the model narrates next (differences D44). The second round's journal holds the Retry data, whose hash covers the random interruption identity the scrub hides, so that one hash is left out; the recording's journal_chain still checks every link.",
   "standin": true,
   "summarise_tables": ["^package_", "^packages$"],
   "rules": {
@@ -37,6 +37,9 @@
         "pattern": "\"interruption_id\":\"interruption-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\"",
         "with": "\"interruption_id\":\"interruption-<retry data>\""
       }
+    ],
+    "ignore_pointers": [
+      "/database/tables/agent_session_messages/rows/21/content_json/$json/entries/1/h"
     ],
     "volatile_files": [
       "^diagnostics/"

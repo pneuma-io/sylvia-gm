@@ -1,9 +1,5 @@
 {
  "session": "loader-turn-responses",
- "env": {
-  "SYLVIA_GM_CONTEXT_MODE": "ledger",
-  "SYLVIA_GM_TOOL_LIST": "deferred"
- },
  "ready": {
   "ok": true,
   "type": "ready",
@@ -62,7 +58,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-12-10T12:08:55.571383+00:00",
+      "configured_context_observed_at": "2026-12-11T04:25:52.386762+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -926,9 +922,9 @@
        "sequence": 2,
        "event_type": "action_declared",
        "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-       "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+       "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
        "safe_payload": {
-        "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+        "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
         "writer": "dm"
        },
        "visibility": "internal_safe",
@@ -939,7 +935,7 @@
        "sequence": 3,
        "event_type": "tool_call",
        "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-       "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+       "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
        "safe_payload": {
         "package_id": "sylvia.srd-lite.bg3",
         "package_sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
@@ -965,14 +961,14 @@
        "sequence": 4,
        "event_type": "tool_result",
        "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-       "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+       "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
        "safe_payload": {
         "result": {
          "context": {
           "_ability_modifier": 0,
           "_actor_id": "participant-ea75078be7d24b5219d86dea",
           "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-          "_adjusted_total": 17,
+          "_adjusted_total": 20,
           "_attack_outcome": null,
           "_automatic_failure_reason": "none",
           "_bane_roll": null,
@@ -995,10 +991,10 @@
            "count": 1,
            "modifier": 0,
            "results": [
-            17
+            20
            ],
            "sides": 20,
-           "total": 17
+           "total": 20
           },
           "_disciplined_focus_spent": 0,
           "_disciplined_original_total": null,
@@ -1217,7 +1213,7 @@
             "emphasis": false,
             "label": "D20 results",
             "value": [
-             17
+             20
             ]
            }
           ],
@@ -1225,8 +1221,8 @@
           "equation": {
            "die_sides": 20,
            "modifier": 0,
-           "roll": 17,
-           "total": 17
+           "roll": 20,
+           "total": 20
           },
           "footprint": "compact",
           "subtitle": "Ability check",
@@ -1268,7 +1264,7 @@
        "sequence": 5,
        "event_type": "action_committed",
        "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-       "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+       "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
        "safe_payload": {
         "resulting_revision": 5,
         "status": "committed"
@@ -1299,7 +1295,7 @@
      "receipts": [
       {
        "campaign_id": "campaign-draft-ed87b3e5209a14cf8efd6e89",
-       "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+       "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
        "status": "committed",
        "result": {
         "status": "committed",
@@ -1532,12 +1528,12 @@
           "sides": 20,
           "count": 1,
           "results": [
-           17
+           20
           ],
-          "total": 17,
+          "total": 20,
           "modifier": 0
          },
-         "_adjusted_total": 17,
+         "_adjusted_total": 20,
          "_combined_modifier": 0,
          "_outcome": "success",
          "_bardic_inspiration_roll": 0,
@@ -1574,7 +1570,7 @@
           {
            "label": "D20 results",
            "value": [
-            17
+            20
            ],
            "emphasis": false
           }
@@ -1583,9 +1579,9 @@
          "subtitle": "Ability check",
          "equation": {
           "die_sides": 20,
-          "roll": 17,
+          "roll": 20,
           "modifier": 0,
-          "total": 17
+          "total": 20
          },
          "footprint": "compact",
          "details_label": "Calculation",
@@ -1639,7 +1635,7 @@
          "_ability_modifier": 0,
          "_actor_id": "participant-ea75078be7d24b5219d86dea",
          "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-         "_adjusted_total": 17,
+         "_adjusted_total": 20,
          "_attack_outcome": null,
          "_automatic_failure_reason": "none",
          "_bane_roll": null,
@@ -1662,10 +1658,10 @@
           "count": 1,
           "modifier": 0,
           "results": [
-           17
+           20
           ],
           "sides": 20,
-          "total": 17
+          "total": 20
          },
          "_disciplined_focus_spent": 0,
          "_disciplined_original_total": null,
@@ -1884,7 +1880,7 @@
            "emphasis": false,
            "label": "D20 results",
            "value": [
-            17
+            20
            ]
           }
          ],
@@ -1892,8 +1888,8 @@
          "equation": {
           "die_sides": 20,
           "modifier": 0,
-          "roll": 17,
-          "total": 17
+          "roll": 20,
+          "total": 20
          },
          "footprint": "compact",
          "subtitle": "Ability check",
@@ -1938,13 +1934,13 @@
         "skill": "investigation",
         "target_number": 1
        },
-       "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+       "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
        "result_card_action_availability": [],
        "result_card_action_reasons": []
       },
       "collapsed_by_default": true,
       "provisional": false,
-      "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+      "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
       "attempt_id": null
      },
      {
@@ -2042,11 +2038,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 4,
-       "message_id": "wire-journal-2fb764ec8b0e4c3ea24f407192f41656",
+       "message_id": "wire-journal-e8a202e882864fc6b2bb929bb490449a",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "2fb764ec8b0e4c3ea24f407192f41656",
+        "journal_record_id": "e8a202e882864fc6b2bb929bb490449a",
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
         "base_count": 0,
@@ -2057,7 +2053,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 5,
-       "message_id": "inference-000cdffbb1474c27a7cf6d927e01e5fa-assistant-tools",
+       "message_id": "inference-25c7505de62241be9fb64ed282c2edcd-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2080,7 +2076,7 @@
          ]
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-000cdffbb1474c27a7cf6d927e01e5fa",
+        "inference_id": "inference-25c7505de62241be9fb64ed282c2edcd",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2096,7 +2092,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 6,
-       "message_id": "inference-000cdffbb1474c27a7cf6d927e01e5fa-tool-results",
+       "message_id": "inference-25c7505de62241be9fb64ed282c2edcd-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2105,7 +2101,7 @@
          "source_order": 3
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-000cdffbb1474c27a7cf6d927e01e5fa",
+        "inference_id": "inference-25c7505de62241be9fb64ed282c2edcd",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2127,11 +2123,11 @@
        "content": {
         "activity": "campaign_opened",
         "activity_timing": {
-         "elapsed_ms": 1304,
+         "elapsed_ms": 946,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 89,
+         "quiet_ms": 17,
          "revision": 6
         },
         "attempt_id": "attempt-campaign-start-790c4c479b2818ddd235a525",
@@ -2179,11 +2175,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 10,
-       "message_id": "wire-journal-d5636d24a9404362985e936eda645540",
+       "message_id": "wire-journal-9ac8bc2adb5b4d2c89b949a30e685937",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "d5636d24a9404362985e936eda645540",
+        "journal_record_id": "9ac8bc2adb5b4d2c89b949a30e685937",
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
         "base_count": 8,
@@ -2194,7 +2190,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 11,
-       "message_id": "inference-413d320dd86e4d78981f78b5dbd6e329-assistant-tools",
+       "message_id": "inference-5e6fd0b98db84ccdb7832427750359fb-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2217,7 +2213,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-413d320dd86e4d78981f78b5dbd6e329",
+        "inference_id": "inference-5e6fd0b98db84ccdb7832427750359fb",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2233,7 +2229,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 12,
-       "message_id": "inference-413d320dd86e4d78981f78b5dbd6e329-tool-results",
+       "message_id": "inference-5e6fd0b98db84ccdb7832427750359fb-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2242,7 +2238,7 @@
          "source_order": 2
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-413d320dd86e4d78981f78b5dbd6e329",
+        "inference_id": "inference-5e6fd0b98db84ccdb7832427750359fb",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2259,11 +2255,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 13,
-       "message_id": "wire-journal-bb0018b4b6c4444bb33879749bb1e6a9",
+       "message_id": "wire-journal-794be477e9364e57a2b22d53cac74643",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "bb0018b4b6c4444bb33879749bb1e6a9",
+        "journal_record_id": "794be477e9364e57a2b22d53cac74643",
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
         "base_count": 11,
@@ -2274,7 +2270,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 14,
-       "message_id": "inference-392d3143be75490dbc0f5d0c6d555d0c-assistant-tools",
+       "message_id": "inference-60e40b00094c400e9721a1e10aa05924-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2297,7 +2293,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-392d3143be75490dbc0f5d0c6d555d0c",
+        "inference_id": "inference-60e40b00094c400e9721a1e10aa05924",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2313,7 +2309,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 15,
-       "message_id": "inference-392d3143be75490dbc0f5d0c6d555d0c-tool-results",
+       "message_id": "inference-60e40b00094c400e9721a1e10aa05924-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2322,7 +2318,7 @@
          "source_order": 5
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-392d3143be75490dbc0f5d0c6d555d0c",
+        "inference_id": "inference-60e40b00094c400e9721a1e10aa05924",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2339,11 +2335,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 16,
-       "message_id": "wire-journal-e85e344ead284d68af7af79da43c4bec",
+       "message_id": "wire-journal-569bd25467894c9a95ffb773fe880f22",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "e85e344ead284d68af7af79da43c4bec",
+        "journal_record_id": "569bd25467894c9a95ffb773fe880f22",
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
         "base_count": 14,
@@ -2354,7 +2350,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 17,
-       "message_id": "inference-470d57fc31244f2abceef3b03a901abd-assistant-tools",
+       "message_id": "inference-6e1736b025324fd59db20faf27f4f5ab-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2377,7 +2373,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-470d57fc31244f2abceef3b03a901abd",
+        "inference_id": "inference-6e1736b025324fd59db20faf27f4f5ab",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2393,7 +2389,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 18,
-       "message_id": "inference-470d57fc31244f2abceef3b03a901abd-tool-results",
+       "message_id": "inference-6e1736b025324fd59db20faf27f4f5ab-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2402,7 +2398,7 @@
          "source_order": 8
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-470d57fc31244f2abceef3b03a901abd",
+        "inference_id": "inference-6e1736b025324fd59db20faf27f4f5ab",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2419,11 +2415,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 19,
-       "message_id": "wire-journal-b64dea0f406244b1b8be48687cf56da6",
+       "message_id": "wire-journal-cbe19321bcb44d89b35349ca607cef2c",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "b64dea0f406244b1b8be48687cf56da6",
+        "journal_record_id": "cbe19321bcb44d89b35349ca607cef2c",
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
         "base_count": 17,
@@ -2434,7 +2430,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 20,
-       "message_id": "inference-86c8b85f1dc543239ca376bae6963f3e-assistant-tools",
+       "message_id": "inference-c39d040a2acd452aa08992979cba722e-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2457,7 +2453,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-86c8b85f1dc543239ca376bae6963f3e",
+        "inference_id": "inference-c39d040a2acd452aa08992979cba722e",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2473,7 +2469,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 21,
-       "message_id": "inference-86c8b85f1dc543239ca376bae6963f3e-tool-results",
+       "message_id": "inference-c39d040a2acd452aa08992979cba722e-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2482,7 +2478,7 @@
          "source_order": 11
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-86c8b85f1dc543239ca376bae6963f3e",
+        "inference_id": "inference-c39d040a2acd452aa08992979cba722e",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2499,11 +2495,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 22,
-       "message_id": "wire-journal-e47c9f5c1ddc4b988e7a05931efc8dd5",
+       "message_id": "wire-journal-0c8214c80aa348bd8e12f8786e008290",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "e47c9f5c1ddc4b988e7a05931efc8dd5",
+        "journal_record_id": "0c8214c80aa348bd8e12f8786e008290",
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
         "base_count": 20,
@@ -2514,7 +2510,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 23,
-       "message_id": "inference-80a2674ad7664f498ecbdddb5d359c14-assistant-tools",
+       "message_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2537,7 +2533,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-80a2674ad7664f498ecbdddb5d359c14",
+        "inference_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2553,10 +2549,10 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 24,
-       "message_id": "inference-80a2674ad7664f498ecbdddb5d359c14-standin-mechanic-6-mechanics-contract",
+       "message_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686-standin-mechanic-6-mechanics-contract",
        "kind": "evidence",
        "content": {
-        "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+        "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
         "activity": {
          "attempt_id": "attempt-iron-1",
          "basis_message_id": "message-iron-1",
@@ -2564,7 +2560,7 @@
         },
         "basis_message_id": "message-iron-1",
         "decision_owner": null,
-        "inference_id": "inference-80a2674ad7664f498ecbdddb5d359c14",
+        "inference_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686",
         "kind": "provider_mechanics_action_contract",
         "model_behavior": "optional",
         "operation": "d20_test",
@@ -2575,10 +2571,10 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 25,
-       "message_id": "mechanics-activity-attempt-iron-1-action-8dbba5952966499fae4ccce506b0ca95",
+       "message_id": "mechanics-activity-attempt-iron-1-action-a3415bc4b24149b6b1fcfe79e162a388",
        "kind": "evidence",
        "content": {
-        "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+        "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
         "activity": {
          "attempt_id": "attempt-iron-1",
          "basis_message_id": "message-iron-1",
@@ -2591,7 +2587,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 26,
-       "message_id": "inference-80a2674ad7664f498ecbdddb5d359c14-tool-results",
+       "message_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2600,13 +2596,13 @@
          "source_order": 16
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-80a2674ad7664f498ecbdddb5d359c14",
+        "inference_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686",
         "kind": "provider_tool_results",
         "narration_facts": [
          {
           "ability": "intelligence",
           "ability_modifier": 0,
-          "adjusted_total": 17,
+          "adjusted_total": 20,
           "attack_outcome": null,
           "automatic_failure_reason": "none",
           "current_entities": {
@@ -2707,10 +2703,10 @@
            "count": 1,
            "modifier": 0,
            "results": [
-            17
+            20
            ],
            "sides": 20,
-           "total": 17
+           "total": 20
           },
           "effective_advantage": false,
           "effective_disadvantage": false,
@@ -2731,7 +2727,7 @@
         ],
         "results": [
          {
-          "content": "{\"action_id\":\"action-8dbba5952966499fae4ccce506b0ca95\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
+          "content": "{\"action_id\":\"action-a3415bc4b24149b6b1fcfe79e162a388\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
           "name": "tool_9a8dccf587b0_d20_test",
           "role": "tool",
           "tool_call_id": "standin-mechanic-6"
@@ -2744,11 +2740,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 27,
-       "message_id": "wire-journal-b918d4051e3d43428aebaad98d183667",
+       "message_id": "wire-journal-c4468c3a5a68442a820e9b8e4d5611ee",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "b918d4051e3d43428aebaad98d183667",
+        "journal_record_id": "c4468c3a5a68442a820e9b8e4d5611ee",
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
         "base_count": 22,
@@ -2759,7 +2755,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 28,
-       "message_id": "inference-7ececdc964934ea4b06e55aa7110aedf-assistant-tools",
+       "message_id": "inference-d3a4e017cd8f4080bd526a4df2f29e62-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2782,7 +2778,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-7ececdc964934ea4b06e55aa7110aedf",
+        "inference_id": "inference-d3a4e017cd8f4080bd526a4df2f29e62",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -2798,7 +2794,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 29,
-       "message_id": "inference-7ececdc964934ea4b06e55aa7110aedf-tool-results",
+       "message_id": "inference-d3a4e017cd8f4080bd526a4df2f29e62-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -2807,7 +2803,7 @@
          "source_order": 19
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-7ececdc964934ea4b06e55aa7110aedf",
+        "inference_id": "inference-d3a4e017cd8f4080bd526a4df2f29e62",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -2829,11 +2825,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 4071,
+         "elapsed_ms": 3266,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 22,
+         "quiet_ms": 18,
          "revision": 25
         },
         "attempt_id": "attempt-iron-1",
@@ -2851,7 +2847,7 @@
        "content": {
         "event_type": "action_declared",
         "safe_payload": {
-         "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+         "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
          "writer": "dm"
         },
         "visibility": "internal_safe"
@@ -2899,7 +2895,7 @@
            "_ability_modifier": 0,
            "_actor_id": "participant-ea75078be7d24b5219d86dea",
            "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-           "_adjusted_total": 17,
+           "_adjusted_total": 20,
            "_attack_outcome": null,
            "_automatic_failure_reason": "none",
            "_bane_roll": null,
@@ -2922,10 +2918,10 @@
             "count": 1,
             "modifier": 0,
             "results": [
-             17
+             20
             ],
             "sides": 20,
-            "total": 17
+            "total": 20
            },
            "_disciplined_focus_spent": 0,
            "_disciplined_original_total": null,
@@ -3144,7 +3140,7 @@
              "emphasis": false,
              "label": "D20 results",
              "value": [
-              17
+              20
              ]
             }
            ],
@@ -3152,8 +3148,8 @@
            "equation": {
             "die_sides": 20,
             "modifier": 0,
-            "roll": 17,
-            "total": 17
+            "roll": 20,
+            "total": 20
            },
            "footprint": "compact",
            "subtitle": "Ability check",
@@ -3647,7 +3643,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:43989"
+     "127.0.0.1:41633"
     ],
     [
      "authorization",
@@ -4482,7 +4478,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:43989"
+     "127.0.0.1:41633"
     ],
     [
      "authorization",
@@ -5334,7 +5330,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:43989"
+     "127.0.0.1:41633"
     ],
     [
      "authorization",
@@ -6203,7 +6199,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:43989"
+     "127.0.0.1:41633"
     ],
     [
      "authorization",
@@ -7089,7 +7085,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:43989"
+     "127.0.0.1:41633"
     ],
     [
      "authorization",
@@ -7992,7 +7988,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:43989"
+     "127.0.0.1:41633"
     ],
     [
      "authorization",
@@ -8908,7 +8904,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:43989"
+     "127.0.0.1:41633"
     ],
     [
      "authorization",
@@ -9074,7 +9070,7 @@
      {
       "type": "function_call_output",
       "call_id": "standin-mechanic-6",
-      "output": "{\"action_id\":\"action-8dbba5952966499fae4ccce506b0ca95\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}"
+      "output": "{\"action_id\":\"action-a3415bc4b24149b6b1fcfe79e162a388\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}"
      },
      {
       "role": "user",
@@ -9839,6 +9835,10 @@
    }
   }
  ],
+ "journal_chain": {
+  "records": 7,
+  "broken": []
+ },
  "database": {
   "pragmas": {
    "user_version": 12,
@@ -10749,7 +10749,7 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-ed87b3e5209a14cf8efd6e89",
-      "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+      "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "expected_revision": 4,
       "resulting_revision": 5,
@@ -10773,7 +10773,7 @@
         "target_number": 1
        }
       },
-      "payload_hash": "58aa2b0e1ff10915ddddf661a27c69ea6d0323de4424b186089b0c4be91ab5e1",
+      "payload_hash": "9f51d3ddd3eac51724275947160f3c9f6b3529f130929b820fe16dee40cedde5",
       "result_json": {
        "$encoding": "canonical",
        "$json": {
@@ -10781,7 +10781,7 @@
          "_ability_modifier": 0,
          "_actor_id": "participant-ea75078be7d24b5219d86dea",
          "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-         "_adjusted_total": 17,
+         "_adjusted_total": 20,
          "_attack_outcome": null,
          "_automatic_failure_reason": "none",
          "_bane_roll": null,
@@ -10804,10 +10804,10 @@
           "count": 1,
           "modifier": 0,
           "results": [
-           17
+           20
           ],
           "sides": 20,
-          "total": 17
+          "total": 20
          },
          "_disciplined_focus_spent": 0,
          "_disciplined_original_total": null,
@@ -11026,7 +11026,7 @@
            "emphasis": false,
            "label": "D20 results",
            "value": [
-            17
+            20
            ]
           }
          ],
@@ -11034,8 +11034,8 @@
          "equation": {
           "die_sides": 20,
           "modifier": 0,
-          "roll": 17,
-          "total": 17
+          "roll": 20,
+          "total": 20
          },
          "footprint": "compact",
          "subtitle": "Ability check",
@@ -11637,7 +11637,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 4,
-      "message_id": "wire-journal-2fb764ec8b0e4c3ea24f407192f41656",
+      "message_id": "wire-journal-e8a202e882864fc6b2bb929bb490449a",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -11863,7 +11863,7 @@
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
         "head": "0dfa2949ec1692b6598207aa7fd0cb13c3b6cc9f0c9c477fdd21e48beb6951c1",
-        "journal_record_id": "2fb764ec8b0e4c3ea24f407192f41656",
+        "journal_record_id": "e8a202e882864fc6b2bb929bb490449a",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
@@ -12650,7 +12650,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 5,
-      "message_id": "inference-000cdffbb1474c27a7cf6d927e01e5fa-assistant-tools",
+      "message_id": "inference-25c7505de62241be9fb64ed282c2edcd-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12675,7 +12675,7 @@
          ]
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-000cdffbb1474c27a7cf6d927e01e5fa",
+        "inference_id": "inference-25c7505de62241be9fb64ed282c2edcd",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12692,7 +12692,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 6,
-      "message_id": "inference-000cdffbb1474c27a7cf6d927e01e5fa-tool-results",
+      "message_id": "inference-25c7505de62241be9fb64ed282c2edcd-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12703,7 +12703,7 @@
          "source_order": 3
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-000cdffbb1474c27a7cf6d927e01e5fa",
+        "inference_id": "inference-25c7505de62241be9fb64ed282c2edcd",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12728,11 +12728,11 @@
        "$json": {
         "activity": "campaign_opened",
         "activity_timing": {
-         "elapsed_ms": 1304,
+         "elapsed_ms": 946,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 89,
+         "quiet_ms": 17,
          "revision": 6
         },
         "attempt_id": "attempt-campaign-start-790c4c479b2818ddd235a525",
@@ -12787,7 +12787,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 10,
-      "message_id": "wire-journal-d5636d24a9404362985e936eda645540",
+      "message_id": "wire-journal-9ac8bc2adb5b4d2c89b949a30e685937",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12811,7 +12811,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-000cdffbb1474c27a7cf6d927e01e5fa"
+            "response_id": "inference-25c7505de62241be9fb64ed282c2edcd"
            },
            "content": null,
            "role": "assistant",
@@ -12848,8 +12848,8 @@
         ],
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
-        "head": "3c17acc3f7bccb4bd8c98641d34b684ef671612a257ac9af253a069f65392861",
-        "journal_record_id": "d5636d24a9404362985e936eda645540",
+        "head": "c77e8cfd56ddc9d814a10a3db8629c8de992d86a8d8a791a07e7a607f374f325",
+        "journal_record_id": "9ac8bc2adb5b4d2c89b949a30e685937",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
@@ -12869,7 +12869,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 11,
-      "message_id": "inference-413d320dd86e4d78981f78b5dbd6e329-assistant-tools",
+      "message_id": "inference-5e6fd0b98db84ccdb7832427750359fb-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12894,7 +12894,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-413d320dd86e4d78981f78b5dbd6e329",
+        "inference_id": "inference-5e6fd0b98db84ccdb7832427750359fb",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12911,7 +12911,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 12,
-      "message_id": "inference-413d320dd86e4d78981f78b5dbd6e329-tool-results",
+      "message_id": "inference-5e6fd0b98db84ccdb7832427750359fb-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12922,7 +12922,7 @@
          "source_order": 2
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-413d320dd86e4d78981f78b5dbd6e329",
+        "inference_id": "inference-5e6fd0b98db84ccdb7832427750359fb",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12940,7 +12940,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 13,
-      "message_id": "wire-journal-bb0018b4b6c4444bb33879749bb1e6a9",
+      "message_id": "wire-journal-794be477e9364e57a2b22d53cac74643",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12964,7 +12964,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-413d320dd86e4d78981f78b5dbd6e329"
+            "response_id": "inference-5e6fd0b98db84ccdb7832427750359fb"
            },
            "content": null,
            "role": "assistant",
@@ -13002,13 +13002,13 @@
         ],
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
-        "head": "5e950e7fb72f4a9a38c8adfb602ebb29a8cfbbf8a632f8d1e66ec1f3fe7160b4",
-        "journal_record_id": "bb0018b4b6c4444bb33879749bb1e6a9",
+        "head": "d3bf4d79f4614f06c3a26d88f1bcaf5b6d7f6c5cbe8bf2e31835bb92d42ddf16",
+        "journal_record_id": "794be477e9364e57a2b22d53cac74643",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "3c17acc3f7bccb4bd8c98641d34b684ef671612a257ac9af253a069f65392861",
+        "previous_head": "c77e8cfd56ddc9d814a10a3db8629c8de992d86a8d8a791a07e7a607f374f325",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 10,
@@ -13023,7 +13023,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 14,
-      "message_id": "inference-392d3143be75490dbc0f5d0c6d555d0c-assistant-tools",
+      "message_id": "inference-60e40b00094c400e9721a1e10aa05924-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13048,7 +13048,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-392d3143be75490dbc0f5d0c6d555d0c",
+        "inference_id": "inference-60e40b00094c400e9721a1e10aa05924",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -13065,7 +13065,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 15,
-      "message_id": "inference-392d3143be75490dbc0f5d0c6d555d0c-tool-results",
+      "message_id": "inference-60e40b00094c400e9721a1e10aa05924-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13076,7 +13076,7 @@
          "source_order": 5
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-392d3143be75490dbc0f5d0c6d555d0c",
+        "inference_id": "inference-60e40b00094c400e9721a1e10aa05924",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -13094,7 +13094,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 16,
-      "message_id": "wire-journal-e85e344ead284d68af7af79da43c4bec",
+      "message_id": "wire-journal-569bd25467894c9a95ffb773fe880f22",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13118,7 +13118,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-392d3143be75490dbc0f5d0c6d555d0c"
+            "response_id": "inference-60e40b00094c400e9721a1e10aa05924"
            },
            "content": null,
            "role": "assistant",
@@ -13156,13 +13156,13 @@
         ],
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
-        "head": "f5bc5ea3a64d1dccff7986049657fb0b9b2fe925af5f1a449245aad2c8d39620",
-        "journal_record_id": "e85e344ead284d68af7af79da43c4bec",
+        "head": "954e1f21af713c91014c17f2fdfa50930eae668645b5aa0ddc67e6817b561fb9",
+        "journal_record_id": "569bd25467894c9a95ffb773fe880f22",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "5e950e7fb72f4a9a38c8adfb602ebb29a8cfbbf8a632f8d1e66ec1f3fe7160b4",
+        "previous_head": "d3bf4d79f4614f06c3a26d88f1bcaf5b6d7f6c5cbe8bf2e31835bb92d42ddf16",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 10,
@@ -13177,7 +13177,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 17,
-      "message_id": "inference-470d57fc31244f2abceef3b03a901abd-assistant-tools",
+      "message_id": "inference-6e1736b025324fd59db20faf27f4f5ab-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13202,7 +13202,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-470d57fc31244f2abceef3b03a901abd",
+        "inference_id": "inference-6e1736b025324fd59db20faf27f4f5ab",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -13219,7 +13219,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 18,
-      "message_id": "inference-470d57fc31244f2abceef3b03a901abd-tool-results",
+      "message_id": "inference-6e1736b025324fd59db20faf27f4f5ab-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13230,7 +13230,7 @@
          "source_order": 8
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-470d57fc31244f2abceef3b03a901abd",
+        "inference_id": "inference-6e1736b025324fd59db20faf27f4f5ab",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -13248,7 +13248,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 19,
-      "message_id": "wire-journal-b64dea0f406244b1b8be48687cf56da6",
+      "message_id": "wire-journal-cbe19321bcb44d89b35349ca607cef2c",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13272,7 +13272,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-470d57fc31244f2abceef3b03a901abd"
+            "response_id": "inference-6e1736b025324fd59db20faf27f4f5ab"
            },
            "content": null,
            "role": "assistant",
@@ -13310,13 +13310,13 @@
         ],
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
-        "head": "333f53e7c213ddc0c075f9568d4d8765f825d67daaf8a6ac2ebbe7f63ab62e40",
-        "journal_record_id": "b64dea0f406244b1b8be48687cf56da6",
+        "head": "77b2026eb71e2cb379ca8177cc1ab06fcc5880e1bb9e4e9f83baaf95f0d429ef",
+        "journal_record_id": "cbe19321bcb44d89b35349ca607cef2c",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "f5bc5ea3a64d1dccff7986049657fb0b9b2fe925af5f1a449245aad2c8d39620",
+        "previous_head": "954e1f21af713c91014c17f2fdfa50930eae668645b5aa0ddc67e6817b561fb9",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 10,
@@ -13331,7 +13331,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 20,
-      "message_id": "inference-86c8b85f1dc543239ca376bae6963f3e-assistant-tools",
+      "message_id": "inference-c39d040a2acd452aa08992979cba722e-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13356,7 +13356,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-86c8b85f1dc543239ca376bae6963f3e",
+        "inference_id": "inference-c39d040a2acd452aa08992979cba722e",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -13373,7 +13373,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 21,
-      "message_id": "inference-86c8b85f1dc543239ca376bae6963f3e-tool-results",
+      "message_id": "inference-c39d040a2acd452aa08992979cba722e-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13384,7 +13384,7 @@
          "source_order": 11
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-86c8b85f1dc543239ca376bae6963f3e",
+        "inference_id": "inference-c39d040a2acd452aa08992979cba722e",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -13402,7 +13402,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 22,
-      "message_id": "wire-journal-e47c9f5c1ddc4b988e7a05931efc8dd5",
+      "message_id": "wire-journal-0c8214c80aa348bd8e12f8786e008290",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13426,7 +13426,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-86c8b85f1dc543239ca376bae6963f3e"
+            "response_id": "inference-c39d040a2acd452aa08992979cba722e"
            },
            "content": null,
            "role": "assistant",
@@ -13455,13 +13455,13 @@
         ],
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
-        "head": "d4283ba984dc90a4a7d602c1c4038cde8f9cb7b30ecb670b10bb7e0027683e21",
-        "journal_record_id": "e47c9f5c1ddc4b988e7a05931efc8dd5",
+        "head": "4f5c167dcbdb94015f818e99542bf876f3e9e4b9566d4d3a1fa03a169b1f2a40",
+        "journal_record_id": "0c8214c80aa348bd8e12f8786e008290",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "333f53e7c213ddc0c075f9568d4d8765f825d67daaf8a6ac2ebbe7f63ab62e40",
+        "previous_head": "77b2026eb71e2cb379ca8177cc1ab06fcc5880e1bb9e4e9f83baaf95f0d429ef",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 10,
@@ -13476,7 +13476,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 23,
-      "message_id": "inference-80a2674ad7664f498ecbdddb5d359c14-assistant-tools",
+      "message_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13501,7 +13501,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-80a2674ad7664f498ecbdddb5d359c14",
+        "inference_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -13518,12 +13518,12 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 24,
-      "message_id": "inference-80a2674ad7664f498ecbdddb5d359c14-standin-mechanic-6-mechanics-contract",
+      "message_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686-standin-mechanic-6-mechanics-contract",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+        "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
         "activity": {
          "attempt_id": "attempt-iron-1",
          "basis_message_id": "message-iron-1",
@@ -13531,7 +13531,7 @@
         },
         "basis_message_id": "message-iron-1",
         "decision_owner": null,
-        "inference_id": "inference-80a2674ad7664f498ecbdddb5d359c14",
+        "inference_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686",
         "kind": "provider_mechanics_action_contract",
         "model_behavior": "optional",
         "operation": "d20_test",
@@ -13543,12 +13543,12 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 25,
-      "message_id": "mechanics-activity-attempt-iron-1-action-8dbba5952966499fae4ccce506b0ca95",
+      "message_id": "mechanics-activity-attempt-iron-1-action-a3415bc4b24149b6b1fcfe79e162a388",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+        "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
         "activity": {
          "attempt_id": "attempt-iron-1",
          "basis_message_id": "message-iron-1",
@@ -13562,7 +13562,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 26,
-      "message_id": "inference-80a2674ad7664f498ecbdddb5d359c14-tool-results",
+      "message_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13573,13 +13573,13 @@
          "source_order": 16
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-80a2674ad7664f498ecbdddb5d359c14",
+        "inference_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686",
         "kind": "provider_tool_results",
         "narration_facts": [
          {
           "ability": "intelligence",
           "ability_modifier": 0,
-          "adjusted_total": 17,
+          "adjusted_total": 20,
           "attack_outcome": null,
           "automatic_failure_reason": "none",
           "current_entities": {
@@ -13680,10 +13680,10 @@
            "count": 1,
            "modifier": 0,
            "results": [
-            17
+            20
            ],
            "sides": 20,
-           "total": 17
+           "total": 20
           },
           "effective_advantage": false,
           "effective_disadvantage": false,
@@ -13704,7 +13704,7 @@
         ],
         "results": [
          {
-          "content": "{\"action_id\":\"action-8dbba5952966499fae4ccce506b0ca95\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
+          "content": "{\"action_id\":\"action-a3415bc4b24149b6b1fcfe79e162a388\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
           "name": "tool_9a8dccf587b0_d20_test",
           "role": "tool",
           "tool_call_id": "standin-mechanic-6"
@@ -13718,7 +13718,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 27,
-      "message_id": "wire-journal-b918d4051e3d43428aebaad98d183667",
+      "message_id": "wire-journal-c4468c3a5a68442a820e9b8e4d5611ee",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13742,7 +13742,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-80a2674ad7664f498ecbdddb5d359c14"
+            "response_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686"
            },
            "content": null,
            "role": "assistant",
@@ -13762,7 +13762,7 @@
           "c": "conversation",
           "k": "result:standin-mechanic-6@user:message-iron-1",
           "m": {
-           "content": "{\"action_id\":\"action-8dbba5952966499fae4ccce506b0ca95\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
+           "content": "{\"action_id\":\"action-a3415bc4b24149b6b1fcfe79e162a388\",\"campaign_revision\":5,\"current_entities\":{\"participant-ea75078be7d24b5219d86dea\":{\"advancement_target\":1,\"ammunition\":{\"arrow\":20},\"ammunition_expended\":{\"arrow\":0},\"armor_class\":17,\"armor_speed_penalty\":0,\"armor_stealth_disadvantage\":true,\"armor_untrained\":false,\"available_bonus_actions\":[\"second_wind\"],\"bloodied\":false,\"climb_speed\":0,\"conditions\":[],\"constitution_modifier\":2,\"creature_kind\":\"character\",\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"exhaustion_level\":0,\"fighter_level\":1,\"hit_die_size\":10,\"hp\":12,\"initial_advancement_queue\":[],\"initial_advancement_target\":1,\"initiative_modifier\":2,\"inventory\":[\"chain_mail\",\"greatsword\",\"flail\",\"javelin\",\"dungeoneers_pack\",\"spear\",\"shortbow\",\"gaming_set_dice\",\"healers_kit\",\"quiver\",\"travelers_clothes\",\"18_gp\"],\"is_alive\":true,\"max_hp\":12,\"melee_reach\":5,\"name\":\"Tavin Bell\",\"prepared_spells\":[],\"resource_maxima\":{\"hit_die\":1,\"second_wind\":2},\"resources\":{\"hit_die\":1,\"second_wind\":2},\"saving_throw_modifiers\":{\"charisma\":-1,\"constitution\":4,\"dexterity\":2,\"intelligence\":0,\"strength\":5,\"wisdom\":1},\"size_rank\":1,\"speed\":30,\"stable\":false,\"stable_recovery_hours_remaining\":0,\"swim_speed\":0,\"temp_hp\":0,\"weapon_sets\":{\"active_set\":null,\"format\":1,\"melee\":{\"main_hand\":null,\"off_hand\":null},\"ranged\":{\"main_hand\":null,\"off_hand\":null}},\"worn_armor\":{\"armor_type\":\"chain_mail\",\"inventory_item\":\"chain_mail\",\"magic_bonus\":0},\"worn_shield\":null}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"D20 results\",\"value\":[<roll>]}],\"details_label\":\"Calculation\",\"equation\":{\"die_sides\":20,\"modifier\":0,\"roll\":<roll>,\"total\":<roll>},\"footprint\":\"compact\",\"subtitle\":\"Ability check\",\"summary\":[{\"emphasis\":true,\"label\":\"Outcome\",\"value\":\"Success\"},{\"emphasis\":false,\"label\":\"DC\",\"value\":1},{\"emphasis\":false,\"label\":\"Actor\",\"value\":\"Tavin Bell\"},{\"emphasis\":false,\"label\":\"Ability\",\"value\":\"Intelligence\"}],\"title\":\"Investigation\",\"version\":1},\"status\":\"committed\",\"tool\":\"d20_test\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
            "name": "call_mechanic",
            "role": "tool",
            "tool_call_id": "standin-mechanic-6"
@@ -13770,7 +13770,7 @@
          },
          {
           "c": "event",
-          "h": "5c9295a2c0ef8985db83be91b0b47f09709f3e7bb39f8005ed25966b6bc1c32a",
+          "h": "a73a413412a0decaf6a0518a1869786a7680d2d44d2098f9fa22d1d4fc6b10eb",
           "l": "SYLVIA_GM_EXACT_NARRATION_FACTS",
           "m": {
            "content": "[host-seal 556c9ae36f38] SYLVIA_GM_EXACT_NARRATION_FACTS (committed mechanics and application-owned continuation control):\n[{\"ability\":\"intelligence\",\"ability_modifier\":0,\"adjusted_total\":<roll>,\"attack_outcome\":null,\"automatic_failure_reason\":\"none\",\"d20_test\":{\"count\":1,\"modifier\":0,\"results\":[<roll>],\"sides\":20,\"total\":<roll>},\"effective_advantage\":false,\"effective_disadvantage\":false,\"exhaustion_penalty\":0,\"guidance_bonus\":0,\"kind\":\"ability_check\",\"lasting_d20_modifier\":0,\"modifier\":0,\"outcome\":\"success\",\"proficiency_bonus\":2,\"proficiency_modifier\":0,\"skill\":\"investigation\",\"status\":\"committed\",\"target_number\":1,\"test_kind\":\"ability_check\",\"tool\":\"d20_test\"}]\nContinue this same GM turn from these committed results. Use another exposed operation only if the current intent still requires one; otherwise decide the outcome and finish with the Campaign File disposition.",
@@ -13789,13 +13789,13 @@
         ],
         "epoch": "61ebdb11076057236996bad5",
         "generation": 0,
-        "head": "821504714f7d791374954668ae630b6e2a54dfea28102642a966b07ab087f2c1",
-        "journal_record_id": "b918d4051e3d43428aebaad98d183667",
+        "head": "d123faac5150881ac4c8649cc28d6a56c254e5f60aa0ec039d16f5c65b8d5c28",
+        "journal_record_id": "c4468c3a5a68442a820e9b8e4d5611ee",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "d4283ba984dc90a4a7d602c1c4038cde8f9cb7b30ecb670b10bb7e0027683e21",
+        "previous_head": "4f5c167dcbdb94015f818e99542bf876f3e9e4b9566d4d3a1fa03a169b1f2a40",
         "reset": null,
         "thinking_floor": 0,
         "tool_count": 10,
@@ -13810,7 +13810,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 28,
-      "message_id": "inference-7ececdc964934ea4b06e55aa7110aedf-assistant-tools",
+      "message_id": "inference-d3a4e017cd8f4080bd526a4df2f29e62-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13835,7 +13835,7 @@
          ]
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-7ececdc964934ea4b06e55aa7110aedf",
+        "inference_id": "inference-d3a4e017cd8f4080bd526a4df2f29e62",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -13852,7 +13852,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 29,
-      "message_id": "inference-7ececdc964934ea4b06e55aa7110aedf-tool-results",
+      "message_id": "inference-d3a4e017cd8f4080bd526a4df2f29e62-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13863,7 +13863,7 @@
          "source_order": 19
         },
         "basis_message_id": "message-iron-1",
-        "inference_id": "inference-7ececdc964934ea4b06e55aa7110aedf",
+        "inference_id": "inference-d3a4e017cd8f4080bd526a4df2f29e62",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -13888,11 +13888,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 4071,
+         "elapsed_ms": 3266,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 22,
+         "quiet_ms": 18,
          "revision": 25
         },
         "attempt_id": "attempt-iron-1",
@@ -13913,7 +13913,7 @@
        "$json": {
         "event_type": "action_declared",
         "safe_payload": {
-         "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+         "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
          "writer": "dm"
         },
         "visibility": "internal_safe"
@@ -13967,7 +13967,7 @@
            "_ability_modifier": 0,
            "_actor_id": "participant-ea75078be7d24b5219d86dea",
            "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-           "_adjusted_total": 17,
+           "_adjusted_total": 20,
            "_attack_outcome": null,
            "_automatic_failure_reason": "none",
            "_bane_roll": null,
@@ -13990,10 +13990,10 @@
             "count": 1,
             "modifier": 0,
             "results": [
-             17
+             20
             ],
             "sides": 20,
-            "total": 17
+            "total": 20
            },
            "_disciplined_focus_spent": 0,
            "_disciplined_original_total": null,
@@ -14212,7 +14212,7 @@
              "emphasis": false,
              "label": "D20 results",
              "value": [
-              17
+              20
              ]
             }
            ],
@@ -14220,8 +14220,8 @@
            "equation": {
             "die_sides": 20,
             "modifier": 0,
-            "roll": 17,
-            "total": 17
+            "roll": 20,
+            "total": 20
            },
            "footprint": "compact",
            "subtitle": "Ability check",
@@ -16086,7 +16086,7 @@
      {
       "campaign_id": "campaign-draft-ed87b3e5209a14cf8efd6e89",
       "revision": 5,
-      "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+      "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
       "activation_id": null,
       "plan_id": null,
       "handoff_id": null,
@@ -16331,11 +16331,11 @@
       "sequence": 2,
       "event_type": "action_declared",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-      "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+      "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+        "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
         "writer": "dm"
        }
       },
@@ -16348,7 +16348,7 @@
       "sequence": 3,
       "event_type": "tool_call",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-      "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+      "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -16378,7 +16378,7 @@
       "sequence": 4,
       "event_type": "tool_result",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-      "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+      "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -16387,7 +16387,7 @@
           "_ability_modifier": 0,
           "_actor_id": "participant-ea75078be7d24b5219d86dea",
           "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-          "_adjusted_total": 17,
+          "_adjusted_total": 20,
           "_attack_outcome": null,
           "_automatic_failure_reason": "none",
           "_bane_roll": null,
@@ -16410,10 +16410,10 @@
            "count": 1,
            "modifier": 0,
            "results": [
-            17
+            20
            ],
            "sides": 20,
-           "total": 17
+           "total": 20
           },
           "_disciplined_focus_spent": 0,
           "_disciplined_original_total": null,
@@ -16632,7 +16632,7 @@
             "emphasis": false,
             "label": "D20 results",
             "value": [
-             17
+             20
             ]
            }
           ],
@@ -16640,8 +16640,8 @@
           "equation": {
            "die_sides": 20,
            "modifier": 0,
-           "roll": 17,
-           "total": 17
+           "roll": 20,
+           "total": 20
           },
           "footprint": "compact",
           "subtitle": "Ability check",
@@ -16685,7 +16685,7 @@
       "sequence": 5,
       "event_type": "action_committed",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
-      "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+      "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -16745,9 +16745,9 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-ed87b3e5209a14cf8efd6e89",
-      "idempotency_key": "provider-320a77ba27644d0296b06f6941213519",
-      "payload_hash": "58aa2b0e1ff10915ddddf661a27c69ea6d0323de4424b186089b0c4be91ab5e1",
-      "action_id": "action-8dbba5952966499fae4ccce506b0ca95",
+      "idempotency_key": "provider-5b684d528202453f869d1c8f53afb4da",
+      "payload_hash": "9f51d3ddd3eac51724275947160f3c9f6b3529f130929b820fe16dee40cedde5",
+      "action_id": "action-a3415bc4b24149b6b1fcfe79e162a388",
       "status": "committed",
       "result_json": {
        "$encoding": "canonical",
@@ -16756,7 +16756,7 @@
          "_ability_modifier": 0,
          "_actor_id": "participant-ea75078be7d24b5219d86dea",
          "_actor_state_id": "participant-ea75078be7d24b5219d86dea",
-         "_adjusted_total": 17,
+         "_adjusted_total": 20,
          "_attack_outcome": null,
          "_automatic_failure_reason": "none",
          "_bane_roll": null,
@@ -16779,10 +16779,10 @@
           "count": 1,
           "modifier": 0,
           "results": [
-           17
+           20
           ],
           "sides": 20,
-          "total": 17
+          "total": 20
          },
          "_disciplined_focus_spent": 0,
          "_disciplined_original_total": null,
@@ -17001,7 +17001,7 @@
            "emphasis": false,
            "label": "D20 results",
            "value": [
-            17
+            20
            ]
           }
          ],
@@ -17009,8 +17009,8 @@
          "equation": {
           "die_sides": 20,
           "modifier": 0,
-          "roll": 17,
-          "total": 17
+          "roll": 20,
+          "total": 20
          },
          "footprint": "compact",
          "subtitle": "Ability check",
@@ -17501,7 +17501,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-campaign-start-790c4c479b2818ddd235a525",
-      "response_id": "inference-000cdffbb1474c27a7cf6d927e01e5fa",
+      "response_id": "inference-25c7505de62241be9fb64ed282c2edcd",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
       "source_order": 1,
@@ -17532,7 +17532,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-413d320dd86e4d78981f78b5dbd6e329",
+      "response_id": "inference-5e6fd0b98db84ccdb7832427750359fb",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 0,
@@ -17563,7 +17563,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-392d3143be75490dbc0f5d0c6d555d0c",
+      "response_id": "inference-60e40b00094c400e9721a1e10aa05924",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 3,
@@ -17594,7 +17594,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-470d57fc31244f2abceef3b03a901abd",
+      "response_id": "inference-6e1736b025324fd59db20faf27f4f5ab",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 6,
@@ -17625,7 +17625,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-86c8b85f1dc543239ca376bae6963f3e",
+      "response_id": "inference-c39d040a2acd452aa08992979cba722e",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 9,
@@ -17656,7 +17656,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-80a2674ad7664f498ecbdddb5d359c14",
+      "response_id": "inference-4e1b561db97a4f3f9fe8dbdc0ffbc686",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 12,
@@ -17687,7 +17687,7 @@
       "agent_session_id": "session-dm-790c4c479b2818ddd235a525",
       "builder_session_id": null,
       "attempt_id": "attempt-iron-1",
-      "response_id": "inference-7ececdc964934ea4b06e55aa7110aedf",
+      "response_id": "inference-d3a4e017cd8f4080bd526a4df2f29e62",
       "turn_id": "turn-dm-790c4c479b2818ddd235a525",
       "basis_message_id": "message-iron-1",
       "source_order": 17,
@@ -18043,7 +18043,7 @@
   {
    "path": "config.yaml",
    "bytes": 1343,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-10T12:08:55.571383+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: responses\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-11T04:25:52.386762+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: responses\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -18063,10 +18063,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "70a3d3be02f647c0bfca4b911b68aa3a",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904533.1798806,
-     "last_seen": 1796904533.1798806,
+     "id": "b442a15f0dff41a2a445884479becfaf",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963150.9198,
+     "last_seen": 1796963150.9198,
      "count": 1
     },
     {
@@ -18083,11 +18083,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 158.1,
-     "id": "84c1b5de9fc34029b40953787794af7a",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904533.1800034,
-     "last_seen": 1796904533.1800034,
+     "duration_ms": 129.3,
+     "id": "562a8a8ede574f07afc06f85906ab45e",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963150.9199004,
+     "last_seen": 1796963150.9199004,
      "count": 1
     },
     {
@@ -18104,11 +18104,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 31.2,
-     "id": "c6e645cefbd945ec8b0ba8ee8da8fa80",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904533.2112997,
-     "last_seen": 1796904533.2112997,
+     "duration_ms": 25.9,
+     "id": "966435f3a522424782426b629f76a371",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963150.945807,
+     "last_seen": 1796963150.945807,
      "count": 1
     },
     {
@@ -18125,11 +18125,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2244.6,
-     "id": "42c557338fd54be2af1427780eca726a",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904535.4559286,
-     "last_seen": 1796904535.4559286,
+     "duration_ms": 1316.5,
+     "id": "bb78d0cfd5dc40868650f3ddb89845fe",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963152.2623668,
+     "last_seen": 1796963152.2623668,
      "count": 1
     },
     {
@@ -18147,10 +18147,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 1.3,
-     "id": "b0707ac42af043fe825bd7ece08ed323",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904535.4560442,
-     "last_seen": 1796904535.4560442,
+     "id": "ba26566b1b0e4233b2da20b69a59d68a",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963152.262527,
+     "last_seen": 1796963152.262527,
      "count": 1
     },
     {
@@ -18167,11 +18167,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 112.8,
-     "id": "f8973dff8ac846b59e9bcc854a06952e",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904535.5688703,
-     "last_seen": 1796904535.5688703,
+     "duration_ms": 120.8,
+     "id": "6e8af137b0af4ef0a624e167ff617a98",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963152.3832989,
+     "last_seen": 1796963152.3832989,
      "count": 1
     },
     {
@@ -18188,11 +18188,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.8,
-     "id": "90abd11b240848abbee251f8bdaf7c93",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904535.5697038,
-     "last_seen": 1796904535.5697038,
+     "duration_ms": 1.4,
+     "id": "b714895858a440cc963915465478d7be",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963152.3847709,
+     "last_seen": 1796963152.3847709,
      "count": 1
     },
     {
@@ -18209,11 +18209,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.9,
-     "id": "605ce3d4f2d643fe8be95a835aff2372",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904535.5707152,
-     "last_seen": 1796904535.5707152,
+     "duration_ms": 1.3,
+     "id": "789a68be8a95470289feb8d1c447e055",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963152.3861847,
+     "last_seen": 1796963152.3861847,
      "count": 1
     },
     {
@@ -18230,11 +18230,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2549.9,
-     "id": "e843623ff7f64f2888a75dc66fbf5442",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904535.570743,
-     "last_seen": 1796904535.570743,
+     "duration_ms": 1596.6,
+     "id": "33141f11895c4bdd90715d836cb936ab",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963152.3862362,
+     "last_seen": 1796963152.3862362,
      "count": 1
     },
     {
@@ -18251,11 +18251,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 11.3,
-     "id": "abf457b5d0e64ab08f4eefc4e5e7590a",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904535.5823689,
-     "last_seen": 1796904535.5823689,
+     "duration_ms": 4.0,
+     "id": "ece0cdb89c9345b29d8c27e1b37bdd47",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963152.3905616,
+     "last_seen": 1796963152.3905616,
      "count": 1
     },
     {
@@ -18273,10 +18273,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.1,
-     "id": "8166c8f16658480688b5b23cc28208a6",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904535.582679,
-     "last_seen": 1796904535.582679,
+     "id": "7a491a55b42241e6b83e6faefdfc21e7",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963152.3908584,
+     "last_seen": 1796963152.3908584,
      "count": 1
     },
     {
@@ -18293,11 +18293,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 8392.8,
-     "id": "efed2f47f88a48c4a266d010025b9d10",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904543.9755764,
-     "last_seen": 1796904543.9755764,
+     "duration_ms": 8591.5,
+     "id": "a6eb70ad58224c4da8960157b872b7b2",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963160.982468,
+     "last_seen": 1796963160.982468,
      "count": 1
     },
     {
@@ -18314,11 +18314,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 317.0,
-     "id": "2599dfda59dd4bf2a0470af2e239b423",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904544.292954,
-     "last_seen": 1796904544.292954,
+     "duration_ms": 310.4,
+     "id": "8e8a4ced6d4941f990942b9362aaa61f",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963161.29321,
+     "last_seen": 1796963161.29321,
      "count": 1
     },
     {
@@ -18335,11 +18335,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 74.4,
-     "id": "28c3e428bf064905a9079deac3024cea",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904544.3235273,
-     "last_seen": 1796904544.5726213,
+     "duration_ms": 65.0,
+     "id": "94e205cb4e0942b6a20f7cf00fd738d7",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963161.3211348,
+     "last_seen": 1796963161.5269637,
      "count": 7
     },
     {
@@ -18356,11 +18356,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 667.3,
-     "id": "311df11b52d64ffb912804db9dc5d157",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904545.2402532,
-     "last_seen": 1796904545.2402532,
+     "duration_ms": 632.4,
+     "id": "3cdebe3a56874b198d16fdb2f086f83e",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963162.159549,
+     "last_seen": 1796963162.159549,
      "count": 1
     },
     {
@@ -18377,11 +18377,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 714.5,
-     "id": "083d25dec38943ffbcedf45a9c5a0047",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904545.9550323,
-     "last_seen": 1796904545.9550323,
+     "duration_ms": 536.0,
+     "id": "e4ca035252634b80aafec4f9a1309f58",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963162.695853,
+     "last_seen": 1796963162.695853,
      "count": 1
     },
     {
@@ -18398,11 +18398,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.9,
-     "id": "494e4dbe41a740dab605779dd51ca6cf",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904545.9586442,
-     "last_seen": 1796904551.6413474,
+     "duration_ms": 3.3,
+     "id": "7ad3291235924ebcbf8bd64ad0a12ecb",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963162.6989458,
+     "last_seen": 1796963167.1666439,
      "count": 3
     },
     {
@@ -18419,11 +18419,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1408.9,
-     "id": "64a089a744094e08bcf6265c8e0ce3ca",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904547.3677793,
-     "last_seen": 1796904547.3677793,
+     "duration_ms": 1015.6,
+     "id": "33056438472d43afb821d49f61052f80",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963163.7147093,
+     "last_seen": 1796963163.7147093,
      "count": 1
     },
     {
@@ -18440,12 +18440,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4.5,
-     "id": "1809ebfdce924e6896d955a43fc88c08",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904547.3755753,
-     "last_seen": 1796904551.3714347,
-     "count": 3
+     "duration_ms": 4.3,
+     "id": "b7d95c5d092b44119e2d3a9795d5ba1c",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963163.7218263,
+     "last_seen": 1796963165.7179809,
+     "count": 2
     },
     {
      "format": 1,
@@ -18461,11 +18461,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4177.7,
-     "id": "72606996c9be4e13bb109afe9b9b29fb",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904551.5487893,
-     "last_seen": 1796904551.5487893,
+     "duration_ms": 3347.1,
+     "id": "953150187bdf4c5e82623cd68ecd8c2a",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963167.06466,
+     "last_seen": 1796963167.06466,
      "count": 1
     },
     {
@@ -18482,11 +18482,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 58.4,
-     "id": "0aa12bedb052456686cf6fe644b1ad06",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904551.6077924,
-     "last_seen": 1796904551.6077924,
+     "duration_ms": 61.2,
+     "id": "816da661117e4050ae1f277530cb04b6",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963167.1266167,
+     "last_seen": 1796963167.1266167,
      "count": 1
     },
     {
@@ -18503,11 +18503,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 14.5,
-     "id": "af56c5d65f044beb8df5f0bfd1b55e40",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904551.6226585,
-     "last_seen": 1796904551.6226585,
+     "duration_ms": 17.3,
+     "id": "98604c9dba014923adb21375801ef0f0",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963167.1454504,
+     "last_seen": 1796963167.1454504,
      "count": 1
     },
     {
@@ -18524,11 +18524,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 14.8,
-     "id": "fccb2165090e4aec96e9516fafda9619",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904551.638432,
-     "last_seen": 1796904551.638432,
+     "duration_ms": 16.1,
+     "id": "6d14ce3af8f9426ca5a193a44b3e59cd",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963167.1628861,
+     "last_seen": 1796963167.1628861,
      "count": 1
     },
     {
@@ -18546,10 +18546,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "0c8da7e0bd32466fa079c92c436fccb0",
-     "session": "88ef00742e54447ab6759a7eaf40e02f",
-     "first_seen": 1796904551.6575685,
-     "last_seen": 1796904551.6575685,
+     "id": "b8cb9f89a2f449efac2ea231cf8c8602",
+     "session": "480406596d2a494bb2933ab6d474ae1a",
+     "first_seen": 1796963167.1932085,
+     "last_seen": 1796963167.1932085,
      "count": 1
     }
    ]
