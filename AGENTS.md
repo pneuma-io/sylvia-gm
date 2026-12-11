@@ -154,8 +154,8 @@ write the type, lint, test or `cargo xtask ratchet` entry, then delete the comme
 
 | Rule | Enforced by |
 | --- | --- |
-| Formatting | `cargo fmt --check` |
-| Lints, including no boolean-flag parameters, no `todo!`/`unimplemented!`/`dbg!` | `[workspace.lints]` in `Cargo.toml`, `cargo clippy --workspace --all-targets -- -D warnings` |
+| Formatting | `cargo fmt --check`, for the workspace and the desktop host (`src-tauri`) |
+| Lints, including no boolean-flag parameters, no `todo!`/`unimplemented!`/`dbg!` | `[workspace.lints]` in `Cargo.toml`, `cargo clippy --workspace --all-targets -- -D warnings`, and the same clippy on `src-tauri/Cargo.toml` |
 | No new import cycle of more than three files | `cargo xtask cycles` |
 | The shipped owner has no test-only features or crates | `cargo xtask owner-features` |
 | No new Python or history comments, name-only docs, untyped JSON maps, Python exception names or bare `#[allow]`; no new unchecked page script | `cargo xtask ratchet` (`xtask/ratchet.txt`) |
