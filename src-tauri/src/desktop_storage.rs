@@ -12,23 +12,18 @@ struct PortableMarker {
 
 // Only the portable distribution carries this marker. Installed copies retain their data location.
 pub(crate) fn portable_data(executable: &Path) -> Result<Option<PathBuf>, String> {
-    let directory = executable
-        .parent()
-        .ok_or_else(|| "Sylvia GM executable directory is unavailable".to_string())?;
+    let directory =
+        executable.parent().ok_or_else(|| "Sylvia GM executable directory is unavailable".to_string())?;
     let marker = directory.join(PORTABLE_MARKER);
     let bytes = match std::fs::read(&marker) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(format!("Cannot read {}: {error}", marker.display())),
     };
-    let config: PortableMarker = serde_json::from_slice(&bytes)
-        .map_err(|error| format!("Invalid {}: {error}", marker.display()))?;
+    let config: PortableMarker =
+        serde_json::from_slice(&bytes).map_err(|error| format!("Invalid {}: {error}", marker.display()))?;
     if config.version != 1 {
-        return Err(format!(
-            "Unsupported portable format {} in {}",
-            config.version,
-            marker.display()
-        ));
+        return Err(format!("Unsupported portable format {} in {}", config.version, marker.display()));
     }
     Ok(Some(directory.join("isolated-data")))
 }
@@ -55,10 +50,7 @@ pub(crate) fn create_data_directory(directory: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::DirBuilderExt;
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(directory)
+        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(directory)
     }
     #[cfg(not(unix))]
     {
@@ -96,10 +88,7 @@ mod tests {
             let path = std::env::temp_dir().join(format!(
                 "sylvia-portable-{}-{}-{}",
                 std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos(),
+                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
             std::fs::create_dir(&path).unwrap();
@@ -150,11 +139,9 @@ mod tests {
     fn explicit_database_override_remains_available() {
         let path = PathBuf::from("explicit-test").join("selected.sqlite3");
         assert_eq!(
-            database_path(
-                Some(Path::new("portable")),
-                Some(path.clone().into()),
-                || { panic!("installed lookup") }
-            )
+            database_path(Some(Path::new("portable")), Some(path.clone().into()), || {
+                panic!("installed lookup")
+            })
             .unwrap(),
             path
         );
@@ -221,14 +208,9 @@ mod tests {
         std::fs::write(original.join("isolated-data/authority.sqlite3"), bytes).unwrap();
         let moved = fixture.0.join("moved with spaces");
         std::fs::rename(&original, &moved).unwrap();
-        let data = portable_data(&moved.join("Sylvia GM.exe"))
-            .unwrap()
-            .unwrap();
+        let data = portable_data(&moved.join("Sylvia GM.exe")).unwrap().unwrap();
         assert_eq!(data, moved.join("isolated-data"));
-        assert_eq!(
-            std::fs::read(data.join("authority.sqlite3")).unwrap(),
-            bytes
-        );
+        assert_eq!(std::fs::read(data.join("authority.sqlite3")).unwrap(), bytes);
         assert!(!original.exists());
     }
 }

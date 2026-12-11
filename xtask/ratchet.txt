@@ -27,7 +27,7 @@ history-comments crates/sylvia-provider 152
 history-comments crates/sylvia-store 53
 history-comments crates/sylvia-update-signing 1
 history-comments xtask 11
-history-comments src-tauri/src 12
+history-comments src-tauri/src 0
 history-comments src-tauri/frontend 41
 history-comments tests 40
 
@@ -75,7 +75,7 @@ lint-allows crates/sylvia-owner 18
 lint-allows crates/sylvia-provider 18
 lint-allows crates/sylvia-store 8
 lint-allows xtask 1
-lint-allows src-tauri/src 3
+lint-allows src-tauri/src 0
 
 # unchecked-scripts: page scripts without // @ts-check
 unchecked-scripts src-tauri/frontend 0
