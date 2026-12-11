@@ -195,7 +195,7 @@ test('sign-in polls read-only status, can be cancelled, and states billing exact
     await login.waitFor();
     assert.match(await page.locator('#claude-login-help').innerText(), /Anthropic Console account/);
 
-    // The owner's own waiting line is not shown beside the card's: one instruction (#618).
+    // The owner's own waiting line is not shown beside the card's: one instruction.
     await setNext({ login_pending: true, message: 'Finish sign-in in Claude\'s browser window.' });
     await login.click();
     await page.locator('[data-claude-action="cancel"]').waitFor();

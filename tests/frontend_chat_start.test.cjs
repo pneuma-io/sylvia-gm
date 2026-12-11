@@ -310,7 +310,6 @@ function handoffContext({ answer }) {
     calls, status, asked,
     state: { activeCampaignId: 'campaign', activeSessionId: 'interview', activeSessionRole: 'builder',
       modelChoices: [fastModel, plainModel], bridge: {
-        // #561: the owner no longer gates a handoff on model guidance, so nothing asks for it.
         model_guidance: async () => { throw new Error('model guidance must not be asked for'); },
         finalize_campaign_construction: async (...args) => { calls.push({ finalize: args });
           return { handoff: { dm_session_id: 'gm', resulting_campaign_revision: 2 }, dm_attempt_id: 'attempt',

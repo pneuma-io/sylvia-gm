@@ -114,7 +114,7 @@ for (const width of [1280, 640]) test(`Starter chooser, preview and editable cop
   } finally { await browser.close(); }
 });
 
-// #573: a Plan that needs companions offers the starters as companions too. The chosen Player
+// A Plan that needs companions offers the starters as companions too. The chosen Player
 // Character's companion form is not shown (the [hidden] label really disappears under the page's
 // CSS), and comes back when another Player Character is chosen.
 test('The chosen starter is not shown again as a companion', async () => {

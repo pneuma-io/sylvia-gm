@@ -1,5 +1,5 @@
 // @ts-check
-/* Sylvia GM — the Party and World panels of a No Ruleset campaign (#571): player-known Campaign State
+/* Sylvia GM — the Party and World panels of a No Ruleset campaign: player-known Campaign State
    records and their notes, from the owner's `campaign_records` surfaces (window.SylviaCampaignRecords). */
 (() => {
   'use strict';
@@ -116,7 +116,7 @@
       })
       .join('');
     if (!body) return `<div class="panel-empty">${escapeHtml(data.empty || 'Nothing recorded yet.')}</div>`;
-    // A large researched world (#722) lists only some of its records; say so, filtered or not.
+    // A large researched world lists only some of its records; say so, filtered or not.
     const omitted = Number.isInteger(data.omitted) && data.omitted > 0 ? data.omitted : 0;
     const more = omitted
       ? `<p class="records-omitted" data-records-omitted>${omitted} more ` +

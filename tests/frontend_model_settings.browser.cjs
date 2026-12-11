@@ -455,7 +455,7 @@ test('character limits count emoji like the owner and preserve oversized input f
     const result = await page.evaluate(() => {
       const api = window.settingsTest;
       document.getElementById('construction-package').value = '';
-      // The No Ruleset Interview's name step follows its Plan step (#571).
+      // The No Ruleset Interview's name step follows its Plan step.
       api.state.constructionStep = 2;
       const panel = document.getElementById('construction-panel');
       document.getElementById('chronology').append(panel);
@@ -498,7 +498,7 @@ test('unavailable saved models never appear as a configured default for the curr
       api.closeSettings();
     }, missing);
     assert.equal(await page.locator('#chat-model-choice').inputValue(), '');
-    // A model that isn't configured here is not named by its internal IDs (#262).
+    // A model that isn't configured here is not named by its internal IDs.
     assert.equal(await page.locator('#chat-model-picker-btn').innerText(), 'Model not set up here');
     assert.match(await page.locator('#chat-model-picker-btn').getAttribute('aria-label'), /not set up on this computer/);
     assert.doesNotMatch(await page.locator('#chat-model-picker-btn').getAttribute('aria-label'), /removed-service/);
@@ -670,7 +670,7 @@ test('saved character choices retain exact bindings while displaying the friendl
   } finally { await browser.close(); }
 });
 
-// #674: a saved model whose settings hold a value Sylvia can't read (an unquoted date) is reported on
+// A saved model whose settings hold a value Sylvia can't read (an unquoted date) is reported on
 // its connection with the owner's message, and the readable models on that connection still show.
 test('an unreadable saved model is reported on its connection and the others still show', async () => {
   const browser = await chromium.launch({ channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined), headless: true });

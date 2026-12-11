@@ -1,4 +1,4 @@
-// Each Ruleset's Panels render with the look it declares (architecture contract §10.5.1, issue 109): SRD Lite the
+// Each Ruleset's Panels render with the look it declares (architecture contract §10.5.1): SRD Lite the
 // fantasy look of the sizzle reel, Trigger Discipline its tactical look, and an undeclared Ruleset a neutral look.
 // The shared PanelSystem carries neither game's look. Real owner projections (SRD Lite combat, delivered TD map) in
 // the shipped shell with a synthetic bridge; not native acceptance.

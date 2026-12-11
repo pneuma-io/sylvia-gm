@@ -242,8 +242,7 @@
     return `${kind}-${payload.action_id || (projection && projection.action_id) || payload.interruption_id || ''}`;
   }
 
-  // An error's text for a status line. The desktop host rejects with "owner_code: message";
-  // show only the owner's words, wherever the error is shown (#240).
+  // The desktop host rejects with "owner_code: message"; a status line shows only the owner's words.
   function ownerErrorText(error) {
     return String(error?.message || error || '')
       .replace(/^Error:\s*/, '')
@@ -251,7 +250,6 @@
       .trim();
   }
 
-  // The desktop host rejects with "owner_code: message"; show only the owner's words (#223).
   function friendlyCommandError(fallback, error) {
     const detail = String(error || '')
       .replace(/^Error:\s*/, '')

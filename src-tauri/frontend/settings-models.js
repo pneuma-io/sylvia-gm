@@ -201,8 +201,7 @@
     const unavailable = Boolean(saved && !configured);
     const selected = saved ? configured || saved : current;
     const emptySelectionLabel = state.modelChoices.length ? 'Choose a model' : 'No configured models';
-    // A saved model that isn't configured here is named only by its display name; its IDs are
-    // internal (#262).
+    // A saved model that isn't configured here is named only by its display name; its IDs are internal.
     const missingName = unavailable && selected.model_name ? selected.model_name : '';
     $('chat-model-picker-btn').textContent = unavailable
       ? `${missingName ? `Unavailable: ${missingName}` : 'Model not set up here'}${once ? ' · next reply' : ''}`
@@ -263,7 +262,7 @@
     );
   }
   // The model a new chat starts with: Settings' default, or else the first configured model, so
-  // saved models with no default still start a chat (#619). Null only when none is configured.
+  // saved models with no default still start a chat. Null only when none is configured.
   function newChatModelChoice() {
     return defaultModelChoice() || state.modelChoices[0] || null;
   }

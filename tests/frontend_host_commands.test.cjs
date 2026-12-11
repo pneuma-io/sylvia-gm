@@ -1,4 +1,4 @@
-// The page's side of the host command contract (#632). host-commands.js lists every desktop host
+// The page's side of the host command contract. host-commands.js lists every desktop host
 // command with its arguments (src-tauri's host_command_contract test checks that list against
 // the host). These checks hold every page script to that list: the bridge sends only listed
 // commands with listed arguments and every required one, the page calls only bridge methods that

@@ -65,7 +65,7 @@
   }
 
   // Sylvia budgets the context itself for an API or local model ("enforced"); when nobody knows that
-  // model's limit it plans small and can refuse a campaign's first turn (issue 92). ChatGPT and Claude
+  // model's limit it plans small and can refuse a campaign's first turn. ChatGPT and Claude
   // Code manage their own context, so an unknown limit there is not meant.
   function contextLimitUnknown(choice) {
     if (!choice || choice.output_budget_mode !== 'enforced') return false;
