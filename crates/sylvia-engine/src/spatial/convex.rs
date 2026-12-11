@@ -1,4 +1,4 @@
-//! `spatial/_convex.py`: bounded convex intersection (GJK) for query volumes and bodies.
+//! Bounded convex intersection (GJK) for query volumes and bodies.
 
 use super::SpatialValidationError;
 use crate::float_math::{hypot, sum_floats};
@@ -17,7 +17,7 @@ pub(crate) fn cross(first: V3, second: V3) -> V3 {
     ]
 }
 
-/// `itertools.combinations(range(n), count)`, in its order.
+/// The `count`-element combinations of `0..n`, in lexicographic order.
 fn combinations(n: usize, count: usize) -> Vec<Vec<usize>> {
     let mut out = Vec::new();
     let mut indices: Vec<usize> = (0..count).collect();
@@ -34,7 +34,7 @@ fn combinations(n: usize, count: usize) -> Vec<Vec<usize>> {
     }
 }
 
-/// `_closest_simplex(points)`: project the origin onto every simplex face; keep the nearest.
+/// Projects the origin onto every simplex face and keeps the nearest.
 fn closest_simplex(points: &[V3]) -> (V3, Vec<V3>) {
     let (mut best_point, mut best_face) = (points[0], vec![points[0]]);
     let mut best_squared = dot(best_point, best_point);
@@ -104,8 +104,7 @@ fn negate(vector: V3) -> V3 {
     vector.map(|value| -value)
 }
 
-/// `convex_overlap(first, second, tolerance=...)`: GJK separation; an unresolved precision
-/// limit is refused rather than guessed.
+/// GJK separation; an unresolved precision limit is refused rather than guessed.
 pub(crate) fn convex_overlap(
     first: impl Fn(V3) -> V3,
     second: impl Fn(V3) -> V3,

@@ -1,8 +1,7 @@
-//! The lexer of `runtime/_expression_parser.py` (`tokenize`).
+//! The expression lexer.
 //!
-//! Python matches one composite regular expression of alternatives in a fixed order at each
-//! position and takes the first alternative that matches (not the longest). This lexer tries the
-//! same alternatives in the same order. Positions and lengths count code points, as Python does.
+//! At each position it tries the alternatives in a fixed order and takes the first that
+//! matches, not the longest. Positions and lengths count code points.
 
 use super::error::ExpressionError;
 use sylvia_base::json::float_repr;
@@ -13,14 +12,10 @@ use sylvia_base::text::repr;
 #[path = "word_table.rs"]
 mod table;
 
-/// `MAX_EXPRESSION_LENGTH`.
 pub const MAX_EXPRESSION_LENGTH: usize = 500;
-/// `MAX_NESTING_DEPTH`.
 pub const MAX_NESTING_DEPTH: usize = 20;
-/// `MAX_STRING_LENGTH`.
 pub const MAX_STRING_LENGTH: usize = 200;
 
-/// `FORBIDDEN_IDENTIFIERS`.
 pub const FORBIDDEN_IDENTIFIERS: &[&str] = &[
     "__import__",
     "eval",
@@ -54,7 +49,7 @@ pub const FORBIDDEN_IDENTIFIERS: &[&str] = &[
     "___",
 ];
 
-/// `TokenType`. [`TokenType::name`] is the enum member's name, which error messages show.
+/// [`TokenType::name`] is what error messages show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TokenType {
     Number,
@@ -90,7 +85,6 @@ pub enum TokenType {
 }
 
 impl TokenType {
-    /// `token_type.name`.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Number => "NUMBER",
@@ -127,18 +121,16 @@ impl TokenType {
     }
 }
 
-/// An integer literal: its value, or `None` when it lies beyond `i64` (Python keeps it exact;
-/// evaluating it is refused, `differences.md` row 5). `digits` is the source text.
+/// An integer literal: its value, or `None` beyond `i64` (refused when evaluated), and the
+/// digits as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IntLiteral {
-    /// The value when it fits in `i64`.
     pub value: Option<i64>,
-    /// The ASCII digits as written.
     pub digits: String,
 }
 
 impl IntLiteral {
-    /// `repr(int(digits))`: the digits without leading zeros.
+    /// The digits without leading zeros.
     pub fn repr(&self) -> String {
         match self.value {
             Some(value) => value.to_string(),
@@ -147,23 +139,19 @@ impl IntLiteral {
     }
 }
 
-/// `Token.value`.
+/// A token's value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TokenValue {
-    /// `None` (`null`, end of input).
     None,
-    /// `True` / `False`.
     Bool(bool),
-    /// An integer `NUMBER`.
     Int(IntLiteral),
-    /// A `NUMBER` with a point.
     Float(f64),
     /// A string literal's text, an identifier, or an operator's source text.
     Text(String),
 }
 
 impl TokenValue {
-    /// `repr(token.value)`, as `!r` shows it in messages.
+    /// The value as error messages show it.
     pub fn repr(&self) -> String {
         match self {
             Self::None => "None".to_owned(),
@@ -184,18 +172,15 @@ impl TokenValue {
     }
 }
 
-/// `Token`: type, value and start position (in code points).
+/// A token and its start position in code points.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Token {
-    /// `token.type`.
     pub kind: TokenType,
-    /// `token.value`.
     pub value: TokenValue,
-    /// `token.position`.
     pub position: usize,
 }
 
-/// `\w` in a Python `str` pattern.
+/// A word character (`\w` in a Unicode regular expression).
 fn is_word(c: char) -> bool {
     let code = u32::from(c);
     let index = table::WORD.partition_point(|(start, _)| *start <= code);
@@ -238,7 +223,6 @@ fn starts_with(chars: &[char], at: usize, text: &str) -> bool {
     (at..).zip(text.chars()).all(|(index, expected)| chars.get(index) == Some(&expected))
 }
 
-/// `tokenize(expr)`.
 pub fn tokenize(expr: &str) -> Result<Vec<Token>, ExpressionError> {
     let chars: Vec<char> = expr.chars().collect();
     if chars.len() > MAX_EXPRESSION_LENGTH {
@@ -253,7 +237,6 @@ pub fn tokenize(expr: &str) -> Result<Vec<Token>, ExpressionError> {
     'scan: while pos < chars.len() {
         let start = pos;
         let c = chars[pos];
-        // Whitespace (skipped).
         if matches!(c, ' ' | '\t' | '\n' | '\r') {
             while pos < chars.len() && matches!(chars[pos], ' ' | '\t' | '\n' | '\r') {
                 pos += 1;
@@ -281,7 +264,7 @@ pub fn tokenize(expr: &str) -> Result<Vec<Token>, ExpressionError> {
             }
             let raw = text_of(start, pos);
             let value = if is_float {
-                // `float(raw)`: Rust's parser is correctly rounded, as CPython's is.
+                // Rust's float parser is correctly rounded.
                 TokenValue::Float(raw.parse().expect("ASCII decimal"))
             } else {
                 TokenValue::Int(IntLiteral { value: raw.parse().ok(), digits: raw })

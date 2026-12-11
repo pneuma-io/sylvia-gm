@@ -1,13 +1,12 @@
-//! `application/tactical_grid.py`'s player-known scene: `player_known_spatial_scene`,
-//! `player_known_spatial_value`, `_public_display` and `_visible_anchor_ids`. It sits with the
-//! spatial engine because the bridge's shot presentation (`shot_effects.py`) needs it too;
-//! `sylvia-app::tactical_grid` re-exports it.
+//! The player-known scene: what players are shown of a scene, and each shown object's public
+//! display record. It sits with the spatial engine because the bridge's shot presentation
+//! needs it too; `sylvia-app::tactical_grid` re-exports it.
 
 use super::{admit_spatial_query, admit_spatial_scene, AdmittedSpatialScene, SpatialError};
 use std::collections::HashSet;
 use sylvia_base::{Json, JsonMap};
 
-/// `_DISPLAY_FIELDS`: the closed public presentation record.
+/// The closed public presentation record.
 const DISPLAY_FIELDS: [&str; 11] = [
     "label",
     "kind",
@@ -21,10 +20,10 @@ const DISPLAY_FIELDS: [&str; 11] = [
     "material_label",
     "display_geometry",
 ];
-/// `_MAX_LABEL_BYTES`.
 const MAX_LABEL_BYTES: usize = 256;
 
-/// `except (TypeError, ValueError)` around a spatial admission: whether Python catches it.
+/// Whether a spatial admission failure is one the caller recovers from (a validation, type or
+/// value error).
 pub fn caught(error: &SpatialError) -> bool {
     match error {
         SpatialError::Validation(_) => true,
@@ -38,8 +37,8 @@ fn trimmed_text(text: &str, limit: usize) -> bool {
     !stripped.is_empty() && stripped == text && text.len() <= limit
 }
 
-/// `_public_display(metadata, scene=..., visible_anchors=...)`: the closed public presentation
-/// record, or `None` (hidden). A zone's display geometry is admitted against `scene`.
+/// The closed public presentation record, or `None` (hidden). A zone's display geometry is
+/// admitted against `scene`.
 pub fn public_display(
     metadata: &Json,
     scene: Option<&AdmittedSpatialScene>,
@@ -103,7 +102,7 @@ pub fn public_display(
     Ok(Some(result))
 }
 
-/// `_visible_anchor_ids(scene)`: active entities with a public display.
+/// Active entities with a public display.
 pub fn visible_anchor_ids(scene: &JsonMap) -> Result<HashSet<String>, SpatialError> {
     let mut anchors = HashSet::new();
     for item in scene["entities"].as_array().expect("admitted entities") {
@@ -114,9 +113,9 @@ pub fn visible_anchor_ids(scene: &JsonMap) -> Result<HashSet<String>, SpatialErr
     Ok(anchors)
 }
 
-/// `player_known_spatial_scene(value, retain_metadata=...)`: the admitted scene with only its
-/// publicly displayed geometry, entities and zones. Kept rows carry their mechanical metadata
-/// (`retain_metadata`, for internal Ruleset previews) or `{"player": display}`.
+/// The admitted scene with only its publicly displayed geometry, entities and zones. Kept
+/// rows carry their mechanical metadata (`retain_metadata`, for internal Ruleset previews)
+/// or `{"player": display}`.
 pub fn player_known_spatial_scene(value: &Json, retain_metadata: bool) -> Result<JsonMap, SpatialError> {
     let admitted = admit_spatial_scene(value)?;
     let mut scene = admitted.as_payload();
@@ -146,12 +145,12 @@ pub fn player_known_spatial_scene(value: &Json, retain_metadata: bool) -> Result
 /// The sections every spatial scene has.
 const SCENE_SECTIONS: [&str; 5] = ["map", "entities", "geometry", "zones", "terrain"];
 
-/// `player_known_spatial_value(value)`: the same scene membership boundary applied to every
-/// nested scene, before Ruleset preview evaluation.
+/// The same scene membership boundary applied to every nested scene, before Ruleset preview
+/// evaluation.
 pub fn player_known_spatial_value(value: &Json) -> Result<Json, SpatialError> {
     Ok(match value {
         Json::Object(map) => {
-            // `value.get("format") == 1`: Python's `==` counts `1.0` and `True` as `1`.
+            // A `format` of `1`, `1.0` or `true` counts as 1.
             let format_is_one = match map.get("format") {
                 Some(Json::Number(number)) => number.as_f64() == Some(1.0),
                 Some(Json::Bool(flag)) => *flag,

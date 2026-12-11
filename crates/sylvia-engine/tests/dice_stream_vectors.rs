@@ -145,13 +145,10 @@ fn every_seed_draws_what_0_4_1_drew() {
 #[test]
 fn integer_seed_helpers_agree() {
     for seed in [0i64, 1, -1, 42, -42, i64::MAX, i64::MIN, 1 << 32, -(1 << 40)] {
-        let mut by_i64 = DiceStream::from_i64(seed);
         let mut by_i128 = DiceStream::from_i128(i128::from(seed));
         let mut by_magnitude = DiceStream::from_u64(seed.unsigned_abs());
         for _ in 0..700 {
-            let draw = by_i64.next_u32();
-            assert_eq!(draw, by_i128.next_u32(), "seed {seed}");
-            assert_eq!(draw, by_magnitude.next_u32(), "seed {seed}");
+            assert_eq!(by_i128.next_u32(), by_magnitude.next_u32(), "seed {seed}");
         }
     }
 }

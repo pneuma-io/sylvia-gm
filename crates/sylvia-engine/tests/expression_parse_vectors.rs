@@ -37,7 +37,9 @@ fn dump(node: &Node) -> Value {
             json!(["U", symbol, dump(operand)])
         }
         Node::Binary(op, left, right) => json!(["B", op.symbol(), dump(left), dump(right)]),
-        Node::Call(name, args) => json!(["C", name, args.iter().map(dump).collect::<Vec<_>>()]),
+        Node::Call(function, args) => {
+            json!(["C", function.name(), args.iter().map(dump).collect::<Vec<_>>()])
+        }
     }
 }
 
