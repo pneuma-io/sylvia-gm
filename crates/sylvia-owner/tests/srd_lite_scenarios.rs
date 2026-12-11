@@ -2276,11 +2276,10 @@ fn a_saved_creature_without_ability_scores_takes_saves_at_zero() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #839: a group fight's turn reaches every combatant: it records their castable spells and
-/// completes their saves. Before 0.3.32 `begin_combat_turn` looped over `combat.order`, a path
-/// `for_each` never iterates, and its two-combatant fallback (`order_first`, `order_second`) is
-/// empty in a group fight. No combatant was reached, so the bard had no castable spells and the
-/// panel offered her none.
+/// A group fight's turn reaches every combatant: the turn start loops over the Initiative order
+/// (`combat.order`, a path into the saved fight), recording each combatant's castable spells and
+/// completing its saves. In a group fight the two-combatant fallback (`order_first`,
+/// `order_second`) is empty, so the loop alone must reach the bard for the map to offer her spells.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_group_fight_turn_reaches_every_combatant() {

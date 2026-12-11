@@ -95695,6 +95695,8 @@ tools:
       error: The adjudicated creature attack requires an active encounter turn.
     - condition: combat.active_actor == _actor_id and combat.current_actor == _actor_id
       error: Only the current active creature can make this attack.
+    - condition: _target_id != _actor_id
+      error: A creature can't make this attack against itself.
     - condition: actor.creature_kind == 'monster' or actor.form_attack_in_progress == true
       error: Character attacks use their artifact-derived SRD attack operation.
     - condition: actor.summon_active != true or actor.summon_command == 'attack'
