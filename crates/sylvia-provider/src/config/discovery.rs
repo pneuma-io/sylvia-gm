@@ -43,12 +43,10 @@ pub fn network_clients() -> Arc<ClientFor> {
         crate::net::NetworkTransport::new(crate::net::ClientSettings::plain(seconds))
             .map(|transport| Arc::new(transport) as Arc<dyn HttpTransport>)
             .map_err(|error| match error {
-                crate::proxy::ProxyError::Value(message) => {
-                    ConfigFailure::Python { class: "ValueError", message }
+                crate::net::ClientError::Proxy(error) => {
+                    ConfigFailure::python("ValueError", error.to_string())
                 }
-                crate::proxy::ProxyError::Internal(message) => {
-                    ConfigFailure::Python { class: "InvalidURL", message }
-                }
+                crate::net::ClientError::Setup(message) => ConfigFailure::python("InvalidURL", message),
             })
     })
 }

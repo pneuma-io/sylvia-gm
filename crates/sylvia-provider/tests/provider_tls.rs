@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use sylvia_provider::http::{HttpRequest, HttpTransport};
 use sylvia_provider::net::{ClientSettings, NetworkTransport, TrustSource};
-use sylvia_provider::proxy::ProxySource;
+use sylvia_provider::proxy::ProxySettings;
 use sylvia_provider::tls::{system_verifier, SystemVerifier};
 use sylvia_provider::types::TimeoutConfig;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -65,7 +65,7 @@ async fn self_signed_server() -> (u16, String) {
 fn transport(trust: TrustSource) -> NetworkTransport {
     NetworkTransport::new(ClientSettings {
         timeouts: TimeoutConfig::default(),
-        proxies: ProxySource { environment: Vec::new(), windows: false, registry: None },
+        proxies: ProxySettings::default(),
         trust,
         follow_redirects: false,
     })
