@@ -298,6 +298,8 @@ impl RetryProvider {
             .calls
             .values()
             .map(|(id, name, arguments)| {
+                // A route that streams no call id gets one, as a turn's calls do.
+                let id = if id.is_empty() { format!("call-{}", adapter.uuid_hex()) } else { id.clone() };
                 json!({"id": id, "type": "function", "function": {
                     "name": if name.is_empty() { "unavailable_tool" } else { name.as_str() },
                     "arguments": if arguments.is_empty() { "{}" } else { arguments.as_str() },

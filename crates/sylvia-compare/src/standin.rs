@@ -45,6 +45,8 @@
 //! - `[call-anyway]` is looked for in the whole request, like `[fail-opening]`: where the latest
 //!   callable-tools record says no tool can be called, the stand-in calls the Campaign File tool
 //!   anyway, until a tool result answers it, as a model that ignores `tool_choice: none` does.
+//! - `[call-always]` is the same, but a tool result never stops it: the model keeps calling where
+//!   nothing can be called, until Sylvia stops the turn and asks the player.
 //! - `[think-only]` makes the first request answering that player message spend its whole reply
 //!   thinking: reasoning only, no text or call, cut off at its length limit, as a thinking model
 //!   does when its allowance is too small. The marker is left out of the echoed narration.
@@ -927,16 +929,24 @@ const FILE_AS_TEXT: &str = "[file-as-text]";
 /// `tool_choice: none` and the callable-tools record does (differences D44).
 const CALL_ANYWAY: &str = "[call-anyway]";
 
+/// `[call-always]`, anywhere in the request's messages: as `[call-anyway]`, but a tool result
+/// does not stop it.
+const CALL_ALWAYS: &str = "[call-always]";
+
 /// The reply without a marker call: the Campaign File update, then the narration.
 fn file_reply(request: &Json, player: &str, narration: Narration) -> Reply {
     let messages = request.get("messages").and_then(Json::as_array).map_or(&[][..], Vec::as_slice);
-    let anyway = request.get("messages").is_some_and(|messages| messages.to_string().contains(CALL_ANYWAY))
-        && callable_record(messages).is_some_and(|record| record.contains("no tool can be called"));
+    let marked =
+        |marker: &str| request.get("messages").is_some_and(|messages| messages.to_string().contains(marker));
+    let forbidden = callable_record(messages).is_some_and(|record| record.contains("no tool can be called"));
+    let always = marked(CALL_ALWAYS) && forbidden;
+    let anyway = always || (marked(CALL_ANYWAY) && forbidden);
     // A Campaign File tool the latest callable-tools record forbids is as good as not offered.
     let tool = campaign_file_tool_name(request).filter(|tool| anyway || callable_now(messages, tool));
     let last = messages.last();
     // A marker call's result is not the Campaign File's: the update still follows it.
-    let last_is_tool_result = last.and_then(|last| last.get("role")).and_then(Json::as_str) == Some("tool")
+    let last_is_tool_result = !always
+        && last.and_then(|last| last.get("role")).and_then(Json::as_str) == Some("tool")
         && !last
             .and_then(|last| last.get("tool_call_id"))
             .and_then(Json::as_str)
@@ -1574,7 +1584,9 @@ mod tests {
             json!({"role": "assistant", "content": null, "tool_calls": [{"id": CAMPAIGN_FILE_CALL, "type": "function", "function": {"name": "update_campaign_file", "arguments": "{}"}}]}),
             json!({"role": "tool", "tool_call_id": CAMPAIGN_FILE_CALL, "content": "{\"code\":\"no_tool_callable\"}"}),
         ];
-        assert!(!called(&ask(CALL_ANYWAY, refused)));
+        assert!(!called(&ask(CALL_ANYWAY, refused.clone())));
+        // `[call-always]` calls again after the refusal.
+        assert!(called(&ask(CALL_ALWAYS, refused)));
         // Where a tool can be called the marker changes nothing.
         let open = json!({"tools": tools, "messages": [named(CALL_ANYWAY), {"role": "user", "content": "SYLVIA_GM_CALLABLE_TOOLS (application control): every tool listed in this request can be called at this step."}]});
         assert!(called(&open));
