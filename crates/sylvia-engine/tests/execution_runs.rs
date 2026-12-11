@@ -4,9 +4,12 @@
 //! Each case is one top-level call made from a test module with an `AuthorityMemoryStateBridge`:
 //! its tools as raw definitions, the bridge's namespace, state and participants on entry, the
 //! parameters and any choice resolution, labelled with the tests that made it (`audit`). Calls
-//! that could not be replayed as they ran are counted in the file's `skipped`.
+//! that could not be replayed as they ran are counted in the file's `skipped`. The path-reference
+//! cases (`path_references/cases.rs`) run on the same harness.
 
 mod exec_common;
+#[path = "path_references/cases.rs"]
+mod path_references;
 
 use flate2::read::GzDecoder;
 use std::io::Read;

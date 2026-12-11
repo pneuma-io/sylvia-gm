@@ -41,8 +41,8 @@
 //! is stale.
 //!
 //! `check` runs `record --check` and `rebind --check`, and fails when a tool's schema has drifted
-//! from its runtime parameters, apart from the drifts [`KNOWN_DRIFT`] lists, when a `for_each`
-//! loops over a path (which never runs), or when the input inventory ([`inventory`]) is stale.
+//! from its runtime parameters, apart from the drifts [`KNOWN_DRIFT`] lists, or when the input
+//! inventory ([`inventory`]) is stale.
 //!
 //! `inventory` writes `docs/design/engine-actions-inventory.md` from the record's input
 //! annotations; `--check` fails when it would change.
@@ -395,14 +395,6 @@ pub fn check(root: &Path) -> Result<()> {
     println!("SRD Lite argument contracts name only inputs their tools declare");
     guarantees_declared(root)?;
     println!("SRD Lite's runtime declares action_guarantees");
-    let dead = dotted_loops(&runtime_tools(root)?);
-    if !dead.is_empty() {
-        fail!(
-            "for_each reads its collection only as a parameter or variable name, so these loops over a path never run; set a variable to the path first: {}",
-            dead.join(", ")
-        );
-    }
-    println!("every SRD Lite for_each loops over a parameter or variable");
     let catalogue = read_json(&root.join(SPELL_CATALOGUE))?;
     let version = pin::srd_version(root)?;
     if catalogue["variant_version"] != version.as_str() {
@@ -414,31 +406,6 @@ pub fn check(root: &Path) -> Result<()> {
     println!("the spell catalogue names SRD Lite {version}");
     inventory::inventory(root, true)?;
     Ok(())
-}
-
-/// Each tool whose `for_each` names a path (`combat.order`) as its collection, with that path. The
-/// engine reads a collection only as a parameter or variable name, as Python did, so such a loop
-/// runs zero times without an error (#839).
-fn dotted_loops(tools: &Map<String, Value>) -> Vec<String> {
-    fn walk(value: &Value, tool: &str, found: &mut Vec<String>) {
-        match value {
-            Value::Object(fields) => {
-                if let Some(collection) = fields.get("for_each").and_then(|body| body.get("collection")) {
-                    if collection.as_str().is_some_and(|path| path.contains(['.', '['])) {
-                        found.push(format!("{tool} ({})", collection.as_str().unwrap_or_default()));
-                    }
-                }
-                fields.values().for_each(|child| walk(child, tool, found));
-            }
-            Value::Array(items) => items.iter().for_each(|child| walk(child, tool, found)),
-            _ => {}
-        }
-    }
-    let mut found = Vec::new();
-    for (name, tool) in tools {
-        walk(tool, name, &mut found);
-    }
-    found
 }
 
 /// SRD Lite's runtime declares `action_guarantees` (docs/design/engine-actions.md, section 8).
@@ -551,19 +518,6 @@ mod tests {
         let record = crate::util::read_json(&root.join(super::PRIMARY_RECORD)).unwrap();
         let text = super::inventory::inventory_text(&record).unwrap();
         assert_eq!(crate::util::read_text(&root.join(super::inventory::INVENTORY)).unwrap(), text);
-    }
-
-    /// A loop over a path is found; one over a variable is not.
-    #[test]
-    fn a_loop_over_a_path_is_found() {
-        let tools = serde_json::json!({
-            "begin": {"effects": [{"condition": "true", "on_true": [
-                {"for_each": {"collection": "combat.order", "as": "entry", "do": []}},
-                {"for_each": {"collection": "_order", "as": "entry", "do": []}}
-            ]}]},
-            "plain": {"effects": [{"for_each": {"collection": "names", "as": "name", "do": []}}]}
-        });
-        assert_eq!(super::dotted_loops(tools.as_object().unwrap()), vec!["begin (combat.order)".to_owned()]);
     }
 
     /// Only the known drifts differ from their runtime parameters.
