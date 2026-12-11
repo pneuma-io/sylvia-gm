@@ -297,7 +297,7 @@ fn every_route_ships_the_ledger_and_one_list() {
         assert!(adapter.fixed_tool_list() && adapter.one_tool_list(), "{name}");
     }
     // Named settings: the loader asked for is kept whatever the room; `fixed` declares the
-    // whole catalog; `rounds` is no longer a list and reads as naming none.
+    // whole catalog; `rounds` names no list and reads as naming none.
     let named = adapter_for("responses", "custom", "hosted/model-a", &[("SYLVIA_GM_TOOL_LIST", "deferred")]);
     assert_eq!((named.deferred_tool_list(), named.loader_by_room()), (Some("loader"), false));
     let fixed = adapter_for("responses", "custom", "hosted/model-a", &[("SYLVIA_GM_TOOL_LIST", "fixed")]);

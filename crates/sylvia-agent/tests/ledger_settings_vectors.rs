@@ -70,9 +70,9 @@ fn settings_match_python() {
 
 /// Python's answer for a settings case, with 0.4.2's shipped defaults (differences row 74, #117):
 /// where `SYLVIA_GM_TOOL_LIST` names no list the list is `deferred`, which every route defers by
-/// its provider where Python did and by Sylvia's loader elsewhere. A Claude API model that cannot
+/// its provider where 0.4.1 did and by Sylvia's loader elsewhere. A Claude API model that cannot
 /// defer gets the loader too, where Python answered `null`, whether `deferred` was named or not.
-/// Departure D43: there is no context mode to compare, and `rounds` is no longer a list, so a
+/// Departure D43: there is no context mode to compare, and `rounds` names no list, so a
 /// case naming it reads as naming none.
 fn shipped_defaults(case: &Json) -> Json {
     let named = |variable: &str, names: &[&str]| {

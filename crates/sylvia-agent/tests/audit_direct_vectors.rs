@@ -425,7 +425,7 @@ fn python_test_direct_calls_match_python() {
                 case
             })
             .collect();
-        // Departure D43: the legacy assembly's saved-history adoption (`_legacy_adopted_history`)
+        // Departure D43: the legacy assembly's saved-history adoption
         // is gone with the assembly, so its calls and their owner reads are left out.
         let assemblies = assemblies
             .into_iter()

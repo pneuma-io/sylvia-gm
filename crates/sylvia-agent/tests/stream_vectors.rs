@@ -71,7 +71,7 @@ async fn stream_round_matches_python() {
             assert!(!ids.is_empty(), "Rust drew more uuid4 values than Python");
             ids.remove(0)
         }));
-        // D43: Python's legacy assembly drew no ledger identities, so the ledger draws its own here.
+        // D43: 0.4.1's legacy assembly drew no ledger identities, so the ledger draws its own here.
         let adapter = Arc::new(if owner.legacy_trace {
             adapter.with_ledger_ids(common::departed_ledger_ids())
         } else {

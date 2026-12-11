@@ -34,8 +34,9 @@ fn vectors() -> Json {
 
 /// `SYLVIA_RERECORD_VECTORS=1`: the tracked skills follow the shipped content (the Builder's worked
 /// examples are byte copies of shipped Plans), so their expected loads, and the hashes of the
-/// prompts that embed them, are re-recorded from Rust when that content changes on purpose (docs/rust-port/comparison-tool.md, "Re-recording a
-/// behaviour vector"). Everything else in this file stays Python's.
+/// prompts that embed them, are re-recorded from Rust when that content changes on purpose
+/// (docs/rust-port/comparison-tool.md, "Re-recording a behaviour vector"). Everything else in this
+/// file stays Python's.
 fn rerecording() -> bool {
     std::env::var_os("SYLVIA_RERECORD_VECTORS").is_some_and(|value| value == "1")
 }
@@ -116,10 +117,11 @@ fn list(items: Vec<JsonMap>) -> Json {
     Json::Array(items.into_iter().map(Json::Object).collect())
 }
 
-/// Differences row 74 (#117) and D43: the Ruleset skill's scenario paragraph gained one sentence
-/// (178 characters): scenarios run without the tool loader, each request listing the tools
-/// offered so far and which can be called. Python recorded only the hashes and lengths of that skill and of the Ruleset Builder
-/// prompt that includes it, so their new values are named here, replacing only Python's old ones.
+/// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph gained one
+/// sentence (178 characters): scenarios run without the tool loader, each request listing the tools
+/// offered so far and which can be called. 0.4.1 recorded only the hashes and lengths of that skill
+/// and of the Ruleset Builder prompt that includes it, so their new values are named here,
+/// replacing only Python's old ones.
 fn row_74(python: &Json) -> Json {
     const SKILL: (&str, &str) = (
         "4efb46ab4919d3942b63c91ab8d5a940b5eb38afc4ead2e01e091e187665c5c2",

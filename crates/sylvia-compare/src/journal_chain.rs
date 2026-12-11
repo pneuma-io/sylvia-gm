@@ -16,7 +16,7 @@ use sylvia_base::Json;
 /// The journal record kind.
 const JOURNAL_KIND: &str = "gm_wire_journal";
 
-/// A generation's starting head: `_genesis(epoch, generation)`.
+/// A generation's starting head.
 fn genesis(version: &Json, epoch: &str, generation: &Json) -> String {
     let generation = match generation {
         Json::String(text) => text.clone(),
@@ -25,7 +25,7 @@ fn genesis(version: &Json, epoch: &str, generation: &Json) -> String {
     sha(&format!("{JOURNAL_KIND}/v{version}|{epoch}|{generation}"))
 }
 
-/// The head after `entries`, one link each: `_chain(head, entries)`.
+/// The head after `entries`, one link each.
 fn chain(head: &str, entries: &[Json]) -> String {
     entries
         .iter()
@@ -77,7 +77,8 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// Python's `_genesis("epoch-1", 0)` and `_chain` over two entries, one with non-ASCII text.
+    /// The ledger's genesis for ("epoch-1", 0) and its chain over two entries, one with non-ASCII
+    /// text.
     const GENESIS: &str = "e95948b8011e6e9f2daf1ee89b7062305d0a19c26cdf0c75905c098b2c80aea3";
     const AFTER_TWO: &str = "5235f50bb456f3e544b0fdd1695c11ee10c80b18358ee4124e1f0e3f56c1fe41";
 

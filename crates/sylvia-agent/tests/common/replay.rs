@@ -75,7 +75,7 @@ pub struct Loop {
     /// Python's consumer stopped iterating after the last recorded event (the turn ended with
     /// `GeneratorExit`): the sink then refuses that event, as a Rust consumer stops a turn.
     pub closes_after_last: bool,
-    /// The events came from a request assembly 0.4.2 no longer has (D43): compared with its
+    /// The events came from a request assembly 0.4.2 dropped (D43): compared with its
     /// refusal wording.
     pub departed: bool,
 }
@@ -395,7 +395,7 @@ pub struct Scripted {
     pub stopped: Arc<tokio::sync::Notify>,
     /// `release_idle` calls Rust's turn made (a turn that ends unnarrated releases the provider).
     pub releases: Mutex<usize>,
-    /// Departure D43: Python's requests came from an assembly 0.4.2 no longer has
+    /// Departure D43: 0.4.1's requests came from an assembly 0.4.2 dropped
     /// ([`super::Recorded::departed`]), so only their number is compared.
     pub departed: std::sync::atomic::AtomicBool,
     /// The running turn's control, cancelled where Python's was cancelled while a stream it left
@@ -714,7 +714,7 @@ pub fn adapter(
         }
         drawn
     }));
-    // D43: Python's legacy assembly drew no ledger identities, so the ledger draws its own here.
+    // D43: 0.4.1's legacy assembly drew no ledger identities, so the ledger draws its own here.
     Arc::new(if owner.legacy_trace { adapter.with_ledger_ids(super::departed_ledger_ids()) } else { adapter })
 }
 

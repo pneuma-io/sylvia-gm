@@ -347,8 +347,8 @@ pub fn lock_record(value: &J) -> PackageLockRecord {
     }
 }
 
-/// Departure D43 (differences row 80): what may differ when a trace ran an assembly 0.4.2 no
-/// longer has, and nothing else. The owner's allowances ([`Recorded::ledger_departure`],
+/// Departure D43: what may differ when a trace ran an assembly 0.4.2 dropped, and nothing
+/// else. The owner's allowances ([`Recorded::ledger_departure`],
 /// [`Recorded::round_list_departure`]) are named as they are used, so a test can see which
 /// applied; the others are applied where named: the request bodies ([`replay::Scripted::check`]
 /// compares their number), the unavailable-tool refusal's wording ([`departed`]), the ledger's
@@ -364,7 +364,7 @@ pub const D43_OWNER_ALLOWANCES: [&str; 6] = [
 ];
 
 thread_local! {
-    /// Departure D43: the case being replayed ran an assembly 0.4.2 no longer has, as its owner
+    /// Departure D43: the case being replayed ran an assembly 0.4.2 dropped, as its owner
     /// was told ([`Recorded::with_assembly`]); the state comparison's tag allowances read it.
     static DEPARTED_CASE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -375,7 +375,7 @@ pub fn departed_case() -> bool {
 }
 
 /// Departure D43: identities for the context ledger where the trace drew none (its tool listing
-/// and journal), so Rust's other draws take Python's recorded values in Python's order.
+/// and journal), so Rust's other draws take 0.4.1's recorded values in 0.4.1's order.
 pub fn departed_ledger_ids() -> std::sync::Arc<dyn Fn() -> String + Send + Sync> {
     let drawn = std::sync::atomic::AtomicU64::new(0);
     std::sync::Arc::new(move || {
@@ -396,12 +396,12 @@ const PURE_READS: [&str; 8] = [
     "ruleset_gm_operating_guide",
 ];
 
-/// The environment a traced Python case ran with (differences row 74, #117). Python chose the
+/// The environment a traced 0.4.1 case ran with. 0.4.1 chose the
 /// tool list by route when the environment named none: `deferred` on Claude Code, the ChatGPT
 /// subscription and the Claude API, and the legacy assembly with the tool list of each round
 /// elsewhere. 0.4.2 ships the ledger and `deferred` everywhere; a legacy-route case replays on
 /// the ledger with the `stable` list, which builds its one list from the round's tools as the
-/// legacy assembly did, so it needs the fewest reads Python never made (departure D43). A list
+/// legacy assembly did, so it needs the fewest reads 0.4.1 never made (departure D43). A list
 /// the case named is kept; `rounds`, the tool list of each round, replays as `stable` too.
 pub fn traced_environment(
     pairs: Vec<(String, Option<String>)>,
@@ -422,7 +422,7 @@ pub fn traced_environment(
     sylvia_provider::config::env::Environment::from_vars(pairs, cfg!(windows))
 }
 
-/// Whether Python shipped the ledger and the `deferred` list on the model's route.
+/// Whether 0.4.1 shipped the ledger and the `deferred` list on the model's route.
 fn shipped_ledger(model: Option<&ModelInfo>) -> bool {
     let (transport, provider_key) =
         (model.map(|model| model.transport.as_str()), model.map(|model| model.provider_key.as_str()));
@@ -436,7 +436,7 @@ fn names_a_list(value: &str) -> bool {
     ["stable", "fixed", "deferred"].contains(&value.trim().to_lowercase().as_str())
 }
 
-/// Departure D43: whether a traced case ran 0.4.1's legacy assembly: named, or Python's default
+/// Departure D43: whether a traced case ran 0.4.1's legacy assembly: named, or 0.4.1's default
 /// off Claude Code, the ChatGPT subscription and the Claude API where the case named no mode.
 pub fn legacy_mode(adapter: &J, model: Option<&ModelInfo>) -> bool {
     match adapter["__env__"]["SYLVIA_GM_CONTEXT_MODE"].as_str().map(|mode| mode.trim().to_lowercase()) {
@@ -458,7 +458,7 @@ pub fn forced_legacy(adapter: &J, model: &J) -> bool {
 }
 
 /// Departure D43: whether a traced case ran 0.4.1's tool list of each round (`rounds`): named,
-/// or Python's default off Claude Code, the ChatGPT subscription and the Claude API where the
+/// or 0.4.1's default off Claude Code, the ChatGPT subscription and the Claude API where the
 /// case named no list, in either context mode. 0.4.2 sends one list, so such a case replays on
 /// its route's list and its requests and journals follow from Rust's.
 pub fn round_lists(adapter: &J, model: Option<&ModelInfo>) -> bool {
@@ -518,7 +518,7 @@ pub struct Recorded {
     /// (differences row 72).
     pub claude_floors: Mutex<Vec<J>>,
     /// Departure D43: the recording traces 0.4.1's legacy assembly ([`legacy_mode`]), which
-    /// 0.4.2 no longer has; see [`Recorded::ledger_departure`]. Set by [`Recorded::with_assembly`].
+    /// 0.4.2 dropped; see [`Recorded::ledger_departure`]. Set by [`Recorded::with_assembly`].
     pub legacy_trace: bool,
     /// Departure D43: the recording ran 0.4.1's tool list of each round ([`round_lists`]).
     pub round_lists: bool,
@@ -560,7 +560,7 @@ impl Recorded {
         }
     }
 
-    /// The same owner, told the assembly Python ran from the adapter's recorded environment
+    /// The same owner, told the assembly 0.4.1 ran from the adapter's recorded environment
     /// (`__env__`) and the model's route (departure D43). Without it a trace compares exactly.
     pub fn with_assembly(mut self, adapter: &J, model: Option<&ModelInfo>) -> Self {
         self.legacy_trace = legacy_mode(adapter, model);
@@ -736,11 +736,11 @@ impl Recorded {
     /// legacy trace records 0.4.1's legacy assembly, which made none of the ledger's own calls
     /// (such a trace replays on the `stable` list, which needs the fewest; see
     /// [`traced_environment`]).
-    /// Where Rust makes one Python's next call is not, it is answered without taking Python's:
-    /// a pure read gets Python's answer to the same read anywhere in the trace (an accepted
-    /// Campaign Plan Python never read is unavailable, as Python's owner refuses it, and the
+    /// Where Rust makes one 0.4.1's next call is not, it is answered without taking 0.4.1's:
+    /// a pure read gets 0.4.1's answer to the same read anywhere in the trace (an accepted
+    /// Campaign Plan 0.4.1 never read is unavailable, as 0.4.1's owner refuses it, and the
     /// Campaign File's note options are none); the fixed
-    /// list's whole catalog (`catalog(campaign, true)`) gets the catalog Python read for that
+    /// list's whole catalog (`catalog(campaign, true)`) gets the catalog 0.4.1 read for that
     /// campaign (its round's tools), or none; the fixed list's audits (its catalog listing, and
     /// its refusal of a tool it cannot call) and the journal's record of each request are
     /// accepted. The requests themselves are not compared for such a trace.
@@ -818,7 +818,7 @@ impl Recorded {
         }
     }
 
-    /// Departure D43: the recording traces a request assembly 0.4.2 no longer has (the legacy
+    /// Departure D43: the recording traces a request assembly 0.4.2 dropped (the legacy
     /// assembly, or the tool list of each round).
     pub fn departed(&self) -> bool {
         self.legacy_trace || self.round_lists
@@ -826,7 +826,7 @@ impl Recorded {
 
     /// Departure D43: a journal of a request sent with the tool list of each round is not
     /// 0.4.2's, which sends one list (its tools, its callable-tools record and the chain of
-    /// heads from them); Rust's journal is taken into Python's record.
+    /// heads from them); Rust's journal is taken into 0.4.1's record.
     fn round_list_departure(&self, args: &J, recorded: &mut [J]) {
         let (ours, theirs) = (&args[3], recorded.get(3).cloned().unwrap_or(J::Null));
         if self.round_lists && ours["kind"] == "gm_wire_journal" && theirs["kind"] == "gm_wire_journal" {

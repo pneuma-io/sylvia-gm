@@ -1,10 +1,8 @@
-//! Departure D43 (differences row 80) stays narrow. A replay of a trace from an assembly 0.4.2 no
-//! longer has may differ from Python only by the named allowances (`common::D43_OWNER_ALLOWANCES`,
-//! the request bodies, the unavailable-tool refusal's wording, the ledger's identities and tags).
+//! Departure D43 stays narrow. A replay of a trace from an assembly 0.4.2 dropped may differ
+//! from 0.4.1 only by the named allowances (`common::D43_OWNER_ALLOWANCES`, the request bodies,
+//! the unavailable-tool refusal's wording, the ledger's identities and tags).
 //! Each departed trace here replays as recorded, then once with one change outside those
 //! allowances, which must fail. A ledger trace uses no allowance.
-
-#![allow(dead_code)]
 
 mod common;
 

@@ -262,9 +262,10 @@ fn stand_in_reader() -> sylvia_agent::builder::character_tools::ParticipantReade
     Arc::new(|_: &str, _: &str, _: Option<&str>| Ok(JsonMap::new()))
 }
 
-/// Differences row 74 (#117) and D43: the Ruleset skill's scenario paragraph says scenarios run
-/// without the tool loader, each request listing the tools offered so far and which can be called. Python's recorded skill text
-/// gets that sentence, and its hash the new text's hash, wherever they appear.
+/// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph says scenarios
+/// run without the tool loader, each request listing the tools offered so far and which can be
+/// called. 0.4.1's recorded skill text gets that sentence, and its hash the new text's hash,
+/// wherever they appear.
 fn with_row_74_skill_note(vectors: &mut Json) {
     const OLD: &str = concat!(
         "storage; they do not call an external model or evaluate prose quality. Use request expectations to\n",

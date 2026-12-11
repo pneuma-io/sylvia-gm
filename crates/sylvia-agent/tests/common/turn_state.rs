@@ -64,7 +64,7 @@ fn tagged_list(messages: &J, tags: &J) -> Vec<Tagged> {
 }
 
 /// Departure D43: 0.4.1's legacy assembly gave no ledger tags, and GM play now always goes
-/// through the context ledger, so a list Python tagged nothing stable is read with the stable
+/// through the context ledger, so a list 0.4.1 tagged nothing stable is read with the stable
 /// tags the assembly gives on the ledger: the first system message and each fixed block.
 fn ledger_stable(index: usize, mut message: Tagged) -> Tagged {
     let system = message.message.get("role").and_then(J::as_str) == Some("system");
@@ -78,7 +78,7 @@ fn ledger_stable(index: usize, mut message: Tagged) -> Tagged {
 }
 
 /// Departure D43: a legacy list's tags (none stable) and Rust's, both without the ledger's own
-/// tags; `None` for a list Python tagged on the ledger, or a case that takes no departure.
+/// tags; `None` for a list 0.4.1 tagged on the ledger, or a case that takes no departure.
 pub fn without_ledger_tags(ours: &J, theirs: &J) -> Option<(J, J)> {
     let legacy = super::departed_case() && theirs.as_array()?.iter().all(|tag| tag.get(STABLE_KEY).is_none());
     let strip = |tags: &J| {
