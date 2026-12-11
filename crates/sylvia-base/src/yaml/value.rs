@@ -1,8 +1,8 @@
-//! The Python values `SafeConstructor` builds, and their conversion to JSON.
+//! The values the constructor builds, and their conversion to JSON.
 //!
-//! Containers live in an arena ([`Loaded::objects`]) and values refer to them by
-//! [`ObjectId`], so an alias is the same container (as in Python, where it is the same object)
-//! and a recursive document is a cycle without reference-counting leaks.
+//! Containers live in an arena ([`Loaded::objects`]) and values refer to them by [`ObjectId`], so
+//! an alias is the same container and a recursive document is a cycle without reference-counting
+//! leaks.
 
 use crate::{Json, JsonMap};
 
@@ -10,7 +10,7 @@ use crate::{Json, JsonMap};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ObjectId(pub usize);
 
-/// `datetime.date`.
+/// A date from a `!!timestamp`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Date {
     pub year: i32,
@@ -18,7 +18,7 @@ pub struct Date {
     pub day: u32,
 }
 
-/// `datetime.datetime`, naive or with a fixed offset.
+/// A date and time from a `!!timestamp`, naive or with a fixed offset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DateTime {
     pub date: Date,
@@ -26,24 +26,24 @@ pub struct DateTime {
     pub minute: u32,
     pub second: u32,
     pub microsecond: u32,
-    /// The UTC offset in seconds (`datetime.timezone(delta)`), `None` for a naive datetime.
+    /// The UTC offset in seconds, `None` for a naive datetime.
     pub offset_seconds: Option<i32>,
 }
 
 impl Date {
-    /// `date.isoformat()`.
+    /// `YYYY-MM-DD`.
     pub fn isoformat(&self) -> String {
         format!("{:04}-{:02}-{:02}", self.year, self.month, self.day)
     }
 }
 
 impl DateTime {
-    /// `datetime.isoformat()`.
+    /// ISO 8601 with a `T` between date and time.
     pub fn isoformat(&self) -> String {
         self.isoformat_with('T')
     }
 
-    /// `datetime.isoformat(sep)`.
+    /// ISO 8601 with `separator` between date and time.
     pub fn isoformat_with(&self, separator: char) -> String {
         let mut out = format!(
             "{}{separator}{:02}:{:02}:{:02}",
@@ -89,13 +89,13 @@ pub(crate) fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// `SafeConstructor.nan_value`, the one NaN object every `.nan` scalar gives.
+/// The one NaN every `.nan` scalar gives, so `.nan` keys are equal.
 pub const SHARED_NAN: f64 = f64::NAN;
-/// A NaN computed anew (`float('nan')`, NaN arithmetic): a separate Python object, so never
-/// equal to another key. Told apart from [`SHARED_NAN`] by its payload.
+/// A NaN computed anew (a parsed `nan`, NaN arithmetic): never equal to another key. Told apart
+/// from [`SHARED_NAN`] by its payload.
 const FRESH_NAN_BITS: u64 = 0x7ff8_0000_0000_0001;
 
-/// A float from arithmetic or `float()`: a NaN gets the fresh payload, keeping its sign.
+/// A float from arithmetic or parsing: a NaN gets the fresh payload, keeping its sign.
 pub fn fresh_float(value: f64) -> f64 {
     if value.is_nan() {
         f64::from_bits(FRESH_NAN_BITS | (value.to_bits() & (1 << 63)))
@@ -113,14 +113,14 @@ fn is_shared_nan(value: f64) -> bool {
 pub enum Value {
     None,
     Bool(bool),
-    /// A Python `int`. Integers beyond `i64` are refused while constructing (`differences.md`).
+    /// Integers beyond `i64` are refused while constructing.
     Int(i64),
     Float(f64),
     Str(String),
     Bytes(Vec<u8>),
     Date(Date),
     DateTime(DateTime),
-    /// A `tuple` (the entries of `!!omap` and `!!pairs`).
+    /// A key-value pair, the entries of `!!omap` and `!!pairs`.
     Tuple(Vec<Value>),
     List(ObjectId),
     Dict(ObjectId),
@@ -133,9 +133,9 @@ pub enum Object {
     #[default]
     Empty,
     List(Vec<Value>),
-    /// A `dict` in insertion order.
+    /// A mapping in insertion order.
     Dict(Vec<(Value, Value)>),
-    /// A `set`, in insertion order (Python's own order depends on hashing).
+    /// A set, in insertion order.
     Set(Vec<Value>),
 }
 
@@ -147,7 +147,7 @@ pub struct Loaded {
 }
 
 impl Value {
-    /// Whether Python can use it as a `dict` key (`collections.abc.Hashable`).
+    /// Whether it can be a mapping key: not a list, mapping or set, nor a pair holding one.
     pub fn hashable(&self) -> bool {
         match self {
             Self::List(_) | Self::Dict(_) | Self::Set(_) => false,
@@ -157,17 +157,17 @@ impl Value {
     }
 }
 
-/// `int == float` as Python compares them: exactly, never through a rounded conversion.
+/// Whether an integer and a float are equal, compared exactly, never through a rounded conversion.
 fn int_float_eq(int: i64, float: f64) -> bool {
-    // -2**63 <= float < 2**63, and whole: then the conversion to i64 is exact.
+    // -2^63 <= float < 2^63, and whole: then the conversion to i64 is exact.
     float.fract() == 0.0
         && (-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0).contains(&float)
         && float as i64 == int
 }
 
-/// `a == b` for two hashable keys, as a `dict` compares them: `True == 1 == 1.0`, the shared
-/// `.nan` equal to itself (a `dict` checks identity first) but no other NaN, an aware and a naive
-/// datetime never equal.
+/// Whether two keys are the same mapping key: `true == 1 == 1.0`, the shared `.nan` equal to
+/// itself but no other NaN, an aware and a naive datetime never equal. A repeated key keeps its
+/// first place and takes the later value, so this decides which keys merge.
 pub fn key_eq(a: &Value, b: &Value) -> bool {
     let as_int = |value: &Value| match value {
         Value::Bool(flag) => Some(i64::from(*flag)),
@@ -208,8 +208,8 @@ impl Loaded {
         &self.objects[id.0]
     }
 
-    /// The root as JSON, where every value has a JSON form: `None`, `bool`, `int`, finite
-    /// `float`, `str`, lists and dicts with `str` keys. Cycles, other keys and other types are
+    /// The root as JSON, where every value has a JSON form: null, booleans, integers, finite
+    /// floats, strings, lists and mappings with string keys. Cycles, other keys and other types are
     /// refused; callers that accept more read [`Loaded`] directly.
     pub fn to_json(&self) -> Result<Json, NotJson> {
         match &self.root {

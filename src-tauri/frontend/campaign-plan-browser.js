@@ -3,13 +3,36 @@
 (() => {
   'use strict';
 
+  /**
+   * A Campaign Plan as the creation catalog lists it.
+   * @typedef {object} CampaignPlan
+   * @property {string} id
+   * @property {string} title
+   * @property {string} [summary]
+   * @property {boolean} [reusable]
+   * @property {{ format?: string, acts?: number, protagonist?: string, recommended_level?: number }} [browsing]
+   * @property {{ player_character?: { mode?: string } }} [starting_party]
+   */
+  /**
+   * @typedef {object} PlanBrowserView
+   * @property {CampaignPlan[]} plans
+   * @property {string} selectedId
+   * @property {string} contextKey  a change clears the filters
+   */
+
+  /** @param {CampaignPlan} plan */
   function formatKey(plan) {
     const info = plan.browsing || {};
     if (info.format === 'Combat scenario') return 'combat';
     if (info.format === 'One-shot') return 'one-shot';
-    return [2, 3, 6].includes(info.acts) ? String(info.acts) : '';
+    return [2, 3, 6].includes(info.acts ?? 0) ? String(info.acts) : '';
   }
 
+  /**
+   * @param {CampaignPlan[]} plans
+   * @param {string} search
+   * @param {string} format
+   */
   function matchingPlans(plans, search, format) {
     const needle = search.trim().toLocaleLowerCase();
     return plans.filter(
@@ -19,18 +42,27 @@
     );
   }
 
+  /** @param {CampaignPlan} plan */
   function characterLabel(plan) {
     if (plan.starting_party?.player_character?.mode !== 'fixed') return 'Compatible character';
     return plan.browsing?.protagonist ? `Play as ${plan.browsing.protagonist}` : 'Fixed protagonist';
   }
 
-  /** "Saved", or "Saved copy N" when other saved Plans in the list share the title (the Interview's rule). */
+  /**
+   * "Saved", or "Saved copy N" when other saved Plans in the list share the title (the Interview's rule).
+   * @param {CampaignPlan} plan
+   * @param {CampaignPlan[]} plans
+   */
   function savedLabel(plan, plans) {
     const sameTitle = plans.filter((item) => item.reusable && item.title === plan.title);
     const index = sameTitle.findIndex((item) => item.id === plan.id);
     return sameTitle.length > 1 && index > 0 ? `Saved copy ${index + 1}` : 'Saved';
   }
 
+  /**
+   * @param {HTMLElement} root
+   * @param {(planId: string) => void} onSelect
+   */
   function create(root, onSelect) {
     root.classList.add('plan-browser');
     root.innerHTML = `<div class="plan-browser-filters">
@@ -43,13 +75,21 @@
       <div class="plan-browser-content"><div class="plan-browser-list" data-plan-list
         role="group" aria-label="Compatible Campaign Plans"></div>
       <div class="plan-browser-detail" data-plan-detail aria-live="polite"></div></div>`;
-    const search = root.querySelector('[data-plan-search]');
-    const format = root.querySelector('[data-plan-format]');
-    const list = root.querySelector('[data-plan-list]');
-    const detail = root.querySelector('[data-plan-detail]');
-    const count = root.querySelector('[data-plan-count]');
+    const search = /** @type {HTMLInputElement} */ (root.querySelector('[data-plan-search]'));
+    const format = /** @type {HTMLSelectElement} */ (root.querySelector('[data-plan-format]'));
+    const list = /** @type {HTMLElement} */ (root.querySelector('[data-plan-list]'));
+    const detail = /** @type {HTMLElement} */ (root.querySelector('[data-plan-detail]'));
+    const count = /** @type {HTMLElement} */ (root.querySelector('[data-plan-count]'));
+    /** @type {PlanBrowserView} */
     let current = { plans: [], selectedId: '', contextKey: '' };
 
+    /**
+     * @template {keyof HTMLElementTagNameMap} K
+     * @param {Element} parent
+     * @param {K} tag
+     * @param {string} value
+     * @returns {HTMLElementTagNameMap[K]}
+     */
     function text(parent, tag, value, className = '') {
       const child = document.createElement(tag);
       child.className = className;
@@ -126,6 +166,7 @@
     search.addEventListener('input', render);
     format.addEventListener('change', render);
     return {
+      /** @param {PlanBrowserView} next */
       update(next) {
         if (next.contextKey !== current.contextKey) {
           search.value = '';

@@ -1,72 +1,109 @@
 // @ts-check
-/* Explicit update consent and authoritative status; never starts a check on opening Settings. */
 (function () {
   'use strict';
-  const phases = new Set([
-    'idle',
-    'recovering',
-    'unavailable',
-    'checking',
-    'available',
-    'current',
-    'downloading',
-    'verified',
-    'deferred',
-    'cancelled',
-    'interrupted',
-    'error',
-    'preparing',
-    'prepared',
-    'closing',
-    'applying',
-    'awaiting_restart',
-    'recovery_required',
-    'confirmed',
-    'rolled_back',
-    'rolling_back',
-    'rollback_ready',
-    'rollback_awaiting_restart',
-  ]);
-  const labels = {
-    closing: 'Waiting for Sylvia windows and owned background work to close.',
-    recovering: 'Reading previous update status…',
-    idle: 'Check when you are ready.',
-    checking: 'Checking official releases…',
-    available: 'An update is available.',
-    current: 'No newer eligible release was found.',
-    downloading: 'Downloading update…',
-    verified: 'Download verified. You can defer installation.',
-    deferred: 'Update deferred. Your current app stays open.',
-    cancelled: 'Update cancelled.',
-    interrupted: 'The previous update was interrupted. Your current app is unchanged.',
-    preparing: 'Preparing a safe restart…',
-    prepared: 'Ready to update and restart.',
-    applying: 'Applying update…',
-    awaiting_restart: 'Waiting for the updated app to confirm startup…',
-    recovery_required: 'The previous update needs recovery before another update can start.',
-    confirmed: 'The updated app and your data opened successfully.',
-    rolled_back: 'The previous app was restored.',
-    rolling_back: 'Restoring the previous application using your selected data recovery choice.',
-    rollback_ready: 'The previous application is restored and ready for its recovery restart.',
-    rollback_awaiting_restart: 'Waiting for the restored app to confirm startup.',
+  /**
+   * What each update phase shows. `locked`: no new check may start; the other flags name the
+   * actions the phase offers.
+   * @typedef {{ label?: string, locked?: true, download?: true, cancel?: true, defer?: true, install?: true }} PhaseView
+   */
+  /** @satisfies {Record<string, PhaseView>} */
+  const PHASES = {
+    idle: { label: 'Check when you are ready.' },
+    recovering: { label: 'Reading previous update status…' },
+    unavailable: { locked: true },
+    checking: { label: 'Checking official releases…', cancel: true },
+    available: { label: 'An update is available.', download: true, defer: true },
+    current: { label: 'No newer eligible release was found.' },
+    downloading: { label: 'Downloading update…', cancel: true },
+    verified: { label: 'Download verified. You can defer installation.', defer: true, install: true },
+    deferred: { label: 'Update deferred. Your current app stays open.', download: true, defer: true, install: true },
+    cancelled: { label: 'Update cancelled.' },
+    interrupted: { label: 'The previous update was interrupted. Your current app is unchanged.' },
+    error: {},
+    preparing: { label: 'Preparing a safe restart…', locked: true },
+    prepared: { label: 'Ready to update and restart.', locked: true, install: true },
+    closing: { label: 'Waiting for Sylvia windows and owned background work to close.', locked: true },
+    applying: { label: 'Applying update…', locked: true },
+    awaiting_restart: { label: 'Waiting for the updated app to confirm startup…', locked: true },
+    recovery_required: {
+      label: 'The previous update needs recovery before another update can start.',
+      locked: true,
+    },
+    confirmed: { label: 'The updated app and your data opened successfully.' },
+    rolled_back: { label: 'The previous app was restored.' },
+    rolling_back: {
+      label: 'Restoring the previous application using your selected data recovery choice.',
+      locked: true,
+    },
+    rollback_ready: {
+      label: 'The previous application is restored and ready for its recovery restart.',
+      locked: true,
+    },
+    rollback_awaiting_restart: { label: 'Waiting for the restored app to confirm startup.', locked: true },
   };
+  /**
+   * The host's update status (`desktop_update_state` and the other update commands).
+   * @typedef {object} UpdateStatus
+   * @property {keyof typeof PHASES} phase
+   * @property {string} current_version
+   * @property {boolean} [busy]
+   * @property {boolean} [can_apply]
+   * @property {boolean} [downloaded]
+   * @property {string | null} [operation_id]
+   * @property {string | null} [message]
+   * @property {string} [channel]
+   * @property {string} [target]
+   * @property {string} [distribution]
+   * @property {string} [source]
+   * @property {unknown} [version]
+   * @property {unknown} [notes]
+   * @property {string} [transfer_kind]
+   * @property {number} [received]
+   * @property {number | null} [total]
+   */
+  /**
+   * @param {unknown} value
+   * @returns {UpdateStatus}
+   */
+  function parseStatus(value) {
+    if (
+      typeof value !== 'object' ||
+      value === null ||
+      !('phase' in value) ||
+      typeof value.phase !== 'string' ||
+      !Object.hasOwn(PHASES, value.phase) ||
+      !('current_version' in value) ||
+      typeof value.current_version !== 'string'
+    )
+      throw new Error('Invalid update status');
+    return /** @type {UpdateStatus} */ (value);
+  }
 
+  /** @typedef {'state' | 'check' | 'download' | 'cancel' | 'defer'} UpdateAction */
+  /**
+   * @param {Element} root
+   * @param {Partial<Record<`desktop_update_${UpdateAction}`, (...operationId: string[]) => Promise<unknown>>> | null} bridge
+   * @param {((operationId: string) => Promise<void>) | undefined} install
+   */
   function mount(root, bridge, install) {
-    const node = (name) => root.querySelector(`[data-update-role="${name}"]`);
+    /** @param {string} name */
+    const node = (name) => /** @type {HTMLElement} */ (root.querySelector(`[data-update-role="${name}"]`));
     let visible = false,
       pending = false,
-      timer = null,
-      epoch = 0,
-      snapshot = null;
+      epoch = 0;
+    /** @type {number | null} */
+    let timer = null;
+    /** @type {UpdateStatus | null} */
+    let snapshot = null;
     const clearTimer = () => {
       if (timer !== null) window.clearTimeout(timer);
       timer = null;
     };
 
-    function render(value) {
-      if (!value || !phases.has(value.phase) || typeof value.current_version !== 'string') {
-        throw new Error('Invalid update status');
-      }
+    /** @param {unknown} reply */
+    function render(reply) {
+      const value = parseStatus(reply);
+      const view = /** @type {PhaseView} */ (PHASES[value.phase]);
       snapshot = value;
       const busy = pending || value.busy === true;
       node('identity').textContent =
@@ -75,49 +112,36 @@
       node('version').textContent = typeof value.version === 'string' ? `Available ${value.version}` : '';
       node('notes').textContent = typeof value.notes === 'string' ? value.notes.slice(0, 65536) : '';
       node('notes').hidden = !node('notes').textContent;
-      node('status').textContent = value.message || labels[value.phase] || 'Updates are unavailable in this build.';
+      node('status').textContent = value.message || view.label || 'Updates are unavailable in this build.';
       if (!value.message && value.phase === 'downloading' && value.transfer_kind === 'previous_installer')
         node('status').textContent = 'Retaining the authenticated current installer for recovery.';
       node('status').setAttribute('role', value.phase === 'error' ? 'alert' : 'status');
       root.setAttribute('aria-busy', String(busy));
-      const progress = node('progress');
+      const progress = /** @type {HTMLProgressElement} */ (/** @type {unknown} */ (node('progress')));
       progress.hidden = value.phase !== 'downloading';
-      const received = Number.isSafeInteger(value.received) && value.received >= 0 ? value.received : 0;
-      if (Number.isSafeInteger(value.total) && value.total > 0 && received <= value.total) {
-        progress.max = value.total;
+      const received = Number.isSafeInteger(value.received) && Number(value.received) >= 0 ? Number(value.received) : 0;
+      const total = Number.isSafeInteger(value.total) ? Number(value.total) : 0;
+      if (total > 0 && received <= total) {
+        progress.max = total;
         progress.value = received;
-        node('bytes').textContent = `${received.toLocaleString()} / ${value.total.toLocaleString()} bytes`;
+        node('bytes').textContent = `${received.toLocaleString()} / ${total.toLocaleString()} bytes`;
       } else {
         progress.removeAttribute('value');
         node('bytes').textContent =
           value.phase === 'downloading' ? `${received.toLocaleString()} bytes downloaded` : '';
       }
       node('bytes').hidden = value.phase !== 'downloading';
-      node('check').disabled =
-        busy ||
-        [
-          'unavailable',
-          'preparing',
-          'prepared',
-          'closing',
-          'applying',
-          'awaiting_restart',
-          'recovery_required',
-          'rolling_back',
-          'rollback_ready',
-          'rollback_awaiting_restart',
-        ].includes(value.phase);
-      node('download').hidden = !['available', 'deferred'].includes(value.phase) || value.downloaded === true;
+      node('check').disabled = busy || view.locked === true;
+      node('download').hidden = !view.download || value.downloaded === true;
       node('download').disabled = busy;
-      node('cancel').hidden = !['checking', 'downloading'].includes(value.phase);
+      node('cancel').hidden = !view.cancel;
       node('cancel').disabled = pending;
-      node('defer').hidden = !['available', 'verified', 'deferred'].includes(value.phase);
+      node('defer').hidden = !view.defer;
       node('defer').disabled = busy;
-      node('install').hidden = value.can_apply !== true || !['verified', 'deferred', 'prepared'].includes(value.phase);
+      node('install').hidden = value.can_apply !== true || !view.install;
       node('install').disabled = busy;
       node('not-now').disabled = busy;
-      if (value.phase !== 'verified' && value.phase !== 'deferred' && value.phase !== 'prepared')
-        node('confirm').hidden = true;
+      if (!view.install) node('confirm').hidden = true;
     }
 
     function schedule() {
@@ -130,6 +154,7 @@
       }
     }
 
+    /** @param {UpdateAction} action */
     async function request(action) {
       if (pending) return;
       const method = bridge?.[`desktop_update_${action}`];
@@ -138,8 +163,8 @@
         node('check').disabled = true;
         return;
       }
-      const identity = snapshot?.operation_id;
-      if (!['state', 'check'].includes(action) && !/^[0-9a-f]{32}$/.test(identity || '')) return;
+      const identity = snapshot?.operation_id || '';
+      if (!['state', 'check'].includes(action) && !/^[0-9a-f]{32}$/.test(identity)) return;
       clearTimer();
       pending = true;
       const started = epoch;
@@ -166,7 +191,7 @@
       }
     }
 
-    for (const action of ['check', 'download', 'cancel', 'defer']) {
+    for (const action of /** @type {UpdateAction[]} */ (['check', 'download', 'cancel', 'defer'])) {
       node(action).addEventListener('click', () => {
         void request(action);
       });
@@ -184,8 +209,8 @@
     });
     node('confirm-install').addEventListener('click', async () => {
       if (pending || snapshot?.can_apply !== true || typeof install !== 'function') return;
-      const identity = snapshot.operation_id;
-      if (!/^[0-9a-f]{32}$/.test(identity || '')) return;
+      const identity = snapshot.operation_id || '';
+      if (!/^[0-9a-f]{32}$/.test(identity)) return;
       pending = true;
       clearTimer();
       render(snapshot);
@@ -203,6 +228,7 @@
       }
     });
     return {
+      /** @param {boolean} value */
       setVisible(value) {
         visible = value === true;
         epoch += 1;

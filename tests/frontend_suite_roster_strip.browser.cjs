@@ -26,7 +26,7 @@ async function open(browser, viewport, member = null) {
       : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });
   // The page is served from disk by the route above; under a complete run's load its first
-  // load can take longer than the 5 s action timeout (issue 122).
+  // load can take longer than the 5 s action timeout.
   await page.goto('https://sylvia-strip.test/app.html', { timeout: 30000 });
   await page.evaluate(([source, member]) => {
     const projection = JSON.parse(JSON.stringify(source));
@@ -93,8 +93,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
 }
 
 // A party card's name, its vitals and its party-role label must all stay readable. With a long name, or a wider
-// font than the one the layout was drawn with (Linux desktops usually give DejaVu Sans), the role used to run
-// over the name and the HP and AP pips. The role now has its own line; nothing may overlap it or leave the card,
+// font than the one the layout was drawn with (Linux desktops usually give DejaVu Sans), the role must not run
+// over the name and the HP and AP pips. The role has its own line; nothing may overlap it or leave the card,
 // the name keeps at least its first letters, and anything cut ends in an ellipsis. The two common sizes show the
 // compact strip; the tall window shows the roomier list, where the role has a line of its own.
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }, { width: 1440, height: 1700 }]) {

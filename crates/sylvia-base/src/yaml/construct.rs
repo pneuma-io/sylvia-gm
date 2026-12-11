@@ -1,13 +1,13 @@
-//! `yaml/constructor.py`: `BaseConstructor` and `SafeConstructor`, nodes to Python values.
+//! Nodes to values.
 //!
-//! Python builds containers in two steps: the empty list, dict or set is created and recorded
-//! first, and filled later (a generator resumed after the rest of the document, or at once for a
-//! "deep" construction). That order decides which object an alias gets and which error is raised
-//! first, so it is kept: [`Constructor`] queues the same fills and runs them in Python's order.
+//! Containers are built in two steps: the empty list, mapping or set is created and recorded
+//! first, and filled later (after the rest of the document, or at once for a "deep"
+//! construction). That order decides which container an alias gets and which error a broken
+//! document reports first, and the YAML vectors pin both.
 //!
-//! The loader subclasses Sylvia defines override `construct_document`, `flatten_mapping` or
-//! `construct_mapping`. [`Hooks`] holds those overrides as functions; each receives the
-//! constructor and can call the base behaviour (`base_*`) as Python calls `super()`.
+//! Sylvia's bounded loaders replace `construct_document`, `flatten_mapping` or
+//! `construct_mapping`. [`Hooks`] holds those replacements as functions; each receives the
+//! constructor and can call the base behaviour (`base_*`).
 
 use super::compose::{Node, NodeGraph, NodeId, NodeKind, STR_TAG};
 use super::error::{Mark, MarkedError, MarkedKind, YamlError};
@@ -19,28 +19,23 @@ use std::sync::OnceLock;
 
 type ConstructResult<T> = Result<T, YamlError>;
 
-/// A `construct_document(node)` override.
 pub type DocumentHook = fn(&mut Constructor, NodeId) -> Result<Option<Value>, YamlError>;
-/// A `flatten_mapping(node)` override.
 pub type FlattenHook = fn(&mut Constructor, NodeId) -> Result<(), YamlError>;
-/// A `construct_mapping(node, deep)` override.
 pub type MappingHook = fn(&mut Constructor, NodeId, bool) -> Result<Vec<(Value, Value)>, YamlError>;
 
-/// Overrides of the `SafeConstructor` methods a Python loader subclass replaces. `None` keeps
-/// the base behaviour.
+/// A loader's replacements for constructor steps. `None` keeps the base behaviour.
 #[derive(Clone, Copy, Default)]
 pub struct Hooks {
-    /// `construct_document(node)`. The bounded loaders check the node graph first, then call
+    /// The bounded loaders check the node graph first, then call
     /// [`Constructor::base_construct_document`].
     pub construct_document: Option<DocumentHook>,
-    /// `flatten_mapping(node)`. Call [`Constructor::base_flatten_mapping`] for `super()`.
+    /// Calls [`Constructor::base_flatten_mapping`] for the base behaviour.
     pub flatten_mapping: Option<FlattenHook>,
-    /// `construct_mapping(node, deep)`, returning the mapping's pairs in order (Python's dict
-    /// with later duplicate keys replacing earlier values). Call
-    /// [`Constructor::base_construct_mapping`] for `super()`.
+    /// Returns the mapping's pairs in order, a later duplicate key replacing an earlier value.
+    /// Calls [`Constructor::base_construct_mapping`] for the base behaviour.
     pub construct_mapping: Option<MappingHook>,
     /// Build timestamps, binary data, sets, omaps and pairs, which no Sylvia value can hold,
-    /// instead of refusing them (#625). Only Sylvia's own configuration and the provider
+    /// instead of refusing them. Only Sylvia's own configuration and the provider
     /// settings file set it (`safe_load`, `safe_load_stream`): a hand-edited value there is
     /// refused by the entry that holds it, so the rest of the file still reads. Package
     /// runtimes and Ruleset sources, read with `load`, refuse them while loading.
@@ -56,9 +51,9 @@ enum Fill {
     Pairs(NodeId, ObjectId),
 }
 
-/// One document's construction (`SafeConstructor` state).
+/// One document's construction.
 pub struct Constructor<'g> {
-    /// The composed graph; `flatten_mapping` changes it, as Python's does.
+    /// The composed graph; `flatten_mapping` moves merge keys in it.
     pub graph: &'g mut NodeGraph,
     objects: Vec<Object>,
     constructed: HashMap<NodeId, Value>,
@@ -66,8 +61,7 @@ pub struct Constructor<'g> {
     pending: Vec<Fill>,
     deep: bool,
     hooks: Hooks,
-    /// Per-node flags a hook can use, as Python hooks set attributes on nodes (for example
-    /// `_unique_keys_checked`).
+    /// Per-node flags a hook can use, for example to mark a mapping whose keys it checked.
     pub flagged: HashSet<NodeId>,
 }
 
@@ -115,7 +109,7 @@ impl<'g> Constructor<'g> {
         self.graph.node(id)
     }
 
-    /// `construct_document(node)`, through the hook when one is set.
+    /// The document's value, through the hook when one is set.
     pub fn construct_document(&mut self, root: NodeId) -> ConstructResult<Option<Value>> {
         match self.hooks.construct_document {
             Some(hook) => hook(self, root),
@@ -123,7 +117,7 @@ impl<'g> Constructor<'g> {
         }
     }
 
-    /// `BaseConstructor.construct_document`.
+    /// The document's value, then every queued fill.
     pub fn base_construct_document(&mut self, root: NodeId) -> ConstructResult<Option<Value>> {
         let data = self.construct_object(root, false)?;
         while !self.pending.is_empty() {
@@ -138,7 +132,7 @@ impl<'g> Constructor<'g> {
         Ok(Some(data))
     }
 
-    /// `construct_object(node, deep)`.
+    /// A node's value; an alias gets the value its anchor built.
     pub fn construct_object(&mut self, node: NodeId, deep: bool) -> ConstructResult<Value> {
         if let Some(value) = self.constructed.get(&node) {
             return Ok(value.clone());
@@ -235,8 +229,8 @@ impl<'g> Constructor<'g> {
         self.objects.push(empty);
         let task = fill(node, id);
         if self.deep {
-            // Python resumes the generator at once, before `constructed_objects` records the
-            // container, so an alias back to it is still a recursive node.
+            // Filled before the container is recorded as built, so an alias back to it is still a
+            // recursive node.
             self.run_fill(task)?;
         } else {
             self.pending.push(task);
@@ -295,7 +289,7 @@ impl<'g> Constructor<'g> {
                     let key = self.construct_object(pairs[0].0, false)?;
                     let value = self.construct_object(pairs[0].1, false)?;
                     entries.push(Value::Tuple(vec![key, value]));
-                    // Python appends as it goes; keep the partial list visible to aliases.
+                    // Keep the partial list visible to aliases.
                     self.objects[id.0] = Object::List(entries.clone());
                 }
                 self.objects[id.0] = Object::List(entries);
@@ -304,7 +298,7 @@ impl<'g> Constructor<'g> {
         Ok(())
     }
 
-    /// `SafeConstructor.construct_scalar`: a scalar's text, or a mapping's `=` value.
+    /// A scalar's text, or a mapping's `=` value.
     pub fn construct_scalar(&mut self, node: NodeId) -> ConstructResult<String> {
         if let NodeKind::Mapping(pairs) = self.node(node).kind.clone() {
             for (key, value) in pairs {
@@ -324,7 +318,6 @@ impl<'g> Constructor<'g> {
         }
     }
 
-    /// `BaseConstructor.construct_sequence`.
     pub fn construct_sequence(&mut self, node: NodeId, deep: bool) -> ConstructResult<Vec<Value>> {
         let NodeKind::Sequence(items) = self.node(node).kind.clone() else {
             return Err(constructor_error(
@@ -337,7 +330,7 @@ impl<'g> Constructor<'g> {
         items.into_iter().map(|item| self.construct_object(item, deep)).collect()
     }
 
-    /// `construct_mapping(node, deep)`, through the hook when one is set.
+    /// A mapping's pairs, through the hook when one is set.
     pub fn construct_mapping(&mut self, node: NodeId, deep: bool) -> ConstructResult<Vec<(Value, Value)>> {
         match self.hooks.construct_mapping {
             Some(hook) => hook(self, node, deep),
@@ -345,7 +338,7 @@ impl<'g> Constructor<'g> {
         }
     }
 
-    /// `SafeConstructor.construct_mapping`: flatten merges, then build the dict.
+    /// A mapping's pairs: flatten merges, then build the pairs.
     pub fn base_construct_mapping(
         &mut self,
         node: NodeId,
@@ -382,7 +375,7 @@ impl<'g> Constructor<'g> {
         Ok(mapping)
     }
 
-    /// `BaseConstructor.construct_pairs`: every pair in order, duplicates kept.
+    /// Every pair in order, duplicates kept.
     pub fn construct_pairs(&mut self, node: NodeId, deep: bool) -> ConstructResult<Vec<(Value, Value)>> {
         let NodeKind::Mapping(pairs) = self.node(node).kind.clone() else {
             return Err(constructor_error(
@@ -401,7 +394,7 @@ impl<'g> Constructor<'g> {
         Ok(out)
     }
 
-    /// `flatten_mapping(node)`, through the hook when one is set.
+    /// Move merges in front of the mapping's own keys, through the hook when one is set.
     pub fn flatten_mapping(&mut self, node: NodeId) -> ConstructResult<()> {
         match self.hooks.flatten_mapping {
             Some(hook) => hook(self, node),
@@ -409,12 +402,11 @@ impl<'g> Constructor<'g> {
         }
     }
 
-    /// `SafeConstructor.flatten_mapping`: move `<<` merges in front of the mapping's own keys.
+    /// Move `<<` merges in front of the mapping's own keys.
     pub fn base_flatten_mapping(&mut self, node: NodeId) -> ConstructResult<()> {
-        // A hook can pass any node; Python then unpacks the first item of `node.value`.
+        // A hook can pass any node; a scalar or sequence gets the error text the YAML vectors pin.
         match &self.node(node).kind {
             NodeKind::Scalar(text) if !text.is_empty() => {
-                // `node.value[0]` is the first character, a one-character str.
                 return Err(YamlError::python(
                     "ValueError",
                     "not enough values to unpack (expected 2, got 1)",
@@ -525,7 +517,7 @@ impl<'g> Constructor<'g> {
             return Ok(Value::Int(0));
         }
         let leading = value.chars().next().ok_or_else(index_error)?;
-        // Magnitudes are computed in i128 so that -2**63 fits; the result must fit i64.
+        // Magnitudes are computed in i128 so that i64::MIN fits; the result must fit i64.
         let magnitude: i128 = if let Some(rest) = value.strip_prefix("0b") {
             int_with_base(rest, 2)?
         } else if let Some(rest) = value.strip_prefix("0x") {
@@ -567,7 +559,7 @@ impl<'g> Constructor<'g> {
             return Ok(Value::Float(sign * f64::INFINITY));
         }
         if value == ".nan" {
-            // SafeConstructor.nan_value: one shared object, so `.nan` keys are equal.
+            // One shared NaN, so `.nan` keys are equal.
             return Ok(Value::Float(SHARED_NAN));
         }
         let float = |part: &str| {
@@ -579,7 +571,7 @@ impl<'g> Constructor<'g> {
                 digits.push(float(part)?);
             }
             digits.reverse();
-            // Python's base stays an exact int, converted to float for each product.
+            // The base stays exact while it fits, converted to a float for each product.
             let (mut exact, mut base, mut total) = (Some(1u128), 1.0f64, 0.0f64);
             for digit in digits {
                 total += digit * base;
@@ -596,7 +588,7 @@ impl<'g> Constructor<'g> {
         let mark = self.node(node).start_mark.clone();
         let chars: Vec<char> = text.chars().collect();
         if let Some(start) = chars.iter().position(|c| !c.is_ascii()) {
-            // UnicodeEncodeError covers the whole run of characters the codec cannot encode.
+            // The message covers the whole run of non-ASCII characters.
             let end = chars[start..].iter().position(char::is_ascii).map_or(chars.len(), |n| start + n);
             let what = if end - start == 1 {
                 let code = u32::from(chars[start]);
@@ -623,8 +615,7 @@ impl<'g> Constructor<'g> {
 
     fn construct_yaml_timestamp(&mut self, node: NodeId) -> ConstructResult<Value> {
         self.construct_scalar(node)?;
-        // Python matches node.value, which for a mapping node is the list of pairs: re.match then
-        // raises TypeError. A scalar that does not match makes groupdict fail on None.
+        // A non-scalar and a scalar that is no timestamp get the error texts the YAML vectors pin.
         let NodeKind::Scalar(text) = self.node(node).kind.clone() else {
             return Err(YamlError::python("TypeError", "expected string or bytes-like object, got 'list'"));
         };
@@ -673,7 +664,7 @@ impl<'g> Constructor<'g> {
         } else if captures.name("tz").is_some() {
             offset_seconds = Some(0);
         }
-        // datetime() checks the date, then the time; the timezone was built before it.
+        // The date is checked, then the time; the timezone was built before either.
         let date = check_date(year, month, day)?;
         if !(0..=23).contains(&hour) {
             return Err(YamlError::python("ValueError", "hour must be in 0..23"));
@@ -695,7 +686,7 @@ impl<'g> Constructor<'g> {
     }
 }
 
-/// `repr(datetime.timedelta(seconds=delta))`.
+/// An offset as an error message writes it: `datetime.timedelta(days=-1, seconds=82800)`.
 fn timedelta_repr(seconds: i64) -> String {
     let days = seconds.div_euclid(86_400);
     let rest = seconds.rem_euclid(86_400);
@@ -741,15 +732,15 @@ fn int_refusal() -> YamlError {
     YamlError::python("ValueError", text::INT_RANGE_MESSAGE)
 }
 
-/// `int(text, base)` as CPython parses a `str`: other scripts' decimal digits and whitespace
-/// become ASCII first, then surrounding whitespace, one sign, the base's own prefix (`0b`, `0o`,
-/// `0x`, with one underscore after it), and single underscores between digits. A result beyond
-/// the signed 64-bit range is refused (`differences.md` row 5), with room for `-2**63`.
+/// An integer in `base`: other scripts' decimal digits and whitespace become ASCII first, then
+/// surrounding whitespace, one sign, the base's own prefix (`0b`, `0o`, `0x`, with one underscore
+/// after it), and single underscores between digits. A result beyond the signed 64-bit range is
+/// refused (`docs/rust-port/differences.md` D13), with room for `i64::MIN`.
 fn int_with_base(text: &str, base: u32) -> ConstructResult<i128> {
     if base == 10 {
         return match text::parse_int(text) {
             Ok(value) => Ok(i128::from(value)),
-            // 2**63 itself, which only fits once the caller negates it.
+            // 2^63 itself, which only fits once the caller negates it.
             Err(IntParseError::OutOfRange { negative: false })
                 if text.starts_with(|c: char| c.is_ascii_digit()) =>
             {

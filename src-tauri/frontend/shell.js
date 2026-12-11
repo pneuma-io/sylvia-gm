@@ -19,6 +19,7 @@
   const PANELS_MINIMUM_WIDTH = 220;
   const RESIZE_HANDLE_WIDTH = 14;
   const narrowShell = () => Boolean(window.matchMedia?.('(max-width: 760px)').matches);
+  /** @param {string} id */
   function shellWidth(id) {
     const width = $(id)?.getBoundingClientRect?.()?.width;
     return Number.isFinite(width) ? width : 0;
@@ -34,6 +35,7 @@
     return state.view === 'session' && Boolean(state.panelProjection?.surfaces?.length);
   }
   // Board folds Story to a rail; Balanced and Story are width presets that the divider can refine.
+  /** @param {string} mode  'story', 'balanced' or 'board' */
   function presetSidebarWidth(mode) {
     const available = playColumnsWidth() - RESIZE_HANDLE_WIDTH;
     const story =
@@ -58,8 +60,12 @@
   }
   /**
    * The header's "Ruleset · Setting" line. A Draft has no packages yet, so the owner labels both
-   * "Not selected"; once its Interview has chosen No Ruleset (#571), the line says so, as the
+   * "Not selected"; once its Interview has chosen No Ruleset, the line says so, as the
    * play view will.
+   */
+  /**
+   * @param {{ campaign_id: string, availability?: string, ruleset_label?: string,
+   *   campaign_setting_label?: string }} campaign
    */
   function campaignSubtitle(campaign) {
     const ruleset =
@@ -98,7 +104,9 @@
       button.setAttribute('aria-pressed', String(button.dataset.viewMode === mode));
     const campaign =
       state.view === 'session' && state.activeCampaignId
-        ? state.campaigns.find((item) => item.campaign_id === state.activeCampaignId)
+        ? state.campaigns.find(
+            (/** @type {{ campaign_id: string }} */ item) => item.campaign_id === state.activeCampaignId,
+          )
         : null;
     const subtitle = campaign
       ? campaignSubtitle(campaign)
@@ -124,7 +132,7 @@
     const campaign = state.view === 'session' && Boolean(state.activeCampaignId);
     $('campaign-sequel-btn').hidden = !campaign || state.activeSessionRole !== 'dm';
     const names = { left: 'sessions sidebar', right: 'game panels' };
-    for (const side of ['left', 'right']) {
+    for (const side of /** @type {const} */ (['left', 'right'])) {
       const collapsed = state.sidebarCollapsed[side];
       const frame = $('session-frame');
       if (collapsed) frame.classList.add(`${side}-sidebar-collapsed`);
@@ -145,6 +153,10 @@
     else frame.classList.remove('narrow-drawer-open');
     $('toggle-left-sidebar-btn').setAttribute('aria-expanded', String(open));
   }
+  /**
+   * @param {string} side  'left', 'right' or 'story'
+   * @param {boolean} collapsed
+   */
   function setSidebarCollapsed(side, collapsed) {
     if (!['left', 'right', 'story'].includes(side)) return;
     state.sidebarCollapsed[side] = collapsed === true;
@@ -153,6 +165,7 @@
     applySidebarWidth();
   }
   // Apply a named view. Narrow windows show one pane at a time through the shared browser-pane state.
+  /** @param {string} mode  'story', 'balanced' or 'board' */
   function selectViewMode(mode) {
     if (narrowShell()) {
       $('session-frame').dataset.browserPane = mode === 'board' ? 'panels' : 'chat';
@@ -172,7 +185,9 @@
   // Open the most recently active campaign, or Home when there is nothing to continue.
   function playLatestCampaign() {
     if (state.view === 'session' && state.activeCampaignId && state.activeSessionRole === 'dm') return;
-    const campaign = recentCampaign(state.campaigns.filter((item) => item.lifecycle === 'active'));
+    const campaign = recentCampaign(
+      state.campaigns.filter((/** @type {{ lifecycle?: string }} */ item) => item.lifecycle === 'active'),
+    );
     if (!campaign) {
       showHome();
       $('home-new-campaign-btn')?.focus();
@@ -204,21 +219,25 @@
       queue?.focus({ preventScroll: true });
     }, 0);
   }
+  /** @param {{ surfaces?: { id: string, data?: any }[] } | null | undefined} projection */
   function renderQueueBadge(projection) {
     const badge = $('queue-badge');
     if (!badge) return;
+    /** @type {{ session_id?: string, status?: string, steps?: { status: string }[] } | undefined} */
     const queue = projection?.surfaces?.find((surface) => surface.id === ACTION_QUEUE_PANEL_ID)?.data?.queue;
-    const steps = queue?.session_id === state.activeSessionId ? queue.steps || [] : [];
-    const count = (status) => steps.filter((step) => step.status === status).length;
+    const steps = queue?.session_id === state.activeSessionId ? queue?.steps || [] : [];
+    const count = (/** @type {string} */ status) => steps.filter((step) => step.status === status).length;
     const queued = count('pending'),
       sending = count('executing'),
       choosing = count('awaiting_choice');
-    const review = queued && ['failed', 'paused', 'stale'].includes(queue?.status);
-    const parts = [
-      queued ? [queued, review ? 'queued · needs review' : 'queued'] : null,
-      sending ? [sending, 'sending · unconfirmed'] : null,
-      choosing ? [choosing, 'awaiting choice'] : null,
-    ].filter(Boolean);
+    const review = queued && ['failed', 'paused', 'stale'].includes(queue?.status ?? '');
+    const parts = /** @type {[number, string][]} */ (
+      [
+        queued ? [queued, review ? 'queued · needs review' : 'queued'] : null,
+        sending ? [sending, 'sending · unconfirmed'] : null,
+        choosing ? [choosing, 'awaiting choice'] : null,
+      ].filter(Boolean)
+    );
     badge.hidden = !parts.length;
     badge.dataset.queueState = sending ? 'sending' : choosing || review ? 'attention' : 'queued';
     badge.innerHTML = `<span>≡ ${parts
@@ -229,6 +248,7 @@
   function sidebarMaximumWidth() {
     return Math.max(260, playColumnsWidth() - RESIZE_HANDLE_WIDTH - STORY_MINIMUM_WIDTH);
   }
+  /** @param {number} pixels */
   function renderResizeReadout(pixels) {
     const available = playColumnsWidth() - RESIZE_HANDLE_WIDTH;
     const share = Math.round(Math.max(0, Math.min(1, (available - pixels) / available)) * 100);
@@ -239,6 +259,7 @@
     );
   }
   // The game panels own an explicit width; Story takes the remainder beside the divider.
+  /** @param {number} width */
   function setSidebarWidth(width) {
     const pixels = Math.max(PANELS_MINIMUM_WIDTH, Math.min(sidebarMaximumWidth(), width));
     $('right-sidebar').style.width = `${pixels}px`;
@@ -251,7 +272,7 @@
     const sidebar = $('right-sidebar');
     if (!sidebar) return;
     const saved = panelLayout().sidebar_width;
-    const defaultWidth = state.panelProjection?.surfaces.some((surface) =>
+    const defaultWidth = state.panelProjection?.surfaces.some((/** @type {{ renderer: string }} */ surface) =>
       ['tactical_grid', 'coordinate_map'].includes(surface.renderer),
     )
       ? presetSidebarWidth('balanced')
@@ -262,9 +283,10 @@
   }
   // Keep the footer anchored while the message box grows upward, without touching its draft.
   function initComposerResize() {
-    const handle = $('composer-resize-handle');
+    const handle = /** @type {HTMLElement | null} */ ($('composer-resize-handle'));
     const input = $('player-input');
     if (!handle || !input) return;
+    /** @type {{ pointerId: number, y: number, height: number, userSelect: string } | null} */
     let drag = null;
     const maximum = () => {
       const column = input.closest('.chronology-col');
@@ -279,7 +301,7 @@
         160;
       return Math.max(58, Math.min(200, available));
     };
-    const resize = (requested) => {
+    const resize = (/** @type {number} */ requested) => {
       const limit = maximum();
       const height = Math.round(Math.max(58, Math.min(limit, requested)));
       input.style.height = `${height}px`;
@@ -287,6 +309,7 @@
       handle.setAttribute('aria-valuenow', String(height));
       handle.setAttribute('aria-valuetext', `${height} pixels high`);
     };
+    /** @param {PointerEvent} [event] */
     const finish = (event) => {
       if (!drag || (event?.pointerId != null && event.pointerId !== drag.pointerId)) return;
       const previous = drag;
@@ -340,8 +363,9 @@
       state.sidebarCollapsed = { left: true, right: false, story: false };
     }
     renderSidebarState();
+    /** @type {{ startX: number, startW: number } | null} */
     let dragInfo = null;
-    const handle = $('sidebar-resize-handle');
+    const handle = /** @type {HTMLElement | null} */ ($('sidebar-resize-handle'));
     const sidebar = $('right-sidebar');
     if (!handle || !sidebar) return;
     applySidebarWidth();

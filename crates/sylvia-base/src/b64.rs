@@ -3,7 +3,7 @@
 //! - [`b64decode_validate`] and `a2b_base64(data, true)`: strict, for saved credential envelopes,
 //!   uploaded package archives and character-card metadata. Every character must be in the
 //!   alphabet and the padding complete; the unused low bits of the last character are not
-//!   checked, as 0.4.1 did not check them.
+//!   checked, so saved data written by other encoders still reads.
 //! - `a2b_base64(data, false)`: lenient, for YAML `!!binary` values: characters outside the
 //!   alphabet are skipped and the first complete padding ends the data.
 //! - [`b64encode`], [`b2a_base64`] and [`encodebytes`] (76-character lines).

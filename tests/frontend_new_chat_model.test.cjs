@@ -1,4 +1,4 @@
-// #619: saved models with no default still start a new chat, and a step that needs the chat's
+// Saved models with no default still start a new chat, and a step that needs the chat's
 // model says how to choose one.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,7 +27,7 @@ function modelHelpers(models, savedDefault, nodes = {}) {
 test('a new chat starts with the default model, else the first configured one', () => {
   assert.deepEqual(plain(modelHelpers([sol, opus], opus).newChatModelChoice()), opus);
   assert.deepEqual(plain(modelHelpers([sol, opus], null).newChatModelChoice()), sol);
-  // A saved default that is no longer configured falls back too.
+  // A saved default that isn't configured any more falls back too.
   assert.deepEqual(plain(modelHelpers([sol, opus], { provider_id: 'gone', model_id: 'gone/model' })
     .newChatModelChoice()), sol);
   assert.equal(modelHelpers([], null).newChatModelChoice(), null);
@@ -112,7 +112,7 @@ for (const [label, models, savedDefault, expected] of [
   });
 }
 
-// #262: a chat whose saved model isn't configured here shows no internal provider or model ID.
+// A chat whose saved model isn't configured here shows no internal provider or model ID.
 function renderPicker(models, saved) {
   const nodes = {};
   const node = (id) => (nodes[id] ||= { id, value: '', textContent: '', innerHTML: '', attributes: {},

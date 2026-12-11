@@ -21,10 +21,10 @@
 //! Sylvia's configuration and the hand-edited provider settings file, build them instead
 //! ([`Hooks::read_unread_types`]), so one such value is refused by the entry holding it and the
 //! rest of the file still reads. Integers beyond the signed 64-bit range and
-//! strings holding a lone surrogate are refused (`docs/rust-port/differences.md` rows 5 and 3).
+//! strings holding a lone surrogate are refused (`docs/rust-port/differences.md` D13).
 //!
-//! [`Loader`] remains for its callers: both values read the same way. `Loader::Pure` keeps
-//! the composer's wording for an undefined alias or a repeated anchor, which names the anchor.
+//! The two [`Loader`]s read values the same way. `Loader::Pure`'s error for an undefined alias or
+//! a repeated anchor names the anchor.
 //!
 //! ```
 //! use sylvia_base::yaml::{self, Hooks, Loader};
@@ -69,7 +69,7 @@ fn compose_named(text: &str, stream_name: Option<&str>, loader: Loader) -> Resul
     Composer::new(EventSource::new(text, stream_name), loader).single_node()
 }
 
-/// The single document's value, with a caller's constructor overrides.
+/// The single document's value, with a caller's constructor hooks.
 pub fn load(text: &str, loader: Loader, hooks: Hooks) -> Result<Loaded, YamlError> {
     let mut composed = compose(text, loader)?;
     construct(&mut composed, hooks)
@@ -94,14 +94,14 @@ pub fn safe_load_stream(text: &str, stream_name: &str) -> Result<Loaded, YamlErr
     construct(&mut composed, Hooks { read_unread_types: true, ..Hooks::default() })
 }
 
-/// A file's text: UTF-8, with `\r\n` and `\r` read as `\n`. Invalid UTF-8 gives the
-/// `UnicodeDecodeError` text (`'utf-8' codec can't decode byte ...`).
+/// A file's text: UTF-8, with `\r\n` and `\r` read as `\n`. Invalid UTF-8 gives the decode
+/// error's text (`'utf-8' codec can't decode byte ...`).
 pub fn read_text(bytes: &[u8]) -> Result<String, String> {
     let text = String::from_utf8(bytes.to_vec()).map_err(|error| utf8_error_text(bytes, &error))?;
     Ok(if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n") } else { text })
 }
 
-/// The `UnicodeDecodeError` text for bytes that are not UTF-8.
+/// The decode error's text for bytes that are not UTF-8.
 pub(crate) fn utf8_error_text(codes: &[u8], error: &std::string::FromUtf8Error) -> String {
     let start = error.utf8_error().valid_up_to();
     let byte = codes[start];
