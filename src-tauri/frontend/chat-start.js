@@ -2,13 +2,38 @@
 /* Model, effort and speed for a new chat: shared option lists and the choice shown before
    a chat whose first model call would otherwise start on its own. Opening, changing or
    cancelling this choice never sends anything to a model. */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
+
+  /** A provider speed tier a model offers. @typedef {{ id: string, name?: string, description?: string }} SpeedTier */
+  /** What Settings gives a new chat. @typedef {{ reasoning_effort?: string, speed?: string }} ChatDefaults */
+  /**
+   * What a caller asks the chooser to show.
+   * @typedef {{ role: string, title: string, action: string, lead?: string, model?: ModelChoice | null }} ChatStartRequest
+   */
+  /**
+   * A configured model, as the owner lists it in model_choices.
+   * @typedef {object} ModelChoice
+   * @property {string} provider_id
+   * @property {string} model_id
+   * @property {string} [provider_name]
+   * @property {string} [model_name]
+   * @property {string[] | null} [supported_reasoning_efforts]
+   * @property {Record<string, string | null>} [reasoning_mode_defaults]
+   * @property {SpeedTier[] | null} [speed_options]
+   * @property {string} [output_budget_mode]
+   * @property {string} [transport]
+   * @property {number | null} [effective_context_window]
+   */
+  /** @typedef {ModelChoice | null | undefined} MaybeModel */
+  /** A select option: [value, label]. @typedef {[string, string]} OptionPair */
+  /** @typedef {{ provider_id: string, model_id: string, reasoning_effort: string, speed: string }} ChatStart */
 
   const STANDARD = 'standard';
   const MODE_DEFAULT = 'mode_default';
   const PROVIDER_DEFAULT = 'provider_default';
 
+  /** @param {string | null | undefined} value */
   function effortLabel(value) {
     if (!value || value === PROVIDER_DEFAULT) return 'Provider default';
     if (value === 'xhigh') return 'X-High';
@@ -16,6 +41,10 @@
   }
 
   // What "Mode default" means for this model: one role, or both when no chat exists yet.
+  /**
+   * @param {MaybeModel} choice
+   * @param {string | null | undefined} role
+   */
   function modeDefaultLabel(choice, role) {
     const mapped = choice?.reasoning_mode_defaults || {};
     if (role === 'dm' || role === 'builder') return `Mode default (${effortLabel(mapped[role])})`;
@@ -24,25 +53,45 @@
   }
 
   // Options come from the model's capability data; a model name never implies a level.
+  /**
+   * @param {MaybeModel} choice
+   * @param {string | null | undefined} role
+   * @returns {OptionPair[]}
+   */
   function effortOptions(choice, role) {
     const native = Array.isArray(choice?.supported_reasoning_efforts) ? choice.supported_reasoning_efforts : [];
     return [
       [MODE_DEFAULT, modeDefaultLabel(choice, role)],
       [PROVIDER_DEFAULT, 'Provider default'],
-      ...native.map((value) => [value, effortLabel(value)]),
+      ...native.map((value) => /** @type {OptionPair} */ ([value, effortLabel(value)])),
     ];
   }
 
+  /**
+   * @param {MaybeModel} choice
+   * @returns {SpeedTier[]}
+   */
   function speedTiers(choice) {
     return Array.isArray(choice?.speed_options)
       ? choice.speed_options.filter((tier) => tier && typeof tier.id === 'string' && tier.id)
       : [];
   }
 
+  /**
+   * @param {MaybeModel} choice
+   * @returns {OptionPair[]}
+   */
   function speedOptions(choice) {
-    return [[STANDARD, 'Standard'], ...speedTiers(choice).map((tier) => [tier.id, tier.name || tier.id])];
+    return [
+      [STANDARD, 'Standard'],
+      ...speedTiers(choice).map((tier) => /** @type {OptionPair} */ ([tier.id, tier.name || tier.id])),
+    ];
   }
 
+  /**
+   * @param {MaybeModel} choice
+   * @param {string | null | undefined} value
+   */
   function speedLabel(choice, value) {
     if (!value || value === STANDARD) return 'Standard';
     const tier = speedTiers(choice).find((item) => item.id === value);
@@ -50,6 +99,10 @@
   }
 
   // One honest sentence about the selected speed; never a promise of faster replies.
+  /**
+   * @param {MaybeModel} choice
+   * @param {string | null | undefined} value
+   */
   function speedNote(choice, value) {
     const tiers = speedTiers(choice);
     if (!tiers.length) return 'This model’s connection has no speed choice. Replies use the provider’s standard speed.';
@@ -65,16 +118,18 @@
   }
 
   // Sylvia budgets the context itself for an API or local model ("enforced"); when nobody knows that
-  // model's limit it plans small and can refuse a campaign's first turn (issue 92). ChatGPT and Claude
+  // model's limit it plans small and can refuse a campaign's first turn. ChatGPT and Claude
   // Code manage their own context, so an unknown limit there is not meant.
+  /** @param {MaybeModel} choice */
   function contextLimitUnknown(choice) {
     if (!choice || choice.output_budget_mode !== 'enforced') return false;
     // Ollama's models: Sylvia sizes the window for each campaign and asks Ollama for it (D33).
     if (choice.provider_id === 'ollama' && choice.transport === 'chat_completions') return false;
     const limit = choice.effective_context_window;
-    return !(Number.isInteger(limit) && limit > 0);
+    return !(Number.isInteger(limit) && /** @type {number} */ (limit) > 0);
   }
 
+  /** @param {MaybeModel} choice */
   function contextNote(choice) {
     return contextLimitUnknown(choice)
       ? 'Sylvia does not know this model’s context limit, so a campaign’s first turn may be refused. ' +
@@ -84,22 +139,40 @@
 
   // What a new chat on this model inherits from Settings. A default the model does not
   // support falls back to the mode default effort or standard speed, as the owner does.
+  /**
+   * @param {MaybeModel} choice
+   * @param {ChatDefaults | null | undefined} defaults
+   * @returns {{ reasoning_effort: string, speed: string }}
+   */
   function inherited(choice, defaults) {
     const effort = defaults?.reasoning_effort;
     const speed = defaults?.speed;
     const efforts = Array.isArray(choice?.supported_reasoning_efforts) ? choice.supported_reasoning_efforts : [];
     return {
-      reasoning_effort: effort === PROVIDER_DEFAULT || efforts.includes(effort) ? effort : MODE_DEFAULT,
-      speed: speedTiers(choice).some((tier) => tier.id === speed) ? speed : STANDARD,
+      reasoning_effort:
+        effort === PROVIDER_DEFAULT || /** @type {(string | undefined)[]} */ (efforts).includes(effort)
+          ? /** @type {string} */ (effort)
+          : MODE_DEFAULT,
+      speed: speedTiers(choice).some((tier) => tier.id === speed) ? /** @type {string} */ (speed) : STANDARD,
     };
   }
 
+  /**
+   * @param {MaybeModel} choice
+   * @param {ChatDefaults} start
+   * @param {string | null | undefined} role
+   */
   function summary(choice, start, role) {
     const effort =
       start.reasoning_effort === MODE_DEFAULT ? modeDefaultLabel(choice, role) : effortLabel(start.reasoning_effort);
     return `${choice?.model_name || choice?.model_id || 'No model'} · ${effort} · ${speedLabel(choice, start.speed)} speed`;
   }
 
+  /**
+   * @param {any} select
+   * @param {OptionPair[]} options
+   * @param {string} value
+   */
   function fill(select, options, value) {
     select.replaceChildren();
     for (const [optionValue, label] of options) {
@@ -111,14 +184,23 @@
     select.value = options.some(([optionValue]) => optionValue === value) ? value : options[0][0];
   }
 
+  /**
+   * @param {{ document: { getElementById(id: string): any }, models: () => ModelChoice[],
+   *   defaults: () => ChatDefaults | null | undefined }} options
+   */
   function create(options) {
+    /** @type {(id: string) => any} */
     const node = (id) => options.document.getElementById(id);
     const dialog = node('chat-start-dialog');
+    /** @type {((value: ChatStart | null) => void) | null} */
     let settle = null;
+    /** @type {string | null} */
     let role = null;
+    /** @type {ModelChoice[]} */
     let models = [];
     const selectedModel = () => models[Number(node('chat-start-model').value)] || null;
 
+    /** @param {{ reasoning_effort: string, speed: string } | null} keep */
     function renderChoices(keep) {
       const choice = selectedModel();
       const base = inherited(choice, options.defaults());
@@ -150,6 +232,7 @@
       }
     }
 
+    /** @param {ChatStart | null} value */
     function finish(value) {
       const resolve = settle;
       settle = null;
@@ -157,7 +240,11 @@
       if (resolve) resolve(value);
     }
 
-    // Resolves with the chosen start, or null when cancelled, closed or already open.
+    /**
+     * Resolves with the chosen start, or null when cancelled, closed or already open.
+     * @param {ChatStartRequest} request
+     * @returns {Promise<ChatStart | null>}
+     */
     function choose(request) {
       models = options.models();
       if (settle || !models.length) return Promise.resolve(null);
@@ -170,10 +257,13 @@
       const modelSelect = node('chat-start-model');
       fill(
         modelSelect,
-        models.map((choice, index) => [
-          String(index),
-          `${choice.provider_name || choice.provider_id} · ${choice.model_name || choice.model_id}`,
-        ]),
+        models.map(
+          (choice, index) =>
+            /** @type {OptionPair} */ ([
+              String(index),
+              `${choice.provider_name || choice.provider_id} · ${choice.model_name || choice.model_id}`,
+            ]),
+        ),
         '',
       );
       const initial = models.findIndex(

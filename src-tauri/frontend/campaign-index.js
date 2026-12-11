@@ -28,6 +28,14 @@
     ['cancelCampaignOpening', 'openCampaign', 'updateChronology', 'updateLifecycleControls'],
   );
   const { renderBuilderSession } = lateBound('SylviaSessionRender', ['renderBuilderSession']);
+  /**
+   * @typedef {{ session_id: string, role?: string, status?: string }} IndexSession
+   * @typedef {{ campaign_id: string, display_name?: string, sessions?: IndexSession[], lifecycle?: string,
+   *   availability?: string, revision?: number, session_activity_ordinal?: number, ruleset_label?: string,
+   *   ruleset_id?: string, campaign_setting_label?: string, campaign_setting_id?: string }} IndexCampaign
+   * @typedef {{ display_name?: string, session?: IndexSession }} BuilderChat
+   * @typedef {HTMLElement & { dataset: Record<string, string> }} DataButton
+   */
   const { hideConstructionPanel } = lateBound('SylviaCampaignConstruction', ['hideConstructionPanel']);
   const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
   const {
@@ -82,6 +90,7 @@
     renderHome();
     controllers.tutorials?.maybeWelcome();
   }
+  /** @param {IndexCampaign[]} campaigns */
   function recentCampaign(campaigns) {
     return (
       [...campaigns].sort(
@@ -92,6 +101,7 @@
       )[0] || null
     );
   }
+  /** @param {string | null | undefined} label @param {string} kind */
   function concisePackageLabel(label, kind) {
     let value = String(label || '').trim();
     if (!value) return kind === 'setting' ? 'No campaign setting' : 'No rules';
@@ -100,8 +110,10 @@
     value = value.replace(/\s+Alpha[-\s].*$/i, '').replace(/\s+Package$/i, '');
     return value.trim() || String(label);
   }
+  /** @param {IndexCampaign | null | undefined} campaign @returns {IndexSession | null} */
   function preferredCampaignSession(campaign) {
-    const sessions = Array.isArray(campaign && campaign.sessions) ? campaign.sessions : [];
+    const listed = campaign?.sessions;
+    const sessions = Array.isArray(listed) ? listed : [];
     return (
       sessions.find((session) => session.role === 'dm' && session.status === 'active') ||
       sessions.find((session) => session.role === 'builder' && session.status === 'active') ||
@@ -112,8 +124,10 @@
   }
   // Opening a campaign returns to its Game Master. A stopped Game Master (Stop Session, as
   // Update campaign rules asks) comes before an active Builder so Resume Session stays reachable.
+  /** @param {IndexCampaign | null | undefined} campaign @returns {IndexSession | null} */
   function campaignOpenSession(campaign) {
-    const sessions = Array.isArray(campaign && campaign.sessions) ? campaign.sessions : [];
+    const listed = campaign?.sessions;
+    const sessions = Array.isArray(listed) ? listed : [];
     return (
       sessions.find((session) => session.role === 'dm' && session.status === 'active') ||
       sessions.find((session) => session.role === 'dm' && session.status === 'stopped') ||
@@ -121,6 +135,7 @@
     );
   }
   // Plain session wording for Home; a non-active status stays visible.
+  /** @param {IndexSession | null} session */
   function sessionSummary(session) {
     if (!session) return 'No saved session';
     const label = `${session.role === 'builder' ? 'Builder' : 'Game Master'} session`;
@@ -145,7 +160,7 @@
     });
     document.querySelectorAll('[data-archive-campaign]').forEach((button) => {
       button.addEventListener('click', () => {
-        void setCampaignArchived(button.dataset.archiveCampaign, true);
+        void setCampaignArchived(/** @type {string} */ (button.dataset.archiveCampaign), true);
       });
     });
   }
@@ -176,7 +191,9 @@
   }
   function renderHomeContents() {
     renderArchivedItems();
-    const campaigns = state.campaigns.filter((campaign) => campaign.lifecycle === 'active');
+    const campaigns = state.campaigns.filter(
+      (/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'active',
+    );
     const count = campaigns.length;
     $('home-campaign-count').textContent = `${count} ongoing campaign${count === 1 ? '' : 's'}`;
 
@@ -234,7 +251,7 @@
     }
 
     const rulesets = new Map();
-    campaigns.forEach((campaign) => {
+    campaigns.forEach((/** @type {IndexCampaign} */ campaign) => {
       const isDraft = campaign.availability === 'draft';
       const rulesetLabel = isDraft ? 'Campaign Drafts' : concisePackageLabel(campaign.ruleset_label, 'ruleset');
       const settingLabel = isDraft
@@ -263,8 +280,10 @@
           const settings = [...ruleset.settings.values()]
             .map((setting) => {
               const tiles = setting.campaigns
-                .sort((left, right) => String(left.display_name).localeCompare(String(right.display_name)))
-                .map((campaign) => {
+                .sort((/** @type {IndexCampaign} */ left, /** @type {IndexCampaign} */ right) =>
+                  String(left.display_name).localeCompare(String(right.display_name)),
+                )
+                .map((/** @type {IndexCampaign} */ campaign) => {
                   const session = campaignOpenSession(campaign);
                   const streaming = Boolean(session && activityIsWorking(activityForSession(session.session_id)));
                   return (
@@ -308,7 +327,9 @@
       state.builderChats = (await state.bridge.builder_chat_index()) || [];
       // Publication can rename a saved chat while it remains open.
       if (!state.activeCampaignId && state.activeSessionRole === 'builder') {
-        const selected = state.builderChats.find((chat) => chat.session?.session_id === state.activeSessionId);
+        const selected = state.builderChats.find(
+          (/** @type {BuilderChat} */ chat) => chat.session?.session_id === state.activeSessionId,
+        );
         if (selected) $('session-title').textContent = selected.display_name || 'Builder Chat';
       }
     } catch {
@@ -333,19 +354,19 @@
     const rail = $('builder-chat-rail');
     const chats = [
       ...state.builderChats
-        .filter((chat) => chat.session?.status !== 'stopped')
-        .map((chat) => ({
+        .filter((/** @type {BuilderChat} */ chat) => chat.session?.status !== 'stopped')
+        .map((/** @type {BuilderChat} */ chat) => ({
           campaignId: null,
           displayName: chat.display_name || 'New chat',
           session: chat.session || {},
           context: 'Independent Builder',
         })),
       ...state.campaigns
-        .filter((campaign) => campaign.lifecycle === 'active')
-        .flatMap((campaign) =>
+        .filter((/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'active')
+        .flatMap((/** @type {IndexCampaign} */ campaign) =>
           (Array.isArray(campaign.sessions) ? campaign.sessions : [])
-            .filter((session) => session.role === 'builder' && session.status !== 'stopped')
-            .map((session) => ({
+            .filter((/** @type {IndexSession} */ session) => session.role === 'builder' && session.status !== 'stopped')
+            .map((/** @type {IndexSession} */ session) => ({
               campaignId: campaign.campaign_id,
               displayName: campaign.display_name,
               session,
@@ -406,7 +427,7 @@
         preventScroll: true,
       });
     }
-    rail.querySelectorAll('[data-builder-session-id]').forEach((button) => {
+    rail.querySelectorAll('[data-builder-session-id]').forEach((/** @type {DataButton} */ button) => {
       button.addEventListener('click', () => {
         if (button.dataset.builderCampaignId) {
           void openCampaign(button.dataset.builderCampaignId, button.dataset.builderSessionId);
@@ -415,22 +436,23 @@
         }
       });
     });
-    rail.querySelectorAll('[data-rename-builder]').forEach((button) => {
+    rail.querySelectorAll('[data-rename-builder]').forEach((/** @type {DataButton} */ button) => {
       button.addEventListener('click', () => {
         void renameBuilderChat(button.dataset.renameBuilder);
       });
     });
-    rail.querySelectorAll('[data-delete-builder]').forEach((button) => {
+    rail.querySelectorAll('[data-delete-builder]').forEach((/** @type {DataButton} */ button) => {
       button.addEventListener('click', () => {
         void deleteBuilderChat(button.dataset.deleteBuilder);
       });
     });
-    rail.querySelectorAll('[data-archive-builder]').forEach((button) => {
+    rail.querySelectorAll('[data-archive-builder]').forEach((/** @type {DataButton} */ button) => {
       button.addEventListener('click', () => {
         void setBuilderArchived(button.dataset.archiveBuilder, true);
       });
     });
   }
+  /** @param {string} id @param {string} message */
   function archiveStatus(id, message) {
     $(id).textContent = message;
     $(id).hidden = !message;
@@ -438,18 +460,20 @@
   // Stopped independent chats use the existing durable inactive lifecycle; stopping generation
   // alone leaves the saved session active. Campaign-owned sessions follow their campaign instead.
   function renderArchivedItems() {
-    const chats = state.builderChats.filter((chat) => chat.session?.status === 'stopped');
-    const campaigns = state.campaigns.filter((campaign) => campaign.lifecycle === 'archived');
+    const chats = state.builderChats.filter((/** @type {BuilderChat} */ chat) => chat.session?.status === 'stopped');
+    const campaigns = state.campaigns.filter(
+      (/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'archived',
+    );
     $('archived-items-count').textContent = `(${chats.length + campaigns.length})`;
     const markup =
       [
-        ...chats.map((chat) => ({
-          id: chat.session.session_id,
+        ...chats.map((/** @type {BuilderChat} */ chat) => ({
+          id: /** @type {IndexSession} */ (chat.session).session_id,
           name: chat.display_name,
           type: 'Builder chat',
           action: 'builder',
         })),
-        ...campaigns.map((campaign) => ({
+        ...campaigns.map((/** @type {IndexCampaign} */ campaign) => ({
           id: campaign.campaign_id,
           name: campaign.display_name,
           type:
@@ -473,15 +497,16 @@
     list.dataset.markup = markup;
     list.innerHTML = markup;
     for (const type of ['builder', 'campaign'])
-      list.querySelectorAll(`[data-restore-${type}]`).forEach((button) => {
+      list.querySelectorAll(`[data-restore-${type}]`).forEach((/** @type {DataButton} */ button) => {
         button.addEventListener('click', () => {
           if (type === 'builder') void setBuilderArchived(button.dataset.restoreBuilder, false);
           else void setCampaignArchived(button.dataset.restoreCampaign, false);
         });
       });
   }
+  /** @param {string} sessionId @param {boolean} archived */
   async function setBuilderArchived(sessionId, archived) {
-    const chat = state.builderChats.find((entry) => entry.session?.session_id === sessionId);
+    const chat = state.builderChats.find((/** @type {BuilderChat} */ entry) => entry.session?.session_id === sessionId);
     const method = archived ? 'archive_builder_chat' : 'restore_builder_chat';
     const statusId = archived ? 'builder-archive-status' : 'archive-action-status';
     if (!chat || !state.bridge?.[method] || state.archivingItems.has(sessionId)) return;
@@ -495,7 +520,9 @@
     refreshSessionInputAdmission();
     try {
       const saved = await state.bridge[method](sessionId);
-      state.builderChats = state.builderChats.map((entry) => (entry.session?.session_id === sessionId ? saved : entry));
+      state.builderChats = state.builderChats.map((/** @type {BuilderChat} */ entry) =>
+        entry.session?.session_id === sessionId ? saved : entry,
+      );
       if (archived && state.activeSessionId === sessionId) showHome();
       archiveStatus(statusId, `“${chat.display_name}” ${archived ? 'archived' : 'restored'}.`);
     } catch {
@@ -510,8 +537,9 @@
       refreshSessionInputAdmission();
     }
   }
+  /** @param {string} campaignId @param {boolean} archived */
   async function setCampaignArchived(campaignId, archived) {
-    const campaign = state.campaigns.find((entry) => entry.campaign_id === campaignId);
+    const campaign = state.campaigns.find((/** @type {IndexCampaign} */ entry) => entry.campaign_id === campaignId);
     const method = archived ? 'archive_campaign' : 'restore_archived_campaign';
     if (!campaign || !state.bridge?.[method] || state.archivingItems.has(campaignId)) return;
     if (
@@ -551,8 +579,9 @@
     }
   }
   // Delete one explicitly confirmed independent chat; late completion keeps the selected chat intact.
+  /** @param {string} sessionId */
   async function deleteBuilderChat(sessionId) {
-    const chat = state.builderChats.find((entry) => entry.session?.session_id === sessionId);
+    const chat = state.builderChats.find((/** @type {BuilderChat} */ entry) => entry.session?.session_id === sessionId);
     if (
       !chat ||
       !state.bridge?.delete_builder_chat ||
@@ -583,7 +612,9 @@
         stopProjectionPolling(activity);
       }
       state.sessionActivities.delete(sessionId);
-      state.builderChats = state.builderChats.filter((item) => item.session?.session_id !== sessionId);
+      state.builderChats = state.builderChats.filter(
+        (/** @type {BuilderChat} */ item) => item.session?.session_id !== sessionId,
+      );
       state.sessionDrafts.delete(sessionId);
       state.builderQuestionDrafts.delete(sessionId);
       state.desktopDrafts?.changed();
@@ -607,8 +638,9 @@
       refreshSessionInputAdmission();
     }
   }
+  /** @param {string} sessionId */
   async function renameBuilderChat(sessionId) {
-    const chat = state.builderChats.find((entry) => entry.session?.session_id === sessionId);
+    const chat = state.builderChats.find((/** @type {BuilderChat} */ entry) => entry.session?.session_id === sessionId);
     if (!chat || !state.bridge?.rename_builder_chat) return;
     const displayName = await askInApp({
       title: 'Rename',
@@ -628,9 +660,12 @@
       }
     }
   }
+  /** @param {string} sessionId */
   async function openBuilderChat(sessionId) {
     state.displayHistory = null;
-    const chat = state.builderChats.find((entry) => entry.session && entry.session.session_id === sessionId);
+    const chat = state.builderChats.find(
+      (/** @type {BuilderChat} */ entry) => entry.session && entry.session.session_id === sessionId,
+    );
     if (!chat) return;
     if (chat.session.status === 'stopped') {
       showHome();
@@ -708,7 +743,7 @@
   }
   function updateCampaignSetupControl() {
     const chat = state.builderChats.find(
-      (entry) => entry.session && entry.session.session_id === state.activeSessionId,
+      (/** @type {BuilderChat} */ entry) => entry.session && entry.session.session_id === state.activeSessionId,
     );
     const available =
       !state.activeCampaignId && state.activeSessionRole === 'builder' && chat && chat.display_name === 'New Campaign';

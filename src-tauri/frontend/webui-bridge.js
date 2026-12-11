@@ -6,10 +6,12 @@
   let authenticationLocked = false;
   const headers = { 'X-Sylvia-WebUI': '1' };
 
+  /** @param {string} message */
   function unconfirmed(message) {
     return Object.assign(new Error(message), { code: 'outcome_unknown' });
   }
 
+  /** @param {Response} response */
   async function responseValue(response) {
     if (response.status === 401)
       throw Object.assign(
@@ -34,6 +36,10 @@
   }
 
   // A lost HTTP response cannot establish whether the owner committed the request.
+  /**
+   * @param {string} url
+   * @param {RequestInit} options
+   */
   async function postResponse(url, options) {
     try {
       return await responseValue(await fetch(url, options));
@@ -46,6 +52,11 @@
     }
   }
 
+  /**
+   * @param {string} method
+   * @param {Record<string, unknown>} [params]
+   * @param {string} [id]
+   */
   async function rpc(method, params = {}, id = crypto.randomUUID()) {
     if (stopped) throw new Error('The local WebUI is stopped. Launch it again to continue.');
     // No automatic command retry. An uncertain receipt uses the owner's existing
@@ -58,6 +69,11 @@
     });
   }
 
+  /**
+   * @param {string} accept
+   * @param {boolean} [multiple]
+   * @returns {Promise<File[]>}
+   */
   function chooseFiles(accept, multiple = false) {
     return new Promise((resolve) => {
       const input = document.createElement('input');
@@ -69,7 +85,7 @@
       const finish = () => {
         if (settled) return;
         settled = true;
-        resolve([...input.files]);
+        resolve([.../** @type {FileList} */ (input.files)]);
         input.remove();
       };
       input.addEventListener('change', finish, { once: true });
@@ -79,6 +95,7 @@
     });
   }
 
+  /** @type {Record<string, [string, string]>} */
   const uploads = {
     install_package_file: ['package', '.sylvia-gm-package,.sylvia-gm-plan'],
     recover_campaign_file: ['recovery', '.sylvia-gm-campaign'],
@@ -92,6 +109,10 @@
     'backup_authority',
   ]);
 
+  /**
+   * @param {string} method
+   * @param {Record<string, unknown>} [params]
+   */
   async function invoke(method, params = {}) {
     if (Object.hasOwn(uploads, method)) {
       const [kind, accept] = uploads[method];
@@ -119,6 +140,7 @@
     return result;
   }
 
+  /** @param {Record<string, unknown>} bridge */
   function decorateBridge(bridge) {
     // Existing unavailable-capability presentation remains in charge of these controls.
     for (const key of [
@@ -159,18 +181,20 @@
       (remote ? 'Stop WebUI for all devices' : 'Stop local WebUI') +
       '</button>';
     document.body.prepend(bar);
-    const status = bar.querySelector('output');
+    const status = /** @type {HTMLOutputElement} */ (bar.querySelector('output'));
     const stopButton = /** @type {HTMLButtonElement} */ (bar.querySelector('[data-webui-stop]'));
+    /** @type {HTMLDialogElement | null} */
     let recoveryDialog = null;
     let frameWasInert = false;
 
     // Keep every draft and unfinished form in this document. Nothing private goes into
     // URLs or browser storage, and authentication never resubmits an application command.
     function recoverAuthentication(state = 'expired') {
-      if (!authenticationLocked) frameWasInert = document.getElementById('session-frame').inert;
+      if (!authenticationLocked)
+        frameWasInert = /** @type {HTMLElement} */ (document.getElementById('session-frame')).inert;
       authenticationLocked = true;
       document.body.classList.add('webui-auth-locked');
-      document.getElementById('session-frame').inert = true;
+      /** @type {HTMLElement} */ (document.getElementById('session-frame')).inert = true;
       if (!recoveryDialog) {
         recoveryDialog = document.createElement('dialog');
         recoveryDialog.className = 'webui-auth-recovery';
@@ -185,10 +209,10 @@
           '<button type="submit">Sign in</button>' +
           '<output role="status" aria-live="polite"></output></form>';
         recoveryDialog.addEventListener('cancel', (event) => event.preventDefault());
-        const form = recoveryDialog.querySelector('form');
-        const input = form.querySelector('input');
-        const button = form.querySelector('button');
-        const message = form.querySelector('output');
+        const form = /** @type {HTMLFormElement} */ (recoveryDialog.querySelector('form'));
+        const input = /** @type {HTMLInputElement} */ (form.querySelector('input'));
+        const button = /** @type {HTMLButtonElement} */ (form.querySelector('button'));
+        const message = /** @type {HTMLOutputElement} */ (form.querySelector('output'));
         let authenticated = false;
         form.addEventListener('submit', async (event) => {
           event.preventDefault();
@@ -220,7 +244,7 @@
             authenticationLocked = false;
             try {
               await window.SylviaGMFrontend.setBrowserVisibility(!document.hidden);
-            } catch (error) {
+            } catch (/** @type {any} */ error) {
               if (error.code === 'authentication_required') {
                 authenticationLocked = true;
                 throw error;
@@ -228,14 +252,14 @@
               resumeError = error;
             }
             document.body.classList.remove('webui-auth-locked');
-            document.getElementById('session-frame').inert = frameWasInert;
-            recoveryDialog.close();
-            recoveryDialog.remove();
+            /** @type {HTMLElement} */ (document.getElementById('session-frame')).inert = frameWasInert;
+            /** @type {HTMLDialogElement} */ (recoveryDialog).close();
+            /** @type {HTMLDialogElement} */ (recoveryDialog).remove();
             recoveryDialog = null;
             status.textContent = resumeError
               ? 'Signed in · Drafts saved · Connection needs attention. Reload to inspect saved work.'
               : 'Private WebUI · Signed in · Drafts saved · Requests were not repeated.';
-          } catch (error) {
+          } catch (/** @type {any} */ error) {
             if (error.code === 'authentication_required') authenticated = false;
             message.textContent = authenticated
               ? 'Signed in, but drafts could not be saved. Keep this tab open and try saving again.'
@@ -252,6 +276,7 @@
         document.body.appendChild(recoveryDialog);
         recoveryDialog.showModal();
       }
+      /** @type {Record<string, [string, string]>} */
       const messages = {
         expired: [
           'Sign in to reconnect',
@@ -265,12 +290,12 @@
             'Sign in here to recover your text, or stop the WebUI on the host to revoke all sessions.',
         ],
       };
-      recoveryDialog.querySelector('h1').textContent = messages[state][0];
-      recoveryDialog.querySelector('[data-recovery-note]').textContent = messages[state][1];
+      /** @type {Element} */ (recoveryDialog.querySelector('h1')).textContent = messages[state][0];
+      /** @type {Element} */ (recoveryDialog.querySelector('[data-recovery-note]')).textContent = messages[state][1];
       // Do not allow reauthentication to race a logout that is still in flight.
       const pending = state === 'signing_out';
-      recoveryDialog.querySelector('input').disabled = pending;
-      recoveryDialog.querySelector('button').disabled = pending;
+      /** @type {HTMLInputElement} */ (recoveryDialog.querySelector('input')).disabled = pending;
+      /** @type {HTMLButtonElement} */ (recoveryDialog.querySelector('button')).disabled = pending;
     }
 
     if (remote) {
@@ -288,7 +313,7 @@
           }
           try {
             await postResponse('/auth/logout', { method: 'POST', headers, credentials: 'same-origin' });
-          } catch (error) {
+          } catch (/** @type {any} */ error) {
             if (error.code !== 'authentication_required') throw error;
             // A 401 confirms this session already has no application authority.
           }
@@ -304,7 +329,7 @@
       try {
         await window.SylviaGMFrontend.flushBrowserDrafts();
         location.reload();
-      } catch (error) {
+      } catch (/** @type {any} */ error) {
         if (remote && error.code === 'authentication_required') recoverAuthentication();
         else status.textContent = error.message;
       }
@@ -348,8 +373,8 @@
         status.textContent =
           (remote ? 'WebUI stopped for all devices' : 'Local WebUI stopped') +
           ' · Saved work retained · Launch again to continue.';
-        document.getElementById('session-frame').inert = true;
-      } catch (error) {
+        /** @type {HTMLElement} */ (document.getElementById('session-frame')).inert = true;
+      } catch (/** @type {any} */ error) {
         status.textContent = error.message;
         stopButton.disabled = false;
       }

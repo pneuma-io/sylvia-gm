@@ -234,7 +234,7 @@ test('Home navigation keeps session selection and drafts, and dialogs cancel cle
     assert.equal(await page.evaluate(() => window.calls.filter((c) => c === 'create_guided_campaign_draft').length), 2);
 
     // With no model at all Build Something explains itself in Settings. With a saved model but no
-    // default it opens a Builder session on that model (#619).
+    // default it opens a Builder session on that model.
     const savedChoices = await page.evaluate(() => {
       const saved = window.homeTest.state.modelChoices;
       window.homeTest.state.modelChoices = [];
@@ -343,8 +343,7 @@ test('Campaign data offers no export or campaign actions on Home', { timeout: TE
     await page.waitForFunction(() => !document.getElementById('export-campaign-btn').disabled);
     assert.equal((await campaignData()).exportEnabled, true, 'an open campaign can be exported');
 
-    // Home has no open campaign: the export would have nothing to act on, so it must not be
-    // offered (it used to stay enabled from the last campaign and do nothing when pressed).
+    // Home has no open campaign: the export would have nothing to act on, so it must not be offered.
     await goHome(page);
     assert.deepEqual(await campaignData(), {
       exportEnabled: false, renameEnabled: false, archiveEnabled: false,

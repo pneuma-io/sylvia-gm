@@ -1,4 +1,4 @@
-// One-prompt No Ruleset campaigns (#722): the prompt box on a new No Ruleset Interview, the build
+// One-prompt No Ruleset campaigns: the prompt box on a new No Ruleset Interview, the build
 // screen while Builder works, the setup Builder proposes, and Begin answering the rest of the
 // Interview through its ordinary steps. The owner is a scripted bridge.
 const { test } = require('node:test');
