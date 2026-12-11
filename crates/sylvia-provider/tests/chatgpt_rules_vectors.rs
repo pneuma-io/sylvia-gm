@@ -25,9 +25,13 @@ fn dumps(value: &Value) -> String {
     json::dumps(value, Dump::DEFAULT)
 }
 
+/// Departure D43 (differences row 80): `SYLVIA_GM_CONTEXT_MODE` is no longer read, so Python's
+/// one case where `legacy` alone chose `fresh` takes the default instead; every other case,
+/// `legacy` with a named thread mode included, is compared as recorded.
 #[test]
 fn thread_setting_matches_python() {
     for case in vectors()["settings"].as_array().unwrap() {
+        let legacy_alone = case["environ"] == serde_json::json!({"SYLVIA_GM_CONTEXT_MODE": "legacy"});
         let pairs: Vec<(&str, &str)> = case["environ"]
             .as_object()
             .unwrap()
@@ -35,12 +39,8 @@ fn thread_setting_matches_python() {
             .map(|(key, value)| (key.as_str(), value.as_str().unwrap()))
             .collect();
         let environment = Environment::of(&pairs);
-        assert_eq!(
-            chatgpt::thread_setting(&environment),
-            case["setting"].as_str().unwrap(),
-            "{}",
-            case["environ"]
-        );
+        let expected = if legacy_alone { "answer" } else { case["setting"].as_str().unwrap() };
+        assert_eq!(chatgpt::thread_setting(&environment), expected, "{}", case["environ"]);
     }
 }
 

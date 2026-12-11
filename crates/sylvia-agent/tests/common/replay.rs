@@ -75,6 +75,9 @@ pub struct Loop {
     /// Python's consumer stopped iterating after the last recorded event (the turn ended with
     /// `GeneratorExit`): the sink then refuses that event, as a Rust consumer stops a turn.
     pub closes_after_last: bool,
+    /// The events came from a request assembly 0.4.2 no longer has (D43): compared with its
+    /// refusal wording.
+    pub departed: bool,
 }
 
 /// The code of the refusal [`Loop`] stops a turn with, where Python's consumer closed it.
@@ -90,6 +93,7 @@ impl Loop {
             expected: rows("phase_event", "value"),
             answers: rows("action_handled", "rejection"),
             closes_after_last: false,
+            departed: false,
         }
     }
 }
@@ -98,10 +102,11 @@ impl TurnEvents for Loop {
     fn emit(&mut self, event: ProviderEvent) -> BoxFuture<'_, TurnResult<()>> {
         assert!(!self.expected.is_empty(), "Rust emitted an extra event: {}", event_json(&event));
         let expected = self.expected.remove(0);
+        let compared =
+            |value: &J| if self.departed { super::departed(value) } else { without_mistake_counts(value) };
         assert_eq!(
-            serde_json::to_string(&controls_reads(&without_mistake_counts(&event_json(&event)), false))
-                .unwrap(),
-            serde_json::to_string(&controls_reads(&without_mistake_counts(&expected), true)).unwrap(),
+            serde_json::to_string(&controls_reads(&compared(&event_json(&event)), false)).unwrap(),
+            serde_json::to_string(&controls_reads(&compared(&expected), true)).unwrap(),
             "the event differs"
         );
         if let ProviderEvent::Action { feedback: Some(feedback), .. } = &event {
@@ -390,6 +395,9 @@ pub struct Scripted {
     pub stopped: Arc<tokio::sync::Notify>,
     /// `release_idle` calls Rust's turn made (a turn that ends unnarrated releases the provider).
     pub releases: Mutex<usize>,
+    /// Departure D43: Python's requests came from an assembly 0.4.2 no longer has
+    /// ([`super::Recorded::departed`]), so only their number is compared.
+    pub departed: std::sync::atomic::AtomicBool,
     /// The running turn's control, cancelled where Python's was cancelled while a stream it left
     /// open was running.
     control: Mutex<Option<Arc<ProviderControl>>>,
@@ -410,6 +418,7 @@ impl Scripted {
             audits: Mutex::default(),
             stopped: Arc::new(tokio::sync::Notify::new()),
             releases: Mutex::new(0),
+            departed: std::sync::atomic::AtomicBool::new(false),
             control: Mutex::default(),
         }
     }
@@ -426,6 +435,14 @@ impl Scripted {
 
     /// Rust sent Python's requests (messages, tools, timeout, options), all of them.
     pub fn check(&self, name: &str, events: &[J]) {
+        if self.departed.load(std::sync::atomic::Ordering::Relaxed) {
+            // Departure D43: Rust's requests send one tool list on the ledger, where 0.4.1's
+            // legacy assembly or tool list of each round sent others; only their number is
+            // compared.
+            let python = events.iter().filter(|event| event["event"] == "provider_stream").count();
+            assert_eq!(self.requests.lock().unwrap().len(), python, "{name}: the number of requests");
+            return;
+        }
         let sent: Vec<J> = events
             .iter()
             .filter(|event| event["event"] == "provider_stream")
@@ -667,38 +684,38 @@ pub fn adapter(
     use sylvia_agent::owner_port::{OpeningReads, TurnOwner};
     let args = &case["adapter"];
     let draw = Arc::clone(ids);
-    Arc::new(
-        sylvia_agent::provider_session::context::ProviderSessionAdapter::new(
-            Arc::clone(owner) as Arc<dyn OpeningReads>,
-            Arc::clone(provider) as Arc<dyn Provider>,
-            args["owner_id"].as_str().unwrap(),
-            opt(&args["gm_system_prompt"]),
-            120.0,
-            opt(&args["campaign_plan_text"]),
-            args["campaign_plan"].as_object().cloned(),
-            args["campaign_knowledge"].as_object().cloned(),
-            &environment(args, provider.model_info()),
-        )
-        .expect("the recorded adapter inputs are valid")
-        .with_turn_owner(Arc::clone(owner) as Arc<dyn TurnOwner>, Arc::new(rank))
-        .with_record_warning(Arc::new(|_: &str| {}))
-        .with_ids(Arc::new(move || {
-            let mut ids = draw.lock().unwrap();
-            assert!(!ids.is_empty(), "Rust drew more uuid4 values than Python");
-            let drawn = ids.remove(0);
-            // `AUDIT_UUID_TRACE=1`: where Rust drew each identity, to place a different order.
-            if std::env::var_os("AUDIT_UUID_TRACE").is_some() {
-                let trace = std::backtrace::Backtrace::force_capture().to_string();
-                let frames: Vec<&str> = trace
-                    .lines()
-                    .filter(|line| line.contains("sylvia_agent::") && !line.contains("replay::"))
-                    .take(3)
-                    .collect();
-                eprintln!("uuid {drawn} drawn at {frames:?}");
-            }
-            drawn
-        })),
+    let adapter = sylvia_agent::provider_session::context::ProviderSessionAdapter::new(
+        Arc::clone(owner) as Arc<dyn OpeningReads>,
+        Arc::clone(provider) as Arc<dyn Provider>,
+        args["owner_id"].as_str().unwrap(),
+        opt(&args["gm_system_prompt"]),
+        120.0,
+        opt(&args["campaign_plan_text"]),
+        args["campaign_plan"].as_object().cloned(),
+        args["campaign_knowledge"].as_object().cloned(),
+        &environment(args, provider.model_info()),
     )
+    .expect("the recorded adapter inputs are valid")
+    .with_turn_owner(Arc::clone(owner) as Arc<dyn TurnOwner>, Arc::new(rank))
+    .with_record_warning(Arc::new(|_: &str| {}))
+    .with_ids(Arc::new(move || {
+        let mut ids = draw.lock().unwrap();
+        assert!(!ids.is_empty(), "Rust drew more uuid4 values than Python");
+        let drawn = ids.remove(0);
+        // `AUDIT_UUID_TRACE=1`: where Rust drew each identity, to place a different order.
+        if std::env::var_os("AUDIT_UUID_TRACE").is_some() {
+            let trace = std::backtrace::Backtrace::force_capture().to_string();
+            let frames: Vec<&str> = trace
+                .lines()
+                .filter(|line| line.contains("sylvia_agent::") && !line.contains("replay::"))
+                .take(3)
+                .collect();
+            eprintln!("uuid {drawn} drawn at {frames:?}");
+        }
+        drawn
+    }));
+    // D43: Python's legacy assembly drew no ledger identities, so the ledger draws its own here.
+    Arc::new(if owner.legacy_trace { adapter.with_ledger_ids(super::departed_ledger_ids()) } else { adapter })
 }
 
 /// A phase's or turn's ending against Python's: done, or its refusal's class, code and message.
@@ -797,13 +814,19 @@ fn turn_lacks(first: &J) -> J {
 
 /// The turns one Python adapter ran, in order, on one Rust adapter: its caches (legacy alias
 /// changes, context ledgers, working contexts) carry from turn to turn as Python's did. The
-/// owner, identities and provider streams of all of them are answered in order.
-pub async fn replay_turn_group(cases: &[(String, J)]) {
+/// owner, identities and provider streams of all of them are answered in order. Returns the D43
+/// allowances the owner used.
+pub async fn replay_turn_group(cases: &[(String, J)]) -> std::collections::BTreeSet<&'static str> {
     let all: Vec<J> = cases.iter().flat_map(|(_, case)| case["events"].as_array().unwrap().clone()).collect();
     let (first_name, first) = &cases[0];
-    let owner = Arc::new(super::Recorded::new(&all).lacking(&turn_lacks(first)));
-    let ids = uuids(&all);
     let provider = Arc::new(Scripted::new(&first["model"], &all));
+    let owner = super::Recorded::new(&all)
+        .lacking(&turn_lacks(first))
+        .with_assembly(&first["adapter"], provider.model_info());
+    let departed = owner.departed();
+    provider.departed.store(departed, std::sync::atomic::Ordering::Relaxed);
+    let owner = Arc::new(owner);
+    let ids = uuids(&all);
     let adapter = adapter(first, &owner, &provider, &ids);
     for (name, case) in cases {
         let events = case["events"].as_array().unwrap();
@@ -819,6 +842,7 @@ pub async fn replay_turn_group(cases: &[(String, J)]) {
         provider.bind_control(&input.control);
         let mut sink = Loop::new(events);
         sink.closes_after_last = case["raised"]["class"] == "GeneratorExit";
+        sink.departed = departed;
         let stopped = Arc::clone(&provider.stopped);
         let turn = sylvia_agent::provider_turn::turn::turn_events(
             &adapter,
@@ -853,6 +877,7 @@ pub async fn replay_turn_group(cases: &[(String, J)]) {
         }
         assert_eq!(*provider.releases.lock().unwrap(), expected, "{first_name}: the provider releases");
     }
+    owner.departures()
 }
 
 /// A test, its adapter instance, and the named cases that ran on it.

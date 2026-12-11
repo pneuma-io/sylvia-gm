@@ -4,7 +4,7 @@
 //! [`WorkingContextProvider`] wraps the turn's provider: it projects each request over the saved
 //! continuation notes, compacts history in bounded pieces when it would not fit, and keeps the
 //! unmodified source history for `read_session_history`. The context ledger's hooks
-//! ([`LedgerHooks`]) are plumbed here but unset in the legacy assembly.
+//! ([`LedgerHooks`]) are plumbed here and unset where no ledger runs.
 //!
 //! `compact_saved_messages` (the explicit Compact request) and the `/compact` command's
 //! `compact_provider` run under the session loop's `run_compaction`.
@@ -342,7 +342,7 @@ pub type WireTools = Arc<dyn Fn(Option<Vec<Json>>) -> Option<Vec<Json>> + Send +
 /// `uuid4().hex`, for a new checkpoint's identity.
 pub type CheckpointId = Arc<dyn Fn() -> String + Send + Sync>;
 
-/// The context ledger's hooks; every one is unset in the legacy assembly.
+/// The context ledger's hooks; every one is unset where no ledger runs.
 #[derive(Clone, Default)]
 pub struct LedgerHooks {
     pub finalize_request: Option<FinalizeRequest>,

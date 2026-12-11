@@ -168,7 +168,7 @@ impl ProviderSessionAdapter {
             None,
             Some(input.session.session_id()),
             true,
-            &*self.ids,
+            &*self.ledger_id_source(),
         )
         .await?;
         if !owner.snapshot(campaign_id).await?.state.package_lock.entries().is_empty() {
@@ -240,7 +240,7 @@ impl ProviderSessionAdapter {
                     fixed_tools,
                     core,
                     deferral,
-                    Arc::clone(&self.ids),
+                    self.ledger_id_source(),
                 );
                 ledger.lifts_system = lifts_system;
                 if let Some(previous) = &previous {

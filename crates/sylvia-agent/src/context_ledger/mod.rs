@@ -192,13 +192,14 @@ pub fn tool_list_named(environment: &Environment) -> bool {
     TOOL_LISTS.contains(&tool_list_value(environment).as_str())
 }
 
-/// `environment` with the whole catalog declared (`fixed`) unless it names a list: scripted
-/// Game Master replies call any tool directly, never through the loader (differences D43).
+/// `environment` with the `stable` list unless it names one: scripted Game Master replies call
+/// tools directly, never through the loader, and each request says which listed tools can be
+/// called (differences D43).
 pub fn with_direct_calls(environment: Environment) -> Environment {
     if tool_list_named(&environment) {
         return environment;
     }
-    environment.with(&[(TOOL_LIST_ENV, FIXED_TOOL_LIST)])
+    environment.with(&[(TOOL_LIST_ENV, STABLE_TOOL_LIST)])
 }
 
 /// `fixed_tool_list(environ)`: the full, state-independent catalog is opt-in; route defaults

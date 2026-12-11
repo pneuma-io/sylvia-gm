@@ -307,14 +307,16 @@ fn every_route_ships_the_ledger_and_one_list() {
     assert_eq!((rounds.deferred_tool_list(), rounds.loader_by_room()), (Some("loader"), true));
 }
 
-/// Ruleset scenarios' scripted replies call tools directly: the whole catalog is declared
+/// Ruleset scenarios' scripted replies call tools directly: the `stable` list, never the loader,
 /// unless the environment names a list (differences D43).
 #[test]
 fn direct_calls_fill_only_an_unnamed_list() {
-    use sylvia_agent::context_ledger::{deferred_tool_list, fixed_tool_list, tool_list_setting, with_direct_calls};
+    use sylvia_agent::context_ledger::{
+        deferred_tool_list, fixed_tool_list, tool_list_setting, with_direct_calls,
+    };
     let unnamed = with_direct_calls(Environment::of(&[("SYLVIA_GM_TOOL_LIST", "something else")]));
-    assert_eq!(tool_list_setting(&unnamed, None, None), "fixed");
-    assert!(fixed_tool_list(&unnamed));
+    assert_eq!(tool_list_setting(&unnamed, None, None), "stable");
+    assert!(!fixed_tool_list(&unnamed));
     assert_eq!(deferred_tool_list(&unnamed, None, None, None), None);
     let named = with_direct_calls(Environment::of(&[("SYLVIA_GM_TOOL_LIST", "deferred")]));
     assert_eq!(tool_list_setting(&named, None, None), "deferred");

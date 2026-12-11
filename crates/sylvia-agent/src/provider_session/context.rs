@@ -48,6 +48,8 @@ pub struct ProviderSessionAdapter {
     pub(crate) rank: Option<Arc<RankFn>>,
     /// `uuid.uuid4().hex`, for the turn's inference and discovery identities.
     pub(crate) ids: Arc<dyn Fn() -> String + Send + Sync>,
+    /// The context ledger's own identities, when they come from another source than `ids`.
+    pub(crate) ledger_ids: Option<Arc<dyn Fn() -> String + Send + Sync>>,
     /// Each provider request's timeout, in seconds.
     pub(crate) timeout: f64,
     /// The latest working context of each session, whose continuation notes the next round starts
@@ -147,6 +149,7 @@ impl ProviderSessionAdapter {
             turn: None,
             rank: None,
             ids: Arc::new(crate::working_context::uuid4_hex),
+            ledger_ids: None,
             timeout,
             working: std::sync::Mutex::default(),
             owner_id: owner_id.to_owned(),
@@ -206,6 +209,19 @@ impl ProviderSessionAdapter {
     pub fn with_ids(mut self, ids: Arc<dyn Fn() -> String + Send + Sync>) -> Self {
         self.ids = ids;
         self
+    }
+
+    /// Draw the context ledger's identities (its tool listing and journal) from `ids` instead
+    /// of the adapter's source: for a test replaying a trace that never drew them.
+    #[must_use]
+    pub fn with_ledger_ids(mut self, ids: Arc<dyn Fn() -> String + Send + Sync>) -> Self {
+        self.ledger_ids = Some(ids);
+        self
+    }
+
+    /// The source the context ledger draws its identities from.
+    pub(crate) fn ledger_id_source(&self) -> Arc<dyn Fn() -> String + Send + Sync> {
+        self.ledger_ids.clone().unwrap_or_else(|| Arc::clone(&self.ids))
     }
 
     /// The owner a GM turn calls.
@@ -275,8 +291,7 @@ impl ProviderSessionAdapter {
 
     /// GM play in a campaign, which the context ledger assembles.
     pub fn ledger_active(&self, input: &SessionProviderInput) -> bool {
-        input.session.role() == WriterRole::Dm
-            && input.session.campaign_id().is_some()
+        input.session.role() == WriterRole::Dm && input.session.campaign_id().is_some()
     }
 
     fn plan(&self) -> JsonMap {

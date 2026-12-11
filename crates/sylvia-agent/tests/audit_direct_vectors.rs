@@ -262,8 +262,14 @@ fn maps(value: &J) -> Vec<JsonMap> {
 /// adapter over one owner answering all of them: its caches carry between them as Python's did.
 fn adapter_group(group: &[(String, J)]) {
     let rows: Vec<J> = group.iter().flat_map(|(_, case)| case["rows"].as_array().unwrap().clone()).collect();
-    let owner = Arc::new(Recorded::new(&rows).lacking(&group[0].1["start"]["owner_lacks"]));
+    let start = &group[0].1["start"];
     let provider = Arc::new(ModelOnly(std::sync::RwLock::new(None)));
+    provider.set(start);
+    let owner = Arc::new(
+        Recorded::new(&rows)
+            .lacking(&start["owner_lacks"])
+            .with_assembly(&start["adapter"], provider.model_info()),
+    );
     let adapter = recorded_adapter(&group[0].1["start"], &owner, &provider);
     for (name, case) in group {
         provider.set(&case["start"]);
@@ -374,7 +380,11 @@ fn messages(name: &str, case: &J, adapter: &ProviderSessionAdapter) {
                 }
             }
             assert_same_json(&actual, &end["messages"], format!("{name}: the messages"));
-            assert_same_json(&tags, &end["tags"], format!("{name}: the tags"));
+            // Departure D43: a legacy assembly's tags are compared without the ledger's own.
+            match common::turn_state::without_ledger_tags(&tags, &end["tags"]) {
+                Some((ours, theirs)) => assert_same_json(&ours, &theirs, format!("{name}: the tags (D43)")),
+                None => assert_same_json(&tags, &end["tags"], format!("{name}: the tags")),
+            }
         }
         (Err(error), Some(raised)) => {
             assert_eq!(J::from(error.message.as_str()), raised["message"], "{name}: the refusal");

@@ -6,9 +6,9 @@
 //! cancelled control first, then any checkpoint write the working context hands over, then the
 //! next chunk.
 
+use super::context::truthy;
 use super::context::{ProviderSessionAdapter, SessionProviderInput};
 use super::tagged::Tagged;
-use super::context::truthy;
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
 use crate::provider_turn::state::ToolCallAssembly;
 use crate::provider_turn::{TurnFailure, TurnResult};
@@ -135,7 +135,6 @@ pub fn native_content_for_text_operation(
     }
     Ok(Some(normalized))
 }
-
 
 /// A turn's request stream ([`ProviderSessionAdapter::stream_round`]).
 pub struct RoundStream {

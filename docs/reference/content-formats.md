@@ -134,7 +134,7 @@ converted. Declare or repair missing categories explicitly through the existing 
 | `package_archive` | Package manifest and exact declared files; safe archive admission and package validation. |
 | `package_draft_record` | Editable package record; package materialization supplies file identities and validates the result. |
 | `package_content_declarations` | Typed content and source boundaries; package reference and ownership checks. |
-| `ruleset_tests` | Saved Ruleset test scenarios; their format and actual game-loop test execution remain separate checks. Scenarios' scripted replies call tools directly, so they run on the Classic Game Master context, where every offered tool can be called at once; they don't exercise the tool loader that live play may use. |
+| `ruleset_tests` | Saved Ruleset test scenarios; their format and actual game-loop test execution remain separate checks. Scenarios' scripted replies call tools directly, so scenarios run without the tool loader that live play may use: each request lists every tool offered so far and says which can be called. |
 | `campaign_setting_knowledge` | Setting facts, secrets and reveal declarations; package and knowledge-reference admission. |
 | `setting_character_requirements` | Setting-owned world fields, combined with its contained Ruleset's character requirements. |
 | `gameplay_support` | Declared gameplay support and its limitations; package validation. |

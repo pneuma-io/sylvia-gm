@@ -1106,9 +1106,9 @@ fn apply_session_env(
     Ok(())
 }
 
-/// The tool list the sessions' scripted replies need: the whole catalog declared, so a reply
-/// calls any tool directly rather than through the loader (differences D43).
-const DIRECT_CALLS: (&str, &str) = ("SYLVIA_GM_TOOL_LIST", "fixed");
+/// The tool list the sessions' scripted replies need: `stable`, so a reply calls tools directly
+/// rather than through the loader (differences D43).
+const DIRECT_CALLS: (&str, &str) = ("SYLVIA_GM_TOOL_LIST", "stable");
 
 /// Give the owner [`DIRECT_CALLS`] unless `--env` or the session's `env` names a tool list. Not
 /// recorded: every recording is made with it.
@@ -1140,7 +1140,7 @@ mod tests {
     fn direct_calls_are_pinned_unless_a_list_is_named() {
         let mut command = OwnerCommand::default();
         pin_direct_calls(&mut command);
-        assert_eq!(command.env, [("SYLVIA_GM_TOOL_LIST".to_owned(), "fixed".to_owned())]);
+        assert_eq!(command.env, [("SYLVIA_GM_TOOL_LIST".to_owned(), "stable".to_owned())]);
         let mut named = OwnerCommand::default();
         named.env.push(("SYLVIA_GM_TOOL_LIST".into(), "deferred".into()));
         pin_direct_calls(&mut named);
@@ -1149,7 +1149,7 @@ mod tests {
 
     #[test]
     fn session_env_is_text_applied_to_the_owner_and_recorded() {
-        let session = session_with_env(json!({"SYLVIA_GM_CONTEXT_MODE": "ledger", "A_FLAG": "1"})).unwrap();
+        let session = session_with_env(json!({"SYLVIA_GM_TOOL_LIST": "stable", "A_FLAG": "1"})).unwrap();
         let mut command = OwnerCommand {
             program: "owner".into(),
             args: Vec::new(),
@@ -1163,15 +1163,15 @@ mod tests {
             vec![
                 ("HOME".to_owned(), "h".to_owned()),
                 ("A_FLAG".to_owned(), "1".to_owned()),
-                ("SYLVIA_GM_CONTEXT_MODE".to_owned(), "ledger".to_owned()),
+                ("SYLVIA_GM_TOOL_LIST".to_owned(), "stable".to_owned()),
             ]
         );
         // Recorded in name order, so a recording made with other values differs.
         assert_eq!(
             recorded_env(&session.env).map(|env| env.to_string()),
-            Some(r#"{"A_FLAG":"1","SYLVIA_GM_CONTEXT_MODE":"ledger"}"#.to_owned())
+            Some(r#"{"A_FLAG":"1","SYLVIA_GM_TOOL_LIST":"stable"}"#.to_owned())
         );
-        let other = session_with_env(json!({"SYLVIA_GM_CONTEXT_MODE": "full", "A_FLAG": "1"})).unwrap();
+        let other = session_with_env(json!({"SYLVIA_GM_TOOL_LIST": "fixed", "A_FLAG": "1"})).unwrap();
         assert_ne!(recorded_env(&session.env), recorded_env(&other.env));
         // A session without `env` records nothing, so existing recordings are unchanged.
         let plain: Session =

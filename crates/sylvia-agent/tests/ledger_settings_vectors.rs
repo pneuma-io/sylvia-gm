@@ -30,6 +30,15 @@ fn settings_match_python() {
     let vectors = vectors();
     let cases = vectors["settings"].as_array().unwrap();
     assert!(cases.len() > 900);
+    // Departure D43: a case naming `rounds` names no list now, so it answers as the same route
+    // and model with no list named.
+    let route =
+        |case: &Json| (case["transport"].clone(), case["provider_key"].clone(), case["model_id"].clone());
+    let unnamed: Vec<_> = cases
+        .iter()
+        .filter(|case| case["environ"].get("SYLVIA_GM_TOOL_LIST").is_none())
+        .map(|case| (route(case), shipped_defaults(case)))
+        .collect();
     for (index, case) in cases.iter().enumerate() {
         let pairs: Vec<(String, String)> = case["environ"]
             .as_object()
@@ -48,7 +57,14 @@ fn settings_match_python() {
             "fixed_tool_list": fixed_tool_list(&environment),
             "deferred_tool_list": deferred_tool_list(&environment, transport, provider_key, model_id),
         });
-        assert_same_json(&found, &shipped_defaults(case), format!("settings #{index} {case}"));
+        let rounds = case["environ"]["SYLVIA_GM_TOOL_LIST"]
+            .as_str()
+            .is_some_and(|value| sylvia_base::text::casefold(sylvia_base::text::strip(value)) == "rounds");
+        let expected = match unnamed.iter().find(|(key, _)| rounds && *key == route(case)) {
+            Some((_, expected)) => expected.clone(),
+            None => shipped_defaults(case),
+        };
+        assert_same_json(&found, &expected, format!("settings #{index} {case}"));
     }
 }
 

@@ -572,10 +572,6 @@ fn the_provider_decides_the_cache_breakpoints() {
                 &JsonMap::new(),
             )
             .unwrap();
-        assert_eq!(
-            dumps(&Json::Object(request)).contains("cache_control"),
-            marked,
-            "{provider_key}"
-        );
+        assert_eq!(dumps(&Json::Object(request)).contains("cache_control"), marked, "{provider_key}");
     }
 }
