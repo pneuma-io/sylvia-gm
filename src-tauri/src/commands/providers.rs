@@ -38,6 +38,10 @@ pub async fn claude_connection(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn discover_provider_models(
     window: WebviewWindow,
     provider_id: String,
@@ -72,7 +76,10 @@ pub async fn detect_local_providers(window: WebviewWindow) -> Result<Value, Stri
 }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn validate_provider_model(
     window: WebviewWindow,
     provider_id: String,
@@ -100,7 +107,10 @@ pub async fn validate_provider_model(
 }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn save_provider_settings(
     window: WebviewWindow,
     provider_id: String,

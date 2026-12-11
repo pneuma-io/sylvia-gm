@@ -4,7 +4,7 @@
 //! An owner start can fail for different reasons, and each has its own message:
 //! - the owner program (or its resources) is missing: the installation is incomplete;
 //! - another copy holds the data folder's owner lock: that copy is open;
-//! - the owner refused the data folder's drive (`startup_refused`, #658): which kind of drive;
+//! - the owner refused the data folder's drive (`startup_refused`): which kind of drive;
 //! - anything else: the data folder was refused, named in the message.
 
 use std::fs::{File, TryLockError};

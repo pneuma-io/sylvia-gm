@@ -21,8 +21,7 @@ pub fn await_clean_shutdown(bridge: &OwnerBridge) {
 }
 
 #[allow(dead_code)] // release_sidecar.rs starts its own packaged owner
-/// The owner these tests run against: the Rust owner from the workspace build
-/// (`cargo build -p sylvia-owner` at the repository root).
+/// The owner these tests run against: the workspace build's (`cargo build -p sylvia-owner`).
 pub fn spawn_test_owner(database: &std::path::Path) -> Result<OwnerBridge, String> {
     OwnerBridge::spawn_rust(database)
 }

@@ -105,6 +105,10 @@ pub async fn steer_session(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn submit_session_input(
     window: WebviewWindow,
     session_id: String,

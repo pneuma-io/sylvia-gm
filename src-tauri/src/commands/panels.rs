@@ -56,6 +56,10 @@ pub async fn player_action_availability(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn execute_panel_action(
     window: WebviewWindow,
     campaign_id: String,
@@ -85,6 +89,10 @@ pub async fn execute_panel_action(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn panel_action_receipt(
     window: WebviewWindow,
     campaign_id: String,
@@ -112,6 +120,10 @@ pub async fn panel_action_receipt(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn preview_panel_action(
     window: WebviewWindow,
     campaign_id: String,
@@ -139,6 +151,10 @@ pub async fn preview_panel_action(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn execute_player_action(
     window: WebviewWindow,
     campaign_id: String,
@@ -191,6 +207,10 @@ pub async fn preview_player_action(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn resolve_mechanics_choice(
     window: WebviewWindow,
     campaign_id: String,

@@ -1,4 +1,4 @@
-//! The desktop host's side of the host command contract (#632).
+//! The desktop host's side of the host command contract.
 //!
 //! The page reaches the host only through `frontend/host-commands.js`, whose `COMMANDS` table
 //! lists every command with the arguments the page sends. This test reads that table, the

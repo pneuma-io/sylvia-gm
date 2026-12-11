@@ -25,6 +25,9 @@ pub(crate) const OWNER_EXECUTABLE: &str =
 
 pub(crate) type HmacSha256 = Hmac<Sha256>;
 
+/// The requests waiting for a reply, by request id.
+pub(crate) type PendingReplies = HashMap<String, mpsc::Sender<Result<Value, String>>>;
+
 pub(crate) const OWNER_CLOSE_PENDING: &str = "Sylvia GM owner is still running; close has not completed";
 
 pub(crate) const OWNER_CLOSE_PIPE_CLOSED: &str =
@@ -52,7 +55,7 @@ pub struct OwnerBridge {
     pub(crate) recovery_only: bool,
     pub(crate) child: Arc<Mutex<Child>>,
     pub(crate) input: Arc<Mutex<ChildStdin>>,
-    pub(crate) pending: Arc<Mutex<HashMap<String, mpsc::Sender<Result<Value, String>>>>>,
+    pub(crate) pending: Arc<Mutex<PendingReplies>>,
     pub(crate) next_request_id: AtomicU64,
     pub(crate) closed: Arc<AtomicBool>,
     pub(crate) closing: AtomicBool,
@@ -69,8 +72,7 @@ impl OwnerBridge {
         Self::spawn_command(Command::new(executable), database, None, None)
     }
 
-    /// The Rust port's owner from the checkout's workspace build, through the same launch and
-    /// handshake as every other owner.
+    /// The workspace build's owner, through the same launch and handshake as every other owner.
     #[cfg(debug_assertions)]
     pub fn spawn_rust(database: &Path) -> Result<Self, String> {
         Self::spawn_packaged(&crate::development_rust_owner()?, database)
@@ -107,8 +109,7 @@ impl OwnerBridge {
             return Self::spawn_packaged(Path::new(&executable), database);
         }
 
-        // A development build (not portable) starts the Rust owner from the checkout's workspace
-        // build, as the released desktop starts its bundled one.
+        // A development build (not portable) starts the workspace build's owner.
         #[cfg(debug_assertions)]
         if !portable {
             return Self::spawn_rust(database);
@@ -198,7 +199,7 @@ impl OwnerBridge {
 
         let response = ready.get("response_hex").and_then(Value::as_str).unwrap_or_default();
         if ready.get("type").and_then(Value::as_str) == Some("startup_refused") {
-            // The owner refused the data folder's drive and closes by itself (#658).
+            // The owner refused the data folder's drive and closes by itself.
             let _ = child.wait();
             let code = ready.pointer("/error/code").and_then(Value::as_str).unwrap_or_default();
             let filesystem = ready.pointer("/error/filesystem").and_then(Value::as_str).unwrap_or_default();
@@ -218,8 +219,7 @@ impl OwnerBridge {
             return Err("Sylvia GM authority launch verification failed".to_string());
         }
 
-        let pending: Arc<Mutex<HashMap<String, mpsc::Sender<Result<Value, String>>>>> =
-            Arc::new(Mutex::new(HashMap::new()));
+        let pending = Arc::new(Mutex::new(PendingReplies::new()));
         let reader_pending = Arc::clone(&pending);
         let closed = Arc::new(AtomicBool::new(false));
         let reader_closed = Arc::clone(&closed);

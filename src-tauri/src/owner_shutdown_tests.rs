@@ -56,7 +56,7 @@ struct Fixture {
     child: Weak<Mutex<std::process::Child>>,
     code: Arc<AtomicI64>,
     notice: mpsc::Receiver<Result<i32, String>>,
-    // Declared last so it drops after the bridge and the child's containment (#209).
+    // Declared last so it drops after the bridge and the child's containment.
     _scratch: Scratch,
 }
 

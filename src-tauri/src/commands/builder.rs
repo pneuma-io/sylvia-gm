@@ -144,6 +144,10 @@ pub async fn ingest_builder_sources(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn start_guided_creation_subflow(
     window: WebviewWindow,
     operation_id: String,
@@ -188,7 +192,7 @@ pub async fn start_guided_creation_subflow(
     .await
 }
 
-/// A one-prompt build's progress (#722), read from the Interview's Plan chat.
+/// A one-prompt build's progress, read from the Interview's Plan chat.
 #[tauri::command]
 pub async fn one_prompt_build_status(
     window: WebviewWindow,
@@ -203,7 +207,7 @@ pub async fn one_prompt_build_status(
     .await
 }
 
-/// Save the proposal cards the player kept as character cards (#722).
+/// Save the proposal cards the player kept as character cards.
 #[tauri::command]
 pub async fn adopt_proposed_characters(
     window: WebviewWindow,
@@ -251,7 +255,10 @@ pub async fn return_guided_creation_subflow(
 }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn character_chat(
     window: WebviewWindow,
     action: String,

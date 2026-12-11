@@ -18,7 +18,7 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(300);
 type Reply = Result<Value, String>;
 
 /// The worker's output ended without a reply, and nothing on this side closed it: the speech
-/// runtime crashed (#611: a native library it needs could not load).
+/// runtime crashed, for example because a native library it needs could not load.
 const CRASHED: &str = "crashed";
 
 #[cfg(windows)]
@@ -532,8 +532,8 @@ struct Registry {
 #[derive(Default)]
 pub(crate) struct Dictation(Mutex<Registry>, PathBuf);
 
-/// A development build's speech worker is the development Rust owner's `--dictation-worker`,
-/// as its owner is. A release build never has it: its worker is the bundled owner.
+/// A development build's speech worker is the workspace owner's `--dictation-worker`. A release
+/// build's is the bundled owner.
 #[cfg(debug_assertions)]
 fn development_rust_worker() -> Option<PathBuf> {
     crate::development_rust_owner().ok()
@@ -544,12 +544,12 @@ fn development_rust_worker() -> Option<PathBuf> {
     None
 }
 
-/// The Rust worker's native libraries for a development owner (`dictation::speech` in the
-/// Rust owner): passed through only to the Rust worker, which otherwise looks beside itself.
+/// Where a development worker finds its native speech libraries; a packaged worker looks beside
+/// itself.
 const RUST_WORKER_NATIVES: &str = "SYLVIA_DICTATION_NATIVE_DIR";
 
-/// The worker program and its first argument: a packaged or given owner, the development Rust
-/// owner, or the owner beside the desktop executable.
+/// The worker program and its first argument: a given owner, the development owner, or the owner
+/// beside the desktop executable.
 fn worker_program(
     given: Option<std::ffi::OsString>,
     rust: Option<PathBuf>,
@@ -630,10 +630,10 @@ fn checked(reply: Value) -> Reply {
 fn idle_reply(reply: &Reply) -> bool {
     reply.as_ref().is_ok_and(|value| {
         value["idle"] == true
-            && match value.get("error").and_then(Value::as_str) {
-                None | Some("empty" | "device" | "permission" | "model" | "language") => true,
-                _ => false,
-            }
+            && matches!(
+                value.get("error").and_then(Value::as_str),
+                None | Some("empty" | "device" | "permission" | "model" | "language")
+            )
     })
 }
 
@@ -990,7 +990,7 @@ mod tests {
 
     #[test]
     fn the_dictation_worker_is_the_given_development_or_adjacent_owner() {
-        // A development build: the development Rust owner's worker.
+        // A development build: the workspace owner's worker.
         assert_eq!(
             program(None, Some("target/debug/sylvia-gm-owner.exe")),
             (vec!["target/debug/sylvia-gm-owner.exe".into(), "--dictation-worker".into()], true)
@@ -1184,7 +1184,7 @@ mod tests {
     fn a_worker_that_dies_while_transcribing_reports_a_crashed_runtime() {
         let dictation = Dictation::default();
         // Recording starts, then the worker exits at Stop without replying, as a worker whose
-        // native library fails to load does (#611).
+        // native library fails to load does.
         let dies = fixture(
             r#"$null=[Console]::ReadLine();[Console]::WriteLine('{"status":"ready","protocol":1}');$q=[Console]::ReadLine()|ConvertFrom-Json;[Console]::WriteLine((@{id=$q.id;status='recording';idle=$false}|ConvertTo-Json -Compress));$null=[Console]::ReadLine();exit 1"#,
         );

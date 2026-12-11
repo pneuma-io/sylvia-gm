@@ -25,14 +25,11 @@ pub use owner_bridge::OwnerBridge;
 use owner_bridge::{OWNER_CLOSE_NO_ACK, OWNER_CLOSE_PENDING, OWNER_CLOSE_PIPE_CLOSED, OWNER_EXECUTABLE};
 use panel_windows::PanelWindows;
 
-// The release channel is declared, not read from the version. It must match
-// RELEASE_CHANNEL in crates/sylvia-owner/src/desktop_update/manifest.rs; the release version check
-// (`cargo xtask check-release source`) compares them.
+// Declared, not read from the version; `cargo xtask check-release source` holds it to the owner's.
 const RELEASE_CHANNEL: &str = "alpha";
 
-/// The Rust port's owner as the checkout's Cargo workspace builds it
-/// (`cargo build -p sylvia-owner` at the repository root). Development builds only: a release
-/// build never contains it, so the shipped desktop always starts its bundled owner.
+/// The owner the checkout's workspace builds (`cargo build -p sylvia-owner`). Development builds
+/// only: the shipped desktop always starts its bundled owner.
 #[cfg(debug_assertions)]
 pub fn development_rust_owner() -> Result<PathBuf, String> {
     Ok(PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -60,7 +57,6 @@ mod rust_owner_switch_tests {
         let bridge = OwnerBridge::spawn_default(&root.join("authority.sqlite3"), false, None);
         let bridge = bridge.expect("the development build starts the Rust owner");
         assert_eq!(bridge.request("campaign_index", json!({})).unwrap(), json!([]));
-        // Every owner command is ported, so the Rust owner answers this one too.
         assert!(bridge.request("package_candidates", json!({})).is_ok());
         let deadline = Instant::now() + Duration::from_secs(8);
         while let Err(error) = bridge.shutdown() {
@@ -154,8 +150,8 @@ fn reveal_main_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
 }
 
 /// The exit code of the exit request the app last let through. Tauri's runtime ends its event loop with
-/// `ControlFlow::Exit`, which exits the process with 0, so a code passed to `AppHandle::exit` (1 after
-/// "owner close failed") was lost; `RunEvent::Exit` applies it instead.
+/// `ControlFlow::Exit`, which exits the process with 0 and loses the code passed to `AppHandle::exit`
+/// (1 after "owner close failed"), so `RunEvent::Exit` applies it.
 static GRANTED_EXIT_CODE: AtomicI32 = AtomicI32::new(0);
 
 pub fn run() {
@@ -247,7 +243,7 @@ pub fn run() {
                     }
                 };
             // The owner starts off the main thread, so the "Starting Sylvia…" window shows and the
-            // event loop keeps running until the main window opens (#600).
+            // event loop keeps running until the main window opens.
             splash::show(&handle);
             let portable = portable.is_some();
             std::thread::Builder::new()
@@ -322,7 +318,7 @@ fn start_owner(
     }
 }
 
-/// The main window, after the owner's handshake: sized to fit its screen (#614), hidden until its
+/// The main window, after the owner's handshake: sized to fit its screen, hidden until its
 /// page has loaded, then shown as the "Starting Sylvia…" window closes.
 fn open_main_window(
     app: &tauri::AppHandle,
@@ -413,7 +409,7 @@ fn open_main_window(
                 let _ = panel_app.emit("desktop_update_close_blocked", json!({}));
                 return;
             }
-            // An export still being saved: offer to close once it is (#603).
+            // An export still being saved: offer to close once it is.
             let exports = panel_app.state::<exports::Exports>();
             if let Some(file_name) = exports.running() {
                 api.prevent_close();

@@ -107,6 +107,10 @@ pub async fn navigate_guided_campaign_draft(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn advance_guided_campaign_draft(
     window: WebviewWindow,
     operation_id: String,
@@ -234,6 +238,10 @@ pub async fn customize_ready_campaign(window: WebviewWindow, command: Value) -> 
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each parameter is one named argument the page sends; a struct would change that"
+)]
 pub async fn start_guided_campaign(
     window: WebviewWindow,
     _state: State<'_, OwnerBridge>,
@@ -263,7 +271,7 @@ pub async fn start_guided_campaign(
         "companion_ids": companion_ids,
         "construction_intent": construction_intent,
     });
-    // A typed No Ruleset Player Character (#571); absent otherwise, as before.
+    // Only a No Ruleset campaign sends a typed Player Character.
     if let Some(player_character) = player_character {
         command["player_character"] = player_character;
     }
@@ -530,7 +538,7 @@ pub async fn export_campaign_file(
     let destination = destination.path().to_path_buf();
     // A close while this runs waits for it instead of reporting an unresponsive owner.
     let mut export = export_started(&window, &destination);
-    // The page shows "Exporting…" from here until the command returns (frontend half of #603).
+    // The page shows "Exporting…" from here until the command returns.
     let _ = window.emit("campaign-export-writing", json!({"export_id": &export_id}));
     let exported = async {
         let payload = owner_call_async(
