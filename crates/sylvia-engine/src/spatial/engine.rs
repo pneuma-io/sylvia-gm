@@ -1773,3 +1773,17 @@ pub(crate) fn resolve(scene: &CompiledScene, query: &AdmittedSpatialQuery) -> Re
         QueryKind::Placement => super::placement::resolve_placement(scene, payload),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ObjectKind;
+
+    #[test]
+    fn object_kinds_sort_as_their_names() {
+        let mut kinds = ObjectKind::ALL;
+        kinds.sort();
+        let mut names = ObjectKind::ALL.map(ObjectKind::as_str);
+        names.sort_unstable();
+        assert_eq!(kinds.map(ObjectKind::as_str), names);
+    }
+}
