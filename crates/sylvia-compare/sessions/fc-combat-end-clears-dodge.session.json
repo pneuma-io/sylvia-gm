@@ -3,7 +3,7 @@
   "description": "test_fc_campaign_journey's `end-clears-dodge` case with fixed identities: the player's Dodge, then the agreed stop ends the encounter and clears it, and the Campaign File settled.",
   "standin": true,
   "env": {
-    "SYLVIA_GM_FIXED_IDS": "fc-combat-2"
+    "SYLVIA_GM_FIXED_IDS": "fc-combat-2.2"
   },
   "summarise_tables": [
     "^package_",

@@ -162,7 +162,7 @@
         "tool_name": "write_file",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"path\": \"ruleset-draft/ruleset-source.yaml\", \"content\": \"definitions: {}\\nformat: 1\\nid: example.coin-rules\\nlabel: Coin Rules\\nmechanic_families:\\n  flip:\\n    effects:\\n    - dice:\\n        expression: 1d2\\n      store_as: _result\\n    narrative: {}\\n    parameters: []\\n    pre_conditions: []\\noperating_guide: null\\nparticipant_artifacts: []\\nprivate_mechanics: []\\npublic_actions:\\n- capability: example.coin-rules.flip\\n  configure: {}\\n  description: Flip a coin.\\n  deterministic_part: null\\n  family: flip\\n  gameplay_resolution: engine_family\\n  gm_part: null\\n  name: flip_coin\\n  reference_availability: included\\n  state_predicates: []\\n  turn_statuses:\\n  - open\\n  writers:\\n  - dm\\npublisher: Example author\\ntests:\\n  format: 1\\n  scenarios:\\n  - covers:\\n    - flip_coin\\n    description: A controlled coin flip commits its result.\\n    id: coin-heads\\n    initial_state: []\\n    participants: []\\n    rolls:\\n    - sides: 2\\n      value: 2\\n    steps:\\n    - expect:\\n      - equals: committed\\n        path:\\n        - status\\n        subject: receipt\\n      - equals: 2\\n        path:\\n        - result\\n        - context\\n        - _result\\n        - total\\n        subject: receipt\\n      kind: gm_turn\\n      message: Flip the coin.\\n      replies:\\n      - arguments: {}\\n        kind: tool\\n        tool: flip_coin\\n      - kind: narration\\n        text: The coin lands heads.\\nversion: 1.0.0\\n\"}",
-        "provider_response_id": "provider-response-bfbefccffde9476285753b59c2af2997",
+        "provider_response_id": "provider-response-3a611cf7462f4d8a8b9309c7ad93178e",
         "result": {
          "success": true,
          "bytes_written": 1297,
@@ -187,7 +187,7 @@
         "tool_name": "test_ruleset_draft",
         "tool_call_id": "standin-mechanic-2",
         "arguments": "{}",
-        "provider_response_id": "provider-response-bbb9bd6e8f0644b28d66a1ed19bd6c12",
+        "provider_response_id": "provider-response-b14d73f608fa4da9a6fd5c5cc900ffea",
         "result": {
          "status": "passed",
          "closure_sha256": "38b9794f9ab89ac2c4953ab157e75e3cc155888f152c56980928ee1771b360ce",
@@ -256,7 +256,7 @@
         "tool_name": "publish_ruleset_candidate",
         "tool_call_id": "standin-mechanic-3",
         "arguments": "{}",
-        "provider_response_id": "provider-response-9d1f514ae0c442919b39e4deb8670879",
+        "provider_response_id": "provider-response-2c1ef1e00d154af6972029d615073a69",
         "result": {
          "success": true,
          "candidate_id": "candidate-builder-bc36b2b28d6d855211ff61d4d59c4572b52b49a4286d7017a70d79f2206e072b",
@@ -333,7 +333,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-16ad7cc101394c43bbea4e1103669257"
+        "provider_response_id": "provider-response-265b60128bbb4ee38fd76a273c09d346"
        },
        "canonical_sequence": null
       }
@@ -419,16 +419,16 @@
       }
      },
      {
-      "candidate_id": "candidate-install-bundled-srd-c8d30be1968231c499f419b2",
-      "install_id": "install-bundled-srd-c8d30be1968231c499f419b2",
+      "candidate_id": "candidate-install-bundled-srd-f04ff6f16c95570ac9e272b8",
+      "install_id": "install-bundled-srd-f04ff6f16c95570ac9e272b8",
       "status": "validated",
-      "closure_sha256": "fdcafdc58dbf0c6a309d247382c39b7cc2053caf4502c6e6cb81469eb0ebc8fc",
+      "closure_sha256": "e9890f1db8c1d70bc9039366bc956b2f8306cfe98210e7ec62c981a736b61c23",
       "package_lock": {
        "entries": [
         {
          "package_id": "sylvia.srd-lite.bg3",
-         "version": "0.3.31",
-         "sha256": "90c0b018ff4dfdea1b71163596082b12f1cf9228ec01e663433964b34f251779",
+         "version": "0.3.32",
+         "sha256": "1c4c77f68017ac93375d37304728adb2a5ba2db1107adb9a330f799e7d1cc438",
          "role": "primary",
          "load_order": 0,
          "dependencies": [
@@ -527,7 +527,7 @@
         },
         "arguments": "{\"path\": \"ruleset-draft/ruleset-source.yaml\", \"content\": \"definitions: {}\\nformat: 1\\nid: example.coin-rules\\nlabel: Coin Rules\\nmechanic_families:\\n  flip:\\n    effects:\\n    - dice:\\n        expression: 1d2\\n      store_as: _result\\n    narrative: {}\\n    parameters: []\\n    pre_conditions: []\\noperating_guide: null\\nparticipant_artifacts: []\\nprivate_mechanics: []\\npublic_actions:\\n- capability: example.coin-rules.flip\\n  configure: {}\\n  description: Flip a coin.\\n  deterministic_part: null\\n  family: flip\\n  gameplay_resolution: engine_family\\n  gm_part: null\\n  name: flip_coin\\n  reference_availability: included\\n  state_predicates: []\\n  turn_statuses:\\n  - open\\n  writers:\\n  - dm\\npublisher: Example author\\ntests:\\n  format: 1\\n  scenarios:\\n  - covers:\\n    - flip_coin\\n    description: A controlled coin flip commits its result.\\n    id: coin-heads\\n    initial_state: []\\n    participants: []\\n    rolls:\\n    - sides: 2\\n      value: 2\\n    steps:\\n    - expect:\\n      - equals: committed\\n        path:\\n        - status\\n        subject: receipt\\n      - equals: 2\\n        path:\\n        - result\\n        - context\\n        - _result\\n        - total\\n        subject: receipt\\n      kind: gm_turn\\n      message: Flip the coin.\\n      replies:\\n      - arguments: {}\\n        kind: tool\\n        tool: flip_coin\\n      - kind: narration\\n        text: The coin lands heads.\\nversion: 1.0.0\\n\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-bfbefccffde9476285753b59c2af2997",
+        "provider_response_id": "provider-response-3a611cf7462f4d8a8b9309c7ad93178e",
         "result": {
          "bytes_written": 1297,
          "path": "ruleset-draft/ruleset-source.yaml",
@@ -552,7 +552,7 @@
         },
         "arguments": "{}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-bbb9bd6e8f0644b28d66a1ed19bd6c12",
+        "provider_response_id": "provider-response-b14d73f608fa4da9a6fd5c5cc900ffea",
         "result": {
          "closure_sha256": "38b9794f9ab89ac2c4953ab157e75e3cc155888f152c56980928ee1771b360ce",
          "coverage": {
@@ -621,7 +621,7 @@
         },
         "arguments": "{}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-9d1f514ae0c442919b39e4deb8670879",
+        "provider_response_id": "provider-response-2c1ef1e00d154af6972029d615073a69",
         "result": {
          "activation": "not_performed",
          "artifact_path": "ruleset-draft/output/candidate-38b9794f9ab89ac2c4953ab157e75e3cc155888f152c56980928ee1771b360ce.sylvia-gm-package",
@@ -694,7 +694,7 @@
        "message_id": "attempt-rules-1-segment-1",
        "kind": "talk",
        "content": {
-        "provider_response_id": "provider-response-16ad7cc101394c43bbea4e1103669257",
+        "provider_response_id": "provider-response-265b60128bbb4ee38fd76a273c09d346",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        },
        "canonical_sequence": null
@@ -706,11 +706,11 @@
        "kind": "evidence",
        "content": {
         "activity_timing": {
-         "elapsed_ms": 6885,
+         "elapsed_ms": 4715,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 61,
+         "quiet_ms": 47,
          "revision": 72
         },
         "attempt_id": "attempt-rules-1",
@@ -832,7 +832,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:50693"
+     "127.0.0.1:52155"
     ],
     [
      "authorization",
@@ -1743,7 +1743,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:50693"
+     "127.0.0.1:52155"
     ],
     [
      "authorization",
@@ -2673,7 +2673,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:50693"
+     "127.0.0.1:52155"
     ],
     [
      "authorization",
@@ -3622,7 +3622,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:50693"
+     "127.0.0.1:52155"
     ],
     [
      "authorization",
@@ -5872,7 +5872,7 @@
      "data"
     ],
     "row_count": 346,
-    "rows_sha256": "07476c536e3193934d0aa1aa4b70bc2106082e3d838518ce458859fc71477b6a"
+    "rows_sha256": "cc2304eecbbed3681f714997ff7f08e2d14fe7594978c8c43f7d8f7fec8bb72b"
    },
    "package_blobs": {
     "columns": [
@@ -5881,7 +5881,7 @@
      "chunk_count"
     ],
     "row_count": 62,
-    "rows_sha256": "5fe28e3689612f4d6ddc6d0d0544190eb38ac4f846a86ba5bc67acb61964f69d"
+    "rows_sha256": "f6669d928346a557cbfc9bb6966661818f9df84047533b8f08feffb5f14cb5d1"
    },
    "package_candidate_memberships": {
     "columns": [
@@ -5892,7 +5892,7 @@
      "content_sha256"
     ],
     "row_count": 5,
-    "rows_sha256": "000f3bc4900aedda1c1bf4d973a7162146e3effdee8c40a0364dcd09f67f9b27"
+    "rows_sha256": "5aee61aaed72de362e05b0f8bbd85992339427ef6146420d0efea4eee4d79b74"
    },
    "package_candidates": {
     "columns": [
@@ -5903,7 +5903,7 @@
      "report_json"
     ],
     "row_count": 3,
-    "rows_sha256": "01f6953266f59a6f71cde581efad84f8117e068cbc3a08515eb1d30af5f758e7"
+    "rows_sha256": "c19bb61d243e22590ef2f01b9b379cdb20ee37ea6c2fe88aefffc19886d98467"
    },
    "package_capabilities": {
     "columns": [
@@ -5914,7 +5914,7 @@
      "capability"
     ],
     "row_count": 17,
-    "rows_sha256": "0ef369d5db87af592c481cc1915100b5f4a20ffd18d706fb318ca398061eca31"
+    "rows_sha256": "6dbf1c39a119f7d54637f9ff7b7c732628d2812d5bb5afa03be662285ee0cbeb"
    },
    "package_dependencies": {
     "columns": [
@@ -5929,7 +5929,7 @@
      "dependency_namespace"
     ],
     "row_count": 2,
-    "rows_sha256": "8be0b355965e74e7a6cfff4cb4b8686680ca099ec9faa5753e99a58d7c36ac86"
+    "rows_sha256": "55826393ad4830041de39240526359df034b5151b100a725a3d88321ef67180a"
    },
    "package_exact_dependencies": {
     "columns": [
@@ -5944,7 +5944,7 @@
      "dependency_content_sha256"
     ],
     "row_count": 2,
-    "rows_sha256": "115a545150316082af9d309e8976caadecefa4963a376e537a1bba9376a2b2af"
+    "rows_sha256": "27e0687fec1c2aa1e93687a52a79bc6cd90507bf8706710919eb290bd0d699fd"
    },
    "package_manifest_files": {
     "columns": [
@@ -5957,7 +5957,7 @@
      "blob_sha256"
     ],
     "row_count": 68,
-    "rows_sha256": "7f5eb3742fa9cdef7bfe78827aac67f418d5001f8ca43024dcfb55a05794b31d"
+    "rows_sha256": "acdba5a12301feb4c1ee9f07baf9e079df2a1c7e9b59ab24a2803a8a7852279f"
    },
    "package_manifests": {
     "columns": [
@@ -5972,7 +5972,7 @@
      "status"
     ],
     "row_count": 5,
-    "rows_sha256": "af6d0b904bf16b1bf0d6ca6e117e5082b9c700cde0f7da445ea29f5535c92063"
+    "rows_sha256": "d1d1281abbcf64481560154485273b09ec0d20ef27422f61c7cc5080a2f13c75"
    },
    "package_participant_artifacts": {
     "columns": [
@@ -5986,7 +5986,7 @@
      "schema_json"
     ],
     "row_count": 2,
-    "rows_sha256": "520931be1c3141a8707bb42115fa75b814d5d1a4a94a5ebb22d0b571582771e0"
+    "rows_sha256": "96841c58750f5b94925ea8904447c3b5c862096d325968453ebd7469b098c56a"
    },
    "package_prompt_fragments": {
     "columns": [
@@ -5998,7 +5998,7 @@
      "capability"
     ],
     "row_count": 2,
-    "rows_sha256": "a60d257d4f196e97ddaafed130d4e5e961c73c296b7cd9cca799acc422dca101"
+    "rows_sha256": "ce5d43df95c25a9e592d3e8d285960e87fc6221f0d2f3585aa78fd6f9a60145e"
    },
    "package_read_leases": {
     "columns": [
@@ -6024,7 +6024,7 @@
      "report_json"
     ],
     "row_count": 3,
-    "rows_sha256": "f7baf0ab9fa7124261270804225cf7a18259d5f4cb5d8fa8340e04f01e1e3e4a"
+    "rows_sha256": "ad911399f86fe35127ee08de27ec6a432eea5705b3d91c670dc458fea1177684"
    },
    "package_staging_chunks": {
     "columns": [
@@ -6039,7 +6039,7 @@
      "data"
     ],
     "row_count": 352,
-    "rows_sha256": "003a215500815aba0c77aeba0d89d74e025c01f274e4ad8e681d2f406c0e7adc"
+    "rows_sha256": "1834b06e3ad7303b769b43de4af66e1cfc22233bf85b2a197a4907eb2d00284d"
    },
    "package_tools": {
     "columns": [
@@ -6055,7 +6055,7 @@
      "writers_json"
     ],
     "row_count": 191,
-    "rows_sha256": "f2fee9b83bc53ec08838953f75cefcb981e58775b4e05a2ac1497c64d6430349"
+    "rows_sha256": "5c97906229d646bae3ab3696d790bdb99303cc9f2e446972f46b3dadfff07b76"
    },
    "package_ui_surfaces": {
     "columns": [
@@ -6067,7 +6067,7 @@
      "capability"
     ],
     "row_count": 6,
-    "rows_sha256": "cee77f726c6d76f06ee9b802b10549352b2d04efdd81b5485da679a68e4c1523"
+    "rows_sha256": "0b8a5ab64ac304542588c4e66861431ab5d4c354536d71c5341dbd937832f172"
    },
    "packages": {
     "columns": [
@@ -6077,7 +6077,7 @@
      "capabilities_json"
     ],
     "row_count": 5,
-    "rows_sha256": "bd000f4969b4066a2b2e52a2a9bec9af392088edca750dba514dbfb8bd5fe8ff"
+    "rows_sha256": "5c5fc1bb2c36f14459303968135a991e1da612aa6bbcfafd809702f52ba4e415"
    },
    "participant_adaptations": {
     "columns": [
@@ -6290,7 +6290,7 @@
         },
         "arguments": "{\"path\": \"ruleset-draft/ruleset-source.yaml\", \"content\": \"definitions: {}\\nformat: 1\\nid: example.coin-rules\\nlabel: Coin Rules\\nmechanic_families:\\n  flip:\\n    effects:\\n    - dice:\\n        expression: 1d2\\n      store_as: _result\\n    narrative: {}\\n    parameters: []\\n    pre_conditions: []\\noperating_guide: null\\nparticipant_artifacts: []\\nprivate_mechanics: []\\npublic_actions:\\n- capability: example.coin-rules.flip\\n  configure: {}\\n  description: Flip a coin.\\n  deterministic_part: null\\n  family: flip\\n  gameplay_resolution: engine_family\\n  gm_part: null\\n  name: flip_coin\\n  reference_availability: included\\n  state_predicates: []\\n  turn_statuses:\\n  - open\\n  writers:\\n  - dm\\npublisher: Example author\\ntests:\\n  format: 1\\n  scenarios:\\n  - covers:\\n    - flip_coin\\n    description: A controlled coin flip commits its result.\\n    id: coin-heads\\n    initial_state: []\\n    participants: []\\n    rolls:\\n    - sides: 2\\n      value: 2\\n    steps:\\n    - expect:\\n      - equals: committed\\n        path:\\n        - status\\n        subject: receipt\\n      - equals: 2\\n        path:\\n        - result\\n        - context\\n        - _result\\n        - total\\n        subject: receipt\\n      kind: gm_turn\\n      message: Flip the coin.\\n      replies:\\n      - arguments: {}\\n        kind: tool\\n        tool: flip_coin\\n      - kind: narration\\n        text: The coin lands heads.\\nversion: 1.0.0\\n\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-bfbefccffde9476285753b59c2af2997",
+        "provider_response_id": "provider-response-3a611cf7462f4d8a8b9309c7ad93178e",
         "result": {
          "bytes_written": 1297,
          "path": "ruleset-draft/ruleset-source.yaml",
@@ -6318,7 +6318,7 @@
         },
         "arguments": "{}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-bbb9bd6e8f0644b28d66a1ed19bd6c12",
+        "provider_response_id": "provider-response-b14d73f608fa4da9a6fd5c5cc900ffea",
         "result": {
          "closure_sha256": "38b9794f9ab89ac2c4953ab157e75e3cc155888f152c56980928ee1771b360ce",
          "coverage": {
@@ -6390,7 +6390,7 @@
         },
         "arguments": "{}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-9d1f514ae0c442919b39e4deb8670879",
+        "provider_response_id": "provider-response-2c1ef1e00d154af6972029d615073a69",
         "result": {
          "activation": "not_performed",
          "artifact_path": "ruleset-draft/output/candidate-38b9794f9ab89ac2c4953ab157e75e3cc155888f152c56980928ee1771b360ce.sylvia-gm-package",
@@ -6466,7 +6466,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-16ad7cc101394c43bbea4e1103669257",
+        "provider_response_id": "provider-response-265b60128bbb4ee38fd76a273c09d346",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -6481,11 +6481,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 6885,
+         "elapsed_ms": 4715,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 61,
+         "quiet_ms": 47,
          "revision": 72
         },
         "attempt_id": "attempt-rules-1",
@@ -6585,10 +6585,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "bb0a2ce539c24144ab5ffa6b347a96a4",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773746.1122878,
-     "last_seen": 1796773746.1122878,
+     "id": "bdbac154d12d4aabba50bab9cf4bafeb",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948396.20083,
+     "last_seen": 1796948396.20083,
      "count": 1
     },
     {
@@ -6608,11 +6608,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 933.5,
-     "id": "03852e66d47046c996db57eb810c76ae",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773746.1135414,
-     "last_seen": 1796773746.1135414,
+     "duration_ms": 309.0,
+     "id": "b52e099e6524412c987a61735c7cc6e3",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948396.2009163,
+     "last_seen": 1796948396.2009163,
      "count": 1
     },
     {
@@ -6632,11 +6632,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 149.5,
-     "id": "161d8d244899410d9fc74747a81b3125",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773746.2635648,
-     "last_seen": 1796773746.2635648,
+     "duration_ms": 50.9,
+     "id": "7a2010c548d2454e8d7fe073a7cbb190",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948396.2519255,
+     "last_seen": 1796948396.2519255,
      "count": 1
     },
     {
@@ -6656,11 +6656,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7739.8,
-     "id": "037406c9776d4b6abb6c2f4898bce973",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773754.0035062,
-     "last_seen": 1796773754.0035062,
+     "duration_ms": 2840.3,
+     "id": "8396005776f8420289a472c4df361c3a",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948399.0922208,
+     "last_seen": 1796948399.0922208,
      "count": 1
     },
     {
@@ -6680,11 +6680,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 29.8,
-     "id": "4e0d7c7abcd24b7385e0fb2b0f4e8a63",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773754.0036302,
-     "last_seen": 1796773754.0036302,
+     "duration_ms": 12.4,
+     "id": "8006b9ed939d4e4fa4bbfe1ed1eb13b1",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948399.092272,
+     "last_seen": 1796948399.092272,
      "count": 1
     },
     {
@@ -6704,11 +6704,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 494.1,
-     "id": "bf41b83777944466b3045fa2e8bb7bb9",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773754.4978187,
-     "last_seen": 1796773754.4978187,
+     "duration_ms": 210.4,
+     "id": "8afd7eeffa6642e4bb7dfdd9cddaee1c",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948399.3027198,
+     "last_seen": 1796948399.3027198,
      "count": 1
     },
     {
@@ -6728,11 +6728,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4.5,
-     "id": "8de9fd3eefe44196a0575f6911763412",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773754.5024657,
-     "last_seen": 1796773754.5024657,
+     "duration_ms": 3.4,
+     "id": "8d0693bc17a14758a6684c40274fb0fa",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948399.3061936,
+     "last_seen": 1796948399.3061936,
      "count": 1
     },
     {
@@ -6752,11 +6752,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4.0,
-     "id": "53176cb3d5b746df9f797a8d9dd8200f",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773754.506614,
-     "last_seen": 1796773754.506614,
+     "duration_ms": 2.4,
+     "id": "1792a249afc44075be54b87995b79b7c",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948399.308712,
+     "last_seen": 1796948399.308712,
      "count": 1
     },
     {
@@ -6776,11 +6776,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 9332.0,
-     "id": "34cbd57084e5416a8b47659e00413ce0",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773754.5066721,
-     "last_seen": 1796773754.5066721,
+     "duration_ms": 3418.9,
+     "id": "4f1b7d428edf4627a5e4dd1678f1f8b7",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948399.3087478,
+     "last_seen": 1796948399.3087478,
      "count": 1
     },
     {
@@ -6800,11 +6800,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 12.9,
-     "id": "9784d768643d415292754626bc060ca0",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773754.5199955,
-     "last_seen": 1796773754.5199955,
+     "duration_ms": 6.3,
+     "id": "60570973e1034734b22be5919f68b8fa",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948399.3152835,
+     "last_seen": 1796948399.3152835,
      "count": 1
     },
     {
@@ -6825,10 +6825,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.2,
-     "id": "fd05288b50b841c38c313d7a7f70b58c",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773754.5205696,
-     "last_seen": 1796773754.5205696,
+     "id": "222165ac5e0b4f1d9f27299570ac6629",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948399.31561,
+     "last_seen": 1796948399.31561,
      "count": 1
     },
     {
@@ -6848,11 +6848,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.1,
-     "id": "2be6cc5e930d4ec0a785d628c242c953",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773754.528054,
-     "last_seen": 1796773754.528054,
+     "duration_ms": 2.7,
+     "id": "f10c2202d4544fd6bd195fb5fbcab013",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948399.3186073,
+     "last_seen": 1796948399.3186073,
      "count": 1
     },
     {
@@ -6872,11 +6872,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 257.0,
-     "id": "fddc1a12f7aa4df2894caa623fba0b62",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773754.785553,
-     "last_seen": 1796773754.785553,
+     "duration_ms": 123.2,
+     "id": "1dab7bcdf19744e88a469f3c8e2561e5",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948399.4419909,
+     "last_seen": 1796948399.4419909,
      "count": 1
     },
     {
@@ -6896,11 +6896,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7080.6,
-     "id": "5ed16ce5e84a44afbb18da62c8f798b8",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773761.8671,
-     "last_seen": 1796773761.8671,
+     "duration_ms": 4825.3,
+     "id": "f12e24e616154d359e6d99cc53a21407",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948404.2676322,
+     "last_seen": 1796948404.2676322,
      "count": 1
     },
     {
@@ -6920,11 +6920,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 13.3,
-     "id": "256f0a84ad8a4cab9b8aea5b75e2c4f0",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773761.8810945,
-     "last_seen": 1796773761.8810945,
+     "duration_ms": 12.3,
+     "id": "598a633b36ce49cdbde7d9b79de3ef97",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948404.2804143,
+     "last_seen": 1796948404.2804143,
      "count": 1
     },
     {
@@ -6944,11 +6944,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 52.7,
-     "id": "7a078cff7b674c1cb4461faabf040a56",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773761.934265,
-     "last_seen": 1796773761.934265,
+     "duration_ms": 38.5,
+     "id": "1801275f5417456c93dea31076c0e051",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948404.3192885,
+     "last_seen": 1796948404.3192885,
      "count": 1
     },
     {
@@ -6968,11 +6968,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 10.8,
-     "id": "2317e070e0314e14821a1cadb880a65a",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773761.9459808,
-     "last_seen": 1796773761.9459808,
+     "duration_ms": 8.9,
+     "id": "4134d04b99764f4c90f6ab1875274651",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948404.3287928,
+     "last_seen": 1796948404.3287928,
      "count": 1
     },
     {
@@ -6993,10 +6993,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "d05dced6b3e144778ad4b421761f6418",
-     "session": "28ae062af74d4872b1148fe1671c72e6",
-     "first_seen": 1796773761.9586852,
-     "last_seen": 1796773761.9586852,
+     "id": "8ade2e24301e40a2ad9ae519f3b40da4",
+     "session": "cca6149f4ba748f096afa4c6ed06fec3",
+     "first_seen": 1796948404.3359292,
+     "last_seen": 1796948404.3359292,
      "count": 1
     }
    ]
