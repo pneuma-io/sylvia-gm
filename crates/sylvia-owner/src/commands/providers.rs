@@ -208,10 +208,7 @@ pub(crate) fn claude_install_system() -> sylvia_provider::claude_install::Instal
     let transport: std::sync::Arc<dyn sylvia_provider::http::HttpTransport> =
         match sylvia_provider::net::NetworkTransport::new(settings) {
             Ok(transport) => std::sync::Arc::new(transport),
-            Err(
-                sylvia_provider::proxy::ProxyError::Value(message)
-                | sylvia_provider::proxy::ProxyError::Internal(message),
-            ) => std::sync::Arc::new(UnavailableTransport(message)),
+            Err(error) => std::sync::Arc::new(UnavailableTransport(error.to_string())),
         };
     sylvia_provider::claude_install::InstallSystem::new(
         transport,
