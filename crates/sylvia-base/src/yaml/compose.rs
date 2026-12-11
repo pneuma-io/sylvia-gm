@@ -1,9 +1,7 @@
-//! `yaml/nodes.py`, `yaml/composer.py` and `yaml/resolver.py`: events to a node graph with
-//! resolved tags.
+//! Events to a node graph with resolved tags.
 //!
 //! Nodes live in an arena ([`NodeGraph`]) and refer to each other by [`NodeId`]. An alias is the
-//! same id as its anchor's node, as in Python, where it is the same object; a graph can therefore
-//! contain cycles. The constructor may change nodes (`flatten_mapping` moves merge keys), which
+//! same id as its anchor's node, so a graph can contain cycles. The constructor may change nodes (`flatten_mapping` moves merge keys), which
 //! is why it takes the graph mutably.
 
 use super::error::{Mark, MarkedError, MarkedKind, YamlError};
@@ -17,7 +15,7 @@ use std::sync::OnceLock;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct NodeId(pub usize);
 
-/// What a node holds (`ScalarNode`, `SequenceNode`, `MappingNode`).
+/// What a node holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NodeKind {
     Scalar(String),
@@ -25,22 +23,21 @@ pub enum NodeKind {
     Mapping(Vec<(NodeId, NodeId)>),
 }
 
-/// One node.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Node {
     pub tag: String,
     pub kind: NodeKind,
     pub start_mark: Mark,
     pub end_mark: Mark,
-    /// A scalar's style as Python holds it: `None` for plain in the pure loader, `""` for plain
-    /// in the C loader, else the quote or block indicator.
+    /// A scalar's style: `None` for plain with [`super::Loader::Pure`], `""` for plain with
+    /// [`super::Loader::C`], else the quote or block indicator.
     pub style: Option<String>,
-    /// A collection's `flow_style`.
+    /// A collection's flow style: `Some(true)` flow, `Some(false)` block.
     pub flow_style: Option<bool>,
 }
 
 impl Node {
-    /// `node.id`: `"scalar"`, `"sequence"` or `"mapping"`.
+    /// `"scalar"`, `"sequence"` or `"mapping"`, as error messages name the node.
     pub fn id(&self) -> &'static str {
         match self.kind {
             NodeKind::Scalar(_) => "scalar",
@@ -92,12 +89,12 @@ struct ImplicitResolver {
     first: &'static str,
 }
 
-/// `Resolver`'s implicit resolvers, in the order Python adds them. `first` holds the characters a
+/// YAML 1.1's implicit resolvers, in the order they are tried. `first` holds the characters a
 /// value must start with; `\0` stands for the empty value.
 fn implicit_resolvers() -> &'static [ImplicitResolver] {
     static RESOLVERS: OnceLock<Vec<ImplicitResolver>> = OnceLock::new();
     RESOLVERS.get_or_init(|| {
-        // Python's `$` (without MULTILINE) also matches before a final newline.
+        // `$` also matches before a final newline, so `true\n` is still a boolean.
         let make = |tag, pattern: &str, first| {
             let pattern = format!(r"{}\n?\z", pattern.strip_suffix('$').expect("patterns end with $"));
             ImplicitResolver { tag, pattern: Regex::new(&pattern).expect("static pattern"), first }
@@ -131,7 +128,7 @@ fn implicit_resolvers() -> &'static [ImplicitResolver] {
     })
 }
 
-/// `Resolver.resolve(ScalarNode, value, implicit)` for a scalar.
+/// The tag of a scalar: an implicit type when its value matches one, else `str`.
 pub fn resolve_scalar(value: &str, implicit: (bool, bool)) -> &'static str {
     if implicit.0 {
         let first = value.chars().next().unwrap_or('\0');
@@ -181,7 +178,7 @@ impl Composer {
         Ok(self.parser.peek_event()?.expect("the parser ends with a stream end event").kind.clone())
     }
 
-    /// `get_single_node()`.
+    /// The stream's one document; a second is refused.
     pub(crate) fn single_node(mut self) -> Result<Composed, YamlError> {
         self.get_event()?;
         let mut document = None;

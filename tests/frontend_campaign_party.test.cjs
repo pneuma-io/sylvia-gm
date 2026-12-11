@@ -238,7 +238,7 @@ function harness(stepIds = ['participants'], storage = null) {
   };
 }
 
-// #573: an empty companions box says where companions come from.
+// An empty companions box says where companions come from.
 for (const [minimum, companions, expected] of [
   [1, [], /needs at least 1 companion, and none is ready to choose yet\. Use Create New Companion below/],
   [0, [], /optional here; Create New Companion below makes one with Builder/],
@@ -263,7 +263,7 @@ for (const [minimum, companions, expected] of [
   });
 }
 
-// #573: a built-in starter is offered in both roles; the chosen Player Character's own
+// A built-in starter is offered in both roles; the chosen Player Character's own
 // companion form is hidden and unchosen, and starters have no Delete Saved Companion button.
 test('the chosen starter Player Character is not offered again as a companion', async () => {
   const h = harness();
@@ -464,7 +464,7 @@ test('Ready summary preserves saved package labels through materialized selectio
     await h.resumeGuidedCampaignDraft('campaign-a', 'interview-a');
     assertLabels(h);
     await h.finalizeSelectedConstruction({ provider_id: 'test', model_id: 'unrated' });
-    // No capability notice and no go-ahead for an unrated model (#561).
+    // No capability notice and no go-ahead for an unrated model.
     assert.equal(handoffs.length, phase === 'materialized' ? 1 : 2, phase);
     assert.deepEqual(handoffs.at(-1).slice(0, 3), ['campaign-a', 'test', 'unrated'], phase);
     assert.equal(handoffs.at(-1).length, 4, phase);
@@ -1267,7 +1267,7 @@ test('rejected Builder file work cannot display a successful review or save', ()
   }, ''), /File reviewed/);
 });
 
-// #616: a draft check that fails reads as work in progress, not a refused action.
+// A draft check that fails reads as work in progress, not a refused action.
 test('a failed Builder draft check says Builder can correct it', () => {
   const h = harness();
   for (const tool_name of ['check_ruleset_draft', 'check_campaign_setting_draft', 'check_campaign_plan_draft']) {
@@ -1948,7 +1948,7 @@ test('New Campaign selecting No Rules creates an isolated usable interview witho
   assert.equal(answers.length, 1);
   assert.equal(answers[0].campaign_id, draft.campaign_id);
   assert.equal(answers[0].builder_session_id, draft.builder_session_id);
-  // The structured No Ruleset Interview: a Plan and a party (#571).
+  // The structured No Ruleset Interview: a Plan and a party.
   assert.deepEqual(JSON.parse(JSON.stringify(answers[0].answer)), { candidate_id: null, setup: 'structured' });
 
   h.node('construction-back-btn').dispatchEvent({ type: 'click' });

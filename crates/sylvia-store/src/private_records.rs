@@ -151,7 +151,7 @@ pub fn decode(data: &[u8], session_ids: &HashSet<String>) -> StoreResult<Vec<Jso
         if line.len() > MAX_ROW_BYTES || rows.len() >= MAX_ROWS {
             return Err(reject());
         }
-        let Ok((text, false)) = json::decode_detected(line) else { return Err(reject()) };
+        let Ok(text) = json::decode_detected(line) else { return Err(reject()) };
         let policy = HookPolicy { refuse_duplicates: true, refuse_constants: false };
         match json::loads_hooked(&text, policy) {
             Ok(read) if matches!(read.value, Json::Object(_)) => rows.push(read.value),

@@ -5,36 +5,36 @@
 # python-comments: comment lines naming Python or its libraries
 python-comments crates/sylvia-agent 572
 python-comments crates/sylvia-app 1204
-python-comments crates/sylvia-base 120
-python-comments crates/sylvia-compare 26
+python-comments crates/sylvia-base 2
+python-comments crates/sylvia-compare 0
 python-comments crates/sylvia-domain 358
 python-comments crates/sylvia-engine 353
 python-comments crates/sylvia-owner 768
 python-comments crates/sylvia-provider 912
 python-comments crates/sylvia-store 837
 python-comments xtask 22
-python-comments tests 17
+python-comments tests 12
 
 # history-comments: comment lines citing issues, port rows, lanes or what code used to do
 history-comments crates/sylvia-agent 75
 history-comments crates/sylvia-app 187
-history-comments crates/sylvia-base 24
-history-comments crates/sylvia-compare 7
+history-comments crates/sylvia-base 9
+history-comments crates/sylvia-compare 1
 history-comments crates/sylvia-domain 28
 history-comments crates/sylvia-engine 24
 history-comments crates/sylvia-owner 192
 history-comments crates/sylvia-provider 186
 history-comments crates/sylvia-store 53
-history-comments crates/sylvia-update-signing 1
+history-comments crates/sylvia-update-signing 0
 history-comments xtask 11
 history-comments src-tauri/src 0
-history-comments src-tauri/frontend 41
-history-comments tests 40
+history-comments src-tauri/frontend 1
+history-comments tests 0
 
 # name-only-docs: doc comments that only repeat a name
 name-only-docs crates/sylvia-agent 181
 name-only-docs crates/sylvia-app 318
-name-only-docs crates/sylvia-base 27
+name-only-docs crates/sylvia-base 4
 name-only-docs crates/sylvia-compare 1
 name-only-docs crates/sylvia-domain 149
 name-only-docs crates/sylvia-engine 201
@@ -68,7 +68,7 @@ error-class-names crates/sylvia-store 10
 # lint-allows: #[allow(...)] instead of #[expect(..., reason = "...")]
 lint-allows crates/sylvia-agent 11
 lint-allows crates/sylvia-app 26
-lint-allows crates/sylvia-base 2
+lint-allows crates/sylvia-base 0
 lint-allows crates/sylvia-domain 2
 lint-allows crates/sylvia-engine 15
 lint-allows crates/sylvia-owner 18

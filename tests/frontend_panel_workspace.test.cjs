@@ -275,7 +275,7 @@ test('adding queue to a saved workspace preserves its existing tree, windows and
  assert.deepEqual(after.sidebar.first,before.sidebar);assert.deepEqual(after.windows,before.windows);assert.deepEqual(after.panel_sizes,before.panel_sizes);assert.equal(locations(after).filter(id=>id==='sylvia.action-queue').length,1);
 });
 
-// #269: a Ruleset with map, party and character surfaces (SRD Lite declares these plus encounter and inventory).
+// A Ruleset with map, party and character surfaces (SRD Lite declares these plus encounter and inventory).
 const suite = [
   { id: 'party', title: 'Party', renderer: 'party', order: 10 },
   { id: 'character', title: 'Character', renderer: 'unit_list', order: 20 },

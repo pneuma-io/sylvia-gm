@@ -9,9 +9,12 @@
    */
   function mount(bridge, { sessionDrafts, builderQuestionDrafts, failed = () => {}, saved = () => {} }) {
     let ready = false,
-      dirty = false,
-      pending = null,
-      timer = null;
+      dirty = false;
+    /** @type {Promise<void> | null} */
+    let pending = null;
+    /** @type {number | null} */
+    let timer = null;
+    /** @type {{ operation_id: string, [field: string]: unknown } | null} */
     let updateView = null;
     const supported =
       typeof bridge.load_desktop_drafts === 'function' && typeof bridge.save_desktop_drafts === 'function';
@@ -92,7 +95,12 @@
           if (row.questions.length)
             builderQuestionDrafts.set(
               row.session_id,
-              new Map(row.questions.map(({ question_key, ...fields }) => [question_key, fields])),
+              new Map(
+                row.questions.map((/** @type {{ question_key: string }} */ { question_key, ...fields }) => [
+                  question_key,
+                  fields,
+                ]),
+              ),
             );
         }
         updateView = value.update_view || null;
@@ -105,6 +113,10 @@
       } // Failed reads cannot overwrite retained text.
     }
 
+    /**
+     * @param {string} operationId
+     * @param {Record<string, unknown>} view
+     */
     async function rememberUpdate(operationId, view) {
       updateView = { operation_id: operationId, ...view };
       changed();
@@ -116,7 +128,8 @@
       changed,
       flush,
       rememberUpdate,
-      updateView: (operationId) => (updateView?.operation_id === operationId ? { ...updateView } : null),
+      updateView: (/** @type {string} */ operationId) =>
+        updateView?.operation_id === operationId ? { ...updateView } : null,
     };
   }
 
