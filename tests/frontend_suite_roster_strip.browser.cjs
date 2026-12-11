@@ -26,7 +26,7 @@ async function open(browser, viewport, member = null) {
       : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });
   // The page is served from disk by the route above; under a complete run's load its first
-  // load can take longer than the 5 s action timeout (issue 122).
+  // load can take longer than the 5 s action timeout.
   await page.goto('https://sylvia-strip.test/app.html', { timeout: 30000 });
   await page.evaluate(([source, member]) => {
     const projection = JSON.parse(JSON.stringify(source));

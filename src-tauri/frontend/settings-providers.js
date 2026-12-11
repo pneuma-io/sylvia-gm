@@ -148,7 +148,6 @@
       signing.textContent = 'Signing status unavailable';
     }
   }
-  // Apply the app theme locally and publish it to existing panel windows.
   function setTheme(theme) {
     if (!VALID_THEMES.has(theme)) return;
     state.selectedTheme = theme;
@@ -185,7 +184,7 @@
   }
   function noteSavedModel(saved) {
     state.savedModelNotice = saved;
-    // Say at once when the saved model's context limit is unknown, not only when a turn is refused (issue 92).
+    // Say at once when the saved model's context limit is unknown, not only when a turn is refused.
     const choice = state.modelChoices.find(
       (item) => item.provider_id === saved.provider_id && item.model_id === saved.canonical_model_id,
     );
@@ -668,7 +667,6 @@
   let chatgptPageVisible = false;
   let chatgptStatusTimer = null;
   let chatgptAccountStatus = {};
-  // The last ChatGPT account status the owner reported.
   function chatgptAccountSnapshot() {
     return chatgptAccountStatus;
   }
