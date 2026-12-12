@@ -16,7 +16,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use sylvia_provider::download::Trust;
 use sylvia_provider::download::{self, Failure, Interrupt, Redirects, Settings};
-use sylvia_provider::proxy::SystemProxies;
+use sylvia_provider::proxy::ProxySettings;
 
 /// The most redirects one download follows, and the most times one location may repeat.
 const MAX_REDIRECTIONS: usize = 10;
@@ -34,19 +34,19 @@ pub struct ModelDownload {
     runtime: Arc<tokio::runtime::Runtime>,
     trust: Trust,
     /// The proxies, read at the first download.
-    proxies: OnceLock<SystemProxies>,
-    read_proxies: Box<dyn Fn() -> SystemProxies>,
+    proxies: OnceLock<ProxySettings>,
+    read_proxies: Box<dyn Fn() -> ProxySettings>,
 }
 
 impl Default for ModelDownload {
     fn default() -> Self {
-        Self::with_settings(Trust::System, Box::new(SystemProxies::system))
+        Self::with_settings(Trust::System, Box::new(ProxySettings::system))
     }
 }
 
 impl ModelDownload {
     /// A download with this trust and these proxies (tests give their own).
-    pub fn with_settings(trust: Trust, proxies: Box<dyn Fn() -> SystemProxies>) -> Self {
+    pub fn with_settings(trust: Trust, proxies: Box<dyn Fn() -> ProxySettings>) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .thread_name("sylvia-dictation-download")

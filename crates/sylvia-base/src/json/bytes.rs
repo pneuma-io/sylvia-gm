@@ -104,10 +104,9 @@ fn utf32(data: &[u8], start: usize, little: bool, name: &str) -> Result<String, 
     Ok(text)
 }
 
-/// `data` decoded in the encoding [`detect_encoding`] names; `false` beside it (kept for the
-/// callers' shape: no lone surrogate is ever let through), or the decode error.
-pub fn decode_detected(data: &[u8]) -> Result<(String, bool), String> {
-    let text = match detect_encoding(data) {
+/// `data` decoded in the encoding [`detect_encoding`] names, or the decode error.
+pub fn decode_detected(data: &[u8]) -> Result<String, String> {
+    match detect_encoding(data) {
         "utf-8" => text::utf8_decode(data),
         // Positions are after the byte-order mark.
         "utf-8-sig" => text::utf8_decode(&data[3..]),
@@ -121,14 +120,13 @@ pub fn decode_detected(data: &[u8]) -> Result<(String, bool), String> {
         "utf-32-le" => utf32(data, 0, true, "utf-32-le"),
         "utf-32-be" => utf32(data, 0, false, "utf-32-be"),
         other => unreachable!("detect_encoding never names {other}"),
-    }?;
-    Ok((text, false))
+    }
 }
 
 /// JSON `data`: a `UnicodeDecodeError` when it does not decode, the locator's refusal
 /// (`JSONDecodeError`) when it is not JSON, or the value.
 pub fn loads_bytes(data: &[u8]) -> Result<Json, CodedError> {
-    let (text, _) = decode_detected(data)
+    let text = decode_detected(data)
         .map_err(|message| CodedError::rejected(message).with_error_type("UnicodeDecodeError"))?;
     // A second byte-order mark, inside the decoded text, is where no value starts.
     if text.starts_with('\u{feff}') {

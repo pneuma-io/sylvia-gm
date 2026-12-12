@@ -13,7 +13,7 @@ use std::net::{SocketAddr, TcpListener};
 use std::sync::{Arc, Mutex};
 use sylvia_agent::builder::tools::research::{Research, MAX_SEARCHES, UNTRUSTED_NOTE};
 use sylvia_base::{Json, JsonMap};
-use sylvia_provider::proxy::ProxySource;
+use sylvia_provider::proxy::ProxySettings;
 use sylvia_provider::public_web::{PublicWeb, Resolution};
 
 /// One canned answer: status, content type, body.
@@ -164,10 +164,8 @@ fn research(server: &Server) -> Research {
     for host in ["news.test", "wiki.test", "down.test"] {
         hosts.insert(host.into(), vec![server.address]);
     }
-    let web = PublicWeb {
-        resolution: Resolution::Fixed(Arc::new(hosts)),
-        proxies: Some(ProxySource { environment: Vec::new(), windows: false, registry: None }),
-    };
+    let web =
+        PublicWeb { resolution: Resolution::Fixed(Arc::new(hosts)), proxies: Some(ProxySettings::default()) };
     Research::with_web(web, &format!("http://127.0.0.1:{}/html/", server.address.port()))
         .without_host_spacing()
 }

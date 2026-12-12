@@ -8,8 +8,8 @@ authors.workspace = true
 license-file = "../../LICENSE"
 publish.workspace = true
 
-# `cargo xtask` (key generation and release signing) and the owner's tests use this crate. The
-# shipped owner must never contain it: check.sh's lint part refuses a shipped graph that does.
+# `cargo xtask` (key generation and release signing) and the owner's tests use this crate; the
+# shipped owner doesn't (`cargo xtask owner-features`).
 [dependencies]
 sylvia-base.workspace = true
 serde_json.workspace = true

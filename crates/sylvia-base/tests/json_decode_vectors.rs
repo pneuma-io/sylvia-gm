@@ -1,7 +1,7 @@
 //! `sylvia_base::json::loads` over 2,615 texts: the refusal the JSON locator gives (reason,
 //! line, column and character position), or the value. The model is shown these refusals for
 //! tool-call arguments that are not JSON, and authors for files they edit, so their wording and
-//! positions are fixed in 0.4.2 (`sylvia_base::json` module documentation).
+//! positions don't change (`sylvia_base::json` module documentation).
 //!
 //! The vectors were recorded from 0.4.1 (`"error": "JSONDecodeError"` is the refusal's
 //! `error_type`). A text 0.4.1 read and Sylvia does not hold (`docs/rust-port/differences.md`
@@ -41,8 +41,8 @@ fn refusals_keep_their_reason_and_position() {
                 }
             }
             (None, Err(error)) => {
-                // A text Python reads may only be refused for a declared limit, never with a
-                // JSONDecodeError Python would not raise.
+                // A text 0.4.1 read may only be refused for a declared limit, never with a
+                // JSONDecodeError 0.4.1 did not give.
                 if error.error_type == Some("JSONDecodeError") || !declared_limit(text, &error.message) {
                     failures.push(format!("{text:?}: python read it, rust {:?}", error.message));
                 }
@@ -60,7 +60,7 @@ fn refusals_keep_their_reason_and_position() {
     assert!(declared > 0, "the corpus exercises the declared limits");
 }
 
-/// Whether a refusal of text Python reads is one of the declared limits of
+/// Whether a refusal of text 0.4.1 read is one of the declared limits of
 /// `docs/rust-port/differences.md`: an integer beyond 64 bits (row 1), `NaN`, `Infinity` or a
 /// float beyond the `f64` range (row 2), a lone surrogate (row 3), or nesting 128 deep (row 4).
 fn declared_limit(text: &str, message: &str) -> bool {

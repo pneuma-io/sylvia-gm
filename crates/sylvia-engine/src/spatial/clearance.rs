@@ -1,5 +1,4 @@
-//! `spatial/_clearance.py`: exact planar clearance for an axis-aligned box or circular moving
-//! footprint.
+//! Exact planar clearance for an axis-aligned box or circular moving footprint.
 
 use crate::float_math::{max_first, min_first, sum_floats};
 
@@ -7,8 +6,7 @@ const EPSILON: f64 = 1e-12;
 
 type Point = [f64; 2];
 
-/// `_segment_enters_box(start, end, lower, upper)`: interior overlap; touching a face leaves
-/// enough clearance.
+/// Whether the segment enters the box's interior; touching a face leaves enough clearance.
 fn segment_enters_box(start: Point, end: Point, lower: Point, upper: Point) -> bool {
     let (mut entry, mut exit_time) = (0.0f64, 1.0f64);
     for axis in 0..2 {
@@ -30,7 +28,6 @@ fn segment_enters_box(start: Point, end: Point, lower: Point, upper: Point) -> b
     entry <= exit_time
 }
 
-/// `_point_segment_distance_squared(point, start, end)`.
 fn point_segment_distance_squared(point: Point, start: Point, end: Point) -> f64 {
     let (dx, dy) = (end[0] - start[0], end[1] - start[1]);
     let length_squared = dx * dx + dy * dy;
@@ -47,8 +44,8 @@ fn point_segment_distance_squared(point: Point, start: Point, end: Point) -> f64
     x * x + y * y
 }
 
-/// `swept_footprint_hits_box(start, end, lower, upper, half_extents=..., radius=...)`: the
-/// complete translation, including rounded corners for a circular footprint.
+/// Whether a footprint's complete translation hits the box, including a circular
+/// footprint's rounded corners.
 pub(crate) fn swept_footprint_hits_box(
     start: Point,
     end: Point,
