@@ -1,0 +1,37 @@
+# The dependencies allowed between workspace crates (`cargo xtask deps`, run by check.sh's lint).
+# One line per edge: `<crate> -> <dependency>`, with ` (dev)` for a test-only dependency or
+# ` (build)` for a build script's. Adding an edge here is a layering decision; review it as one.
+
+sylvia-domain -> sylvia-base
+sylvia-engine -> sylvia-base
+sylvia-engine -> sylvia-domain
+sylvia-store -> sylvia-base
+sylvia-store -> sylvia-domain
+sylvia-store -> sylvia-compare (dev)
+sylvia-provider -> sylvia-base
+sylvia-app -> sylvia-base
+sylvia-app -> sylvia-domain
+sylvia-app -> sylvia-engine
+sylvia-app -> sylvia-store
+sylvia-app -> sylvia-compare (dev)
+sylvia-agent -> sylvia-base
+sylvia-agent -> sylvia-domain
+sylvia-agent -> sylvia-engine
+sylvia-agent -> sylvia-store
+sylvia-agent -> sylvia-provider
+sylvia-agent -> sylvia-app
+sylvia-owner -> sylvia-base
+sylvia-owner -> sylvia-domain
+sylvia-owner -> sylvia-store
+sylvia-owner -> sylvia-provider
+sylvia-owner -> sylvia-app
+sylvia-owner -> sylvia-agent
+sylvia-owner -> sylvia-update-signing (dev)
+sylvia-compare -> sylvia-base
+sylvia-update-signing -> sylvia-base
+xtask -> sylvia-base
+xtask -> sylvia-domain
+xtask -> sylvia-store
+xtask -> sylvia-app
+xtask -> sylvia-owner
+xtask -> sylvia-update-signing

@@ -1,10 +1,8 @@
-//! `agent/_stateless_mcp.py`: the package-bound tool a model provider may be shown.
-//!
-//! [`ModelMechanicsTool`], the action-sequence queue's tools ([`action_sequence_model_tools`])
-//! a rejected call's correction contract ([`safe_error`]), the queue tools' dispatch
-//! ([`call_action_sequence_tool`]) and the tool listing ([`listing`]) so far. The mechanics
-//! calls and the Campaign File commit come with T3m; the projection a provider is shown is
-//! [`crate::provider_session::tools`].
+//! The package-bound tools a model provider may be shown: [`ModelMechanicsTool`], the
+//! action-sequence queue's tools ([`action_sequence_model_tools`]), a rejected call's correction
+//! contract ([`safe_error`]), the queue tools' dispatch ([`call_action_sequence_tool`]), the tool
+//! listing ([`listing`]), the mechanics call ([`execute`]) and the Campaign File update
+//! ([`campaign_file`]). The projection a provider is shown is [`crate::provider_session::tools`].
 
 pub mod campaign_file;
 pub mod execute;
@@ -25,7 +23,7 @@ use sylvia_domain::error::MechanicsDetails;
 use sylvia_domain::player_actions::player_control_origin;
 use sylvia_domain::schema_admission::validate_parameters;
 
-/// `ModelMechanicsTool`: a package-bound tool projection safe to advertise to a model provider.
+/// A package-bound tool projection safe to advertise to a model provider.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelMechanicsTool {
     pub package_id: String,
@@ -34,18 +32,14 @@ pub struct ModelMechanicsTool {
     pub name: String,
     pub capability: String,
     pub input_schema: JsonMap,
-    /// `parameter_derivations`, `None` by default.
     pub parameter_derivations: Option<JsonMap>,
-    /// `description`, `""` by default.
     pub description: String,
-    /// `category`, `"mechanic"` by default.
     pub category: String,
-    /// `model_behavior`, [`ModelToolBehavior::Optional`] by default.
     pub model_behavior: ModelToolBehavior,
 }
 
 impl ModelMechanicsTool {
-    /// The tool with the dataclass's defaults for every optional field.
+    /// An optional mechanic with no description or parameter derivations.
     pub fn new(
         package_id: impl Into<String>,
         package_version: impl Into<String>,
@@ -69,16 +63,8 @@ impl ModelMechanicsTool {
     }
 }
 
-/// `ACTION_SEQUENCE_TOOL_NAMES`.
-pub const ACTION_SEQUENCE_TOOL_NAMES: [&str; 4] = [
-    "read_action_sequence_controls",
-    "read_action_sequence",
-    "compose_action_sequence",
-    "execute_action_sequence",
-];
-
 impl ModelMechanicsTool {
-    /// A tool from its exported fields (`dataclasses.asdict`, `model_behavior` as its value).
+    /// A tool from its exported fields.
     fn from_export(value: &serde_json::Value) -> Self {
         let text = |key: &str| value[key].as_str().expect("an exported text").to_owned();
         let mut tool = Self::new(
@@ -98,10 +84,8 @@ impl ModelMechanicsTool {
     }
 }
 
-/// `action_sequence_model_tools(owner)`: the application queue's four tools. Python advertises
-/// them only when the owner has its queue services, which every real `AuthorityOwner` has, so
-/// they are always offered here. Their model-read descriptions and schemas are exported from
-/// the Python function to `action_sequence_tools.json` by `generate_action_sequence_tools.py`.
+/// The application queue's four tools, offered on every route. Their model-read descriptions and
+/// schemas are data (`action_sequence_tools.json`).
 pub fn action_sequence_model_tools() -> Vec<ModelMechanicsTool> {
     static TOOLS: std::sync::OnceLock<Vec<ModelMechanicsTool>> = std::sync::OnceLock::new();
     TOOLS
@@ -127,9 +111,9 @@ fn texts() -> &'static Json {
     })
 }
 
-/// `_safe_error(error).structured_content`: the bounded correction contract a rejected tool
-/// call returns, without forwarding arbitrary exception text. The call result's text is
-/// [`tool_result_text`] of it, and it is an error result.
+/// The bounded correction contract a rejected tool call returns, without forwarding arbitrary
+/// exception text. The call result's text is [`tool_result_text`] of it, and it is an error
+/// result.
 pub fn safe_error(error: AuthorityRefusal<'_>) -> JsonMap {
     static NAMED: OnceLock<[Regex; 2]> = OnceLock::new();
     let code = if error.code == "command_rejected" { "mechanics_validation_failed" } else { error.code };
@@ -186,20 +170,19 @@ pub fn safe_error(error: AuthorityRefusal<'_>) -> JsonMap {
     }
     payload.insert("validation".into(), Json::Object(validation));
     payload.insert("state_changed".into(), Json::Bool(details.is_some_and(|details| details.state_changed)));
-    // The facts Sylvia measured for the call (#291), when it measured any.
+    // The facts Sylvia measured for the call, when it measured any.
     if let Some(details) = details.filter(|details| !details.derived_facts.is_empty()) {
         payload.insert("derived_facts".into(), Json::Array(details.derived_facts.clone()));
     }
     payload
 }
 
-/// A tool result's text: `json.dumps(payload, sort_keys=True, separators=(",", ":"))`.
+/// A tool result's text: compact JSON with sorted keys.
 pub fn tool_result_text(payload: &JsonMap) -> String {
     json::dumps(&Json::Object(payload.clone()), Dump::WIRE.sorted(true))
 }
 
-/// `_sequence_selection_contract(surface, action)`: the raw inputs a panel action needs,
-/// described without granting control or legality.
+/// The raw inputs a panel action needs, described without granting control or legality.
 pub fn sequence_selection_contract(surface: &JsonMap, action: &JsonMap) -> JsonMap {
     let mut contract = JsonMap::new();
     let Some(Json::Object(bindings)) = action.get("bindings") else {
@@ -295,8 +278,7 @@ fn key_error(key: &str) -> CodedError {
     CodedError::new("internal_error", sylvia_base::text::repr(key)).with_error_type("KeyError")
 }
 
-/// `call_action_sequence_tool(owner, campaign_id=..., session_id=..., name=..., parameters=...)`:
-/// dispatch queue metadata to the owning GM's shared application service, never raw mechanics.
+/// Dispatches queue metadata to the owning GM's shared application service, never raw mechanics.
 pub async fn call_action_sequence_tool(
     owner: &dyn TurnOwner,
     campaign_id: &str,
@@ -323,7 +305,7 @@ pub async fn call_action_sequence_tool(
     let result = match name {
         "read_action_sequence_controls" => {
             let panels = owner.campaign_panels(campaign_id).await?;
-            // The reply's dict literal reads the revision before it builds the controls.
+            // A panel set without a revision fails before its controls are built.
             let revision = panels.get("revision").cloned().ok_or_else(|| key_error("revision"))?;
             let surfaces: Vec<Json> =
                 panels.get("surfaces").and_then(Json::as_array).cloned().unwrap_or_default();
@@ -403,8 +385,8 @@ pub async fn call_action_sequence_tool(
     Ok(payload)
 }
 
-/// A parameter the tool's input schema has already admitted as a string. Python passes it on as
-/// it is; the schema check above makes any other type unreachable here.
+/// A parameter the tool's input schema has already admitted as a string; the schema check makes
+/// any other type unreachable here.
 fn schema_string(value: Json) -> Result<String, AuthorityFailure> {
     match value {
         Json::String(text) => Ok(text),
@@ -419,8 +401,7 @@ mod derived_fact_tests {
     use serde_json::json;
     use sylvia_domain::error::MechanicsDetails;
 
-    /// #291: a mechanics refusal's MCP payload carries what Sylvia measured, and only when it
-    /// measured.
+    /// A mechanics refusal's MCP payload carries what Sylvia measured, and only when it measured.
     #[test]
     fn a_refusal_payload_carries_its_measured_facts() {
         let fact = json!({"input": "attack_distance", "value": 30, "given": 5, "source": "map"});

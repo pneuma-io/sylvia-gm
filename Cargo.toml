@@ -15,7 +15,7 @@ members = [
     "crates/sylvia-agent",
     "crates/sylvia-owner",
     "crates/sylvia-compare",
-    # Update signing (#615): the release key file and manifest signing, for `cargo xtask` and the
+    # Update signing: the release key file and manifest signing, for `cargo xtask` and the
     # owner's tests. Nothing in it ships.
     "crates/sylvia-update-signing",
     # Maintainer tooling (`cargo xtask`, .cargo/config.toml): owner staging, release builds and

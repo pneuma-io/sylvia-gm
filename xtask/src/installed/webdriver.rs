@@ -6,13 +6,13 @@ use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
 /// The W3C element reference key.
-pub const ELEMENT: &str = "element-6066-11e4-a52e-4f735466cecf";
+pub(crate) const ELEMENT: &str = "element-6066-11e4-a52e-4f735466cecf";
 /// WebDriver refusals that only mean "not yet": the page is still redrawing.
 const RETRIED_REFUSALS: [&str; 4] =
     ["not interactable", "click intercepted", "stale element", "no such element"];
 
 #[derive(Debug, Clone)]
-pub enum Failure {
+pub(crate) enum Failure {
     /// The driver refused or could not be reached.
     Driver(String),
     /// What the step waited for is not there (yet).
@@ -27,7 +27,7 @@ impl std::fmt::Display for Failure {
     }
 }
 
-pub type Outcome<T> = Result<T, Failure>;
+pub(crate) type Outcome<T> = Result<T, Failure>;
 
 /// How one HTTP exchange ended.
 enum Exchange {
@@ -124,13 +124,13 @@ fn read_chunked(reader: &mut impl BufRead, out: &mut Vec<u8>) -> std::io::Result
     }
 }
 
-pub struct WebDriver {
+pub(crate) struct WebDriver {
     port: u16,
     pub session: Option<String>,
 }
 
 impl WebDriver {
-    pub fn new(port: u16) -> Self {
+    pub(crate) fn new(port: u16) -> Self {
         Self { port, session: None }
     }
 
@@ -163,11 +163,11 @@ impl WebDriver {
         unreachable!("the loop returns")
     }
 
-    pub fn ready(&self) -> bool {
+    pub(crate) fn ready(&self) -> bool {
         self.call("GET", "/status", None, 3.0).is_ok()
     }
 
-    pub fn start(&mut self, application: &str, timeout: f64) -> Outcome<()> {
+    pub(crate) fn start(&mut self, application: &str, timeout: f64) -> Outcome<()> {
         let capabilities =
             json!({"capabilities": {"alwaysMatch": {"tauri:options": {"application": application}}}});
         let value = self.call("POST", "/session", Some(capabilities), timeout)?;
@@ -179,7 +179,7 @@ impl WebDriver {
         Ok(())
     }
 
-    pub fn end(&mut self) -> Outcome<()> {
+    pub(crate) fn end(&mut self) -> Outcome<()> {
         let Some(session) = self.session.take() else { return Ok(()) };
         self.call("DELETE", &format!("/session/{session}"), None, 120.0).map(|_| ())
     }
@@ -191,7 +191,7 @@ impl WebDriver {
         }
     }
 
-    pub fn js(&self, script: &str, arguments: Vec<Value>) -> Outcome<Value> {
+    pub(crate) fn js(&self, script: &str, arguments: Vec<Value>) -> Outcome<Value> {
         self.call(
             "POST",
             &self.session_path("/execute/sync")?,
@@ -200,7 +200,7 @@ impl WebDriver {
         )
     }
 
-    pub fn find(&self, css: &str) -> Outcome<Option<String>> {
+    pub(crate) fn find(&self, css: &str) -> Outcome<Option<String>> {
         let found = self.call(
             "POST",
             &self.session_path("/elements")?,
@@ -248,11 +248,11 @@ impl WebDriver {
         }
     }
 
-    pub fn click(&self, css: &str) -> Outcome<()> {
+    pub(crate) fn click(&self, css: &str) -> Outcome<()> {
         self.click_within(css, 60.0)
     }
 
-    pub fn click_within(&self, css: &str, wait: f64) -> Outcome<()> {
+    pub(crate) fn click_within(&self, css: &str, wait: f64) -> Outcome<()> {
         self.when_ready(css, wait, &|element| {
             self.call(
                 "POST",
@@ -264,7 +264,7 @@ impl WebDriver {
         })
     }
 
-    pub fn type_text(&self, css: &str, text: &str) -> Outcome<()> {
+    pub(crate) fn type_text(&self, css: &str, text: &str) -> Outcome<()> {
         self.when_ready(css, 60.0, &|element| {
             let current = self.js("return arguments[0].value", vec![json!({ELEMENT: element})])?;
             if current.as_str().is_some_and(|v| !v.is_empty()) {

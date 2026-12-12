@@ -1,8 +1,7 @@
-//! `provider/_chatgpt_account.py` and `provider/_chatgpt_model_facts.py`: managed ChatGPT
-//! sign-in with safe owner-to-renderer account projections, and the optional setup facts from
-//! Sylvia's own Codex catalog. Lane 5.
+//! Managed ChatGPT sign-in with safe owner-to-renderer account projections, and the optional
+//! setup facts from Sylvia's own Codex catalog.
 
-use crate::codex_rpc::{account_changed, CodexConnection, CodexError};
+use super::process::{account_changed, CodexConnection, CodexError};
 use crate::json_value::text_of;
 use crate::model_facts::documented_model_defaults;
 use crate::timestamp;
@@ -13,7 +12,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 use sylvia_base::{Json, JsonMap};
 
-/// `call(...)`'s default timeout.
+/// How long an account call waits for its reply.
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 /// The model catalog is read up to this size.
 const CATALOG_LIMIT: u64 = 8 * 1024 * 1024;
@@ -26,7 +25,7 @@ fn text(value: &str) -> Json {
     Json::String(value.to_owned())
 }
 
-/// A whole number Python holds as `int` (not `bool`).
+/// A whole number (not a boolean).
 fn int(value: Option<&Json>) -> Option<i64> {
     match value? {
         Json::Number(number) if !number.is_f64() => number.as_i64(),
@@ -34,9 +33,8 @@ fn int(value: Option<&Json>) -> Option<i64> {
     }
 }
 
-/// `subscription_model_facts(home, model_ids)`: the documented output ceiling, and the context
-/// allowance from the runtime's recent local catalog. `now` is `datetime.now(UTC)` in
-/// microseconds since 1970.
+/// The documented output ceiling, and the context allowance from the runtime's recent local
+/// catalog. `now` is the current UTC time in microseconds since 1970.
 pub fn subscription_model_facts(
     home: &Path,
     model_ids: &BTreeSet<String>,
@@ -60,7 +58,7 @@ pub fn subscription_model_facts(
 }
 
 /// The catalog part, which fails closed: any unreadable file or unfamiliar shape adds nothing
-/// more (Python catches `OSError`, `ValueError`, `TypeError`, `KeyError` and `RecursionError`).
+/// more.
 fn catalog_facts(
     home: &Path,
     model_ids: &BTreeSet<String>,
@@ -91,7 +89,7 @@ fn catalog_facts(
     for row in rows {
         let Json::Object(row) = row else { continue };
         let slug = match row.get("slug") {
-            // `slug not in model_ids`: a list or dict is unhashable (`TypeError`).
+            // A list or object slug matches no model and ends the catalog read.
             Some(Json::Array(_) | Json::Object(_)) => return,
             Some(Json::String(slug)) if model_ids.contains(slug) => slug,
             _ => continue,
@@ -120,15 +118,13 @@ struct Login {
     failed: bool,
 }
 
-/// `ChatGPTAccount`: the login lifecycle, separate from model selection and campaign
-/// persistence.
+/// The login lifecycle, separate from model selection and campaign persistence.
 pub struct ChatGPTAccount {
     pub connection: CodexConnection,
     login: Mutex<Login>,
 }
 
-/// `urlsplit(url)` and its checks: an `https` link on OpenAI's sign-in hosts, with no user
-/// information and the default port.
+/// An `https` link on OpenAI's sign-in hosts, with no user information and the default port.
 fn sign_in_link(url: &Json) -> bool {
     let Json::String(url) = url else { return false };
     crate::endpoints::chatgpt_sign_in_link(url)
@@ -143,7 +139,7 @@ impl ChatGPTAccount {
         self.connection.call(method, params, CALL_TIMEOUT)
     }
 
-    /// `status()`: account status without tokens, raw errors or auth file content.
+    /// Account status without tokens, raw errors or auth file content.
     pub fn status(&self) -> Result<JsonMap, CodexError> {
         let mut login = self.login.lock().expect("login lock");
         self.status_locked(&mut login)
@@ -199,7 +195,7 @@ impl ChatGPTAccount {
         Ok(status)
     }
 
-    /// `begin_login()`: browser consent through the runtime's managed ChatGPT flow only.
+    /// Browser consent through the runtime's managed ChatGPT flow only.
     pub fn begin_login(&self) -> Result<JsonMap, CodexError> {
         let mut login = self.login.lock().expect("login lock");
         self.connection.start()?;
@@ -227,7 +223,7 @@ impl ChatGPTAccount {
         Ok(reply)
     }
 
-    /// `cancel_login()`: only the attempt this controller created.
+    /// Cancels only the attempt this controller created.
     pub fn cancel_login(&self) -> Result<JsonMap, CodexError> {
         let mut login = self.login.lock().expect("login lock");
         self.cancel_locked(&mut login)
@@ -244,7 +240,7 @@ impl ChatGPTAccount {
         Ok(reply)
     }
 
-    /// `logout()`: Sylvia's managed login only; never the normal Codex profile.
+    /// Signs out of Sylvia's managed login only; never the normal Codex profile.
     pub fn logout(&self) -> Result<JsonMap, CodexError> {
         let mut login = self.login.lock().expect("login lock");
         self.connection.start()?;
@@ -253,8 +249,7 @@ impl ChatGPTAccount {
         self.status_locked(&mut login)
     }
 
-    /// `models()`: the advertised models after sign-in; discovery is not inference
-    /// verification.
+    /// The advertised models after sign-in; discovery is not inference verification.
     pub fn models(&self) -> Result<Vec<JsonMap>, CodexError> {
         self.models_at(timestamp::now_utc_micros())
     }

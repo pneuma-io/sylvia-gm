@@ -1,10 +1,7 @@
-//! `_dies_with_owner()` and `_SPAWNER` (`provider/_claude_runtime.py`) on Linux: a Claude Code
-//! child gets `SIGKILL` when the owner process dies, however it dies. Approved under README
-//! rule 9 (manager, 23 Nov 2026).
+//! On Linux a Claude Code child gets `SIGKILL` when the owner process dies, however it dies.
 //!
 //! The parent-death signal follows the *thread* that started the child, so every such child is
-//! started from one thread that lives as long as the owner process ([`spawn_from_owner_thread`]),
-//! as Python's `_SPAWNER` does.
+//! started from one thread that lives as long as the owner process ([`spawn_from_owner_thread`]).
 
 #![allow(unsafe_code)]
 
@@ -21,11 +18,10 @@ pub(super) fn die_with_owner(command: &mut Command) {
     // SAFETY: the closure runs in the forked child before exec, where only async-signal-safe
     // work is allowed. It makes two system calls through rustix (`prctl(PR_SET_PDEATHSIG)` and
     // `getppid`), which are async-signal-safe, and it allocates nothing: the error it can
-    // return is made from a raw OS error code. Python's `arm()` ignores prctl's result and,
-    // for the race where the owner died before prctl took effect, checks `getppid()` and
-    // `os._exit(1)`s the child. Here the child exits too: an `Err` from `pre_exec` ends it
-    // before exec. (The spawning owner would see the start fail, but it is the owner that is
-    // gone.)
+    // return is made from a raw OS error code. prctl's result is ignored. For the race where the
+    // owner died before prctl took effect, `getppid()` is checked and an `Err` from `pre_exec`
+    // ends the child before exec. (The spawning owner would see the start fail, but it is the
+    // owner that is gone.)
     unsafe {
         command.pre_exec(move || {
             let _ = rustix::process::set_parent_process_death_signal(Some(rustix::process::Signal::KILL));
@@ -39,7 +35,7 @@ pub(super) fn die_with_owner(command: &mut Command) {
 
 type Job = (Command, mpsc::Sender<io::Result<Child>>);
 
-/// `_SPAWNER.run(spawn)`: start the child from the one long-lived spawner thread.
+/// Start the child from the one long-lived spawner thread.
 pub(super) fn spawn_from_owner_thread(command: Command) -> io::Result<Child> {
     static SPAWNER: OnceLock<Mutex<mpsc::Sender<Job>>> = OnceLock::new();
     let sender = SPAWNER.get_or_init(|| {

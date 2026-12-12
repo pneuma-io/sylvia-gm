@@ -11,6 +11,7 @@ use sylvia_agent::context_ledger::tools::{
     addition_block, callable_record, canonical_tool, deferred_definitions, is_tool_change, merged_tool_list,
     prefix_fingerprint, saved_tool_list, surfaced, tools_fingerprint, toolset_fingerprint,
 };
+use sylvia_agent::context_ledger::Deferral;
 use sylvia_agent::fixed_tool_projection::{
     argument_choices_record, compact_schema, schema_choices, unavailable_values,
 };
@@ -160,11 +161,11 @@ fn run(function: &str, args: &[Json], kwargs: &JsonMap) -> Result<Json, Raised> 
         }
         "deferred_definitions" => {
             let core: BTreeSet<String> = set(&args[1]).into_iter().collect();
-            let deferral = arg(2, "deferral");
-            list(deferred_definitions(&objects(&args[0]), &core, deferral.as_str().unwrap_or("native")))
+            let deferral = deferral(&arg(2, "deferral")).expect("a deferral kind");
+            list(deferred_definitions(&objects(&args[0]), &core, deferral))
         }
         "is_tool_change" => json!(is_tool_change(&message(&args[0]))),
-        "_surfaced" => json!({ "__set__": surfaced(&objects(&args[0]))?.into_iter().collect::<Vec<_>>() }),
+        "_surfaced" => json!({ "__set__": surfaced(&objects(&args[0])).into_iter().collect::<Vec<_>>() }),
         "_addition_block" => Json::Object(addition_block(&object(&args[0]), args[1].as_bool().unwrap())),
         "projection:schema_choices" => {
             let path = arg(2, "path");
@@ -196,6 +197,12 @@ fn sorted_sets(value: &Json) -> Json {
     }
 }
 
+/// A deferral by name; unnamed is the provider's own.
+fn deferral(name: &Json) -> Option<Deferral> {
+    let name = name.as_str().unwrap_or("native");
+    [Deferral::Native, Deferral::Provider, Deferral::Loader].into_iter().find(|kind| kind.as_str() == name)
+}
+
 fn check(group: &str, minimum: usize) {
     let vectors = vectors();
     let tools = vectors["tools"].as_array().unwrap().clone();
@@ -204,6 +211,13 @@ fn check(group: &str, minimum: usize) {
     for (index, case) in cases.iter().enumerate() {
         let case = resolve(case, &tools);
         let function = text(&case["function"]);
+        let args = case["args"].as_array().unwrap();
+        if function.ends_with("deferred_definitions")
+            && deferral(args.get(2).unwrap_or(&Json::Null)).is_none()
+        {
+            // A deferral that is none of the three kinds can't be built.
+            continue;
+        }
         let found = match run(function, case["args"].as_array().unwrap(), case["kwargs"].as_object().unwrap())
         {
             Ok(value) => json!({ "result": sorted_sets(&value) }),

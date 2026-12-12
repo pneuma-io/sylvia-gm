@@ -9,14 +9,17 @@
 #                                            across N machines (each part belongs to one share)
 #   docs/rust-port/check.sh --part NAME ...  only the named parts
 #   docs/rust-port/check.sh --list           the parts and the share each belongs to, for --share N
+#   docs/rust-port/check.sh --part $(cargo xtask affected)
+#                                            only the parts a change since origin/main needs
 #   SYLVIA_CHECK_SLOW=1 docs/rust-port/check.sh  also the sessions that wait minutes on real
 #                                            timers (webui-remote-capacity)
 #
 # The parts:
 #   lint                 rustfmt and clippy on every crate and on the desktop host (src-tauri),
 #                        the import-cycle guard (`cargo xtask cycles`), the ratchet (`cargo xtask
-#                        ratchet`) and the shipped owner's feature gates (`cargo xtask
-#                        owner-features`)
+#                        ratchet`), the shipped owner's feature gates (`cargo xtask
+#                        owner-features`) and the allowed dependencies between workspace crates
+#                        (`cargo xtask deps`)
 #   release-inputs       `cargo xtask check-release source`: versions, notices, the WebUI
 #                        inventory, the bundle's resources (docs/rust-port/release-build.md)
 #   tests-<crate>        `cargo test` of one workspace crate (a run without --share or --part
@@ -150,6 +153,8 @@ part_lint() {
   cargo xtask ratchet || return 1
   # The shipped owner carries no test-only features or crates (xtask/src/owner_features.rs).
   cargo xtask owner-features || return 1
+  # Every dependency between workspace crates is in xtask/crate-deps.txt (xtask/src/deps.rs).
+  cargo xtask deps || return 1
 }
 
 # What a release ships, checked from the source: versions, notices, the WebUI inventory, the

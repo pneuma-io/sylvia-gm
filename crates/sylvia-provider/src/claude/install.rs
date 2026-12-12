@@ -1,5 +1,4 @@
-//! `provider/_claude_install.py`: Sylvia's own copy of Claude Code, Anthropic's published binary
-//! downloaded and checked. Lane 5.
+//! Sylvia's own copy of Claude Code: Anthropic's published binary, downloaded and checked.
 //!
 //! Sylvia never bundles, modifies or redistributes Claude Code. When asked, it downloads the
 //! binary Anthropic publishes, checks it against Anthropic's release manifest, and keeps it under
@@ -7,11 +6,12 @@
 //! Linux the manifest itself must carry Anthropic's release key's signature, which covers every
 //! checksum it lists. Claude Code's own installer and updater are never run.
 //!
-//! What the installer needs from the system comes in an [`InstallSystem`]: the HTTP client
-//! (`httpx.Client(timeout=httpx.Timeout(30.0, read=60.0), follow_redirects=False)`), free disk
-//! space, this computer's build, and the two signature checks, which call `gpgv` and Windows
-//! PowerShell as Python does. The owner gives it the real ones; tests give stand-ins.
+//! What the installer needs from the system comes in an [`InstallSystem`]: the HTTP client (no
+//! redirects, [`INSTALL_TIMEOUTS`]), free disk space, this computer's build, and the two signature
+//! checks, which call `gpgv` and Windows PowerShell. The owner gives it the real ones; tests give
+//! stand-ins.
 
+use super::process::{connection, digits};
 use crate::error::{ErrorKind, ProviderError};
 use crate::http::{HttpRequest, HttpTransport, TransportError};
 use crate::runtime_process::{self, Captured, RunError};
@@ -25,29 +25,27 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use sylvia_base::{Json, JsonMap};
 
-/// `RELEASES`.
+/// Where Anthropic publishes Claude Code.
 pub const RELEASES: &str = "https://downloads.claude.ai/claude-code-releases";
-/// `PUBLISHER`: the Windows code-signing name.
+/// The Windows code-signing name.
 pub const PUBLISHER: &str = "Anthropic, PBC";
-/// `SIGNING_KEY`: Anthropic's Claude Code release signing key, fetched each time.
+/// Anthropic's Claude Code release signing key, fetched each time.
 pub const SIGNING_KEY: &str = "https://downloads.claude.ai/keys/claude-code.asc";
-/// `SIGNING_FINGERPRINT`: the only primary key whose signature is accepted.
+/// The only primary key whose signature is accepted.
 pub const SIGNING_FINGERPRINT: &str = "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE";
-/// `_UNSIGNED_MANIFEST`.
 pub const UNSIGNED_MANIFEST: &str =
     "The Claude Code release list is not signed by Anthropic, so Sylvia discarded it.";
-/// `MAX_BINARY_BYTES`.
+/// The largest binary Sylvia downloads.
 pub const MAX_BINARY_BYTES: u64 = 2 * 1024 * 1024 * 1024;
-/// `_UNREACHABLE`.
 pub const UNREACHABLE: &str =
     "Claude Code could not be downloaded from Anthropic. Check your connection and try again.";
-/// The installer client's timeouts: `httpx.Timeout(30.0, read=60.0)`.
+/// The installer client's timeouts: 30 s, reads 60 s.
 pub const INSTALL_TIMEOUTS: TimeoutConfig =
     TimeoutConfig { connect: 30.0, read: 60.0, write: 30.0, pool: 30.0 };
-/// `iter_bytes(1024 * 1024)`.
+/// How much of the download is written between cancellation checks.
 const CHUNK: usize = 1024 * 1024;
 
-/// `InstallState`.
+/// Where a setup is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstallState {
     Idle,
@@ -71,7 +69,7 @@ impl InstallState {
         }
     }
 
-    /// `INSTALL_MOVES[self]`.
+    /// The states a setup may move to from this one.
     pub fn moves(self) -> &'static [InstallState] {
         use InstallState::*;
         match self {
@@ -83,28 +81,23 @@ impl InstallState {
         }
     }
 
-    /// `state in _BUSY`.
+    /// Whether a setup is running.
     pub fn busy(self) -> bool {
         matches!(self, Self::Checking | Self::Downloading | Self::Verifying)
     }
 }
 
-fn connection(message: &str) -> ProviderError {
-    ProviderError::connection(message, None)
-}
-
 // ── The release ───────────────────────────────────────────────────────────────────────────
 
-/// `_musl()`: a Linux whose C library is not glibc.
+/// A Linux whose C library is not glibc.
 pub fn musl() -> bool {
     if cfg!(windows) {
         return false;
     }
-    // `os.confstr("CS_GNU_LIBC_VERSION")` is empty, or unavailable, off glibc.
     !cfg!(all(target_os = "linux", target_env = "gnu"))
 }
 
-/// `release_platform()` for a given `platform.machine()`, operating system and C library.
+/// The published build for a machine name, operating system and C library.
 pub fn release_platform_for(
     machine: &str,
     windows: bool,
@@ -123,7 +116,7 @@ pub fn release_platform_for(
     Err(connection("Sylvia can set up Claude Code on Windows and Linux only in this version."))
 }
 
-/// `platform.machine()` for this build.
+/// This build's machine name, as the operating system reports it.
 fn machine() -> &'static str {
     if cfg!(target_arch = "x86_64") {
         if cfg!(windows) {
@@ -142,26 +135,15 @@ fn machine() -> &'static str {
     }
 }
 
-/// `release_platform()`: this computer's published build.
+/// This computer's published build.
 pub fn release_platform() -> Result<String, ProviderError> {
     release_platform_for(machine(), cfg!(windows), cfg!(target_os = "linux"), musl())
 }
 
-/// `_version(text)`: a plain release number (Unicode digits, read by value), else
-/// `_UNREACHABLE`. Each part is its digits without leading zeros.
+/// A plain release number (Unicode digits, read by value), else [`UNREACHABLE`]. Each part is
+/// its digits without leading zeros.
 pub fn release_version(text: &str) -> Result<[String; 3], ProviderError> {
     let parts: Vec<&str> = sylvia_base::text::strip(text).split('.').collect();
-    let digits = |part: &str| -> Option<String> {
-        if part.is_empty() {
-            return None;
-        }
-        let mut value = String::new();
-        for c in part.chars() {
-            value.push(char::from(b'0' + sylvia_base::text::decimal(c)? as u8));
-        }
-        let trimmed = value.trim_start_matches('0');
-        Some(if trimmed.is_empty() { "0".into() } else { trimmed.into() })
-    };
     match parts.as_slice() {
         [major, minor, patch] => match (digits(major), digits(minor), digits(patch)) {
             (Some(major), Some(minor), Some(patch)) => Ok([major, minor, patch]),
@@ -171,7 +153,7 @@ pub fn release_version(text: &str) -> Result<[String; 3], ProviderError> {
     }
 }
 
-/// Python's comparison of two version tuples of integers.
+/// Two versions compared part by part, by value.
 fn version_order(a: &[String; 3], b: &[String; 3]) -> std::cmp::Ordering {
     a.iter()
         .zip(b)
@@ -180,9 +162,8 @@ fn version_order(a: &[String; 3], b: &[String; 3]) -> std::cmp::Ordering {
         .unwrap_or(std::cmp::Ordering::Equal)
 }
 
-/// `_dearmor(armored)`: the key packets of one ASCII-armored OpenPGP public key block.
+/// The key packets of one ASCII-armored OpenPGP public key block.
 pub fn dearmor(armored: &[u8]) -> Result<Vec<u8>, String> {
-    // `armored.decode("ascii").replace("\r", "").split("\n")`.
     let text = std::str::from_utf8(armored)
         .ok()
         .filter(|text| text.is_ascii())
@@ -209,12 +190,12 @@ pub fn dearmor(armored: &[u8]) -> Result<Vec<u8>, String> {
     sylvia_base::b64::b64decode_validate(&data)
 }
 
-/// `verify_manifest`'s verdict on `gpgv --status-fd 1`'s run.
+/// [`verify_manifest`]'s verdict on `gpgv --status-fd 1`'s run.
 pub fn gpgv_verdict(run: Result<Captured, RunError>) -> Result<(), ProviderError> {
     let run = run.map_err(|_| {
         connection("Sylvia could not check the signature on Claude Code's release list. Try again.")
     })?;
-    // `[line.split() for line in stdout.splitlines() if line.startswith("[GNUPG:]")]`.
+    // The fields of each status line.
     let status: Vec<Vec<&str>> = sylvia_base::text::splitlines(&run.stdout)
         .into_iter()
         .filter(|line| line.starts_with("[GNUPG:]"))
@@ -239,13 +220,13 @@ pub fn gpgv_verdict(run: Result<Captured, RunError>) -> Result<(), ProviderError
     Ok(())
 }
 
-/// `verify_manifest(manifest, signature, key)`: a good signature by Anthropic's release key on
+/// A good signature by Anthropic's release key on
 /// these exact bytes, checked by `gpgv` against a keyring holding only that key, in an empty
 /// folder.
 pub fn verify_manifest(manifest: &[u8], signature: &[u8], key: &[u8]) -> Result<(), ProviderError> {
     let path = std::env::var_os("PATH");
     let pathext = std::env::var("PATHEXT").ok();
-    let Some(gpgv) = crate::codex_rpc::which("gpgv", path.as_deref(), pathext.as_deref()) else {
+    let Some(gpgv) = crate::runtime_process::which("gpgv", path.as_deref(), pathext.as_deref()) else {
         return Err(connection(
             "Sylvia needs gpgv, part of GnuPG, to check Anthropic's signature on Claude Code. Install GnuPG, then try again.",
         ));
@@ -283,7 +264,7 @@ pub fn verify_manifest(manifest: &[u8], signature: &[u8], key: &[u8]) -> Result<
     gpgv_verdict(verdict)
 }
 
-/// `verify_publisher`'s verdict on PowerShell's report: `Valid`, then the signer's name.
+/// [`verify_publisher`]'s verdict on PowerShell's report: `Valid`, then the signer's name.
 pub fn publisher_verdict(run: Result<Captured, RunError>) -> Result<(), ProviderError> {
     let run = run.map_err(|_| {
         connection("Windows could not check the Claude Code download's signature. Try again.")
@@ -296,12 +277,12 @@ pub fn publisher_verdict(run: Result<Captured, RunError>) -> Result<(), Provider
     Ok(())
 }
 
-/// The PowerShell script `verify_publisher` runs.
+/// The PowerShell script [`verify_publisher`] runs.
 pub const PUBLISHER_SCRIPT: &str = "$s = Get-AuthenticodeSignature -LiteralPath $env:SYLVIA_SIGNED_FILE; \
 $n = if ($s.SignerCertificate) { $s.SignerCertificate.GetNameInfo('SimpleName', $false) } else { '' }; \
 [Console]::Out.Write(\"$($s.Status)`n$n\")";
 
-/// `verify_publisher(path)`: a valid Windows code signature from Anthropic on the file.
+/// A valid Windows code signature from Anthropic on the file.
 pub fn verify_publisher(path: &Path) -> Result<(), ProviderError> {
     let root = std::env::var_os("SYSTEMROOT").unwrap_or_else(|| OsString::from("C:\\Windows"));
     let powershell =
@@ -320,13 +301,13 @@ pub fn verify_publisher(path: &Path) -> Result<(), ProviderError> {
 
 // ── The installer ─────────────────────────────────────────────────────────────────────────
 
-/// `shutil.disk_usage(path).free`.
+/// The free space on the disk holding a path.
 pub type DiskFree = Arc<dyn Fn(&Path) -> std::io::Result<u64> + Send + Sync>;
-/// `runtime_version(executable, home)`.
+/// The version an installed binary reports ([`super::process::runtime_version`]).
 pub type VersionCheck = Arc<dyn Fn(&Path, &Path) -> Result<String, ProviderError> + Send + Sync>;
-/// `verify_manifest(manifest, signature, key)`.
+/// [`verify_manifest`].
 pub type ManifestCheck = Arc<dyn Fn(&[u8], &[u8], &[u8]) -> Result<(), ProviderError> + Send + Sync>;
-/// `verify_publisher(path)`.
+/// [`verify_publisher`].
 pub type PublisherCheck = Arc<dyn Fn(&Path) -> Result<(), ProviderError> + Send + Sync>;
 
 /// What the installer needs from the system.
@@ -334,11 +315,9 @@ pub type PublisherCheck = Arc<dyn Fn(&Path) -> Result<(), ProviderError> + Send 
 pub struct InstallSystem {
     /// The download client, built with [`INSTALL_TIMEOUTS`] and no redirects.
     pub transport: Arc<dyn HttpTransport>,
-    /// `shutil.disk_usage(path).free`.
     pub disk_free: DiskFree,
-    /// `release_platform()`.
     pub release_platform: Arc<dyn Fn() -> Result<String, ProviderError> + Send + Sync>,
-    /// The binary's name (`executable_name()`).
+    /// The binary's file name.
     pub executable_name: &'static str,
     pub runtime_version: VersionCheck,
     pub verify_manifest: ManifestCheck,
@@ -352,8 +331,8 @@ impl InstallSystem {
             transport,
             disk_free,
             release_platform: Arc::new(release_platform),
-            executable_name: crate::claude_runtime::executable_name(),
-            runtime_version: Arc::new(crate::claude_runtime::runtime_version),
+            executable_name: super::process::executable_name(),
+            runtime_version: Arc::new(super::process::runtime_version),
             verify_manifest: Arc::new(verify_manifest),
             verify_publisher: Arc::new(verify_publisher),
         }
@@ -371,13 +350,13 @@ struct Progress {
 
 /// How an install ended without finishing.
 enum Stop {
-    /// `_CancelledError`.
+    /// The person cancelled it.
     Cancelled,
-    /// `ProviderConnectionError`, shown as it is.
+    /// A failure shown as it is.
     Connection(String),
-    /// `httpx.HTTPError`, `OSError`, `ValueError`, `KeyError` or `TypeError`: `_UNREACHABLE`.
+    /// A network, file or manifest failure, shown as [`UNREACHABLE`].
     Unreachable,
-    /// Any other exception, which leaves the state as it was and escapes.
+    /// A failure that leaves the state as it was and reaches the caller.
     Raw(String),
 }
 
@@ -410,13 +389,12 @@ struct Inner {
     cancel: AtomicBool,
 }
 
-/// `ClaudeInstaller`: one download at a time for a runtime home, with plain progress.
+/// One download at a time for a runtime home, with plain progress.
 pub struct ClaudeInstaller {
     inner: Arc<Inner>,
 }
 
 impl Inner {
-    /// `_move(state, message)`.
     fn move_to(&self, state: InstallState, message: Option<String>) -> Result<(), Stop> {
         let mut progress = self.progress.lock().expect("progress lock");
         if !progress.state.moves().contains(&state) {
@@ -442,7 +420,7 @@ impl Inner {
         self.move_to(InstallState::Checking, None)
     }
 
-    /// `_finish()`: the outcome of `_install()` as a state, then the partial downloads removed.
+    /// The outcome of [`Self::install`] as a state, then the partial downloads removed.
     fn finish(&self) -> Result<(), String> {
         let outcome = self.install();
         let moved = match outcome {
@@ -457,7 +435,6 @@ impl Inner {
         if let Ok(entries) = std::fs::read_dir(self.home.join("install")) {
             for entry in entries.flatten() {
                 let name = entry.file_name().to_string_lossy().into_owned();
-                // `Path.glob("*.partial")`, whose `*` also matches a leading dot.
                 if name.ends_with(".partial") {
                     let _ = std::fs::remove_dir_all(entry.path());
                 }
@@ -472,7 +449,6 @@ impl Inner {
     fn get(&self, runtime: &tokio::runtime::Runtime, url: &str) -> Result<Vec<u8>, Stop> {
         runtime.block_on(async {
             let mut response = self.system.transport.send(request(url)).await?;
-            // `raise_for_status()`.
             if !(200..300).contains(&response.status) {
                 return Err(Stop::Unreachable);
             }
@@ -480,7 +456,7 @@ impl Inner {
         })
     }
 
-    /// `_install()`: Anthropic's stable release, never older than the version Sylvia requires.
+    /// Anthropic's stable release, never older than the version Sylvia requires.
     fn install(&self) -> Result<(), Stop> {
         let build = (self.system.release_platform)()?;
         let executable = self.system.executable_name;
@@ -489,7 +465,7 @@ impl Inner {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
         let stable = self.get(&runtime, &format!("{RELEASES}/stable"))?;
         let parsed = release_version(&String::from_utf8_lossy(&stable))?;
-        let minimum = crate::claude_runtime::MINIMUM_VERSION;
+        let minimum = super::process::MINIMUM_VERSION;
         let minimum = [minimum.0.to_string(), minimum.1.to_string(), minimum.2.to_string()];
         let chosen = if version_order(&parsed, &minimum).is_lt() { minimum } else { parsed };
         let version = chosen.join(".");
@@ -588,7 +564,7 @@ fn set_executable(path: &Path) -> std::io::Result<()> {
     }
     #[cfg(not(unix))]
     {
-        // `os.chmod(path, 0o755)` on Windows only clears the read-only flag.
+        // On Windows the executable mode only means not read-only.
         let mut permissions = std::fs::metadata(path)?.permissions();
         #[allow(clippy::permissions_set_readonly_false)]
         permissions.set_readonly(false);
@@ -596,7 +572,7 @@ fn set_executable(path: &Path) -> std::io::Result<()> {
     }
 }
 
-/// A GET as `httpx.Client` sends it: Sylvia's `User-Agent` for httpx's own (differences row 8).
+/// A GET with Sylvia's `User-Agent`.
 fn request(url: &str) -> HttpRequest {
     HttpRequest {
         method: "GET".into(),
@@ -606,8 +582,8 @@ fn request(url: &str) -> HttpRequest {
     }
 }
 
-/// `json.loads(listing.content)["platforms"][build]`, and its checks: the binary's name, a
-/// SHA-256 hex checksum and a plain `int` size within the limit.
+/// The manifest's entry for this build, and its checks: the binary's name, a SHA-256 hex
+/// checksum and a whole-number size within the limit.
 fn manifest_entry(listing: &[u8], build: &str, executable: &str) -> Result<(String, u64), Stop> {
     let manifest = sylvia_base::json::loads_bytes(listing).map_err(|_| Stop::Unreachable)?;
     let entry = match manifest.get("platforms").and_then(|platforms| platforms.get(build)) {
@@ -641,7 +617,6 @@ fn manifest_entry(listing: &[u8], build: &str, executable: &str) -> Result<(Stri
 }
 
 impl ClaudeInstaller {
-    /// `ClaudeInstaller(home)`.
     pub fn new(home: &Path, system: InstallSystem) -> Self {
         Self {
             inner: Arc::new(Inner {
@@ -659,7 +634,7 @@ impl ClaudeInstaller {
         }
     }
 
-    /// `progress()`: the state and byte counts; never a path, URL or raw error.
+    /// The state and byte counts; never a path, URL or raw error.
     pub fn progress(&self) -> JsonMap {
         let progress = self.inner.progress.lock().expect("progress lock").clone();
         let mut out = JsonMap::new();
@@ -671,7 +646,7 @@ impl ClaudeInstaller {
         out
     }
 
-    /// `start()`: set up in the background unless a setup is already running.
+    /// Set up in the background unless a setup is already running.
     pub fn start(&self) -> Result<(), String> {
         if self.inner.progress.lock().expect("progress lock").state.busy() {
             return Ok(());
@@ -689,8 +664,8 @@ impl ClaudeInstaller {
         Ok(())
     }
 
-    /// `run()`: set up in the calling thread, for headless use. An exception Python lets
-    /// escape is the `Err`.
+    /// Set up in the calling thread, for headless use. A failure that leaves the state as it
+    /// was is the `Err`.
     pub fn run(&self) -> Result<(), String> {
         if self.inner.progress.lock().expect("progress lock").state.busy() {
             return Ok(());
@@ -701,7 +676,7 @@ impl ClaudeInstaller {
         self.inner.finish()
     }
 
-    /// `cancel()`: stop a download in progress; an installed copy stays.
+    /// Stop a download in progress; an installed copy stays.
     pub fn cancel(&self) {
         self.inner.cancel.store(true, Ordering::SeqCst);
     }
