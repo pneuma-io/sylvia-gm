@@ -7,7 +7,7 @@ python-comments crates/sylvia-agent 572
 python-comments crates/sylvia-app 1204
 python-comments crates/sylvia-base 2
 python-comments crates/sylvia-compare 0
-python-comments crates/sylvia-domain 358
+python-comments crates/sylvia-domain 78
 python-comments crates/sylvia-engine 87
 python-comments crates/sylvia-owner 767
 python-comments crates/sylvia-provider 837
@@ -20,7 +20,7 @@ history-comments crates/sylvia-agent 75
 history-comments crates/sylvia-app 187
 history-comments crates/sylvia-base 9
 history-comments crates/sylvia-compare 1
-history-comments crates/sylvia-domain 28
+history-comments crates/sylvia-domain 12
 history-comments crates/sylvia-engine 16
 history-comments crates/sylvia-owner 192
 history-comments crates/sylvia-provider 183
@@ -36,7 +36,7 @@ name-only-docs crates/sylvia-agent 181
 name-only-docs crates/sylvia-app 318
 name-only-docs crates/sylvia-base 4
 name-only-docs crates/sylvia-compare 1
-name-only-docs crates/sylvia-domain 149
+name-only-docs crates/sylvia-domain 4
 name-only-docs crates/sylvia-engine 3
 name-only-docs crates/sylvia-owner 277
 name-only-docs crates/sylvia-provider 234
@@ -48,7 +48,7 @@ json-maps crates/sylvia-agent 1771
 json-maps crates/sylvia-app 1875
 json-maps crates/sylvia-base 12
 json-maps crates/sylvia-compare 81
-json-maps crates/sylvia-domain 367
+json-maps crates/sylvia-domain 365
 json-maps crates/sylvia-engine 189
 json-maps crates/sylvia-owner 823
 json-maps crates/sylvia-provider 561

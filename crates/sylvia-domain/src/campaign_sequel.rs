@@ -1,5 +1,4 @@
-//! `domain/campaign_sequel.py`: reviewed story additions; source preparation never
-//! reinitializes live campaign state.
+//! Reviewed story additions; source preparation never reinitializes live campaign state.
 
 use crate::error::{DomainError, DomainResult};
 use crate::json_read::{list, member, optional_member, owned_text, text};
@@ -9,7 +8,6 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::text::{self, repr_json};
 use sylvia_base::{json, Json, JsonMap};
 
-/// `MAX_ADVENTURES`.
 pub const MAX_ADVENTURES: usize = 32;
 
 /// `json_object(value)`: narrow an already validated JSON object.
@@ -22,7 +20,6 @@ pub fn digest(value: &Json) -> String {
     sha256_hex(canonical_json_bytes(value))
 }
 
-/// `mapping[key]` for the identity mapping, with Python's `KeyError` (or `TypeError`).
 /// The mapped identity of `key`, which must be text; one the mapping lacks is a `KeyError`.
 fn mapped(mapping: &JsonMap, key: &Json) -> DomainResult<String> {
     let name = text(key)?;
@@ -77,7 +74,7 @@ pub fn prepare_story(source: &JsonMap, number: i64) -> DomainResult<(JsonMap, Js
         ));
     }
     for field in ["structure", "objectives", "secrets"] {
-        // Python iterates the field's own value; only `dict` items are rewritten in place.
+        // Only object items of the field's own value are rewritten in place.
         let Some(Json::Array(items)) = plan.get_mut(field) else { continue };
         for item in items.iter_mut() {
             let Json::Object(map) = item else { continue };
@@ -154,7 +151,6 @@ fn dict_repr(value: &Json) -> DomainResult<String> {
     }
 }
 
-/// `metadata["request"]["review"]`.
 fn review(metadata: &Json) -> DomainResult<&Json> {
     member(member(metadata, "request")?, "review")
 }

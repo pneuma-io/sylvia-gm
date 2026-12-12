@@ -1,4 +1,4 @@
-//! `domain/package_library.py`: package, closure, catalog, activation and reference contracts.
+//! Package, closure, catalog, activation and reference contracts.
 //!
 //! It holds the identities every other lane builds on (canonical bytes and the hashes over
 //! them, exact package files and dependencies, portable paths, the strict JSON readers, and the
@@ -8,7 +8,7 @@
 mod declarations;
 mod graph;
 mod manifest;
-mod record;
+pub(crate) mod record;
 mod strict_json;
 
 pub use declarations::*;
@@ -64,12 +64,10 @@ str_enum! {
     }
 }
 
-/// `canonical_json_bytes(value)`: the exact F3 canonical bytes (sorted keys, `,`/`:`
-/// separators, UTF-8, no NaN).
+/// The exact F3 canonical bytes: sorted keys, `,`/`:` separators, UTF-8, no NaN.
 ///
-/// Python first runs `thaw_json_value`, which refuses non-finite floats and non-JSON leaves and
-/// turns mapping keys into `str`. A [`Json`] cannot hold any of those, so nothing is left to
-/// refuse and the encoding is `sylvia_base::json::canonical_bytes`.
+/// A [`Json`] cannot hold a non-finite float, a non-JSON leaf or a non-text key, so nothing is
+/// left to refuse and the encoding is `sylvia_base::json::canonical_bytes`.
 pub fn canonical_json_bytes(value: &Json) -> Vec<u8> {
     json::canonical_bytes(value)
 }
@@ -155,7 +153,6 @@ pub struct PackageFile {
 }
 
 impl PackageFile {
-    /// `PackageFile(path, byte_count, sha256)`.
     pub fn new(path: impl Into<String>, byte_count: i64, sha256: impl Into<String>) -> DomainResult<Self> {
         let file = Self { path: path.into(), byte_count, sha256: sha256.into() };
         validate_portable_path(&file.path)?;
@@ -165,11 +162,11 @@ impl PackageFile {
         validate_authority_identity(&file.sha256, "Package file SHA-256", true)?;
         Ok(file)
     }
-    /// `PackageFile(path, byte_count, sha256)` from record values of any JSON type, checked in
-    /// Python's order: the path, then the byte count, then the SHA-256.
+    /// A package file from record values of any JSON type, checked in order: the path, then the
+    /// byte count, then the SHA-256.
     ///
-    /// A byte count beyond `i64` is refused here. Python accepts it at this point and refuses
-    /// the archive later, when the member's real size is compared.
+    /// A byte count beyond `i64` is refused here, where 0.4.1 accepted it and refused the archive
+    /// later, when the member's real size was compared.
     pub fn from_record_values(path: &Json, byte_count: i128, sha256: &Json) -> DomainResult<Self> {
         let path = validate_portable_path_value(path)?;
         if byte_count < 0 {
@@ -203,7 +200,6 @@ pub struct ExactPackageDependency {
 }
 
 impl ExactPackageDependency {
-    /// `ExactPackageDependency(namespace, kind, package_id, version, content_sha256)`.
     pub fn new(
         namespace: impl Into<String>,
         kind: impl Into<String>,
@@ -240,13 +236,14 @@ impl ExactPackageDependency {
     pub fn content_sha256(&self) -> &str {
         &self.content_sha256
     }
-    /// `(package_id, version, content_sha256)`.
+    /// The package's identity: id, version and content SHA-256.
     pub fn identity(&self) -> (&str, &str, &str) {
         (&self.package_id, &self.version, &self.content_sha256)
     }
 }
 
-/// The names `PureWindowsPath.is_reserved()` refuses in CPython 3.12.
+/// The names Windows reserves as device names, as CPython 3.12's
+/// `PureWindowsPath.is_reserved()` lists them.
 const WINDOWS_RESERVED_NAMES: &[&str] = &[
     "CON",
     "PRN",
@@ -438,7 +435,7 @@ pub struct ActivationCommand {
 }
 
 impl ActivationCommand {
-    /// `ActivationCommand(...)` with Python's checks, in Python's order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn new(
         campaign_id: impl Into<String>,
         candidate_id: impl Into<String>,
@@ -499,9 +496,9 @@ pub struct ActivationResult {
     pub new_lock_id: String,
     pub resulting_revision: i64,
     pub payload_sha256: String,
-    /// Python's default is `false`.
+    /// Defaults to `false`.
     pub replayed: bool,
-    /// Python's default is `"confirmed_commit"`.
+    /// Defaults to `"confirmed_commit"`.
     pub resolution: String,
 }
 
