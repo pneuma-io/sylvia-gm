@@ -32,7 +32,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_store::launch::{acquire_owner, derive_owner_response};
-use sylvia_store::{StoreError, StoreThread};
+use sylvia_store::StoreThread;
 use tokio::sync::mpsc;
 
 /// Read two at a time by [`DisplayReads`], beside other commands.
@@ -491,20 +491,12 @@ async fn serve(
             })
         })
         .await;
-    if let Err(error) = prepared {
-        let not_ported = matches!(error, StoreError::NotPorted(_));
+    if prepared.is_err() {
         // A new profile on a drive the store refuses fails its first pre-migration backup here:
         // recorded and reported as that kind of drive, not as an internal error.
-        let refusal = if not_ported {
-            None
-        } else {
-            crate::startup_refusal::for_database(&owner.context.storage_root.join("authority.sqlite3"))
-        };
-        let code = match &refusal {
-            _ if not_ported => "not_ported",
-            Some((code, _)) => code,
-            None => "internal_error",
-        };
+        let refusal =
+            crate::startup_refusal::for_database(&owner.context.storage_root.join("authority.sqlite3"));
+        let code = refusal.as_ref().map_or("internal_error", |(code, _)| code);
         owner.diagnostics.record(
             "owner_failed",
             Fields { outcome: Some("error"), error_code: Some(code), ..Fields::default() },
@@ -513,11 +505,6 @@ async fn serve(
             replies.send(crate::startup_refusal::reply(code, filesystem.as_deref()));
         }
         close_owner(owner, store_thread).await;
-        if not_ported {
-            // A development message: the profile needs behaviour the port has not reached.
-            eprintln!("Sylvia GM owner startup failed: {error}");
-            return EXIT_STARTUP_FAILED;
-        }
         if let Some((code, _)) = refusal {
             eprintln!("Sylvia GM owner startup refused: {code}");
             return EXIT_STARTUP_FAILED;

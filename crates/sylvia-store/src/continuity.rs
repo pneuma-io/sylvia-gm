@@ -364,8 +364,10 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
 
 /// The receipt a committed continuity operation stored. Its result must name the operation row's
 /// campaign and revision; the revision is compared as an integer, so a stored `5.0` or `true` is
-/// refused.
+/// refused. A result with other members is refused as 0.4.1 refused it: as a construction result
+/// whose lane is invalid, or whose kind is invalid when it names a valid lane.
 fn continuity_receipt_from(row: &Named<'_>) -> StoreResult<CampaignContinuityReceipt> {
+    const MEMBERS: [&str; 5] = ["campaign_id", "operation_id", "record_id", "kind", "resulting_revision"];
     let result = load_payload(&row.text("result_json")?)?;
     let campaign_id = row.text("campaign_id")?;
     let resulting_revision = row.int("resulting_revision")?;
@@ -374,11 +376,13 @@ fn continuity_receipt_from(row: &Named<'_>) -> StoreResult<CampaignContinuityRec
     {
         return Err(schema_identity("Campaign operation result authority is invalid"));
     }
-    let keys: BTreeSet<&str> = result.keys().map(String::as_str).collect();
-    let expected: BTreeSet<&str> =
-        ["campaign_id", "operation_id", "record_id", "kind", "resulting_revision"].into();
-    if row.text("operation_kind")? != "commit_campaign_continuity" || keys != expected {
-        return Err(StoreError::NotPorted("campaign operation results other than continuity receipts"));
+    if result.len() != MEMBERS.len() || !MEMBERS.iter().all(|member| result.contains_key(*member)) {
+        let lane = result.get("lane").and_then(Json::as_str);
+        return Err(schema_identity(if matches!(lane, Some("quick_start" | "customize")) {
+            "Campaign operation result kind is invalid"
+        } else {
+            "Campaign operation lane authority is invalid"
+        }));
     }
     let text = |key: &str| json_string(&result[key]);
     Ok(CampaignContinuityReceipt {
@@ -1148,4 +1152,32 @@ fn prepare_batch(commands: &[CampaignContinuityCommand]) -> StoreResult<Vec<Prep
         prepared.push(Prepared { command, kind, status, semantic, sha256 });
     }
     Ok(prepared)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn receipt(result: &str) -> StoreResult<CampaignContinuityReceipt> {
+        let columns = ["result_json", "campaign_id", "resulting_revision"].map(String::from);
+        let values = vec![Value::Text(result.into()), Value::Text("c".into()), Value::Integer(5)];
+        continuity_receipt_from(&Named { columns: &columns, values })
+    }
+
+    #[test]
+    fn a_stored_receipt_with_other_members_is_refused_as_0_4_1_refused_it() {
+        let exact =
+            r#"{"campaign_id":"c","kind":"fact","operation_id":"o","record_id":"r","resulting_revision":5}"#;
+        assert_eq!(receipt(exact).unwrap().record_id, "r");
+        let message = |result: &str| receipt(result).unwrap_err().rejection().unwrap().message;
+        let extra = r#"{"campaign_id":"c","extra":1,"kind":"fact","operation_id":"o","record_id":"r","resulting_revision":5}"#;
+        let missing = r#"{"campaign_id":"c","kind":"fact","operation_id":"o","resulting_revision":5}"#;
+        let lane = r#"{"campaign_id":"c","kind":"fact","lane":"customize","operation_id":"o","record_id":"r","resulting_revision":5}"#;
+        let float = r#"{"campaign_id":"c","kind":"fact","operation_id":"o","record_id":"r","resulting_revision":5.0}"#;
+        assert_eq!(message(extra), "Campaign operation lane authority is invalid");
+        assert_eq!(message(missing), "Campaign operation lane authority is invalid");
+        assert_eq!(message(lane), "Campaign operation result kind is invalid");
+        assert_eq!(message(float), "Campaign operation result authority is invalid");
+        assert_eq!(receipt(extra).unwrap_err().rejection().unwrap().error_type, Some("SchemaIdentityError"));
+    }
 }
