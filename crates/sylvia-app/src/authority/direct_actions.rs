@@ -10,6 +10,7 @@
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
 use crate::common::{rejected, rejected_with};
+use crate::player_actions::Confirmation;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -256,11 +257,12 @@ fn prepare(
     // Confirm the same visible intent; execution keeps the independently bound full-scene route.
     // The confirmed identity is the player's own selection, never the measured facts: the preview
     // and the execution must bind the same parameters, and a measured fact is filled on each.
-    let confirmation_parameters = if !request.preview_only && controls.confirmation == "required" && panel {
-        resolve_panel_control(store, &snapshot, &request.source, &request.selection, true)?.parameters
-    } else {
-        shown_parameters.clone()
-    };
+    let confirmation_parameters =
+        if !request.preview_only && controls.confirmation == Confirmation::Required && panel {
+            resolve_panel_control(store, &snapshot, &request.source, &request.selection, true)?.parameters
+        } else {
+            shown_parameters.clone()
+        };
     let mut identity = JsonMap::new();
     identity.insert("operation_id".into(), request.operation_id.as_str().into());
     identity.insert("origin".into(), Json::Object(origin.clone()));
@@ -296,7 +298,8 @@ fn prepare(
         };
         answer.insert("selection".into(), selection);
         answer.insert("actor".into(), actor.unwrap_or(Json::Null));
-        answer.insert("confirmation_required".into(), (controls.confirmation == "required").into());
+        answer
+            .insert("confirmation_required".into(), (controls.confirmation == Confirmation::Required).into());
         answer.insert("confirmation".into(), token.as_str().into());
         answer.insert("response".into(), controls.response.as_str().into());
         let preview = crate::result_cards::project_result_card(

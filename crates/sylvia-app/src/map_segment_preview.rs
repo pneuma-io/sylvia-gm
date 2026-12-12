@@ -1,6 +1,7 @@
 //! A declared physical segment preview. No action costs or mechanics are inferred; the owner lets
 //! every exception through, so they all keep their class.
 
+use crate::player_actions::SpatialOperation;
 use crate::spatial_preview::project_spatial_preview;
 use crate::tactical_grid::{project_coordinate_map, project_tactical_grid, StatePaths, TacticalGridError};
 use sylvia_base::{Json, JsonMap};
@@ -66,8 +67,7 @@ pub fn segment_preview(
         map.insert("segment".into(), value);
         map
     };
-    let mut declaration = JsonMap::new();
-    declaration.insert("ray".into(), Json::from("segment"));
+    let declaration = [(SpatialOperation::Ray, "segment".to_owned())];
     // One fresh ray on one scene always draws: its map and revision agree with themselves.
     let drawing = project_spatial_preview(
         &declaration,
