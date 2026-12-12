@@ -19,7 +19,7 @@ use sylvia_base::{Json, JsonMap};
 /// One HTTP request step.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct HttpStep {
+pub(crate) struct HttpStep {
     /// `GET`, `POST`, ...
     pub method: String,
     /// Request target, for example `/api/command`.
@@ -51,7 +51,7 @@ pub struct HttpStep {
 /// One multipart part.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Part {
+pub(crate) struct Part {
     /// The field name.
     pub name: String,
     /// The file name, for a file part.
@@ -87,7 +87,7 @@ const INLINE_BODY_BYTES: usize = 16 * 1024;
 /// file holding `key`, on a fixed free port, as a reverse proxy would reach it.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Remote {
+pub(crate) struct Remote {
     /// `--webui-remote-origin`, for example `https://node.tail1.ts.net`.
     pub origin: String,
     /// The access key written to the `--webui-access-key-file`.
@@ -95,7 +95,7 @@ pub struct Remote {
 }
 
 /// A running WebUI host.
-pub struct Host {
+pub(crate) struct Host {
     child: Child,
     lines: Receiver<Option<String>>,
     /// Every line the host printed, in order.
@@ -112,7 +112,7 @@ pub struct Host {
 impl Host {
     /// Start `command` with `--webui --data-root <data> --port 0` appended and wait for its
     /// ready line.
-    pub fn launch(
+    pub(crate) fn launch(
         command: &OwnerCommand,
         data_root: &std::path::Path,
         remote: Option<&Remote>,
@@ -223,7 +223,7 @@ impl Host {
     /// For a session whose host must still be serving at the end (`host_stays_up`: a failed
     /// Stop must not stop the host): wait `grace`, then end the host. It is a problem if the host
     /// had already exited.
-    pub fn end_running(mut self, grace: Duration) -> (Option<i32>, Vec<String>, Option<String>) {
+    pub(crate) fn end_running(mut self, grace: Duration) -> (Option<i32>, Vec<String>, Option<String>) {
         std::thread::sleep(grace);
         let problem = match self.child.try_wait() {
             Ok(Some(status)) => Some(format!("the host exited ({status}) but should still be serving")),
@@ -238,7 +238,7 @@ impl Host {
         (None, self.output, problem)
     }
 
-    pub fn finish(mut self, timeout: Duration) -> (Option<i32>, Vec<String>, Option<String>) {
+    pub(crate) fn finish(mut self, timeout: Duration) -> (Option<i32>, Vec<String>, Option<String>) {
         let deadline = Instant::now() + timeout;
         let mut problem = None;
         let code = loop {
@@ -342,7 +342,7 @@ fn request_bytes(step: &HttpStep, authority: &str) -> (Vec<u8>, Vec<(String, Str
 }
 
 /// A parsed response.
-pub struct Response {
+pub(crate) struct Response {
     /// Status code.
     pub status: u16,
     /// Reason phrase.
@@ -355,14 +355,14 @@ pub struct Response {
 
 impl Response {
     /// The values of one header.
-    pub fn header_values(&self, name: &str) -> Vec<&str> {
+    pub(crate) fn header_values(&self, name: &str) -> Vec<&str> {
         self.headers.iter().filter(|(key, _)| key == name).map(|(_, value)| value.as_str()).collect()
     }
 }
 
 /// Send one step and read its response. The server may close the connection before reading
 /// the whole body (a size limit); whatever response it sent is still read.
-pub fn send(
+pub(crate) fn send(
     step: &HttpStep,
     authority: &str,
     address: &str,
@@ -435,7 +435,7 @@ fn dechunk(mut rest: &[u8]) -> Vec<u8> {
 /// The recorded form of a response: status, reason, headers as an object with sorted names
 /// (a repeated header keeps its values in order; the hop-by-hop `Connection` and `Keep-Alive`
 /// are left out), and the body.
-pub fn record_response(response: &Response) -> Json {
+pub(crate) fn record_response(response: &Response) -> Json {
     let mut grouped: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (name, value) in &response.headers {
         // Hop-by-hop framing, not the host's behaviour: every request asks to close.
@@ -485,7 +485,7 @@ pub fn record_response(response: &Response) -> Json {
 
 /// The checkout's frontend folder, relative to the checkout root the tool runs from. Both
 /// hosts serve it.
-pub const FRONTEND: &str = "src-tauri/frontend";
+pub(crate) const FRONTEND: &str = "src-tauri/frontend";
 
 /// The frontend file a request path names, as the host resolves it: the query left off, dot
 /// segments removed, `/` naming `app.html`. `None` for a path written any other way (an
@@ -523,7 +523,7 @@ fn frontend_name(path: &str) -> Option<String> {
 /// through a symbolic link is never followed. A frontend file served with an `ETag` or
 /// `Last-Modified` is refused: those depend on the file's content and time, so recording the
 /// file this way would hide them.
-pub fn frontend_response(
+pub(crate) fn frontend_response(
     recorded: &mut Json,
     method: &str,
     path: &str,
@@ -596,7 +596,7 @@ pub fn frontend_response(
 }
 
 /// `name=value` of every cookie a response sets, joined for a `Cookie` header.
-pub fn cookies(response: &Response) -> String {
+pub(crate) fn cookies(response: &Response) -> String {
     response
         .header_values("set-cookie")
         .iter()

@@ -1,6 +1,6 @@
-//! `sylvia_base::winreg` against `vectors/generate_winreg_vectors.py` (Windows only): the
-//! same raw values are written with `reg import` into a scratch current-user key, then read
-//! through the real registry calls, and each result must be Python's `winreg.QueryValueEx`.
+//! `sylvia_base::winreg` against the values 0.4.1 read (Windows only): the same raw values are
+//! written with `reg import` into a scratch current-user key, then read through the real
+//! registry calls, and each result must be the recorded one.
 
 #![cfg(windows)]
 
@@ -58,8 +58,8 @@ fn import(subkey: &str, values: &[J]) {
     assert!(imported.status.success(), "{}", String::from_utf8_lossy(&imported.stderr));
 }
 
-/// Python's result as the port reports it: strings and numbers of the types Sylvia reads,
-/// other types refused by type, an `OSError` by its `winerror`.
+/// The recorded result: strings and numbers of the types Sylvia reads, other types refused by
+/// type, an error by its Windows error code.
 fn expected(result: &J) -> Result<Value, Error> {
     if let Some(code) = result.get("error") {
         return Err(Error::Os(code.as_i64().unwrap() as i32));
@@ -90,7 +90,7 @@ fn values_read_like_python_winreg() {
             assert_eq!(key.query_value_ex(name), expected(&case["result"]), "{name}");
             if let (Some(kind), Some(data)) = (case["kind"].as_u64(), case["data"].as_str()) {
                 // The stored bytes come back first; Windows adds a NUL to a string stored
-                // without one, which CPython sees the same way.
+                // without one.
                 let (returned_kind, returned) = key.query_raw(name).unwrap();
                 assert_eq!(returned_kind, kind as u32, "{name}");
                 assert!(returned.starts_with(&hex::decode(data).unwrap()), "{name}: {returned:?}");

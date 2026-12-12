@@ -1,6 +1,4 @@
-//! `json::loads_bytes`, `text::splitlines` and `text::isidentifier` against what 0.4.1 gave,
-//! recorded from its Python. (Its replacement-template cases went with Python's `re` templates in
-//! #629: a Plan title is now inserted as written.)
+//! `json::loads_bytes`, `text::splitlines` and `text::isidentifier` against what 0.4.1 gave.
 
 use serde_json::json;
 use sylvia_base::{json, text, Json};
@@ -50,10 +48,10 @@ fn loads_bytes_matches_python() {
         let result = json::loads_bytes(&data);
         let agrees = match (&result, case["outcome"][0].as_str().unwrap()) {
             // Intended (differences.md, "JSON"): bytes that encode a surrogate do not decode, in
-            // UTF-8 (where Python's `surrogatepass` read them) or UTF-16. Python then read or
+            // UTF-8 (where 0.4.1 read them) or UTF-16. 0.4.1 then read or
             // refused the text as JSON; Sylvia refuses the bytes.
             (Err(error), _) if encodes_surrogate(&data) => error.error_type == Some("UnicodeDecodeError"),
-            // Row 3: Python holds a lone surrogate, which a Rust string cannot.
+            // Row 3: 0.4.1 held a lone surrogate, which a Rust string cannot.
             (Err(error), "row 3") => error.error_type.is_none(),
             (Ok(value), "ok") => *value == case["outcome"][1],
             (Err(error), class) => {

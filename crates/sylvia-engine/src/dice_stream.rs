@@ -33,7 +33,7 @@ impl std::fmt::Debug for DiceStream {
 }
 
 impl DiceStream {
-    /// The stream for an integer seed (the module documentation's seeding).
+    /// The stream for an integer seed, as the module documentation describes.
     pub fn from_i128(seed: i128) -> Self {
         let magnitude = seed.unsigned_abs();
         let used = (4 - magnitude.leading_zeros() as usize / 32).max(1);
@@ -45,11 +45,6 @@ impl DiceStream {
 
     /// The stream for a non-negative seed.
     pub fn from_u64(seed: u64) -> Self {
-        Self::from_i128(i128::from(seed))
-    }
-
-    /// The stream for a seed in the `i64` range (its absolute value is used).
-    pub fn from_i64(seed: i64) -> Self {
         Self::from_i128(i128::from(seed))
     }
 

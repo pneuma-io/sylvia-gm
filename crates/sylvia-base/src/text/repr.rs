@@ -1,5 +1,4 @@
-//! Quoting a text for a message, the way 0.4.1 quoted it (`repr`), and which characters it shows
-//! as they are.
+//! Quoting a text for a message, and which characters the quoting shows as they are.
 
 use std::fmt::Write as _;
 
@@ -31,9 +30,7 @@ const FORMAT: &[(u32, u32)] = &[
 ];
 
 /// Whether [`repr`] shows `character` as it is. Not shown: controls, whitespace other than the
-/// ASCII space, format characters, private-use characters and noncharacters. 0.4.1 also escaped
-/// characters unassigned in Unicode 15.0, which this shows as they are
-/// (`docs/rust-port/differences.md`, "Text and numbers").
+/// ASCII space, format characters, private-use characters and noncharacters.
 pub fn is_printable(character: char) -> bool {
     let code = u32::from(character);
     if character == ' ' {
@@ -48,9 +45,7 @@ pub fn is_printable(character: char) -> bool {
         || code & 0xfffe == 0xfffe)
 }
 
-/// `repr(text)`.
-///
-/// Single quotes unless the text has a single quote and no double quote; backslash escapes
+/// `text` quoted for a message: single quotes unless the text has a single quote and no double quote; backslash escapes
 /// for the quote, `\`, tab, newline and carriage return; `\xNN` for other ASCII controls and
 /// DEL; non-ASCII characters as they are when printable, otherwise `\xNN`, `\uNNNN` or
 /// `\UNNNNNNNN`.
@@ -87,9 +82,9 @@ pub fn repr(text: &str) -> String {
     out
 }
 
-/// `repr(value)` for a JSON value as `json.loads` gives it to Python: `None`, `True`/`False`,
-/// integers, floats as [`crate::json::float_repr`] writes them (which is Python's `repr`),
-/// strings as [`repr`], lists as `[a, b]` and dicts as `{'key': value}` in their key order.
+/// A JSON value quoted for a message: `None`, `True`/`False`, integers, floats as
+/// [`crate::json::float_repr`] writes them, strings as [`repr`], lists as `[a, b]` and objects
+/// as `{'key': value}` in their key order. Saved messages and model prompts carry this form.
 pub fn repr_json(value: &crate::Json) -> String {
     let mut out = String::new();
     write_json(&mut out, value);
@@ -138,8 +133,8 @@ fn write_json(out: &mut String, value: &crate::Json) {
     }
 }
 
-/// `"%.200R" % text`: the repr cut to its first 200 characters, as several CPython error
-/// messages format their argument (the closing quote is lost when the cut falls before it).
+/// [`repr`] cut to its first 200 characters, as several refusal messages quote their argument
+/// (the closing quote is lost when the cut falls before it).
 pub fn repr_200(text: &str) -> String {
     repr(text).chars().take(200).collect()
 }

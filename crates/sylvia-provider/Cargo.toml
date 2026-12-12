@@ -26,9 +26,12 @@ getrandom.workspace = true
 sha2.workspace = true
 hex.workspace = true
 reqwest.workspace = true
-# The same hyper reqwest uses, only to tell httpx's protocol errors apart (`net::httpx_get`). Added by lane 1.
+# The same hyper reqwest uses, to tell protocol errors apart (`net`, `download`).
 hyper.workspace = true
+# The proxy matcher reqwest itself uses (`proxy::Proxies`); already in the build through reqwest.
+hyper-util = { workspace = true, features = ["client-proxy"] }
 url.workspace = true
+httpdate.workspace = true
 # The downloads' trust (`download::Trust::System`): rustls itself for the preconfigured client.
 rustls.workspace = true
 

@@ -150,11 +150,11 @@ impl ConfigFailure {
     }
 }
 
-impl From<crate::proxy::ProxyError> for ConfigFailure {
-    fn from(error: crate::proxy::ProxyError) -> Self {
+impl From<crate::net::ClientError> for ConfigFailure {
+    fn from(error: crate::net::ClientError) -> Self {
         match error {
-            crate::proxy::ProxyError::Value(message) => Self::Invalid(message),
-            crate::proxy::ProxyError::Internal(message) => Self::InvalidUrl(message),
+            crate::net::ClientError::Proxy(error) => Self::Invalid(error.to_string()),
+            crate::net::ClientError::Setup(message) => Self::InvalidUrl(message),
         }
     }
 }

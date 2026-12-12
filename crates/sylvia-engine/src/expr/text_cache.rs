@@ -1,14 +1,12 @@
-//! A bounded least-recently-used cache keyed by expression text: `functools.lru_cache(maxsize=N)`
-//! over a one-argument function of a `str`.
+//! A bounded least-recently-used cache keyed by expression text.
 //!
-//! As `lru_cache` does, it keeps only results the function returned. An error is not stored, so
-//! the next call computes it again. A hit makes its entry the most recent, and an insertion past
-//! the bound drops the least recent. It is safe to share between threads, as `lru_cache` is.
+//! It keeps only results that succeeded: an error is not stored, so the next call computes it
+//! again. A hit makes its entry the most recent, and an insertion past the bound drops the least
+//! recent.
 
 use indexmap::IndexMap;
 use std::sync::{Mutex, PoisonError};
 
-/// One cache: at most `bound` entries.
 pub struct TextCache<V> {
     bound: usize,
     /// Created on first use, so a cache can be a `static`.
@@ -16,7 +14,6 @@ pub struct TextCache<V> {
 }
 
 impl<V: Clone> TextCache<V> {
-    /// An empty cache of at most `bound` entries.
     pub const fn new(bound: usize) -> Self {
         Self { bound, entries: Mutex::new(None) }
     }
@@ -32,7 +29,7 @@ impl<V: Clone> TextCache<V> {
                 return Ok(entries[last].clone());
             }
         }
-        // Computed without the lock, as `lru_cache` calls the function outside its own.
+        // Computed without the lock, so a slow parse doesn't block other threads.
         let value = compute(text)?;
         let mut guard = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
         let entries = guard.get_or_insert_with(IndexMap::new);
@@ -44,12 +41,10 @@ impl<V: Clone> TextCache<V> {
         Ok(value)
     }
 
-    /// How many entries are kept.
     pub fn len(&self) -> usize {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner).as_ref().map_or(0, IndexMap::len)
     }
 
-    /// Whether nothing is kept.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }

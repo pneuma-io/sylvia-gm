@@ -12,9 +12,9 @@ use crate::claude_provider::ClaudeProvider;
 use crate::config::ConfigFailure;
 use crate::gemini::GeminiProvider;
 use crate::http::HttpTransport;
+use crate::net::ClientError;
 use crate::openai_compat::{OpenAICompatProvider, SdkEnvironment};
 use crate::provider::Provider;
-use crate::proxy::ProxyError;
 use crate::registry::ProviderFactory;
 use crate::routes::inference_base_url;
 use crate::types::{transport, ModelInfo, ProviderConfig, TimeoutConfig};
@@ -30,7 +30,7 @@ fn value_error(message: impl Into<String>) -> CodedError {
 }
 
 /// Builds the HTTP client for one provider, from that provider's timeouts.
-pub type ClientBuilder = dyn Fn(&TimeoutConfig) -> Result<Arc<dyn HttpTransport>, ProxyError> + Send + Sync;
+pub type ClientBuilder = dyn Fn(&TimeoutConfig) -> Result<Arc<dyn HttpTransport>, ClientError> + Send + Sync;
 
 /// The product's factory.
 pub struct DefaultProviderFactory {

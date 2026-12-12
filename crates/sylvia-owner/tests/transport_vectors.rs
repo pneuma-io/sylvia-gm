@@ -2,8 +2,7 @@
 //! `HttpsTransport` and dictation's model download) against the scenarios recorded from Python's
 //! `urllib` by `vectors/generate_urllib_vectors.py` (CPython 3.12.11, OpenSSL 3.0).
 //!
-//! The pure proxy rules (`no_proxy`, the registry override list and its wildcards, reading a
-//! proxy setting) are compared directly. Every scenario is replayed against a local CONNECT
+//! Every scenario is replayed against a local CONNECT
 //! proxy and TLS server that follow the same script as the generator's: the real
 //! `HttpsTransport` (through `metadata_bytes`) and the real `prepare_model` (through
 //! `ModelDownload`) are the clients. Their outcomes must be Python's, except the rows in
@@ -26,9 +25,7 @@ use sylvia_owner::dictation::{
     prepare_model, Failure as SpeechFailure, Fetch, Model, ModelFactory, ModelSpec, Raised, Runtime, Sound,
 };
 use sylvia_provider::download::{system_verifier, SystemVerifier, Trust};
-use sylvia_provider::proxy::{
-    bypass_environment, bypass_override, parse_proxy, wildcard, ProxySource, SystemProxies,
-};
+use sylvia_provider::proxy::{Proxies, ProxySettings};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 /// Scenarios whose outcome deliberately differs from Python's, with the outcome and how many
@@ -235,14 +232,9 @@ fn serve(
     (port, seen)
 }
 
-fn proxies(port: u16, credentials: &str) -> SystemProxies {
+fn proxies(port: u16, credentials: &str) -> ProxySettings {
     let url = format!("http://{credentials}127.0.0.1:{port}");
-    let source = ProxySource {
-        environment: vec![("https_proxy".into(), url.clone()), ("http_proxy".into(), url)],
-        windows: cfg!(windows),
-        registry: None,
-    };
-    SystemProxies::from_source(&source, None)
+    ProxySettings { http: url.clone(), https: url, ..ProxySettings::default() }
 }
 
 /// A header's value in a request head, by name without case.
@@ -306,52 +298,6 @@ impl Runtime for DownloadRuntime {
     fn disk_free(&mut self, _path: &Path) -> std::io::Result<u64> {
         Ok(1_000_000_000_000)
     }
-}
-
-#[test]
-fn proxy_rules_match_python() {
-    let v = vectors();
-    let mut failures = Vec::new();
-    for case in v["bypass_environment"].as_array().unwrap() {
-        let (host, no_proxy) = (case["host"].as_str().unwrap(), case["no_proxy"].as_str().unwrap());
-        let proxies: Vec<(String, String)> =
-            if no_proxy.is_empty() { Vec::new() } else { vec![("no".into(), no_proxy.into())] };
-        if bypass_environment(host, &proxies) != case["bypass"].as_bool().unwrap() {
-            failures.push(format!("bypass_environment {case}"));
-        }
-    }
-    for case in v["bypass_override"].as_array().unwrap() {
-        if bypass_override(case["host"].as_str().unwrap(), case["override"].as_str().unwrap())
-            != case["bypass"].as_bool().unwrap()
-        {
-            failures.push(format!("override {case}"));
-        }
-    }
-    for case in v["fnmatch"].as_array().unwrap() {
-        if wildcard(case["name"].as_str().unwrap(), case["pattern"].as_str().unwrap())
-            != case["match"].as_bool().unwrap()
-        {
-            failures.push(format!("wildcard {case}"));
-        }
-    }
-    for case in v["parse_proxy"].as_array().unwrap() {
-        // Python's `_parse_proxy` also gave the proxy's scheme, which no route uses.
-        let got = match parse_proxy(case["proxy"].as_str().unwrap()) {
-            Ok((user, password, hostport)) => json!({"ok": [user, password, hostport]}),
-            Err(message) => json!({"error": message}),
-        };
-        let expected = match (case.get("ok"), case.get("error")) {
-            (Some(ok), _) => json!({"ok": [ok[1], ok[2], ok[3]]}),
-            (None, Some(_)) => {
-                json!({"error": format!("proxy URL with no authority: {:?}", case["proxy"].as_str().unwrap())})
-            }
-            (None, None) => unreachable!(),
-        };
-        if got != expected {
-            failures.push(format!("parse_proxy {case}: {got}"));
-        }
-    }
-    assert!(failures.is_empty(), "{} differ:\n{}", failures.len(), failures.join("\n"));
 }
 
 #[test]
@@ -483,16 +429,15 @@ fn the_registry_proxy_and_its_override_list_route_requests() {
     let cancel = Cancel::default();
     let (port, seen) = serve(&runtime, &pki, &steps, cancel.clone());
     let registry = move || {
-        let source = ProxySource {
-            environment: Vec::new(),
-            windows: true,
-            registry: Some((1, format!("127.0.0.1:{port}"))),
-        };
-        SystemProxies::from_source(&source, Some((true, "<local>;*.githubusercontent.com".into())))
+        ProxySettings::from_internet_settings(&format!("127.0.0.1:{port}"), "<local>;*.githubusercontent.com")
     };
-    let proxies = registry();
-    let through = |host: &str| proxies.route("https", host).unwrap().map(|route| route.url);
-    assert_eq!(through("api.github.com"), Some(format!("http://127.0.0.1:{port}")));
+    let proxies = Proxies::new(&registry()).unwrap();
+    let through = |host: &str| {
+        proxies
+            .for_url(&sylvia_provider::request_url::Url::parse(&format!("https://{host}/")).unwrap())
+            .map(String::from)
+    };
+    assert_eq!(through("api.github.com"), Some(format!("http://127.0.0.1:{port}/")));
     assert_eq!(through("release-assets.githubusercontent.com"), None);
     assert_eq!(through("localhost"), None);
     let transport = HttpsTransport::with_settings(Trust::Only(pki.ca.clone()), Box::new(registry));
