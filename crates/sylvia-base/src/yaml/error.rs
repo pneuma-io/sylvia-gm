@@ -1,9 +1,8 @@
-//! What reading or writing YAML fails with, and the position a message names.
+//! What reading YAML fails with, and the position a message names.
 
 use std::sync::Arc;
 
-/// Why a text did not load or a value did not write. The text is the whole message, with the
-/// position it concerns.
+/// Why a text did not load. The text is the whole message, with the position it concerns.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum YamlError {
     /// The text is not one YAML document: libyaml refused it, or an alias, anchor or second
@@ -15,9 +14,6 @@ pub enum YamlError {
     /// caller's [`super::Keys`] refuses.
     #[error("{0}")]
     Value(String),
-    /// A value [`super::safe_dump`] can't write.
-    #[error("{0}")]
-    Dump(String),
 }
 
 /// Where a node or a problem starts: the line and column a person sees, counted from 1, and the

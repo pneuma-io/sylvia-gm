@@ -266,7 +266,7 @@ impl Constructor<'_> {
         if self.options.keys == Keys::UniqueWrittenText {
             let mut seen: Vec<String> = Vec::new();
             for (key_node, _) in &written {
-                // A `=` key is not text here: 0.4.1 refused it.
+                // A `=` key is a value marker, not written text.
                 let key = match self.graph.node(*key_node).tag.as_str() {
                     "tag:yaml.org,2002:merge" => Value::Str("<<".into()),
                     "tag:yaml.org,2002:value" => return Err(self.key_refused(*key_node, None)),

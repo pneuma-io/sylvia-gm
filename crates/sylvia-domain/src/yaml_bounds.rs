@@ -16,8 +16,8 @@ pub struct YamlGraphLimits {
     pub maximum_depth: usize,
     pub maximum_nodes: usize,
     pub maximum_object_members: Option<usize>,
-    /// `count_mapping_keys`: count each key as a node (the default). When false, only the
-    /// mapping and its values count, and every key must be a text, merge or value scalar.
+    /// Count each key as a node. When false, only the mapping and its values count, and every
+    /// key must be a text, merge or value scalar.
     pub count_mapping_keys: bool,
 }
 
@@ -33,7 +33,7 @@ struct Measure<'g> {
 }
 
 impl Measure<'_> {
-    /// `measure(node, depth)`: the expanded node count and height, each shared node measured once.
+    /// The expanded node count and height of `node`, each shared node measured once.
     fn measure(&mut self, node: NodeId, depth: usize) -> Result<(usize, usize), YamlShapeError> {
         let limits = self.limits;
         if depth > limits.maximum_depth {
@@ -92,8 +92,8 @@ impl Measure<'_> {
     }
 }
 
-/// `validate_yaml_graph(root, maximum_depth=..., ...)`: count expanded alias occurrences without
-/// allocating or walking the expanded tree. Recursion is bounded by `maximum_depth`.
+/// Count expanded alias occurrences without allocating or walking the expanded tree. Recursion
+/// is bounded by `maximum_depth`.
 pub fn validate_yaml_graph(
     graph: &NodeGraph,
     root: NodeId,

@@ -249,11 +249,9 @@ fn safe_dump_writes_what_0_4_1_wrote() {
         let root = value_from_record(&dump["value"], &mut objects, &mut HashMap::new());
         let loaded = Loaded { root: Some(root), objects };
         let expected = dump["text"].as_str().expect("every vector dump succeeded");
-        match yaml::safe_dump(&loaded) {
-            Ok(text) if text == expected => {}
-            other => {
-                failures.push(format!("{}\n  expected {expected:?}\n  got      {other:?}", dump["value"]))
-            }
+        let text = yaml::safe_dump(&loaded);
+        if text != expected {
+            failures.push(format!("{}\n  expected {expected:?}\n  got      {text:?}", dump["value"]))
         }
     }
     assert!(wide < 20, "{wide} dumps hold integers beyond i64");
@@ -291,7 +289,7 @@ fn files_0_4_1_wrote_load_back_and_round_trip() {
         if value_record_root(&first) != dump["value"] {
             differently.push(text);
         }
-        let again = yaml::safe_load(&yaml::safe_dump(&first).unwrap()).unwrap();
+        let again = yaml::safe_load(&yaml::safe_dump(&first)).unwrap();
         assert_eq!(value_record_root(&first), value_record_root(&again), "{text:?}");
         loaded_count += 1;
     }
@@ -343,7 +341,7 @@ fn a_date_reached_twice_is_written_in_full() {
     let objects =
         vec![Object::Dict(vec![(Value::Str("a".into()), date.clone()), (Value::Str("b".into()), date)])];
     let loaded = Loaded { root: Some(Value::Dict(ObjectId(0))), objects };
-    assert_eq!(yaml::safe_dump(&loaded).unwrap(), "a: 2026-01-01\nb: 2026-01-01\n");
+    assert_eq!(yaml::safe_dump(&loaded), "a: 2026-01-01\nb: 2026-01-01\n");
 }
 
 /// A file's messages name the file.

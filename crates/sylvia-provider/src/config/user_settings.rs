@@ -114,8 +114,7 @@ fn create_temporary(folder: &Path) -> std::io::Result<(std::fs::File, PathBuf)> 
 /// then move it over them; a failure removes the temporary file and keeps the original.
 fn replace(path: &Path, document: &Data) -> Result<(), WriteFailure> {
     let loaded = document.to_loaded();
-    let payload =
-        yaml::safe_dump(&loaded).map_err(|error| WriteFailure::Failure(ConfigFailure::Yaml(error)))?;
+    let payload = yaml::safe_dump(&loaded);
     let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
     std::fs::create_dir_all(&folder)?;
     let (mut file, temporary) = create_temporary(&folder)?;
