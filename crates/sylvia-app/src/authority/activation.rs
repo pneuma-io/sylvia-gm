@@ -19,7 +19,8 @@
 //! before it returns the state unchanged.
 
 use super::actions::ActionError;
-use super::common::{coded, rejected};
+use super::common::coded;
+use crate::common::rejected_with;
 use std::future::Future;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::{activation_payload_sha256, ActivationCommand, ActivationResult};
@@ -63,17 +64,16 @@ where
     Fut: Future<Output = Result<Json, ActionError>> + Send,
 {
     if command.migration_id().starts_with("compatible-update-") != compatible_update {
-        return Err(rejected(
+        return Err(rejected_with(
             "Compatible update migration identities are reserved for reviewed adoption",
             "reserved_migration_identity",
-        )
-        .into());
+        ));
     }
     let _operation = store.operation()?;
     let campaign_id = command.campaign_id().to_owned();
     let pending = campaign_id.clone();
     if store.call(move |store| store.mechanics_choice_is_pending(&pending)).await? {
-        return Err(rejected("Campaign is awaiting a mechanics choice", "mechanics_choice_pending").into());
+        return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
     }
     let payload_sha256 = activation_payload_sha256(command);
     let activation_id = command.activation_id().to_owned();
@@ -95,13 +95,13 @@ where
         return Err(coded("StaleRevision", "Activation expected revision is stale").into());
     }
     if basis.current.lock_id != command.expected_lock_id() {
-        return Err(rejected("Activation expected lock is stale", "command_rejected").into());
+        return Err(rejected_with("Activation expected lock is stale", "command_rejected"));
     }
     if !basis.completed {
-        return Err(rejected("Activation requires a completed TURN", "command_rejected").into());
+        return Err(rejected_with("Activation requires a completed TURN", "command_rejected"));
     }
     if basis.candidate.closure_sha256() != candidate.closure_sha256() {
-        return Err(rejected("Activation candidate changed", "command_rejected").into());
+        return Err(rejected_with("Activation candidate changed", "command_rejected"));
     }
     let migrated = migrate(basis.state.clone()).await?;
     let migrated_state = crate::package_library::run_migration_outside_sqlite(&basis.state, |_| migrated)?;

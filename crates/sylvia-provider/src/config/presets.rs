@@ -1,5 +1,4 @@
-//! `_PROVIDER_PRESETS` (`config/provider_settings.py`): the shipped services the Models surface
-//! offers, generated from the Python reference (`src/generate_tables.py`).
+//! The shipped services the Models page offers, listed in `presets_table.rs`.
 
 use super::Data;
 
@@ -22,18 +21,18 @@ pub struct Preset {
 #[path = "presets_table.rs"]
 mod table;
 
-/// Every preset in Python's order.
+/// Every preset, in the Models page's order.
 pub fn presets() -> &'static [Preset] {
     table::PRESETS
 }
 
-/// `_PROVIDER_PRESETS.get(preset_id)`.
+/// The preset with this id.
 pub fn preset(preset_id: &str) -> Option<&'static Preset> {
     table::PRESETS.iter().find(|preset| preset.id == preset_id)
 }
 
 impl Preset {
-    /// `{"provider_id": id, **preset}`, keys in Python's order.
+    /// The preset as the page reads it, `provider_id` first.
     pub fn projection(&self) -> Data {
         let text = |value: &str| Data::Str(value.to_owned());
         let mut pairs = vec![

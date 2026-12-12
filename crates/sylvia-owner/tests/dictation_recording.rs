@@ -1,7 +1,7 @@
 //! A whole dictation through the worker's own path on the shipped native libraries: SAPI speech
 //! played into `Recording` as capture blocks, `Recording::stop`'s WAV, then `transcribe` with the
-//! speech runtime's model factory, against Python's `Recording` and `local_dictation.transcribe`
-//! on the same blocks (`vectors/generate_dictation_recording_vectors.py`). No audio device is
+//! speech runtime's model factory, against the recorded vectors for the same blocks
+//! (`tests/vectors/dictation_recording_vectors.json`). No audio device is
 //! opened. Windows, `dictation` feature, never part of check.sh (see the dictation check in
 //! docs/rust-port/README.md).
 //!

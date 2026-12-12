@@ -1,9 +1,8 @@
-//! The `sylvia_gm.main` command line: product information and the explicit local browser
-//! launch. Two programs run it: the `sylvia-gm` executable, and `sylvia-gm-owner --webui`, the
-//! launch the README documents (Python's frozen owner ran `sylvia_gm.main` for `--webui`).
+//! The WebUI command line: product information and the explicit local browser launch. Two
+//! programs run it: the `sylvia-gm` executable, and `sylvia-gm-owner --webui`, the launch the
+//! README documents.
 //!
-//! The WebUI host starts `sylvia-gm-owner` from the running program's own folder, the Rust
-//! counterpart of Python's `sys.executable -m sylvia_gm.interfaces.owner_process`; run from the
+//! The WebUI host starts `sylvia-gm-owner` from the running program's own folder; run from the
 //! owner, that is the owner itself. `SYLVIA_GM_OWNER_EXECUTABLE` names another owner, as it does
 //! for the desktop shell.
 
@@ -117,7 +116,7 @@ fn owner_program() -> PathBuf {
 
 /// The frontend: `webui` in a packaged build's staged resources folder
 /// ([`sylvia_base::resources`]) or beside the program, else the source checkout's
-/// `src-tauri/frontend` (Python's `parents[3] / "src-tauri" / "frontend"`).
+/// `src-tauri/frontend`.
 fn frontend() -> PathBuf {
     let staged = sylvia_base::resources::packaged_root().map(|root| root.join("webui"));
     let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|folder| folder.join("webui")));

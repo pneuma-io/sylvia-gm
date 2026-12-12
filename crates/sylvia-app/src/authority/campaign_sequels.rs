@@ -12,6 +12,7 @@
 
 use super::content_reads::active_dm_context;
 use crate::bundled_packages::BundledPackages;
+use crate::common::{rejected, rejected_with};
 use std::collections::HashSet;
 use std::sync::Arc;
 use sylvia_base::{Json, JsonMap};
@@ -28,10 +29,6 @@ use sylvia_domain::session::{
 use sylvia_domain::value_ops::py_type_name;
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
-
-fn rejected(message: &str) -> StoreError {
-    super::common::rejected(message, "command_rejected")
-}
 
 fn coded(kind: &'static str, message: &str) -> StoreError {
     StoreError::Coded(sylvia_store::error::authority_coded(kind, message))
@@ -129,10 +126,7 @@ fn preview(
         return Err(rejected("This ending does not support later adventures with this party"));
     }
     if store.pending_mechanics_action(campaign_id)?.is_some() {
-        return Err(super::common::rejected(
-            "Campaign is awaiting a mechanics choice",
-            "mechanics_choice_pending",
-        ));
+        return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
     }
     if store.interruptions(campaign_id)?.iter().any(|item| item.retryable)
         || store.pending_player_response(campaign_id)?.is_some()
@@ -196,7 +190,7 @@ fn preview(
         if error.is_value_error() {
             rejected(error.message())
         } else {
-            error.into()
+            error
         }
     })?;
     let prepared = object(&prepared);

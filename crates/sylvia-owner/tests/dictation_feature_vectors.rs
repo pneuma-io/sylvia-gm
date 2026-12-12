@@ -1,8 +1,7 @@
-//! The parts of faster-whisper's log-Mel features computed in Rust, against vectors from the
-//! Python snapshot, bit for bit (`vectors/generate_dictation_feature_vectors.py`: NumPy 2.5.4 on
-//! Windows x86-64): the Hann window, the Mel filter bank, `np.fft.rfft` and complex64 `np.abs`.
-//! The full features need NumPy's OpenBLAS and are checked by `dictation_native` (the
-//! `dictation` feature).
+//! The parts of faster-whisper's log-Mel features computed in Rust, against recorded vectors,
+//! bit for bit (`tests/vectors/dictation_feature_vectors.json`: NumPy 2.5.4 on Windows x86-64):
+//! the Hann window, the Mel filter bank, `np.fft.rfft` and complex64 `np.abs`. The full features
+//! need NumPy's OpenBLAS and are checked by `dictation_native` (the `dictation` feature).
 #![cfg(windows)]
 
 use serde_json::Value as J;

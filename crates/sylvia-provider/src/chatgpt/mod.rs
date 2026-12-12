@@ -12,7 +12,7 @@
 //! A turn that ends in prose keeps its thread too, and the next request that repeats the prose
 //! continues it with a further turn.
 //!
-//! The stream and each attempt are [`generator`] bodies whose last steps keep or close the
+//! The stream and each attempt are `generator` bodies whose last steps keep or close the
 //! thread and write the reuse and lifecycle audits: an error or the end runs the same steps. A
 //! stream dropped mid-turn stops and closes the child from a guard, which cannot await those
 //! audits.

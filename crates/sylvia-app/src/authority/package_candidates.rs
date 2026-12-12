@@ -2,6 +2,7 @@
 //! `compare_package_candidates`: static reads of one installed package candidate's exact closure,
 //! never campaign data.
 
+use crate::common::{rejected, rejected_with};
 use crate::package_runtime::{
     load_bounded_runtime_yaml, PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
 };
@@ -11,14 +12,6 @@ use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::package_library::{parse_gameplay_support_bytes, GAMEPLAY_SUPPORT_PATH};
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
-
-fn rejected_with(message: &str, code: &str) -> StoreError {
-    DomainError::command_rejected_with(message, code, Vec::new()).into()
-}
-
-fn rejected(message: &str) -> StoreError {
-    DomainError::command_rejected(message).into()
-}
 
 fn object(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect())

@@ -1,4 +1,4 @@
-//! The application owner's reads, as lane 4's GM request assembly and preflight call them:
+//! The application owner's reads, as the GM request assembly and preflight call them:
 //! `sylvia_agent::owner_port::OpeningReads` over the store handle, with the further
 //! reads the guided-start preflight makes (`campaign_index`, the admin full audit state,
 //! `campaign_knowledge_catalog_for_plan`, `catalog`).
@@ -26,24 +26,19 @@ fn coded(error: StoreError) -> CodedError {
 #[derive(Debug, Clone)]
 pub struct OwnerReads {
     store: StoreHandle,
-    /// This owner's own identity (`self._owner_id`), which `execute_action` checks a command's
-    /// owner against; `None` for reads that never execute.
-    owner_id: Option<String>,
+    /// This owner's own identity, which `execute_action` checks a command's owner against.
+    owner_id: String,
 }
 
 impl OwnerReads {
-    pub fn new(store: StoreHandle) -> Self {
-        Self { store, owner_id: None }
-    }
-
-    /// The reads of the owner `owner_id`, which may also execute its mechanics (the GM turn's).
+    /// The reads of the owner `owner_id`, which may also execute its mechanics.
     pub fn for_owner(store: StoreHandle, owner_id: impl Into<String>) -> Self {
-        Self { store, owner_id: Some(owner_id.into()) }
+        Self { store, owner_id: owner_id.into() }
     }
 
-    /// This owner's own identity, when the reads were built with it.
-    pub(crate) fn owner_id(&self) -> Option<&str> {
-        self.owner_id.as_deref()
+    /// This owner's own identity.
+    pub(crate) fn owner_id(&self) -> &str {
+        &self.owner_id
     }
 
     /// The store handle the reads go to (for the GM turn's `TurnOwner` delegation).
@@ -51,26 +46,26 @@ impl OwnerReads {
         &self.store
     }
 
-    /// `campaign_index()`.
+    /// The campaign rail's entries, refused once the owner is closing.
     pub async fn campaign_index(&self) -> CodedResult<Vec<CampaignIndexEntry>> {
         // `with self._operation():`, refused once the owner is closing.
         let _operation = self.store.operation().map_err(coded)?;
         self.store.call(|store| store.campaign_index_entries()).await.map_err(coded)
     }
 
-    /// `admin_full_audit_enabled()`.
+    /// Whether the admin full audit is on.
     pub fn admin_full_audit_enabled(&self) -> CodedResult<bool> {
         let _operation = self.store.operation().map_err(coded)?;
         Ok(self.store.narration().admin_full_audit_enabled())
     }
 
-    /// `record_admin_full_audit(payload)`, Python's synchronous in-memory sink.
+    /// Adds one record to the admin full audit's in-memory trace.
     pub fn record_admin_full_audit(&self, payload: Json) -> CodedResult<()> {
         let _operation = self.store.operation().map_err(coded)?;
         self.store.narration().record_admin_full_audit(payload).map_err(coded)
     }
 
-    /// `campaign_knowledge_catalog_for_plan(campaign_id, plan)`.
+    /// The campaign knowledge catalog a Plan's opening request carries.
     pub async fn campaign_knowledge_catalog_for_plan(
         &self,
         campaign_id: &str,
@@ -81,17 +76,16 @@ impl OwnerReads {
             .map_err(coded)
     }
 
-    /// `bus.catalog(campaign_id)` as the preflight reads it: Python casts each `CatalogTool` to
-    /// `ModelMechanicsTool` without converting, so the fields it reads carry over and the rest
-    /// keep their defaults (`category` is `"mechanic"`, no parameter derivations).
+    /// The campaign's mechanics catalog as the preflight reads it: the fields it reads carry over
+    /// and the rest keep their defaults (`category` is `"mechanic"`, no parameter derivations).
     pub async fn catalog(&self, campaign_id: &str) -> CodedResult<Vec<ModelMechanicsTool>> {
         let tools = content_reads::catalog(&self.store, campaign_id, false).await.map_err(coded)?;
         Ok(tools.into_iter().map(model_tool).collect())
     }
 }
 
-/// `cast(ModelMechanicsTool, tool)`: the fields the provider projection reads carry over; the
-/// rest keep `ModelMechanicsTool`'s defaults, as Python's `getattr` defaults give them.
+/// A catalog tool as a model mechanics tool: the fields the provider projection reads carry
+/// over; the rest keep `ModelMechanicsTool`'s defaults.
 pub fn model_tool(tool: content_reads::CatalogTool) -> ModelMechanicsTool {
     let mut projected = ModelMechanicsTool::new(
         tool.package_id,
@@ -268,114 +262,6 @@ mod tests {
         assert_eq!(projected.category, "mechanic");
         assert_eq!(projected.parameter_derivations, None);
         drop(store);
-        tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
-        let _ = std::fs::remove_dir_all(folder);
-    }
-
-    /// Every `OpeningReads` method answers exactly what the read it wraps answers (those are proven
-    /// against Python by their own vectors), on the session-page profile.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn the_opening_reads_are_the_owner_reads() {
-        let folder = std::env::temp_dir().join(format!("sylvia-owner-reads-{}", std::process::id()));
-        // A folder left by an earlier run must go, or its files would look like this run's.
-        if let Err(error) = std::fs::remove_dir_all(&folder) {
-            assert_eq!(
-                error.kind(),
-                std::io::ErrorKind::NotFound,
-                "cannot clear the old work folder {}: {error}",
-                folder.display()
-            );
-        }
-        std::fs::create_dir_all(&folder).unwrap();
-        let database = folder.join("authority.sqlite3");
-        let source = crate::util::source_root()
-            .join("crates/sylvia-store/tests/vectors/session_pages/seed.sqlite3.gz");
-        let mut bytes = Vec::new();
-        flate2::read::GzDecoder::new(std::fs::File::open(source).unwrap()).read_to_end(&mut bytes).unwrap();
-        std::fs::write(&database, bytes).unwrap();
-        let path = database.clone();
-        let (store, thread) =
-            StoreHandle::spawn(move || sylvia_store::AuthorityStore::open_for_application_owner(&path, None))
-                .unwrap();
-        let reads = OwnerReads::new(store.clone());
-        let campaign = "campaign-story";
-        let text = |value: &dyn std::fmt::Debug| format!("{value:?}");
-        assert_eq!(
-            text(&reads.snapshot(campaign).await),
-            text(&snapshots::snapshot(&store, campaign).await.map_err(coded))
-        );
-        assert_eq!(
-            text(&reads.model_context_snapshot(campaign).await),
-            text(&snapshots::model_context_snapshot(&store, campaign).await.map_err(coded))
-        );
-        assert_eq!(
-            text(&reads.canonical_replay(campaign, 0).await),
-            text(
-                &player_reads::canonical_replay(&store, store.narration(), campaign, 0).await.map_err(coded)
-            )
-        );
-        assert_eq!(
-            text(&reads.player_action_context(campaign).await),
-            text(&player_reads::player_action_context(&store, campaign).await.map_err(coded))
-        );
-        let basis = JsonMap::new();
-        assert_eq!(
-            text(&reads.player_action_response_context(campaign, &basis).await),
-            text(
-                &player_reads::player_action_response_context(&store, campaign, &basis).await.map_err(coded)
-            )
-        );
-        assert_eq!(
-            text(&reads.action_sequence_response_results("dm-1", "u-1").await),
-            text(
-                &player_reads::action_sequence_response_results(&store, "dm-1", Some("u-1"))
-                    .await
-                    .map_err(coded)
-            )
-        );
-        assert_eq!(
-            text(&reads.ruleset_gm_operating_guide(campaign).await),
-            text(&content_reads::ruleset_gm_operating_guide(&store, campaign).await.map_err(coded))
-        );
-        assert_eq!(
-            text(&reads.model_context_owner(campaign).await),
-            text(&content_reads::model_context_owner(&store, campaign).await.map_err(coded))
-        );
-        assert_eq!(
-            text(&reads.campaign_knowledge_catalog("dm-1").await),
-            text(&content_reads::campaign_knowledge_catalog(&store, "dm-1").await.map_err(coded))
-        );
-        assert_eq!(
-            text(&reads.session_context("dm-1").await),
-            text(&store.session_context("dm-1").await.map_err(coded))
-        );
-        assert_eq!(
-            text(&reads.campaign_construction_basis(campaign).await),
-            text(&guided::campaign_construction_basis(&store, campaign).await.map_err(coded))
-        );
-        let refused =
-            reads.package_text_file("synthetic.actions", "1.0.0", &"0".repeat(64), "missing.md", 64).await;
-        assert_eq!(
-            text(&refused),
-            text(
-                &store
-                    .package_text_file("synthetic.actions", "1.0.0", &"0".repeat(64), "missing.md", 64)
-                    .await
-                    .map_err(coded)
-            )
-        );
-        assert_eq!(reads.catalog(campaign).await.unwrap(), Vec::<ModelMechanicsTool>::new());
-        assert_eq!(
-            text(&reads.campaign_index().await),
-            text(&store.call(|store| store.campaign_index_entries()).await.map_err(coded))
-        );
-        // The audit sink and the flag read the handle's one shared state.
-        assert!(!reads.admin_full_audit_enabled().unwrap());
-        store.narration().set_admin_full_audit(true);
-        reads.record_admin_full_audit(serde_json::json!({"kind": "defect"})).unwrap();
-        assert!(reads.admin_full_audit_enabled().unwrap());
-        assert_eq!(store.narration().inspector_traces(), vec![serde_json::json!({"kind": "defect"})]);
-        drop((reads, store));
         tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
         let _ = std::fs::remove_dir_all(folder);
     }

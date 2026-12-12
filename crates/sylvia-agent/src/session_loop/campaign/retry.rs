@@ -12,8 +12,7 @@ struct RetryProgress {
     narration_started: bool,
 }
 
-/// `_terminal_recovery_kind(context, failed_attempt_id)`: the one persisted terminal phase, if
-/// exactly one terminal names the attempt.
+/// The one persisted terminal phase, if exactly one terminal names the attempt.
 fn terminal_recovery_kind(context: &SessionContext, failed_attempt_id: &str) -> Option<String> {
     let terminals: Vec<&SessionMessage> = context
         .messages
@@ -70,7 +69,6 @@ impl crate::owner_port::LoopRetryNarration for LoopRetry<'_> {
 }
 
 impl LoopRetry<'_> {
-    /// `run_retry(retry_input, stream)`.
     async fn run_retry(
         &self,
         input: RetryNarrationInput,
@@ -322,9 +320,7 @@ impl SessionEvents for RetryEvents<'_> {
 }
 
 impl CampaignSessionLoop {
-    /// `retry(session_id, retry_id=..., narrator=..., provider_factory=..., interruption_id=...,
-    /// cancel=..., control=...)`: one manual Retry of an interrupted turn, through the owner's
-    /// `manual_retry`.
+    /// One manual Retry of an interrupted turn, through the owner's `manual_retry`.
     pub async fn retry(
         &self,
         session_id: &str,

@@ -27,6 +27,7 @@ use crate::campaign_rift::{
 };
 use crate::campaign_starting_world::materialize_starting_world;
 use crate::character_rules::campaign_character_state;
+use crate::common::{canonical, rejected};
 use crate::initial_character_state::{initialize_campaign_character_state, verify_placed_character};
 use crate::interview_content::require_active_ruleset;
 use crate::plan_snapshot::{retained_plan_snapshot, PlanSnapshotOwner};
@@ -42,9 +43,7 @@ use sylvia_domain::campaign_plan::{
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{member, python_text};
-use sylvia_domain::package_library::{
-    canonical_json_bytes, PackageCandidate, ParticipantArtifactDeclaration,
-};
+use sylvia_domain::package_library::{PackageCandidate, ParticipantArtifactDeclaration};
 use sylvia_store::{AuthorityStore, StoreError};
 
 use crate::library_sources::LibraryOwner;
@@ -197,10 +196,6 @@ fn is_unicode_error(error: &DomainError) -> bool {
 /// `except (OSError, UnicodeError, ValueError)`.
 fn content_failure(error: &DomainError) -> bool {
     is_os_error(error) || is_unicode_error(error) || error.is_value_error()
-}
-
-fn rejected(message: &str) -> DomainError {
-    DomainError::command_rejected(message)
 }
 
 fn selection_invalid() -> DomainError {
@@ -357,11 +352,10 @@ where
                     return Err(error);
                 }
                 if require_complete {
-                    return Err(rejected(&format!(
+                    return Err(rejected(format!(
                         "Required {role} {} at {} is unavailable",
                         reference.character_id, reference.path
-                    ))
-                    .into());
+                    )));
                 }
                 continue;
             }
@@ -415,7 +409,7 @@ pub fn require_completed_plan_characters<O: SelectionOwner>(
     let Some(sources) = sources.filter(|sources| {
         same_value(&Json::from(sources.closure_sha256.as_str()), &bindings["package_closure_sha256"])
     }) else {
-        return Err(rejected("Required Character Files need the Plan's exact package snapshot").into());
+        return Err(rejected("Required Character Files need the Plan's exact package snapshot"));
     };
     let primary = primary_entry(&candidate).expect("sources need a primary package");
     let policy = parse_starting_party_policy(&plan.payload["starting_party"])?;
@@ -440,7 +434,7 @@ where
         return Ok(None);
     };
     if setup_id != RIFT_TEMPLATE_ID {
-        return Err(rejected("The selected Plan uses an unsupported campaign setup").into());
+        return Err(rejected("The selected Plan uses an unsupported campaign setup"));
     }
     let template_path = format!("campaigns/{setup_id}/party-template.json");
     if sources.setting_paths.contains(&template_path) {
@@ -470,7 +464,7 @@ where
             entry.dependencies().iter().any(|dependency| dependency.kind() == "ruleset_snapshot")
         });
     if snapshot {
-        return Err(rejected("The selected Plan has no contained party template").into());
+        return Err(rejected("The selected Plan has no contained party template"));
     }
     Ok(Some(bundled.bundled_rift_template()?))
 }
@@ -494,7 +488,7 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
     let retained = bundled.selected_campaign_plan(storage_root, plan_id, Some(&validate))?;
     if let Some(required) = required_setup_id {
         if retained.setup_id.as_deref() != Some(required) {
-            return Err(rejected("The selected Plan does not use this campaign setup").into());
+            return Err(rejected("The selected Plan does not use this campaign setup"));
         }
     }
     let bindings = Json::Object(retained.plan.payload["bindings"].as_object().cloned().unwrap_or_default());
@@ -515,7 +509,7 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
     if !same_value(&Json::from(selected_ruleset_id.as_str()), &bindings["ruleset"]["id"])
         || !same_value(&Json::from(setting_id), &bindings["campaign_setting"]["id"])
     {
-        return Err(rejected("The selected Ruleset or Setting does not match this saved Plan").into());
+        return Err(rejected("The selected Ruleset or Setting does not match this saved Plan"));
     }
     // A saved Plan keeps its inherited bytes even when the source library has newer versions.
     let closure = &bindings["package_closure_sha256"];
@@ -533,7 +527,7 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
                     match retained_plan_snapshot(&SnapshotReads(owner), bundled, &payload) {
                         Ok(snapshot) => snapshot,
                         Err(error) if error.as_domain().is_value_error() => {
-                            return Err(rejected("The selected Campaign Plan snapshot is unavailable").into())
+                            return Err(rejected("The selected Campaign Plan snapshot is unavailable"))
                         }
                         Err(error) => return Err(error),
                     }
@@ -543,8 +537,10 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
             owner.install_package_archive(&snapshot, &install_id)?
         }
     };
-    let sources = campaign_plan_sources(owner, candidate.package_lock(), Some(setting_id))?
-        .ok_or_else(|| rejected("A saved Campaign Plan requires its installed Ruleset and Setting"))?;
+    let sources =
+        campaign_plan_sources(owner, candidate.package_lock(), Some(setting_id))?.ok_or_else(|| {
+            rejected::<DomainError>("A saved Campaign Plan requires its installed Ruleset and Setting")
+        })?;
     let read = (|| -> Result<(Vec<ReusableParticipant>, Option<JsonMap>), O::Error> {
         let primary = primary_entry(&candidate).ok_or_else(|| DomainError::uncaught("StopIteration", ""))?;
         let declarations = owner.exact_participant_declarations(
@@ -720,12 +716,6 @@ pub fn plan_with_interview_intent<O: LibraryOwner>(
 
 const NEWLINE: &str = "\n";
 
-/// `json.loads(canonical_json_bytes(value))`.
-fn canonical(value: &Json) -> Json {
-    let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    sylvia_base::json::loads(&text).expect("canonical JSON reads back")
-}
-
 /// `payload["gm_guidance"]["instructions"] += text`.
 fn append_instructions(payload: &mut Json, text: &str) {
     let instructions = &mut payload["gm_guidance"]["instructions"];
@@ -752,7 +742,7 @@ pub fn materialize_template_party<O: SelectionOwner>(
     intent: &JsonMap,
 ) -> Result<TemplateParty, O::Error> {
     let Some(template) = &selection.party_template else {
-        return Err(rejected("The selected Plan has no party template").into());
+        return Err(rejected("The selected Plan has no party template"));
     };
     let primary = selection
         .candidate
@@ -768,7 +758,7 @@ pub fn materialize_template_party<O: SelectionOwner>(
         None => None,
     };
     let (Some(primary), Some(declaration)) = (primary, declaration) else {
-        return Err(rejected("The party template's D&D campaign package is unavailable").into());
+        return Err(rejected("The party template's D&D campaign package is unavailable"));
     };
     let namespace = sha256_hex(operation_id.as_bytes())[..24].to_owned();
     let reusable: Vec<ReusableParticipant> = selection
@@ -800,12 +790,12 @@ pub fn materialize_template_party<O: SelectionOwner>(
     template_party.campaign_plan = plan.payload.clone();
     template_party.campaign_plan_markdown = plan.readable_markdown.clone();
     let Some(starting_party) = plan.payload.get("starting_party").filter(|value| value.is_object()) else {
-        return Err(rejected("The validated Campaign Plan starting party is unavailable").into());
+        return Err(rejected("The validated Campaign Plan starting party is unavailable"));
     };
     validate_rift_party_handoff(&template_party, starting_party)?;
     let Some(Json::Array(selected_party)) = template_party.canonical_input.get("selected_party").cloned()
     else {
-        return Err(rejected("The materialized party record is invalid").into());
+        return Err(rejected("The materialized party record is invalid"));
     };
     Ok((template_party.participants, template_party.initial_state, selected_party, plan))
 }
@@ -844,11 +834,11 @@ pub fn materialize_library_party<O: SelectionOwner>(
         .iter()
         .any(|(_, reference)| !required.iter().any(|(id, _)| *id == reference.character_id))
     {
-        return Err(rejected("A required Setting character has no playable artifact available").into());
+        return Err(rejected("A required Setting character has no playable artifact available"));
     }
     if let Some(fixed) = &policy.fixed_player_character {
         if player_character_id != fixed.character_id {
-            return Err(rejected("This Plan requires its fixed Player Character").into());
+            return Err(rejected("This Plan requires its fixed Player Character"));
         }
     }
     let required_companions: Vec<&str> =
@@ -864,7 +854,7 @@ pub fn materialize_library_party<O: SelectionOwner>(
         || !required_companions.iter().all(|id| selected.contains(id))
         || !(policy.custom_companion_minimum <= custom && custom <= policy.custom_companion_maximum)
     {
-        return Err(rejected("The selected Companions do not meet this Plan's starting party policy").into());
+        return Err(rejected("The selected Companions do not meet this Plan's starting party policy"));
     }
     for item in &selection.participants {
         put(&mut artifacts, item);
@@ -899,7 +889,7 @@ pub fn materialize_library_party<O: SelectionOwner>(
             == Some(player_character_id)
     });
     if starter_twice {
-        return Err(rejected("The Player Character can't also join the party as a Companion").into());
+        return Err(rejected("The Player Character can't also join the party as a Companion"));
     }
     let mut participants: Vec<Participant> = Vec::new();
     let mut entities = JsonMap::new();
@@ -909,9 +899,11 @@ pub fn materialize_library_party<O: SelectionOwner>(
     for (artifact_id, role) in choices {
         let item = artifact_for(artifact_id)
             .filter(|item| item.role == role && item.authored_profile.is_some())
-            .ok_or_else(|| rejected("A selected character is unavailable, unfinished or incompatible"))?;
+            .ok_or_else(|| {
+                rejected::<DomainError>("A selected character is unavailable, unfinished or incompatible")
+            })?;
         if !item.entity_state.is_empty() && selection.entity_reference.is_none() {
-            return Err(rejected("This Ruleset has no declared character state location").into());
+            return Err(rejected("This Ruleset has no declared character state location"));
         }
         let participant_id =
             format!("participant-{}", &sha256_hex(format!("{operation_id}\0{artifact_id}").as_bytes())[..24]);

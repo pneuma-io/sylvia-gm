@@ -1,13 +1,12 @@
-//! Lane 1's `run_scenario` (`sylvia_agent::builder::ruleset_tests`) end to end, through the
-//! worker's own owner factory (`ruleset_test_worker::scenario_owner`), against Python's
-//! `agent/_ruleset_test_runner.py` `run_scenario` on the same archives and scenarios
-//! (`sylvia-agent/tests/vectors/ruleset_test_vectors.json`, `run_scenario`, written by
-//! `generate_ruleset_test_vectors.py`): each scenario's whole result, its steps, failures and
-//! coverage, compared exactly.
+//! `run_scenario` (`sylvia_agent::builder::ruleset_tests`) end to end, through the worker's own
+//! owner factory (`ruleset_test_worker::scenario_owner`), against the recorded results on the
+//! same archives and scenarios (`sylvia-agent/tests/vectors/ruleset_test_vectors.json`,
+//! `run_scenario`): each scenario's whole result, its steps, failures and coverage, compared
+//! exactly.
 //!
 //! The scenarios play real campaign turns through the production session loop with scripted
-//! replies and dice (lane 2's `install_roll_source`), so they run one at a time, as the worker
-//! does. Each takes a second or two; one with no result after 120 s fails by name.
+//! replies and dice (`install_roll_source`), so they run one at a time, as the worker does. Each
+//! takes a second or two; one with no result after 120 s fails by name.
 
 use std::path::PathBuf;
 use sylvia_agent::builder::ruleset_tests::run_scenario;
