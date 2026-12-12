@@ -143,6 +143,10 @@ part_lint() {
     cargo fmt --manifest-path "$manifest" --check || return 1
   done
   cargo clippy --workspace --all-targets -- -D warnings || return 1
+  # The owner's fault-plan build (the update vectors' build, in their target folder) has its own
+  # code behind the feature.
+  cargo clippy -p sylvia-owner --all-targets --features fault-plan,reference-version \
+    --target-dir target/faults -- -D warnings || return 1
   # The desktop host is its own workspace; each platform lints its own cfg(target_os) code.
   host_placeholders
   cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings || return 1

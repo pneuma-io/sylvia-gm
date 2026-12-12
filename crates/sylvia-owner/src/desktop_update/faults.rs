@@ -179,10 +179,10 @@ mod plan {
     static PHASE: Mutex<Option<String>> = Mutex::new(None);
 
     /// Sets the receipt phase for its checks; dropping it clears the phase.
-    pub struct Phase;
+    pub(super) struct Phase;
 
     impl Phase {
-        pub fn set(phase: Option<&str>) -> Self {
+        pub(super) fn set(phase: Option<&str>) -> Self {
             *PHASE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = phase.map(str::to_owned);
             Phase
         }
@@ -253,7 +253,7 @@ mod plan {
 
     /// A planned update error, carried inside an `io::Error` to the call site's `coded`.
     #[derive(Debug)]
-    pub struct UpdateFault {
+    pub(super) struct UpdateFault {
         pub code: String,
         pub message: String,
     }
