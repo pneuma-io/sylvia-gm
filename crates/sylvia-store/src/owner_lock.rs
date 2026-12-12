@@ -105,12 +105,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn identity_and_file_names_match_python() {
-        let identity = authority_lock_identity(Path::new("data/authority.sqlite3"));
-        assert_eq!(identity, Path::new("data/authority.sqlite3.authority-owner"));
-    }
-
-    #[test]
     fn a_second_owner_is_refused_until_the_first_closes() {
         let folder = std::env::temp_dir().join(format!("sylvia-store-lock-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);

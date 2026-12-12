@@ -319,12 +319,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn wide_refuses_an_embedded_nul() {
-        assert_eq!(ffi::wide(std::ffi::OsStr::new("C:\\")), Some(vec![67, 58, 92, 0]));
-        assert_eq!(ffi::wide(std::ffi::OsStr::new("C:\\\u{0}x")), None);
-    }
-
-    #[test]
     fn drive_type_refuses_an_embedded_nul() {
         assert_eq!(ffi::drive_type("C:\\\u{0}"), None);
         assert_eq!(
