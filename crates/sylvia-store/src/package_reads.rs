@@ -10,7 +10,7 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::parse_canonical;
-use crate::error::{value_error, StoreError, StoreResult};
+use crate::error::{rejected, value_error, StoreError, StoreResult};
 use crate::handle::StoreHandle;
 use crate::json_text::json_string;
 use crate::packages::{exact_manifest, verify_blob};
@@ -23,10 +23,6 @@ use sylvia_domain::authority::owned_payload;
 pub const DEFAULT_MAXIMUM_FILES: i64 = 512;
 /// `AuthorityOwner.package_text_file`'s default bound.
 pub const DEFAULT_MAXIMUM_BYTES: i64 = 64 * 1024;
-
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
-}
 
 impl AuthorityStore {
     /// `package_file_paths`: one exact package's portable paths, in order, refused when there are

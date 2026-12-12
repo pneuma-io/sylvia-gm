@@ -12,7 +12,7 @@
 //! tests, so nothing runs in its place.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{StoreError, StoreResult};
+use crate::error::{authority, rejected, StoreError, StoreResult};
 use crate::guided_start::{
     campaign_operation_hit_on, construction_basis, initial_owner, insert_campaign_lock,
     insert_campaign_operation, participant_adaptation_admitted_on, NewOperation,
@@ -37,14 +37,6 @@ use sylvia_domain::authority::{
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::session::{SessionRecord, SessionStatus};
 use tokio::sync::OwnedMutexGuard;
-
-fn coded(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
-
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
-}
 
 /// The fence held, as `with self._operation(), self._ready_campaign_lock:` holds it.
 pub struct ReadyStartWork {
@@ -161,7 +153,7 @@ impl AuthorityStore {
         let Some(values) = rows.into_iter().next() else { return Ok(None) };
         match operation_result(&Named { columns: &columns, values })? {
             OperationResult::Confirmation(confirmation) => Ok(Some(confirmation)),
-            _ => Err(coded("IdempotencyConflict", "Campaign operation is not a confirmation")),
+            _ => Err(authority("IdempotencyConflict", "Campaign operation is not a confirmation")),
         }
     }
 
@@ -180,7 +172,7 @@ impl AuthorityStore {
                 confirm.payload_sha256,
             )? {
                 Some(OperationResult::Confirmation(replay)) => return Ok(replay),
-                Some(_) => return Err(coded("IdempotencyConflict", "Campaign operation result kind does not match")),
+                Some(_) => return Err(authority("IdempotencyConflict", "Campaign operation result kind does not match")),
                 None => {}
             }
             let campaign_id = confirm.campaign.campaign_id.as_str();
@@ -328,7 +320,7 @@ impl AuthorityStore {
                 complete.payload_sha256,
             )? {
                 Some(OperationResult::Completed(replay)) => return Ok(replay),
-                Some(_) => return Err(coded("IdempotencyConflict", "Campaign operation result kind does not match")),
+                Some(_) => return Err(authority("IdempotencyConflict", "Campaign operation result kind does not match")),
                 None => {}
             }
             let rows = construction_basis(connection, complete.campaign_id)?;
@@ -343,10 +335,10 @@ impl AuthorityStore {
                 return Err(rejected("Campaign lifecycle blocks construction", "command_rejected"));
             }
             if campaign.text("writer")? != WriterRole::Builder.as_str() {
-                return Err(coded("WrongWriter", "Builder is not the authoritative campaign writer"));
+                return Err(authority("WrongWriter", "Builder is not the authoritative campaign writer"));
             }
             if campaign.int("revision")? != complete.expected_revision {
-                return Err(coded("StaleRevision", "Campaign construction expected revision is stale"));
+                return Err(authority("StaleRevision", "Campaign construction expected revision is stale"));
             }
             let begin_revision = construction.int("begin_revision")?;
             let authority_lock_id = construction.text("authority_lock_id")?;
@@ -393,7 +385,7 @@ impl AuthorityStore {
                 params![resulting_revision, complete.campaign_id, begin_revision, authority_lock_id],
             )?;
             if updated != 1 {
-                return Err(coded("StaleRevision", "Campaign construction revision fence rejected admission"));
+                return Err(authority("StaleRevision", "Campaign construction revision fence rejected admission"));
             }
             connection.execute(
                 "UPDATE campaign_constructions SET canonical_plan_json = ?, completion_operation_id = ?, \

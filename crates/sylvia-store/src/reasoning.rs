@@ -7,16 +7,12 @@
 //! writes, as Python's do.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{authority_coded, json_error, StoreError, StoreResult};
+use crate::error::{authority_coded, command_rejected, json_error, StoreError, StoreResult};
 use crate::rows::{named_rows, stored_text};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use sylvia_base::json;
 use sylvia_base::{Json, JsonMap};
-
-fn rejected(message: &str) -> StoreError {
-    crate::error::rejected(message, "command_rejected")
-}
 
 /// One private provider record's identity and content, as `append_record` takes it.
 #[derive(Debug, Clone, Copy)]
@@ -50,12 +46,12 @@ pub fn append_record(connection: &Connection, record: &PrivateRecord<'_>) -> Sto
         || !matches!(record.kind, "thinking" | "continuation")
         || record.payload.is_empty()
     {
-        return Err(rejected("Invalid private provider record"));
+        return Err(command_rejected("Invalid private provider record"));
     }
     if record.kind == "continuation" {
         // `json.loads(payload)`: a `ValueError` or a non-object is refused.
         if !matches!(json::loads(record.payload), Ok(Json::Object(_))) {
-            return Err(rejected("Invalid native continuation record"));
+            return Err(command_rejected("Invalid native continuation record"));
         }
     }
     let exists = |table: &str| -> StoreResult<bool> {
@@ -65,7 +61,7 @@ pub fn append_record(connection: &Connection, record: &PrivateRecord<'_>) -> Sto
     let agent = exists("agent_sessions")?;
     let builder = exists("standalone_builder_chats")?;
     if agent == builder {
-        return Err(rejected("Private provider record requires one known session"));
+        return Err(command_rejected("Private provider record requires one known session"));
     }
     let values = [
         record.response_id,
@@ -105,7 +101,7 @@ pub fn append_record(connection: &Connection, record: &PrivateRecord<'_>) -> Sto
     )?
     .1;
     if !terminal.is_empty() {
-        return Err(rejected("Private provider attempt is already terminal"));
+        return Err(command_rejected("Private provider attempt is already terminal"));
     }
     let owner = |known: bool| if known { Some(record.session_id) } else { None };
     connection.execute(
@@ -221,7 +217,7 @@ pub fn read_continuation(
     match rows.as_slice() {
         [] => Ok(None),
         [row] => json::loads(&stored_text(&row[0])?).map(Some).map_err(json_error),
-        _ => Err(rejected("Native continuation identity is ambiguous")),
+        _ => Err(command_rejected("Native continuation identity is ambiguous")),
     }
 }
 
@@ -236,7 +232,7 @@ pub fn read_actor_context(
     model_id: &str,
 ) -> StoreResult<Option<JsonMap>> {
     if context_id.len() != 64 || !context_id.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')) {
-        return Err(rejected("Invalid actor context identity"));
+        return Err(command_rejected("Invalid actor context identity"));
     }
     let pattern = format!("actor-context-{context_id}-%");
     let rows = named_rows(
@@ -250,7 +246,7 @@ pub fn read_actor_context(
     if rows.is_empty() {
         return Ok(None);
     }
-    let invalid = || rejected("Actor context ownership is invalid");
+    let invalid = || command_rejected("Actor context ownership is invalid");
     let mut messages = Vec::new();
     let mut last = JsonMap::new();
     for row in &rows {

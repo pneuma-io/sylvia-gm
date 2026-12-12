@@ -9,9 +9,9 @@
 //! `_after_lifecycle_commit`.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{authority_coded, schema_identity, StoreError, StoreResult};
+use crate::error::{authority_coded, rejected, schema_identity, StoreError, StoreResult};
 use crate::guided_start::{campaign_operation_hit_on, insert_campaign_operation, NewOperation};
-use crate::rows::{named_rows, stored_text, text_is, value_int};
+use crate::rows::{exists, named_rows, stored_text, text_is, value_int};
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION, PURGE_EXTENSION_NAME};
 use crate::stored_construction::OperationResult;
 use rusqlite::Connection;
@@ -72,14 +72,6 @@ const DELETED_TABLES: [&str; 10] = [
     "campaign_constructions",
     "actions",
 ];
-
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
-}
-
-fn exists(connection: &Connection, query: &str, values: &[&dyn rusqlite::ToSql]) -> StoreResult<bool> {
-    Ok(!named_rows(connection, query, values)?.1.is_empty())
-}
 
 /// The basis both the preflight and the commit check: the campaign exists at the expected
 /// revision, is tombstoned, the confirmation and payload are exact, and no surviving

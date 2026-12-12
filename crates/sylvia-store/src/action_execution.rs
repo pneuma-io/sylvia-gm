@@ -6,9 +6,9 @@
 
 use crate::actions::{owner_for_mutation, validate_participant_mutations, MutationActor};
 use crate::authority_store::AuthorityStore;
-use crate::error::{authority_coded, rejected, StoreError, StoreResult};
+use crate::error::{idempotency_conflict, rejected, StoreError, StoreResult};
 use crate::json_text::load_payload;
-use crate::rows::{named_rows, stored_text, value_int, Named};
+use crate::rows::{named_rows, stored_text, Named};
 use crate::schema::CAMPAIGN_SCHEMA_VERSION;
 use rusqlite::types::Value;
 use sylvia_domain::authority::{
@@ -26,10 +26,6 @@ pub struct ActionBasis {
     pub participants: Vec<Participant>,
 }
 
-fn idempotency_conflict(message: &str) -> StoreError {
-    StoreError::Coded(authority_coded("IdempotencyConflict", message))
-}
-
 fn receipt(campaign_id: &str, action_id: &str, row: &Named<'_>) -> StoreResult<ActionReceipt> {
     let status = row.text("status")?;
     Ok(ActionReceipt {
@@ -38,8 +34,7 @@ fn receipt(campaign_id: &str, action_id: &str, row: &Named<'_>) -> StoreResult<A
         status: ActionStatus::parse(&status)
             .ok_or_else(|| crate::error::value_error(format!("'{status}' is not a valid ActionStatus")))?,
         result: load_payload(&row.text("result_json")?)?,
-        resulting_revision: value_int(row.get("resulting_revision")?)
-            .ok_or_else(|| crate::error::value_error("invalid literal for int()"))?,
+        resulting_revision: row.int("resulting_revision")?,
     })
 }
 

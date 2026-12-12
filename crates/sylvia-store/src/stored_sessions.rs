@@ -14,7 +14,7 @@ use crate::campaigns::{handoff_from_row, read_lock_record, session_from_row};
 use crate::error::{schema_identity, StoreError, StoreResult};
 use crate::json_text::{dump, field, load_payload};
 use crate::plans::plan_from_row;
-use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
+use crate::rows::{named_rows, stored_text, text_is, value_int, value_text, Named};
 use crate::sessions::{message_from_row, read_builder_chats};
 use rusqlite::types::Value;
 use rusqlite::Connection;
@@ -93,13 +93,6 @@ fn first(
 ) -> Checked<Option<(Vec<String>, Vec<Value>)>> {
     let (columns, mut found) = named_rows(connection, query, values)?;
     Ok(if found.is_empty() { None } else { Some((columns, found.swap_remove(0))) })
-}
-
-fn text_of(value: &Value) -> Option<&str> {
-    match value {
-        Value::Text(text) => Some(text),
-        _ => None,
-    }
 }
 
 /// `_handoff_candidate_matches_lock`.
@@ -351,10 +344,10 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
                         }
                         if lifecycle == "archived" {
                             stopped_source_is_valid =
-                                text_of(state.get("designated_session_id")?) == Some(&designated);
+                                value_text(state.get("designated_session_id")?) == Some(&designated);
                         } else if lifecycle == "tombstoned" {
                             stopped_source_is_valid =
-                                text_of(state.get("tombstone_prior_session_id")?) == Some(&designated);
+                                value_text(state.get("tombstone_prior_session_id")?) == Some(&designated);
                         }
                     }
                 }
@@ -511,10 +504,10 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
                     if dm.fields().status == SessionStatus::Stopped {
                         if lifecycle == "archived" {
                             dm_projection_is_valid =
-                                text_of(state.get("designated_session_id")?) == Some(&h.dm_session_id);
+                                value_text(state.get("designated_session_id")?) == Some(&h.dm_session_id);
                         } else if lifecycle == "tombstoned" {
-                            dm_projection_is_valid =
-                                text_of(state.get("tombstone_prior_session_id")?) == Some(&h.dm_session_id);
+                            dm_projection_is_valid = value_text(state.get("tombstone_prior_session_id")?)
+                                == Some(&h.dm_session_id);
                         }
                     }
                 }

@@ -15,7 +15,7 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::current_lock_record;
-use crate::error::{schema_identity, StoreError, StoreResult};
+use crate::error::{authority, rejected, schema_identity, StoreError, StoreResult};
 use crate::json_text::{dump, json_string, load_payload};
 use crate::packages::primary_manifest_for_lock;
 use crate::plans::read_plan;
@@ -36,14 +36,6 @@ use sylvia_domain::session::{
     CampaignPlanRequest, PlanAcceptanceStatus, PlanValidationOutcome, SessionMessageKind, SessionRecord,
     SessionRecordFields, SessionStatus,
 };
-
-fn coded(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
-
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
-}
 
 fn canonical_sha256(value: &Json) -> String {
     sha256_hex(canonical_json_bytes(value))
@@ -94,7 +86,7 @@ impl AuthorityStore {
             crate::verify::verify_exact_schema_identity(connection, Some(crate::schema::CAMPAIGN_SCHEMA_VERSION))?;
             if let Some(existing) = read_handoff(connection, start.handoff_id)? {
                 if existing.fields().payload_sha256 != start.handoff_payload_sha256 {
-                    return Err(coded("IdempotencyConflict", "Builder-to-DM handoff identity payload does not match"));
+                    return Err(authority("IdempotencyConflict", "Builder-to-DM handoff identity payload does not match"));
                 }
                 let (construction_columns, construction) = named_rows(
                     connection,
@@ -271,7 +263,7 @@ impl AuthorityStore {
                 acceptance_status: PlanAcceptanceStatus::Accepted,
             })?;
             if expected_plan_payload != start.plan_payload_sha256 {
-                return Err(coded("IdempotencyConflict", "Campaign Plan payload identity does not match"));
+                return Err(authority("IdempotencyConflict", "Campaign Plan payload identity does not match"));
             }
             let plan_revision = 1;
             let plan_resulting_revision = completion_revision + 1;
@@ -352,7 +344,7 @@ impl AuthorityStore {
                 model_guidance_sha256: model_guidance_payload_sha256(start.model_guidance),
             });
             if expected_handoff_payload != start.handoff_payload_sha256 {
-                return Err(coded("IdempotencyConflict", "Builder-to-DM handoff payload identity does not match"));
+                return Err(authority("IdempotencyConflict", "Builder-to-DM handoff payload identity does not match"));
             }
             let handoff_revision = plan_resulting_revision + 1;
             let mut chronology = JsonMap::new();

@@ -48,8 +48,7 @@ impl Named<'_> {
 
     /// An integer column's integer; any other stored type is refused with the message `int()` gave.
     pub(crate) fn int(&self, column: &str) -> StoreResult<i64> {
-        value_int(self.get(column)?)
-            .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
+        stored_int(self.get(column)?)
     }
 }
 
@@ -117,6 +116,28 @@ pub(crate) fn value_int(value: &Value) -> Option<i64> {
         Value::Integer(number) => Some(*number),
         _ => None,
     }
+}
+
+/// A stored value that must be an integer; anything else is a damaged record.
+pub(crate) fn stored_int(value: &Value) -> StoreResult<i64> {
+    value_int(value).ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
+}
+
+/// A stored value that must be text or NULL.
+pub(crate) fn stored_optional_text(value: &Value) -> StoreResult<Option<String>> {
+    match value {
+        Value::Null => Ok(None),
+        other => stored_text(other).map(Some),
+    }
+}
+
+/// Whether a query returns any row.
+pub(crate) fn exists(
+    connection: &Connection,
+    query: &str,
+    values: &[&dyn rusqlite::ToSql],
+) -> StoreResult<bool> {
+    Ok(!named_rows(connection, query, values)?.1.is_empty())
 }
 
 fn not_text(column: &str) -> StoreError {

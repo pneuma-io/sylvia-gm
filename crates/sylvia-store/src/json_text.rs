@@ -10,6 +10,11 @@ use rusqlite::types::Value;
 use sylvia_base::json::{dumps, Dump};
 use sylvia_base::{Json, JsonMap};
 
+/// A JSON object (a map or a value) from `(key, value)` pairs, in their order.
+pub(crate) fn object<'a, T: From<JsonMap>>(pairs: impl IntoIterator<Item = (&'a str, Json)>) -> T {
+    T::from(pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect::<JsonMap>())
+}
+
 /// `_dump`: the canonical stored text (sorted keys, compact, UTF-8).
 pub(crate) fn dump(value: &Json) -> String {
     dumps(value, Dump::CANONICAL)

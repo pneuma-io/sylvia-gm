@@ -7,10 +7,9 @@
 //! not ASCII-escaped), so the stored SHA-256 values are Python's.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{authority_coded, rejected, schema_identity, StoreError, StoreResult};
+use crate::error::{idempotency_conflict, rejected, schema_identity, stale_revision, StoreResult};
 use crate::json_text::load_payload;
-use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
-use rusqlite::types::Value;
+use crate::rows::{named_rows, stored_int, stored_optional_text, stored_text, text_is, value_int, Named};
 use rusqlite::Connection;
 use sylvia_base::json::{dumps, Dump};
 use sylvia_base::{hash::sha256_hex, Json, JsonMap};
@@ -25,25 +24,6 @@ use sylvia_domain::mechanics_choices::{
 /// `_dump(value)`.
 pub(crate) fn dump(value: &Json) -> String {
     dumps(value, Dump::CANONICAL)
-}
-
-fn idempotency_conflict(message: &str) -> StoreError {
-    StoreError::Coded(authority_coded("IdempotencyConflict", message))
-}
-
-fn stale(message: &str) -> StoreError {
-    StoreError::Coded(authority_coded("StaleRevision", message))
-}
-
-fn int(value: &Value) -> StoreResult<i64> {
-    value_int(value).ok_or_else(|| crate::error::value_error("invalid literal for int()"))
-}
-
-fn optional_text(value: &Value) -> StoreResult<Option<String>> {
-    match value {
-        Value::Null => Ok(None),
-        other => stored_text(other).map(Some),
-    }
 }
 
 /// The descriptor of one request: its identity, prompt and options.
@@ -67,7 +47,7 @@ pub(crate) fn pending_from_row(row: &Named<'_>) -> StoreResult<PendingMechanicsA
         return Err(schema_identity("Stored player action origin is invalid"));
     }
     let invalid = || schema_identity("Stored mechanics choice descriptor is invalid");
-    let session = optional_text(row.get("initiating_session_id")?)?;
+    let session = stored_optional_text(row.get("initiating_session_id")?)?;
     let parsed = (|| -> Option<(MechanicsChoiceRequest, Vec<MechanicsChoiceAnswer>)> {
         let mut request = JsonMap::new();
         for key in ["choice_id", "prompt", "options"] {
@@ -89,7 +69,7 @@ pub(crate) fn pending_from_row(row: &Named<'_>) -> StoreResult<PendingMechanicsA
         campaign_id: row.text("campaign_id")?,
         action_id: row.text("action_id")?,
         turn_id: row.text("turn_id")?,
-        basis_revision: int(row.get("basis_revision")?)?,
+        basis_revision: stored_int(row.get("basis_revision")?)?,
         writer: WriterRole::parse(&writer)
             .ok_or_else(|| crate::error::value_error(format!("'{writer}' is not a valid WriterRole")))?,
         package_id: row.text("package_id")?,
@@ -281,7 +261,7 @@ impl AuthorityStore {
                 _ => false,
             };
             if !admitted {
-                return Err(stale("Mechanics choice basis no longer admits reservation"));
+                return Err(stale_revision("Mechanics choice basis no longer admits reservation"));
             }
             let lock_id = stored_text(&campaign[0][3])?;
             if table_exists(&connection, "pending_mechanics_actions")?
@@ -388,7 +368,7 @@ impl AuthorityStore {
                     value_int(&row[0]) == Some(pending.basis_revision) && text_is(&row[1], &pending.lock_id)
                 });
             if !current {
-                return Err(stale("Mechanics choice basis has drifted"));
+                return Err(stale_revision("Mechanics choice basis has drifted"));
             }
             connection.execute(
                 "UPDATE pending_mechanics_actions SET choice_id = ?, descriptor_json = ?, descriptor_sha256 = ? \
@@ -483,14 +463,14 @@ impl AuthorityStore {
                             crate::error::value_error(format!("'{status}' is not a valid ActionStatus"))
                         })?,
                         result,
-                        resulting_revision: int(&row[3])?,
+                        resulting_revision: stored_int(&row[3])?,
                     })));
                 }
             }
             return Ok(None);
         };
         let row = Named { columns: &columns, values };
-        let session = optional_text(row.get("session_id")?)?;
+        let session = stored_optional_text(row.get("session_id")?)?;
         if row.text("action_id")? != identity.action_id
             || row.text("choice_id")? != identity.choice_id
             || row.text("option_id")? != identity.option_id
@@ -507,7 +487,7 @@ impl AuthorityStore {
                 crate::error::value_error(format!("'{status}' is not a valid ActionStatus"))
             })?,
             result: load_payload(&row.text("result_json")?)?,
-            resulting_revision: int(row.get("resulting_revision")?)?,
+            resulting_revision: stored_int(row.get("resulting_revision")?)?,
         })))
     }
 }

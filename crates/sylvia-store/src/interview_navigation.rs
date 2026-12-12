@@ -9,8 +9,8 @@
 //! Interview's answers and transcript, without suspending or changing the Interview.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{StoreError, StoreResult};
-use crate::json_text::json_string;
+use crate::error::{authority, command_rejected, StoreResult};
+use crate::json_text::{json_string, object};
 use crate::rows::{named_rows, value_int, Named};
 use crate::sessions::{append_message, insert_builder_chat, message_from_row, read_messages, read_session};
 use rusqlite::{Connection, OptionalExtension};
@@ -18,18 +18,6 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, GuidedCampaignDraft, GuidedCreationSubflow, WriterRole};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
-
-fn coded(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
-
-fn rejected(message: &str) -> StoreError {
-    crate::error::rejected(message, "command_rejected")
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
 
 /// The latest `campaign_interview_state` evidence, or `{}`.
 fn interview_state(messages: &[SessionMessage]) -> JsonMap {
@@ -75,9 +63,9 @@ fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult
         || session.role() != WriterRole::Builder
         || session.fields().status != SessionStatus::Active
     {
-        return Err(rejected("Campaign Interview session is unavailable"));
+        return Err(command_rejected("Campaign Interview session is unavailable"));
     }
-    let navigation_request = object(vec![
+    let navigation_request: JsonMap = object(vec![
         ("operation_id", request.operation_id.into()),
         ("campaign_id", request.campaign_id.into()),
         ("builder_session_id", request.builder_session_id.into()),
@@ -92,7 +80,7 @@ fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult
                 .get("navigation_request")
                 .is_some_and(|saved| saved == &Json::Object(navigation_request.clone()));
             if !same {
-                return Err(coded(
+                return Err(authority(
                     "IdempotencyConflict",
                     "Campaign Interview navigation identity does not match",
                 ));
@@ -121,7 +109,7 @@ fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult
                     .is_some_and(|revision| revision == &Json::from(request.expected_construction_revision))
                 || !state.get("active_subflow").is_none_or(Json::is_null)
             {
-                return Err(coded(
+                return Err(authority(
                     "StaleRevision",
                     "Campaign Interview changed; reopen it before changing steps",
                 ));
@@ -146,14 +134,14 @@ fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult
                 _ => true,
             };
             if refused {
-                return Err(rejected("Campaign Interview can only revisit its saved questions"));
+                return Err(command_rejected("Campaign Interview can only revisit its saved questions"));
             }
             let question = messages.iter().rev().find(|message| {
                 message.kind() == SessionMessageKind::Talk
                     && message.content().get("interview_step") == Some(&Json::from(request.target_step))
             });
             let Some(question) = question else {
-                return Err(rejected("The saved Campaign Interview question is unavailable"));
+                return Err(command_rejected("The saved Campaign Interview question is unavailable"));
             };
             let revision = request.expected_construction_revision + 1;
             let mut content = state.clone();
@@ -234,7 +222,7 @@ fn launch_from_interview(
     launch: &InterviewLaunch<'_>,
 ) -> StoreResult<GuidedCreationSubflow> {
     let launch_message_id = format!("builder-launch-{}", &sha256_hex(launch.operation_id.as_bytes())[..24]);
-    let launch_request = object(vec![
+    let launch_request: JsonMap = object(vec![
         ("operation_id", launch.operation_id.into()),
         ("campaign_id", launch.campaign_id.into()),
         ("parent_session_id", launch.parent_session_id.into()),
@@ -258,7 +246,7 @@ fn launch_from_interview(
     )?;
     if !rows.is_empty() {
         if rows.len() != 1 {
-            return Err(coded("IdempotencyConflict", "Builder launch identity is ambiguous"));
+            return Err(authority("IdempotencyConflict", "Builder launch identity is ambiguous"));
         }
         let replay = message_from_row(&Named {
             columns: &columns,
@@ -269,7 +257,7 @@ fn launch_from_interview(
             .get("launch_request")
             .is_some_and(|saved| saved == &Json::Object(launch_request.clone()));
         if !same {
-            return Err(coded("IdempotencyConflict", "Builder launch identity payload does not match"));
+            return Err(authority("IdempotencyConflict", "Builder launch identity payload does not match"));
         }
     } else {
         let parent = read_session(connection, launch.parent_session_id)?;
@@ -284,7 +272,7 @@ fn launch_from_interview(
                 .is_some_and(|revision| revision == &Json::from(launch.expected_construction_revision))
             || !current.get("active_subflow").is_none_or(Json::is_null)
         {
-            return Err(coded("StaleRevision", "Campaign Interview cannot open this Builder chat"));
+            return Err(authority("StaleRevision", "Campaign Interview cannot open this Builder chat"));
         }
         let mut selections = JsonMap::new();
         if let Some(Json::Object(answers)) = current.get("answers") {
@@ -335,7 +323,7 @@ fn launch_from_interview(
             )
             .optional()?;
         if existing.is_some() {
-            return Err(coded("IdempotencyConflict", "Builder launch cannot reuse an existing chat"));
+            return Err(authority("IdempotencyConflict", "Builder launch cannot reuse an existing chat"));
         }
         let display: String = format!("{task_name} \u{b7} {context_name}").chars().take(120).collect();
         insert_builder_chat(
@@ -362,7 +350,7 @@ fn launch_from_interview(
                 ]))
             })
             .collect();
-        let mut content = object(vec![
+        let mut content: JsonMap = object(vec![
             ("kind", "builder_launch_context".into()),
             ("purpose", launch.purpose.into()),
             ("interview_step", launch.expected_step.into()),

@@ -8,10 +8,10 @@
 //! [`crate::authority_store::Faults::before_lifecycle_commit`] and `after_lifecycle_commit`.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{authority_coded, StoreError, StoreResult};
+use crate::error::{command_rejected, idempotency_conflict, stale_revision, StoreError, StoreResult};
 use crate::guided_start::{insert_campaign_operation, NewOperation};
 use crate::packages::has_only_draft_lifecycle_history;
-use crate::rows::{named_rows, parse, stored_text, Named};
+use crate::rows::{named_rows, parse, stored_optional_text, stored_text, Named};
 use crate::sessions::{restore_stopped_session, update_session_status};
 use crate::stored_construction::OperationResult;
 use rusqlite::types::Value;
@@ -56,18 +56,6 @@ const STATE_COLUMNS: [&str; 5] = [
 const SESSIONS_QUERY: &str =
     "SELECT session_id, status, payload_sha256 FROM agent_sessions WHERE campaign_id = ? ORDER BY session_id";
 
-fn rejected(message: &str) -> StoreError {
-    crate::error::rejected(message, "command_rejected")
-}
-
-fn stale(message: &str) -> StoreError {
-    StoreError::Coded(authority_coded("StaleRevision", message))
-}
-
-fn idempotency_conflict() -> StoreError {
-    StoreError::Coded(authority_coded("IdempotencyConflict", "Campaign operation result kind does not match"))
-}
-
 fn first<'a>(columns: &'a [String], rows: Vec<Vec<Value>>) -> Option<Named<'a>> {
     rows.into_iter().next().map(|values| Named { columns, values })
 }
@@ -89,7 +77,7 @@ fn lifecycle_hit(hit: Option<OperationResult>) -> StoreResult<Option<CampaignLif
     match hit {
         None => Ok(None),
         Some(OperationResult::Lifecycle(result)) => Ok(Some(result)),
-        Some(_) => Err(idempotency_conflict()),
+        Some(_) => Err(idempotency_conflict("Campaign operation result kind does not match")),
     }
 }
 
@@ -109,7 +97,7 @@ fn stopped_session(
     )?
     .1;
     if !children.is_empty() {
-        return Err(rejected("Campaign lifecycle has active child work"));
+        return Err(command_rejected("Campaign lifecycle has active child work"));
     }
     let rows = named_rows(
         connection,
@@ -119,17 +107,17 @@ fn stopped_session(
     )?
     .1;
     if rows.len() > 1 {
-        return Err(rejected("Campaign lifecycle session authority is ambiguous"));
+        return Err(command_rejected("Campaign lifecycle session authority is ambiguous"));
     }
     let Some(row) = rows.first() else {
         if required_id.is_some() {
-            return Err(rejected("Designated campaign session is not exact"));
+            return Err(command_rejected("Designated campaign session is not exact"));
         }
         return Ok(None);
     };
     let session_id = stored_text(&row[0])?;
     if required_id != Some(session_id.as_str()) {
-        return Err(rejected("Designated campaign session is not exact"));
+        return Err(command_rejected("Designated campaign session is not exact"));
     }
     let running = named_rows(
         connection,
@@ -142,14 +130,6 @@ fn stopped_session(
         update_session_status(connection, &stored_text(&row[0])?, SessionStatus::Stopped)?;
     }
     Ok(Some(session_id))
-}
-
-/// `None if value is None else str(value)`.
-fn optional_text(value: &Value) -> StoreResult<Option<String>> {
-    match value {
-        Value::Null => Ok(None),
-        other => stored_text(other).map(Some),
-    }
 }
 
 impl AuthorityStore {
@@ -184,10 +164,10 @@ impl AuthorityStore {
         }
         if let Some(old) = &old_authority {
             if self.lifecycle_old_authority_is_intact(commit.campaign_id, commit.operation_id, old)? {
-                return Err(rejected("Campaign lifecycle commit was confirmed rolled back"));
+                return Err(command_rejected("Campaign lifecycle commit was confirmed rolled back"));
             }
         }
-        Err(rejected("Campaign lifecycle commit outcome is uncertain"))
+        Err(command_rejected("Campaign lifecycle commit outcome is uncertain"))
     }
 
     fn lifecycle_transaction(
@@ -220,12 +200,12 @@ impl AuthorityStore {
         let (Some(campaign), Some(state)) =
             (first(&campaign_columns, campaign_rows), first(&state_columns, state_rows))
         else {
-            return Err(rejected("Campaign lifecycle authority is unavailable"));
+            return Err(command_rejected("Campaign lifecycle authority is unavailable"));
         };
         let lifecycle = lifecycle_of(&campaign.text("lifecycle")?)?;
         let writer = writer_of(&campaign.text("writer")?)?;
         if campaign.int("revision")? != commit.expected_revision {
-            return Err(stale("Campaign lifecycle expected revision is stale"));
+            return Err(stale_revision("Campaign lifecycle expected revision is stale"));
         }
         *old_authority = Some(OldAuthority {
             campaign: values_of(&campaign, &CAMPAIGN_COLUMNS)?,
@@ -238,7 +218,7 @@ impl AuthorityStore {
         match commit.operation_kind {
             "rename_campaign" => {
                 if commit.display_name.is_none() {
-                    return Err(rejected("Campaign display name is unavailable"));
+                    return Err(command_rejected("Campaign display name is unavailable"));
                 }
             }
             kind @ ("archive_campaign" | "trash_campaign") => {
@@ -249,7 +229,7 @@ impl AuthorityStore {
                     matches!(lifecycle, LifecycleState::Active | LifecycleState::Archived)
                 };
                 if !allowed {
-                    return Err(rejected("Campaign lifecycle transition is not admissible"));
+                    return Err(command_rejected("Campaign lifecycle transition is not admissible"));
                 }
                 if lifecycle == LifecycleState::Active {
                     if archive
@@ -262,13 +242,15 @@ impl AuthorityStore {
                         .1
                         .is_empty()
                     {
-                        return Err(rejected("Campaign lifecycle is blocked by incomplete action work"));
+                        return Err(command_rejected(
+                            "Campaign lifecycle is blocked by incomplete action work",
+                        ));
                     }
                     // Open turns waiting for the player survive archive/restore unchanged.
                     session_id =
                         stopped_session(connection, campaign_id, writer, commit.designated_session_id)?;
                 } else {
-                    session_id = optional_text(state.get("designated_session_id")?)?;
+                    session_id = stored_optional_text(state.get("designated_session_id")?)?;
                 }
                 to_lifecycle = if archive { LifecycleState::Archived } else { LifecycleState::Tombstoned };
                 to_writer = WriterRole::None;
@@ -291,13 +273,15 @@ impl AuthorityStore {
                     LifecycleState::Archived => {
                         let retained = state.get("retained_active_writer")?;
                         if *retained == Value::Null {
-                            return Err(rejected("Archived campaign has no restorable writer authority"));
+                            return Err(command_rejected(
+                                "Archived campaign has no restorable writer authority",
+                            ));
                         }
                         to_lifecycle = LifecycleState::Active;
                         to_writer = writer_of(&stored_text(retained)?)?;
-                        session_id = optional_text(state.get("designated_session_id")?)?;
+                        session_id = stored_optional_text(state.get("designated_session_id")?)?;
                         if commit.designated_session_id != session_id.as_deref() {
-                            return Err(rejected(
+                            return Err(command_rejected(
                                 "Restore designated session does not match archived campaign",
                             ));
                         }
@@ -306,11 +290,13 @@ impl AuthorityStore {
                         let prior = state.get("tombstone_prior_lifecycle")?;
                         let prior_writer = state.get("tombstone_prior_writer")?;
                         if *prior == Value::Null || *prior_writer == Value::Null {
-                            return Err(rejected("Tombstoned campaign has no restorable prior state"));
+                            return Err(command_rejected(
+                                "Tombstoned campaign has no restorable prior state",
+                            ));
                         }
                         to_lifecycle = lifecycle_of(&stored_text(prior)?)?;
                         to_writer = writer_of(&stored_text(prior_writer)?)?;
-                        session_id = optional_text(state.get("tombstone_prior_session_id")?)?;
+                        session_id = stored_optional_text(state.get("tombstone_prior_session_id")?)?;
                         connection.execute(
                             "UPDATE campaign_lifecycle_state SET tombstone_prior_lifecycle = NULL, \
                              tombstone_prior_writer = NULL, tombstone_prior_session_id = NULL \
@@ -318,7 +304,7 @@ impl AuthorityStore {
                             params![campaign_id],
                         )?;
                     }
-                    _ => return Err(rejected("active campaign cannot be restored")),
+                    _ => return Err(command_rejected("active campaign cannot be restored")),
                 }
                 if to_lifecycle == LifecycleState::Active {
                     if let Some(id) = &session_id {
@@ -327,12 +313,12 @@ impl AuthorityStore {
                             || restored.fields().parent_session_id.is_some()
                             || restored.fields().role != to_writer
                         {
-                            return Err(rejected("Designated campaign session cannot be restored"));
+                            return Err(command_rejected("Designated campaign session cannot be restored"));
                         }
                     }
                 }
             }
-            _ => return Err(rejected("Campaign lifecycle operation kind is invalid")),
+            _ => return Err(command_rejected("Campaign lifecycle operation kind is invalid")),
         }
         // Python's integers do not overflow; SQLite's binding refuses one past 64 bits.
         let resulting_revision = commit
@@ -358,7 +344,7 @@ impl AuthorityStore {
             ],
         )?;
         if updated != 1 {
-            return Err(stale("Campaign lifecycle revision fence rejected transition"));
+            return Err(stale_revision("Campaign lifecycle revision fence rejected transition"));
         }
         let turn = named_rows(
             connection,
@@ -376,7 +362,7 @@ impl AuthorityStore {
             && campaign.text("lock_hash")? == UNBOUND_CAMPAIGN_LOCK_HASH
             && has_only_draft_lifecycle_history(connection, campaign_id, commit.expected_revision)?;
         if !unbound && (turn.is_none() || *current_lock == Value::Null) {
-            return Err(rejected("Campaign lifecycle basis is unavailable"));
+            return Err(command_rejected("Campaign lifecycle basis is unavailable"));
         }
         let mut result = JsonMap::new();
         result.insert("campaign_id".into(), campaign_id.into());

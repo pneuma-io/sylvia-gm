@@ -26,7 +26,7 @@ use crate::campaign_archive::{
     PRODUCT_ID, SOURCE_AUTHORITY_SCHEMA_VERSIONS, TABLES,
 };
 use crate::error::StoreError;
-use crate::json_text::json_int;
+use crate::json_text::{json_int, object};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use sylvia_base::hash::sha256_hex;
@@ -518,10 +518,6 @@ fn canonical_package_json(value: &Json) -> String {
     String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8")
 }
 
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
-
 /// `_iter_manifest_relation_rows(manifest)`: every relation row the manifest implies, in
 /// Python's order and with Python's members.
 fn manifest_relation_rows(manifest: &PackageManifest) -> Vec<(&'static str, JsonMap)> {
@@ -625,7 +621,7 @@ fn manifest_relation_rows(manifest: &PackageManifest) -> Vec<(&'static str, Json
             .state_predicates
             .iter()
             .map(|item| {
-                let mut predicate = object(vec![
+                let mut predicate: JsonMap = object(vec![
                     ("namespace", Json::from(item.namespace.clone())),
                     ("key", Json::from(item.key.clone())),
                     ("equals", item.equals.clone()),

@@ -13,11 +13,11 @@
 //! `campaign_ending` and `no_ruleset_plan`.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{rejected, schema_identity, value_error, StoreError, StoreResult};
+use crate::error::{authority, rejected, schema_identity, value_error, StoreError, StoreResult};
 use crate::json_text::{bind_json, dump, json_loads, json_string, load_payload};
 use crate::json_text::{field, optional_field};
 use crate::plans::{adventure_rows, PlanRow};
-use crate::rows::{named_rows, stored_text, value_int, Named};
+use crate::rows::{named_rows, stored_int, stored_text, value_text, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -91,10 +91,6 @@ pub(crate) fn append_record(connection: &Connection, record: &ContinuityAppend<'
         ],
     )?;
     Ok(())
-}
-
-fn int(value: &Value) -> StoreResult<i64> {
-    value_int(value).ok_or_else(|| value_error("invalid literal for int() with base 10"))
 }
 
 /// `{**payload, "record_id": ..., "record_kind": ..., "admitted_revision": ...}`.
@@ -215,7 +211,7 @@ pub(crate) fn verify_authority(connection: &Connection) -> StoreResult<()> {
             &[&campaign_id],
         )?;
         for (index, row) in sequences.iter().enumerate() {
-            if int(&row[0])? != i64::try_from(index).unwrap_or(i64::MAX) + 1 {
+            if stored_int(&row[0])? != i64::try_from(index).unwrap_or(i64::MAX) + 1 {
                 return Err(schema_identity("Campaign continuity sequence is invalid"));
             }
         }
@@ -313,15 +309,11 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
                 payload: &payload,
                 basis_message_ids: &basis,
                 operation_id: None,
-                admitted_revision: int(&revision)?,
+                admitted_revision: stored_int(&revision)?,
             },
         )?;
     }
     Ok(())
-}
-
-fn authority(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
 }
 
 /// The continuity branch of `_campaign_operation_result`.
@@ -599,14 +591,6 @@ fn plan_structure(row: &PlanRow) -> StoreResult<Json> {
     })
 }
 
-/// The text of a SQLite value, the only kind that can equal a `str` key in Python.
-fn text_of(value: &Value) -> Option<&str> {
-    match value {
-        Value::Text(text) => Some(text),
-        _ => None,
-    }
-}
-
 /// A SQLite result value as the JSON value Python's `sqlite3` gives it.
 fn sql_json(value: &Value) -> StoreResult<Json> {
     Ok(match value {
@@ -700,9 +684,9 @@ pub fn read_act_markers(
     let mut markers = Vec::new();
     for values in rows {
         let row = Named { columns: &columns, values };
-        let is_scene = text_of(row.get("kind")?) == Some("scene");
+        let is_scene = value_text(row.get("kind")?) == Some("scene");
         let act_id = row.get(if is_scene { "act_id" } else { "record_id" })?;
-        let Some(act_id) = text_of(act_id).map(str::to_owned) else { continue };
+        let Some(act_id) = value_text(act_id).map(str::to_owned) else { continue };
         let Some(&ordinal) = ordinals.get(&act_id) else { continue };
         let seen = if is_scene { &mut begun } else { &mut completed };
         if seen.contains(&act_id) {
@@ -772,7 +756,7 @@ fn campaign_ending(
     let ending_of = |id: &str| endings.iter().find(|(key, _)| key == id).map(|(_, ending)| ending);
     let mut reached = None;
     for row in rows.iter().rev() {
-        if let Some(id) = text_of(row.get("record_id")?) {
+        if let Some(id) = value_text(row.get("record_id")?) {
             if ending_of(id).is_some() && resolved.contains(id) {
                 reached = Some(id.to_owned());
                 break;
@@ -786,7 +770,7 @@ fn campaign_ending(
     }
     let mut first = None;
     for row in &rows {
-        if text_of(row.get("record_id")?) == Some(reached.as_str()) {
+        if value_text(row.get("record_id")?) == Some(reached.as_str()) {
             let payload = json_loads(&stored_text(row.get("payload_json")?)?)?;
             if optional_field(&payload, "status")?.is_some_and(|status| status == &Json::from("resolved")) {
                 first = Some(row);
