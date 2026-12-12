@@ -38,7 +38,7 @@ mod ffi {
 /// Python's `ValueError("embedded null character")`.
 fn wide(url: &str) -> Result<Vec<u16>, ConfigFailure> {
     if url.contains('\0') {
-        return Err(ConfigFailure::python("ValueError", "embedded null character"));
+        return Err(ConfigFailure::Invalid("embedded null character".into()));
     }
     Ok(url.encode_utf16().chain(std::iter::once(0)).collect())
 }
