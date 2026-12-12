@@ -1,6 +1,6 @@
-//! `application/campaign_inventory.py`: the fallback inventory ledger a Campaign File update
-//! writes when the active Ruleset has no inventory of its own (`prepare_inventory_payload`,
-//! with `inventory_holdings`, `_ledger_holdings` and `_holding_records`).
+//! The fallback inventory ledger a Campaign File update writes when the active Ruleset has no
+//! inventory of its own (`prepare_inventory_payload`, with `inventory_holdings`, `_ledger_holdings`
+//! and `_holding_records`).
 //!
 //! `generic_inventory_surface` is the player panel `campaign_panels` adds when no Ruleset
 //! surface shows the inventory.
@@ -19,7 +19,7 @@ fn value(message: &str) -> DomainError {
     DomainError::value(message)
 }
 
-/// `_holding_records(value)`: a list of mappings, never scalar inventory values.
+/// A list of mappings, never scalar inventory values.
 fn holding_records(value: Option<&Json>) -> DomainResult<Vec<JsonMap>> {
     match value {
         Some(Json::Array(items)) => items
@@ -34,7 +34,7 @@ fn holding_records(value: Option<&Json>) -> DomainResult<Vec<JsonMap>> {
     }
 }
 
-/// `_ledger_holdings(entities)`: the reserved ledger only; narrative inventory prose is never read.
+/// The reserved ledger only; narrative inventory prose is never read.
 fn ledger_holdings(entities: &[JsonMap]) -> DomainResult<Vec<JsonMap>> {
     let ledger = entities.iter().find(|item| {
         same_value(item.get("record_id").unwrap_or(&Json::Null), &Json::from(INVENTORY_RECORD_ID))
@@ -47,7 +47,7 @@ fn ledger_holdings(entities: &[JsonMap]) -> DomainResult<Vec<JsonMap>> {
     holding_records(attributes.get("holdings"))
 }
 
-/// `inventory_holdings(snapshot)`: the latest committed fallback ledger.
+/// The latest committed fallback ledger.
 pub fn inventory_holdings(snapshot: &CampaignSnapshot) -> DomainResult<Vec<JsonMap>> {
     ledger_holdings(&snapshot.continuity.facts)
 }
@@ -60,9 +60,8 @@ fn assign(map: &mut Vec<(String, String)>, key: String, value: String) {
     }
 }
 
-/// `generic_inventory_surface(snapshot, entities, binding=..., state_target=...)`: one player-safe
-/// inventory surface over the selected authoritative representation (the fallback ledger, or the
-/// Ruleset's own state field when it binds one).
+/// One player-safe inventory surface over the selected authoritative representation (the fallback
+/// ledger, or the Ruleset's own state field when it binds one).
 pub fn generic_inventory_surface(
     snapshot: &CampaignState,
     entities: &[JsonMap],

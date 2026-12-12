@@ -7,7 +7,7 @@
 //! ready starts (`ready_campaign_start_work`, `reject_uncreated_ready_campaign`,
 //! `campaign_confirmation`) is on the store handle.
 //!
-//! Python first copies the caller's lock, participants and state (`_capture_campaign_creation`),
+//! Python first copies the caller's lock, participants and state,
 //! catching the `TypeError` or `ValueError` a malformed one raises. Here they arrive as checked
 //! domain values, so only the identity and session checks can fail at that point.
 
@@ -107,9 +107,8 @@ fn checked_identities<'a>(request: &ConfirmRequest<'a>) -> Result<Option<Builder
     Ok(Some(BuilderIdentity { session_id, provider_id, model_id }))
 }
 
-/// `AuthorityOwner.confirm_new_campaign`: create the stable campaign aggregate before either
-/// Builder lane begins. A prepared start already holding the fence passes it as `held`; anything
-/// else takes it here.
+/// Create the stable campaign aggregate before either Builder lane begins. A prepared start already
+/// holding the fence passes it as `held`; anything else takes it here.
 pub async fn confirm_new_campaign(
     store: &StoreHandle,
     request: &ConfirmRequest<'_>,
@@ -205,8 +204,8 @@ pub async fn confirm_new_campaign(
         .await
 }
 
-/// `AuthorityOwner.complete_campaign_construction`: the input checks, the semantic payload and
-/// replay prelookup, then the store's completion under the campaign's work and owner lane.
+/// The input checks, the semantic payload and replay prelookup, then the store's completion under
+/// the campaign's work and owner lane.
 pub async fn complete_campaign_construction(
     store: &StoreHandle,
     operation_id: &str,
@@ -303,14 +302,14 @@ impl CampaignCreate {
     }
 }
 
-/// `AuthorityOwner.create_campaign(command)`: `_operation()`, then `_create_campaign`.
+/// `_operation()`, then `_create_campaign`.
 pub async fn create_campaign(store: &StoreHandle, command: &CampaignCreate) -> StoreResult<CampaignRecord> {
     let _operation = store.operation()?;
     create_campaign_in_operation(store, command).await
 }
 
-/// `AuthorityOwner._create_campaign(command)`: the identity, handoff and lifecycle checks, the
-/// campaign inputs, then the store's `create_campaign`. The caller holds the operation.
+/// The identity, handoff and lifecycle checks, the campaign inputs, then the store's
+/// `create_campaign`. The caller holds the operation.
 pub(crate) async fn create_campaign_in_operation(
     store: &StoreHandle,
     command: &CampaignCreate,

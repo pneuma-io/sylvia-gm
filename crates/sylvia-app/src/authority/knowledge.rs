@@ -38,10 +38,8 @@ type Answer<T> = Result<T, ActionError>;
 /// `_CAMPAIGN_KNOWLEDGE_SOURCES`, sorted.
 const SOURCES: [&str; 5] = ["campaign_plan", "campaign_setting", "campaign_state", "participant", "ruleset"];
 
-/// `{item.rstrip("s") for item in _PRIVATE_PREPARATION_HEADINGS}`.
 const PRIVATE_HEADING_KEYS: [&str; 3] = ["encounter", "hook", "secret"];
 
-/// `_STRUCTURED_OUTLINE_INLINE_BYTES`.
 const OUTLINE_INLINE_BYTES: [usize; 2] = [4096, 256];
 
 /// `search_campaign_knowledge(campaign_id, query=..., sources=..., limit=..., offset=...)`'s
@@ -94,7 +92,7 @@ fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
     pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
-/// `str.title()`: each cased character upper after an uncased one, lower after a cased one.
+/// Each cased character upper after an uncased one, lower after a cased one.
 fn title(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     let mut previous_cased = false;
@@ -112,7 +110,6 @@ fn title(value: &str) -> String {
     out
 }
 
-/// `text.rstrip("s")`.
 fn rstrip_s(value: &str) -> &str {
     value.trim_end_matches('s')
 }
@@ -122,7 +119,6 @@ fn private_heading(heading: &str) -> bool {
     PRIVATE_HEADING_KEYS.contains(&rstrip_s(&text::casefold(heading)))
 }
 
-/// `re.sub(r"[^a-z0-9]+", "-", value.casefold()).strip("-")`.
 fn slug(value: &str) -> String {
     let mut out = String::new();
     let mut run = false;
@@ -152,8 +148,8 @@ fn stem_label(path: &str) -> String {
     title(&name_parts(path).0.replace('-', " "))
 }
 
-/// `_markdown_sections(value)`: each `#`..`######` heading's text, slug and section (its line
-/// to the next heading at its level or above), stripped.
+/// Each `#`..`######` heading's text, slug and section (its line to the next heading at its level
+/// or above), stripped.
 pub(crate) fn markdown_sections(value: &str) -> Vec<(String, String, String)> {
     let lines = text::splitlines(value);
     let mut headings: Vec<(usize, usize, String)> = Vec::new();
@@ -196,7 +192,7 @@ pub(crate) fn markdown_sections(value: &str) -> Vec<(String, String, String)> {
         .collect()
 }
 
-/// How many sections share each slug (`Counter(slug for ...)`).
+/// How many sections share each slug.
 fn slug_counts(sections: &[(String, String, String)]) -> BTreeMap<&str, usize> {
     let mut counts = BTreeMap::new();
     for (_, slug, _) in sections {
@@ -205,7 +201,7 @@ fn slug_counts(sections: &[(String, String, String)]) -> BTreeMap<&str, usize> {
     counts
 }
 
-/// `_select_markdown_section(value, fragment)`: the one section whose slug the fragment names.
+/// The one section whose slug the fragment names.
 fn select_markdown_section(value: &str, fragment: &str) -> Answer<(String, String)> {
     let normalized = slug(fragment);
     let mut matches: Vec<(String, String)> = markdown_sections(value)
@@ -219,8 +215,7 @@ fn select_markdown_section(value: &str, fragment: &str) -> Answer<(String, Strin
     Ok(matches.remove(0))
 }
 
-/// `_markdown_section_references(value, path=..., document_private=...)`: at most 100 unique
-/// section references within 8 KiB, and how many sections there are.
+/// At most 100 unique section references within 8 KiB, and how many sections there are.
 fn markdown_section_references(value: &str, path: &str, document_private: bool) -> (Vec<Json>, i64) {
     let sections = markdown_sections(value);
     let counts = slug_counts(&sections);
@@ -250,8 +245,7 @@ fn markdown_section_references(value: &str, path: &str, document_private: bool) 
     (references, total)
 }
 
-/// `_structured_campaign_plan_outline(root, inline_bytes=...)`: short fields kept, long ones
-/// replaced by their exact section read paths.
+/// Short fields kept, long ones replaced by their exact section read paths.
 fn structured_outline(root: &JsonMap, inline_bytes: usize) -> JsonMap {
     let mut outline = JsonMap::new();
     for (key, value) in root {
@@ -281,8 +275,7 @@ fn structured_outline(root: &JsonMap, inline_bytes: usize) -> JsonMap {
     outline
 }
 
-/// `_read_structured_campaign_plan(root, path)`: one exact section; an act read includes its
-/// linked completion requirements.
+/// One exact section; an act read includes its linked completion requirements.
 fn read_structured(root: &JsonMap, path: &str) -> Answer<Json> {
     let unavailable = || rejected("Campaign Plan reference path is unavailable");
     let segments: Vec<&str> = path.split('/').filter(|item| !item.is_empty()).collect();
@@ -458,7 +451,6 @@ struct Found {
 }
 
 impl Found {
-    /// `add_match(...)`.
     #[allow(clippy::too_many_arguments)]
     fn add(
         &mut self,
@@ -1603,7 +1595,7 @@ mod tests {
     }
 
     /// `tests/test_reference_text.py`'s sections: nesting, and the reference cap on 1,000
-    /// headings (`tests/vectors/generate_reference_text_vectors.py`).
+    /// headings.
     #[test]
     fn markdown_sections_and_references_match_python() {
         let vectors: Json =

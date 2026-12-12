@@ -100,8 +100,8 @@ fn surface(id: &str, title: &str, icon: &str, order: i64, size: i64, data: Json)
     }))
 }
 
-/// `record_surfaces(records)`: the Party and World panels over a campaign's current continuity
-/// records (entities and facts together, as `CampaignContinuityView::facts` holds them).
+/// The Party and World panels over a campaign's current continuity records (entities and facts
+/// together, as `CampaignContinuityView::facts` holds them).
 pub fn record_surfaces(records: &[JsonMap]) -> DomainResult<Vec<JsonMap>> {
     let mut entities: Vec<&JsonMap> = records
         .iter()

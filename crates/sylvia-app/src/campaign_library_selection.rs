@@ -1,5 +1,4 @@
-//! `application/campaign_library_selection.py`: resolve saved campaign choices against their exact
-//! installed source packages.
+//! Resolve saved campaign choices against their exact installed source packages.
 //!
 //! Here: `participant_catalog_payload` (with `_character_state_reference` and
 //! `_participant_choice`), and the selection: [`CampaignLibrarySelection`] with `party_options`,
@@ -69,8 +68,7 @@ pub(crate) fn runtime_error(failure: PackageRuntimeFailure) -> DomainError {
     }
 }
 
-/// `_character_state_reference(owner, package_id, version, sha256)`: the exact Ruleset location
-/// used by both readiness and party materialization.
+/// The exact Ruleset location used by both readiness and party materialization.
 pub fn character_state_reference<O: LibraryOwner>(
     owner: &O,
     package_id: &str,
@@ -92,8 +90,7 @@ pub fn character_state_reference<O: LibraryOwner>(
     Ok(boundary.and_then(|boundary| boundary.get("actor_entities").and_then(Json::as_object).cloned()))
 }
 
-/// `_participant_choice(item, entity_reference)`: keep reusable-save receipts and campaign
-/// choices honest about playable state.
+/// Keep reusable-save receipts and campaign choices honest about playable state.
 pub fn participant_choice(item: &ReusableParticipant, entity_reference: Option<&JsonMap>) -> JsonMap {
     let mut row = item.catalog_payload();
     let missing_location = !item.entity_state.is_empty() && entity_reference.is_none();
@@ -107,8 +104,7 @@ pub fn participant_choice(item: &ReusableParticipant, entity_reference: Option<&
     row
 }
 
-/// `participant_catalog_payload(owner, item)`: a saved Character's readiness against its
-/// immutable Ruleset, without a Plan.
+/// A saved Character's readiness against its immutable Ruleset, without a Plan.
 pub fn participant_catalog_payload<O: LibraryOwner>(
     owner: &O,
     item: &ReusableParticipant,
@@ -122,14 +118,13 @@ pub fn participant_catalog_payload<O: LibraryOwner>(
 
 /// The owner the selection uses.
 pub trait SelectionOwner: ReferenceOwner {
-    /// `owner.exact_participant_declarations(package_id, version, sha256)`.
     fn exact_participant_declarations(
         &self,
         package_id: &str,
         version: &str,
         sha256: &str,
     ) -> Result<Vec<ParticipantArtifactDeclaration>, Self::Error>;
-    /// `owner.export_package_candidate(candidate_id, target)`: the written archive bytes.
+    /// The written archive bytes.
     fn export_package_candidate(&self, candidate_id: &str) -> Result<Vec<u8>, Self::Error>;
 }
 
@@ -163,7 +158,6 @@ impl<O: SelectionOwner> PlanSnapshotOwner for SnapshotReads<'_, O> {
     }
 }
 
-/// `isinstance(error, CommandRejected)`.
 fn is_command_rejected(error: &DomainError) -> bool {
     matches!(
         error.python_class(),
@@ -175,7 +169,6 @@ fn is_command_rejected(error: &DomainError) -> bool {
     )
 }
 
-/// `isinstance(error, OSError)`.
 fn is_os_error(error: &DomainError) -> bool {
     matches!(
         error.python_class(),
@@ -188,12 +181,10 @@ fn is_os_error(error: &DomainError) -> bool {
     )
 }
 
-/// `isinstance(error, UnicodeError)`.
 fn is_unicode_error(error: &DomainError) -> bool {
     matches!(error.python_class(), "UnicodeError" | "UnicodeDecodeError" | "UnicodeEncodeError")
 }
 
-/// `except (OSError, UnicodeError, ValueError)`.
 fn content_failure(error: &DomainError) -> bool {
     is_os_error(error) || is_unicode_error(error) || error.is_value_error()
 }
@@ -224,8 +215,7 @@ pub struct CampaignLibrarySelection<'a, O: LibraryOwner> {
 }
 
 impl<O: LibraryOwner> CampaignLibrarySelection<'_, O> {
-    /// `party_options()`: compatible authored files, and the required Setting files that are
-    /// unavailable, explained.
+    /// Compatible authored files, and the required Setting files that are unavailable, explained.
     pub fn party_options(&self, bundled: &BundledPackages) -> DomainResult<JsonMap> {
         let starting_party = self.plan.plan.payload["starting_party"].clone();
         if let Some(template) = &self.party_template {
@@ -306,7 +296,7 @@ fn object(value: Json) -> JsonMap {
     }
 }
 
-/// `_required_character_references(policy)`: the Plan's exact files and party roles together.
+/// The Plan's exact files and party roles together.
 fn required_character_references(
     policy: &StartingPartyPolicy,
 ) -> Vec<(&'static str, &CampaignPlanCharacterReference)> {
@@ -318,8 +308,7 @@ fn required_character_references(
     references
 }
 
-/// `read_required_plan_characters(sources, policy, primary, declarations, require_complete=...)`:
-/// complete Setting files admitted against the selected Ruleset's participant schemas.
+/// Complete Setting files admitted against the selected Ruleset's participant schemas.
 pub fn read_required_plan_characters<O: LibraryOwner>(
     sources: &CampaignPlanToolAuthority<'_, O>,
     policy: &StartingPartyPolicy,
@@ -395,8 +384,7 @@ where
     Ok(participants)
 }
 
-/// `require_completed_plan_characters(owner, candidate_id, plan)`: usable fixed and required files
-/// when Builder explicitly completes the Plan's party.
+/// Usable fixed and required files when Builder explicitly completes the Plan's party.
 pub fn require_completed_plan_characters<O: SelectionOwner>(
     owner: &O,
     candidate_id: &str,
@@ -419,8 +407,7 @@ pub fn require_completed_plan_characters<O: SelectionOwner>(
     Ok(())
 }
 
-/// `_plan_party_template(plan, candidate, sources)`: the party template a campaign setup's
-/// Setting supplies as campaign data.
+/// The party template a campaign setup's Setting supplies as campaign data.
 fn plan_party_template<O: LibraryOwner>(
     bundled: &BundledPackages,
     plan: &ReusableCampaignPlan,
@@ -649,8 +636,7 @@ pub fn resolve_campaign_library_selection<'a, O: SelectionOwner>(
     Ok(selection)
 }
 
-/// `plan_with_interview_intent(selection, intent, readable_markdown=...)`: the selected story
-/// with the player's accepted campaign instructions.
+/// The selected story with the player's accepted campaign instructions.
 pub fn plan_with_interview_intent<O: LibraryOwner>(
     selection: &CampaignLibrarySelection<'_, O>,
     intent: &JsonMap,

@@ -1,6 +1,5 @@
-//! `application/tactical_grid.py`: resolving a player-surface source, the player-known scene,
-//! the tactical grid and coordinate map projections, and binding a renderer selection to a
-//! tactical action's parameters.
+//! Resolving a player-surface source, the player-known scene, the tactical grid and coordinate map
+//! projections, and binding a renderer selection to a tactical action's parameters.
 //!
 //! The action declarations come from the owner's admitted surfaces (`panel_declaration`), so
 //! their references are text and their binding sources declared selections. The surface data
@@ -14,13 +13,12 @@ use sylvia_domain::json_read::same_value;
 /// The player-known scene lives with the spatial engine, which the bridge's shot presentation needs.
 pub use sylvia_engine::spatial::player_known::{player_known_spatial_scene, player_known_spatial_value};
 
-/// What `resolve_surface_source` reads from a participant (`getattr(participant, ..., None)`).
+/// What `resolve_surface_source` reads from a participant.
 pub trait SurfaceParticipant {
     /// `participant.kind`.
     fn kind(&self) -> Option<&str>;
     /// `participant.participant_id`.
     fn participant_id(&self) -> Option<&str>;
-    /// `thaw_json_value(participant.data)`.
     fn data(&self) -> Json;
 }
 
@@ -51,7 +49,7 @@ impl SurfaceParticipant for NoParticipant {
     }
 }
 
-/// `_sequence(value)`: a list, else `None`.
+/// A list, else `None`.
 fn sequence(value: Option<&Json>) -> Option<&Vec<Json>> {
     match value {
         Some(Json::Array(items)) => Some(items),
@@ -110,9 +108,8 @@ impl StatePaths {
     }
 }
 
-/// `resolve_surface_source(source, state=..., participants=...)`: resolve one admitted
-/// player-surface query without reading private authorities. Python's `None` is `Json::Null`,
-/// both as `source` and as the answer.
+/// Resolve one admitted player-surface query without reading private authorities. Python's `None`
+/// is `Json::Null`, both as `source` and as the answer.
 pub fn resolve_surface_source<P: SurfaceParticipant>(
     source: &Json,
     state: &JsonMap,
@@ -240,7 +237,6 @@ use sylvia_domain::package_library::{CAST_CHOICE_SELECTIONS, TACTICAL_UI_DYNAMIC
 use sylvia_engine::spatial::player_known::{caught, public_display, visible_anchor_ids};
 use sylvia_engine::spatial::{admit_spatial_scene, SpatialEngine, SpatialError};
 
-/// `TACTICAL_SELECTION_BINDINGS`.
 pub const TACTICAL_SELECTION_BINDINGS: &[&str] = TACTICAL_UI_DYNAMIC_SELECTIONS;
 
 /// Whether a selection key may bind a tactical action's input: a tactical selection, or the
@@ -248,9 +244,7 @@ pub const TACTICAL_SELECTION_BINDINGS: &[&str] = TACTICAL_UI_DYNAMIC_SELECTIONS;
 fn binding_source(source: &str) -> bool {
     TACTICAL_SELECTION_BINDINGS.contains(&source) || CAST_CHOICE_SELECTIONS.contains(&source)
 }
-/// `_MAX_LABEL_BYTES`.
 const MAX_LABEL_BYTES: usize = 256;
-/// `_MAX_PATH_POINTS`.
 const MAX_PATH_POINTS: usize = 256;
 
 /// What the projections and the selection binding raise.
@@ -268,7 +262,6 @@ impl TacticalGridError {
         Self::Invalid(message.into())
     }
 
-    /// `type(error).__name__`.
     pub fn python_class(&self) -> &'static str {
         match self {
             Self::Invalid(_) => "TacticalGridError",
@@ -300,8 +293,8 @@ fn type_error(message: String) -> TacticalGridError {
     TacticalGridError::Uncaught(SpatialError::Uncaught { error_type: "TypeError", message })
 }
 
-/// `_coordinate(value, dimensions, integer=...)`: a list of exactly `dimensions` numbers
-/// (integers when `integer`), else `None`. JSON numbers are always finite.
+/// A list of exactly `dimensions` numbers (integers when `integer`), else `None`. JSON numbers are
+/// always finite.
 fn coordinate(value: Option<&Json>, dimensions: usize, integer: bool) -> Option<&Vec<Json>> {
     let items = sequence(value)?;
     if items.len() != dimensions {
@@ -324,7 +317,7 @@ fn label_text(value: &str) -> bool {
     !strip(value).is_empty() && value.len() <= MAX_LABEL_BYTES
 }
 
-/// `_project_objectives(value)`: the visible, well-formed objectives, by first identity.
+/// The visible, well-formed objectives, by first identity.
 fn project_objectives(value: Option<&Json>) -> Result<Vec<Json>, TacticalGridError> {
     let Some(items) = sequence(value).filter(|items| items.len() <= 256) else { return Ok(Vec::new()) };
     let mut result = Vec::new();
@@ -369,7 +362,7 @@ fn project_objectives(value: Option<&Json>) -> Result<Vec<Json>, TacticalGridErr
     Ok(result)
 }
 
-/// `_project_selection(value)`: the declared selection fields only.
+/// The declared selection fields only.
 fn project_selection(value: Option<&Json>) -> JsonMap {
     let Some(Json::Object(value)) = value else { return JsonMap::new() };
     value
@@ -379,7 +372,7 @@ fn project_selection(value: Option<&Json>) -> JsonMap {
         .collect()
 }
 
-/// `_project_preview(value, map_revision)`: the Ruleset's preview facts for this revision.
+/// The Ruleset's preview facts for this revision.
 fn project_preview(value: Option<&Json>, map_revision: &Json) -> JsonMap {
     let mut result = JsonMap::new();
     result.insert("authoritative".into(), Json::Bool(false));
@@ -430,8 +423,7 @@ fn displayed_row(item: &Json, fields: &[&str], display: JsonMap) -> Json {
     Json::Object(row)
 }
 
-/// `project_tactical_grid(value)`: one bounded player-safe projection from package-owned
-/// spatial state.
+/// One bounded player-safe projection from package-owned spatial state.
 pub fn project_tactical_grid(value: &Json) -> Result<JsonMap, TacticalGridError> {
     let Json::Object(value) = value else {
         return Err(TacticalGridError::invalid("Tactical grid source must be an object"));
@@ -495,8 +487,8 @@ pub fn project_tactical_grid(value: &Json) -> Result<JsonMap, TacticalGridError>
     Ok(result)
 }
 
-/// `coordinate_actor_reference(actions)`: the actor metadata reference the map's actor-bound
-/// actions consistently declare (admitted actions declare it as text).
+/// The actor metadata reference the map's actor-bound actions consistently declare (admitted
+/// actions declare it as text).
 pub fn coordinate_actor_reference(actions: &Json) -> Result<Option<String>, TacticalGridError> {
     let mut references: Vec<Option<&str>> = Vec::new();
     for action in sequence(Some(actions)).into_iter().flatten() {
@@ -516,9 +508,8 @@ pub fn coordinate_actor_reference(actions: &Json) -> Result<Option<String>, Tact
     Ok(references.into_iter().next().flatten().map(str::to_owned))
 }
 
-/// `project_coordinate_map(value, actor_reference=...)`: the public active combat bodies, each
-/// with its Ruleset-selected mechanical actor reference and declared occupied space.
-/// `state_paths` says where `value` holds the campaign's frozen state, as
+/// The public active combat bodies, each with its Ruleset-selected mechanical actor reference and
+/// declared occupied space. `state_paths` says where `value` holds the campaign's frozen state, as
 /// `resolve_surface_source_with_state_paths` reports it; pass `StatePaths::none()` for a plain
 /// value.
 pub fn project_coordinate_map(
@@ -587,10 +578,10 @@ pub fn project_coordinate_map(
     Ok(projected)
 }
 
-/// `_project_occupied_space(value, actor_ref)`: a package-declared category/diameter table,
-/// without inferring a body or category. `isinstance(widths, (list, tuple))` refuses a frozen
-/// list, so widths read from the campaign's state (`frozen_widths`) are always `unavailable`;
-/// SRD Lite's literal declaration is thawed, so its widths are read.
+/// A package-declared category/diameter table, without inferring a body or category.
+/// `isinstance(widths, (list, tuple))` refuses a frozen list, so widths read from the campaign's
+/// state (`frozen_widths`) are always `unavailable`; SRD Lite's literal declaration is thawed, so
+/// its widths are read.
 fn project_occupied_space(value: &Json, actor_ref: Option<&Json>, frozen_widths: bool) -> JsonMap {
     let mut unavailable = JsonMap::new();
     unavailable.insert("status".into(), Json::from("unavailable"));
@@ -640,7 +631,7 @@ fn project_occupied_space(value: &Json, actor_ref: Option<&Json>, frozen_widths:
     declared
 }
 
-/// `_map_bounds(projection)`: the lower and upper bounds and the cell size.
+/// The lower and upper bounds and the cell size.
 fn map_bounds(map: &Json) -> ([f64; 3], [f64; 3], f64) {
     let read = |key: &str| {
         let values = map["bounds"][key].as_array().expect("admitted bounds");
@@ -656,21 +647,18 @@ fn cell_counts(map: &Json) -> [i64; 2] {
     [0, 1].map(|index| ((upper[index] - lower[index]) / cell_size).ceil() as i64)
 }
 
-/// `_cell_valid(value, projection)`.
 fn cell_valid(value: Option<&Json>, map: &Json) -> bool {
     let Some(cell) = coordinate(value, 2, true) else { return false };
     let counts = cell_counts(map);
     cell.iter().zip(counts).all(|(item, count)| item.as_i64().is_some_and(|item| 0 <= item && item < count))
 }
 
-/// `_point_valid(value, projection)`.
 fn point_valid(value: Option<&Json>, map: &Json) -> bool {
     let Some(point) = coordinate(value, 3, false) else { return false };
     let (lower, upper, _) = map_bounds(map);
     point.iter().enumerate().all(|(index, item)| (lower[index]..=upper[index]).contains(&float(item)))
 }
 
-/// `_selection_value_valid(source, value, projection, action_id=...)`.
 fn selection_value_valid(source: &str, value: Option<&Json>, projection: &JsonMap, action_id: &str) -> bool {
     let listed = |key: &str, id: &str| {
         let rows = projection.get(key).and_then(Json::as_array).map(Vec::as_slice).unwrap_or(&[]);
@@ -766,8 +754,7 @@ fn project_castable_spells(value: &Json, actor_ref: Option<&Json>) -> Json {
     Json::Array(result)
 }
 
-/// `_owner_path(authoritative_scene, actor_id=..., destination=...)`: a bounded route recomputed
-/// from raw intent against the complete owner scene.
+/// A bounded route recomputed from raw intent against the complete owner scene.
 fn owner_path(
     authoritative_scene: &Json,
     actor_id: Option<&Json>,
@@ -819,9 +806,8 @@ fn owner_path(
     Ok(result["cells"].clone())
 }
 
-/// `resolve_tactical_action_parameters(action, selection, projection, authoritative_scene=...)`:
-/// raw renderer intent bound to the action's parameters, with a derived path recomputed under
-/// owner authority. Python's `None` scene is `None` or `Some(Json::Null)`.
+/// Raw renderer intent bound to the action's parameters, with a derived path recomputed under owner
+/// authority. Python's `None` scene is `None` or `Some(Json::Null)`.
 pub fn resolve_tactical_action_parameters(
     action: &JsonMap,
     selection: &Json,

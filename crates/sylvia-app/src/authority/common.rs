@@ -45,7 +45,6 @@ pub(super) fn operation_payload(
     (payload, sha256)
 }
 
-/// `_package_lock_payload`.
 pub(super) fn package_lock_payload(package_lock: &PackageLock) -> Json {
     sylvia_store::guided_start::package_lock_payload(package_lock)
 }
@@ -188,9 +187,8 @@ pub(crate) async fn campaign_work(
         .await
 }
 
-/// `AuthorityOwner._validate_required_plan_state`: a Ruleset's required starting state, checked
-/// with lane 1's `plan_state_admission` against the exact retained manifest of `lock_id` (the
-/// campaign's current lock).
+/// A Ruleset's required starting state, checked with lane 1's `plan_state_admission` against the
+/// exact retained manifest of `lock_id` (the campaign's current lock).
 pub(super) async fn validate_required_plan_state(
     store: &StoreHandle,
     lock_id: &str,

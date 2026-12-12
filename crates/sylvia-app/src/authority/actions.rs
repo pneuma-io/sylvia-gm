@@ -79,14 +79,12 @@ fn refused<E: From<DomainError>>(error_type: &'static str, code: &str, message: 
     .into()
 }
 
-/// `_locked_package(package_id, package_lock)`.
 fn locked_package(package_id: &str, lock: &PackageLock) -> Result<PackageLockEntry, DomainError> {
     lock.entries().iter().find(|entry| entry.package_id() == package_id).cloned().ok_or_else(|| {
         rejected_with::<DomainError>("Package tool is inactive or unavailable", "tool_unavailable")
     })
 }
 
-/// `_semantic_hash(command, parameters, package_version=..., package_sha256=...)`.
 fn semantic_hash(command: &ActionCommand, parameters: &JsonMap, package: &PackageLockEntry) -> String {
     let mut payload = JsonMap::new();
     payload.insert("campaign_id".into(), command.campaign_id.as_str().into());
@@ -103,7 +101,6 @@ fn semantic_hash(command: &ActionCommand, parameters: &JsonMap, package: &Packag
     sylvia_base::hash::sha256_hex(encoded.as_bytes())
 }
 
-/// `_admit(command, campaign, turn_status)`.
 fn admit(
     command: &ActionCommand,
     campaign: &CampaignRecord,
@@ -124,7 +121,6 @@ fn admit(
     Ok(())
 }
 
-/// `_participant_context_payload(participant)`.
 pub(super) fn participant_context(participant: &Participant) -> Json {
     let fields = participant.fields();
     let text = |value: &Option<String>| value.as_deref().map_or(Json::Null, Json::from);
@@ -176,7 +172,6 @@ fn owned_outcome(outcome: &MechanicOutcome) -> Result<(), String> {
     Ok(())
 }
 
-/// `_safe_tool_failure_outcome()`.
 fn safe_tool_failure_outcome() -> MechanicOutcome {
     let mut result = JsonMap::new();
     result.insert("status".into(), "failed".into());
@@ -196,14 +191,12 @@ fn safe_tool_failure_outcome() -> MechanicOutcome {
     }
 }
 
-/// `str(value)[:2000]`.
 fn clipped(text: &str) -> String {
     text.chars().take(2000).collect()
 }
 
-/// `AuthorityOwner.execute_action(command)`: one Game Master tool action through the campaign's
-/// work and owner lane. `owner_id` is this owner's own identity (`self._owner_id`), which the
-/// command must name.
+/// One Game Master tool action through the campaign's work and owner lane. `owner_id` is this
+/// owner's own identity, which the command must name.
 pub async fn execute_action(
     store: &StoreHandle,
     owner_id: &str,
@@ -426,8 +419,8 @@ impl From<DomainError> for ExecuteFailure {
     }
 }
 
-/// `_admitted_tool(command, package_lock, state=..., turn_status=..., writer=...)`: the package's
-/// built tool, if its capability is the package's and its declaration admits this campaign now.
+/// The package's built tool, if its capability is the package's and its declaration admits this
+/// campaign now.
 fn admitted_tool(
     store: &AuthorityStore,
     command: &ActionCommand,
@@ -732,11 +725,10 @@ fn run_mechanic(
     }
 }
 
-/// `AuthorityOwner.resolve_mechanics_choice(command)`: one answer to the campaign's pending
-/// mechanics choice. The action resumes with the answer; it either asks its next choice (saved
-/// with the answer) or commits with every answer it took. A choice a player action is waiting on
-/// runs under the direct-action work (`_direct_action_work`), refused while other campaign work
-/// runs, and commits with the player action's origin.
+/// One answer to the campaign's pending mechanics choice. The action resumes with the answer; it
+/// either asks its next choice (saved with the answer) or commits with every answer it took. A
+/// choice a player action is waiting on runs under the direct-action work,
+/// refused while other campaign work runs, and commits with the player action's origin.
 pub async fn resolve_mechanics_choice(
     store: &StoreHandle,
     owner_id: &str,

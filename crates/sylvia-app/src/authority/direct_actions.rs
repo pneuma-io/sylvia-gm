@@ -28,7 +28,7 @@ use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 /// types (`action_sequences`), which a sequence's owner calls use too.
 pub use crate::action_sequences::{PlayerActionAnswer, PlayerActionRequest, ResolvedControl};
 
-/// `AuthorityOwner.player_action(**request)`: the direct-action work, then the action.
+/// The direct-action work, then the action.
 pub async fn player_action(
     store: &StoreHandle,
     owner_id: &str,
@@ -47,8 +47,7 @@ pub async fn player_action(
     player_action_in_owned_work(store, owner_id, request).await
 }
 
-/// `_player_action_in_owned_work(...)`: preview or execute a declared player control through the
-/// shared action transaction.
+/// Preview or execute a declared player control through the shared action transaction.
 pub(crate) async fn player_action_in_owned_work(
     store: &StoreHandle,
     owner_id: &str,
@@ -322,8 +321,7 @@ fn prepare(
     })
 }
 
-/// `_resolve_card_control(snapshot, source, selection)`: an immutable saved button, validated
-/// against the current package.
+/// An immutable saved button, validated against the current package.
 pub(super) fn resolve_card_control(
     store: &AuthorityStore,
     snapshot: &CampaignSnapshot,
@@ -380,8 +378,7 @@ pub(super) fn resolve_card_control(
     })
 }
 
-/// `_player_control_scope(snapshot)`: the player's actor identities, through the same Ruleset
-/// scope as the GM's context.
+/// The player's actor identities, through the same Ruleset scope as the GM's context.
 pub(super) fn player_control_scope(
     store: &AuthorityStore,
     state: &sylvia_domain::authority::CampaignState,
@@ -447,8 +444,8 @@ pub(super) fn measured_parameters(
     }
 }
 
-/// `check_player_action(tool, parameters, snapshot, player_view)`: the package's own checks,
-/// at projection and right before execution; a player's view sees only known geometry.
+/// The package's own checks, at projection and right before execution; a player's view sees only
+/// known geometry.
 pub(super) fn check_player_action(
     tool: &super::content_reads::CatalogTool,
     parameters: &JsonMap,
@@ -534,8 +531,7 @@ fn segment_failure(error: crate::tactical_grid::TacticalGridError) -> Failure {
     }
 }
 
-/// `_resolve_panel_control(snapshot, source, selection, known_map=...)`: a current panel
-/// declaration, binding only its advertised selection fields.
+/// A current panel declaration, binding only its advertised selection fields.
 #[allow(clippy::too_many_lines)]
 pub(super) fn resolve_panel_control(
     store: &AuthorityStore,
@@ -694,9 +690,8 @@ pub(super) fn resolve_panel_control(
     Ok(ResolvedControl { tool, parameters, label, actor_parameter })
 }
 
-/// `_player_action_preview(tool, parameters, snapshot, source, selection)`: display-only paths
-/// bound to the known geometry (a panel's segment preview), then the package's own preview;
-/// commitment keeps the full-scene parameters.
+/// Display-only paths bound to the known geometry (a panel's segment preview), then the package's
+/// own preview; commitment keeps the full-scene parameters.
 pub(super) fn player_action_preview(
     store: &AuthorityStore,
     tool: &super::content_reads::CatalogTool,
@@ -783,8 +778,7 @@ pub(super) fn player_action_preview(
     }
 }
 
-/// `_append_player_action_references(session_id, receipt)`: the direct action's public call and
-/// result placed in its initiating session.
+/// The direct action's public call and result placed in its initiating session.
 pub(super) async fn append_references(
     store: &StoreHandle,
     session_id: Option<&str>,
@@ -829,10 +823,9 @@ pub struct PanelActionReceipt {
     pub session_id: Option<String>,
 }
 
-/// `AuthorityOwner.panel_action_receipt(...)`: a matching direct receipt recovered without
-/// preview, execution, dice or narration. The committed action's receipt, the awaiting choice's
-/// receipt, or `None`; the same operation with another control or selection is an
-/// `IdempotencyConflict`.
+/// A matching direct receipt recovered without preview, execution, dice or narration. The committed
+/// action's receipt, the awaiting choice's receipt, or `None`; the same operation with another
+/// control or selection is an `IdempotencyConflict`.
 pub async fn panel_action_receipt(
     store: &StoreHandle,
     request: &PanelActionReceipt,
@@ -980,11 +973,10 @@ fn check_one(
     Ok(presentation)
 }
 
-/// `AuthorityOwner.player_action_availability(campaign_id=..., expected_revision=..., requests=...)`:
-/// each control's checks, without reserving actions, rolling dice or changing state. `requests` is
+/// Each control's checks, without reserving actions, rolling dice or changing state. `requests` is
 /// the value given; anything but a list of at most 256 `{"source", "selection"}` objects is
-/// refused. A busy campaign, a campaign not in play, no open TURN or a pending choice answers
-/// every request with that reason.
+/// refused. A busy campaign, a campaign not in play, no open TURN or a pending choice answers every
+/// request with that reason.
 pub async fn player_action_availability(
     store: &StoreHandle,
     campaign_id: &str,

@@ -1,5 +1,4 @@
-//! `application/package_materialization.py`: deterministically materialize normalized package
-//! drafts through one admitted seam.
+//! Deterministically materialize normalized package drafts through one admitted seam.
 //!
 //! The archive is written with CPython `zipfile`'s exact bytes
 //! (`sylvia_domain::package_archive::zipfile_write`): its SHA-256 identifies bundled installs
@@ -25,7 +24,6 @@ use sylvia_domain::package_library::{
 /// A draft's payload files, `(portable path, bytes)` in order.
 pub type Payloads = Vec<(String, Vec<u8>)>;
 
-/// `_ZIP_TIMESTAMP`.
 const ZIP_TIMESTAMP: (u16, u16, u16, u16, u16, u16) = (1980, 1, 1, 0, 0, 0);
 
 /// `NormalizedPackageDraft`: one draft record and its already-ingested, portable payload files.
@@ -101,8 +99,7 @@ impl<T: SnapshotIdentity> SnapshotIdentity for &T {
     }
 }
 
-/// `snapshot_record(record, primary=..., settings=...)`: remove derived claims and normalize
-/// legacy ownership for an editable owned copy.
+/// Remove derived claims and normalize legacy ownership for an editable owned copy.
 pub fn snapshot_record<P: SnapshotIdentity, S: SnapshotIdentity>(
     record: &JsonMap,
     primary: &P,
@@ -185,8 +182,7 @@ fn participant_schema_hash(raw: &JsonMap, schema: &Json) -> DomainResult<String>
     Ok(sha256_hex(canonical_json_bytes(&payload)))
 }
 
-/// `_participant_artifact_hashes(record)`: derive the identity of every declared participant and
-/// starting-state requirement.
+/// Derive the identity of every declared participant and starting-state requirement.
 fn participant_artifact_hashes(record: &mut JsonMap) -> DomainResult<()> {
     let raw_artifacts = match record.get("participant_artifacts") {
         None | Some(Json::Null) => return Ok(()),
@@ -215,7 +211,7 @@ fn participant_artifact_hashes(record: &mut JsonMap) -> DomainResult<()> {
     Ok(())
 }
 
-/// `_zip_member(name, value)`: one deterministic regular-file ZIP member.
+/// One deterministic regular-file ZIP member.
 fn zip_member(name: String) -> ZipMember {
     ZipMember {
         filename: name,
@@ -239,7 +235,7 @@ impl Completing<'_> {
         self.records.iter().rposition(|(record, _)| record["id"].as_str() == Some(package_id))
     }
 
-    /// `complete_record(package_id)`: resolve local exact dependencies before hashing.
+    /// Resolve local exact dependencies before hashing.
     fn complete(&mut self, package_id: &str) -> DomainResult<JsonMap> {
         let at = self.position(package_id).expect("a local draft");
         if self.completed.contains(package_id) {
@@ -292,8 +288,7 @@ impl Completing<'_> {
     }
 }
 
-/// `materialize_package_archive(drafts)`: complete, archive, and pre-admit one normalized exact
-/// package closure.
+/// Complete, archive, and pre-admit one normalized exact package closure.
 pub fn materialize_package_archive(
     drafts: &[NormalizedPackageDraft],
 ) -> DomainResult<MaterializedPackageArchive> {

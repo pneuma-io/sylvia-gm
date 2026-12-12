@@ -58,7 +58,6 @@ fn ident_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
-/// `_LOCAL_NAME.fullmatch(name)`: `_[A-Za-z][A-Za-z0-9_]{0,63}`.
 fn local_name(name: &str) -> bool {
     let mut chars = name.chars();
     chars.next() == Some('_')
@@ -67,14 +66,12 @@ fn local_name(name: &str) -> bool {
         && name.chars().skip(2).all(ident_char)
 }
 
-/// `re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,127}', name)`.
 fn preflight_name(name: &str) -> bool {
     name.chars().next().is_some_and(ident_start)
         && name.chars().count() <= 128
         && name.chars().all(ident_char)
 }
 
-/// `re.fullmatch(r'state\.[A-Za-z_][A-Za-z0-9_.]{0,127}', scene)`.
 fn preflight_scene(scene: &str) -> bool {
     let Some(rest) = scene.strip_prefix("state.") else {
         return false;
@@ -89,7 +86,6 @@ fn chars(text: &str) -> usize {
     text.chars().count()
 }
 
-/// `_valid_control_queries(queries, calculations)`.
 fn valid_control_queries(queries: &Json, calculations: &Json) -> bool {
     let (Json::Array(queries), Json::Array(calculations)) = (queries, calculations) else {
         return false;
@@ -148,8 +144,8 @@ fn valid_control_queries(queries: &Json, calculations: &Json) -> bool {
     true
 }
 
-/// `parse_player_controls(value)`: disable malformed direct controls without withdrawing the
-/// underlying chat mechanic. `None` stands for an absent declaration.
+/// Disable malformed direct controls without withdrawing the underlying chat mechanic. `None`
+/// stands for an absent declaration.
 pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
     let value = match value {
         None | Some(Json::Null) => return PlayerControls::default(),
@@ -263,8 +259,8 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
 // Ported by lane 3, for lane 2's review (the manager's split, 23 Nov 2026): the saved-outcome
 // readers the GM response context needs.
 
-/// `player_action_origins(snapshot)`: each action's saved owner marker origin, by action, the
-/// last marker of an action winning as a later dict entry does.
+/// Each action's saved owner marker origin, by action, the last marker of an action winning as a
+/// later dict entry does.
 pub fn player_action_origins(
     snapshot: &sylvia_domain::authority::CampaignSnapshot,
 ) -> Vec<(String, JsonMap)> {
@@ -282,8 +278,8 @@ pub fn player_action_origins(
     origins
 }
 
-/// `player_action_records(snapshot)`: every action with a saved origin, in snapshot order, as
-/// its saved outcome (its result without `spatial_evidence`).
+/// Every action with a saved origin, in snapshot order, as its saved outcome (its result without
+/// `spatial_evidence`).
 pub fn player_action_records(snapshot: &sylvia_domain::authority::CampaignSnapshot) -> Vec<JsonMap> {
     let origins = player_action_origins(snapshot);
     snapshot
@@ -312,9 +308,8 @@ pub fn player_action_records(snapshot: &sylvia_domain::authority::CampaignSnapsh
         .collect()
 }
 
-/// `player_action_request_matches(stored, request)`: every requested item equals the stored
-/// origin's, as Python compares (`1 == 1.0 == True`); a missing stored item is `None`, so it
-/// matches only a `None` request.
+/// Every requested item equals the stored origin's, as Python compares (`1 == 1.0 == True`); a
+/// missing stored item is `None`, so it matches only a `None` request.
 pub fn player_action_request_matches(stored: Option<&JsonMap>, request: &JsonMap) -> bool {
     stored.is_some_and(|stored| {
         request.iter().all(|(key, value)| same_value(stored.get(key).unwrap_or(&Json::Null), value))
@@ -338,7 +333,7 @@ fn hashable(value: &Json) -> DomainResult<()> {
     }
 }
 
-/// `isinstance(value, Sequence)`: a list, or text (whose characters are never mappings).
+/// A list, or text (whose characters are never mappings).
 fn sequence_items(value: Option<&Json>) -> Option<&[Json]> {
     match value {
         Some(Json::Array(items)) => Some(items),
@@ -374,8 +369,8 @@ fn subscript_id(value: &Json) -> DomainResult<&Json> {
     }
 }
 
-/// `validate_player_control(scope, parameters, actor_parameter)`: direct actor selection stays
-/// inside the Ruleset's current player decision scope (`project_player_control_scope`).
+/// Direct actor selection stays inside the Ruleset's current player decision scope
+/// (`project_player_control_scope`).
 pub fn validate_player_control(
     scope: Option<&JsonMap>,
     parameters: &JsonMap,
@@ -412,8 +407,7 @@ pub fn validate_player_control(
     }
 }
 
-/// `resolve_party_action_parameters(action, selection, data, allow_entity_ids=...)`: the chosen
-/// visible party member bound to the Ruleset's declared actor parameter.
+/// The chosen visible party member bound to the Ruleset's declared actor parameter.
 pub fn resolve_party_action_parameters(
     action: &JsonMap,
     selection: &Json,
@@ -453,8 +447,7 @@ pub fn resolve_party_action_parameters(
     Ok(parameters)
 }
 
-/// `retain_player_action_origin(outcome, origin)`: the UI provenance saved in the same
-/// transaction as the real mechanics result.
+/// The UI provenance saved in the same transaction as the real mechanics result.
 pub fn retain_player_action_origin(
     mut outcome: sylvia_domain::authority::MechanicOutcome,
     origin: Option<&JsonMap>,
@@ -468,8 +461,7 @@ pub fn retain_player_action_origin(
     outcome
 }
 
-/// `resolve_inventory_action_parameters(action, selection, data)`: an owned visible actor and
-/// bounded form data bound to a declared inventory operation.
+/// An owned visible actor and bounded form data bound to a declared inventory operation.
 pub fn resolve_inventory_action_parameters(
     action: &JsonMap,
     selection: &Json,

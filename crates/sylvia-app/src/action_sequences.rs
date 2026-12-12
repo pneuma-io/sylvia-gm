@@ -1,5 +1,5 @@
-//! `application/action_sequences.py`: durable player intentions around declared controls, whose
-//! native transactions stay authoritative.
+//! Durable player intentions around declared controls, whose native transactions stay
+//! authoritative.
 //!
 //! - **The readers a GM response's context needs** (`response_results`, `response_reservations`,
 //!   with `_bound_queues` and `_committed_ids`): ported by lane 3, reviewed by lane 2.
@@ -32,9 +32,7 @@ use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_domain::value_ops::py_type_name;
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
 
-/// `QueueStatus.COMPLETED`.
 const QUEUE_COMPLETED: &str = "completed";
-/// `StepStatus.COMMITTED`.
 const STEP_COMMITTED: &str = "committed";
 
 fn key_error(key: &str) -> StoreError {
@@ -57,8 +55,8 @@ fn truthy(value: Option<&Json>) -> bool {
     }
 }
 
-/// `_bound_queues(context, basis_message_id=..., attempt_id=...)`: the latest saved version of
-/// every queue bound to a narration basis, by `sequence_id`, in first-saved order.
+/// The latest saved version of every queue bound to a narration basis, by `sequence_id`, in
+/// first-saved order.
 pub(crate) fn bound_queues(
     context: &SessionContext,
     basis_message_id: Option<&str>,
@@ -91,8 +89,8 @@ pub(crate) fn bound_queues(
     Ok(latest.into_iter().map(|(_, queue)| queue).collect())
 }
 
-/// `_committed_ids(owner, queue)`: the queue's steps whose saved player action committed with
-/// exactly the origin the step's execution envelope asked for.
+/// The queue's steps whose saved player action committed with exactly the origin the step's
+/// execution envelope asked for.
 fn committed_ids(store: &AuthorityStore, queue: &JsonMap) -> StoreResult<Vec<String>> {
     let (campaign_id, operation_ids) = marker_request(queue)?;
     let ids: Vec<&str> = operation_ids.iter().map(String::as_str).collect();
@@ -168,9 +166,8 @@ fn committed_from_markers(queue: &JsonMap, markers: &[JsonMap]) -> StoreResult<V
     Ok(identities)
 }
 
-/// `response_results(owner, session_id=..., basis_message_id=...)`: every queue bound to the
-/// basis that committed actions, with those identities and whether the provider stopped. A
-/// session that does not exist (a Start preflight's unsaved one) has none.
+/// Every queue bound to the basis that committed actions, with those identities and whether the
+/// provider stopped. A session that does not exist (a Start preflight's unsaved one) has none.
 pub fn response_results(
     store: &AuthorityStore,
     session_id: &str,
@@ -203,9 +200,8 @@ pub fn response_results(
     Ok(results)
 }
 
-/// `response_reservations(owner, contexts)`: the actions bound queues committed, and the
-/// narration attempts that answer them (their own, and retries or turn activity naming a bound
-/// basis).
+/// The actions bound queues committed, and the narration attempts that answer them (their own, and
+/// retries or turn activity naming a bound basis).
 pub fn response_reservations(
     store: &AuthorityStore,
     contexts: &[SessionContext],
@@ -307,33 +303,26 @@ pub enum PlayerActionAnswer {
 pub type SequenceFuture<'a, T> = Pin<Box<dyn Future<Output = SequenceResult<T>> + Send + 'a>>;
 
 pub trait SequenceOwner: Sync {
-    /// `with owner._operation():`.
     fn with_operation<'a, R: Send + 'a>(&'a self, body: SequenceFuture<'a, R>) -> SequenceFuture<'a, R>;
 
-    /// `with owner._lane(campaign_id):`.
     fn with_lane<'a, R: Send + 'a>(
         &'a self,
         campaign_id: &'a str,
         body: SequenceFuture<'a, R>,
     ) -> SequenceFuture<'a, R>;
 
-    /// `with owner._direct_action_work(campaign_id):`.
     fn with_direct_action_work<'a, R: Send + 'a>(
         &'a self,
         campaign_id: &'a str,
         body: SequenceFuture<'a, R>,
     ) -> SequenceFuture<'a, R>;
 
-    /// `with owner._narration_lock:`.
     fn with_narration_lock<'a, R: Send + 'a>(&'a self, body: SequenceFuture<'a, R>) -> SequenceFuture<'a, R>;
 
-    /// `owner._active_dm_context(session_id)`.
     fn active_dm_context<'a>(&'a self, session_id: &'a str) -> SequenceFuture<'a, SessionContext>;
 
-    /// `owner._sessions.context(session_id)`.
     fn session_context<'a>(&'a self, session_id: &'a str) -> SequenceFuture<'a, SessionContext>;
 
-    /// `owner._sessions.append_message(session_id=..., message_id=..., kind=..., content=...)`.
     fn append_session_message<'a>(
         &'a self,
         session_id: &'a str,
@@ -342,32 +331,26 @@ pub trait SequenceOwner: Sync {
         content: &'a JsonMap,
     ) -> SequenceFuture<'a, ()>;
 
-    /// `owner._store.snapshot(campaign_id)`.
     fn snapshot<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, CampaignSnapshot>;
 
-    /// `owner._store.action_hit(campaign_id, action_id)`.
     fn action_hit<'a>(
         &'a self,
         campaign_id: &'a str,
         action_id: &'a str,
     ) -> SequenceFuture<'a, Option<IdempotencyHit>>;
 
-    /// `owner._store.pending_mechanics_action(campaign_id) is not None`.
     fn has_pending_mechanics_action<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, bool>;
 
-    /// `owner._store.current_open_turn(campaign_id)`.
     fn current_open_turn<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, Option<String>>;
 
     /// `owner._campaign_work_counts.get(campaign_id)`, `0` for `None`.
     fn campaign_work_count<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, usize>;
 
-    /// `owner._store.campaign_session_contexts(campaign_id)`.
     fn campaign_session_contexts<'a>(
         &'a self,
         campaign_id: &'a str,
     ) -> SequenceFuture<'a, Vec<SessionContext>>;
 
-    /// `owner._store.player_action_markers(campaign_id, action_ids, kind)`.
     fn player_action_markers<'a>(
         &'a self,
         campaign_id: &'a str,
@@ -375,13 +358,11 @@ pub trait SequenceOwner: Sync {
         kind: &'a str,
     ) -> SequenceFuture<'a, Vec<JsonMap>>;
 
-    /// `owner._player_control_scope(snapshot)`.
     fn player_control_scope<'a>(
         &'a self,
         snapshot: &'a CampaignSnapshot,
     ) -> SequenceFuture<'a, Option<JsonMap>>;
 
-    /// `owner._resolve_panel_control(snapshot, source, selection)`.
     fn resolve_panel_control<'a>(
         &'a self,
         snapshot: &'a CampaignSnapshot,
@@ -389,7 +370,6 @@ pub trait SequenceOwner: Sync {
         selection: &'a Json,
     ) -> SequenceFuture<'a, ResolvedControl>;
 
-    /// `owner._resolve_card_control(snapshot, source, selection)`.
     fn resolve_card_control<'a>(
         &'a self,
         snapshot: &'a CampaignSnapshot,
@@ -397,7 +377,6 @@ pub trait SequenceOwner: Sync {
         selection: &'a Json,
     ) -> SequenceFuture<'a, ResolvedControl>;
 
-    /// `owner._check_player_action(tool, parameters, snapshot)`.
     fn check_player_action<'a>(
         &'a self,
         tool: &'a CatalogTool,
@@ -405,7 +384,6 @@ pub trait SequenceOwner: Sync {
         snapshot: &'a CampaignSnapshot,
     ) -> SequenceFuture<'a, ()>;
 
-    /// `owner._player_action_preview(tool, parameters, snapshot, source, selection)`.
     fn player_action_preview<'a>(
         &'a self,
         tool: &'a CatalogTool,
@@ -415,23 +393,19 @@ pub trait SequenceOwner: Sync {
         selection: &'a Json,
     ) -> SequenceFuture<'a, Option<JsonMap>>;
 
-    /// `owner.campaign_panels(campaign_id)`.
     fn campaign_panels<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, JsonMap>;
 
-    /// `owner._player_action_in_owned_work(**envelope, preview_only=...)`.
     fn player_action_in_owned_work<'a>(
         &'a self,
         request: &'a PlayerActionRequest,
     ) -> SequenceFuture<'a, PlayerActionAnswer>;
 
-    /// `owner._append_player_action_references(session_id, receipt)`.
     fn append_player_action_references<'a>(
         &'a self,
         session_id: &'a str,
         receipt: &'a ActionReceipt,
     ) -> SequenceFuture<'a, ()>;
 
-    /// `owner._catalog(campaign_id)`.
     fn catalog<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, Vec<CatalogTool>>;
 
     /// The `attempt_id`s of `owner._attempts.values()` for this campaign that are not terminal and
@@ -443,7 +417,6 @@ pub trait SequenceOwner: Sync {
         turn_id: Option<&'a str>,
     ) -> SequenceFuture<'a, Vec<String>>;
 
-    /// `owner.bind_narration_action(campaign_id, attempt_id, action_id)`.
     fn bind_narration_action<'a>(
         &'a self,
         campaign_id: &'a str,
@@ -491,7 +464,6 @@ fn is_authority_error(error: &ActionError) -> bool {
     }
 }
 
-/// `str(error)`.
 fn error_text(error: &ActionError) -> String {
     match error {
         ActionError::Domain(error) => error.message().to_owned(),
@@ -585,7 +557,6 @@ fn plus_one(value: &Json) -> SequenceResult<Json> {
 
 // ── The queue's records ────────────────────────────────────────────────────────────────────
 
-/// `_context(owner, session_id, campaign_id, require_active=...)`.
 async fn context<O: SequenceOwner>(
     owner: &O,
     session_id: &str,
@@ -608,7 +579,7 @@ async fn context<O: SequenceOwner>(
     Ok(context)
 }
 
-/// `_load(owner, session_id, sequence_id)`: the latest saved version of the queue.
+/// The latest saved version of the queue.
 async fn load<O: SequenceOwner>(
     owner: &O,
     session_id: &str,
@@ -627,7 +598,7 @@ async fn load<O: SequenceOwner>(
     Ok(None)
 }
 
-/// `_consent(queue)`: the SHA-256 of the ordered intentions the player confirms.
+/// The SHA-256 of the ordered intentions the player confirms.
 fn consent(queue: &JsonMap) -> SequenceResult<String> {
     let mut steps = Vec::new();
     for step in steps_of(queue)? {
@@ -645,7 +616,7 @@ fn consent(queue: &JsonMap) -> SequenceResult<String> {
     Ok(sylvia_base::hash::sha256_hex(canonical_json_bytes(&Json::Object(payload))))
 }
 
-/// `_project(queue)`: the saved queue with its confirmation and committed actions.
+/// The saved queue with its confirmation and committed actions.
 fn project(queue: &JsonMap) -> SequenceResult<JsonMap> {
     let confirmation = if is(field(queue, "status")?, RUNNING) {
         queue.get("submission_confirmation").cloned().unwrap_or(Json::Null)
@@ -665,7 +636,7 @@ fn project(queue: &JsonMap) -> SequenceResult<JsonMap> {
     Ok(projected)
 }
 
-/// `_save(owner, queue)`: the next version, saved as the session's evidence.
+/// The next version, saved as the session's evidence.
 async fn save<O: SequenceOwner>(owner: &O, queue: &mut JsonMap) -> SequenceResult<JsonMap> {
     let version = plus_one(field(queue, "version")?)?;
     queue.insert("version".into(), version.clone());
@@ -679,7 +650,6 @@ async fn save<O: SequenceOwner>(owner: &O, queue: &mut JsonMap) -> SequenceResul
     project(queue)
 }
 
-/// `_receipt(receipt)`.
 fn receipt_record(answer: &PlayerActionAnswer) -> SequenceResult<Json> {
     match answer {
         PlayerActionAnswer::Receipt(receipt) => Ok(action_receipt_record(receipt)),
@@ -700,12 +670,10 @@ fn action_receipt_record(receipt: &ActionReceipt) -> Json {
     })
 }
 
-/// `_watermark(snapshot)`.
 fn watermark(snapshot: &CampaignSnapshot) -> i64 {
     snapshot.events.iter().map(|event| event.sequence).max().unwrap_or(0)
 }
 
-/// `_commit_watermark(snapshot, action_id)`.
 fn commit_watermark(snapshot: &CampaignSnapshot, action_id: &str) -> i64 {
     snapshot
         .events
@@ -719,7 +687,7 @@ fn commit_watermark(snapshot: &CampaignSnapshot, action_id: &str) -> i64 {
         .unwrap_or(0)
 }
 
-/// `_scope(owner, snapshot)`: the control scope's availability and sorted actors.
+/// The control scope's availability and sorted actors.
 async fn scope<O: SequenceOwner>(owner: &O, snapshot: &CampaignSnapshot) -> SequenceResult<Json> {
     let Some(value) = owner.player_control_scope(snapshot).await? else { return Ok(Json::Null) };
     let mut actors = Vec::new();
@@ -744,7 +712,7 @@ fn envelope_origin(envelope: &JsonMap, session_id: &Json) -> SequenceResult<Json
     Ok(origin)
 }
 
-/// `_needs_recovery(owner, queue)`: a step whose saved envelope's native action committed.
+/// A step whose saved envelope's native action committed.
 async fn needs_recovery<O: SequenceOwner>(owner: &O, queue: &JsonMap) -> SequenceResult<bool> {
     for index in 0..steps_of(queue)?.len() {
         let step = step_at(queue, index)?;
@@ -762,7 +730,7 @@ async fn needs_recovery<O: SequenceOwner>(owner: &O, queue: &JsonMap) -> Sequenc
     Ok(false)
 }
 
-/// `_resolve(owner, snapshot, source, selection)`: the control, after the source is checked.
+/// The control, after the source is checked.
 async fn resolve<O: SequenceOwner>(
     owner: &O,
     snapshot: &CampaignSnapshot,
@@ -1190,7 +1158,7 @@ fn answer_action_id(answer: &PlayerActionAnswer) -> SequenceResult<&str> {
     }
 }
 
-/// `_rebind_map(owner, snapshot, step)`: a queued map selection moved to the current revision.
+/// A queued map selection moved to the current revision.
 async fn rebind_map<O: SequenceOwner>(
     owner: &O,
     snapshot: &CampaignSnapshot,
@@ -1218,8 +1186,7 @@ async fn rebind_map<O: SequenceOwner>(
     Ok(selection)
 }
 
-/// `_bind_execution_basis(owner, queue)`: the one live narration attempt for this turn, and the
-/// input it narrates.
+/// The one live narration attempt for this turn, and the input it narrates.
 async fn bind_execution_basis<O: SequenceOwner>(owner: &O, queue: &mut JsonMap) -> SequenceResult<()> {
     owner.with_narration_lock(Box::pin(bind_execution_basis_held(owner, queue))).await
 }
@@ -1502,8 +1469,7 @@ async fn run_step<O: SequenceOwner>(
 
 // ── last_attempt_commit ────────────────────────────────────────────────────────────────────
 
-/// `last_attempt_commit(owner, campaign_id, attempt_id)`: the latest action a queue bound to this
-/// narration attempt committed.
+/// The latest action a queue bound to this narration attempt committed.
 pub async fn last_attempt_commit<O: SequenceOwner>(
     owner: &O,
     campaign_id: &str,
@@ -1523,7 +1489,7 @@ pub async fn last_attempt_commit<O: SequenceOwner>(
 }
 
 /// `last_attempt_commit(owner, campaign_id, attempt_id)` on the store itself, which is all it
-/// reads (`owner._store`), for the owner's narration lifecycle (`_expire_narration_locked`).
+/// reads, for the owner's narration lifecycle.
 pub fn last_attempt_commit_in_store(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -1539,7 +1505,6 @@ pub fn last_attempt_commit_in_store(
     Ok(latest_committed(&snapshot, &identities))
 }
 
-/// `next((a.action_id for a in reversed(snapshot.actions) if a.action_id in identities), None)`.
 fn latest_committed(snapshot: &CampaignSnapshot, identities: &[String]) -> Option<String> {
     let found = snapshot.actions.iter().rev().find(|action| identities.contains(&action.action_id));
     found.map(|action| action.action_id.clone())

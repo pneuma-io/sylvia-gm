@@ -1,5 +1,4 @@
-//! `application/character_profiles.py`: validate and retain immutable, setting-independent
-//! character sources.
+//! Validate and retain immutable, setting-independent character sources.
 //!
 //! Reading follows `json.loads(..., object_pairs_hook=<refuse duplicates>,
 //! parse_constant=<refuse NaN/Infinity>)` through [`json::loads_hooked`], then Python's
@@ -23,32 +22,29 @@ use sylvia_domain::content::{validate_content_shape, ContentShapeError};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 
-/// `MAX_PROFILE_BYTES`.
 pub const MAX_PROFILE_BYTES: usize = 256 * 1024;
 const LIBRARY: &str = "character-profiles";
 const FILES: [&str; 2] = ["profile.json", "record.json"];
 const RECORD_FORMAT_ID: &str = "sylvia-gm-character-profile-record";
-/// `_LOCK`: one save at a time in the owner process.
+/// One save at a time in the owner process.
 static LOCK: Mutex<()> = Mutex::new(());
 
 fn lower_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// `PROFILE_ID.fullmatch(text)`: `character-profile-[0-9a-f]{24}-[0-9a-f]{16}`.
+/// `character-profile-[0-9a-f]{24}-[0-9a-f]{16}`.
 pub fn is_profile_id(text: &str) -> bool {
     text.strip_prefix("character-profile-")
         .and_then(|rest| rest.split_once('-'))
         .is_some_and(|(operation, digest)| lower_hex(operation, 24) && lower_hex(digest, 16))
 }
 
-/// `_SHA256.fullmatch(text)`.
 fn is_sha256(text: &str) -> bool {
     lower_hex(text, 64)
 }
 
-/// `_profile_error(code, message, path)`: Builder's procedural corrections through the shared
-/// diagnostic channel.
+/// Builder's procedural corrections through the shared diagnostic channel.
 fn profile_error(code: &str, message: &str, path: &str) -> DomainError {
     ContentShapeError::new(vec![RulesetDiagnostic {
         code: code.into(),
@@ -179,7 +175,7 @@ pub(crate) fn parse_profile_json(data: &[u8]) -> DomainResult<Json> {
     parse(data)
 }
 
-/// `_parse(source)`: bound both decoding and recursive JSON before structural validation.
+/// Bound both decoding and recursive JSON before structural validation.
 fn parse(data: &[u8]) -> DomainResult<Json> {
     if data.is_empty() || data.len() > MAX_PROFILE_BYTES {
         return Err(profile_error(
@@ -288,8 +284,8 @@ fn validate_v2(value: &Json) -> DomainResult<()> {
     Ok(())
 }
 
-/// `validate_character_profile(source)`: the same published definition for checks, saves and
-/// retained-source reads. Python's `str` sources reach it here as their UTF-8 bytes.
+/// The same published definition for checks, saves and retained-source reads. Python's `str`
+/// sources reach it here as their UTF-8 bytes.
 pub fn validate_character_profile(source: &[u8]) -> DomainResult<Json> {
     let value = parse(source)?;
     let v2 = value.is_object() && is_int(value.get("format_version"), 2);
@@ -317,7 +313,6 @@ pub struct CharacterProfile {
 }
 
 impl CharacterProfile {
-    /// `provenance()`.
     pub fn provenance(&self) -> Json {
         serde_json::json!({
             "artifact_id": self.artifact_id,
@@ -326,7 +321,6 @@ impl CharacterProfile {
         })
     }
 
-    /// `snapshot()`.
     pub fn snapshot(&self) -> Json {
         serde_json::json!({
             "artifact_id": self.artifact_id,
@@ -335,7 +329,6 @@ impl CharacterProfile {
         })
     }
 
-    /// `catalog_payload()`.
     pub fn catalog_payload(&self) -> Json {
         serde_json::json!({
             "kind": "character_profile",
@@ -356,8 +349,7 @@ fn has_exactly(map: &JsonMap, expected: &[&str]) -> bool {
     map.len() == expected.len() && expected.iter().all(|key| map.contains_key(*key))
 }
 
-/// `profile_from_snapshot(value)`: verify retained bytes without depending on a still-present
-/// library source.
+/// Verify retained bytes without depending on a still-present library source.
 pub fn profile_from_snapshot(value: &Json) -> DomainResult<CharacterProfile> {
     let Some(map) =
         value.as_object().filter(|map| has_exactly(map, &["artifact_id", "content_sha256", "profile"]))
@@ -381,8 +373,7 @@ pub fn profile_from_snapshot(value: &Json) -> DomainResult<CharacterProfile> {
     Ok(CharacterProfile { artifact_id: artifact_id.into(), content_sha256: digest.into(), profile })
 }
 
-/// `validate_source_profile(value)`: check stored provenance without requiring an upstream
-/// artifact to exist.
+/// Check stored provenance without requiring an upstream artifact to exist.
 pub fn validate_source_profile(value: &Json) -> DomainResult<Option<JsonMap>> {
     if value.is_null() {
         return Ok(None);
@@ -411,7 +402,7 @@ pub fn validate_source_profile(value: &Json) -> DomainResult<Option<JsonMap>> {
     Ok(Some(map.clone()))
 }
 
-/// `_read(path)`: at most one byte past the limit.
+/// At most one byte past the limit.
 fn read(path: &Path) -> DomainResult<Vec<u8>> {
     let mut data = Vec::new();
     std::fs::File::open(path)
@@ -420,7 +411,7 @@ fn read(path: &Path) -> DomainResult<Vec<u8>> {
     Ok(data)
 }
 
-/// `_root(storage_root)`: reject linked roots before traversing or writing owner-local content.
+/// Reject linked roots before traversing or writing owner-local content.
 fn library_root(storage_root: &Path) -> DomainResult<PathBuf> {
     let root = storage_root.join(LIBRARY);
     if lexists(&root) && (is_link_or_reparse(&root)? || !root.is_dir()) {
@@ -429,8 +420,7 @@ fn library_root(storage_root: &Path) -> DomainResult<PathBuf> {
     Ok(root)
 }
 
-/// `load_character_profile(storage_root, artifact_id, expected_content_sha256)`: load only an
-/// exact, safe library entry and verify all retained bytes.
+/// Load only an exact, safe library entry and verify all retained bytes.
 pub fn load_character_profile(
     storage_root: &Path,
     artifact_id: &str,
@@ -529,8 +519,7 @@ fn publish(
     result.and(cleanup)
 }
 
-/// `save_character_profile(storage_root, operation_id=..., source=...)`: publish a complete
-/// immutable entry atomically; exact retries reuse it.
+/// Publish a complete immutable entry atomically; exact retries reuse it.
 pub fn save_character_profile(
     storage_root: &Path,
     operation_id: &str,
@@ -582,8 +571,7 @@ fn reported_in_catalog(error: &DomainError) -> bool {
         )
 }
 
-/// `character_profile_catalog(storage_root, on_invalid=...)`: keep good entries discoverable
-/// while reporting unsafe or malformed sources.
+/// Keep good entries discoverable while reporting unsafe or malformed sources.
 pub fn character_profile_catalog(
     storage_root: &Path,
     on_invalid: &mut dyn FnMut(&str, &DomainError),

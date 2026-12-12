@@ -27,9 +27,8 @@ use sylvia_engine::ruleset::runtime_tables::{load_runtime_tables, RuntimeTables,
 use sylvia_engine::ruleset::{validate_parameter_declarations, validate_ruleset_data};
 use sylvia_engine::{EngineError, ErrorKind};
 
-/// `PACKAGE_RUNTIME_PATH`.
 pub const PACKAGE_RUNTIME_PATH: &str = "runtime/ruleset.yaml";
-/// `PACKAGE_RUNTIME_BYTE_LIMIT`: 16 MiB.
+/// 16 MiB.
 pub const PACKAGE_RUNTIME_BYTE_LIMIT: usize = 16 * 1024 * 1024;
 const RUNTIME_FORMAT: i64 = 1;
 const MAX_RUNTIME_DEPTH: usize = 64;
@@ -44,7 +43,6 @@ const MERGE_TAG: &str = "tag:yaml.org,2002:merge";
 /// A `ValueError` in Python, with `.diagnostics`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackageRuntimeError {
-    /// `str(error)`.
     pub message: String,
     pub diagnostics: Vec<RulesetDiagnostic>,
 }
@@ -96,13 +94,13 @@ const GRAPH_LIMITS: YamlGraphLimits = YamlGraphLimits {
     count_mapping_keys: false,
 };
 
-/// `_BoundedRuntimeLoader.construct_document`: check the source graph before construction.
+/// Check the source graph before construction.
 fn bounded_document(constructor: &mut Constructor, root: NodeId) -> Result<Option<Value>, YamlError> {
     validate_yaml_graph(constructor.graph, root, GRAPH_LIMITS)?;
     constructor.base_construct_document(root)
 }
 
-/// `_UniqueRuntimeLoader.flatten_mapping`: every authored key is unique text, before merges.
+/// Every authored key is unique text, before merges.
 fn unique_keys_flatten(constructor: &mut Constructor, node: NodeId) -> Result<(), YamlError> {
     if !constructor.flagged.contains(&node) {
         let NodeKind::Mapping(pairs) = constructor.graph.node(node).kind.clone() else {
@@ -130,9 +128,9 @@ fn unique_keys_flatten(constructor: &mut Constructor, node: NodeId) -> Result<()
     constructor.base_flatten_mapping(node)
 }
 
-/// `yaml.load(runtime_bytes.decode("utf-8"), Loader=_BoundedRuntimeLoader)`: the raw runtime
-/// document as the execution loader builds it, the graph checked first, for readers that need
-/// the authored tables rather than [`RuntimeTables`] (`AuthorityOwner.inspect_package_candidate`).
+/// The raw runtime document as the execution loader builds it, the graph checked first, for readers
+/// that need the authored tables rather than [`RuntimeTables`]
+/// (`AuthorityOwner.inspect_package_candidate`).
 pub fn load_bounded_runtime_yaml(runtime_bytes: &[u8]) -> Result<Data, PackageRuntimeFailure> {
     load_yaml(runtime_bytes, false)
 }
@@ -169,9 +167,9 @@ fn load_yaml(runtime_bytes: &[u8], authoring: bool) -> Outcome<Data> {
         .unwrap_or(Data::None))
 }
 
-/// `_validate_shape(value)`: depth, node count, member count, text keys and JSON values, in
-/// Python's visiting order (each key is checked just before its value is visited). `Data` is a
-/// tree, so the recursive-alias case cannot arise.
+/// Depth, node count, member count, text keys and JSON values, in Python's visiting order (each key
+/// is checked just before its value is visited). `Data` is a tree, so the recursive-alias case
+/// cannot arise.
 fn validate_shape(value: &Data) -> Result<(), PackageRuntimeError> {
     fn visit(item: &Data, depth: usize, nodes: &mut usize) -> Result<(), PackageRuntimeError> {
         if depth > MAX_RUNTIME_DEPTH {
@@ -346,7 +344,7 @@ fn all_names(walk: fn(&Data, Sink) -> Outcome<()>, effects: &Data) -> Outcome<Ve
     Ok(names)
 }
 
-/// `_validate_trigger_links(runtime)`: every referenced trigger has a procedure.
+/// Every referenced trigger has a procedure.
 fn validate_trigger_links(runtime: &RuntimeTables) -> Outcome<()> {
     let available: Vec<&Data> = runtime.procedures.iter().map(|(_, procedure)| &procedure.trigger).collect();
     let mut referenced = Vec::new();
@@ -364,8 +362,8 @@ fn validate_trigger_links(runtime: &RuntimeTables) -> Outcome<()> {
     }
 }
 
-/// `_validate_static_call_graph(runtime)`: known targets and no cycle. Python walks each
-/// tool's targets in `set` order; Rust walks them sorted (`differences.md`).
+/// Known targets and no cycle. Python walks each tool's targets in `set` order; Rust walks them
+/// sorted (`differences.md`).
 fn validate_static_call_graph(runtime: &RuntimeTables) -> Outcome<()> {
     let tool_name = |key: &Data| match key {
         Data::Str(text) => Some(text.clone()),
@@ -455,8 +453,8 @@ fn is_text(value: &Data, text: &str) -> bool {
     matches!(value, Data::Str(value) if value == text)
 }
 
-/// `_runtime_parameter_schema(tool)`. `None` when a parameter name is not text, which no
-/// manifest's text-keyed schema can then agree with.
+/// `None` when a parameter name is not text, which no manifest's text-keyed schema can then agree
+/// with.
 fn runtime_parameter_schema(tool: &ToolDef) -> Outcome<Option<(JsonMap, Vec<String>)>> {
     let mut properties = JsonMap::new();
     let mut required = Vec::new();
@@ -546,7 +544,6 @@ fn required_items(value: Option<&Json>) -> Outcome<Vec<Json>> {
     }
 }
 
-/// `_schemas_agree(runtime_schema, declaration)`.
 fn schemas_agree(runtime: Option<(JsonMap, Vec<String>)>, declaration: &ToolDeclaration) -> Outcome<bool> {
     let declared = &declaration.input_schema;
     if declared.get("type") != Some(&Json::String("object".into()))
@@ -600,8 +597,7 @@ fn shape_error(message: &str, error: ContentShapeError) -> PackageRuntimeFailure
 
 // ── The whole check ────────────────────────────────────────────────────────────────────────
 
-/// `_load_runtime(package_id=..., runtime_bytes=..., authoring=...)`. The execution load
-/// (`authoring=False`) skips the content schema and the authoring shape checks.
+/// The execution load (`authoring=False`) skips the content schema and the authoring shape checks.
 fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outcome<RuntimeTables> {
     if runtime_bytes.len() > PACKAGE_RUNTIME_BYTE_LIMIT {
         return reject("Package runtime exceeds the byte limit");
@@ -684,8 +680,7 @@ fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outc
     Ok(runtime)
 }
 
-/// `validate_package_runtime(package_id=..., declarations=..., runtime_bytes=...)`: validate all
-/// exposed runtime tools before package candidate publication.
+/// Validate all exposed runtime tools before package candidate publication.
 pub fn validate_package_runtime(
     package_id: &str,
     declarations: &[ToolDeclaration],
@@ -777,8 +772,6 @@ pub(crate) fn parse_runtime(
     cached_parse(package_id, runtime_bytes, false)
 }
 
-/// `_parse_runtime(package_id=..., runtime_bytes=..., authoring=...)`.
-///
 /// Python keeps the 16 most recently used parsed runtimes in the process, keyed by the package
 /// id, the exact bytes and `authoring`. Package validation (`authoring=True`) reads and fills the
 /// authoring entries. An execution parse first takes an authoring entry for the same bytes: an
@@ -1037,9 +1030,8 @@ pub struct RulesetTestRuntimeFacts {
     pub requires_handoff: bool,
 }
 
-/// `ruleset_test_runtime_facts(package_id, runtime_bytes, required)`: the cached
-/// `_parse_runtime`, then which required tools have pre-conditions (Python's truthiness) and
-/// whether the Ruleset needs a decision handoff. A required name the runtime lacks is
+/// The cached `_parse_runtime`, then which required tools have pre-conditions (Python's truthiness)
+/// and whether the Ruleset needs a decision handoff. A required name the runtime lacks is
 /// `runtime.tools[name]`'s `KeyError`, for the first missing name in `required`'s order.
 pub fn ruleset_test_runtime_facts(
     package_id: &str,
@@ -1065,8 +1057,7 @@ pub fn ruleset_test_runtime_facts(
     Ok(RulesetTestRuntimeFacts { required_preconditions, requires_handoff })
 }
 
-/// `package_model_decision_boundary(package_id=..., runtime_bytes=...)`: the validated
-/// Ruleset-owned active-actor control projection, `model_decision_scope or
+/// The validated Ruleset-owned active-actor control projection, `model_decision_scope or
 /// model_decision_boundary`, as mutable JSON. An empty scope falls back to the boundary, and a
 /// value that is not an object counts as absent.
 pub fn package_model_decision_boundary(
@@ -1090,8 +1081,7 @@ pub fn package_model_decision_boundary(
     }))
 }
 
-/// `_validate_runtime_declaration(runtime, declaration)`: the runtime has the declared tool and
-/// its parameters agree with the declared schema.
+/// The runtime has the declared tool and its parameters agree with the declared schema.
 pub(crate) fn validate_runtime_declaration<'r>(
     runtime: &'r RuntimeTables,
     declaration: &ToolDeclaration,
@@ -1123,7 +1113,7 @@ fn tool_metadata(tool: &ToolDef) -> Outcome<JsonMap> {
     }
 }
 
-/// `package_tool_permanently_refused(...)`: the tool is in the runtime's literal-false refusal set.
+/// The tool is in the runtime's literal-false refusal set.
 pub fn package_tool_permanently_refused(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1136,8 +1126,7 @@ pub fn package_tool_permanently_refused(
         .any(|name| matches!(name, Data::Str(text) if *text == declaration.name)))
 }
 
-/// `package_tool_description(...)`: the package-authored model-facing purpose,
-/// `str(description).strip()`.
+/// The package-authored model-facing purpose, `str(description).strip()`.
 pub fn package_tool_description(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1149,8 +1138,8 @@ pub fn package_tool_description(
     Ok(sylvia_base::text::strip(&text).to_owned())
 }
 
-/// `package_tool_model_behavior(...)`: the Ruleset-authored model behavior and its state
-/// predicates. A malformed declaration is the `PackageRuntimeError` Python raises.
+/// The Ruleset-authored model behavior and its state predicates. A malformed declaration is the
+/// `PackageRuntimeError` Python raises.
 pub fn package_tool_model_behavior(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1193,8 +1182,7 @@ pub fn package_tool_model_behavior(
     Ok((behavior, predicates))
 }
 
-/// `package_tool_decision_title(...)`: an authored result-card title of 1 to 256 characters,
-/// stripped, or "".
+/// An authored result-card title of 1 to 256 characters, stripped, or "".
 pub fn package_tool_decision_title(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1215,8 +1203,8 @@ pub fn package_tool_decision_title(
     })
 }
 
-/// `package_tool_player_controls(...)`: the direct-input policy from the same bytes. Python reads
-/// the tool without checking the declaration, so an undeclared tool is its `KeyError`.
+/// The direct-input policy from the same bytes. Python reads the tool without checking the
+/// declaration, so an undeclared tool is its `KeyError`.
 pub fn package_tool_player_controls(
     package_id: &str,
     declaration: &ToolDeclaration,

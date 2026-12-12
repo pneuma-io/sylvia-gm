@@ -20,8 +20,8 @@ use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
-/// `_project_private_tool_inputs(snapshot)`: the parameters of every action and tool call of a
-/// package with engine-private state are hidden from readers; the stored bytes stay as they are.
+/// The parameters of every action and tool call of a package with engine-private state are hidden
+/// from readers; the stored bytes stay as they are.
 pub fn project_private_tool_inputs(
     store: &AuthorityStore,
     mut snapshot: CampaignSnapshot,
@@ -47,8 +47,8 @@ pub(super) fn project_private_records(
     Ok(())
 }
 
-/// `AuthorityOwner.canonical_replay(campaign_id, acknowledged_sequence=...)`: the canonical events
-/// after the acknowledged sequence, the owner's provisional state and the high water mark.
+/// The canonical events after the acknowledged sequence, the owner's provisional state and the high
+/// water mark.
 pub async fn canonical_replay(
     store: &StoreHandle,
     narration: &NarrationState,
@@ -59,8 +59,8 @@ pub async fn canonical_replay(
     canonical_replay_in_operation(store, narration, campaign_id, acknowledged_sequence).await
 }
 
-/// `_canonical_replay(campaign_id, acknowledged_sequence)`: the replay for an operation that
-/// already holds the owner's operation guard (`reconnect_narration`).
+/// The replay for an operation that already holds the owner's operation guard
+/// (`reconnect_narration`).
 pub(super) async fn canonical_replay_in_operation(
     store: &StoreHandle,
     narration: &NarrationState,
@@ -84,9 +84,8 @@ pub(super) async fn canonical_replay_in_operation(
     })
 }
 
-/// `_response_action_ids(campaign_id, basis)`: the saved response batch's actions: its explicit
-/// `player_action_ids`, else the response window up to its `canonical_start_sequence`, else its
-/// one `player_action_id`.
+/// The saved response batch's actions: its explicit `player_action_ids`, else the response window
+/// up to its `canonical_start_sequence`, else its one `player_action_id`.
 fn response_action_ids(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -110,8 +109,7 @@ fn response_action_ids(
     })
 }
 
-/// `_player_response_reservations(campaign_id)`: the actions saved responses already answer, and
-/// the narration attempts that are those responses.
+/// The actions saved responses already answer, and the narration attempts that are those responses.
 pub(super) fn player_response_reservations(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -163,8 +161,7 @@ pub(super) fn player_response_reservations(
     Ok((reserved, attempts))
 }
 
-/// `AuthorityOwner.player_action_context(campaign_id)`: the saved outcomes since the last
-/// ordinary GM narration that no saved response has answered yet.
+/// The saved outcomes since the last ordinary GM narration that no saved response has answered yet.
 pub async fn player_action_context(store: &StoreHandle, campaign_id: &str) -> StoreResult<Vec<JsonMap>> {
     let _operation = store.operation()?;
     let id = campaign_id.to_owned();
@@ -207,10 +204,9 @@ fn player_action_context_on(store: &AuthorityStore, id: &str) -> StoreResult<Vec
     }
 }
 
-/// `AuthorityOwner.player_action_response_basis(session_id, action_id, automatic=...)`: the saved
-/// player action a response request in its own GM session answers. Refused when the action is
-/// another session's or missing, when an automatic response was not what the Ruleset asked for,
-/// when a response was already requested, and when Sylvia has already answered it.
+/// The saved player action a response request in its own GM session answers. Refused when the
+/// action is another session's or missing, when an automatic response was not what the Ruleset
+/// asked for, when a response was already requested, and when Sylvia has already answered it.
 pub async fn player_action_response_basis(
     store: &StoreHandle,
     session_id: &str,
@@ -261,8 +257,7 @@ pub async fn player_action_response_basis(
         .await
 }
 
-/// `AuthorityOwner.player_action_response_context(campaign_id, basis)`: exactly the saved outcomes
-/// one response is assigned, retries included.
+/// Exactly the saved outcomes one response is assigned, retries included.
 pub async fn player_action_response_context(
     store: &StoreHandle,
     campaign_id: &str,
@@ -284,7 +279,6 @@ pub async fn player_action_response_context(
         .await
 }
 
-/// `AuthorityOwner.action_sequence_response_results(session_id=..., basis_message_id=...)`.
 pub async fn action_sequence_response_results(
     store: &StoreHandle,
     session_id: &str,

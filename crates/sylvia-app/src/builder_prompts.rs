@@ -1,4 +1,4 @@
-//! `builder/_prompts.py`: the default Builder system prompt retained for legacy Builder callers.
+//! The default Builder system prompt retained for legacy Builder callers.
 //!
 //! The prompt is model-read, so its literal text lives in `builder_prompt_text.rs`, generated
 //! from the Python source by `generate_builder_prompt_text.py`; this module only joins it as
@@ -141,8 +141,6 @@ fn options_block(options: &AvailableOptions) -> DomainResult<String> {
     Ok(block)
 }
 
-/// `build_builder_system_prompt(ruleset_name, project_root, override, prompt_mode,
-/// available_rulesets, ...)`.
 pub fn build_builder_system_prompt(
     override_prompt: Option<&str>,
     prompt_mode: &str,

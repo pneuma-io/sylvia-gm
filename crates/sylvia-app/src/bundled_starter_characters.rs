@@ -1,5 +1,4 @@
-//! `application/bundled_starter_characters.py`: the twelve authored SRD starters, admitted through
-//! ordinary Character File storage.
+//! The twelve authored SRD starters, admitted through ordinary Character File storage.
 //!
 //! Python's process-wide `_ROSTERS` cache (under `_ROSTER_LOCK`) and the `lru_cache` of
 //! `_bundled_bindings` are caches on [`BundledPackages`], keyed as Python keys them: the resolved
@@ -22,7 +21,6 @@ use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDe
 
 const SRD_PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
 const SEVERED_LANDS_PACKAGE_ID: &str = "pneuma.severed-lands";
-/// `if len(_ROSTERS) >= 32: _ROSTERS.clear()`.
 const ROSTER_CACHE_LIMIT: usize = 32;
 
 /// One exact `(ruleset id, version, sha256, setting id, version, sha256)` closure.
@@ -55,8 +53,7 @@ impl BundledPackages {
         self.starter_caches.get()
     }
 
-    /// `_bundled_bindings()`: offer starters only for exact shipped closures, never arbitrary
-    /// same-ID Settings.
+    /// Offer starters only for exact shipped closures, never arbitrary same-ID Settings.
     fn starter_bindings(&self) -> DomainResult<&[Binding]> {
         if let Some(bindings) = self.starter_caches().bindings.get() {
             return Ok(bindings);

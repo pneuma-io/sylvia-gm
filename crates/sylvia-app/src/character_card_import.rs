@@ -1,5 +1,5 @@
-//! `application/character_card_import.py`: bounded Character Card V1/V2/V3 JSON and PNG
-//! conversion into an unbound character profile, with no prompt execution or asset fetching.
+//! Bounded Character Card V1/V2/V3 JSON and PNG conversion into an unbound character profile, with
+//! no prompt execution or asset fetching.
 //!
 //! - [`preview_character_card`]: the card read and mapped, with Python's checks in Python's
 //!   order and its conversion report.
@@ -24,18 +24,14 @@ use sylvia_domain::package_library::canonical_json_bytes;
 
 use sylvia_domain::{DomainError, DomainResult};
 
-/// `MAX_CARD_BYTES`.
 pub const MAX_CARD_BYTES: usize = 16 * 1024 * 1024;
-/// `MAX_PENDING_PREVIEWS`.
 pub const MAX_PENDING_PREVIEWS: usize = 64;
 /// The summary an imported card gets: a placeholder, not a description of the character.
 pub const IMPORTED_SUMMARY: &str = "Imported character source; explicit target adaptation required.";
-/// `_PREVIEW_LOCK`: one staging or confirmation at a time in this process.
+/// One staging or confirmation at a time in this process.
 static PREVIEW_LOCK: Mutex<()> = Mutex::new(());
 
-/// `COMMON`.
 const COMMON: [&str; 6] = ["name", "description", "personality", "scenario", "first_mes", "mes_example"];
-/// `V2_TEXT`.
 const V2_TEXT: [&str; 5] =
     ["creator_notes", "system_prompt", "post_history_instructions", "creator", "character_version"];
 
@@ -49,7 +45,6 @@ enum Kind {
     List,
 }
 
-/// `BOOK_FIELDS`.
 const BOOK_FIELDS: [(&str, &[Kind]); 7] = [
     ("name", &[Kind::Str]),
     ("description", &[Kind::Str]),
@@ -60,7 +55,6 @@ const BOOK_FIELDS: [(&str, &[Kind]); 7] = [
     ("entries", &[Kind::List]),
 ];
 
-/// `ENTRY_FIELDS`.
 const ENTRY_FIELDS: [(&str, &[Kind]); 15] = [
     ("keys", &[Kind::List]),
     ("secondary_keys", &[Kind::List, Kind::Str]),
@@ -83,7 +77,7 @@ fn value_error(message: impl Into<String>) -> DomainError {
     DomainError::value(message)
 }
 
-/// `_check(value, kind, path)`: the value's exact type (`int` or `float` for a number).
+/// The value's exact type (`int` or `float` for a number).
 fn check(value: &Json, kinds: &[Kind], path: &str) -> DomainResult<()> {
     let valid = kinds.iter().any(|kind| match kind {
         Kind::Str => value.is_string(),
@@ -100,7 +94,6 @@ fn check(value: &Json, kinds: &[Kind], path: &str) -> DomainResult<()> {
     Ok(())
 }
 
-/// `_strings(value, path)`.
 fn strings(value: &Json, path: &str) -> DomainResult<()> {
     check(value, &[Kind::List], path)?;
     for item in value.as_array().expect("checked") {
@@ -113,15 +106,14 @@ fn u32_at(data: &[u8], offset: usize) -> u32 {
     u32::from_be_bytes(data[offset..offset + 4].try_into().expect("four bytes"))
 }
 
-/// `zlib.crc32(data)`.
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = flate2::Crc::new();
     crc.update(data);
     crc.sum()
 }
 
-/// `_png_json(source)`: the card JSON in a complete PNG's `tEXt` metadata (`ccv3` preferred),
-/// and whether both keywords were present.
+/// The card JSON in a complete PNG's `tEXt` metadata (`ccv3` preferred), and whether both keywords
+/// were present.
 fn png_json(source: &[u8]) -> DomainResult<(Json, bool)> {
     let mut offset = 8usize;
     let mut found: Vec<(&[u8], Vec<u8>)> = Vec::new();
@@ -198,7 +190,7 @@ fn png_json(source: &[u8]) -> DomainResult<(Json, bool)> {
     Ok((value, found.len() > 1))
 }
 
-/// `_asset_uri(uri)`: an inert reference for one card asset.
+/// An inert reference for one card asset.
 fn asset_uri(uri: &str) -> DomainResult<String> {
     if text::len(uri) > 4096 || uri.contains('\0') || uri.chars().any(text::is_space) {
         return Err(value_error("Invalid asset reference; maximum URI length is 4096"));
@@ -232,7 +224,6 @@ fn asset_uri(uri: &str) -> DomainResult<String> {
     ))
 }
 
-/// `_foreign(value, version)`.
 fn foreign(value: Json, version: &str) -> Json {
     serde_json::json!({"status": "preserved_only", "format": version, "settings": value})
 }
@@ -246,7 +237,6 @@ pub struct CardPreview {
 }
 
 impl CardPreview {
-    /// `report()`.
     pub fn report(&self) -> JsonMap {
         self.conversion.clone()
     }
@@ -265,8 +255,8 @@ fn setdefault<'a>(profile: &'a mut JsonMap, key: &str, empty: Json) -> &'a mut J
     profile.entry(key.to_owned()).or_insert(empty)
 }
 
-/// `preview_character_card(source)`: the card converted to an unbound profile, validated, with
-/// its report. Nothing is executed, fetched or stored.
+/// The card converted to an unbound profile, validated, with its report. Nothing is executed,
+/// fetched or stored.
 pub fn preview_character_card(source: &[u8]) -> DomainResult<CardPreview> {
     if source.is_empty() || source.len() > MAX_CARD_BYTES {
         return Err(value_error("Character card must be nonempty and at most 16 MiB; JSON at most 256 KiB"));
@@ -611,7 +601,6 @@ pub fn preview_character_card(source: &[u8]) -> DomainResult<CardPreview> {
     Ok(CardPreview { profile, source_sha256: digest, conversion: report })
 }
 
-/// `os.path.lexists(path)`.
 fn lexists(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
@@ -620,8 +609,7 @@ fn is_hex64(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// `_original_path(storage_root, digest)`: one retained original's folder, refused when linked
-/// or holding anything but its two files.
+/// One retained original's folder, refused when linked or holding anything but its two files.
 fn original_path(storage_root: &Path, digest: &str) -> DomainResult<PathBuf> {
     if !is_hex64(digest) {
         return Err(value_error("Invalid import source identity"));
@@ -659,8 +647,7 @@ fn read_capped(path: &Path) -> DomainResult<Vec<u8>> {
     Ok(data)
 }
 
-/// `load_import_original(storage_root, digest)`: the retained original, checked against its
-/// record and digest.
+/// The retained original, checked against its record and digest.
 pub fn load_import_original(storage_root: &Path, digest: &str) -> DomainResult<Vec<u8>> {
     let target = original_path(storage_root, digest)?;
     let record_path = target.join("record.json");
@@ -676,7 +663,7 @@ pub fn load_import_original(storage_root: &Path, digest: &str) -> DomainResult<V
     Ok(source)
 }
 
-/// A new file written and fsynced (`open("wb")` or `open("xb")`).
+/// A new file written and fsynced.
 fn write_synced(path: &Path, data: &[u8], exclusive: bool) -> DomainResult<()> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true);
@@ -708,8 +695,7 @@ fn imported_payload(
     payload
 }
 
-/// `save_character_card_import(storage_root, operation_id=..., source=...)`: the original kept
-/// once, then the converted profile saved.
+/// The original kept once, then the converted profile saved.
 pub fn save_character_card_import(
     storage_root: &Path,
     operation_id: &str,
@@ -750,7 +736,6 @@ pub fn save_character_card_import(
     Ok(imported_payload(&saved, &preview.source_sha256, &preview))
 }
 
-/// `_preview_root(storage_root)`.
 fn preview_root(storage_root: &Path) -> DomainResult<PathBuf> {
     let root = storage_root.join("character-card-previews");
     if lexists(&root) && (is_link_or_reparse(&root)? || !root.is_dir()) {
@@ -759,7 +744,6 @@ fn preview_root(storage_root: &Path) -> DomainResult<PathBuf> {
     Ok(root)
 }
 
-/// `_read_pending_preview(target, digest)`.
 fn read_pending_preview(target: &Path, digest: &str) -> DomainResult<Vec<u8>> {
     if is_link_or_reparse(target)? || !target.is_file() {
         return Err(value_error("Unsafe preview entry"));
@@ -771,8 +755,7 @@ fn read_pending_preview(target: &Path, digest: &str) -> DomainResult<Vec<u8>> {
     Ok(source)
 }
 
-/// `_confirmed_card_result(storage_root, digest, source)`: a prior desktop confirmation
-/// verified without creating a profile on a retry.
+/// A prior desktop confirmation verified without creating a profile on a retry.
 fn confirmed_card_result(storage_root: &Path, digest: &str, source: Option<&[u8]>) -> DomainResult<JsonMap> {
     let original = load_import_original(storage_root, digest)?;
     if source.is_some_and(|source| source != original) {
@@ -786,8 +769,7 @@ fn confirmed_card_result(storage_root: &Path, digest: &str, source: Option<&[u8]
     Ok(imported_payload(&saved, digest, &preview))
 }
 
-/// `_retire_pending_preview(storage_root, digest, source)`: only a verified temporary duplicate
-/// is removed, after durable confirmation.
+/// Only a verified temporary duplicate is removed, after durable confirmation.
 fn retire_pending_preview(storage_root: &Path, digest: &str, source: &[u8]) -> DomainResult<()> {
     confirmed_card_result(storage_root, digest, Some(source))?;
     let target = preview_root(storage_root)?.join(digest);
@@ -823,8 +805,7 @@ fn retirement_skipped(error: &DomainError) -> bool {
         )
 }
 
-/// `_retire_completed_previews(storage_root, root)`: old completed staging slots released;
-/// pending, unknown and unsafe entries kept.
+/// Old completed staging slots released; pending, unknown and unsafe entries kept.
 fn retire_completed_previews(storage_root: &Path, root: &Path) -> DomainResult<()> {
     for entry in std::fs::read_dir(root).map_err(|error| os_error(&error, root))? {
         let target = entry.map_err(|error| os_error(&error, root))?.path();
@@ -848,8 +829,8 @@ fn retire_completed_previews(storage_root: &Path, root: &Path) -> DomainResult<(
     Ok(())
 }
 
-/// `stage_card_preview(storage_root, source_path)`: one desktop-selected local file captured
-/// as a pending preview, never trusted as executable content.
+/// One desktop-selected local file captured as a pending preview, never trusted as executable
+/// content.
 pub fn stage_card_preview(storage_root: &Path, source_path: &Path) -> DomainResult<JsonMap> {
     let suffix = source_path.extension().map(|suffix| suffix.to_string_lossy().to_lowercase());
     let allowed = matches!(suffix.as_deref(), Some("json" | "png"));
@@ -890,8 +871,7 @@ pub fn stage_card_preview(storage_root: &Path, source_path: &Path) -> DomainResu
     Ok(reply)
 }
 
-/// `confirm_card_preview(storage_root, digest)`: the exact pending preview imported and its
-/// slot retired, or a prior confirmation answered again.
+/// The exact pending preview imported and its slot retired, or a prior confirmation answered again.
 pub fn confirm_card_preview(storage_root: &Path, digest: &str) -> DomainResult<JsonMap> {
     if !is_hex64(digest) {
         return Err(value_error("Select the exact pending card preview"));

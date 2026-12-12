@@ -56,7 +56,6 @@ impl OwnerError for StoreError {
 
 /// The owner `capture_content_references` uses: its reads, and `install_package_archive`.
 pub trait ReferenceOwner: LibraryOwner<Error: OwnerError> {
-    /// `owner.install_package_archive(io.BytesIO(archive), install_id=...)`.
     fn install_package_archive(
         &self,
         archive: &[u8],
@@ -121,8 +120,7 @@ pub struct ContentChoices {
     pub plan_id: Json,
 }
 
-/// `capture_launch_references(owner, storage_root, context, catalog)`: resolve selected content
-/// once from the chat's latest Campaign Interview state.
+/// Resolve selected content once from the chat's latest Campaign Interview state.
 pub fn capture_launch_references<O: ReferenceOwner>(
     owner: &O,
     bundled: &BundledPackages,
@@ -462,9 +460,8 @@ pub fn capture_content_references<O: ReferenceOwner>(
 
 // ── The reader half ──────────────────────────────────────────────────────────────────────────
 
-/// `launch_references(context)`: the saved reference snapshot, read without consulting the
-/// originating campaign. Python's set membership test hashes the tool name, so an unhashable
-/// one is its `TypeError`.
+/// The saved reference snapshot, read without consulting the originating campaign. Python's set
+/// membership test hashes the tool name, so an unhashable one is its `TypeError`.
 pub fn launch_references(context: &SessionContext) -> DomainResult<Option<JsonMap>> {
     for message in &context.messages {
         if message.kind() == SessionMessageKind::Evidence
@@ -513,8 +510,7 @@ fn reference_packages(references: &JsonMap) -> DomainResult<Vec<Json>> {
     }
 }
 
-/// `candidate_for_references(owner, references)`: the captured package identities checked
-/// before a selected source is used.
+/// The captured package identities checked before a selected source is used.
 pub fn candidate_for_references<O: LibraryOwner>(
     owner: &O,
     references: Option<&JsonMap>,
@@ -560,8 +556,7 @@ pub fn candidate_for_references<O: LibraryOwner>(
     Ok(Some(candidate))
 }
 
-/// `launch_candidate(owner, context)`: the retained closure, checked against the original launch
-/// snapshot.
+/// The retained closure, checked against the original launch snapshot.
 pub fn launch_candidate<O: LibraryOwner>(
     owner: &O,
     context: &SessionContext,
@@ -570,8 +565,7 @@ pub fn launch_candidate<O: LibraryOwner>(
     candidate_for_references(owner, references.as_ref())
 }
 
-/// `with_character_examples(owner, storage_root, references, purpose=...)`: compatible built-in
-/// authored examples snapshotted, never the player's saved library.
+/// Compatible built-in authored examples snapshotted, never the player's saved library.
 pub fn with_character_examples<O: LibraryOwner>(
     owner: &O,
     bundled: &BundledPackages,
@@ -668,7 +662,7 @@ pub struct BuilderReferences<'a, O> {
 }
 
 impl<O: LibraryOwner> BuilderReferences<'_, O> {
-    /// `read(path)`: a generated file, or an exact saved package file.
+    /// A generated file, or an exact saved package file.
     pub fn read(&self, path: &str) -> Result<String, O::Error> {
         read_reference(self.owner, &self.generated, &self.files, path)
     }
@@ -698,7 +692,7 @@ impl ReferenceIndex {
     }
 }
 
-/// `BuilderReferences.read(path)`: a generated file, or an exact saved package file.
+/// A generated file, or an exact saved package file.
 fn read_reference<O: LibraryOwner>(
     owner: &O,
     generated: &std::collections::HashMap<String, String>,
@@ -720,13 +714,11 @@ fn read_reference<O: LibraryOwner>(
     )
 }
 
-/// `json.dumps(value, indent=2, ensure_ascii=False)`.
 fn indented(value: &Json) -> String {
     sylvia_base::json::dumps(value, sylvia_base::json::Dump::INDENT2.ascii(false))
 }
 
-/// `reader_for_references(owner, references)`: a bounded reader for an already captured source
-/// snapshot.
+/// A bounded reader for an already captured source snapshot.
 pub fn reader_for_references<'a, O: LibraryOwner>(
     owner: &'a O,
     references: Option<&JsonMap>,
@@ -791,8 +783,7 @@ pub fn reader_for_references<'a, O: LibraryOwner>(
     Ok(Some(BuilderReferences { owner, paths, generated, files }))
 }
 
-/// `reference_reader(owner, context)`: only exact saved package files and the original Plan,
-/// through portable paths.
+/// Only exact saved package files and the original Plan, through portable paths.
 pub fn reference_reader<'a, O: LibraryOwner>(
     owner: &'a O,
     context: &SessionContext,

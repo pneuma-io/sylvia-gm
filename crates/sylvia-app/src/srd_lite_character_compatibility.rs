@@ -1,5 +1,4 @@
-//! `application/srd_lite_character_compatibility.py` and `application/_srd_lite_character_legacy.py`:
-//! the exact retained Lite character contract admitted through equipment migration.
+//! The exact retained Lite character contract admitted through equipment migration.
 //!
 //! Python keeps the retained Lite 0.2 contract as a compressed literal. Here it is data,
 //! `srd_lite_legacy_character_contract.json`, exported by `generate_srd_lite_legacy_contract.py`;
@@ -11,12 +10,9 @@ use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::package_library::{participant_schema_sha256, ParticipantArtifactDeclaration};
 
-/// `SOURCE_SCHEMA`.
 pub const SOURCE_SCHEMA: &str = "f9386ab657153eadab17ff62e296fa40e863db70d8dcfd5a40832398100fdd88";
-/// `TARGET_SCHEMA`.
 pub const TARGET_SCHEMA: &str = "78a45a5043067374dd53c7b79bf20dfc0463911cc84828acc5a35d80f41a0569";
 
-/// `LEGACY_CHARACTER_CONTRACT`.
 pub fn legacy_character_contract() -> &'static JsonMap {
     static CONTRACT: OnceLock<JsonMap> = OnceLock::new();
     CONTRACT.get_or_init(|| {
@@ -34,8 +30,7 @@ fn calculations(value: &Json) -> Vec<JsonMap> {
     value.as_array().into_iter().flatten().filter_map(Json::as_object).cloned().collect()
 }
 
-/// `retained_equipment_character_contract(package, declaration, source_schema)`: one trusted old
-/// contract; unknown pairs keep the exact-schema rejection.
+/// One trusted old contract; unknown pairs keep the exact-schema rejection.
 pub fn retained_equipment_character_contract(
     package: &PackageLockEntry,
     declaration: &ParticipantArtifactDeclaration,
@@ -128,7 +123,7 @@ mod tests {
         })
     }
 
-    /// `generate_srd_lite_compat_vectors.py`: one input changed at a time from an accepted base.
+    /// One input changed at a time from an accepted base.
     #[test]
     fn retained_contract_matches_python() {
         let vectors = json::loads(include_str!("../tests/vectors/srd_lite_compat_vectors.json")).unwrap();

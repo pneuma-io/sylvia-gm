@@ -1,6 +1,5 @@
-//! `application/knowledge_search.py`: ranking ephemeral references from admitted campaign bytes,
-//! with no parallel search store: `knowledge_terms`, `KnowledgeReference`,
-//! `bounded_search_page` and `rank_references`.
+//! Ranking ephemeral references from admitted campaign bytes, with no parallel search store:
+//! `knowledge_terms`, `KnowledgeReference`, `bounded_search_page` and `rank_references`.
 //!
 //! Words are Python's `re.findall(r"[^\W_]+(?:['’][^\W_]+)?", value.casefold())`: runs of
 //! `str.isalnum()` characters, optionally joined once by an apostrophe, on Python's casefold.
@@ -25,7 +24,6 @@ const STOP_WORDS: &[&str] = &[
     "you", "your",
 ];
 
-/// `_SOURCE_ORDER`.
 fn source_order(source: &str) -> Option<u8> {
     Some(match source {
         "campaign_state" => 0,
@@ -133,7 +131,7 @@ pub fn for_each_knowledge_term(value: &str, visit: impl FnMut(&str)) {
     words.end();
 }
 
-/// `knowledge_terms(value)`: whole words, punctuation and possessives treated alike.
+/// Whole words, punctuation and possessives treated alike.
 pub fn knowledge_terms(value: &str) -> Vec<String> {
     let mut terms = Vec::new();
     for_each_knowledge_term(value, |term| terms.push(term.to_owned()));
@@ -148,8 +146,7 @@ pub struct KnowledgeReference {
     pub body: String,
 }
 
-/// `bounded_search_page(metadata, matches, offset=..., limit=..., maximum_bytes=...)`: exact
-/// references a page at a time, never dropping one that exceeds the remaining bytes.
+/// Exact references a page at a time, never dropping one that exceeds the remaining bytes.
 pub fn bounded_search_page(
     metadata: &JsonMap,
     matches: &[JsonMap],
@@ -224,7 +221,7 @@ fn field_text(result: &JsonMap, key: &'static str) -> DomainResult<String> {
 }
 
 /// One candidate body as `rank_references` reads it: how often each query term occurs, in the
-/// query terms' sorted order, and how many terms it has (`sum(body.values())`).
+/// query terms' sorted order, and how many terms it has.
 struct BodyCounts<'a> {
     terms: Vec<&'a str>,
     counts: Vec<u64>,
@@ -256,8 +253,8 @@ impl<'a> BodyCounts<'a> {
     }
 }
 
-/// `rank_references(query, candidates)`: BM25 body relevance plus name and phrase weight, with
-/// conservative body-only admission; distinct documents come before their further sections.
+/// BM25 body relevance plus name and phrase weight, with conservative body-only admission; distinct
+/// documents come before their further sections.
 pub fn rank_references(query: &str, candidates: &[KnowledgeReference]) -> DomainResult<Vec<JsonMap>> {
     let query_words = knowledge_terms(query);
     let terms: BTreeSet<String> = query_words.iter().cloned().collect();

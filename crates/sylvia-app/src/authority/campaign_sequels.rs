@@ -75,7 +75,6 @@ fn source_unavailable(error: &DomainError) -> bool {
         )
 }
 
-/// `except (TypeError, ValueError) as error: raise CommandRejected(str(error))`.
 fn as_rejection(error: DomainError) -> StoreError {
     if error.is_value_error() || matches!(error, DomainError::Type(_)) {
         rejected(error.message())
@@ -84,7 +83,6 @@ fn as_rejection(error: DomainError) -> StoreError {
     }
 }
 
-/// `_receipt(plan)`.
 fn receipt(plan: &CampaignPlan) -> StoreResult<JsonMap> {
     let content = object(plan.content());
     let sequel = object(json_object(member(&content, "sequel")?)?);
@@ -97,8 +95,7 @@ fn receipt(plan: &CampaignPlan) -> StoreResult<JsonMap> {
     Ok(receipt)
 }
 
-/// `preview(owner, campaign_id, session_id, source_id)`: the exact, read-only review, with the
-/// source snapshot matching the retained content.
+/// The exact, read-only review, with the source snapshot matching the retained content.
 fn preview(
     store: &AuthorityStore,
     bundled: &BundledPackages,
@@ -322,8 +319,7 @@ fn preview(
     Ok(review)
 }
 
-/// `AuthorityOwner.preview_campaign_sequel(campaign_id=..., session_id=..., source_id=...)`: a
-/// candidate and its continuity review, under the operation and the campaign's lane, adopting
+/// A candidate and its continuity review, under the operation and the campaign's lane, adopting
 /// nothing.
 pub async fn preview_campaign_sequel(
     store: &StoreHandle,
@@ -345,8 +341,7 @@ pub async fn preview_campaign_sequel(
         .await
 }
 
-/// `AuthorityOwner.campaign_sequel_context(campaign_id=..., session_id=...)`: the selected
-/// campaign's facts for an independent, read-only authoring prompt.
+/// The selected campaign's facts for an independent, read-only authoring prompt.
 pub async fn campaign_sequel_context(
     store: &StoreHandle,
     campaign_id: &str,

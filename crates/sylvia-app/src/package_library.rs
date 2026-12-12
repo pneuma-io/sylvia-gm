@@ -1,5 +1,5 @@
-//! `application/package_library.py`: owner-invoked package workflows. This module creates no
-//! authority or connection; the store it installs into is a [`PackageStorePort`].
+//! Owner-invoked package workflows. This module creates no authority or connection; the store it
+//! installs into is a [`PackageStorePort`].
 
 use crate::initial_character_state::validate_initial_character_contract;
 use crate::package_runtime::{
@@ -21,19 +21,17 @@ use sylvia_store::{AuthorityStore, StoreError};
 
 const REQUIREMENTS_BYTE_LIMIT: i64 = 256 * 1024;
 
-/// `_PackageStorePort`: the two store operations an install needs, bytes first. Errors from
-/// admission and validation convert into the store's error type, as the owner reports them.
+/// The two store operations an install needs, bytes first. Errors from admission and validation
+/// convert into the store's error type, as the owner reports them.
 pub trait PackageStorePort {
     type Error: From<DomainError>;
 
-    /// `stage_package_archive(admitted, install_id)`.
     fn stage_package_archive(
         &self,
         admitted: &AdmittedPackageArchive,
         install_id: &str,
     ) -> Result<(), Self::Error>;
 
-    /// `publish_package_archive(admitted, install_id)`.
     fn publish_package_archive(
         &self,
         admitted: &AdmittedPackageArchive,
@@ -69,8 +67,7 @@ fn runtime_rejected(diagnostics: Vec<RulesetDiagnostic>) -> DomainError {
     )
 }
 
-/// `validate_admitted_package_runtimes(admitted)`: check executable declarations without
-/// acquiring publication or campaign authority.
+/// Check executable declarations without acquiring publication or campaign authority.
 pub fn validate_admitted_package_runtimes(admitted: &AdmittedPackageArchive) -> DomainResult<()> {
     let settings: Vec<(&str, &str, &str)> =
         campaign_setting_entries(&admitted.package_lock).iter().map(|entry| entry.identity()).collect();
@@ -167,8 +164,7 @@ pub fn validate_admitted_package_runtimes(admitted: &AdmittedPackageArchive) -> 
     Ok(())
 }
 
-/// `install_package_archive(store, source, install_id=...)`: bounded admission, then bytes-first
-/// staging before one authority publication.
+/// Bounded admission, then bytes-first staging before one authority publication.
 pub fn install_package_archive<S: PackageStorePort>(
     store: &S,
     source: &[u8],
@@ -180,8 +176,7 @@ pub fn install_package_archive<S: PackageStorePort>(
     store.publish_package_archive(&admitted, install_id)
 }
 
-/// `run_migration_outside_sqlite(state, migrate)`: give deterministic code an owned snapshot
-/// and recapture its result.
+/// Give deterministic code an owned snapshot and recapture its result.
 pub fn run_migration_outside_sqlite(
     state: &JsonMap,
     migrate: impl FnOnce(JsonMap) -> Json,
@@ -203,8 +198,6 @@ pub fn run_migration_outside_sqlite(
     Ok(captured)
 }
 
-/// `declaration_admitted(declaration, state=..., turn_status=..., writer=...,
-/// declared_capabilities=...)`.
 pub fn declaration_admitted(
     declaration: &ToolDeclaration,
     state: &JsonMap,
@@ -223,14 +216,13 @@ pub fn declaration_admitted(
     state_predicates_match(&declaration.state_predicates, state)
 }
 
-/// `state_predicates_match(predicates, state)`: one Ruleset-authored predicate set against
-/// authoritative state.
+/// One Ruleset-authored predicate set against authoritative state.
 pub fn state_predicates_match(predicates: &[StatePredicate], state: &JsonMap) -> bool {
     predicates.iter().all(|predicate| predicate_matches(predicate, state))
 }
 
-/// `_predicate_matches(predicate, state)`: the key through one namespaced state root and
-/// optional nested fields; a missing value equals nothing.
+/// The key through one namespaced state root and optional nested fields; a missing value equals
+/// nothing.
 fn predicate_matches(predicate: &StatePredicate, state: &JsonMap) -> bool {
     let exact = format!("{}.{}", predicate.namespace, predicate.key);
     let value = match state.get(&exact) {
@@ -256,8 +248,8 @@ fn predicate_matches(predicate: &StatePredicate, state: &JsonMap) -> bool {
     matches != predicate.negated
 }
 
-/// `player_safe_source(source)`: no private Campaign Plan reads in a player-facing projection.
-/// Python's `kind in {...}` hashes the kind, so a list or object kind raises `TypeError`.
+/// No private Campaign Plan reads in a player-facing projection. Python's `kind in {...}` hashes
+/// the kind, so a list or object kind raises `TypeError`.
 fn player_safe_source(source: &Json) -> DomainResult<bool> {
     let Some(source) = source.as_object() else { return Ok(false) };
     let kind = source.get("kind").unwrap_or(&Json::Null);
@@ -294,7 +286,6 @@ fn player_safe_source(source: &Json) -> DomainResult<bool> {
     }
 }
 
-/// `project_surfaces(prompts, ui, active_capabilities=...)`.
 pub fn project_surfaces(
     prompts: &[SurfaceDeclaration],
     ui: &[SurfaceDeclaration],
@@ -339,7 +330,6 @@ pub fn project_surfaces(
     })
 }
 
-/// `projection_bytes(projection)`.
 pub fn projection_bytes(projection: &PackageSurfaceProjection) -> Vec<u8> {
     canonical_json_bytes(&serde_json::json!({
         "prompt_fragment_ids": projection.prompt_fragment_ids,
@@ -348,8 +338,7 @@ pub fn projection_bytes(projection: &PackageSurfaceProjection) -> Vec<u8> {
     }))
 }
 
-/// `dependency_only_manifest_rebind(original_json, current_json)`: whether two manifests agree
-/// on everything but their content hash and dependencies.
+/// Whether two manifests agree on everything but their content hash and dependencies.
 pub fn dependency_only_manifest_rebind(original_json: &str, current_json: &str) -> DomainResult<bool> {
     let read = |text: &str| -> DomainResult<Json> {
         let mut value = json::loads(text).map_err(|error| DomainError::Diagnosed {

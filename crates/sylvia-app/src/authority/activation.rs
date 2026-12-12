@@ -27,7 +27,6 @@ use sylvia_domain::package_library::{activation_payload_sha256, ActivationComman
 use sylvia_store::activation::ActivationCommit;
 use sylvia_store::StoreHandle;
 
-/// `AuthorityOwner.activate_package(command, migrate)`.
 pub async fn activate_package<F, Fut>(
     store: &StoreHandle,
     command: &ActivationCommand,
@@ -40,7 +39,7 @@ where
     activate(store, command, migrate, false).await
 }
 
-/// `_activate_package(command, migrate, compatible_update=True)`: the reviewed adoption seam.
+/// The reviewed adoption seam.
 pub async fn activate_package_reviewed<F, Fut>(
     store: &StoreHandle,
     command: &ActivationCommand,

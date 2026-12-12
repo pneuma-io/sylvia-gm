@@ -1,7 +1,6 @@
-//! `AuthorityOwner.campaign_panels(campaign_id, after_revision=...)`: the package-declared panels
-//! of a campaign, projected from canonical campaign records only, with each panel action's
-//! current availability, the pending player response, the inventory panel, the Ruleset's starting
-//! layout and the shot effects after a revision.
+//! The package-declared panels of a campaign, projected from canonical campaign records only, with
+//! each panel action's current availability, the pending player response, the inventory panel, the
+//! Ruleset's starting layout and the shot effects after a revision.
 //!
 //! Each surface goes through the projection its renderer declares (lane 2's piece table, tactical
 //! grid, coordinate map and network graph), and a surface whose saved data cannot be shown is kept
@@ -24,7 +23,7 @@ fn key_error(key: &str) -> ActionError {
     DomainError::uncaught("KeyError", format!("'{key}'")).into()
 }
 
-/// `player_safe_source(source)`: keep legacy installed packages from projecting private Plan data.
+/// Keep legacy installed packages from projecting private Plan data.
 fn player_safe_source(source: Option<&Json>) -> bool {
     let Some(Json::Object(source)) = source else { return false };
     match source.get("kind").and_then(Json::as_str) {
@@ -182,7 +181,7 @@ fn project_surface_data(
     Ok(crate::network_graph::bind_physical_network_surfaces(&safe)?)
 }
 
-/// `project_control(action)`: the declared actor parameter and its current availability.
+/// The declared actor parameter and its current availability.
 fn project_control(
     action: &JsonMap,
     available_tools: &[CatalogTool],
@@ -237,7 +236,6 @@ fn project_control(
     Ok(owned_payload(&Json::Object(projected))?)
 }
 
-/// `AuthorityOwner.campaign_panels(campaign_id, after_revision=...)`.
 pub async fn campaign_panels(
     store: &StoreHandle,
     campaign_id: &str,

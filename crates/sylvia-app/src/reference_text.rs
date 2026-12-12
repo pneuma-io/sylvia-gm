@@ -1,5 +1,5 @@
-//! `application/reference_text.py`: bounding model excerpts independently of the admitted UTF-8
-//! source size: `text_excerpt` and `matching_text_excerpts`, with their limits.
+//! Bounding model excerpts independently of the admitted UTF-8 source size: `text_excerpt` and
+//! `matching_text_excerpts`, with their limits.
 //!
 //! Offsets and lengths are Python's: counted in characters (code points), never bytes.
 
@@ -10,11 +10,8 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::DomainResult;
 
-/// `REFERENCE_REPLY_BYTE_LIMIT`.
 pub const REFERENCE_REPLY_BYTE_LIMIT: i64 = 64 * 1024;
-/// `REFERENCE_CONTENT_BYTE_LIMIT`.
 pub const REFERENCE_CONTENT_BYTE_LIMIT: i64 = 48 * 1024;
-/// `REFERENCE_EXCERPT_CHARS`.
 pub const REFERENCE_EXCERPT_CHARS: usize = 16_000;
 
 /// `TextExcerpt`.
@@ -27,13 +24,12 @@ pub struct TextExcerpt {
     pub next_offset: Option<i64>,
 }
 
-/// The JSON-escaped length of `text` without its quotes (`len(canonical_json_bytes(text)) - 2`).
+/// The JSON-escaped length of `text` without its quotes.
 fn escaped_length(text: &str) -> usize {
     canonical_json_bytes(&Json::from(text)).len() - 2
 }
 
-/// `text_excerpt(text, offset, maximum_bytes=...)`: one UTF-8-safe excerpt and its exact
-/// character continuation.
+/// One UTF-8-safe excerpt and its exact character continuation.
 pub fn text_excerpt(text: &str, offset: i64, maximum_bytes: i64) -> DomainResult<TextExcerpt> {
     if !(1..=REFERENCE_REPLY_BYTE_LIMIT).contains(&maximum_bytes) {
         return Err(rejected_with(
@@ -92,9 +88,9 @@ pub fn text_excerpt(text: &str, offset: i64, maximum_bytes: i64) -> DomainResult
     })
 }
 
-/// `matching_text_excerpts(text, query, limit)`: the best `limit` excerpts of the text (offset
-/// and content), by how many query terms each holds, then how often, then the earliest.
-/// Excerpts overlap by 512 characters so a term at a boundary is still found.
+/// The best `limit` excerpts of the text (offset and content), by how many query terms each holds,
+/// then how often, then the earliest. Excerpts overlap by 512 characters so a term at a boundary is
+/// still found.
 ///
 /// Windows are counted in characters and sliced at their byte boundaries; only the query's terms
 /// are counted, and only kept excerpts are copied.

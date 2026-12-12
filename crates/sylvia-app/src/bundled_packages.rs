@@ -1,5 +1,4 @@
-//! `application/bundled_packages.py`: deterministic archives for first-party declarative packages
-//! bundled with Sylvia GM.
+//! Deterministic archives for first-party declarative packages bundled with Sylvia GM.
 //!
 //! Python finds the package sources beside its source tree, or under PyInstaller's `_MEIPASS`.
 //! Here the caller names them in [`BundledSources`]; [`BundledSources::from_repository_root`] is
@@ -26,7 +25,6 @@ use sylvia_domain::package_library::{
 
 const SRD_PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
 const SEVERED_LANDS_PACKAGE_ID: &str = "pneuma.severed-lands";
-/// `BUNDLED_RIICHI_PACKAGES`.
 pub const BUNDLED_RIICHI_PACKAGES: [(&str, &str); 2] =
     [("pneuma.riichi-mahjong", "0.1.1"), ("pneuma.riichi-club", "0.1.1")];
 const SRD_SHARED_NOTICE_FILES: [&str; 6] = [
@@ -71,7 +69,7 @@ fn read_json(path: &Path) -> DomainResult<Json> {
     json::loads(&text).map_err(|error| DomainError::value(error.to_string()))
 }
 
-/// `Path.read_text(encoding="utf-8")`: a strict decode with universal newlines.
+/// A strict decode with universal newlines.
 fn read_text(path: &Path) -> DomainResult<String> {
     let text = String::from_utf8(read(path)?)
         .map_err(|_| DomainError::value("A bundled package file is not UTF-8"))?;
@@ -133,7 +131,7 @@ fn relative_posix(root: &Path, path: &Path) -> String {
         .join("/")
 }
 
-/// `_package_payload(root)`: one checked-in package with checkout-independent text bytes.
+/// One checked-in package with checkout-independent text bytes.
 fn package_payload(root: &Path) -> DomainResult<Vec<(String, Vec<u8>)>> {
     let mut paths = Vec::new();
     for source_name in SOURCE_NAMES {
@@ -171,7 +169,7 @@ fn format_for(record: &JsonMap) -> i64 {
     }
 }
 
-/// `_package_draft(root, dependencies=...)`: one trusted checked-in source tree as a draft.
+/// One trusted checked-in source tree as a draft.
 fn package_draft(root: &Path, dependencies: Option<Json>) -> DomainResult<NormalizedPackageDraft> {
     let mut record = json_object(read_json(&root.join("package-record.json"))?)?;
     if let Some(dependencies) = dependencies {
@@ -210,8 +208,8 @@ impl BundledPackages {
         Ok(root)
     }
 
-    /// `_srd_source_drafts()`: authored SRD inputs, retaining claims for record regeneration
-    /// (`cargo xtask srd-lite record`).
+    /// Authored SRD inputs, retaining claims for record regeneration (`cargo xtask srd-lite
+    /// record`).
     pub fn srd_source_drafts(&self) -> DomainResult<(NormalizedPackageDraft, NormalizedPackageDraft)> {
         let root = self.srd_root()?;
         let reference_record = json_object(read_json(&root.join("reference-package-record.json"))?)?;
@@ -253,7 +251,7 @@ impl BundledPackages {
         ))
     }
 
-    /// `_srd_drafts()`: reject stale checked-in SRD claims before the materializer replaces them.
+    /// Reject stale checked-in SRD claims before the materializer replaces them.
     pub fn srd_drafts(&self) -> DomainResult<(NormalizedPackageDraft, NormalizedPackageDraft)> {
         let drafts = self.srd_source_drafts()?;
         for draft in [&drafts.0, &drafts.1] {
@@ -279,7 +277,7 @@ impl BundledPackages {
         Ok(drafts)
     }
 
-    /// `_rift_drafts()`: the trusted Rift Setting with its contained Ruleset snapshot.
+    /// The trusted Rift Setting with its contained Ruleset snapshot.
     pub fn rift_drafts(
         &self,
     ) -> DomainResult<(NormalizedPackageDraft, NormalizedPackageDraft, NormalizedPackageDraft)> {
@@ -352,12 +350,12 @@ impl BundledPackages {
         Ok(self.rift.get_or_init(|| materialized))
     }
 
-    /// `bundled_srd_archive()`: the checked-in SRD package as one deterministic Format-4 archive.
+    /// The checked-in SRD package as one deterministic Format-4 archive.
     pub fn bundled_srd_archive(&self) -> DomainResult<Vec<u8>> {
         Ok(self.srd()?.archive.clone())
     }
 
-    /// `bundled_srd_version()`: the bundled SRD's version without materializing its archive.
+    /// The bundled SRD's version without materializing its archive.
     pub fn bundled_srd_version(&self) -> DomainResult<String> {
         let record = read_json(&self.srd_root()?.join("package-record.json"))?;
         match record.get("version") {
@@ -366,18 +364,17 @@ impl BundledPackages {
         }
     }
 
-    /// `bundled_rift_archive()`: Severed Lands with its exact contained D&D SRD snapshot.
+    /// Severed Lands with its exact contained D&D SRD snapshot.
     pub fn bundled_rift_archive(&self) -> DomainResult<Vec<u8>> {
         Ok(self.rift()?.archive.clone())
     }
 
-    /// `bundled_riichi_archive()`: the validated Riichi and Setting archive, unchanged.
+    /// The validated Riichi and Setting archive, unchanged.
     pub fn bundled_riichi_archive(&self) -> DomainResult<Vec<u8>> {
         read(&self.sources.riichi_archive)
     }
 
-    /// `bundled_ruleset_update_archive(package_id)`: a shipped Ruleset source, without choosing a
-    /// campaign's Setting for it.
+    /// A shipped Ruleset source, without choosing a campaign's Setting for it.
     pub fn bundled_ruleset_update_archive(&self, package_id: &str) -> DomainResult<Option<Vec<u8>>> {
         if package_id == SRD_PACKAGE_ID {
             return self.bundled_srd_archive().map(Some);
@@ -388,7 +385,7 @@ impl BundledPackages {
         Ok(None)
     }
 
-    /// `bundled_rift_authority()`: immutable bundled identities for Rift Campaign Plans.
+    /// Immutable bundled identities for Rift Campaign Plans.
     pub fn bundled_rift_authority(&self) -> DomainResult<&BundledRiftAuthority> {
         if let Some(authority) = self.authority.get() {
             return Ok(authority);
@@ -418,7 +415,7 @@ impl BundledPackages {
         Ok(self.authority.get_or_init(|| authority))
     }
 
-    /// `bundled_rift_participant_declaration()`: the participant schema of the bundled Rift Ruleset.
+    /// The participant schema of the bundled Rift Ruleset.
     pub fn bundled_rift_participant_declaration(&self) -> DomainResult<ParticipantArtifactDeclaration> {
         let materialized = self.rift()?;
         let ruleset =
@@ -431,7 +428,7 @@ impl BundledPackages {
         }
     }
 
-    /// `bundled_rift_interview_contribution()`: the Rift Plan's optional Campaign Interview questions.
+    /// The Rift Plan's optional Campaign Interview questions.
     pub fn bundled_rift_interview_contribution(&self) -> DomainResult<Option<InterviewContribution>> {
         let path = self.rift_plan_root()?.join("interview-contribution.json");
         if !path.exists() {
@@ -440,8 +437,7 @@ impl BundledPackages {
         parse_interview_contribution_bytes(&read(&path)?, "campaign_plan").map(Some)
     }
 
-    /// `bundled_rift_archive_for_closure(expected)`: resolve only an exact available Rift closure;
-    /// never replace an unknown saved pin.
+    /// Resolve only an exact available Rift closure; never replace an unknown saved pin.
     pub fn bundled_rift_archive_for_closure(&self, expected: &Json) -> DomainResult<Option<Vec<u8>>> {
         let Json::String(expected) = expected else { return Ok(None) };
         if *expected == self.bundled_rift_authority()?.closure_sha256 {
@@ -456,8 +452,7 @@ impl BundledPackages {
         Ok((admitted_snapshot_facts(&retained)?.closure_sha256 == *expected).then_some(retained))
     }
 
-    /// `bundled_rift_campaign_plan()`: validate retained Rift against its owned snapshot,
-    /// independent of the base world.
+    /// Validate retained Rift against its owned snapshot, independent of the base world.
     pub fn bundled_rift_campaign_plan(&self) -> DomainResult<ValidatedCampaignPlan> {
         let root = self.rift_plan_root()?;
         let snapshot = read(&root.join(PLAN_SNAPSHOT_FILENAME))?;
@@ -466,9 +461,9 @@ impl BundledPackages {
         validate_plan_snapshot(&snapshot, &plan, &read_text(&root.join("plan.md"))?)
     }
 
-    /// `bundled_campaign_content_catalog()`: caller-owned choices from the bundled content: the
-    /// SRD Ruleset, the Severed Lands Setting, then `bundled_plan_catalog()`. Validated once, as
-    /// Python's `lru_cache` keeps a success; a failure is raised again on the next call.
+    /// Caller-owned choices from the bundled content: the SRD Ruleset, the Severed Lands Setting,
+    /// then `bundled_plan_catalog()`. Validated once, as Python's `lru_cache` keeps a success; a
+    /// failure is raised again on the next call.
     pub fn bundled_campaign_content_catalog(&self) -> DomainResult<Vec<JsonMap>> {
         if let Some(rows) = self.content_catalog.get() {
             return Ok(rows.clone());
@@ -493,7 +488,7 @@ impl BundledPackages {
         Ok(self.content_catalog.get_or_init(|| rows).clone())
     }
 
-    /// `bundled_rift_source_catalog(query)`: bounded virtual source paths for Campaign Plan Builder.
+    /// Bounded virtual source paths for Campaign Plan Builder.
     pub fn bundled_rift_source_catalog(&self, query: &str) -> DomainResult<Vec<String>> {
         let authority = self.bundled_rift_authority()?;
         let mut values: Vec<String> =
@@ -509,7 +504,7 @@ impl BundledPackages {
             .collect())
     }
 
-    /// `read_bundled_rift_source(path)`: one package-relative Builder source, without a machine path.
+    /// One package-relative Builder source, without a machine path.
     pub fn read_bundled_rift_source(&self, path: &str) -> DomainResult<String> {
         if path == "campaign-plan/example/plan.json" || path == "campaign-plan/example/plan.md" {
             let name = path.rsplit('/').next().unwrap_or_default();

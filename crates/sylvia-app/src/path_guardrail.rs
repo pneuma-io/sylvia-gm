@@ -1,4 +1,4 @@
-//! `builder/_guardrail.py`: keep Builder file operations inside one allowed root directory.
+//! Keep Builder file operations inside one allowed root directory.
 //!
 //! Python resolves paths with `Path.resolve()`, whose behaviour is the platform's:
 //! `ntpath.realpath` on Windows (normalize `..` lexically, then the final path name of the longest
@@ -20,7 +20,6 @@ pub struct GuardrailBlockedError {
 }
 
 impl fmt::Display for GuardrailBlockedError {
-    /// `str(error)`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -43,11 +42,8 @@ pub struct PathGuardrail {
     allowed_root: String,
 }
 
-/// `WRITE_DENIED_PATTERNS`.
 const WRITE_DENIED_PATTERNS: [&str; 3] = [".env", ".key", ".pem"];
-/// `READ_ONLY_ROOTS`.
 const READ_ONLY_ROOTS: [&str; 1] = [".builder-sources"];
-/// `INTERNAL_ROOTS`.
 const INTERNAL_ROOTS: [&str; 1] = [".builder-sources-purge-pending"];
 
 /// The message `Path.resolve()` raises for a path containing NUL, on this platform.
@@ -57,7 +53,7 @@ const EMBEDDED_NULL: &str = "stat: embedded null character in path";
 const EMBEDDED_NULL: &str = "embedded null byte";
 
 impl PathGuardrail {
-    /// `PathGuardrail(allowed_root)`: the root, resolved.
+    /// The root, resolved.
     pub fn new(allowed_root: &Path) -> Self {
         let text = allowed_root.to_string_lossy().into_owned();
         let absolute =
@@ -79,7 +75,7 @@ impl PathGuardrail {
         }
     }
 
-    /// `validate(raw_path, for_write=...)`: the resolved path, or the refusal.
+    /// The resolved path, or the refusal.
     pub fn validate(&self, raw_path: &str, for_write: bool) -> Result<PathBuf, GuardrailBlockedError> {
         if raw_path.contains('\0') {
             // `Path.resolve()` raises `ValueError`; the guardrail reports `Path(raw_path)`.
@@ -153,7 +149,7 @@ pub mod platform {
         ("", path)
     }
 
-    /// `PureWindowsPath.is_absolute()`: a drive and a root.
+    /// A drive and a root.
     pub fn is_absolute(path: &str) -> bool {
         let (drive, rest) = split_drive(path);
         !drive.is_empty()
@@ -281,7 +277,6 @@ pub mod platform {
         rest.rsplit(is_sep).next().unwrap_or_default().to_owned()
     }
 
-    /// `str(Path(raw))`.
     pub fn display(raw: &str) -> String {
         let (drive, rest) = split_drive(raw);
         let parts: Vec<&str> = rest.split(is_sep).filter(|part| !part.is_empty() && *part != ".").collect();
@@ -345,7 +340,6 @@ pub mod platform {
         }
     }
 
-    /// `posixpath._joinrealpath(path, rest, strict=False, seen)`.
     fn join_real(mut path: String, rest: &str, seen: &mut HashMap<String, Option<String>>) -> (String, bool) {
         let mut rest = rest.to_owned();
         if rest.starts_with('/') {
@@ -453,7 +447,6 @@ pub mod platform {
         path.rsplit('/').next().unwrap_or_default().to_owned()
     }
 
-    /// `str(Path(raw))`.
     pub fn display(raw: &str) -> String {
         let parts: Vec<&str> = raw.split('/').filter(|part| !part.is_empty() && *part != ".").collect();
         let root = if raw.starts_with("//") && !raw.starts_with("///") {

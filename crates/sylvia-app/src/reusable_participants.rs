@@ -1,5 +1,5 @@
-//! `application/reusable_participants.py`: a small owner-local library for exact reusable
-//! Player Characters and Companions, and the Setting Character Files they are parsed from.
+//! A small owner-local library for exact reusable Player Characters and Companions, and the Setting
+//! Character Files they are parsed from.
 //!
 //! `ParticipantValidationError` is [`DomainError::Issues`]: a `ValueError` carrying the
 //! schema's field-level issues. A Character File holding `NaN` or `Infinity` (which Python's
@@ -43,10 +43,9 @@ const OWNED_NAMES: [&str; 3] = ["profile.md", "payload.json", "record.json"];
 const SCHEMA_MISMATCH: &str = "Reusable participant does not match its exact schema";
 const INCOMPATIBLE: &str = "Reusable participant record is incompatible";
 
-/// `_LIBRARY_WRITE_LOCK`.
 static LIBRARY_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
-/// `on_invalid(name, error)`: told of each library entry that fails to load.
+/// Told of each library entry that fails to load.
 pub type InvalidHandler<'a> = &'a mut dyn FnMut(&str, &DomainError);
 
 /// `ReusableParticipant`: one validated local participant tied to an exact Setting and Ruleset
@@ -103,7 +102,7 @@ impl ReusableParticipant {
         }
     }
 
-    /// `catalog_payload()`: only the metadata needed to render a safe local choice.
+    /// Only the metadata needed to render a safe local choice.
     pub fn catalog_payload(&self) -> JsonMap {
         let mut payload = JsonMap::new();
         payload.insert("kind".into(), Json::from(self.role.as_str()));
@@ -135,7 +134,7 @@ impl ReusableParticipant {
         payload
     }
 
-    /// `rift_source()`: the private materialization payload for the campaign owner only.
+    /// The private materialization payload for the campaign owner only.
     pub fn rift_source(&self) -> JsonMap {
         let mut source = JsonMap::new();
         source.insert("kind".into(), Json::from(self.role.as_str()));
@@ -159,7 +158,7 @@ fn library_root(storage_root: &Path) -> PathBuf {
     storage_root.join(LIBRARY_NAME)
 }
 
-/// `_ARTIFACT_ID.fullmatch(artifact_id)`: `participant-[0-9a-f]{24}-[0-9a-f]{16}`.
+/// `participant-[0-9a-f]{24}-[0-9a-f]{16}`.
 fn is_artifact_id(artifact_id: &str) -> bool {
     artifact_id
         .strip_prefix("participant-")
@@ -171,7 +170,6 @@ fn invalid(message: &str) -> DomainError {
     DomainError::value(message)
 }
 
-/// `_validate_role(role)`.
 fn validate_role(role: &str) -> DomainResult<()> {
     if role != "player_character" && role != "companion" {
         return Err(invalid("Reusable participant role is invalid"));
@@ -185,8 +183,8 @@ fn participant_validation_error(error: &DomainError) -> DomainError {
     DomainError::Issues { error_type: "ParticipantValidationError", message: SCHEMA_MISMATCH.into(), issues }
 }
 
-/// `_validated_payload(...)`: the participant against its exact schema, then the entity state
-/// materialized (`creating`) or verified against the Ruleset's declaration.
+/// The participant against its exact schema, then the entity state materialized (`creating`) or
+/// verified against the Ruleset's declaration.
 fn validated_payload(
     role: &str,
     participant: &Json,
@@ -261,8 +259,7 @@ fn validated_payload(
     Ok((participant_value, state_value))
 }
 
-/// `_validated_authored_profile(value)`: the authored Character File body, without a prose word
-/// limit.
+/// The authored Character File body, without a prose word limit.
 fn validated_authored_profile(value: Option<&Json>) -> DomainResult<String> {
     let Some(Json::String(text)) = value.filter(|value| value.as_str().is_some_and(|text| !text.is_empty()))
     else {
@@ -299,8 +296,7 @@ fn is_int(value: &Json) -> bool {
     matches!(value, Json::Number(number) if !number.is_f64())
 }
 
-/// `parse_setting_character(source, character_id=..., role=..., ...)`: parse one exact playable
-/// Character File from the selected Setting package.
+/// Parse one exact playable Character File from the selected Setting package.
 #[allow(clippy::too_many_arguments)]
 pub fn parse_setting_character(
     source: &str,
@@ -480,8 +476,7 @@ pub fn parse_setting_character(
 /// A checked draft: the authored profile, participant, complete entity state and setting data.
 pub type ParticipantDraft = (String, JsonMap, JsonMap, JsonMap);
 
-/// `validate_reusable_participant_draft(...)`: check authored input and calculate a complete
-/// character without saving or campaign access.
+/// Check authored input and calculate a complete character without saving or campaign access.
 #[allow(clippy::too_many_arguments)]
 pub fn validate_reusable_participant_draft(
     role: &str,
@@ -541,8 +536,7 @@ fn insert_bindings(
     }
 }
 
-/// `save_reusable_participant(...)`: validate and persist one immutable owner-local participant
-/// artifact.
+/// Validate and persist one immutable owner-local participant artifact.
 #[allow(clippy::too_many_arguments)]
 pub fn save_reusable_participant(
     storage_root: &Path,
@@ -849,8 +843,8 @@ pub fn load_reusable_participant(
     })
 }
 
-/// `compatible_reusable_participants(storage_root, ...)`: list participants compatible with one
-/// exact Setting and Ruleset schema; an incompatible record is skipped silently.
+/// List participants compatible with one exact Setting and Ruleset schema; an incompatible record
+/// is skipped silently.
 #[allow(clippy::too_many_arguments)]
 pub fn compatible_reusable_participants(
     storage_root: &Path,

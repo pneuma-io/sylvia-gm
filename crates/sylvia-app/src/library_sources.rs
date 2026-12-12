@@ -1,5 +1,4 @@
-//! `application/library_sources.py`: inspect exact installed package sources for an explicit
-//! Builder update.
+//! Inspect exact installed package sources for an explicit Builder update.
 
 use crate::package_materialization::snapshot_record;
 use sylvia_base::{text, Json, JsonMap};
@@ -23,9 +22,7 @@ pub trait LibraryOwner {
 
     /// `package_candidates()`, newest first.
     fn package_candidates(&self) -> Result<Vec<PackageCandidate>, Self::Error>;
-    /// `package_candidate(candidate_id)`.
     fn package_candidate(&self, candidate_id: &str) -> Result<PackageCandidate, Self::Error>;
-    /// `package_file_paths(package_id, version, sha256, maximum_files=...)`.
     fn package_file_paths(
         &self,
         package_id: &str,
@@ -33,7 +30,6 @@ pub trait LibraryOwner {
         sha256: &str,
         maximum_files: i64,
     ) -> Result<Vec<String>, Self::Error>;
-    /// `package_text_file(package_id, version, sha256, path, maximum_bytes=...)`.
     fn package_text_file(
         &self,
         package_id: &str,
@@ -42,9 +38,7 @@ pub trait LibraryOwner {
         path: &str,
         maximum_bytes: i64,
     ) -> Result<String, Self::Error>;
-    /// `package_record(package_id, version, sha256)`.
     fn package_record(&self, package_id: &str, version: &str, sha256: &str) -> Result<JsonMap, Self::Error>;
-    /// `package_label(package_id, version, sha256)`.
     fn package_label(&self, package_id: &str, version: &str, sha256: &str) -> Result<String, Self::Error>;
 }
 
@@ -98,8 +92,7 @@ fn inspectable(candidate: &PackageCandidate) -> bool {
     matches!(candidate.status(), CandidateStatus::Validated | CandidateStatus::Activated)
 }
 
-/// `LibrarySourceReader(owner, ruleset_id, setting_id)`: read matching Ruleset sources and the
-/// Builder's own Setting when present.
+/// Read matching Ruleset sources and the Builder's own Setting when present.
 pub struct LibrarySourceReader<'a, O: LibraryOwner> {
     pub owner: &'a O,
     pub ruleset_id: String,
@@ -107,7 +100,7 @@ pub struct LibrarySourceReader<'a, O: LibraryOwner> {
 }
 
 impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
-    /// `candidates(query=...)`: matching candidates in owner order, without ranking versions.
+    /// Matching candidates in owner order, without ranking versions.
     pub fn candidates(&self, query: &str) -> Result<Vec<JsonMap>, O::Error> {
         let folded = text::casefold(query);
         let mut results = Vec::new();
@@ -133,7 +126,7 @@ impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
         Ok(results)
     }
 
-    /// `files(candidate_id)`: the portable paths of one concrete compatible candidate.
+    /// The portable paths of one concrete compatible candidate.
     pub fn files(&self, candidate_id: &str) -> Result<JsonMap, O::Error> {
         let candidate = self.candidate(candidate_id)?;
         let mut paths = Vec::new();
@@ -156,7 +149,7 @@ impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
         Ok(result)
     }
 
-    /// `read(candidate_id, path)`: one exact path `files()` exposed.
+    /// One exact path `files()` exposed.
     pub fn read(&self, candidate_id: &str, path: &str) -> Result<JsonMap, O::Error> {
         let candidate = self.candidate(candidate_id)?;
         for (prefix, entry) in self.package_index(&candidate)? {
@@ -182,8 +175,7 @@ impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
         Err(rejected("Library source path is unavailable"))
     }
 
-    /// `record(candidate_id, prefix)`: editable package declarations, without derived hashes and
-    /// file indexes.
+    /// Editable package declarations, without derived hashes and file indexes.
     pub fn record(&self, candidate_id: &str, prefix: &str) -> Result<JsonMap, O::Error> {
         let candidate = self.candidate(candidate_id)?;
         let lock = candidate.package_lock();
@@ -222,7 +214,6 @@ impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
         Ok(result)
     }
 
-    /// `_candidate(candidate_id)`.
     fn candidate(&self, candidate_id: &str) -> Result<PackageCandidate, O::Error> {
         let candidate = self.owner.package_candidate(candidate_id)?;
         if !inspectable(&candidate) || !self.matches_source(&candidate) {
@@ -231,7 +222,7 @@ impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
         Ok(candidate)
     }
 
-    /// `_matches_source(candidate)`: the candidate's primary is this Builder's Ruleset.
+    /// The candidate's primary is this Builder's Ruleset.
     fn matches_source(&self, candidate: &PackageCandidate) -> bool {
         candidate
             .package_lock()
@@ -241,8 +232,8 @@ impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
             .is_some_and(|primary| primary.package_id() == self.ruleset_id)
     }
 
-    /// `_package_index(candidate)`: the Ruleset's dependencies and the matching Setting's,
-    /// excluding other worlds, in lock order.
+    /// The Ruleset's dependencies and the matching Setting's, excluding other worlds, in lock
+    /// order.
     fn package_index(
         &self,
         candidate: &PackageCandidate,
@@ -293,7 +284,6 @@ impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
             .collect())
     }
 
-    /// `_candidate_identity(candidate)`.
     fn candidate_identity(&self, candidate: &PackageCandidate) -> Result<JsonMap, O::Error> {
         let mut packages = Vec::new();
         for (prefix, entry) in self.package_index(candidate)? {
@@ -310,7 +300,6 @@ impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
         Ok(result)
     }
 
-    /// `_package_identity(entry, prefix)`.
     fn package_identity(&self, entry: &PackageLockEntry, prefix: &str) -> Result<JsonMap, O::Error> {
         let label = self.owner.package_label(entry.package_id(), entry.version(), entry.sha256())?;
         let mut result = JsonMap::new();

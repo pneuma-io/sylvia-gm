@@ -1,5 +1,4 @@
-//! `application/character_rules.py`: read-only character constraints for the bounded Ruleset
-//! runtime.
+//! Read-only character constraints for the bounded Ruleset runtime.
 //!
 //! `validate_character_rules` admits a program through lane 2's
 //! `sylvia_engine::ruleset::validate_effects`; `prepare_character_rules` and
@@ -20,11 +19,10 @@ use sylvia_engine::expr::{Dict, ExecutionBudget, Value};
 use sylvia_engine::ruleset::validate_effects;
 use sylvia_engine::Dice;
 
-/// `_HANDLERS`: the read-only runtime effects a character validation may use.
+/// The read-only runtime effects a character validation may use.
 const HANDLERS: [&str; 6] = ["set", "list_push", "require", "condition", "for_each", "table_lookup"];
 const INVALID: &str = "character_initial_state_validation_invalid";
 
-/// `_reject(code, message)`.
 fn reject(code: &str, message: &str) -> DomainError {
     DomainError::command_rejected_with(
         message,
@@ -42,7 +40,6 @@ fn reject(code: &str, message: &str) -> DomainError {
     )
 }
 
-/// `_LOCAL.fullmatch(text)`: `_[A-Za-z0-9_]+`.
 fn is_local(text: &str) -> bool {
     text.strip_prefix('_').is_some_and(|rest| {
         !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
@@ -83,8 +80,8 @@ fn keys_among<'a>(effect: &JsonMap, names: &[&'a str]) -> Vec<&'a str> {
     names.iter().copied().filter(|name| effect.contains_key(*name)).collect()
 }
 
-/// `validate_character_rules(program)`: admit only local calculations, table reads and
-/// requirements, with no effectful callbacks. `None` without a program.
+/// Admit only local calculations, table reads and requirements, with no effectful callbacks. `None`
+/// without a program.
 pub fn validate_character_rules(program: Option<&Json>) -> DomainResult<Option<JsonMap>> {
     let Some(program) = program else { return Ok(None) };
     let Some(_) = program.as_object().filter(|map| {
@@ -176,8 +173,8 @@ pub fn validate_character_rules(program: Option<&Json>) -> DomainResult<Option<J
     Ok(Some(value))
 }
 
-/// `campaign_character_state(plan, namespace)`: copy only the selected Ruleset's declared
-/// starting keys for campaign calculations, in canonical (sorted) key order.
+/// Copy only the selected Ruleset's declared starting keys for campaign calculations, in canonical
+/// (sorted) key order.
 pub fn campaign_character_state(plan: &Json, namespace: &str) -> DomainResult<JsonMap> {
     let initial_state = member(plan, "initial_state")?;
     let mechanics = match optional_member(initial_state, "mechanics")? {
@@ -195,7 +192,7 @@ pub fn campaign_character_state(plan: &Json, namespace: &str) -> DomainResult<Js
     Ok(read_back(canonical_json_bytes(&Json::Object(result))))
 }
 
-/// `json.loads(canonical_json_bytes(mapping))`: an object in sorted key order.
+/// An object in sorted key order.
 fn read_back(canonical: Vec<u8>) -> JsonMap {
     let text = String::from_utf8(canonical).expect("canonical JSON is UTF-8");
     match json::loads(&text) {
@@ -262,8 +259,8 @@ pub struct PreparedCharacterRules {
 }
 
 impl PreparedCharacterRules {
-    /// `check(state)`: run the program on fresh private copies and return its local results,
-    /// in canonical key order. Without a program, an empty result.
+    /// Run the program on fresh private copies and return its local results, in canonical key
+    /// order. Without a program, an empty result.
     pub fn check(&self, state: &Json) -> DomainResult<JsonMap> {
         let Some(checked) = &self.checked else { return Ok(JsonMap::new()) };
         let mut inputs = JsonMap::new();
@@ -313,8 +310,7 @@ impl PreparedCharacterRules {
     }
 }
 
-/// `prepare_character_rules(participant, program, setting_data, campaign_state=...)`: admit a
-/// program once; check each changing state with fresh private runtime data.
+/// Admit a program once; check each changing state with fresh private runtime data.
 pub fn prepare_character_rules(
     participant: &Json,
     program: Option<&Json>,
@@ -330,8 +326,7 @@ pub fn prepare_character_rules(
     })
 }
 
-/// `verify_character_rules(participant, state, program, setting_data, campaign_state=...)`:
-/// check private copies and return local results without mutation or external access.
+/// Check private copies and return local results without mutation or external access.
 pub fn verify_character_rules(
     participant: &Json,
     state: &Json,

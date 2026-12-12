@@ -48,7 +48,7 @@ fn live(store: &StoreHandle, campaign_id: &str) -> Live {
     }
 }
 
-/// `AuthorityOwner.player_projection(campaign_id)`: the whole campaign's projection.
+/// The whole campaign's projection.
 pub async fn player_projection(
     store: &StoreHandle,
     campaign_id: &str,
@@ -74,8 +74,8 @@ pub async fn player_projection(
         .await?
 }
 
-/// `AuthorityOwner.player_projection_page(campaign_id, after_sequence=...)`: the projection of
-/// the events after `after_sequence` (all of them when absent), with the live controls.
+/// The projection of the events after `after_sequence` (all of them when absent), with the live
+/// controls.
 pub async fn player_projection_page(
     store: &StoreHandle,
     campaign_id: &str,
@@ -141,8 +141,7 @@ fn unavailable(reason: &str) -> (bool, Json) {
     (false, Json::from(reason))
 }
 
-/// `_card_control_readiness(snapshot, original, tools, control_scope)`: each saved card button's
-/// current availability and reason, checked as a click would be.
+/// Each saved card button's current availability and reason, checked as a click would be.
 fn card_control_readiness(
     store: &AuthorityStore,
     state: &CampaignState,
@@ -205,8 +204,8 @@ fn card_control_readiness(
     Ok(available)
 }
 
-/// `_interruption_saved_changes(snapshot, interruption)`: whether the interrupted input already
-/// committed an action of its own (not a failed one, not an earlier input's).
+/// Whether the interrupted input already committed an action of its own (not a failed one, not an
+/// earlier input's).
 fn interruption_saved_changes(
     store: &AuthorityStore,
     snapshot: &CampaignSnapshot,

@@ -1,6 +1,6 @@
-//! `builder/_package_snapshots.py`: copy exact library packages as editable drafts, and
-//! deliberately select another inherited source (`retained_package_drafts`, `ruleset_copy`,
-//! `select_snapshot_sources`, `rebind_ruleset_snapshot`).
+//! Copy exact library packages as editable drafts, and deliberately select another inherited source
+//! (`retained_package_drafts`, `ruleset_copy`, `select_snapshot_sources`,
+//! `rebind_ruleset_snapshot`).
 
 use crate::builder_references::OwnerError;
 use crate::campaign_library_selection::SelectionOwner;
@@ -32,8 +32,8 @@ fn is_kind(draft: &NormalizedPackageDraft, kind: &str) -> bool {
     draft.record.get("content_kind").is_some_and(|value| value == kind)
 }
 
-/// `_reachable(drafts, roots, exclude=...)`: the declared dependencies reached from `roots`, in
-/// the order they are first reached, leaving graph validation to package admission.
+/// The declared dependencies reached from `roots`, in the order they are first reached, leaving
+/// graph validation to package admission.
 fn reachable(
     drafts: &[(String, NormalizedPackageDraft)],
     roots: &[String],
@@ -67,8 +67,7 @@ fn reachable(
     Ok(reached)
 }
 
-/// `retained_package_drafts(owner, candidate_id, include_setting=...)`: a retained source copied
-/// as drafts, with its entire mechanics dependency closure.
+/// A retained source copied as drafts, with its entire mechanics dependency closure.
 pub fn retained_package_drafts<O: SelectionOwner>(
     owner: &O,
     candidate_id: &str,
@@ -115,8 +114,7 @@ pub fn retained_package_drafts<O: SelectionOwner>(
     Ok(reachable(&drafts, &roots, &[])?.into_iter().map(|(_, draft)| draft).collect())
 }
 
-/// `ruleset_copy(owner, candidate_id)`: the mechanics closure, without bringing a source
-/// Setting into another world.
+/// The mechanics closure, without bringing a source Setting into another world.
 pub fn ruleset_copy<O: SelectionOwner>(
     owner: &O,
     candidate_id: &str,
@@ -126,9 +124,9 @@ pub fn ruleset_copy<O: SelectionOwner>(
 
 /// The `except` clauses around one source selection's read, by Python's class.
 enum Caught {
-    /// `except (OSError, UnicodeError, RecursionError)`: "could not be read".
+    /// "could not be read".
     Unreadable,
-    /// `except ValueError`: refused with its own text.
+    /// Refused with its own text.
     Value,
     /// Anything else, which passes through.
     Other,
@@ -171,9 +169,8 @@ fn selection_json(raw: &[u8]) -> DomainResult<Json> {
     Ok(hooked.value)
 }
 
-/// `_source_selection(owner, workspace, path, ruleset_id=..., setting_id=...)`: the exact
-/// candidate an optional `*-source.json` file selects, still holding the same logical Ruleset
-/// (and Setting), or `None` when there is no such file.
+/// The exact candidate an optional `*-source.json` file selects, still holding the same logical
+/// Ruleset (and Setting), or `None` when there is no such file.
 fn source_selection<O: SelectionOwner>(
     owner: &O,
     workspace: &Path,
@@ -260,9 +257,8 @@ fn source_selection<O: SelectionOwner>(
     }
 }
 
-/// `select_snapshot_sources(owner, workspace, draft_root, drafts)`: explicitly selected source
-/// copies (`setting-source.json`, then `ruleset-source.json`), applied before the author's
-/// retained edits.
+/// Explicitly selected source copies (`setting-source.json`, then `ruleset-source.json`), applied
+/// before the author's retained edits.
 pub fn select_snapshot_sources<O: SelectionOwner>(
     owner: &O,
     workspace: &Path,
@@ -300,8 +296,8 @@ pub fn select_snapshot_sources<O: SelectionOwner>(
     Ok(rebind_ruleset_snapshot(&drafts, incoming)?)
 }
 
-/// `rebind_ruleset_snapshot(drafts, incoming)`: incoming mechanics, retaining every owned
-/// Setting and its own dependencies, each Setting pointed at the incoming Ruleset version.
+/// Incoming mechanics, retaining every owned Setting and its own dependencies, each Setting pointed
+/// at the incoming Ruleset version.
 pub fn rebind_ruleset_snapshot(
     drafts: &[NormalizedPackageDraft],
     incoming: Vec<NormalizedPackageDraft>,

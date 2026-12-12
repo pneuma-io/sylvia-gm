@@ -1,5 +1,4 @@
-//! `application/campaign_plan_sources.py`: exact Ruleset and Setting sources shared by Builder
-//! authoring and local Plan validation.
+//! Exact Ruleset and Setting sources shared by Builder authoring and local Plan validation.
 //!
 //! The owner reads are [`LibraryOwner`]'s (`AuthorityStore` implements it). Python's
 //! `read_setting` closure is [`CampaignPlanToolAuthority::read_setting`], which keeps the owner,
@@ -57,7 +56,7 @@ enum SettingReader<'a, O> {
 const ARCHIVE_SETTING_LIMIT: i64 = 256 * 1024;
 
 impl<O: LibraryOwner> CampaignPlanToolAuthority<'_, O> {
-    /// `read_setting(path)`: one Setting source file, refused outside its paths.
+    /// One Setting source file, refused outside its paths.
     pub fn read_setting(&self, path: &str) -> Result<String, O::Error> {
         let owner = match &self.reader {
             SettingReader::Owner(owner) => owner,
@@ -103,8 +102,7 @@ impl<O: LibraryOwner> CampaignPlanToolAuthority<'_, O> {
             .collect()
     }
 
-    /// `validate(payload, readable_markdown)`: authored content against these exact source
-    /// identities and references.
+    /// Authored content against these exact source identities and references.
     pub fn validate(&self, payload: &Json, readable_markdown: &str) -> DomainResult<ValidatedCampaignPlan> {
         let validated = validate_campaign_plan(
             payload,
@@ -208,8 +206,8 @@ pub fn read_installed_setting<O: LibraryOwner>(
     owner.package_text_file(&setting.package_id, &setting.version, &setting.content_sha256, path, TEXT_LIMIT)
 }
 
-/// `campaign_plan_sources(owner, lock, setting_id=...)`: an exact retained package closure for
-/// campaign or independent Plan authoring; `None` without a primary package.
+/// An exact retained package closure for campaign or independent Plan authoring; `None` without a
+/// primary package.
 pub fn campaign_plan_sources<'a, O: LibraryOwner>(
     owner: &'a O,
     lock: &PackageLock,
@@ -323,8 +321,7 @@ pub fn validate_no_ruleset_campaign_plan_with_world(
     )
 }
 
-/// `validate_retained_campaign_plan(owner, payload, readable_markdown, candidates=...)`: saved
-/// bindings are lookup hints; the Plan is validated against the exact retained packages. A No
+/// Saved bindings are lookup hints; the Plan is validated against the exact retained packages. A No
 /// Ruleset Plan has no packages, and is validated as one (#718).
 pub fn validate_retained_campaign_plan<O: LibraryOwner>(
     owner: &O,

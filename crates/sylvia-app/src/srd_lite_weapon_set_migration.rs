@@ -1,5 +1,4 @@
-//! `application/srd_lite_weapon_set_migration.py`: Lite 0.2 to 0.3 migration for
-//! `AuthorityOwner.activate_package`.
+//! Lite 0.2 to 0.3 migration for `AuthorityOwner.activate_package`.
 //!
 //! The callback returns detached state. The activation transaction changes the pin and commits
 //! it atomically; this module never edits a live database. Saved state reaches it as untyped
@@ -13,9 +12,7 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{is_set, list_items, member, optional_member};
 use sylvia_domain::value_ops::py_type_name;
 
-/// `PACKAGE_ID`.
 pub const PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
-/// `MIGRATION_ID`.
 pub const MIGRATION_ID: &str = "srd-lite-saved-weapon-sets-v1";
 
 /// `mapping.values()`, with Python's `AttributeError` for a value that is not a `dict`.
@@ -99,7 +96,7 @@ fn migrate_actor(actor: &mut JsonMap, weapons: &Json) -> DomainResult<()> {
     Ok(())
 }
 
-/// `migrate_state(state, weapons)`: the migrated detached copy of `state`.
+/// The migrated detached copy of `state`.
 pub fn migrate_state(state: &JsonMap, weapons: &Json) -> DomainResult<JsonMap> {
     let mut copied = state.clone();
     let story = copied.get(&format!("{PACKAGE_ID}.state")).cloned().unwrap_or_else(|| json!({}));

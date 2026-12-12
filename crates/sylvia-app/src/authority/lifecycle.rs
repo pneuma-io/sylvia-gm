@@ -38,10 +38,9 @@ async fn purge_receipt(
     }
 }
 
-/// `AuthorityOwner.purge_campaign`: permanently delete one tombstoned campaign after the exact
-/// confirmation `permanently purge <campaign_id>`. `prepare_external` runs after the store's
-/// preflight and before its commit; `rollback_external` runs if the commit then fails, unless
-/// its outcome is uncertain.
+/// Permanently delete one tombstoned campaign after the exact confirmation `permanently purge
+/// <campaign_id>`. `prepare_external` runs after the store's preflight and before its commit;
+/// `rollback_external` runs if the commit then fails, unless its outcome is uncertain.
 pub async fn purge_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -152,7 +151,6 @@ pub fn campaign_purge_receipt_exists(
     }
 }
 
-/// `AuthorityOwner.rename_campaign`.
 pub async fn rename_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -173,7 +171,6 @@ pub async fn rename_campaign(
     .await
 }
 
-/// `AuthorityOwner.archive_campaign`.
 pub async fn archive_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -194,7 +191,6 @@ pub async fn archive_campaign(
     .await
 }
 
-/// `AuthorityOwner.restore_archived_campaign`.
 pub async fn restore_archived_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -215,7 +211,6 @@ pub async fn restore_archived_campaign(
     .await
 }
 
-/// `AuthorityOwner.restore_trashed_campaign`.
 pub async fn restore_trashed_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -227,7 +222,6 @@ pub async fn restore_trashed_campaign(
         .await
 }
 
-/// `AuthorityOwner.trash_campaign`.
 pub async fn trash_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -263,7 +257,6 @@ async fn receipt(
     }
 }
 
-/// `AuthorityOwner._lifecycle_operation`.
 async fn lifecycle_operation(
     store: &StoreHandle,
     operation_id: &str,

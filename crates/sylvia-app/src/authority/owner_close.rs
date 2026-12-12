@@ -1,4 +1,4 @@
-//! `AuthorityOwner.close()`: the owner's shutdown.
+//! The owner's shutdown.
 //!
 //! The owner stops admitting operations, waits for those running to finish, interrupts every
 //! live narration attempt (its interruption saved and its cancel run once, as
@@ -18,7 +18,6 @@ use super::narration_attempts::expire_locked;
 use sylvia_store::owner_lifecycle::CloseStart;
 use sylvia_store::StoreHandle;
 
-/// `AuthorityOwner.close()`.
 pub async fn close_owner(store: &StoreHandle) -> Result<(), ActionError> {
     if store.lifecycle().begin_close().await == CloseStart::Done {
         return Ok(());

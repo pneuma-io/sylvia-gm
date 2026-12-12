@@ -167,7 +167,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
 
     fn campaign_work_count<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, usize> {
         // The registry every campaign work lease counts in, the GM turn's `agent_session_work`
-        // among them (`_campaign_work_counts`).
+        // among them.
         Box::pin(async move { Ok(self.store.lanes().work.count(campaign_id)) })
     }
 

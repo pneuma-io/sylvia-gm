@@ -1,5 +1,4 @@
-//! `application/compatible_character_copy.py`: explicitly copy one unchanged character to a
-//! compatible exact Setting binding.
+//! Explicitly copy one unchanged character to a compatible exact Setting binding.
 
 use crate::common::canonical;
 use crate::initial_character_state::verify_initial_character_state;
@@ -37,8 +36,7 @@ fn diagnostic(
     }
 }
 
-/// `_adaptation_required(error, path=..., message=...)`: destination incompatibility as bounded,
-/// value-free Builder guidance.
+/// Destination incompatibility as bounded, value-free Builder guidance.
 fn adaptation_required(error: Option<&DomainError>, path: &str, message: &str) -> DomainError {
     let existing = error.map(DomainError::diagnostics).unwrap_or_default();
     let issues = error
@@ -75,8 +73,7 @@ fn adaptation_required(error: Option<&DomainError>, path: &str, message: &str) -
     )
 }
 
-/// `authored_character_state(complete, declaration)`: calculated leaves omitted before the
-/// established save path recomputes them.
+/// Calculated leaves omitted before the established save path recomputes them.
 pub fn authored_character_state(
     complete: &JsonMap,
     declaration: &ParticipantArtifactDeclaration,
@@ -114,7 +111,6 @@ pub fn authored_character_state(
     Ok(authored)
 }
 
-/// `isinstance(error, (CommandRejected, TypeError, ValueError))`.
 fn adaptable(error: &DomainError) -> bool {
     error.is_value_error()
         || matches!(error, DomainError::Type(_))
@@ -130,8 +126,7 @@ pub struct CopyDestination<'a> {
     pub setting_character_schema: Option<&'a JsonMap>,
 }
 
-/// `copy_compatible_character(storage_root, source=..., expected_content_sha256=..., ...)`: a new
-/// exact binding saved only when every unchanged source value satisfies the destination.
+/// A new exact binding saved only when every unchanged source value satisfies the destination.
 pub fn copy_compatible_character(
     storage_root: &Path,
     source: &ReusableParticipant,

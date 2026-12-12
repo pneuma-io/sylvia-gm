@@ -1,7 +1,6 @@
-//! `application/campaign_rules_update.py`: explicit, value-preserving adoption of an installed
-//! campaign snapshot. `options`, `preview` and `adopt` are `AuthorityOwner`'s
-//! `campaign_rules_update_options`, `preview_campaign_rules_update` and
-//! `adopt_campaign_rules_update`.
+//! Explicit, value-preserving adoption of an installed campaign snapshot. `options`, `preview` and
+//! `adopt` are `AuthorityOwner`'s `campaign_rules_update_options`, `preview_campaign_rules_update`
+//! and `adopt_campaign_rules_update`.
 //!
 //! This path never transforms saved values or resolves conflicts: `adopt` re-runs the preview
 //! inside the activation (its migration), refuses on any conflict or a changed preview, and
@@ -69,7 +68,7 @@ fn runtime_failure(error: PackageRuntimeFailure) -> ActionError {
     }
 }
 
-/// `_ownership(lock)`: the primary package and the sorted Campaign Setting packages.
+/// The primary package and the sorted Campaign Setting packages.
 fn ownership(lock: &PackageLock) -> (Option<String>, Vec<String>) {
     let primary = lock
         .entries()
@@ -82,7 +81,7 @@ fn ownership(lock: &PackageLock) -> (Option<String>, Vec<String>) {
     (primary, settings)
 }
 
-/// `_manifests(owner, lock)`: each locked package's exact manifest, in lock order.
+/// Each locked package's exact manifest, in lock order.
 fn manifests(store: &AuthorityStore, lock: &PackageLock) -> Outcome<Vec<(String, PackageManifest)>> {
     lock.entries()
         .iter()
@@ -98,7 +97,7 @@ fn find<'a>(manifests: &'a [(String, PackageManifest)], package_id: &str) -> Opt
     manifests.iter().find(|(id, _)| id == package_id).map(|(_, manifest)| manifest)
 }
 
-/// `_label(manifests)`: the primary and every Ruleset snapshot, `label version`, joined by " / ".
+/// The primary and every Ruleset snapshot, `label version`, joined by " / ".
 fn label(manifests: &[(String, PackageManifest)]) -> String {
     manifests
         .iter()
@@ -154,8 +153,7 @@ fn record_identity(record: &JsonMap) -> (String, String, String) {
     (text("id"), text("version"), text("content_sha256"))
 }
 
-/// `_offer_bundled_update(owner, campaign_id)`: offer shipped rules with the campaign's own exact
-/// Setting files, without activating.
+/// Offer shipped rules with the campaign's own exact Setting files, without activating.
 fn offer_bundled_update(store: &AuthorityStore, bundled: &BundledPackages, campaign_id: &str) -> Outcome<()> {
     use crate::builder_references::ReferenceOwner;
     let current = store.current_package_lock(campaign_id)?;
@@ -282,7 +280,6 @@ fn options_on(store: &AuthorityStore, campaign_id: &str) -> Outcome<JsonMap> {
     Ok(owned_payload(&Json::Object(result))?)
 }
 
-/// `AuthorityOwner.campaign_rules_update_options(campaign_id)`.
 pub async fn campaign_rules_update_options(
     store: &StoreHandle,
     bundled: &Arc<BundledPackages>,
@@ -336,7 +333,7 @@ fn sequence(data: &Data) -> Option<&[Data]> {
     }
 }
 
-/// `set(items)`: a `TypeError` for an unhashable item.
+/// A `TypeError` for an unhashable item.
 fn hashable_set(items: &[Data]) -> Outcome<Vec<&Data>> {
     if let Some(item) = items.iter().find(|item| !item.hashable()) {
         let name = match item {
@@ -356,8 +353,7 @@ struct Removal<'a> {
     retired_tools: &'a BTreeSet<String>,
 }
 
-/// `_removed_keys(old, new, path, report, ...)`: conservatively flag removed runtime records and
-/// fields, without exposing their values.
+/// Conservatively flag removed runtime records and fields, without exposing their values.
 fn removed_keys(
     old: &Data,
     new: &Data,
@@ -465,8 +461,7 @@ fn value_or_type_error(error: &ActionError) -> Option<String> {
     .then_some(class)
 }
 
-/// `_compare_structured(owner, old, new, report, retired_tools=...)`: retain declared content
-/// identities, knowledge audiences and reference edges.
+/// Retain declared content identities, knowledge audiences and reference edges.
 fn compare_structured(
     store: &AuthorityStore,
     old: &PackageManifest,
@@ -615,15 +610,15 @@ fn compare_structured(
     Ok(())
 }
 
-/// `_tool_input_change(prior, incoming)`: the reviewed changes to a tool's inputs, or `None` when
-/// anything else changed. Reviewed: model guidance (descriptions and Sylvia's annotations,
-/// `x-sylvia-gm-fact` and `x-sylvia-gm-role` among them, and an optional or defaulted input hidden
-/// from the model, `x-sylvia-gm-model-hidden`), narrowed or widened string choices, and
-/// three changes for #291: an input that is no longer required and a new optional input, which
-/// every earlier call still satisfies, and a bare object (or a list of them) given its typed
-/// shape, which may refuse an earlier call. No saved data holds such a call: the preview already
-/// requires a completed turn, no pending rules decision and no unfinished action sequence, so no
-/// saved tool arguments are checked or replayed against the new schema.
+/// The reviewed changes to a tool's inputs, or `None` when anything else changed. Reviewed: model
+/// guidance (descriptions and Sylvia's annotations, `x-sylvia-gm-fact` and `x-sylvia-gm-role` among
+/// them, and an optional or defaulted input hidden from the model, `x-sylvia-gm-model-hidden`),
+/// narrowed or widened string choices, and three changes for #291: an input that is no longer
+/// required and a new optional input, which every earlier call still satisfies, and a bare object
+/// (or a list of them) given its typed shape, which may refuse an earlier call. No saved data holds
+/// such a call: the preview already requires a completed turn, no pending rules decision and no
+/// unfinished action sequence, so no saved tool arguments are checked or replayed against the new
+/// schema.
 fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Option<Vec<&'static str>> {
     if (
         &incoming.name,
@@ -822,8 +817,7 @@ fn typed_shape(left: &JsonMap, right: &JsonMap) -> Option<JsonMap> {
     None
 }
 
-/// `_panel_source_adds_fields(prior, incoming)`: an object source that keeps every earlier field
-/// exactly and only adds fields.
+/// An object source that keeps every earlier field exactly and only adds fields.
 fn panel_source_adds_fields(prior: &Option<JsonMap>, incoming: &Option<JsonMap>) -> bool {
     let (Some(before), Some(after)) = (prior, incoming) else { return false };
     let without = |map: &JsonMap| -> Json {
@@ -958,8 +952,8 @@ fn source_equal(a: &Option<JsonMap>, b: &Option<JsonMap>) -> bool {
     }
 }
 
-/// `_compare(old, new, report, retired_tools=...)`: keep ownership, state and character
-/// contracts and panel bindings intact; the reviewed changes it accepted.
+/// Keep ownership, state and character contracts and panel bindings intact; the reviewed changes it
+/// accepted.
 fn compare(
     old: &PackageManifest,
     new: &PackageManifest,
@@ -1392,9 +1386,8 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     Ok(owned_payload(&Json::Object(result))?)
 }
 
-/// `AuthorityOwner.preview_campaign_rules_update(campaign_id, candidate_id)`: the reviewed
-/// changes and conflicts, under the campaign's transition reservation and lane, changing
-/// nothing.
+/// The reviewed changes and conflicts, under the campaign's transition reservation and lane,
+/// changing nothing.
 pub async fn preview_campaign_rules_update(
     store: &StoreHandle,
     campaign_id: &str,
@@ -1418,8 +1411,7 @@ pub struct RulesUpdateAdoption<'a> {
     pub confirmation: &'a str,
 }
 
-/// `AuthorityOwner.adopt_campaign_rules_update(...)`: the exactly reviewed selection,
-/// revalidated inside the activation reservation.
+/// The exactly reviewed selection, revalidated inside the activation reservation.
 pub async fn adopt_campaign_rules_update(
     store: &StoreHandle,
     adoption: &RulesUpdateAdoption<'_>,

@@ -1,5 +1,4 @@
-//! `application/plan_snapshot.py`: validate a Plan against the package bytes it carries, without
-//! installing source content.
+//! Validate a Plan against the package bytes it carries, without installing source content.
 //!
 //! [`admitted_snapshot_facts`] keeps Python's `lru_cache(maxsize=4)`: the successful facts of the
 //! four most recently used snapshots, keyed by their exact bytes, process-wide.
@@ -23,9 +22,7 @@ use sylvia_domain::package_library::{
     PackageManifest, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
 };
 
-/// `PLAN_SNAPSHOT_FILENAME`.
 pub const PLAN_SNAPSHOT_FILENAME: &str = "setting.sylvia-gm-package";
-/// `PLAN_SNAPSHOT_BYTE_LIMIT`.
 pub const PLAN_SNAPSHOT_BYTE_LIMIT: usize = 64 * 1024 * 1024;
 
 /// One Setting in a snapshot: its lock identity, file paths and knowledge identities.
@@ -36,7 +33,7 @@ pub struct SnapshotSetting {
     pub knowledge_ids: BTreeSet<String>,
 }
 
-/// `_admitted_snapshot_facts(package_snapshot)`: `(primary, settings, closure_sha256)`.
+/// `(primary, settings, closure_sha256)`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SnapshotFacts {
     pub primary: PackageManifest,
@@ -48,8 +45,8 @@ pub struct SnapshotFacts {
 static FACTS_CACHE: Mutex<Vec<(Vec<u8>, SnapshotFacts)>> = Mutex::new(Vec::new());
 const FACTS_CACHE_SIZE: usize = 4;
 
-/// `_admitted_snapshot_facts(package_snapshot)`: read exact bounded archive bytes once; retain no
-/// handles or temporary files. Errors are not cached.
+/// Read exact bounded archive bytes once; retain no handles or temporary files. Errors are not
+/// cached.
 pub fn admitted_snapshot_facts(package_snapshot: &[u8]) -> DomainResult<SnapshotFacts> {
     {
         let mut cache = FACTS_CACHE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -109,8 +106,7 @@ fn member<'a>(value: Option<&'a Json>, field: &str) -> Option<&'a Json> {
     value.and_then(Json::as_object).and_then(|map| map.get(field))
 }
 
-/// `validate_plan_snapshot(package_snapshot, payload, readable_markdown)`: require the exact
-/// Setting, mechanics and referenced world files inside one saved copy.
+/// Require the exact Setting, mechanics and referenced world files inside one saved copy.
 pub fn validate_plan_snapshot(
     package_snapshot: &[u8],
     payload: &Json,
@@ -162,9 +158,8 @@ pub fn validate_plan_snapshot(
 /// `export_package_candidate`).
 pub trait PlanSnapshotOwner {
     type Error: From<DomainError>;
-    /// `owner.package_candidates()`.
     fn package_candidates(&self) -> Result<Vec<PackageCandidate>, Self::Error>;
-    /// `owner.export_package_candidate(candidate_id, target)`: the written archive bytes.
+    /// The written archive bytes.
     fn export_package_candidate(&self, candidate_id: &str) -> Result<Vec<u8>, Self::Error>;
 }
 
@@ -182,8 +177,7 @@ impl PlanSnapshotOwner for sylvia_store::AuthorityStore {
     }
 }
 
-/// `retained_plan_snapshot(owner, payload)`: capture the Plan's original packages; current
-/// source versions do not replace them.
+/// Capture the Plan's original packages; current source versions do not replace them.
 pub fn retained_plan_snapshot<O: PlanSnapshotOwner>(
     owner: &O,
     bundled: &BundledPackages,

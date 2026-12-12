@@ -1,5 +1,5 @@
-//! `application/builder_session_migration.py`: upgrade former campaign-creation content chats
-//! without a return handshake, retaining each original launch and shared file snapshot.
+//! Upgrade former campaign-creation content chats without a return handshake, retaining each
+//! original launch and shared file snapshot.
 //!
 //! The owner is [`MigrationOwner`]: the reference owner and the store calls the migration makes.
 //! `AuthorityStore` implements it with lane 5's store half (`builder_launch_migration`).
@@ -18,19 +18,14 @@ use sylvia_store::{AuthorityStore, StoreError};
 
 /// The owner `migrate_legacy_builder_chats` uses.
 pub trait MigrationOwner: ReferenceOwner {
-    /// `owner.legacy_builder_contexts()`.
     fn legacy_builder_contexts(&self) -> Result<Vec<SessionContext>, Self::Error>;
-    /// `owner.session_context(session_id)`.
     fn session_context(&self, session_id: &str) -> Result<SessionContext, Self::Error>;
-    /// `retain_legacy_workspace(storage_root, campaign_id=..., session_id=...)`.
     fn retain_legacy_workspace(
         &self,
         storage_root: &Path,
         campaign_id: Option<&str>,
         session_id: &str,
     ) -> Result<(), Self::Error>;
-    /// `owner.detach_legacy_builder_chat(session_id=..., expected_message_count=...,
-    /// launch_context=..., display_name=...)`.
     fn detach_legacy_builder_chat(
         &self,
         session_id: &str,
@@ -112,8 +107,7 @@ fn label_of(purpose: &str) -> Option<&'static str> {
     })
 }
 
-/// `migrate_legacy_builder_chats(owner, storage_root, catalog)`: run before owner requests
-/// begin; the migrated chat ids, in order.
+/// Run before owner requests begin; the migrated chat ids, in order.
 pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
     owner: &O,
     bundled: &BundledPackages,

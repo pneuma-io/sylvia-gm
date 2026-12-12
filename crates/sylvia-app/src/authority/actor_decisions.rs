@@ -21,8 +21,7 @@ use sylvia_store::{StoreError, StoreHandle, StoreResult};
 /// the projection's own result.
 type Projected = Result<Option<ActorDecisionRequest>, ActionError>;
 
-/// `AuthorityOwner.actor_decision_request(campaign_id, turn_id=...)`: one opted-in actor's
-/// observation and legal offers from the current authority revision.
+/// One opted-in actor's observation and legal offers from the current authority revision.
 pub async fn actor_decision_request(
     store: &StoreHandle,
     campaign_id: &str,

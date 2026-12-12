@@ -1,4 +1,4 @@
-//! `application/ruleset_testing.py`: bounded process isolation for saved Builder Ruleset tests.
+//! Bounded process isolation for saved Builder Ruleset tests.
 //!
 //! [`run_ruleset_tests`] writes the exact archive to a fresh temporary folder and runs the
 //! worker in its own process: the owner executable with `--ruleset-test-worker --archive X
@@ -50,7 +50,7 @@ fn outcome(status: &str, message: &str) -> JsonMap {
     result
 }
 
-/// `tempfile.TemporaryDirectory(prefix="sylvia-ruleset-test-")`: removed when dropped.
+/// Removed when dropped.
 struct TemporaryDirectory {
     path: PathBuf,
 }
@@ -97,7 +97,7 @@ impl Drop for TemporaryDirectory {
     }
 }
 
-/// `_stop_worker(process)`: never leave a disposable worker alive.
+/// Never leave a disposable worker alive.
 struct Worker(Child);
 
 impl Drop for Worker {

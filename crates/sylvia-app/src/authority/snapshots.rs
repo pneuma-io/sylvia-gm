@@ -15,15 +15,14 @@ use sylvia_domain::authority::{
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
-/// `AuthorityOwner.snapshot(campaign_id)`.
 pub async fn snapshot(store: &StoreHandle, campaign_id: &str) -> StoreResult<CampaignSnapshot> {
     let _operation = store.operation()?;
     let campaign_id = campaign_id.to_owned();
     store.call(move |store| store.snapshot(&campaign_id)).await
 }
 
-/// `_engine_private_keys(lock)`: `package_id.key` of every state schema an exact locked package
-/// declares with `visibility: engine`.
+/// `package_id.key` of every state schema an exact locked package declares with `visibility:
+/// engine`.
 pub fn engine_private_keys(store: &AuthorityStore, lock: &PackageLock) -> StoreResult<BTreeSet<String>> {
     let mut keys = BTreeSet::new();
     for entry in lock.entries() {
@@ -39,8 +38,8 @@ pub fn engine_private_keys(store: &AuthorityStore, lock: &PackageLock) -> StoreR
     Ok(keys)
 }
 
-/// `AuthorityOwner.model_context_snapshot(campaign_id)`: the display snapshot with its continuity
-/// and without engine-private state, read from one revision, and the model decision boundary.
+/// The display snapshot with its continuity and without engine-private state, read from one
+/// revision, and the model decision boundary.
 pub async fn model_context_snapshot(
     store: &StoreHandle,
     campaign_id: &str,
@@ -68,7 +67,6 @@ pub async fn model_context_snapshot(
         .await
 }
 
-/// `except DecisionScopeProjectionError as error: raise CommandRejected(str(error))`.
 pub(super) fn projection_rejected(error: sylvia_domain::DomainError) -> StoreError {
     match &error {
         sylvia_domain::DomainError::Diagnosed {
@@ -140,9 +138,8 @@ pub(super) fn hide_private_tool_inputs(
     }
 }
 
-/// `AuthorityOwner.desktop_snapshot(campaign_id, display_only=...)`: the snapshot the desktop
-/// sees, without package-declared engine state (`visibility: engine`), its mutation history or
-/// the tool inputs of a package that has such state.
+/// The snapshot the desktop sees, without package-declared engine state (`visibility: engine`), its
+/// mutation history or the tool inputs of a package that has such state.
 pub async fn desktop_snapshot(
     store: &StoreHandle,
     campaign_id: &str,

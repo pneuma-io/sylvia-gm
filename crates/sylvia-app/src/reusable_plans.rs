@@ -1,5 +1,4 @@
-//! `application/reusable_plans.py`: a small immutable local library for explicitly reviewed
-//! reusable Campaign Plans.
+//! A small immutable local library for explicitly reviewed reusable Campaign Plans.
 //!
 //! Python's validators are callables taking `(payload, readable_markdown)`; here they are
 //! [`PlanValidator`] closures. Where Python falls back to the bundled Rift validator, the caller
@@ -59,13 +58,12 @@ const COMMON_FIELDS: [&str; 8] = [
     "source_plan_content_sha256",
 ];
 
-/// `_LIBRARY_WRITE_LOCK`.
 pub(crate) static LIBRARY_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 /// `CampaignPlanValidator`: `(payload, readable_markdown) -> ValidatedCampaignPlan`.
 pub type PlanValidator<'a> = &'a dyn Fn(&Json, &str) -> DomainResult<ValidatedCampaignPlan>;
 
-/// `on_invalid(name, error)`: told of each catalog entry that fails to load.
+/// Told of each catalog entry that fails to load.
 pub type InvalidHandler<'a> = &'a mut dyn FnMut(&str, &DomainError);
 
 /// `ReusableCampaignPlan`: one exact immutable reusable sibling and its player-safe catalog record.
@@ -84,7 +82,6 @@ pub struct ReusableCampaignPlan {
 }
 
 impl ReusableCampaignPlan {
-    /// `catalog_payload()`.
     pub fn catalog_payload(&self) -> JsonMap {
         let bindings = &self.plan.payload["bindings"];
         let mut payload = JsonMap::new();
@@ -127,13 +124,12 @@ pub(crate) fn read_bytes(path: &Path) -> DomainResult<Vec<u8>> {
     std::fs::read(path).map_err(|error| os_error(&error, path))
 }
 
-/// `path.read_text(encoding="utf-8")`: a strict decode with universal newlines.
+/// A strict decode with universal newlines.
 pub(crate) fn read_text(path: &Path) -> DomainResult<String> {
     let text = text::utf8_decode(&read_bytes(path)?).map_err(unicode_error)?;
     Ok(text.replace("\r\n", "\n").replace('\r', "\n"))
 }
 
-/// `json.loads(text)`.
 pub(crate) fn loads(text: &str) -> DomainResult<Json> {
     json::loads(text).map_err(json_error)
 }
@@ -143,12 +139,10 @@ fn loads_bytes(data: &[u8]) -> DomainResult<Json> {
     json::loads_bytes(data).map_err(json_error)
 }
 
-/// `re.fullmatch(r"[0-9a-f]{N}", text)`.
 pub(crate) fn lower_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// `re.fullmatch(r"campaign-plan-reusable-[0-9a-f]{24}-[0-9a-f]{16}", artifact_id)`.
 fn is_artifact_id(artifact_id: &str) -> bool {
     artifact_id
         .strip_prefix("campaign-plan-reusable-")
@@ -156,8 +150,7 @@ fn is_artifact_id(artifact_id: &str) -> bool {
         .is_some_and(|(operation, content)| lower_hex(operation, 24) && lower_hex(content, 16))
 }
 
-/// `_strip_section(markdown, heading)`: `re.sub(r"\n+## {heading}\s*\n.*?(?=\n## |\Z)", "",
-/// markdown, flags=re.DOTALL).rstrip() + "\n"`.
+/// `re.sub(r"\n+## {heading}\s*\n.*?(?=\n## |\Z)", "", markdown, flags=re.DOTALL).rstrip() + "\n"`.
 fn strip_section(markdown: &str, heading: &str) -> String {
     let marker = format!("## {heading}");
     let mut out = String::new();
@@ -218,8 +211,7 @@ const GUIDANCE_PREFIXES: [&str; 5] = [
     "Accepted plan contribution:",
 ];
 
-/// `_generalized_rift_payload(payload, title=..., plan_id=...)`: remove the known current-party
-/// and Interview overlays from one Rift-derived Plan.
+/// Remove the known current-party and Interview overlays from one Rift-derived Plan.
 fn generalized_rift_payload(payload: &JsonMap, title: &str, plan_id: &str) -> DomainResult<JsonMap> {
     let Json::Object(mut value) = canonical(&Json::Object(payload.clone())) else {
         return Err(DomainError::value("Campaign Plan payload is invalid"));
@@ -254,7 +246,7 @@ pub(crate) fn temporary_name(prefix: &str, suffix: &str) -> String {
     format!("{prefix}{}{nanos:x}{count:x}{suffix}", std::process::id())
 }
 
-/// `_atomic_write(path, value)`: a fsynced temporary file renamed over `path`.
+/// A fsynced temporary file renamed over `path`.
 pub(crate) fn atomic_write(path: &Path, value: &[u8]) -> DomainResult<()> {
     let parent = path.parent().expect("a file in a directory");
     std::fs::create_dir_all(parent).map_err(|error| os_error(&error, parent))?;
@@ -274,8 +266,8 @@ pub(crate) fn atomic_write(path: &Path, value: &[u8]) -> DomainResult<()> {
     })
 }
 
-/// `_validate_rift_plan(payload, readable_markdown)`: validate against the bundled Rift package
-/// closure, or the exact retained Rift snapshot the Plan pins.
+/// Validate against the bundled Rift package closure, or the exact retained Rift snapshot the Plan
+/// pins.
 pub fn validate_rift_plan(
     bundled: &BundledPackages,
     payload: &Json,
@@ -353,8 +345,7 @@ struct Save<'a> {
     world: Option<Vec<u8>>,
 }
 
-/// `_save_validated_campaign_plan(...)`: persist one validated immutable Plan with explicit
-/// catalog routing metadata.
+/// Persist one validated immutable Plan with explicit catalog routing metadata.
 fn save_validated(
     storage_root: &Path,
     bundled: &BundledPackages,
@@ -448,8 +439,7 @@ fn save_validated(
     load_reusable_campaign_plan(storage_root, &artifact_id, Some(validate_plan), bundled)
 }
 
-/// `save_reusable_campaign_plan(...)`: persist an exact Plan admitted against its retained
-/// package context.
+/// Persist an exact Plan admitted against its retained package context.
 #[allow(clippy::too_many_arguments)]
 pub fn save_reusable_campaign_plan(
     storage_root: &Path,
@@ -489,8 +479,7 @@ pub fn save_reusable_campaign_plan(
     )
 }
 
-/// `save_reusable_rift_plan(...)`: create one generalized immutable sibling from a validated
-/// Rift-derived Plan.
+/// Create one generalized immutable sibling from a validated Rift-derived Plan.
 pub fn save_reusable_rift_plan(
     storage_root: &Path,
     bundled: &BundledPackages,
@@ -606,8 +595,7 @@ fn has_fields(record: &JsonMap, extra: &[&str]) -> bool {
         && COMMON_FIELDS.iter().chain(extra).all(|field| record.contains_key(*field))
 }
 
-/// `load_reusable_campaign_plan(storage_root, artifact_id, validate_plan=...)`: load and
-/// revalidate one exact local reusable Plan without trusting directory contents.
+/// Load and revalidate one exact local reusable Plan without trusting directory contents.
 pub fn load_reusable_campaign_plan(
     storage_root: &Path,
     artifact_id: &str,
@@ -820,8 +808,7 @@ pub(crate) fn catalog_catches(error: &DomainError) -> bool {
     error.is_value_error() || CAUGHT.contains(&error.python_class())
 }
 
-/// `reusable_campaign_plan_catalog(storage_root, validate_plan=..., on_invalid=...)`: list valid
-/// Plans, reporting each rejected entry when discovery supplies a handler.
+/// List valid Plans, reporting each rejected entry when discovery supplies a handler.
 pub fn reusable_campaign_plan_catalog(
     storage_root: &Path,
     validate_plan: Option<PlanValidator<'_>>,

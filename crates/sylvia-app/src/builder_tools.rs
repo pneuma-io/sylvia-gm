@@ -1,5 +1,4 @@
-//! `builder/_tools.py`: the Builder agent's hard-coded tool definitions, in OpenAI
-//! function-calling JSON Schema form.
+//! The Builder agent's hard-coded tool definitions, in OpenAI function-calling JSON Schema form.
 //!
 //! The definitions are model-read, so they are data here: `builder_tools.json`, exported from
 //! the Python values by `generate_builder_tools.py` with every object's keys in Python's order.
@@ -16,47 +15,40 @@ fn definition(name: &str) -> &'static Json {
     &definitions()[name]
 }
 
-/// `BUILDER_TOOL_DEFINITIONS`: the project-file tools.
+/// The project-file tools.
 pub fn builder_tool_definitions() -> &'static [Json] {
     definition("BUILDER_TOOL_DEFINITIONS").as_array().expect("a list")
 }
 
-/// `PUBLIC_WEB_TOOL_DEFINITION`: the per-turn public web search.
+/// The per-turn public web search.
 pub fn public_web_tool_definition() -> &'static Json {
     definition("PUBLIC_WEB_TOOL_DEFINITION")
 }
 
-/// `INTERVIEW_TOOL_DEFINITIONS`.
 pub fn interview_tool_definitions() -> &'static [Json] {
     definition("INTERVIEW_TOOL_DEFINITIONS").as_array().expect("a list")
 }
 
-/// `RULESET_CANDIDATE_TOOL_DEFINITION`.
 pub fn ruleset_candidate_tool_definition() -> &'static Json {
     definition("RULESET_CANDIDATE_TOOL_DEFINITION")
 }
 
-/// `CAMPAIGN_SOURCE_TOOL_DEFINITION`.
 pub fn campaign_source_tool_definition() -> &'static Json {
     definition("CAMPAIGN_SOURCE_TOOL_DEFINITION")
 }
 
-/// `CREATE_CAMPAIGN_PLAN_DRAFT_TOOL_DEFINITION`.
 pub fn create_campaign_plan_draft_tool_definition() -> &'static Json {
     definition("CREATE_CAMPAIGN_PLAN_DRAFT_TOOL_DEFINITION")
 }
 
-/// `CAMPAIGN_PLAN_TOOL_DEFINITION`.
 pub fn campaign_plan_tool_definition() -> &'static Json {
     definition("CAMPAIGN_PLAN_TOOL_DEFINITION")
 }
 
-/// `DISCOVER_CAMPAIGN_CONTENT_TOOL_DEFINITION`.
 pub fn discover_campaign_content_tool_definition() -> &'static Json {
     definition("DISCOVER_CAMPAIGN_CONTENT_TOOL_DEFINITION")
 }
 
-/// `PREPARE_CAMPAIGN_SETUP_TOOL_DEFINITION`.
 pub fn prepare_campaign_setup_tool_definition() -> &'static Json {
     definition("PREPARE_CAMPAIGN_SETUP_TOOL_DEFINITION")
 }

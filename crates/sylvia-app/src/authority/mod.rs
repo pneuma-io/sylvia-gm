@@ -1,4 +1,4 @@
-//! `application/authority.py`: `AuthorityOwner` operations that sit above the store.
+//! `AuthorityOwner` operations that sit above the store.
 
 pub mod actions;
 pub mod activation;

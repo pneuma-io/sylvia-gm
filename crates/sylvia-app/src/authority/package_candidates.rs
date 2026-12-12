@@ -232,9 +232,8 @@ fn inspect_on(store: &AuthorityStore, candidate_id: &str) -> StoreResult<JsonMap
     Ok(payload)
 }
 
-/// `AuthorityOwner.inspect_package_candidate(candidate_id)`: each locked package's exact
-/// manifest facts, its runtime's private mechanics and procedures, its gameplay support claims
-/// and its admitted files.
+/// Each locked package's exact manifest facts, its runtime's private mechanics and procedures, its
+/// gameplay support claims and its admitted files.
 pub async fn inspect_package_candidate(store: &StoreHandle, candidate_id: &str) -> StoreResult<JsonMap> {
     let _operation = store.operation()?;
     let id = candidate_id.to_owned();
@@ -244,9 +243,8 @@ pub async fn inspect_package_candidate(store: &StoreHandle, candidate_id: &str) 
 /// `package_candidate_text`'s `maximum_bytes` default: 256 KiB.
 pub const PACKAGE_TEXT_BYTE_LIMIT: i64 = 256 * 1024;
 
-/// `AuthorityOwner.package_candidate_text(candidate_id, package_id, portable_path)`: one admitted
-/// text file of a locked package. Only notices (`LICENSE`, `COPYRIGHT`) and `.yaml`, `.yml`,
-/// `.json`, `.md` and `.txt` files are shown, checked before the owner's operation.
+/// One admitted text file of a locked package. Only notices and `.yaml`,
+/// `.yml`, `.json`, `.md` and `.txt` files are shown, checked before the owner's operation.
 pub async fn package_candidate_text(
     store: &StoreHandle,
     candidate_id: &str,
@@ -301,7 +299,7 @@ pub async fn package_candidate_text(
     Ok(payload)
 }
 
-/// `package_index(value)`: the inspection's packages by id, the last of a repeated id winning.
+/// The inspection's packages by id, the last of a repeated id winning.
 fn package_index(value: &JsonMap) -> StoreResult<Vec<(String, JsonMap)>> {
     let invalid = || rejected("Installed package comparison data is invalid");
     let Some(Json::Array(raw_packages)) = value.get("packages") else { return Err(invalid()) };
@@ -317,7 +315,7 @@ fn package_index(value: &JsonMap) -> StoreResult<Vec<(String, JsonMap)>> {
     Ok(indexed)
 }
 
-/// `file_index(value)`: a package's file hashes by path.
+/// A package's file hashes by path.
 fn file_index(value: &JsonMap) -> StoreResult<std::collections::BTreeMap<String, String>> {
     let invalid = || rejected("Installed package comparison data is invalid");
     let Some(Json::Array(raw_files)) = value.get("files") else { return Err(invalid()) };

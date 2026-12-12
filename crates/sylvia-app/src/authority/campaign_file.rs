@@ -1,7 +1,7 @@
-//! `AuthorityOwner.update_campaign_file`: one all-or-nothing batch of GM-owned Campaign File
-//! notes (lane 4's Campaign File tool), with `_continuity_turn`.
+//! One all-or-nothing batch of GM-owned Campaign File notes (lane 4's Campaign File tool), with
+//! `_continuity_turn`.
 //!
-//! Under the session's campaign work (`_session_campaign_work`), on the store thread: the DM
+//! Under the session's campaign work, on the store thread: the DM
 //! context and optional Plan, the batch's identities and provenance, the open TURN, the fallback
 //! inventory (`campaign_inventory::prepare_inventory_payload`) or the Ruleset's character
 //! bookkeeping, and each note (memory, entity, scene, reveal, Plan Progress) checked and turned
@@ -82,7 +82,6 @@ enum Stage {
     Batch { commands: Vec<CampaignContinuityCommand>, inventory: bool },
 }
 
-/// `AuthorityOwner.update_campaign_file(...)`.
 pub async fn update_campaign_file(
     store: &StoreHandle,
     owner_id: &str,
@@ -171,8 +170,7 @@ pub async fn update_campaign_file(
     }
 }
 
-/// `_continuity_turn(snapshot, requested_turn_id)`: the one open TURN a continuity admission
-/// belongs to.
+/// The one open TURN a continuity admission belongs to.
 fn continuity_turn(snapshot: &CampaignSnapshot, requested: Option<&str>) -> Result<String, DomainError> {
     if let Some(requested) = requested {
         validate_authority_identity(requested, "Campaign continuity turn", false)?;

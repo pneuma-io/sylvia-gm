@@ -28,7 +28,7 @@ pub struct BundledSources {
     pub riichi_archive: PathBuf,
     /// `app-data/campaign/the-rift-awakening.json`, the shipped Rift party template.
     pub rift_party_template: PathBuf,
-    /// `campaign-plans`, the bundled Campaign Plan collection (`bundled_plans_root()`).
+    /// `campaign-plans`, the bundled Campaign Plan collection.
     pub campaign_plans_root: PathBuf,
     /// `app-data/campaign/srd-starters.json`, the twelve authored SRD starter characters.
     pub srd_starters: PathBuf,

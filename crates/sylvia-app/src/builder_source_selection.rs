@@ -1,6 +1,6 @@
-//! `application/builder_source_selection.py`: let a plain Builder bind a Ruleset and a compatible
-//! Setting, retaining exact snapshots (`BuilderSourceSelection`). The selection is usable at once
-//! and is recovered later from the turn's saved tool receipt (`launch_references`).
+//! Let a plain Builder bind a Ruleset and a compatible Setting, retaining exact snapshots
+//! (`BuilderSourceSelection`). The selection is usable at once and is recovered later from the
+//! turn's saved tool receipt (`launch_references`).
 
 use crate::builder_references::{
     candidate_for_references, capture_content_references, launch_references, reader_for_references,
@@ -22,23 +22,22 @@ use sylvia_domain::json_read::{list_items, member};
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_domain::DomainError;
 
-/// `catalog()`: the content catalog this turn advertised.
+/// The content catalog this turn advertised.
 pub type Catalog<'a, E> = Box<dyn Fn() -> Result<Vec<JsonMap>, E> + 'a>;
 
-/// `item.get(key, default)`: a present key, even holding `null`, answers its own value.
+/// A present key, even holding `null`, answers its own value.
 fn get_or<'a>(item: &'a JsonMap, key: &str, default: &'a Json) -> &'a Json {
     item.get(key).unwrap_or(default)
 }
 
-/// `BuilderSourceSelection(owner, storage_root, context, catalog)`.
 pub struct BuilderSourceSelection<'a, O: SelectionOwner> {
     owner: &'a O,
     bundled: &'a BundledPackages,
     storage_root: PathBuf,
     catalog: Catalog<'a, O::Error>,
-    /// `self.references`: the selected snapshot, recovered from the chat when it has one.
+    /// The selected snapshot, recovered from the chat when it has one.
     pub references: Option<JsonMap>,
-    /// `self.selectable`: a plain standalone Builder chat with no launch or repair context.
+    /// A plain standalone Builder chat with no launch or repair context.
     pub selectable: bool,
 }
 
@@ -83,7 +82,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         answer
     }
 
-    /// `select(ruleset_id)`: an advertised Ruleset, never replacing an existing binding.
+    /// An advertised Ruleset, never replacing an existing binding.
     pub fn select(&mut self, ruleset_id: &str) -> Result<JsonMap, O::Error> {
         if !self.selectable {
             return Err(rejected("This Builder keeps its original content selection"));
@@ -119,13 +118,12 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         Ok(answer)
     }
 
-    /// `candidate()`: the exact chosen package closure, for validation and publication.
+    /// The exact chosen package closure, for validation and publication.
     pub fn candidate(&self) -> Result<Option<PackageCandidate>, O::Error> {
         candidate_for_references(self.owner, self.references.as_ref())
     }
 
-    /// `select_setting(candidate_id, setting_id)`: a plain chat's Ruleset binding extended with
-    /// one explicit compatible Setting snapshot.
+    /// A plain chat's Ruleset binding extended with one explicit compatible Setting snapshot.
     pub fn select_setting(
         &mut self,
         candidate_id: Option<&str>,
@@ -206,7 +204,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         Ok(answer)
     }
 
-    /// `reader()`: the selected reference paths, available within the same turn.
+    /// The selected reference paths, available within the same turn.
     pub fn reader(&self) -> Result<Option<BuilderReferences<'a, O>>, O::Error> {
         reader_for_references(self.owner, self.references.as_ref())
     }

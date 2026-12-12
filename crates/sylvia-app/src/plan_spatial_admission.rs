@@ -1,5 +1,5 @@
-//! `application/plan_spatial_admission.py`: validate explicitly authored Plan scenes selected by
-//! declared tactical surfaces, and explain offset multi-cell props.
+//! Validate explicitly authored Plan scenes selected by declared tactical surfaces, and explain
+//! offset multi-cell props.
 //!
 //! `_plan_state` is `plan_state_admission::plan_state`.
 
@@ -27,8 +27,7 @@ pub(crate) fn is_map_renderer(surface: &SurfaceDeclaration) -> bool {
     surface.renderer.as_deref().is_some_and(|renderer| MAP_RENDERERS.contains(&renderer))
 }
 
-/// `_state_source_path(source, state, paths)`: the authored value path when a state source
-/// exists, including an explicit null.
+/// The authored value path when a state source exists, including an explicit null.
 pub(crate) fn state_source_path(
     source: &Json,
     state: &JsonMap,
@@ -61,8 +60,7 @@ pub(crate) fn state_source_path(
     Some(path)
 }
 
-/// `validate_plan_spatial_scenes(payload, surfaces)`: admit each present Plan-authored scene a
-/// tactical-grid declaration reaches.
+/// Admit each present Plan-authored scene a tactical-grid declaration reaches.
 pub fn validate_plan_spatial_scenes(payload: &JsonMap, surfaces: &[SurfaceDeclaration]) -> DomainResult<()> {
     let (state, paths) = plan_state(payload);
     for surface in surfaces {
@@ -115,8 +113,8 @@ fn number(value: &Json) -> f64 {
     value.as_f64().unwrap_or_default()
 }
 
-/// `plan_spatial_warnings(payload, surfaces)`: offset multi-cell props in an admitted draft,
-/// explained without changing or rejecting them; at most 16.
+/// Offset multi-cell props in an admitted draft, explained without changing or rejecting them; at
+/// most 16.
 pub fn plan_spatial_warnings(
     payload: &JsonMap,
     surfaces: &[SurfaceDeclaration],

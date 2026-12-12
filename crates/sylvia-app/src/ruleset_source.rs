@@ -1,5 +1,4 @@
-//! `builder/_ruleset_source.py`: compile compact Builder-authored Ruleset source into one
-//! normalized package draft.
+//! Compile compact Builder-authored Ruleset source into one normalized package draft.
 //!
 //! Python works on the objects PyYAML built, and `yaml.safe_dump` writes a container reached
 //! twice as an anchor and aliases (`&id001`, `*id001`). `copy.deepcopy` keeps sharing inside
@@ -33,7 +32,6 @@ use sylvia_domain::starting_state::{
 };
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 
-/// `COMPACT_RULESET_SOURCE`.
 pub const COMPACT_RULESET_SOURCE: &str = "ruleset-source.yaml";
 const SOURCE_DEPTH_LIMIT: usize = 64;
 const SOURCE_NODE_LIMIT: usize = 250_000;
@@ -106,7 +104,6 @@ impl Py {
         }
     }
 
-    /// `type(value).__name__`.
     fn type_name(&self) -> &'static str {
         match self {
             Py::None => "NoneType",
@@ -138,7 +135,6 @@ impl Py {
         }
     }
 
-    /// `mapping.pop(key, None)`.
     fn pop(&self, key: &str) -> Py {
         let mut map = self.as_dict().expect("a dict").borrow_mut();
         match map.iter().position(|(name, _)| name == key) {
@@ -217,7 +213,7 @@ impl Py {
     }
 }
 
-/// `copy.deepcopy(value)`: containers copied once each, so sharing inside the value is kept.
+/// Containers copied once each, so sharing inside the value is kept.
 fn deepcopy(value: &Py) -> Py {
     fn copy(value: &Py, memo: &mut HashMap<usize, Py>) -> Py {
         match value {
@@ -341,7 +337,7 @@ fn python_error(class: &'static str, message: &str) -> YamlError {
     YamlError::Python { class, message: message.to_owned() }
 }
 
-/// `_SourceLoader.construct_document`: bound the node graph before constructing it.
+/// Bound the node graph before constructing it.
 fn bounded_document(constructor: &mut Constructor, root: NodeId) -> Result<Option<Value>, YamlError> {
     let limits = YamlGraphLimits {
         maximum_depth: SOURCE_DEPTH_LIMIT,
@@ -353,7 +349,7 @@ fn bounded_document(constructor: &mut Constructor, root: NodeId) -> Result<Optio
     constructor.base_construct_document(root)
 }
 
-/// `_SourceLoader.construct_mapping`: unique text field names only.
+/// Unique text field names only.
 fn unique_text_mapping(
     constructor: &mut Constructor,
     node: NodeId,
@@ -439,7 +435,6 @@ fn read_source(source_bytes: &[u8]) -> DomainResult<Py> {
 
 // ── Diagnostics ────────────────────────────────────────────────────────────────────────────
 
-/// `_diagnostic(message, code=..., path=..., package_id=..., guidance=...)`.
 fn diagnostic(
     message: &str,
     code: &str,
@@ -463,7 +458,7 @@ fn diagnostic(
     )
 }
 
-/// `_mapping(value, path=..., package_id=...)`: a fresh dict of deep copies.
+/// A fresh dict of deep copies.
 fn mapping(value: &Py, path: &str, package_id: Option<&str>) -> DomainResult<Py> {
     let Some(map) = value.as_dict() else {
         return Err(diagnostic(
@@ -478,7 +473,6 @@ fn mapping(value: &Py, path: &str, package_id: Option<&str>) -> DomainResult<Py>
     Ok(dict(pairs))
 }
 
-/// `_require_fields(value, required, optional=..., path=..., package_id=...)`.
 fn require_fields(
     value: &Py,
     required: &[&str],
@@ -524,7 +518,7 @@ fn require_fields(
     Err(DomainError::command_rejected_with(INVALID, INVALID_CODE, diagnostics))
 }
 
-/// `_sequence(value, path=..., package_id=...)`: `list(value)` of a list.
+/// `list(value)` of a list.
 fn sequence(value: &Py, path: &str, package_id: &str) -> DomainResult<Vec<Py>> {
     match value {
         Py::List(items) => Ok(items.borrow().clone()),
@@ -550,7 +544,7 @@ fn py_list(value: &Py) -> DomainResult<Vec<Py>> {
 
 // ── Compilation ────────────────────────────────────────────────────────────────────────────
 
-/// `_substitute(value, configuration)`: expand whole or embedded `{name}` tokens.
+/// Expand whole or embedded `{name}` tokens.
 fn substitute(value: &Py, configuration: &[(String, Py)]) -> DomainResult<Py> {
     match value {
         Py::Str(original) => {
@@ -591,8 +585,7 @@ fn substitute(value: &Py, configuration: &[(String, Py)]) -> DomainResult<Py> {
     }
 }
 
-/// `_runtime_parameter(raw, path=..., package_id=...)`: the runtime declaration and, for a
-/// model-supplied input, its JSON Schema.
+/// The runtime declaration and, for a model-supplied input, its JSON Schema.
 fn runtime_parameter(raw: &Py, path: &str, package_id: &str) -> DomainResult<(Py, Option<Py>)> {
     const ALLOWED: [&str; 15] = [
         "name",
@@ -705,7 +698,7 @@ fn runtime_parameter(raw: &Py, path: &str, package_id: &str) -> DomainResult<(Py
     Ok((parameter, Some(schema)))
 }
 
-/// `_required_engine_features(value)`: the host capabilities the compiled runtime data uses.
+/// The host capabilities the compiled runtime data uses.
 fn required_engine_features(value: &Py) -> BTreeSet<String> {
     const COLLECTION_CALLS: [&str; 12] = [
         "indices",
@@ -790,7 +783,6 @@ struct Operations {
     support_records: Vec<Py>,
 }
 
-/// `compile_operation(raw, path=..., public=...)`.
 fn compile_operation(
     raw: &Py,
     path: &str,
@@ -949,8 +941,7 @@ fn texts(values: impl IntoIterator<Item = String>) -> Py {
     list(values.into_iter().map(Py::Str).collect())
 }
 
-/// `compile_ruleset_source(source_bytes)`: compile readable family-based YAML into the
-/// existing portable runtime representation.
+/// Compile readable family-based YAML into the existing portable runtime representation.
 pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRulesetSource> {
     let loaded = read_source(source_bytes)?;
     let source = mapping(&loaded, "$", None)?;

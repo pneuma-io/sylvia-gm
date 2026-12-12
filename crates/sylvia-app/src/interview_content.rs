@@ -1,5 +1,4 @@
-//! `application/interview_content.py`: resolve the Interview's questions from the selected
-//! Plan's saved world and rules.
+//! Resolve the Interview's questions from the selected Plan's saved world and rules.
 //!
 //! The owner is builder_references' [`ReferenceOwner`] (`LibraryOwner`'s reads plus
 //! `install_package_archive`), which `AuthorityStore` implements: a saved Plan is validated
@@ -32,7 +31,6 @@ pub struct InterviewContent {
     pub plan_contribution: Option<Json>,
 }
 
-/// `launch_compatibility.require_active_ruleset(package_id)`.
 pub fn require_active_ruleset(package_id: &str) -> DomainResult<()> {
     if ARCHIVED_RULESET_IDS.contains(&package_id) {
         return Err(DomainError::command_rejected_with(
@@ -68,13 +66,11 @@ fn has_setting(candidate: &PackageCandidate, setting_id: &str) -> bool {
     campaign_setting_entries(candidate.package_lock()).iter().any(|entry| entry.package_id() == setting_id)
 }
 
-/// `owner.install_package_archive(io.BytesIO(snapshot), install_id=f"interview-snapshot-...")`.
 fn install_snapshot<O: ReferenceOwner>(owner: &O, snapshot: &[u8]) -> Result<PackageCandidate, O::Error> {
     owner.install_package_archive(snapshot, &format!("interview-snapshot-{}", &sha256_hex(snapshot)[..24]))
 }
 
-/// `resolve_interview_content(owner, storage_root, selections)`: prefer contained Plan bytes,
-/// then the exact selected Setting, then the source Ruleset.
+/// Prefer contained Plan bytes, then the exact selected Setting, then the source Ruleset.
 pub fn resolve_interview_content<O: ReferenceOwner>(
     owner: &O,
     bundled: &BundledPackages,

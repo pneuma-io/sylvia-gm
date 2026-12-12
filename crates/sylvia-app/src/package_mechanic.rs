@@ -35,8 +35,7 @@ use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
 /// Why one mechanic execution produced no outcome.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MechanicFailure {
-    /// `RulesetPreconditionRejected(safe_reason, reasons=...)`: the Ruleset refusing, which the
-    /// owner re-raises.
+    /// The Ruleset refusing, which the owner re-raises.
     Rejected(DomainError),
     /// Any other exception: its class, `str(error)` and `str(error.__cause__)`, which the owner
     /// records in its `ruleset_execution_defect` audit.
@@ -162,7 +161,7 @@ impl ToolHost for PackageHost {
     }
 }
 
-/// `_bound_runtime_parameter(bridge, path)`: one Ruleset-owned parameter read from package state.
+/// One Ruleset-owned parameter read from package state.
 fn bound_runtime_parameter(bridge: &dyn StateBridge, path: &str) -> Result<Value, ExecError> {
     let (root, child_path) = path.split_once('.').unwrap_or((path, ""));
     if child_path.is_empty() {
@@ -182,8 +181,8 @@ fn bound_runtime_parameter(bridge: &dyn StateBridge, path: &str) -> Result<Value
     Ok(deep_copy(&value))
 }
 
-/// `_runtime_parameters(tool, parameters, bridge, preserve_explicit=...)`: bind public inputs to
-/// authority, and fill declared defaults; internal Ruleset calls keep their explicit arguments.
+/// Bind public inputs to authority, and fill declared defaults; internal Ruleset calls keep their
+/// explicit arguments.
 pub(crate) fn runtime_parameters(
     tool: &ExecTool,
     parameters: &Dict,
@@ -207,8 +206,7 @@ pub(crate) fn runtime_parameters(
     Ok(bound)
 }
 
-/// `_unknown_reference_reason(references)`: bounded model-safe text saying a chosen ID has no
-/// saved game state.
+/// Bounded model-safe text saying a chosen ID has no saved game state.
 fn unknown_reference_reason(references: &[String]) -> String {
     // `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`, fully matched.
     let safe = |reference: &str| {
@@ -277,8 +275,6 @@ impl PartialEq for PackageMechanic {
     }
 }
 
-/// `materialize_package_mechanic(package_id=..., package_version=..., package_sha256=...,
-/// declaration=..., runtime_bytes=...)`.
 pub fn materialize_package_mechanic(
     package_id: &str,
     package_version: &str,
@@ -607,10 +603,10 @@ impl From<ExecError> for ControlError {
 
 type Control<T> = Result<T, ControlError>;
 
-/// `AuthorityMemoryStateBridge(..., player_spatial_view=True)`: entity, participant and combat
-/// reads pass through the player-known scene boundary (`player_known_spatial_value`). Python
-/// projects the combat state afresh on every read; it is read here once, and every top-level
-/// call gets its own copy, so no write reaches it, as none reaches Python's fresh projection.
+/// Entity, participant and combat reads pass through the player-known scene boundary
+/// (`player_known_spatial_value`). Python projects the combat state afresh on every read; it is
+/// read here once, and every top-level call gets its own copy, so no write reaches it, as none
+/// reaches Python's fresh projection.
 struct PlayerViewBridge {
     inner: MemoryStateBridge,
     combat: Dict,
@@ -679,7 +675,6 @@ impl StateBridge for PlayerViewBridge {
     fn get_position(&self, entity_id: &str) -> Option<Value> {
         self.inner.get_position(entity_id)
     }
-    /// `deepcopy(_nested_get(self.get_entity(entity_id), field_path))`.
     fn read_field(&self, entity_id: &str, field_path: &str) -> Result<Value, ExecError> {
         Ok(deep_copy(&nested_get(&self.get_entity(entity_id)?, field_path)))
     }
@@ -793,7 +788,6 @@ impl StateBridge for PlayerViewBridge {
 }
 
 impl PlayerViewBridge {
-    /// `bridge._spatial_engine(scene_path).snapshot.as_payload()`.
     fn scene_snapshot(&mut self, scene_path: &str) -> Result<JsonMap, ExecError> {
         let scene = self.player_scene(scene_path)?;
         Ok(self.inner.spatial_mut().engine(scene_path, &scene)?.snapshot().as_payload())
@@ -811,7 +805,6 @@ impl PlayerViewBridge {
     }
 }
 
-/// `evaluate_condition(expression, context)`.
 fn condition_holds(expression: &str, ctx: &ExecutionContext<'_>) -> Control<bool> {
     ctx.with_eval(|eval| sylvia_engine::expr::evaluate_condition(expression, eval))
         .map_err(|_| ControlError::Other)
@@ -821,9 +814,8 @@ fn text<'j>(map: &'j JsonMap, key: &str) -> Control<&'j str> {
     map.get(key).and_then(Json::as_str).ok_or(ControlError::Other)
 }
 
-/// `_prepare_player_control_values(policy, context, bridge)`: the declared physical queries and
-/// local scalar calculations, without effects or dice. Each query's resolved input is returned,
-/// for a map preview.
+/// The declared physical queries and local scalar calculations, without effects or dice. Each
+/// query's resolved input is returned, for a map preview.
 fn prepare_player_control_values(
     policy: &PlayerControls,
     ctx: &mut ExecutionContext<'_>,
@@ -891,9 +883,8 @@ fn prepare_player_control_values(
     Ok(resolved_queries)
 }
 
-/// `_player_preflight(runtime, policy, parameters, bridge)`: the policy's deterministic owners
-/// on the disposable bridge, without rolls, relocation, commit or choices; their scalar results.
-/// Only the player view projects a preflight path.
+/// The policy's deterministic owners on the disposable bridge, without rolls, relocation, commit or
+/// choices; their scalar results. Only the player view projects a preflight path.
 fn player_preflight(
     host: &PackageHost,
     policy: &PlayerControls,
@@ -1030,9 +1021,7 @@ impl PartialEq for PlayerActionPreviewer {
     }
 }
 
-/// `materialize_player_action_checker(package_id=..., declaration=..., runtime_bytes=...)`.
-/// Python reads the tool without checking the declaration, so an undeclared tool is its
-/// `KeyError`.
+/// Python reads the tool without checking the declaration, so an undeclared tool is its `KeyError`.
 pub fn materialize_player_action_checker(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1041,7 +1030,6 @@ pub fn materialize_player_action_checker(
     Ok(PlayerActionChecker(Arc::new(ControlInner::new(package_id, declaration, runtime_bytes)?)))
 }
 
-/// `materialize_player_action_previewer(package_id=..., declaration=..., runtime_bytes=...)`.
 pub fn materialize_player_action_previewer(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1051,8 +1039,7 @@ pub fn materialize_player_action_previewer(
 }
 
 impl PlayerActionChecker {
-    /// `check(parameters, state, participants)`: `None` when the action is available, or the
-    /// reason it is not.
+    /// `None` when the action is available, or the reason it is not.
     pub fn check(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Option<String> {
         if !self.0.policy.available {
             return Some("This Ruleset's player controls are unavailable".into());
@@ -1114,8 +1101,8 @@ fn card_value(value: &Value) -> Json {
 }
 
 impl PlayerActionPreviewer {
-    /// `preview(parameters, state, participants)`: `{"preview": card, "map_preview": ...}`, or
-    /// `None` when there is nothing to preview or the selection cannot be previewed.
+    /// `{"preview": card, "map_preview": ...}`, or `None` when there is nothing to preview or the
+    /// selection cannot be previewed.
     pub fn preview(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Option<JsonMap> {
         let policy = &self.0.policy;
         if !policy.available

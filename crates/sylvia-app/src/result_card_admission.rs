@@ -1,5 +1,5 @@
-//! `application/result_card_admission.py`: authoring-time result-card and activity-label
-//! checks, with field-level diagnostics that never copy the rejected value.
+//! Authoring-time result-card and activity-label checks, with field-level diagnostics that never
+//! copy the rejected value.
 
 use sylvia_base::text::strip;
 use sylvia_base::Json;
@@ -24,7 +24,7 @@ fn diagnostic(path: &str, message: &str, guidance: &str) -> RulesetDiagnostic {
     }
 }
 
-/// `validate_activity_label(value, path=...)`: a short literal label or one public path.
+/// A short literal label or one public path.
 pub fn validate_activity_label(value: &Json, path: &str) -> Result<(), ContentShapeError> {
     if let Json::String(text) = value {
         if !strip(text).is_empty() && text.chars().count() <= 80 {
@@ -48,7 +48,6 @@ pub fn validate_activity_label(value: &Json, path: &str) -> Result<(), ContentSh
     )]))
 }
 
-/// `_full_path(prefix, local)`.
 fn full_path(prefix: &str, local: &str) -> String {
     match local.strip_prefix('$') {
         Some(rest) => format!("{prefix}{rest}"),
@@ -56,7 +55,7 @@ fn full_path(prefix: &str, local: &str) -> String {
     }
 }
 
-/// `_value_issues(value, path)`. JSON holds no non-finite number, so that branch cannot occur.
+/// JSON holds no non-finite number, so that branch cannot occur.
 fn value_issues(value: &Json, path: &str) -> Vec<RulesetDiagnostic> {
     match value {
         Json::Array(items) => items
@@ -89,7 +88,6 @@ fn value_issues(value: &Json, path: &str) -> Vec<RulesetDiagnostic> {
     }
 }
 
-/// `_equation_issues(equation, path)`.
 fn equation_issues(equation: Option<&Json>, path: &str) -> Vec<RulesetDiagnostic> {
     let Some(Json::Object(equation)) = equation else {
         return Vec::new();
@@ -114,7 +112,6 @@ fn truthy(value: &Json) -> bool {
     }
 }
 
-/// `validate_result_card_declaration(value, path=..., tool_names=...)`.
 pub fn validate_result_card_declaration(
     value: &Json,
     path: &str,

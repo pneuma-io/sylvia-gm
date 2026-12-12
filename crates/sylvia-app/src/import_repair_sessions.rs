@@ -1,6 +1,6 @@
-//! `application/import_repair_sessions.py`: remember a failed file selection privately
-//! (`offer_import_repair` with `_check_private_path`), so the player can open an independent
-//! repair chat on request (`start_import_repair_chat`), which stages the editable copy once.
+//! Remember a failed file selection privately (`offer_import_repair` with `_check_private_path`),
+//! so the player can open an independent repair chat on request (`start_import_repair_chat`), which
+//! stages the editable copy once.
 
 use crate::bundled_packages::BundledPackages;
 use crate::import_repair::{inspect_repair_source, stage_repair_copy, RepairKind, DRAFT_NAME};
@@ -17,8 +17,7 @@ use sylvia_domain::session::{BuilderChatRecord, SessionMessageKind};
 use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::{StoreHandle, StoreResult};
 
-/// `_check_private_path(storage_root, target)`: check the existing ancestors before creating an
-/// owner-private receipt or workspace.
+/// Check the existing ancestors before creating an owner-private receipt or workspace.
 pub fn check_private_path(storage_root: &Path, target: &Path) -> DomainResult<()> {
     let mut current = target.to_path_buf();
     while !current.exists() && std::fs::symlink_metadata(&current).is_err() && current != storage_root {
@@ -90,9 +89,8 @@ pub fn domain_caught_as(error: &DomainError) -> CaughtAs {
     }
 }
 
-/// `offer_import_repair(storage_root, source, install_id=..., error=...)`: offer a repair only for
-/// a safely readable archive, keeping its machine path out of the frontend and chat. `None`
-/// when the source cannot be inspected (the caller then re-raises the failure).
+/// Offer a repair only for a safely readable archive, keeping its machine path out of the frontend
+/// and chat. `None` when the source cannot be inspected (the caller then re-raises the failure).
 pub fn offer_import_repair(
     storage_root: &Path,
     source: &Path,
@@ -158,7 +156,6 @@ pub fn offer_import_repair(
     Ok(Some(offer))
 }
 
-/// `CommandRejected("The failed import is unavailable; select the file again")`.
 fn import_unavailable() -> DomainError {
     DomainError::command_rejected_with(
         "The failed import is unavailable; select the file again",

@@ -1,6 +1,6 @@
-//! `campaign/rift.py`: declarative selection and materialization for The Rift Awakening
-//! campaign. Party templates are Python's plain JSON values (`dict[str, Any]`), read with
-//! Python's own failures for a malformed field.
+//! Declarative selection and materialization for The Rift Awakening campaign. Party templates are
+//! Python's plain JSON values, read with Python's own failures for a malformed
+//! field.
 //!
 //! In `sylvia-app` rather than `sylvia-domain`: it reads the bundled Rift Plan and template and
 //! runs the initial character state check and the starting world, which live here.
@@ -55,8 +55,7 @@ fn null() -> &'static Json {
     &NULL
 }
 
-/// `validate_rift_party_handoff(selection, starting_party_policy)`: recheck the final
-/// materialized roster immediately before owner handoff.
+/// Recheck the final materialized roster immediately before owner handoff.
 pub fn validate_rift_party_handoff(
     selection: &RiftSelection,
     starting_party_policy: &Json,
@@ -114,8 +113,7 @@ fn distinct_count(values: &[&Json]) -> DomainResult<usize> {
     Ok(seen.len())
 }
 
-/// `validate_rift_template(value)`: an authored Rift party template loaded from the selected
-/// Setting copy.
+/// An authored Rift party template loaded from the selected Setting copy.
 pub fn validate_rift_template(value: &Json) -> DomainResult<Json> {
     const REQUIRED: [&str; 7] = [
         "format",
@@ -156,7 +154,7 @@ pub fn validate_rift_template(value: &Json) -> DomainResult<Json> {
 }
 
 impl BundledPackages {
-    /// `_template()`: the shipped template, validated once (a failure is raised again).
+    /// The shipped template, validated once (a failure is raised again).
     fn rift_template(&self) -> DomainResult<&Json> {
         if let Some(template) = self.rift_template.get() {
             return Ok(template);
@@ -166,8 +164,8 @@ impl BundledPackages {
         Ok(self.rift_template.get_or_init(|| value))
     }
 
-    /// `bundled_rift_template()`: the shipped party template, for Plan copies saved before their
-    /// Setting carried one; the caller's copy.
+    /// The shipped party template, for Plan copies saved before their Setting carried one; the
+    /// caller's copy.
     pub fn bundled_rift_template(&self) -> DomainResult<Json> {
         self.rift_template().cloned()
     }
@@ -181,8 +179,7 @@ fn template_value(bundled: &BundledPackages, template: Option<&Json>) -> DomainR
     }
 }
 
-/// `rift_public_template(reusable_participants=..., template=...)`: path-free setup metadata safe
-/// for the desktop renderer.
+/// Path-free setup metadata safe for the desktop renderer.
 pub fn rift_public_template(
     bundled: &BundledPackages,
     reusable_participants: &[ReusableParticipant],
@@ -256,7 +253,6 @@ pub fn rift_public_template(
     Ok(public)
 }
 
-/// `_selected_record(collection, identity, label)`.
 fn selected_record<'a>(collection: &'a [Json], identity: &str, label: &str) -> DomainResult<&'a Json> {
     for item in collection {
         if same_value(member(item, "id")?, &json!(identity)) {
@@ -266,8 +262,7 @@ fn selected_record<'a>(collection: &'a [Json], identity: &str, label: &str) -> D
     Err(rejected(format!("The Rift {label} selection is unavailable")))
 }
 
-/// `_character_file_record(source)`: an exact Character File source, kept out of the setup
-/// catalog.
+/// An exact Character File source, kept out of the setup catalog.
 fn character_file_record(source: &Json) -> DomainResult<Json> {
     let source_id = get(source, "id").unwrap_or(null());
     let authored_profile = get(source, "authored_profile").unwrap_or(null());
@@ -294,8 +289,7 @@ fn character_file_record(source: &Json) -> DomainResult<Json> {
     }))
 }
 
-/// `_require_authored_reusable_profile(source)`: keep an incomplete legacy Character File out of
-/// a newly constructed campaign.
+/// Keep an incomplete legacy Character File out of a newly constructed campaign.
 fn require_authored_reusable_profile(source: &Json) -> DomainResult<()> {
     if get(source, "reusable") != Some(&Json::Bool(true))
         || get(source, "profile_status").is_some_and(|status| same_value(status, &json!("authored")))
@@ -315,8 +309,7 @@ fn require_authored_reusable_profile(source: &Json) -> DomainResult<()> {
     ))
 }
 
-/// `_record_for_plan_reference(collection, identity=..., path=..., label=...)`: one exact Setting
-/// reference, without treating reusable artifacts as aliases.
+/// One exact Setting reference, without treating reusable artifacts as aliases.
 fn record_for_plan_reference<'a>(
     collection: &'a [Json],
     identity: &str,
@@ -334,8 +327,7 @@ fn record_for_plan_reference<'a>(
         .ok_or_else(|| rejected::<DomainError>(&format!("The Campaign Plan's fixed {label} is unavailable")))
 }
 
-/// `_validated_party_selection(...)`: the Plan policy inside the Ruleset's admitted Rift party
-/// envelope.
+/// The Plan policy inside the Ruleset's admitted Rift party envelope.
 fn validated_party_selection<'a>(
     policy: &StartingPartyPolicy,
     archetypes: &'a [Json],
@@ -418,7 +410,6 @@ fn setting_data_of(source: &Json) -> Option<&Json> {
     }
 }
 
-/// `_participant(participant_id=..., party_role=..., source=..., package=..., declaration=...)`.
 fn participant(
     participant_id: String,
     party_role: &str,
@@ -529,8 +520,7 @@ pub struct RiftChoices<'a> {
     pub setting_character_schema: Option<&'a JsonMap>,
 }
 
-/// `materialize_rift_selection(...)`: validate setup choices and render package-bound
-/// participants plus the authored plan.
+/// Validate setup choices and render package-bound participants plus the authored plan.
 pub fn materialize_rift_selection(
     bundled: &BundledPackages,
     choices: &RiftChoices<'_>,

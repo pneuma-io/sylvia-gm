@@ -144,7 +144,7 @@ const VALUE_ERRORS: [&str; 7] = [
     "StaleWorkspaceFileError",
 ];
 
-/// A diagnostic read back from its owner payload (`RulesetDiagnostic.as_payload()`).
+/// A diagnostic read back from its owner payload.
 fn diagnostic(payload: &sylvia_base::Json) -> sylvia_domain::error::RulesetDiagnostic {
     let text = |key: &str| payload.get(key).and_then(sylvia_base::Json::as_str).map(str::to_owned);
     sylvia_domain::error::RulesetDiagnostic {
