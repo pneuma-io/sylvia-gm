@@ -139,7 +139,6 @@ pub fn loads_bytes(data: &[u8]) -> Result<Json, CodedError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn bytes_that_do_not_decode_are_refused() {
