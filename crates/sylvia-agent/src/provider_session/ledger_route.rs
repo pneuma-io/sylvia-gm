@@ -402,9 +402,10 @@ impl ProviderSessionAdapter {
                         }
                         _ => {}
                     }
-                    let thinking_before = (frame.wire.len() - frame.state.entries.len())
+                    let thinking_before = frame
+                        .prefix_len()
                         .saturating_add(usize::try_from(frame.state.thinking_floor).unwrap_or(0));
-                    let has_tools = tools.as_ref().is_some_and(|tools| !tools.is_empty());
+                    let has_tools = offers_tools(tools.as_deref());
                     adapter
                         .attach_native_continuation_before(frame.wire, &input, has_tools, thinking_before)
                         .await
@@ -449,6 +450,11 @@ impl ProviderSessionAdapter {
             wire_tools: Some(wire_tools),
         })
     }
+}
+
+/// Whether a request offers the model any tool.
+fn offers_tools(tools: Option<&[Json]>) -> bool {
+    tools.is_some_and(|tools| !tools.is_empty())
 }
 
 /// Claude Code's transcript inputs, earlier request boundaries and the CLI's records. The callback
@@ -510,7 +516,7 @@ fn claude_native_route(
         }) as sylvia_provider::BoxFuture<'static, ()>
     });
     Ok(NativeRoute {
-        stable_count: frame.wire.len() - boundary,
+        stable_count: frame.prefix_len(),
         entry_count: boundary,
         boundaries: inputs.boundaries,
         native_records,
@@ -537,4 +543,17 @@ pub fn session_catalog(catalog: &[ModelMechanicsTool]) -> CodedResult<(Vec<JsonM
     let core = tools.iter().map(name).filter(|tool| !mechanics.contains(tool)).collect();
     tools.sort_by_key(name);
     Ok((tools, core))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn only_a_non_empty_tool_list_offers_tools() {
+        assert!(offers_tools(Some(&[json!({"name": "roll"})])));
+        assert!(!offers_tools(Some(&[])));
+        assert!(!offers_tools(None));
+    }
 }

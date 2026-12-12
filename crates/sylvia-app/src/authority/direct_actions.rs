@@ -12,6 +12,7 @@
 //! segment preview, and a confirmation is checked again against the player-known map.
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
+use crate::common::{rejected, rejected_with};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -26,14 +27,6 @@ use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 /// `player_action(...)`'s arguments and answer, and a resolved control, are lane 2's shared
 /// types (`action_sequences`), which a sequence's owner calls use too.
 pub use crate::action_sequences::{PlayerActionAnswer, PlayerActionRequest, ResolvedControl};
-
-fn rejected(message: &str) -> DomainError {
-    DomainError::command_rejected(message)
-}
-
-fn rejected_with(message: &str, code: &str) -> DomainError {
-    DomainError::command_rejected_with(message, code, Vec::new())
-}
 
 /// `AuthorityOwner.player_action(**request)`: the direct-action work, then the action.
 pub async fn player_action(
@@ -90,8 +83,7 @@ pub(crate) async fn player_action_in_owned_work(
         return Err(rejected_with(
             "Preview and confirm the current action first",
             "action_confirmation_required",
-        )
-        .into());
+        ));
     }
     let mut origin = origin;
     origin.insert("policy".into(), Json::Object(policy));
@@ -174,12 +166,12 @@ fn prepare(
     let campaign_id = request.campaign_id.as_str();
     let snapshot = store.snapshot(campaign_id)?;
     if snapshot.state.writer != WriterRole::Dm {
-        return Err(rejected("Player actions require GM campaign authority").into());
+        return Err(rejected("Player actions require GM campaign authority"));
     }
     if let Some(session_id) = &request.session_id {
         let context = super::content_reads::active_dm_context(store, session_id)?;
         if context.session.campaign_id() != Some(campaign_id) {
-            return Err(rejected("Player action belongs to another campaign").into());
+            return Err(rejected("Player action belongs to another campaign"));
         }
     }
     if let Some(existing) = store.action_hit(campaign_id, &request.operation_id)? {
@@ -193,7 +185,7 @@ fn prepare(
             .into());
         }
         if request.preview_only {
-            return Err(rejected("This player action has already resolved").into());
+            return Err(rejected("This player action has already resolved"));
         }
         return Ok(Prepared::Answer(PlayerActionAnswer::Receipt(existing.receipt)));
     }
@@ -210,7 +202,7 @@ fn prepare(
             .into());
         }
         if request.preview_only {
-            return Err(rejected("This player action is awaiting a choice").into());
+            return Err(rejected("This player action is awaiting a choice"));
         }
         return Ok(Prepared::Answer(PlayerActionAnswer::AwaitingChoice(awaiting_receipt(pending))));
     }
@@ -222,7 +214,7 @@ fn prepare(
         .into());
     }
     if pending.is_some() {
-        return Err(rejected("Resolve the pending mechanics choice first").into());
+        return Err(rejected("Resolve the pending mechanics choice first"));
     }
     let panel = request.source.get("kind").and_then(Json::as_str) == Some("panel");
     let control = if panel {
@@ -235,15 +227,14 @@ fn prepare(
     let shown_parameters = control.parameters.clone();
     let control = with_measured_facts(control, &snapshot.state)?;
     let Some(turn_id) = store.current_open_turn(campaign_id)? else {
-        return Err(rejected_with("Panel action requires an open turn", "turn_unavailable").into());
+        return Err(rejected_with("Panel action requires an open turn", "turn_unavailable"));
     };
     let controls = &control.tool.player_controls;
     if !controls.available {
         return Err(rejected_with(
             "This Ruleset's player controls are unavailable",
             "panel_action_unavailable",
-        )
-        .into());
+        ));
     }
     sylvia_domain::schema_admission::validate_parameters(&control.parameters, &control.tool.input_schema)?;
     let basis = store.action_basis(campaign_id, &turn_id)?;
@@ -340,7 +331,7 @@ pub(super) fn resolve_card_control(
     selection: &Json,
 ) -> Result<ResolvedControl, Failure> {
     if sylvia_domain::json_read::is_set(selection) {
-        return Err(rejected("Result-card actions do not accept replacement parameters").into());
+        return Err(rejected("Result-card actions do not accept replacement parameters"));
     }
     let unavailable = || rejected("The saved card action is unavailable");
     let source_action = source.get("action_id").cloned().unwrap_or(Json::Null);
@@ -355,16 +346,16 @@ pub(super) fn resolve_card_control(
         return Err(DomainError::uncaught("KeyError", "'button_index'").into());
     };
     let index = index.as_i64().unwrap_or(-1);
-    let Some(Json::Object(card)) = card else { return Err(unavailable().into()) };
+    let Some(Json::Object(card)) = card else { return Err(unavailable()) };
     let version_ok =
         matches!(card.get("version"), Some(Json::Number(n)) if n.is_i64() && n.as_i64() == Some(1));
-    let Some(Json::Array(actions)) = card.get("actions") else { return Err(unavailable().into()) };
-    let Ok(index) = usize::try_from(index) else { return Err(unavailable().into()) };
+    let Some(Json::Array(actions)) = card.get("actions") else { return Err(unavailable()) };
+    let Ok(index) = usize::try_from(index) else { return Err(unavailable()) };
     if !version_ok || actions.len() > 8 || index >= actions.len() {
-        return Err(unavailable().into());
+        return Err(unavailable());
     }
-    let Some(Json::Object(action)) = actions.get(index) else { return Err(unavailable().into()) };
-    let Some(Json::Object(parameters)) = action.get("parameters") else { return Err(unavailable().into()) };
+    let Some(Json::Object(action)) = actions.get(index) else { return Err(unavailable()) };
+    let Some(Json::Object(parameters)) = action.get("parameters") else { return Err(unavailable()) };
     let original = original.expect("a card came from a saved action");
     let tools: Vec<super::content_reads::CatalogTool> =
         super::content_reads::catalog_on(store, &snapshot.state.campaign_id, false, false)?
@@ -375,7 +366,7 @@ pub(super) fn resolve_card_control(
             })
             .collect();
     let [tool] = <[_; 1]>::try_from(tools)
-        .map_err(|_| rejected("The saved card mechanic is currently unavailable"))?;
+        .map_err(|_| rejected::<DomainError>("The saved card mechanic is currently unavailable"))?;
     let label = match action.get("label") {
         None => "Action".to_owned(),
         Some(label) => sylvia_domain::json_read::python_text(label),
@@ -485,12 +476,8 @@ pub(super) fn check_player_action(
         participants = known(participants)?;
     }
     match checker.check(parameters, &state, &participants) {
-        Ok(None) => Ok(()),
-        Ok(Some(reason)) => Err(rejected_with(&reason, "player_action_unavailable").into()),
-        Err(pending) => {
-            Err(StoreError::Coded(sylvia_base::CodedError::new(super::actions::PORT_PENDING, pending.0))
-                .into())
-        }
+        None => Ok(()),
+        Some(reason) => Err(rejected_with(&reason, "player_action_unavailable")),
     }
 }
 
@@ -531,7 +518,7 @@ fn spatial_failure(error: sylvia_engine::spatial::SpatialError) -> Failure {
 fn tactical_failure(error: crate::tactical_grid::TacticalGridError) -> Failure {
     match error {
         crate::tactical_grid::TacticalGridError::Invalid(_) => {
-            rejected_with("Panel action selection is invalid", "panel_action_invalid").into()
+            rejected_with("Panel action selection is invalid", "panel_action_invalid")
         }
         crate::tactical_grid::TacticalGridError::Uncaught(error) => spatial_failure(error),
     }
@@ -568,20 +555,21 @@ pub(super) fn resolve_panel_control(
     let Some(surface) =
         surfaces.iter().find(|item| same_value(item.get("id").unwrap_or(&Json::Null), &surface_id))
     else {
-        return Err(unavailable().into());
+        return Err(unavailable());
     };
     let Some(action) = find_by_id(surface.get("actions"), &panel_action_id) else {
-        return Err(unavailable().into());
+        return Err(unavailable());
     };
-    let Some(Json::String(intent)) = action.get("intent") else { return Err(invalid().into()) };
+    let Some(Json::String(intent)) = action.get("intent") else { return Err(invalid()) };
     let matching: Vec<super::content_reads::CatalogTool> =
         super::content_reads::catalog_on(store, campaign_id, false, false)?
             .into_iter()
             .filter(|tool| tool.name == *intent)
             .collect();
-    let [tool] = <[_; 1]>::try_from(matching)
-        .map_err(|_| rejected_with("Panel mechanic is unavailable", "panel_action_unavailable"))?;
-    let Some(Json::Object(fixed)) = action.get("params") else { return Err(invalid().into()) };
+    let [tool] = <[_; 1]>::try_from(matching).map_err(|_| {
+        rejected_with::<DomainError>("Panel mechanic is unavailable", "panel_action_unavailable")
+    })?;
+    let Some(Json::Object(fixed)) = action.get("params") else { return Err(invalid()) };
     let renderer = surface.get("renderer").and_then(Json::as_str);
     let surface_source = surface.get("source").unwrap_or(&Json::Null);
     let (state, participants) = (&snapshot.state.state, &snapshot.state.participants);
@@ -592,7 +580,7 @@ pub(super) fn resolve_panel_control(
     let parameters = match (bindings, renderer) {
         (None, _) => {
             if sylvia_domain::json_read::is_set(selection) {
-                return Err(invalid().into());
+                return Err(invalid());
             }
             owned_payload(&Json::Object(fixed.clone()))?
         }
@@ -664,7 +652,7 @@ pub(super) fn resolve_panel_control(
             let data = source_data()?;
             let graph = |error: DomainError| -> Failure {
                 if error.python_class() == "NetworkGraphError" {
-                    selection_invalid().into()
+                    selection_invalid()
                 } else {
                     error.into()
                 }
@@ -693,7 +681,7 @@ pub(super) fn resolve_panel_control(
             )
             .map_err(graph)?
         }
-        (Some(_), _) => return Err(invalid().into()),
+        (Some(_), _) => return Err(invalid()),
     };
     let binding_actor = match bindings {
         Some(Json::Object(bindings)) => {
@@ -774,17 +762,7 @@ pub(super) fn player_action_preview(
     } else {
         parameters.clone()
     };
-    let presentation =
-        match previewer.preview(&parameters, &snapshot.state.state, &participants(&snapshot.state)) {
-            Ok(presentation) => presentation,
-            Err(pending) => {
-                return Err(StoreError::Coded(sylvia_base::CodedError::new(
-                    super::actions::PORT_PENDING,
-                    pending.0,
-                ))
-                .into())
-            }
-        };
+    let presentation = previewer.preview(&parameters, &snapshot.state.state, &participants(&snapshot.state));
     match (presentation, segment) {
         (Some(presentation), Some(segment)) => {
             // `{**segment, **presentation, "map_preview": presentation.get(...) or segment.get(...)}`.
@@ -885,7 +863,7 @@ fn receipt_on(
         if super::content_reads::active_dm_context(store, session_id)?.session.campaign_id()
             != Some(campaign_id)
         {
-            return Err(rejected("Player action belongs to another campaign").into());
+            return Err(rejected("Player action belongs to another campaign"));
         }
     }
     let conflict =
@@ -972,7 +950,7 @@ fn check_one(
     let control = with_measured_facts(control, &snapshot.state)?;
     let controls = &control.tool.player_controls;
     if !controls.available {
-        return Err(rejected("This Ruleset's player controls are unavailable").into());
+        return Err(rejected("This Ruleset's player controls are unavailable"));
     }
     sylvia_domain::schema_admission::validate_parameters(&control.parameters, &control.tool.input_schema)?;
     let participant_ids: Vec<&str> =
@@ -1025,7 +1003,7 @@ pub async fn player_action_availability(
         _ => false,
     };
     if !valid {
-        return Err(rejected("Player control check requests are invalid").into());
+        return Err(rejected("Player control check requests are invalid"));
     }
     let _operation = store.operation()?;
     let busy = store.lanes().work.count(campaign_id) != 0;
