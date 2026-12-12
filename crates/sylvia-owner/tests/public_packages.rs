@@ -1,8 +1,8 @@
 //! The repository is public, so no tracked package may carry the owner's private rules or
-//! setting: `tests/test_public_fixture_packages.py`'s check, kept without Python. Every tracked
-//! `*.sylvia-gm-package` that is a package archive must hold no `/references/canon/` member and
-//! no `pneuma-io.siren-protocol` package or dependency. A tracked file under that suffix that is
-//! not an archive is allowed only as a deliberately invalid test fixture under `tests/vectors/`.
+//! setting. Every tracked `*.sylvia-gm-package` that is a package archive must hold no
+//! `/references/canon/` member and no `pneuma-io.siren-protocol` package or dependency. A
+//! tracked file under that suffix that is not an archive is allowed only as a deliberately
+//! invalid test fixture under `tests/vectors/`.
 
 use serde_json::Value as J;
 use std::path::Path;

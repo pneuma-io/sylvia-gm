@@ -1,6 +1,6 @@
 //! The dictation engine across the C++ boundary: ct2rs's bridge on the shipped `ctranslate2.dll`
-//! against the locked wheel's `ctranslate2.models.Whisper`, bit for bit
-//! (`vectors/generate_dictation_engine_vectors.py`). Windows, `dictation` feature, never part of
+//! against the recorded output of the locked wheel's `ctranslate2.models.Whisper`, bit for bit
+//! (`tests/vectors/dictation_engine_vectors.json`). Windows, `dictation` feature, never part of
 //! check.sh (see the dictation check in docs/rust-port/README.md).
 //!
 //! Needs `SYLVIA_DICTATION_NATIVE_DIR` (the staged DLLs, including `ctranslate2.dll` and
