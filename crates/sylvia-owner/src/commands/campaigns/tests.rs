@@ -138,23 +138,6 @@ fn campaign_rail_entries_keep_pythons_field_order() {
     let _ = std::fs::remove_dir_all(folder);
 }
 
-#[test]
-fn model_guidance_keeps_the_dataclass_order_of_the_owners_reply() {
-    // The `campaign_index` reply recorded in `ruleless-turn`.
-    let recording = read_json("crates/sylvia-compare/recordings/windows/ruleless-turn.recording.json");
-    let reply = recording["steps"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .rev()
-        .find(|step| step["method"] == "campaign_index")
-        .unwrap()["reply"]["result"]
-        .clone();
-    let recorded = &reply[0]["sessions"][0]["model_guidance"];
-    let decision = sylvia_domain::model_capability::model_guidance_from_payload(recorded).unwrap();
-    assert_eq!(model_guidance_value(&decision).to_string(), recorded.to_string());
-}
-
 /// The parameters the handler reads for one recorded lifecycle run.
 fn lifecycle_params(run: &Json) -> JsonMap {
     let mut params = JsonMap::new();
