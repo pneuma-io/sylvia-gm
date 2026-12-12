@@ -3,11 +3,12 @@
 //!
 //! Offsets and lengths are Python's: counted in characters (code points), never bytes.
 
+use crate::common::rejected_with;
 use crate::knowledge_search::{for_each_knowledge_term, knowledge_terms};
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::{DomainError, DomainResult};
+use sylvia_domain::DomainResult;
 
 /// `REFERENCE_REPLY_BYTE_LIMIT`.
 pub const REFERENCE_REPLY_BYTE_LIMIT: i64 = 64 * 1024;
@@ -26,10 +27,6 @@ pub struct TextExcerpt {
     pub next_offset: Option<i64>,
 }
 
-fn rejected(message: &str, code: &str) -> DomainError {
-    DomainError::command_rejected_with(message, code, Vec::new())
-}
-
 /// The JSON-escaped length of `text` without its quotes (`len(canonical_json_bytes(text)) - 2`).
 fn escaped_length(text: &str) -> usize {
     canonical_json_bytes(&Json::from(text)).len() - 2
@@ -39,7 +36,7 @@ fn escaped_length(text: &str) -> usize {
 /// character continuation.
 pub fn text_excerpt(text: &str, offset: i64, maximum_bytes: i64) -> DomainResult<TextExcerpt> {
     if !(1..=REFERENCE_REPLY_BYTE_LIMIT).contains(&maximum_bytes) {
-        return Err(rejected(
+        return Err(rejected_with(
             "Reference reply limit must be from 1 to 65536 bytes",
             "campaign_reference_limit_invalid",
         ));
@@ -47,7 +44,10 @@ pub fn text_excerpt(text: &str, offset: i64, maximum_bytes: i64) -> DomainResult
     let characters: Vec<char> = text.chars().collect();
     let total = characters.len();
     if offset < 0 || offset as u64 > total as u64 || (total > 0 && offset as usize == total) {
-        return Err(rejected("Reference text offset is unavailable", "campaign_reference_offset_invalid"));
+        return Err(rejected_with(
+            "Reference text offset is unavailable",
+            "campaign_reference_offset_invalid",
+        ));
     }
     let offset = offset as usize;
     let part: String = characters[offset..(offset + REFERENCE_EXCERPT_CHARS).min(total)].iter().collect();
@@ -73,7 +73,7 @@ pub fn text_excerpt(text: &str, offset: i64, maximum_bytes: i64) -> DomainResult
         content.truncate(low);
     }
     if !part.is_empty() && content.is_empty() {
-        return Err(rejected(
+        return Err(rejected_with(
             "Reference reply limit cannot hold the next UTF-8 character",
             "campaign_reference_limit_invalid",
         ));

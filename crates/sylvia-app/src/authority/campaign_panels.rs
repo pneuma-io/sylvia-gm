@@ -9,6 +9,7 @@
 
 use super::actions::ActionError;
 use super::content_reads::{catalog_on, decision_scope_declaration, CatalogTool};
+use crate::common::rejected;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, ActionStatus, LifecycleState, PackageRole, WriterRole};
 use sylvia_domain::json_read::is_set;
@@ -18,10 +19,6 @@ use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
 use sylvia_domain::DomainError;
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
-
-fn rejected(message: &str) -> ActionError {
-    DomainError::command_rejected(message).into()
-}
 
 fn key_error(key: &str) -> ActionError {
     DomainError::uncaught("KeyError", format!("'{key}'")).into()
