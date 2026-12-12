@@ -125,11 +125,10 @@ fn rejected_reason(failure: &Failure) -> Option<String> {
             Some(message.clone())
         }
         Failure::Store(StoreError::Coded(coded))
-            if coded.code != super::actions::PORT_PENDING
-                && matches!(
-                    coded.error_type.unwrap_or("CommandRejected"),
-                    "CommandRejected" | "MechanicsRejected"
-                ) =>
+            if matches!(
+                coded.error_type.unwrap_or("CommandRejected"),
+                "CommandRejected" | "MechanicsRejected"
+            ) =>
         {
             Some(coded.message.clone())
         }

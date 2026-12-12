@@ -9,6 +9,7 @@
 
 use crate::bundled_packages::BundledPackages;
 use crate::campaign_plan_sources::{campaign_plan_sources, validate_retained_campaign_plan};
+use crate::common::canonical;
 use crate::library_sources::LibraryOwner;
 use crate::package_library::install_package_archive;
 use std::path::Path;
@@ -724,12 +725,6 @@ fn indented(value: &Json) -> String {
     sylvia_base::json::dumps(value, sylvia_base::json::Dump::INDENT2.ascii(false))
 }
 
-/// `json.loads(canonical_json_bytes(value))`.
-fn thawed(value: &Json) -> Json {
-    let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    sylvia_base::json::loads(&text).expect("canonical JSON reads back")
-}
-
 /// `reader_for_references(owner, references)`: a bounded reader for an already captured source
 /// snapshot.
 pub fn reader_for_references<'a, O: LibraryOwner>(
@@ -772,7 +767,7 @@ pub fn reader_for_references<'a, O: LibraryOwner>(
     };
     if let Some(examples) = references.get("character_examples") {
         for example in list_items(examples)? {
-            let text = indented(&thawed(member(&example, "draft")?)) + "\n";
+            let text = indented(&canonical(member(&example, "draft")?)) + "\n";
             put(&mut generated, python_text(member(&example, "path")?), text);
         }
     }
@@ -781,7 +776,7 @@ pub fn reader_for_references<'a, O: LibraryOwner>(
         put(&mut generated, "character-profile/profile.json".into(), indented(&profile.profile));
     }
     if let Some(Json::Object(plan)) = references.get("plan") {
-        let payload = indented(&thawed(
+        let payload = indented(&canonical(
             plan.get("payload").ok_or_else(|| DomainError::uncaught("KeyError", "'payload'"))?,
         ));
         let markdown = python_text(

@@ -2,8 +2,7 @@
 //! player-known scene (`tactical_grid`) with the frozen Python.
 //!
 //! Regenerate with `tests/vectors/generate_player_action_check_vectors.py` (needs the snapshot's
-//! Python). A `pending` record is where Python reached code the port refuses by name until its
-//! spatial effect handlers land; the port must stop there with `PortPending` naming it.
+//! Python).
 
 use serde_json::{json, Value as Json};
 use std::path::Path;
@@ -71,32 +70,15 @@ fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
         if case["kind"] == "check" {
             match materialize_player_action_checker(package_id, &tool, &data) {
                 Err(error) => failure(error),
-                Ok(checker) => match checker.check(parameters, state, participants) {
-                    Ok(reason) => json!({"reason": reason}),
-                    Err(pending) => json!({"pending": pending.0}),
-                },
+                Ok(checker) => json!({"reason": checker.check(parameters, state, participants)}),
             }
         } else {
             match materialize_player_action_previewer(package_id, &tool, &data) {
                 Err(error) => failure(error),
-                Ok(previewer) => match previewer.preview(parameters, state, participants) {
-                    Ok(preview) => json!({"preview": preview}),
-                    Err(pending) => json!({"pending": pending.0}),
-                },
+                Ok(previewer) => json!({"preview": previewer.preview(parameters, state, participants)}),
             }
         }
     })
-}
-
-/// The port's message for what Python reached.
-fn pending_message(reached: &str) -> String {
-    let what = match reached {
-        "queries" => "the player controls' spatial queries".to_owned(),
-        "preflight_path" => "the player controls' preflight path preview".to_owned(),
-        "map_preview" => "the player controls' map preview".to_owned(),
-        effect => format!("the '{effect}' effect"),
-    };
-    format!("not yet ported: {what} (lane 2's spatial effect handlers)")
 }
 
 fn compare(name: &str, actual: &Json, wanted: &Json, failures: &mut Vec<String>) {
@@ -106,9 +88,6 @@ fn compare(name: &str, actual: &Json, wanted: &Json, failures: &mut Vec<String>)
             ["name", "kind", "package_id", "declaration", "runtime", "parameters", "state", "participants"]
         {
             map.shift_remove(key);
-        }
-        if let Some(Json::String(reached)) = map.get("pending").cloned() {
-            map.insert("pending".into(), Json::String(pending_message(&reached)));
         }
     }
     let (a, w) = (serde_json::to_string(actual).unwrap(), serde_json::to_string(&wanted).unwrap());

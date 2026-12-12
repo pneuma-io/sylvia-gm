@@ -2,9 +2,7 @@
 //! sylvia-app::result_cards with the frozen Python.
 //!
 //! Regenerate with `tests/vectors/generate_package_mechanic_vectors.py` (needs the snapshot's
-//! Python). A `pending` record is where Python reached a spatial effect: the port must stop there
-//! with `MechanicFailure::PortPending` naming that effect, through every nested call, procedure
-//! and catch-all.
+//! Python).
 
 mod mechanic_common;
 
@@ -17,14 +15,6 @@ fn compare(name: &str, actual: &Json, wanted: &Json, failures: &mut Vec<String>)
         ["name", "package_id", "package_version", "package_sha256", "declaration", "runtime", "context"]
     {
         wanted.as_object_mut().unwrap().shift_remove(key);
-    }
-    if let (Some(effect), Some(message)) =
-        (wanted.get("pending").and_then(Json::as_str), actual.get("pending").and_then(Json::as_str))
-    {
-        if message != format!("not yet ported: the '{effect}' effect (lane 2's spatial effect handlers)") {
-            failures.push(format!("{name}: python reached '{effect}', rust {message}"));
-        }
-        return;
     }
     let (a, w) = (serde_json::to_string(actual).unwrap(), serde_json::to_string(&wanted).unwrap());
     if a != w {
