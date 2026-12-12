@@ -2,7 +2,7 @@
 //! real admitted archives, with participant declarations and candidate exports, the archives the
 //! generators use, and the storage root they prepare (a saved Rift sibling and two Characters).
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 use serde_json::json;
 use std::cell::RefCell;

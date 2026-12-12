@@ -406,7 +406,6 @@ pub struct KeptThread {
 }
 
 impl KeptThread {
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         connection: CodexConnection,
         home: &Path,

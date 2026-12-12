@@ -3,7 +3,7 @@
 //! The parent-death signal follows the *thread* that started the child, so every such child is
 //! started from one thread that lives as long as the owner process ([`spawn_from_owner_thread`]).
 
-#![allow(unsafe_code)]
+#![expect(unsafe_code, reason = "the platform calls this module makes through FFI")]
 
 use std::io;
 use std::os::unix::process::CommandExt;

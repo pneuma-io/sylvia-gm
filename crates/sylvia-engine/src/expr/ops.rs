@@ -19,7 +19,7 @@ fn unsupported(symbol: &str, left: &Value, right: &Value) -> EngineError {
     ))
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss, reason = "an integer meeting a float becomes the nearest float")]
 fn to_float(number: Numeric) -> f64 {
     match number {
         Numeric::Int(value) => value as f64,
@@ -151,7 +151,10 @@ pub fn float_to_int(value: f64) -> Result<i64, EngineError> {
     if !(-9.223_372_036_854_776e18..9.223_372_036_854_776e18).contains(&truncated) {
         return Err(int_range_error());
     }
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the value is checked to be in range before the cast"
+    )]
     Ok(truncated as i64)
 }
 

@@ -450,7 +450,10 @@ fn save_validated(
 
 /// `save_reusable_campaign_plan(...)`: persist an exact Plan admitted against its retained
 /// package context.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 pub fn save_reusable_campaign_plan(
     storage_root: &Path,
     bundled: &BundledPackages,

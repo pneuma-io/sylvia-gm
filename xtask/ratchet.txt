@@ -64,18 +64,3 @@ error-class-names crates/sylvia-engine 1
 error-class-names crates/sylvia-owner 30
 error-class-names crates/sylvia-provider 2
 error-class-names crates/sylvia-store 10
-
-# lint-allows: #[allow(...)] instead of #[expect(..., reason = "...")]
-lint-allows crates/sylvia-agent 10
-lint-allows crates/sylvia-app 26
-lint-allows crates/sylvia-base 0
-lint-allows crates/sylvia-domain 2
-lint-allows crates/sylvia-engine 15
-lint-allows crates/sylvia-owner 18
-lint-allows crates/sylvia-provider 17
-lint-allows crates/sylvia-store 7
-lint-allows xtask 1
-lint-allows src-tauri/src 0
-
-# unchecked-scripts: page scripts without // @ts-check
-unchecked-scripts src-tauri/frontend 0

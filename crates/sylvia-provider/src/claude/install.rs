@@ -566,7 +566,10 @@ fn set_executable(path: &Path) -> std::io::Result<()> {
     {
         // On Windows the executable mode only means not read-only.
         let mut permissions = std::fs::metadata(path)?.permissions();
-        #[allow(clippy::permissions_set_readonly_false)]
+        #[expect(
+            clippy::permissions_set_readonly_false,
+            reason = "Windows has no executable bit; not read-only is the executable mode"
+        )]
         permissions.set_readonly(false);
         std::fs::set_permissions(path, permissions)
     }

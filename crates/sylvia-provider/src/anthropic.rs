@@ -1356,7 +1356,10 @@ pub const MAX_CONSECUTIVE_CONNECTION_ERRORS: u32 = 3;
 impl AnthropicProvider {
     /// `AnthropicProvider(base_url, api_key, model_info, retry_config, max_tokens=...,
     /// timeout_config=..., default_headers=...)`, plus the environment and the transport.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     pub fn new(
         base_url: &str,
         api_key: &str,

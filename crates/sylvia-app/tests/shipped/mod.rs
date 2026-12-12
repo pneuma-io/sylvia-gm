@@ -5,7 +5,7 @@
 //! README), so a later change to the shipped content leaves them alone. Re-recording a vector that
 //! covers what ships now is described in `docs/rust-port/comparison-tool.md`.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 use std::path::PathBuf;
 

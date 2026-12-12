@@ -60,7 +60,7 @@ impl JsonNumber {
     }
 
     /// `self + other`. An integer meeting a float becomes the nearest float.
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "an integer meeting a float becomes the nearest float")]
     pub fn plus(self, other: Self) -> Self {
         match (self, other) {
             (Self::Int(a), Self::Int(b)) => Self::Int(a.checked_add(b).expect("int sum fits in i128")),
@@ -114,7 +114,10 @@ fn int_le_float(left: i128, right: f64) -> bool {
     if floor <= -1.7e38 {
         return false;
     }
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the value is checked to be in range before the cast"
+    )]
     let floor_int = floor as i128;
     left <= floor_int
 }
@@ -173,7 +176,10 @@ fn sum_operands(
                         };
                         Phase::FloatFast { sum: t, compensation }
                     }
-                    #[allow(clippy::cast_precision_loss)]
+                    #[expect(
+                        clippy::cast_precision_loss,
+                        reason = "an integer meeting a float becomes the nearest float"
+                    )]
                     Ok(JsonNumber::Int(value)) if (C_LONG_MIN..=C_LONG_MAX).contains(&value) => {
                         Phase::FloatFast { sum: sum + value as f64, compensation }
                     }

@@ -255,7 +255,7 @@ pub(super) fn publish_replace(source: &Path, target: &Path, _parent_identity: Id
 /// The three kernel32 calls with no safe binding. Each takes only values this module built
 /// (a NUL-terminated wide string it owns, or a handle borrowed from a live `File`), so the
 /// pointers are valid for the length of the call.
-#[allow(unsafe_code)]
+#[expect(unsafe_code, reason = "the platform calls this module makes through FFI")]
 mod ffi {
     use std::ffi::OsStr;
     use std::fs::File;

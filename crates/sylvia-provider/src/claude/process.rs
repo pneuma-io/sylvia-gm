@@ -678,7 +678,10 @@ pub struct KeptProcess {
 }
 
 impl KeptProcess {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     pub fn new(
         connection: ClaudeConnection,
         home: &Path,

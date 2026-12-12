@@ -252,7 +252,7 @@ pub async fn campaign_panels(
     answer?
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
 fn panels_on(
     store: &AuthorityStore,
     campaign_id: &str,

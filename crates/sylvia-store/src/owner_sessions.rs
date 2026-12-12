@@ -37,9 +37,7 @@ impl AuthorityStore {
 
 /// What session campaign work holds: a Builder chat's owner lane, or campaign work.
 pub enum SessionWork {
-    #[allow(dead_code)] // Held for its drop.
     BuilderChat(crate::lanes::LaneGuard),
-    #[allow(dead_code)] // Held for its drop.
     Campaign(CampaignWorkGuard),
 }
 

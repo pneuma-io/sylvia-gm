@@ -133,7 +133,10 @@ impl<O: LibraryOwner> CampaignPlanToolAuthority<'_, O> {
 impl<'a, O: LibraryOwner> CampaignPlanToolAuthority<'a, O> {
     /// An authority whose Setting is read through `owner`, from fields already read (the agent's
     /// copy of one `campaign_plan_sources` result).
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     pub fn from_owner(
         owner: &'a O,
         ruleset: PackageBinding,

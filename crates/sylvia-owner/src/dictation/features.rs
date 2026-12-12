@@ -269,8 +269,11 @@ impl RealFft {
     }
 }
 
-// pocketfft's constants are kept exactly as written in `pocketfft_hdronly.h`.
-#[allow(clippy::excessive_precision, clippy::approx_constant)]
+#[expect(
+    clippy::excessive_precision,
+    clippy::approx_constant,
+    reason = "pocketfft's constants, exactly as written in pocketfft_hdronly.h"
+)]
 fn radf4(ido: usize, l1: usize, cc: &[f64], ch: &mut [f64], wa: &[f64]) {
     let hsqt2 = 0.707_106_781_186_547_524_400_844_362_104_849_f64;
     let cc_at = |a: usize, b: usize, c: usize| cc[a + ido * (b + l1 * c)];
@@ -323,7 +326,10 @@ fn radf4(ido: usize, l1: usize, cc: &[f64], ch: &mut [f64], wa: &[f64]) {
     }
 }
 
-#[allow(clippy::excessive_precision)]
+#[expect(
+    clippy::excessive_precision,
+    reason = "pocketfft's constants, exactly as written in pocketfft_hdronly.h"
+)]
 fn radf5(ido: usize, l1: usize, cc: &[f64], ch: &mut [f64], wa: &[f64]) {
     let tr11 = 0.309_016_994_374_947_424_102_293_417_182_819_1_f64;
     let ti11 = 0.951_056_516_295_153_572_116_439_333_379_382_1_f64;

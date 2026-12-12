@@ -12,7 +12,7 @@
 //! `GOTO_NUM_THREADS`, then `OMP_NUM_THREADS`, as it does under NumPy. The desktop starts the
 //! speech worker with `OMP_NUM_THREADS=2`; nothing here sets the count. The thread partition
 //! decides which kernel path computes each value, so the bits follow the variable exactly.
-#![allow(unsafe_code)]
+#![expect(unsafe_code, reason = "the platform calls this module makes through FFI")]
 
 use std::ffi::{c_char, CStr, OsStr};
 use std::os::windows::ffi::OsStrExt;

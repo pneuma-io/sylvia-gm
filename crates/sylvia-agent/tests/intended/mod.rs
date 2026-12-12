@@ -9,7 +9,7 @@
 //! `SYLVIA_VECTOR_DIFFS=<file>` appends every unlisted case whose outcome differs to that file, one
 //! JSON line each, and lets the test go on, for review.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 use serde_json::{json, Value as Json};
 use std::cell::RefCell;

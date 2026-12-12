@@ -33,7 +33,7 @@
 //! report and stand-in are tested in this module's tests.
 
 // Only the Linux runner uses the guards and report outside the tests.
-#![cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#![cfg_attr(not(target_os = "linux"), expect(dead_code, reason = "the installed check runs only on Linux"))]
 
 #[cfg(target_os = "linux")]
 mod run;

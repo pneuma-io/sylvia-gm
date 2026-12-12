@@ -460,7 +460,7 @@ fn binary(op: BinaryOp, left: &Node, right: &Node, ctx: &EvalContext<'_>) -> Eva
 }
 
 /// A number as a float, for comparisons.
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss, reason = "an integer meeting a float becomes the nearest float")]
 fn as_float(value: &Value) -> Option<f64> {
     match numeric(value)? {
         Numeric::Int(int) => Some(int as f64),

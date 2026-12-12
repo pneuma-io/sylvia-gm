@@ -238,7 +238,6 @@ pub trait TurnOwner: OpeningReads {
 
     /// The engine command for one offered choice, bound to the request's authoritative actor and
     /// revision.
-    #[allow(clippy::too_many_arguments)]
     fn actor_decision_command<'a>(
         &'a self,
         request: &'a sylvia_app::actor_decisions::ActorDecisionRequest,

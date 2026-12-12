@@ -265,7 +265,7 @@ fn names_player(value: &Json) -> bool {
 }
 
 /// Everything `update_campaign_file` decides before it writes, on the store thread.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
 fn prepare(
     store: &AuthorityStore,
     work: &sylvia_store::work::CampaignWork,
@@ -607,7 +607,11 @@ fn prepare(
 type EditableFields<'a> = dyn Fn(&AuthorityStore) -> Result<Option<BTreeSet<String>>, Failure> + 'a;
 
 /// One admitted note checked and made into its continuity record: `(kind, record_id, payload)`.
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_arguments,
+    clippy::too_many_lines,
+    reason = "takes each input separately and runs one long sequence; not yet split"
+)]
 fn note(
     store: &AuthorityStore,
     update: &JsonMap,

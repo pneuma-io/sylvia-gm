@@ -1,7 +1,7 @@
 //! The tagged JSON the expression vector generators write for Python values.
 //!
 //! Shared by several test binaries, each of which uses only part of it.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 use serde_json::{json, Value as Json};
 use std::sync::Arc;

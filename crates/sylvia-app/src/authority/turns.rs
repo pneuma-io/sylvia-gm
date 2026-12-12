@@ -40,7 +40,10 @@ pub async fn open_turn(store: &StoreHandle, campaign_id: &str, turn_id: &str) ->
 /// campaign's work, `SessionApplication.create_agent_session` builds the active record (named
 /// `session-<uuid4 hex>` when no identity is given), takes the session's lane, and the store
 /// inserts it. The record's validation errors pass through, as the dataclass raises them.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 pub async fn create_agent_session(
     store: &StoreHandle,
     campaign_id: &str,

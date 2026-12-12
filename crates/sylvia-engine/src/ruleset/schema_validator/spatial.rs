@@ -163,7 +163,7 @@ fn text_nonempty(value: Option<&Data>) -> bool {
     text(value).is_some_and(|t| !t.is_empty())
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
 pub(super) fn validate_spatial_query_effect(
     tool_name: &str,
     effect: &Data,

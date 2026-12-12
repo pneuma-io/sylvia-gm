@@ -39,8 +39,8 @@
 #   sessions             the Rust owner against every recorded comparison session
 #   browser              the browser sessions (tests/*.cjs that drive the Rust host and owner)
 #   frontend             Prettier's check of the page files, ESLint's recommended rules
-#                        (tests/eslint.config.mjs), the strict type check of the page scripts,
-#                        each marked // @ts-check (src-tauri/frontend/jsconfig.json), and the
+#                        (tests/eslint.config.mjs), the strict type check of every page script
+#                        (src-tauri/frontend/jsconfig.json), and the
 #                        frontend tests (tests/frontend_*.cjs, node --test)
 #
 # Every part's failure fails the script, a session that differs from its recording included.

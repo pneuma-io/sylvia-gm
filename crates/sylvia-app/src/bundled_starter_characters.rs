@@ -232,7 +232,10 @@ fn starter_roster(
 /// `available_reusable_participants(storage_root, package=..., declaration=...,
 /// campaign_setting=..., legacy_campaign_setting=..., setting_character_schema=...,
 /// on_invalid=...)`: the shipped roster, then the ordinary exact-bound saved characters.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 pub fn available_reusable_participants(
     storage_root: &Path,
     bundled: &BundledPackages,

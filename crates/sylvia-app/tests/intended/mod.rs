@@ -14,7 +14,7 @@
 //! neither to that file, one JSON line each, and lets the test go on, for review (run it with
 //! `--test-threads=1`).
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 use serde_json::{json, Value as Json};
 use std::cell::RefCell;

@@ -400,7 +400,10 @@ const NAMED_ENTITY_PARAMETERS: [&str; 8] =
     ["actor", "against_target", "ally", "attacker", "caster", "entity", "helper", "target"];
 
 // The arguments are the runtime's own parameter lists.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 fn build_context<'a>(
     tool: &ExecTool,
     params: &Dict,
@@ -574,7 +577,10 @@ pub enum Prepared<'a> {
 
 /// Binds the context and checks prerequisites without running effects.
 // The arguments are the runtime's own parameter lists.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 pub fn prepare_tool_context<'a>(
     tool_name: &str,
     params: &Dict,
@@ -683,7 +689,10 @@ pub fn prepare_tool_context<'a>(
 
 /// Runs one tool. A suspended choice is the only exception that leaves it.
 // The arguments are the runtime's own parameter lists.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 pub fn execute_tool(
     tool_name: &str,
     params: &Dict,

@@ -109,7 +109,6 @@ fn int(value: &Json) -> Option<i64> {
 /// `chatgpt_settings_action(storage_root, action, model)`: a small allowlist of account
 /// actions; credentials never cross this boundary. `open` is `open_in_browser`; `now` stamps a
 /// saved model.
-#[allow(clippy::too_many_arguments)]
 pub fn chatgpt_settings_action(
     sources: ConfigSources<'_>,
     storage_root: &Path,

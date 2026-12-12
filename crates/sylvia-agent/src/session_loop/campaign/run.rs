@@ -550,7 +550,10 @@ impl CampaignSessionLoop {
     }
 
     /// The attempt, the provider's events, and the completion.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     async fn provider_attempt(
         &self,
         request: &SessionRunRequest,
