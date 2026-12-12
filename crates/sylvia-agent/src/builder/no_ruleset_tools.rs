@@ -76,15 +76,15 @@ fn upsert(items: &mut Vec<Json>, added: &[Json]) {
 // ---- check_no_ruleset_plan ----
 
 /// What a passing check found, for Builder.
-fn passed(found: &NoRulesetCheck) -> JsonMap {
-    let mut answer = JsonMap::new();
-    answer.insert("success".into(), Json::Bool(true));
-    answer.insert("acts".into(), Json::from(found.acts));
-    answer.insert("plan_entities".into(), Json::from(found.plan_entities));
-    answer.insert("world_entities".into(), Json::from(found.world.entities.len()));
-    answer.insert("world_notes".into(), Json::from(found.world.facts.len()));
-    answer.insert("sources".into(), Json::from(found.sources));
-    answer
+fn passed(found: &NoRulesetCheck) -> Json {
+    json!({
+        "success": true,
+        "acts": found.acts,
+        "plan_entities": found.plan_entities,
+        "world_entities": found.world.entities.len(),
+        "world_notes": found.world.facts.len(),
+        "sources": found.sources,
+    })
 }
 
 fn check(workspace: &Path) -> Json {
@@ -98,7 +98,7 @@ fn check(workspace: &Path) -> Json {
         Err(message) => return failure(&message),
     };
     match check_no_ruleset_workspace(&files, &closure) {
-        Ok(found) => Json::Object(passed(&found)),
+        Ok(found) => passed(&found),
         Err(error) => failure(error.message()),
     }
 }
@@ -322,14 +322,13 @@ fn propose(workspace: &Path, params: &JsonMap) -> Json {
         });
         write_json(&workspace.join(PROPOSAL_FILE), &proposal)?;
         let mut answer = passed(&checked);
-        answer.insert("proposed".into(), Json::Bool(true));
-        answer.insert("alternatives".into(), Json::from(alternatives.len()));
-        answer.insert("companions".into(), Json::from(companions.len()));
-        answer.insert(
-            "next".into(),
-            Json::from("The player now sees the proposal. If they ask for changes, make them, check again and propose again."),
+        answer["proposed"] = Json::Bool(true);
+        answer["alternatives"] = Json::from(alternatives.len());
+        answer["companions"] = Json::from(companions.len());
+        answer["next"] = Json::from(
+            "The player now sees the proposal. If they ask for changes, make them, check again and propose again.",
         );
-        Ok(Json::Object(answer))
+        Ok(answer)
     })();
     proposal.unwrap_or_else(|message| failure(&message))
 }

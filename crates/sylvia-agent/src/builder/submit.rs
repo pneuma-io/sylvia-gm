@@ -376,10 +376,7 @@ impl SharedSelection {
 
 /// A successful source selection's answer, with the references it captured.
 fn selected(references: JsonMap) -> Json {
-    let mut answer = JsonMap::new();
-    answer.insert("success".into(), Json::Bool(true));
-    answer.insert("references".into(), Json::Object(references));
-    Json::Object(answer)
+    serde_json::json!({"success": true, "references": references})
 }
 
 impl SourceSelection for SharedSelection {
