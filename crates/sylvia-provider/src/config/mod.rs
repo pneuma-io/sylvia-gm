@@ -1,16 +1,16 @@
-//! Configuration: `src/sylvia_gm/config`.
+//! Configuration.
 //!
-//! - [`env`]: `_env.py`, the `SYLVIA_GM_` overrides, over an [`env::Environment`] snapshot.
-//! - [`merge`]: `_merge.py`, `deep_merge`.
-//! - [`resolver`]: `_resolver.py`, `${VAR}` resolution.
-//! - [`protection`]: `_credential_protection.py`, current-user DPAPI on Windows and the
+//! - [`env`](mod@env): the process environment and the `SYLVIA_GM_` overrides read from it.
+//! - [`merge`]: merging one settings document over another.
+//! - [`resolver`]: `${VAR}` references in settings text.
+//! - [`protection`]: saved credentials sealed with current-user DPAPI on Windows and the
 //!   AES-256-GCM key file on Linux.
-//! - [`user_settings`]: `_user_settings.py`, the owner-local `config.yaml`.
-//! - [`loader`]: `loader.py`, `load_config` and the configuration model.
-//! - [`host_browser`]: `_host_browser.py`, opening an address in the person's browser.
-//! - [`presets`] and [`provider_settings`]: the read-only part of `provider_settings.py`.
+//! - [`user_settings`]: the owner-local `config.yaml`.
+//! - [`loader`]: [`load_config`] and the configuration model.
+//! - [`host_browser`]: opening an address in the person's browser.
+//! - [`presets`] and [`provider_settings`]: the shipped services and the Models page's reads.
 //!
-//! Documents are [`Data`] trees, the values `yaml.safe_load` returns.
+//! Documents are [`Data`] trees, as YAML is read.
 
 pub mod chatgpt_settings;
 pub mod claude_settings;
@@ -168,8 +168,8 @@ impl From<crate::openai_compat::BuildError> for ConfigFailure {
     }
 }
 
-/// `CONFIG_LOCK`, Python's process-wide `threading.RLock` around every settings read and write.
-/// It is reentrant: a settings write that loads the configuration takes it again.
+/// The process-wide lock around every settings read and write. It is reentrant: a settings
+/// write that loads the configuration takes it again.
 pub struct ConfigLock {
     state: Mutex<(Option<ThreadId>, usize)>,
     released: Condvar,
@@ -185,7 +185,7 @@ impl ConfigLock {
         Self { state: Mutex::new((None, 0)), released: Condvar::new() }
     }
 
-    /// `with CONFIG_LOCK:`.
+    /// Hold the lock until the guard is dropped.
     pub fn acquire(&self) -> ConfigGuard<'_> {
         let me = std::thread::current().id();
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

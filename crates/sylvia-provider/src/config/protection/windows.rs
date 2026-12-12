@@ -1,9 +1,9 @@
-//! Current-user DPAPI (`_dpapi`): `CryptProtectData` and `CryptUnprotectData` with
+//! Current-user DPAPI: `CryptProtectData` and `CryptUnprotectData` with
 //! `CRYPTPROTECT_UI_FORBIDDEN` only (never machine scope), no description, no entropy.
 //!
 //! The only unsafe code is the inner `ffi` module (approved under rule 9 of
-//! `docs/rust-port/README.md`). Native error details are never exposed: a failure is
-//! Python's message.
+//! `docs/rust-port/README.md`). Native error details are never exposed: a failure is one of
+//! Sylvia's own messages.
 
 use super::{OVERSIZE_MESSAGE, SECRET_BYTE_LIMIT, UNAVAILABLE_MESSAGE};
 use crate::config::ConfigFailure;
@@ -74,7 +74,7 @@ mod ffi {
     }
 }
 
-/// `_dpapi(value, decrypt=...)`.
+/// Protect `value`, or with `decrypt` open it.
 pub(crate) fn dpapi(value: &[u8], decrypt: bool) -> Result<Vec<u8>, ConfigFailure> {
     let mut input = value.to_vec();
     let output = ffi::run(&mut input, decrypt);

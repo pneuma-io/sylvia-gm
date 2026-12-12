@@ -1,4 +1,4 @@
-//! The Linux key file (`_key_file_seal` and its helpers): AES-256-GCM under a 32-byte per-user
+//! The Linux key file: AES-256-GCM under a 32-byte per-user
 //! key in `<state>/sylvia-gm/credential-key`, where state is an absolute `XDG_STATE_HOME` or
 //! `~/.local/state`.
 //!
@@ -23,7 +23,7 @@ const TAG_BYTES: usize = 16;
 const ASSOCIATED_DATA: &[u8] = b"sylvia-gm:linux-user-key-file:v1";
 const PROTECT_FAILED: &str = "Saved credential protection failed";
 
-/// Why a key-file step failed; never shown (Python's message replaces it).
+/// Why a key-file step failed; never shown (one of Sylvia's own messages replaces it).
 #[derive(Debug)]
 enum Failure {
     Missing,
@@ -48,7 +48,7 @@ pub struct KeyFile {
 }
 
 impl KeyFile {
-    /// `_key_folder()` from the process environment, read now as Python reads it per call.
+    /// The key folder, from the process environment as it is now.
     pub fn current() -> Self {
         let configured = std::env::var_os("XDG_STATE_HOME").unwrap_or_default();
         let state = if Path::new(&configured).is_absolute() {
@@ -65,7 +65,7 @@ impl KeyFile {
         Self { folder: folder.is_absolute().then_some(folder) }
     }
 
-    /// `_key_file_seal(value, decrypt=...)`.
+    /// Seal `value`, or with `decrypt` open it.
     pub fn seal(&self, value: &[u8], decrypt: bool) -> Result<Vec<u8>, ConfigFailure> {
         let result = if decrypt { self.open_sealed(value) } else { self.seal_new(value) };
         let result = result
@@ -95,7 +95,7 @@ impl KeyFile {
         seal_with(&key, &nonce, value)
     }
 
-    /// `_user_key(create=...)`: read the key under the folder lock; only protection may create
+    /// Read the key under the folder lock; only protection may create
     /// a missing one.
     fn user_key(&self, create: bool) -> Result<Vec<u8>, Failure> {
         let folder = self.open_key_folder(create)?;
@@ -112,7 +112,7 @@ impl KeyFile {
         read_key(&folder)
     }
 
-    /// `_open_key_folder(create=...)`.
+    /// Open the key folder, creating it first with `create`.
     fn open_key_folder(&self, create: bool) -> Result<OwnedFd, Failure> {
         let folder = self.folder.as_deref().ok_or(Failure::Other)?;
         if create {
@@ -160,7 +160,7 @@ fn home() -> PathBuf {
     }
 }
 
-/// `_create_private_folders`: make each missing folder with mode 0700 (an existing one is
+/// Make each missing folder with mode 0700 (an existing one is
 /// never changed, and one created meanwhile is fine).
 fn create_private_folders(folder: &Path) -> Result<(), Failure> {
     let mut missing = Vec::new();
@@ -183,7 +183,7 @@ fn create_private_folders(folder: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-/// `_read_key`: through the folder, never following a link; `Missing` only if absent.
+/// Read the key through the folder, never following a link; `Missing` only if absent.
 fn read_key(folder: &OwnedFd) -> Result<Vec<u8>, Failure> {
     let descriptor = fs::openat(
         folder,
@@ -215,7 +215,7 @@ fn read_key(folder: &OwnedFd) -> Result<Vec<u8>, Failure> {
     Ok(key)
 }
 
-/// `_create_key`: write a random key under a temporary name, then link it into place; losing
+/// Write a random key under a temporary name, then link it into place; losing
 /// a race leaves the other process's key, which is read instead.
 fn create_key(folder: &OwnedFd) -> Result<(), Failure> {
     let mut suffix = [0u8; 8];
@@ -253,14 +253,14 @@ fn create_key(folder: &OwnedFd) -> Result<(), Failure> {
     Ok(())
 }
 
-/// `_TEMPORARY_NAME.fullmatch(name)`: `.credential-key-` and 16 lower-case hex digits, `.tmp`.
+/// A temporary key name: `.credential-key-` and 16 lower-case hex digits, `.tmp`.
 fn is_temporary_name(name: &[u8]) -> bool {
     let Some(rest) = name.strip_prefix(b".credential-key-") else { return false };
     let Some(hex) = rest.strip_suffix(b".tmp") else { return false };
     hex.len() == 16 && hex.iter().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
 }
 
-/// `_remove_interrupted_temporaries`: under the exclusive lock, clear temporaries a killed
+/// Under the exclusive lock, clear temporaries a killed
 /// creation left behind. The key itself is never touched.
 fn remove_interrupted_temporaries(folder: &OwnedFd) {
     let Ok(listing) = fs::Dir::read_from(folder.as_fd()) else { return };
@@ -332,7 +332,7 @@ mod tests {
         assert!(!is_temporary_name(b"credential-key"));
     }
 
-    /// The bytes Python's `AESGCM` writes for a fixed key and nonce
+    /// The bytes 0.4.1 wrote for a fixed key and nonce
     /// (`tests/vectors/credential_vectors.json`), so each side opens the other's envelopes.
     #[test]
     fn sealing_matches_python_bytes() {

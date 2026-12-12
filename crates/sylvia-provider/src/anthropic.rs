@@ -3,7 +3,7 @@
 //! locked anthropic SDK (0.122.0) it relies on: the request the SDK sends, how it reads responses
 //! and stream events, and its status errors. Lane 5, on lane 4's split.
 //!
-//! Responses and events are read as the SDK builds them ([`crate::sdk_models`], from
+//! Responses and events are read as the SDK builds them (`crate::sdk_models`, from
 //! `anthropic_models.json`). The request carries Sylvia's `User-Agent` and none of the SDK's
 //! identity headers (differences row 8); its protocol headers (`X-Api-Key` or the OpenCode bearer,
 //! `anthropic-version`, `anthropic-beta`) are sent as Python sends them.
