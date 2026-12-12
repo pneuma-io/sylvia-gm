@@ -16,7 +16,7 @@ use sylvia_domain::authority::{validate_authority_identity, validate_authority_i
 use sylvia_domain::json_read::is_set;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::player_actions::{player_control_origin, PLAYER_ACTION_ORIGIN};
+use sylvia_domain::player_actions::{control_kind, player_control_origin, ControlKind, PLAYER_ACTION_ORIGIN};
 use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_domain::value_ops::py_type_name;
@@ -719,7 +719,7 @@ async fn resolve<O: SequenceOwner>(
     selection: &Json,
 ) -> SequenceResult<ResolvedControl> {
     player_control_origin(source, snapshot.state.revision, selection, None)?;
-    if source.get("kind").and_then(Json::as_str) == Some("panel") {
+    if control_kind(source) == Some(ControlKind::Panel) {
         owner.resolve_panel_control(snapshot, source, selection).await
     } else {
         owner.resolve_card_control(snapshot, source, selection).await
