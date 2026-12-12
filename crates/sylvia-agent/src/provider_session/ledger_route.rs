@@ -112,9 +112,25 @@ struct Measured {
 }
 
 impl Measured {
-    /// Whether this plan is the one for `projected` with `tools` after `commits` commits.
-    fn plans(&self, projected: &[JsonMap], commits: u64, tools: Option<&[Json]>) -> bool {
-        self.projected == projected && self.commits == commits && self.tools.as_deref() == tools
+    /// The frame for `projected` with `tools` after `commits` commits: the held plan's own when it
+    /// was made for that same request, otherwise a fresh one from `replan`.
+    fn frame_for<E>(
+        held: Option<Self>,
+        projected: &[JsonMap],
+        commits: u64,
+        tools: Option<&[Json]>,
+        replan: impl FnOnce() -> Result<WireFrame, E>,
+    ) -> Result<WireFrame, E> {
+        match held {
+            Some(held)
+                if held.projected == projected
+                    && held.commits == commits
+                    && held.tools.as_deref() == tools =>
+            {
+                Ok(held.frame)
+            }
+            _ => replan(),
+        }
     }
 }
 
@@ -440,10 +456,9 @@ impl ProviderSessionAdapter {
                     })?;
                     let held = lock(&measured).take();
                     let commits = lock(&ledger).commits;
-                    let frame = match held {
-                        Some(held) if held.plans(&projected, commits, tools.as_deref()) => held.frame,
-                        _ => plan(&canonical(&projected)?, tools.as_deref())?.0,
-                    };
+                    let frame = Measured::frame_for(held, &projected, commits, tools.as_deref(), || {
+                        Ok(plan(&canonical(&projected)?, tools.as_deref())?.0)
+                    })?;
                     if let (Some(record), true) = (&frame.record, persistent) {
                         // Durable before the request leaves: replay after a restart rehydrates
                         // the same journal, with native continuation still attached by reference.
@@ -736,12 +751,24 @@ mod tests {
     fn a_measured_plan_is_reused_only_for_the_same_request() {
         let projected = vec![message("a")];
         let tools = vec![json!({"name": "roll"})];
-        let held =
-            Measured { projected: projected.clone(), commits: 2, tools: Some(tools.clone()), frame: frame() };
-        assert!(held.plans(&projected, 2, Some(&tools)));
-        assert!(!held.plans(&[message("b")], 2, Some(&tools)));
-        assert!(!held.plans(&projected, 3, Some(&tools)));
-        assert!(!held.plans(&projected, 2, None));
+        let held = || {
+            let mut frame = frame();
+            frame.prefix_sha256 = "measured".to_owned();
+            Some(Measured { projected: projected.clone(), commits: 2, tools: Some(tools.clone()), frame })
+        };
+        let replan = || -> Result<WireFrame, ()> {
+            let mut frame = frame();
+            frame.prefix_sha256 = "replanned".to_owned();
+            Ok(frame)
+        };
+        let chosen = |held, projected: &[JsonMap], commits, tools| {
+            Measured::frame_for(held, projected, commits, tools, replan).unwrap().prefix_sha256
+        };
+        assert_eq!(chosen(held(), &projected, 2, Some(&tools)), "measured");
+        assert_eq!(chosen(held(), &[message("b")], 2, Some(&tools)), "replanned");
+        assert_eq!(chosen(held(), &projected, 3, Some(&tools)), "replanned");
+        assert_eq!(chosen(held(), &projected, 2, None), "replanned");
+        assert_eq!(chosen(None, &projected, 2, Some(&tools)), "replanned");
     }
 
     #[test]
