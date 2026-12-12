@@ -10,7 +10,6 @@ pub mod file_response;
 pub mod host;
 pub mod owner;
 
-use crate::commands::REGISTRY;
 use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -51,9 +50,9 @@ pub const WRAPPED: &[&str] = &[
     "append_campaign_sequel",
 ];
 
-/// `COMMANDS` (`WEBUI_COMMANDS`): the owner commands the browser may call.
+/// The owner commands the browser may call.
 pub fn is_webui_command(method: &str) -> bool {
-    REGISTRY.iter().any(|command| command.webui && command.name == method)
+    crate::method::Method::parse(method).is_some_and(crate::method::Method::webui)
 }
 
 /// The code [`WebUIError::unhandled`] carries; no Python error uses it.

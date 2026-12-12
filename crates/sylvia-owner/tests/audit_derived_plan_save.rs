@@ -195,12 +195,10 @@ async fn a_used_customization_saves_a_reusable_sibling_as_pythons_owner() {
         owner_id: record["owner_id"].as_str().unwrap().to_owned(),
         storage_root: storage.clone(),
         handshake_verified: true,
-        method: String::new(),
         gm_system_prompt: None,
         leases: sylvia_owner::leases::Leases::with_defaults(store.clone()),
         store: store.clone(),
         providers: None,
-        session_loop: None,
         campaign_loop: None,
         bundled: Arc::clone(&bundled),
         record_provider_warning: Arc::new(|_: &str| {}),
@@ -212,7 +210,9 @@ async fn a_used_customization_saves_a_reusable_sibling_as_pythons_owner() {
     let mut failures = Vec::new();
     for (index, run) in record["runs"].as_array().unwrap().iter().enumerate() {
         let params: JsonMap = run["params"].as_object().unwrap().clone();
-        let got = match dispatch(&context, "save_reusable_campaign_plan", &params).await {
+        let got = match dispatch(&context, sylvia_owner::method::Method::SaveReusableCampaignPlan, &params)
+            .await
+        {
             Ok(value) => json!({"ok": value}),
             Err(Failure::Rejected(error)) => {
                 json!({"error": error.error_type.unwrap_or("CommandRejected"), "code": error.code, "message": error.message})

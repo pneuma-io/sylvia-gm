@@ -37,13 +37,17 @@ fn page_integer(value: &Json, refused: i64) -> i64 {
 /// display history (a page of it for `session_history_page`, read after the activity basis so
 /// a completed result includes its final prose), its private-thinking index, the loop's live
 /// projections, and its reasoning, speed and model state.
-pub async fn handle_session_context(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub async fn handle_session_context(
+    ctx: &DispatchContext,
+    method: crate::method::Method,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     use crate::owner_json::{json_value, session_messages_value};
     let session_id = crate::commands::params::required(params, "session_id")?;
     let session_loop = campaign_loop(ctx)?;
     let activity = session_loop.builder_activity(&session_id, None).await?;
     let mut page_fields = JsonMap::new();
-    let (display_session, display_messages) = if ctx.method == "session_history_page" {
+    let (display_session, display_messages) = if method == crate::method::Method::SessionHistoryPage {
         let before = match params.get("before_sequence") {
             None | Some(Json::Null) => None,
             Some(value) => Some(page_integer(value, 0)),

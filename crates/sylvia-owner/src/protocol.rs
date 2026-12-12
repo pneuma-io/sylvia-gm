@@ -1,10 +1,9 @@
-//! The owner's bounded line protocol: `_read_message` and `_write_message` in Python.
+//! The owner's bounded line protocol: one JSON object per line each way.
 
 use std::io::{BufRead, Read, Write};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
-/// `_MAX_MESSAGE_BYTES`.
 pub const MAX_MESSAGE_BYTES: usize = 67_108_864;
 
 /// What reading one line produced.
@@ -14,22 +13,19 @@ pub enum Frame {
     Message(JsonMap),
     /// Input ended cleanly between messages.
     End,
-    /// `OwnerProtocolError`: the line was read but is not a usable message. The owner answers
-    /// with `invalid_owner_request` and keeps running.
+    /// The line was read but is not a usable message. The owner answers with
+    /// `invalid_owner_request` and keeps running.
     Invalid(&'static str),
-    /// `OwnerFramingError` or a decoding failure: the stream itself can no longer be trusted.
-    /// Python lets this end the owner.
+    /// The stream itself can no longer be trusted, which ends the owner.
     Fatal(&'static str),
-    /// A raw line for the recovery-only owner, which reads its own bounded requests
-    /// (`recovery_service._read`): the line, the end of input, or a stream that is not strict
-    /// UTF-8.
+    /// A raw line for the recovery-only owner, which reads its own bounded requests: the line,
+    /// the end of input, or a stream that is not strict UTF-8.
     Raw(crate::desktop_update::recovery_service::RecoveryLine),
 }
 
-/// `stream.readline(65537)` on the recovery-only owner's text input: up to and including the
-/// next newline, decoded as strict UTF-8. Python stops at 65,537 characters; a line that long
-/// is refused afterwards either way, so reading stops at the newline or at four bytes per
-/// character past that bound.
+/// One line of the recovery-only owner's input, up to and including the next newline, decoded as
+/// strict UTF-8. A line over 65,537 characters is refused afterwards, so reading stops at the
+/// newline or at four bytes per character past that bound.
 pub fn read_raw_line(input: &mut impl BufRead) -> crate::desktop_update::recovery_service::RecoveryLine {
     use crate::desktop_update::recovery_service::RecoveryLine;
     let mut line = Vec::new();
@@ -44,7 +40,7 @@ pub fn read_raw_line(input: &mut impl BufRead) -> crate::desktop_update::recover
     }
 }
 
-/// Read one message. Mirrors `_read_message`, including its limits.
+/// Read one message.
 pub fn read_message(input: &mut impl BufRead) -> Frame {
     let mut line = Vec::new();
     // One byte past the limit is enough to tell "too long" from "exactly at the limit".
@@ -57,7 +53,7 @@ pub fn read_message(input: &mut impl BufRead) -> Frame {
     if line.len() > MAX_MESSAGE_BYTES || line.last() != Some(&b'\n') {
         return Frame::Fatal("Owner message exceeds the bounded line protocol");
     }
-    // Python reads stdin as strict UTF-8; a bad byte raises outside the protocol errors.
+    // A byte that isn't strict UTF-8 ends the owner, unlike a malformed message.
     let Ok(text) = std::str::from_utf8(&line) else {
         return Frame::Fatal("Owner input is not valid UTF-8");
     };
@@ -68,8 +64,7 @@ pub fn read_message(input: &mut impl BufRead) -> Frame {
     }
 }
 
-/// Write one message: compact, ASCII-only, newline-terminated, flushed. Mirrors
-/// `_write_message` byte for byte.
+/// Write one message: compact, ASCII-only, newline-terminated, flushed.
 pub fn write_message(output: &mut impl Write, payload: &Json) -> std::io::Result<()> {
     let mut line = json::dumps(payload, Dump::WIRE);
     line.push('\n');

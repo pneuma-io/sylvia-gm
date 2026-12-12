@@ -210,12 +210,10 @@ async fn lifecycle_commands_answer_as_pythons_runs() {
         owner_id: "lifecycle-test".into(),
         storage_root: folder.clone(),
         handshake_verified: true,
-        method: String::new(),
         gm_system_prompt: None,
         leases: crate::leases::Leases::with_defaults(store.clone()),
         store,
         providers: None,
-        session_loop: None,
         campaign_loop: None,
         bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
@@ -229,7 +227,12 @@ async fn lifecycle_commands_answer_as_pythons_runs() {
         }
         let method = run["op"].as_str().unwrap();
         let label = format!("{method} {}", run["operation_id"]);
-        let reply = crate::dispatch::dispatch(&context, method, &lifecycle_params(run)).await;
+        let reply = crate::dispatch::dispatch(
+            &context,
+            crate::method::Method::parse(method).expect("a known method"),
+            &lifecycle_params(run),
+        )
+        .await;
         let want = &run["outcome"];
         let protocol = if run["operation_id"] == "" {
             Some("operation_id must be a nonempty string")
@@ -268,8 +271,12 @@ async fn lifecycle_commands_answer_as_pythons_runs() {
         params.insert("campaign_id".into(), "campaign-story".into());
         params.insert("expected_revision".into(), 0.into());
         params.insert(key.into(), value);
-        let Err(crate::dispatch_types::Failure::Rejected(error)) =
-            crate::dispatch::dispatch(&context, method, &params).await
+        let Err(crate::dispatch_types::Failure::Rejected(error)) = crate::dispatch::dispatch(
+            &context,
+            crate::method::Method::parse(method).expect("a known method"),
+            &params,
+        )
+        .await
         else {
             panic!("{method} must refuse {key}")
         };
@@ -387,12 +394,10 @@ async fn purges_answer_and_leave_the_workspace_as_pythons_handler_does() {
         owner_id: "purge-test".into(),
         storage_root: folder.clone(),
         handshake_verified: true,
-        method: String::new(),
         gm_system_prompt: None,
         leases: crate::leases::Leases::with_defaults(store.clone()),
         store,
         providers: None,
-        session_loop: None,
         campaign_loop: None,
         bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
@@ -428,7 +433,12 @@ async fn purges_answer_and_leave_the_workspace_as_pythons_handler_does() {
             } else {
                 None
             };
-            let reply = crate::dispatch::dispatch(&context, method, &params).await;
+            let reply = crate::dispatch::dispatch(
+                &context,
+                crate::method::Method::parse(method).expect("a known method"),
+                &params,
+            )
+            .await;
             drop(work);
             *armed.lock().unwrap() = None;
             match reply {
@@ -527,12 +537,10 @@ async fn exports_answer_and_publish_as_pythons_handler_does() {
         owner_id: "export-test".into(),
         storage_root: folder.clone(),
         handshake_verified: true,
-        method: String::new(),
         gm_system_prompt: None,
         leases: crate::leases::Leases::with_defaults(store.clone()),
         store,
         providers: None,
-        session_loop: None,
         campaign_loop: None,
         bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
@@ -544,10 +552,15 @@ async fn exports_answer_and_publish_as_pythons_handler_does() {
         let method = run["op"].as_str().unwrap();
         let label = format!("#{index} {method}");
         let want = &run["outcome"];
-        let mut asked = context.clone();
-        asked.method = method.to_owned();
+        let asked = context.clone();
         let params = run["params"].as_object().unwrap().clone();
-        match crate::dispatch::dispatch(&asked, method, &params).await {
+        match crate::dispatch::dispatch(
+            &asked,
+            crate::method::Method::parse(method).expect("a known method"),
+            &params,
+        )
+        .await
+        {
             Ok(mut value) => {
                 if let Some(path) = value.get("artifact_path").and_then(Json::as_str).map(str::to_owned) {
                     // Python records the path relative to the resolved storage root.
@@ -659,12 +672,10 @@ async fn recoveries_answer_and_store_as_pythons_handlers_do() {
             owner_id: "recovery-test".into(),
             storage_root: folder.clone(),
             handshake_verified: true,
-            method: String::new(),
             gm_system_prompt: None,
             leases: crate::leases::Leases::with_defaults(store.clone()),
             store,
             providers: None,
-            session_loop: None,
             campaign_loop: None,
             bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
                 sylvia_app::bundled_packages::BundledSources::from_repository_root(
@@ -705,10 +716,14 @@ async fn recoveries_answer_and_store_as_pythons_handlers_do() {
                     *value = text.replace("<root>", &root).into();
                 }
             }
-            let mut asked = context.clone();
-            asked.method = method.to_owned();
+            let asked = context.clone();
             *armed.lock().unwrap() = run["fault"].as_str().map(str::to_owned);
-            let reply = crate::dispatch::dispatch(&asked, method, &params).await;
+            let reply = crate::dispatch::dispatch(
+                &asked,
+                crate::method::Method::parse(method).expect("a known method"),
+                &params,
+            )
+            .await;
             *armed.lock().unwrap() = None;
             let got = match reply {
                 Ok(value) => serde_json::json!({ "ok": value }),

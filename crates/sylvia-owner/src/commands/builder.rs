@@ -176,9 +176,13 @@ pub async fn handle_delete_builder_chat(ctx: &DispatchContext, params: &JsonMap)
 /// `session_loop.set_builder_chat_archived(session_id, archived=...)`. The loop refuses while the
 /// chat has admitted or queued work and holds its state across lane 3's write, as Python holds
 /// `_active_lock`; the write runs on a blocking thread so no runtime worker waits under the lock.
-pub async fn handle_archive_builder_chat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub async fn handle_archive_builder_chat(
+    ctx: &DispatchContext,
+    method: crate::method::Method,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     let session_id = required(params, "session_id")?;
-    let archived = ctx.method == "archive_builder_chat";
+    let archived = method == crate::method::Method::ArchiveBuilderChat;
     let session_loop = std::sync::Arc::clone(crate::commands::sessions::common::campaign_loop(ctx)?);
     let store = ctx.store.clone();
     let runtime = tokio::runtime::Handle::current();

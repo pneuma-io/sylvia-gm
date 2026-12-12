@@ -11,7 +11,6 @@
 //! build writes `packaged` and a debug build, the counterpart of running from source, writes
 //! `source`.
 
-use crate::commands::REGISTRY;
 use crate::util::{python_round1, uuid4_hex};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -128,9 +127,9 @@ const ERROR_TYPES: &[&str] = &[
     "none",
 ];
 
-/// `OPERATIONS`: the registry commands recorded by diagnostics (`DIAGNOSTIC_OPERATIONS`).
+/// The operations recorded under their own name.
 fn is_operation(name: &str) -> bool {
-    REGISTRY.iter().any(|command| command.diagnostics && command.name == name)
+    crate::method::Method::parse(name).is_some_and(crate::method::Method::diagnostics)
         || STARTUP_STEPS.contains(&name)
 }
 

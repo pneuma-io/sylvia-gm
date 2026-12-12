@@ -11,10 +11,7 @@ use sylvia_base::{CodedResult, Json, JsonMap};
 /// error.
 pub(crate) fn store_error(error: sylvia_store::StoreError) -> sylvia_base::CodedError {
     if let sylvia_store::StoreError::NotPorted(what) = &error {
-        return sylvia_base::CodedError::new(
-            crate::dispatch_types::PORT_PENDING,
-            format!("not yet ported: {what}"),
-        );
+        return sylvia_base::CodedError::new("rust_port_pending", format!("not yet ported: {what}"));
     }
     error.rejection().unwrap_or_else(|| sylvia_base::CodedError::new("internal_error", error.to_string()))
 }
