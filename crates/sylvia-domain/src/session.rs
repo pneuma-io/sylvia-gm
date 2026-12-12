@@ -1,8 +1,8 @@
-//! `domain/session.py`: rules-neutral Builder and DM session records.
+//! Rules-neutral Builder and DM session records.
 //!
-//! Validated records keep their fields private behind `new`, which runs Python's
-//! `__post_init__` checks in the same order with the same messages. Plain records keep public
-//! fields. Every error is a `ValueError` (or the `TypeError` of `owned_payload`).
+//! Validated records keep their fields private behind `new`, which runs the checks in a fixed
+//! order and fails with the first message. Plain records keep public fields. Every error is a
+//! `ValueError` (or the `TypeError` of `owned_payload`).
 
 use crate::authority::{
     canonical_payload_is_safe, owned_payload, str_enum, validate_authority_identity, WriterRole,
@@ -13,7 +13,6 @@ use serde_json::json;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, text, Json, JsonMap};
 
-/// `BUILDER_SKILLS`.
 pub const BUILDER_SKILLS: &[&str] = &["BUILD RULESET", "BUILD CAMPAIGN SETTING", "BUILD CAMPAIGN PLAN"];
 
 str_enum! {
@@ -97,7 +96,7 @@ pub struct BuilderDMHandoff {
 }
 
 impl BuilderDMHandoff {
-    /// `BuilderDMHandoff(...)` with Python's checks, in Python's order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn new(fields: BuilderDMHandoffFields) -> DomainResult<Self> {
         for (text, label) in [
             (&fields.handoff_id, "Builder-to-DM handoff identity"),
@@ -184,7 +183,7 @@ pub struct CampaignPlanFields {
     pub package_lock_id: String,
     pub source_session_id: String,
     pub content_sha256: String,
-    /// Any JSON value; Python requires an object (`owned_payload`).
+    /// Any JSON value; validation requires an object (`owned_payload`).
     pub content: Json,
     pub provenance_evidence_ids: Vec<String>,
     pub validation_outcome: PlanValidationOutcome,
@@ -202,7 +201,7 @@ pub struct CampaignPlan {
 }
 
 impl CampaignPlan {
-    /// `CampaignPlan(...)` with Python's checks, in Python's order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn new(fields: CampaignPlanFields) -> DomainResult<Self> {
         validate_authority_identity(&fields.plan_id, "Campaign Plan identity", false)?;
         validate_authority_identity(&fields.campaign_id, "Campaign identity", false)?;
@@ -270,7 +269,7 @@ pub fn campaign_plan_payload_sha256(request: &CampaignPlanRequest) -> DomainResu
     })))
 }
 
-/// The fields of a [`SessionRecord`], before validation, with Python's defaults in [`Default`].
+/// The fields of a [`SessionRecord`], before validation, with their defaults in [`Default`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionRecordFields {
     pub session_id: String,
@@ -318,7 +317,7 @@ fn native_setting_name(text: &str) -> bool {
 }
 
 impl SessionRecord {
-    /// `SessionRecord(...)` with Python's checks, in Python's order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn new(fields: SessionRecordFields) -> DomainResult<Self> {
         validate_authority_identity(&fields.session_id, "Agent session identity", false)?;
         for preference in [&fields.reasoning_effort, &fields.reasoning_effort_once].into_iter().flatten() {
@@ -400,7 +399,7 @@ pub fn agent_session_payload_sha256(record: &SessionRecord) -> String {
     canonical_sha256(&payload)
 }
 
-/// `len(text) != 64 or any(c not in "0123456789abcdef")`.
+/// Whether `text` is 64 lowercase hexadecimal digits.
 fn lowercase_sha(text: &str) -> bool {
     text::len(text) == 64 && text.chars().all(|c| "0123456789abcdef".contains(c))
 }
@@ -417,7 +416,7 @@ pub struct BuilderEvidence {
 }
 
 impl BuilderEvidence {
-    /// Python's `__post_init__` checks, in order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn validated(self) -> DomainResult<Self> {
         validate_authority_identity(&self.evidence_id, "evidence_id", false)?;
         if !lowercase_sha(&self.content_sha256) {
@@ -437,7 +436,6 @@ impl BuilderEvidence {
         Ok(self)
     }
 
-    /// `payload()`.
     pub fn payload(&self) -> JsonMap {
         let value = json!({
             "evidence_id": self.evidence_id,
@@ -460,12 +458,12 @@ pub struct ChildEvidence {
     pub content_sha256: String,
     pub safe_summary: String,
     pub claims: Vec<String>,
-    /// Python's default is `false`, and `true` is refused.
+    /// Defaults to `false`; `true` is refused.
     pub authoritative: bool,
 }
 
 impl ChildEvidence {
-    /// Python's `__post_init__` checks, in order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn validated(self) -> DomainResult<Self> {
         validate_authority_identity(&self.evidence_id, "evidence_id", false)?;
         validate_authority_identity(&self.child_session_id, "child_session_id", false)?;
@@ -483,7 +481,6 @@ impl ChildEvidence {
         Ok(self)
     }
 
-    /// `payload()`.
     pub fn payload(&self) -> JsonMap {
         let value = json!({
             "evidence_id": self.evidence_id,
@@ -509,7 +506,7 @@ pub struct SessionMessage {
 }
 
 impl SessionMessage {
-    /// `SessionMessage(...)` with Python's checks, in Python's order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn new(
         session_id: impl Into<String>,
         sequence: i64,
@@ -599,7 +596,7 @@ pub struct BuilderChatRecord {
 }
 
 impl BuilderChatRecord {
-    /// `BuilderChatRecord(...)` with Python's checks, in Python's order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn new(
         session: SessionRecord,
         display_name: impl Into<String>,
@@ -632,7 +629,6 @@ impl BuilderChatRecord {
     }
 }
 
-/// `builder_chat_payload_sha256(record)`.
 pub fn builder_chat_payload_sha256(record: &BuilderChatRecord) -> String {
     canonical_sha256(&json!({
         "session": agent_session_payload_sha256(&record.session),

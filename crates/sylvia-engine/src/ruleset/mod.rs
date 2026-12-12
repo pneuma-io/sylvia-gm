@@ -1,5 +1,4 @@
-//! The Ruleset validators: `runtime/_schema_validator.py`, `runtime/_parameter_declarations.py`
-//! and `runtime/_authoring_shape.py`, over YAML-loaded data (`sylvia_base::yaml::Data`).
+//! The Ruleset validators, over YAML-loaded data (`sylvia_base::yaml::Data`).
 
 pub mod action_guarantees;
 pub mod authoring_shape;

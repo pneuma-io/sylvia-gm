@@ -1,8 +1,8 @@
-//! `agent/_stateless_mcp.py`'s mechanics call: `StatelessMcpMechanics.execute_action` and
-//! `_execute_action`, with the server's `call_tool` handler for a Ruleset mechanic.
+//! The mechanics call: the client's steps and the server's `call_tool` handler for a Ruleset
+//! mechanic.
 //!
-//! As for the listing ([`super::listing`]), there is no protocol layer: the client's steps are
-//! run in Python's order against the server's handlers.
+//! As for the listing ([`super::listing`]), there is no protocol layer: the client's steps run in
+//! order against the server's handlers.
 //! 1. **The revalidation:** a `call_tool_revalidation` listing (its own Full Audit record) must
 //!    still hold the command's tool.
 //! 2. **The client's own listing:** the fresh client lists the tools once more before calling,
@@ -11,15 +11,15 @@
 //!    catalog and has the owner execute the command.
 //!    - A Ruleset refusal of a castable spell is renamed `spell_unavailable` with the castable
 //!      choices.
-//!    - An `AuthorityError` becomes `_safe_error`'s correction contract, and a `TypeError` or
-//!      `ValueError` the invalid-metadata contract (an error result, not an exception).
+//!    - An authority refusal becomes [`super::safe_error`]'s correction contract, and a malformed
+//!      value the invalid-metadata contract (an error result, not a failure).
 //! 4. **The client:** it records the `mcp_call_tool` Full Audit entry and reads the result back.
 //!    - A refusal becomes a `MechanicsRejected` (or the typed ownership, writer, revision and
 //!      idempotency errors) and is recorded as a mechanics diagnostic.
 //!    - A success becomes the receipt.
 //!
-//! An exception the server does not catch reaches Python's caller inside the client's
-//! exception groups, an internal fault ([`super::listing::listing_refusal`]'s shape).
+//! Any other failure reaches the caller as an internal fault
+//! ([`super::listing::listing_refusal`]'s shape).
 
 use super::listing::{self, castable_spell_ids, listing_refusal, wire_input_schema};
 use super::{safe_error, ModelMechanicsTool};
@@ -40,19 +40,26 @@ fn rejected(message: &str, code: &str) -> AuthorityFailure {
     CodedError::new(code, message).with_error_type("CommandRejected").into()
 }
 
-/// The first `limit` characters (code points), as Python's `text[:limit]`.
+/// A request identity, present and not padded.
+pub(super) fn meta_text(value: &str) -> Result<(), AuthorityFailure> {
+    if value.is_empty() || value != sylvia_base::text::strip(value) {
+        return Err(rejected("MCP request identity is invalid", "invalid_mcp_request_identity"));
+    }
+    Ok(())
+}
+
+/// The first `limit` characters (code points).
 fn prefix(text: &str, limit: usize) -> String {
     text.chars().take(limit).collect()
 }
 
-/// `_validation_issues_from_payload(value)`: the bounded correction contract read back, without
-/// accepting submitted values.
+/// The bounded correction contract read back, without accepting submitted values.
 pub fn validation_issues_from_payload(value: Option<&Json>) -> Vec<MechanicsValidationIssue> {
     let Some(Json::Array(raw_issues)) = value else { return Vec::new() };
     let text = |raw: &JsonMap, key: &str, limit: usize| {
         raw.get(key).and_then(Json::as_str).map(|value| prefix(value, limit))
     };
-    // `isinstance(value, int)`: a JSON integer, `true`/`false` included.
+    // A JSON integer; `true` and `false` read as 1 and 0.
     let integer = |raw: &JsonMap, key: &str| -> Option<serde_json::Number> {
         match raw.get(key) {
             Some(Json::Number(number)) if number.is_i64() || number.is_u64() => Some(number.clone()),
@@ -88,8 +95,8 @@ pub fn validation_issues_from_payload(value: Option<&Json>) -> Vec<MechanicsVali
     issues
 }
 
-/// `_castable_spell_refusal(error, schema, castable_spell_ids)`: a refused spell outside the
-/// castable choices, named with the castable spells the tool offers; `None` keeps the error.
+/// A refused spell outside the castable choices, named with the castable spells the tool offers;
+/// `None` keeps the error.
 pub fn castable_spell_refusal(
     message: &str,
     details: &MechanicsDetails,
@@ -129,14 +136,6 @@ pub fn castable_spell_refusal(
         derived_facts: Vec::new(),
     };
     Some(DomainError::mechanics_rejected(message, "spell_unavailable", details).expect("no refusal reasons"))
-}
-
-/// `_meta_text(meta, name)`: a request identity, present and not padded.
-fn meta_text(value: &str) -> Result<(), AuthorityFailure> {
-    if value.is_empty() || value != sylvia_base::text::strip(value) {
-        return Err(rejected("MCP request identity is invalid", "invalid_mcp_request_identity"));
-    }
-    Ok(())
 }
 
 /// The server's `call_tool` for a Ruleset mechanic, past the protocol check: the structured
@@ -201,7 +200,7 @@ async fn call_tool_body(
     for identity in [&command.action_id, &command.idempotency_key, &command.owner_id] {
         meta_text(identity)?;
     }
-    // `WriterRole(...)` accepts the command's writer; `_meta_revision` refuses a negative one.
+    // The writer is already typed; a negative revision is refused here.
     if command.expected_revision < 0 {
         return Err(rejected("MCP expected revision is invalid", "invalid_mcp_expected_revision"));
     }
@@ -364,7 +363,6 @@ fn refusal_from_payload(
         .unwrap_or("Mechanics authority rejected the operation.")
         .to_owned();
     let issues = validation_issues_from_payload(validation.and_then(|validation| validation.get("issues")));
-    // `_string_sequence(payload.get("reasons", ()))`.
     let refusal_reasons: Vec<String> = match payload.get("reasons") {
         None => Vec::new(),
         Some(Json::Array(reasons)) if reasons.iter().all(Json::is_string) => {
@@ -372,7 +370,7 @@ fn refusal_from_payload(
         }
         Some(_) => return Err(rejected("Campaign narrative options are invalid", "command_rejected")),
     };
-    // The facts Sylvia measured for the call (#291), when the authority sent them.
+    // The facts Sylvia measured for the call, when the authority sent them.
     let derived_facts = match payload.get("derived_facts") {
         Some(Json::Array(facts)) => facts.clone(),
         _ => Vec::new(),

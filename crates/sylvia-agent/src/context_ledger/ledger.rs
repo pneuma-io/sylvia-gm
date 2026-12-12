@@ -1,10 +1,10 @@
-//! `ContextLedger` (L4a): canonical GM requests reconciled into an append-only wire journal for
-//! one session, so each provider request extends the previous one byte for byte.
+//! Canonical GM requests reconciled into an append-only wire journal for one session, so each
+//! provider request extends the previous one byte for byte.
 //!
-//! [`ContextLedger::plan`] computes the next request without changing the ledger (it is also
-//! used for size planning); [`ContextLedger::commit`] adopts a planned frame once its journal
-//! record is saved. The one tool list read from saved records is cached on the ledger the first
-//! time a request needs it, as Python's `_sent_so_far` does.
+//! [`ContextLedger::plan`] computes the next request without changing the ledger (it is also used
+//! for size planning); [`ContextLedger::commit`] adopts a planned frame once its journal record
+//! is saved. The tool list read from saved records is cached on the ledger the first time a
+//! request needs it.
 
 use super::journal::{chain, journal_int, load_journal, native_gap, saved_tip, JournalState};
 use super::state::{
@@ -20,11 +20,10 @@ use super::wire::{
 };
 use super::{
     check_fixed_blocks_tagged, facts_added_header, facts_header, host_seal, ledger_contract, seal_prefix,
-    withdrawn, Tagged, ACTIVE_RECORDS_KEY, CALLABLE_LABEL, CONTINUE_LABEL, CONTINUE_RECORD_TEXT,
+    withdrawn, Deferral, Tagged, ACTIVE_RECORDS_KEY, CALLABLE_LABEL, CONTINUE_LABEL, CONTINUE_RECORD_TEXT,
     DROPPED_CONTROL_PREFIXES, IDENTITY_PREFIXES, JOURNAL_KIND, JOURNAL_VERSION, LATEST_WINS_LABELS,
-    LEDGER_MODE, LIFTING_TRANSPORTS, LOADER_DEFERRAL, MARKER_KEYS, NARRATION_FACTS_LABEL, NATIVE_DEFERRAL,
-    NOTE_LABEL, PREPARATION_LABEL, STABLE_KEY, STATE_LABEL, TOOL_CHANGE_CLASS, TOOL_CHANGE_LABEL,
-    TRANSITION_LABEL, UPDATE_LABEL, WITHDRAWN_LABELS,
+    LIFTING_TRANSPORTS, MARKER_KEYS, NARRATION_FACTS_LABEL, NOTE_LABEL, PREPARATION_LABEL, STABLE_KEY,
+    STATE_LABEL, TOOL_CHANGE_CLASS, TOOL_CHANGE_LABEL, TRANSITION_LABEL, UPDATE_LABEL, WITHDRAWN_LABELS,
 };
 use crate::fixed_tool_projection::argument_choices_record;
 use crate::tool_loader::{
@@ -40,26 +39,21 @@ use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{is_true, python_text};
 
-/// A `uuid4().hex` source, for the journal records a frame writes.
+/// The source of journal record ids.
 pub type Ids = Arc<dyn Fn() -> String + Send + Sync>;
 
-/// One reconciled request (`WireFrame`): the wire list, the journal record to persist, and
-/// observations.
+/// One reconciled request: the wire list and the journal record to persist.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WireFrame {
     pub wire: Vec<JsonMap>,
     pub state: JournalState,
     pub record: Option<JsonMap>,
-    pub appended: Vec<JsonMap>,
-    pub base_count: usize,
     pub prefix_sha256: String,
-    pub reset: Option<String>,
-    pub observation: JsonMap,
-    /// One tool list only: every tool sent up to and including this request.
-    pub tool_list: Option<Vec<JsonMap>>,
+    /// Every tool sent up to and including this request.
+    pub tool_list: Vec<JsonMap>,
 }
 
-/// `ContextLedger`: the wire journal of one session.
+/// The wire journal of one session.
 #[derive(Clone)]
 pub struct ContextLedger {
     pub session_id: String,
@@ -70,13 +64,11 @@ pub struct ContextLedger {
     /// host records go as sealed user records.
     pub lifts_system: bool,
     pub seal: String,
-    /// Send every tool sent so far instead of the list offered this round.
-    pub one_tool_list: bool,
     /// The full, state-independent definitions (fixed and deferred lists).
     pub fixed_tools: Option<Vec<JsonMap>>,
     /// Deferred list: the names always loaded.
     pub core_tools: Option<BTreeSet<String>>,
-    pub deferral: Option<String>,
+    pub deferral: Option<Deferral>,
     /// What the provider is declared: the fixed tools, or the deferred catalog.
     pub declared_tools: Option<Vec<JsonMap>>,
     declared_names: HashSet<String>,
@@ -102,7 +94,7 @@ impl std::fmt::Debug for ContextLedger {
     }
 }
 
-/// The saved records a request reads, as `history_records()`.
+/// The saved records a request reads.
 pub type HistoryRecords<'a> = &'a dyn Fn() -> Vec<Json>;
 
 fn ledger_tag_error(error: sylvia_base::CodedError) -> DomainError {
@@ -131,31 +123,26 @@ fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
 }
 
 impl ContextLedger {
-    /// `ContextLedger(session_id=..., context_owner=..., transport=..., one_tool_list=...,
-    /// fixed_tools=..., core_tools=..., deferral=...)`. `ids` draws each journal record's
-    /// `uuid4().hex`.
-    #[allow(clippy::too_many_arguments)]
+    /// A ledger with no journal yet. `core_tools` defer the rest of `fixed_tools` by `deferral`
+    /// (the provider's own when unset); `ids` draws each journal record's id.
     pub fn new(
         session_id: &str,
         context_owner: Option<JsonMap>,
         transport: Option<String>,
-        one_tool_list: bool,
         fixed_tools: Option<Vec<JsonMap>>,
         core_tools: Option<BTreeSet<String>>,
-        deferral: Option<&str>,
+        deferral: Option<Deferral>,
         ids: Ids,
     ) -> Self {
         let core_tools = core_tools.filter(|_| fixed_tools.is_some());
-        let deferral = core_tools
-            .as_ref()
-            .map(|_| deferral.filter(|value| !value.is_empty()).unwrap_or(NATIVE_DEFERRAL).to_owned());
-        let declared_tools = match (&fixed_tools, &core_tools, &deferral) {
+        let deferral = core_tools.as_ref().map(|_| deferral.unwrap_or(Deferral::Native));
+        let declared_tools = match (&fixed_tools, &core_tools, deferral) {
             (None, _, _) => None,
             (Some(fixed), Some(core), Some(deferral)) => Some(deferred_definitions(fixed, core, deferral)),
             (Some(fixed), _, _) => Some(fixed.clone()),
         };
         let declared_names: HashSet<String> = declared_tools.iter().flatten().map(tool_name).collect();
-        let mechanic_names = (deferral.as_deref() == Some(LOADER_DEFERRAL)).then(|| {
+        let mechanic_names = (deferral == Some(Deferral::Loader)).then(|| {
             let catalog: Vec<String> = fixed_tools
                 .iter()
                 .flatten()
@@ -170,7 +157,6 @@ impl ContextLedger {
             context_owner,
             transport,
             lifts_system: false,
-            one_tool_list: one_tool_list || fixed_tools.is_some(),
             fixed_tools,
             core_tools,
             deferral,
@@ -195,9 +181,8 @@ impl ContextLedger {
         self.tool_list.clone().unwrap_or_default()
     }
 
-    /// `sent_tools(offered, history_records=...)`: the tool list a request offering `offered`
-    /// sends: the declared list, `offered`, or with one tool list every tool sent so far
-    /// followed by any offered tool not yet sent.
+    /// The tool list a request offering `offered` sends: the declared list, or every tool sent so
+    /// far followed by any offered tool not yet sent.
     pub fn sent_tools(
         &mut self,
         offered: Option<&[JsonMap]>,
@@ -205,9 +190,6 @@ impl ContextLedger {
     ) -> Option<Vec<JsonMap>> {
         if let Some(declared) = &self.declared_tools {
             return Some(declared.clone());
-        }
-        if !self.one_tool_list {
-            return offered.map(<[JsonMap]>::to_vec);
         }
         let sent = self.sent_so_far(history_records);
         let merged = stable_list(&sent, offered).merged;
@@ -242,8 +224,7 @@ impl ContextLedger {
         Ok(true)
     }
 
-    /// `needs_definition(name)`: loader, whether mechanic `name` is listed without arguments
-    /// and not yet read.
+    /// Loader: whether mechanic `name` is listed without arguments and not yet read.
     pub fn needs_definition(&self, name: &str) -> DomainResult<bool> {
         match (&self.mechanic_names, &self.state) {
             (Some(_), Some(state)) if !self.declared_names.contains(name) => {
@@ -253,8 +234,8 @@ impl ContextLedger {
         }
     }
 
-    /// `mechanic_tool(name, offered)`: loader, mechanic `name`'s state-independent definition
-    /// (as offered when outside the catalog).
+    /// Loader: mechanic `name`'s state-independent definition (as offered when outside the
+    /// catalog).
     pub fn mechanic_tool(&self, name: &str, offered: Option<&[JsonMap]>) -> JsonMap {
         self.fixed_tools
             .iter()
@@ -265,23 +246,22 @@ impl ContextLedger {
             .unwrap_or_else(|| object(vec![("name", json!(name))]))
     }
 
-    /// `request_thinking_strip()`: the service rejected a replayed thinking block.
+    /// The service rejected a replayed thinking block.
     pub fn request_thinking_strip(&mut self) {
         if let Some(state) = &self.state {
             self.pending_strip = Some(state.epoch.clone());
         }
     }
 
-    /// `request_rebase()`: restart the journal from canonical history on the next request of
-    /// this epoch.
+    /// Restarts the journal from canonical history on the next request of this epoch.
     pub fn request_rebase(&mut self) {
         if let Some(state) = self.state.as_ref().filter(|state| !state.entries.is_empty()) {
             self.pending_reset = Some(("journal_rebased".into(), state.epoch.clone()));
         }
     }
 
-    /// `epoch_for(request_context_id, canonical)`: the context epoch, covering every declared
-    /// reset (context owner, transport and the active working-context checkpoint).
+    /// The context epoch, covering every declared reset (context owner, transport and the active
+    /// working-context checkpoint).
     pub fn epoch_for(&self, request_context_id: &str, canonical: &[Tagged]) -> String {
         let note = canonical
             .iter()
@@ -298,14 +278,13 @@ impl ContextLedger {
         sha(&canonical_json(&Json::Object(identity)))[..24].to_owned()
     }
 
-    /// `_host_message(message, content)`: a host record, system-role where that keeps the
-    /// prefix, else a sealed user record.
+    /// A host record, system-role where that keeps the prefix, else a sealed user record.
     fn host_message(&self, message: &JsonMap, content: &str) -> JsonMap {
         let system_role = message.get("role").and_then(Json::as_str) == Some("system")
             && !is_data_record(message)
             && !self.transport.as_deref().is_some_and(|transport| LIFTING_TRANSPORTS.contains(&transport))
             && !self.lifts_system
-            && self.deferral.as_deref() != Some(LOADER_DEFERRAL);
+            && self.deferral != Some(Deferral::Loader);
         if system_role {
             object(vec![("role", json!("system")), ("content", json!(content))])
         } else {
@@ -316,9 +295,8 @@ impl ContextLedger {
         }
     }
 
-    /// `plan(canonical, request_context_id=..., history_records=..., tools=...,
-    /// check_saved_tip=..., thinking_enforced=...)`: the next request, without changing the
-    /// ledger's journal (only its cached one tool list, read once).
+    /// The next request, without changing the ledger's journal (only its cached tool list, read
+    /// once).
     pub fn plan(
         &mut self,
         canonical: &[Tagged],
@@ -462,28 +440,17 @@ impl ContextLedger {
             .collect();
         let mut present: BTreeSet<(String, String)> = BTreeSet::new();
 
-        // One tool list: what is sent is every tool sent so far; `tools` stays what can be
-        // called. The fingerprints below describe what is sent.
+        // What is sent is every tool sent so far; `tools` stays what can be called. The
+        // fingerprints below describe what is sent.
         let offered_tools: Option<Vec<JsonMap>> = tools.map(<[JsonMap]>::to_vec);
-        let mut sent_tools: Option<Vec<JsonMap>> = offered_tools.clone();
-        let mut tools_added = Vec::new();
-        let mut tools_replaced = Vec::new();
-        let mut tool_list: Option<Vec<JsonMap>> = None;
-        if self.one_tool_list {
-            let sent = self.sent_so_far(history_records);
-            let merged = match &self.declared_tools {
-                Some(declared) => merged_tool_list(&sent, Some(declared)),
-                None => stable_list(&sent, offered_tools.as_deref()),
-            };
-            tools_added = merged.added;
-            tools_replaced = merged.replaced;
-            let list = match &self.declared_tools {
-                Some(declared) => declared.clone(),
-                None => merged.merged,
-            };
-            sent_tools = if list.is_empty() { offered_tools.clone() } else { Some(list.clone()) };
-            tool_list = Some(list);
-        }
+        let sent = self.sent_so_far(history_records);
+        let MergedTools { merged, added: tools_added, replaced: tools_replaced } = match &self.declared_tools
+        {
+            Some(declared) => merged_tool_list(&sent, Some(declared)),
+            None => stable_list(&sent, offered_tools.as_deref()),
+        };
+        let tool_list = self.declared_tools.clone().unwrap_or(merged);
+        let sent_tools = if tool_list.is_empty() { offered_tools.clone() } else { Some(tool_list.clone()) };
         let state_messages: Vec<&Tagged> = hosts
             .iter()
             .filter(|message| content_of(&message.message).starts_with(&format!("{STATE_LABEL} ")))
@@ -566,12 +533,13 @@ impl ContextLedger {
         // Deferred list: a tool the turn loop offers for the first time is surfaced once.
         let mut surfaced: Vec<JsonMap> = Vec::new();
         let mut additions: Vec<JsonMap> = Vec::new();
-        let mut visible: Option<Vec<JsonMap>> = tool_list.clone();
-        let deferral = planner.ledger.deferral.clone();
-        let deferring = matches!(deferral.as_deref(), Some(NATIVE_DEFERRAL | LOADER_DEFERRAL));
-        if let (true, Some(list)) = (deferring, tool_list.as_ref().filter(|list| !list.is_empty())) {
+        let mut visible: Vec<JsonMap> = tool_list.clone();
+        let deferral = planner.ledger.deferral;
+        let deferring = matches!(deferral, Some(Deferral::Native | Deferral::Loader));
+        if let (true, false) = (deferring, tool_list.is_empty()) {
+            let list = &tool_list;
             let mut shown: BTreeSet<String> = planner.ledger.core_tools.clone().unwrap_or_default();
-            shown.extend(surfaced_names(&state.entries)?);
+            shown.extend(surfaced_names(&state.entries));
             let mut offered_sorted: Vec<JsonMap> = offered_tools.clone().unwrap_or_default();
             offered_sorted.sort_by_key(tool_name);
             for tool in offered_sorted {
@@ -580,7 +548,7 @@ impl ContextLedger {
                     surfaced.push(tool);
                 }
             }
-            if deferral.as_deref() == Some(NATIVE_DEFERRAL) {
+            if deferral == Some(Deferral::Native) {
                 additions = surfaced
                     .iter()
                     .map(|tool| {
@@ -596,7 +564,7 @@ impl ContextLedger {
                         .filter(|tool| !planner.ledger.declared_names.contains(&tool_name(tool)))
                         .cloned(),
                 );
-                visible = Some(shown_list);
+                visible = shown_list;
             } else if let (false, Some(names)) = (surfaced.is_empty(), &planner.ledger.mechanic_names) {
                 // Loader: each mechanic is defined once, compactly, from its catalog definition.
                 let defined: Vec<JsonMap> = surfaced
@@ -625,7 +593,7 @@ impl ContextLedger {
                 ]));
             }
         }
-        let visible_nonempty = visible.as_ref().is_some_and(|list| !list.is_empty());
+        let visible_nonempty = !visible.is_empty();
         if let (Some(names), true) = (planner.ledger.mechanic_names.clone(), visible_nonempty) {
             // Loader: what the engine accepts now, and the current argument choices, each in
             // its own latest-wins record appended only when it changed.
@@ -639,8 +607,7 @@ impl ContextLedger {
                     break;
                 }
             }
-            let visible_list = visible.clone().unwrap_or_default();
-            let content = loader_callable_record(&visible_list, offered_tools.as_deref(), &names, reading);
+            let content = loader_callable_record(&visible, offered_tools.as_deref(), &names, reading);
             if planner.last_hash(CALLABLE_LABEL).as_deref() != Some(sha(&content).as_str()) {
                 let message = planner.ledger.host_message(&object(vec![("role", json!("user"))]), &content);
                 planner.push_latest(message, CALLABLE_LABEL, &content);
@@ -655,10 +622,9 @@ impl ContextLedger {
                 let message = planner.ledger.host_message(&object(vec![("role", json!("user"))]), &content);
                 planner.push_latest(message, CHOICES_LABEL, &content);
             }
-        } else if planner.ledger.one_tool_list && visible_nonempty {
+        } else if visible_nonempty {
             // Tell the model which listed tools can be called now, only when that changed.
-            let visible_list = visible.clone().unwrap_or_default();
-            let mut content = callable_record(&visible_list, offered_tools.as_deref());
+            let mut content = callable_record(&visible, offered_tools.as_deref());
             if let Some(fixed) = &planner.ledger.fixed_tools {
                 let fixed: Vec<Json> = fixed.iter().cloned().map(Json::Object).collect();
                 let offered: Option<Vec<Json>> =
@@ -712,8 +678,8 @@ impl ContextLedger {
             && !native_reset
             && native_gap(&state, base_count + appended.len())
         {
-            // Python's plan rebinds `tools` to what is sent before it retries, so the retry
-            // offers every sent tool.
+            // Claude Code's own context records for an earlier request are lost: start a new
+            // generation, offering every tool sent so far.
             let retried = sent_tools.clone();
             return self.plan_with(
                 canonical,
@@ -732,15 +698,13 @@ impl ContextLedger {
         state.head = chain(&previous_head, &appended_json);
         state.heads.insert(state.entries.len(), state.head.clone());
         state.present = present;
-        let appended_bytes: usize = appended.iter().map(|entry| canonical_json(&entry["m"]).len()).sum();
         let sent = sent_tools.as_deref();
         let toolset = toolset_fingerprint(sent);
         let toolset_before = state.last_toolset.clone();
         let floor_before = state.thinking_floor;
         let mut thinking_strip: Option<&str> = None;
         // Claude binds each thinking block to the system prompt, the tool set and every earlier
-        // message. Claude Code replays it too when its route enforces the floor (#220,
-        // differences row 72).
+        // message. Claude Code replays it too when its route enforces the floor.
         let floors = transport == Some("anthropic_messages")
             || (transport == Some("claude_code") && thinking_enforced);
         if floors {
@@ -840,48 +804,11 @@ impl ContextLedger {
             })
             .collect();
         wire.extend(state.entries.iter().map(|entry| entry_message(entry).clone()));
-        let mut observation = object(vec![
-            ("context_mode", json!(LEDGER_MODE)),
-            ("epoch", json!(epoch)),
-            ("generation", state.generation.clone()),
-            ("reset", reset.clone().map_or(Json::Null, Json::String)),
-            ("base_count", json!(base_count)),
-            ("appended_entries", json!(appended.len())),
-            ("appended_bytes", json!(appended_bytes)),
-            ("journal_entries", json!(state.entries.len())),
-            ("system_prefix_sha256", json!(prefix)),
-            ("prefix_changed", json!(prefix_changed)),
-            ("tools_sha256", json!(tools_fingerprint(sent))),
-            ("tool_count", json!(sent.map_or(0, <[JsonMap]>::len))),
-            ("toolset_sha256", json!(toolset)),
-            ("thinking_floor", json!(state.thinking_floor)),
-            (
-                "thinking_strip",
-                if floor_moved { thinking_strip.map_or(Json::Null, Json::from) } else { Json::Null },
-            ),
-            ("one_tool_list", json!(self.one_tool_list)),
-            ("callable_tool_count", json!(offered_tools.as_ref().map_or(0, Vec::len))),
-        ]);
-        if let Some(deferral) = &self.deferral {
-            observation.insert("deferred_tool_list".into(), json!(deferral));
-            observation.insert("tools_surfaced".into(), json!(surfaced.len()));
-            observation.insert("tools_visible".into(), json!(visible.as_ref().map_or(0, Vec::len)));
-        }
-        Ok(WireFrame {
-            wire,
-            state,
-            record,
-            appended,
-            base_count,
-            prefix_sha256: prefix,
-            reset,
-            observation,
-            tool_list,
-        })
+        Ok(WireFrame { wire, state, record, prefix_sha256: prefix, tool_list })
     }
 
-    /// `_append_state(state, appended, content, active)`: the campaign state as a keyframe, or
-    /// as an update while updates stay smaller than the keyframe.
+    /// The campaign state as a keyframe, or as an update while updates stay smaller than the
+    /// keyframe.
     fn append_state(
         &self,
         state: &mut JournalState,
@@ -939,21 +866,19 @@ impl ContextLedger {
         Ok(())
     }
 
-    /// `commit(frame)`: adopt a planned frame after its journal record was acknowledged.
+    /// Adopts a planned frame after its journal record was acknowledged.
     pub fn commit(&mut self, frame: &WireFrame) {
         self.state = Some(frame.state.clone());
         self.prefix_sha256 = Some(frame.prefix_sha256.clone());
-        if let Some(list) = &frame.tool_list {
-            self.tool_list = Some(list.clone());
-        }
+        self.tool_list = Some(frame.tool_list.clone());
         // A requested reset applies once: to this frame, or never once the epoch moved on.
         self.pending_reset = None;
         self.pending_strip = None;
     }
 }
 
-/// `_stable_list(sent, offered)`: the one stable list, every definition's keys sorted at every
-/// level (the form a restart rebuilds from saved records).
+/// The stable list, every definition's keys sorted at every level (the form a restart rebuilds
+/// from saved records).
 fn stable_list(sent: &[JsonMap], offered: Option<&[JsonMap]>) -> MergedTools {
     let sent: Vec<JsonMap> = sent.iter().map(canonical_tool).collect();
     let offered: Vec<JsonMap> = offered.unwrap_or_default().iter().map(canonical_tool).collect();
@@ -972,7 +897,7 @@ struct Planner<'p> {
 }
 
 impl Planner<'_> {
-    /// `newest_first()`: this request's appended entries, then the journal's, newest first.
+    /// This request's appended entries, then the journal's, newest first.
     fn newest_first(&self) -> impl Iterator<Item = &JsonMap> {
         self.appended.iter().rev().chain(self.state.entries.iter().rev())
     }
@@ -994,12 +919,12 @@ impl Planner<'_> {
         ]));
     }
 
-    /// `trailing_hosts()`: the host records since the last conversational entry.
+    /// The host records since the last conversational entry.
     fn trailing_hosts(&self) -> Vec<&JsonMap> {
         self.newest_first().take_while(|entry| entry_text(entry, "c") != Some("conversation")).collect()
     }
 
-    /// `messages_since_last_player()`: the journaled messages back to the last player turn.
+    /// The journaled messages back to the last player turn.
     fn messages_since_last_player(&self) -> Vec<JsonMap> {
         let mut recent = Vec::new();
         for entry in self.newest_first() {
@@ -1015,8 +940,8 @@ impl Planner<'_> {
         recent
     }
 
-    /// `add_host(message)`: a host record appended by its class (latest-wins only when changed,
-    /// an event unless an identical one is still in the journal's tail).
+    /// A host record appended by its class (latest-wins only when changed, an event unless an
+    /// identical one is still in the journal's tail).
     fn add_host(&mut self, message: &Tagged) -> DomainResult<()> {
         let content = content_of(&message.message);
         let record_label = label(&content);
@@ -1113,7 +1038,6 @@ mod tests {
             "session-1",
             None,
             Some(transport.to_owned()),
-            false,
             None,
             None,
             None,

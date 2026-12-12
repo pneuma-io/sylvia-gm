@@ -467,13 +467,14 @@ pub async fn execute_tool_batch(
             read_session_history(adapter, state, input, turn_id)?;
             continue;
         }
-        if assembly.name == crate::tool_loader::READER_NAME
+        // The loader's reader and a contract tool's reader are one tool: the loader reads a
+        // listed mechanic's definition, and anything else falls through to the contract reader.
+        if assembly.name == ARGUMENTS_TOOL_NAME
             && loader_mechanic_names(adapter, input).is_some()
             && read_loader_mechanic(adapter, state, input)?
         {
             continue;
         }
-        // A spell-value read the loader leaves to a contract tool's own reader (#65).
         if assembly.name == ARGUMENTS_TOOL_NAME {
             read_selected_arguments(adapter, state, input, turn_id)?;
             continue;

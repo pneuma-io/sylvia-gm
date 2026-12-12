@@ -13,7 +13,7 @@ use sylvia_base::yaml::{Data, Date, DateTime};
 /// A letter or digit (`sylvia_base::text::is_alnum`).
 pub use sylvia_base::text::is_alnum;
 
-/// `type(value).__name__`.
+/// The type name messages give a value.
 pub fn type_name(value: &Data) -> &'static str {
     match value {
         Data::None => "NoneType",
@@ -31,7 +31,7 @@ pub fn type_name(value: &Data) -> &'static str {
     }
 }
 
-/// `repr(float)`, including `inf` and `nan`.
+/// A float's repr, including `inf` and `nan`.
 pub fn float_text(value: f64) -> String {
     if value.is_nan() {
         "nan".to_owned()
@@ -42,7 +42,7 @@ pub fn float_text(value: f64) -> String {
     }
 }
 
-/// `repr(bytes)`.
+/// A byte string's repr.
 pub fn bytes_repr(bytes: &[u8]) -> String {
     let quote = if bytes.contains(&b'\'') && !bytes.contains(&b'"') { '"' } else { '\'' };
     let mut out = String::from("b");
@@ -101,7 +101,7 @@ fn datetime_repr(datetime: &DateTime) -> String {
     out
 }
 
-/// `repr(value)`.
+/// The value's repr, as messages quote it.
 pub fn repr(value: &Data) -> String {
     match value {
         Data::None => "None".to_owned(),
@@ -135,7 +135,7 @@ pub fn repr(value: &Data) -> String {
     }
 }
 
-/// `str(value)` (what an f-string prints).
+/// The value's display text.
 pub fn to_str(value: &Data) -> String {
     match value {
         Data::Str(text) => text.clone(),
@@ -174,12 +174,12 @@ pub fn in_str_keys(value: &Data, keys: &[&str]) -> bool {
     matches!(value, Data::Str(text) if keys.contains(&text.as_str()))
 }
 
-/// `isinstance(value, int)`, which includes `bool`.
+/// An integer, `bool` included.
 pub fn is_int(value: &Data) -> bool {
     matches!(value, Data::Int(_) | Data::Bool(_))
 }
 
-/// `isinstance(value, (int, float))`, which includes `bool`.
+/// An integer or float, `bool` included.
 pub fn is_number(value: &Data) -> bool {
     matches!(value, Data::Int(_) | Data::Bool(_) | Data::Float(_))
 }
@@ -195,7 +195,7 @@ pub fn number(value: &Data) -> Option<f64> {
     }
 }
 
-/// `a < b` (or `a > b`) between two numbers, exactly as Python compares `int` with `float`.
+/// `a < b` (or `a > b`) between two numbers, an integer against a float compared exactly.
 pub fn number_lt(a: &Data, b: &Data) -> bool {
     match (a, b) {
         (Data::Int(x), Data::Int(y)) => x < y,
@@ -206,17 +206,17 @@ pub fn number_lt(a: &Data, b: &Data) -> bool {
     }
 }
 
-/// `isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray))`.
+/// A sequence other than text or bytes.
 pub fn is_sequence(value: &Data) -> bool {
     matches!(value, Data::List(_) | Data::Tuple(_))
 }
 
-/// `text.isalnum()`: nonempty and every character alphanumeric.
+/// Nonempty, and every character alphanumeric.
 pub fn str_is_alnum(text: &str) -> bool {
     !text.is_empty() && text.chars().all(is_alnum)
 }
 
-/// The `TypeError` `re.match` with a text pattern raises for a value that is not text.
+/// The `TypeError` a pattern match raises for a value that is not text.
 pub fn not_text(value: &Data) -> EngineError {
     match value {
         Data::Bytes(_) => EngineError::type_error("cannot use a string pattern on a bytes-like object"),
@@ -227,7 +227,7 @@ pub fn not_text(value: &Data) -> EngineError {
     }
 }
 
-/// The items `len()` and iteration see in a value, or CPython's `TypeError` for one without a
+/// The items length and iteration see in a value, or the `TypeError` for one without a
 /// length (`object of type 'int' has no len()`).
 pub fn sized_items(value: &Data) -> EngineResult<Vec<Data>> {
     match value {
@@ -239,7 +239,7 @@ pub fn sized_items(value: &Data) -> EngineResult<Vec<Data>> {
     }
 }
 
-/// `re.match(r"^...$", text)`: `$` also matches before one final newline.
+/// `^...$` matched against text: `$` also matches before one final newline.
 pub fn anchored_match(text: &str, full: impl Fn(&str) -> bool) -> bool {
     full(text) || text.strip_suffix('\n').is_some_and(full)
 }
@@ -261,7 +261,7 @@ fn kind_rank(value: &Data) -> u8 {
 
 /// The order [`sorted`] uses: numbers by value (an `int` against a `float` exactly), text by code
 /// point, bytes and dates by value, lists and tuples item by item; values of different kinds by
-/// kind. Wherever Python's `<` compares two values, this orders them the same way.
+/// kind. Wherever the recorded rules compare two values, this orders them the same way.
 fn order(a: &Data, b: &Data) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     match (a, b) {
@@ -287,8 +287,8 @@ fn order(a: &Data, b: &Data) -> std::cmp::Ordering {
     }
 }
 
-/// `sorted(values)` for the keys and names a validator message lists. A stable sort, so values
-/// Python could order come out exactly as Python's `sorted` gives them; a mix Python refused
+/// The keys and names a validator message lists, sorted. A stable sort, so orderable values
+/// come out exactly as the recorded messages give them; a mix that cannot be compared
 /// (`'<' not supported between ...`) is ordered by kind (VE1).
 pub fn sorted(values: &[Data]) -> Vec<Data> {
     let mut items = values.to_vec();
@@ -296,17 +296,17 @@ pub fn sorted(values: &[Data]) -> Vec<Data> {
     items
 }
 
-/// `repr(sorted(values))` for a list of keys.
+/// The repr of a sorted list of keys.
 pub fn sorted_repr(values: &[Data]) -> String {
     repr(&Data::List(sorted(values)))
 }
 
-/// A dict's keys, in order (`set(mapping)` before set operations).
+/// A dict's keys, in order.
 pub fn keys(pairs: &[(Data, Data)]) -> Vec<Data> {
     pairs.iter().map(|(key, _)| key.clone()).collect()
 }
 
-/// `set(mapping) - {names}`: the keys that are not one of the names, in dict order.
+/// The keys that are not one of the names, in dict order.
 pub fn keys_except(pairs: &[(Data, Data)], names: &[&str]) -> Vec<Data> {
     pairs
         .iter()
@@ -315,7 +315,7 @@ pub fn keys_except(pairs: &[(Data, Data)], names: &[&str]) -> Vec<Data> {
         .collect()
 }
 
-/// `set(mapping) == {names}`.
+/// Whether the keys are exactly the names.
 pub fn keys_equal(pairs: &[(Data, Data)], names: &[&str]) -> bool {
     keys_except(pairs, names).is_empty()
         && names
@@ -323,12 +323,12 @@ pub fn keys_equal(pairs: &[(Data, Data)], names: &[&str]) -> bool {
             .all(|name| pairs.iter().any(|(key, _)| matches!(key, Data::Str(text) if text == name)))
 }
 
-/// `{names} <= set(mapping)`.
+/// Whether every name is a key.
 pub fn has_keys(pairs: &[(Data, Data)], names: &[&str]) -> bool {
     names.iter().all(|name| pairs.iter().any(|(key, _)| matches!(key, Data::Str(text) if text == name)))
 }
 
-/// `mapping.get("name")` on a dict, `None` for anything else.
+/// A dict's `name` entry, `None` for anything else.
 pub fn get<'a>(value: &'a Data, name: &str) -> Option<&'a Data> {
     match value {
         Data::Dict(_) => value.get_str(name),
@@ -336,7 +336,7 @@ pub fn get<'a>(value: &'a Data, name: &str) -> Option<&'a Data> {
     }
 }
 
-/// `"name" in mapping`.
+/// Whether `name` is a key.
 pub fn contains(pairs: &[(Data, Data)], name: &str) -> bool {
     pairs.iter().any(|(key, _)| matches!(key, Data::Str(text) if text == name))
 }

@@ -1,20 +1,10 @@
-//! `agent/_context_ledger.py`: append-only GM request assembly, a frozen system prefix plus a
-//! wire journal.
+//! Append-only GM request assembly: a frozen system prefix plus a wire journal.
 //!
 //! Canonical assembly (`ProviderSessionAdapter::messages`, the turn phases and recovery) decides
-//! what the GM should know; the ledger reconciles that canonical list against what the model has
-//! already been sent in the current context epoch, so each provider request extends the previous
-//! one byte for byte. It is the shipped request assembly on `claude_code`, `codex_app_server` and
-//! `anthropic_api`.
-//!
-//! Ported so far: (L1) the tool-list settings, the host seal and the ledger contract, the check
-//! that canonical assembly's fixed blocks kept their tags, and the record labels; (L2a) the
-//! journal's view of a message ([`wire`]) and the facts and campaign-state updates ([`state`]);
-//! (L2b) the tool lists ([`tools`]); (L3) the journal and Claude Code's native records
-//! ([`journal`]). The route
-//! (`gm_route`) and the request mark (`LEDGER_REQUEST`) are `sylvia_provider::context_mode`,
-//! which providers read, re-exported here. The long model-read texts are data:
-//! `ledger_texts.json`, exported from the Python values by `generate_ledger_texts.py`.
+//! what the GM should know; the ledger reconciles that list against what the model has already
+//! been sent in the current context epoch, so each provider request extends the previous one byte
+//! for byte, which keeps the provider's prompt cache. The long model-read texts are data in
+//! `ledger_texts.json`.
 
 pub mod journal;
 pub mod ledger;
@@ -30,6 +20,8 @@ use sylvia_domain::json_read::is_true;
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::model_facts::claude_model_facts;
 
+use crate::tool_loader::CALLABLE_LABEL;
+
 pub use crate::provider_session::tagged::{
     Tagged, ACTIVE_RECORDS_KEY, HOST_RECORD_KEY, LEDGER_ENTRY_KEY, LEDGER_KEY, STABLE_KEY,
 };
@@ -37,22 +29,18 @@ pub use sylvia_provider::context_mode::{
     gm_route, ANTHROPIC_API_ROUTE, CONTINUE_LABEL, CONTINUE_RECORD_TEXT, LEDGER_MODE,
 };
 
-/// `JOURNAL_KIND`: the session evidence the journal is saved as.
+/// The session evidence the journal is saved as.
 pub const JOURNAL_KIND: &str = "gm_wire_journal";
-/// `JOURNAL_VERSION`.
 pub const JOURNAL_VERSION: i64 = 1;
-/// `NATIVE_KIND`: Claude Code's own context records, saved per request.
+/// Claude Code's own context records, saved per request.
 pub const NATIVE_KIND: &str = "gm_native_records";
-/// `NATIVE_VERSION`.
-pub const NATIVE_VERSION: i64 = 1;
-/// `NATIVE_STATUSES`.
-pub const NATIVE_STATUSES: [&str; 2] = ["collected", "unknown"];
-/// `MARKER_KEYS`: the canonical-message tags, which never reach a provider.
-pub const MARKER_KEYS: [&str; 5] =
+const NATIVE_VERSION: i64 = 1;
+const NATIVE_STATUSES: [&str; 2] = ["collected", "unknown"];
+/// The canonical-message tags, which never reach a provider.
+const MARKER_KEYS: [&str; 5] =
     [STABLE_KEY, LEDGER_KEY, HOST_RECORD_KEY, LEDGER_ENTRY_KEY, ACTIVE_RECORDS_KEY];
 
-/// `FIXED_BLOCK_PREFIXES`: labels of fixed instruction blocks; such a block is never an
-/// in-stream host record.
+/// Labels of fixed instruction blocks; such a block is never an in-stream host record.
 pub const FIXED_BLOCK_PREFIXES: [&str; 4] = [
     "SYLVIA_GM_CONTEXT_CONTRACT ",
     "SYLVIA_GM_CONTEXT_LEDGER_CONTRACT ",
@@ -60,178 +48,159 @@ pub const FIXED_BLOCK_PREFIXES: [&str; 4] = [
     "SYLVIA_GM_RESPONSE_FORMAT",
 ];
 
-/// `_NATIVE_FIELDS`: private per-exchange provider fields, reattached from `_native_reference`
-/// and never persisted in the journal.
-pub const NATIVE_FIELDS: [&str; 5] =
+/// Private per-exchange provider fields, reattached from `_native_reference` and never persisted
+/// in the journal.
+const NATIVE_FIELDS: [&str; 5] =
     ["anthropic_content", "reasoning_content", "reasoning", "responses_output", "_context_owner"];
-/// `LIFTING_TRANSPORTS`: transports that lift system messages out of conversation order into
-/// one top-level value.
-pub const LIFTING_TRANSPORTS: [&str; 4] =
+/// Transports that lift system messages out of conversation order into one top-level value, so
+/// host records go to them as sealed user records.
+const LIFTING_TRANSPORTS: [&str; 4] =
     ["anthropic_messages", "claude_code", "codex_app_server", "gemini_generate_content"];
 
-/// `STATE_LABEL`.
-pub const STATE_LABEL: &str = "SYLVIA_GM_FRESH_CAMPAIGN_STATE";
-/// `UPDATE_LABEL`.
-pub const UPDATE_LABEL: &str = "SYLVIA_GM_CAMPAIGN_STATE_UPDATE";
-/// `NOTE_LABEL`.
-pub const NOTE_LABEL: &str = "SYLVIA_CONTINUATION_NOTE";
-/// `PREPARATION_LABEL`.
-pub const PREPARATION_LABEL: &str = "SYLVIA_GM_CAMPAIGN_PREPARATION";
-/// `_PREPARATION_CONTROL_PREFIX`.
-pub const PREPARATION_CONTROL_PREFIX: &str = "SYLVIA_GM_CAMPAIGN_PREPARATION (application-owned control,";
-/// `LATEST_WINS_LABELS`, sorted (Python's `sorted(LATEST_WINS_LABELS)`, as the contract lists
-/// them).
-pub const LATEST_WINS_LABELS: [&str; 3] =
+const STATE_LABEL: &str = "SYLVIA_GM_FRESH_CAMPAIGN_STATE";
+const UPDATE_LABEL: &str = "SYLVIA_GM_CAMPAIGN_STATE_UPDATE";
+const NOTE_LABEL: &str = "SYLVIA_CONTINUATION_NOTE";
+const PREPARATION_LABEL: &str = "SYLVIA_GM_CAMPAIGN_PREPARATION";
+const PREPARATION_CONTROL_PREFIX: &str = "SYLVIA_GM_CAMPAIGN_PREPARATION (application-owned control,";
+/// Labels where only the latest record counts, so one is journaled again only when it changed.
+const LATEST_WINS_LABELS: [&str; 3] =
     ["SYLVIA_GM_CAMPAIGN_PREPARATION", "SYLVIA_GM_RELEVANT_CHARACTER_FILES", "SYLVIA_PLAYER_CONTROL_RESULTS"];
-/// `DROPPED_CONTROL_PREFIXES`: positional controls that only make sense when nothing follows
-/// the player message.
-pub const DROPPED_CONTROL_PREFIXES: [&str; 1] = ["SYLVIA_GM_CURRENT_PLAYER_MESSAGE "];
-/// `WITHDRAWN_LABELS`: latest-wins labels that can leave canonical assembly.
-pub const WITHDRAWN_LABELS: [&str; 2] =
-    ["SYLVIA_PLAYER_CONTROL_RESULTS", "SYLVIA_GM_RELEVANT_CHARACTER_FILES"];
-/// `IDENTITY_PREFIXES`: journaled conversation identities whose absence from canonical history
-/// means a rewind.
-pub const IDENTITY_PREFIXES: [&str; 4] = ["user:", "talk:", "narration:", "steering:"];
-/// `NARRATION_FACTS_LABEL`.
-pub const NARRATION_FACTS_LABEL: &str = "SYLVIA_GM_EXACT_NARRATION_FACTS";
-/// `TRANSITION_LABEL`.
-pub const TRANSITION_LABEL: &str = "SYLVIA_GM_AUTOMATIC_ENGINE_TRANSITION_RESULT";
-/// `PLAYER_TEXT_MARKER`: put in front of player text that itself begins like a host seal.
-pub const PLAYER_TEXT_MARKER: &str = "(player text) ";
+/// Positional controls that only make sense when nothing follows the player message.
+const DROPPED_CONTROL_PREFIXES: [&str; 1] = ["SYLVIA_GM_CURRENT_PLAYER_MESSAGE "];
+/// Latest-wins labels that can leave canonical assembly.
+const WITHDRAWN_LABELS: [&str; 2] = ["SYLVIA_PLAYER_CONTROL_RESULTS", "SYLVIA_GM_RELEVANT_CHARACTER_FILES"];
+/// Journaled conversation identities whose absence from canonical history means a rewind.
+const IDENTITY_PREFIXES: [&str; 4] = ["user:", "talk:", "narration:", "steering:"];
+const NARRATION_FACTS_LABEL: &str = "SYLVIA_GM_EXACT_NARRATION_FACTS";
+const TRANSITION_LABEL: &str = "SYLVIA_GM_AUTOMATIC_ENGINE_TRANSITION_RESULT";
+/// Put in front of player text that itself begins like a host seal.
+const PLAYER_TEXT_MARKER: &str = "(player text) ";
 
-/// `DEFAULT_REPLACE_DEPTH`: a changed campaign-state subtree is replaced whole once its path
-/// reaches this depth.
-pub const DEFAULT_REPLACE_DEPTH: usize = 2;
-/// `SUBTREE_REPLACE_DEPTH`.
-pub const SUBTREE_REPLACE_DEPTH: [(&[&str], usize); 2] =
+/// A changed campaign-state subtree is replaced whole once its path reaches this depth, unless a
+/// longer prefix in [`SUBTREE_REPLACE_DEPTH`] says otherwise.
+const DEFAULT_REPLACE_DEPTH: usize = 2;
+const SUBTREE_REPLACE_DEPTH: [(&[&str], usize); 2] =
     [(&["campaign_state", "ruleset_owned_values"], 5), (&["campaign_state", "current_scene"], 3)];
-/// `FACT_LIST_PATHS`: relevance-ranked fact lists, upserted by record id.
-pub const FACT_LIST_PATHS: [&[&str]; 2] =
+/// Relevance-ranked fact lists, upserted by record id.
+const FACT_LIST_PATHS: [&[&str]; 2] =
     [&["PLAYER_KNOWN", "current_facts"], &["GM_PRIVATE_CURRENT", "current_facts"]];
-/// `ADDITIVE_MAP_PATHS`: selection-derived maps of lists, merged additively per key.
-pub const ADDITIVE_MAP_PATHS: [&[&str]; 1] = [&["GM_PRIVATE_CURRENT", "character_knowledge"]];
+/// Selection-derived maps of lists, merged additively per key.
+const ADDITIVE_MAP_PATHS: [&[&str]; 1] = [&["GM_PRIVATE_CURRENT", "character_knowledge"]];
 
 // ── tool lists ─────────────────────────────────────────────────────────────────────────────
 
-/// `TOOL_LIST_ENV`.
-pub const TOOL_LIST_ENV: &str = "SYLVIA_GM_TOOL_LIST";
-/// `STABLE_TOOL_LIST`: one tool list for the whole session in ledger mode.
-pub const STABLE_TOOL_LIST: &str = "stable";
-/// `FIXED_TOOL_LIST`: the full, state-independent catalog.
-pub const FIXED_TOOL_LIST: &str = "fixed";
-/// `DEFERRED_TOOL_LIST`: the fixed catalog declared once, Ruleset mechanics deferred.
-pub const DEFERRED_TOOL_LIST: &str = "deferred";
-/// `NATIVE_DEFERRAL`: the provider's own deferred tools and appended tool changes.
-pub const NATIVE_DEFERRAL: &str = "native";
-/// `LOADER_DEFERRAL`: Sylvia's loader (`_tool_loader`).
-pub const LOADER_DEFERRAL: &str = "loader";
-/// `PROVIDER_DEFERRAL`: the provider searches and loads deferred tools itself.
-pub const PROVIDER_DEFERRAL: &str = "provider";
-/// `CALLABLE_LABEL`.
-pub const CALLABLE_LABEL: &str = "SYLVIA_GM_CALLABLE_TOOLS";
-/// `TOOL_CHANGE_CLASS`: the journal class of an appended record that makes tools usable.
-pub const TOOL_CHANGE_CLASS: &str = "tools";
-/// `TOOL_CHANGE_LABEL`.
-pub const TOOL_CHANGE_LABEL: &str = "SYLVIA_GM_TOOL_ADDITION";
-/// `TOOL_CHANGE_BLOCKS`.
-pub const TOOL_CHANGE_BLOCKS: [&str; 2] = ["tool_addition", "tool_removal"];
-const TOOL_LISTS: [&str; 3] = [STABLE_TOOL_LIST, FIXED_TOOL_LIST, DEFERRED_TOOL_LIST];
+const TOOL_LIST_ENV: &str = "SYLVIA_GM_TOOL_LIST";
+/// The journal class of an appended record that makes tools usable.
+const TOOL_CHANGE_CLASS: &str = "tools";
+const TOOL_CHANGE_LABEL: &str = "SYLVIA_GM_TOOL_ADDITION";
+const TOOL_CHANGE_BLOCKS: [&str; 2] = ["tool_addition", "tool_removal"];
 
-/// `DEFAULT_TOOL_LIST`: every route ships with one list for the session, the catalog declared
-/// once with Ruleset mechanics deferred (#117, differences row 74; Python shipped it on Claude
-/// Code, the ChatGPT subscription and the Claude API, and per-round lists elsewhere). Where
-/// Sylvia's loader would serve it, [`loader_for_room`] may send the whole catalog instead.
-pub const DEFAULT_TOOL_LIST: &str = DEFERRED_TOOL_LIST;
-
-/// `NATIVE_DEFERRED_ROUTES`: routes whose provider takes deferred tools itself, and whether a
-/// wire model does. The Claude API defers on models with `tool_changes` (`_claude_api_defers`).
-fn native_deferred_route(route: &str) -> Option<fn(&str) -> bool> {
-    (route == ANTHROPIC_API_ROUTE).then_some(|model_id: &str| claude_model_facts(model_id).tool_changes)
+/// The tool list a session sends, which `SYLVIA_GM_TOOL_LIST` may name. Every list is one list
+/// for the whole session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolList {
+    /// Every tool offered so far, brought up to date by name.
+    Stable,
+    /// The full, state-independent catalog.
+    Fixed,
+    /// The fixed catalog declared once, Ruleset mechanics deferred. The shipped default; where
+    /// Sylvia's loader would serve it, [`tools::loader_for_room`] may send the whole catalog
+    /// instead.
+    Deferred,
 }
 
-/// `PROVIDER_DEFERRED_ROUTES`: routes whose provider loads deferred tools by its own search
-/// (Claude Code's tool search), for every model.
-fn provider_deferred_route(route: &str) -> Option<fn(&str) -> bool> {
-    (route == "claude_code").then_some(|_model_id: &str| true)
+impl ToolList {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Stable => "stable",
+            Self::Fixed => "fixed",
+            Self::Deferred => "deferred",
+        }
+    }
+
+    fn parse(name: &str) -> Option<Self> {
+        [Self::Stable, Self::Fixed, Self::Deferred].into_iter().find(|list| list.as_str() == name)
+    }
 }
 
-/// `environ.get(TOOL_LIST_ENV, "")`, stripped and casefolded. A value that is not text reads as
-/// unset.
+/// How a deferred catalog reaches the model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Deferral {
+    /// The provider's own deferred tools and appended tool changes.
+    Native,
+    /// The provider searches for and loads deferred tools itself.
+    Provider,
+    /// Sylvia's loader ([`crate::tool_loader`]).
+    Loader,
+}
+
+impl Deferral {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Native => "native",
+            Self::Provider => "provider",
+            Self::Loader => "loader",
+        }
+    }
+
+    /// Whether the provider is declared deferred tools, rather than the loader's surface.
+    const fn by_provider(self) -> bool {
+        matches!(self, Self::Native | Self::Provider)
+    }
+}
+
+/// The deferral the route's provider does itself, if the wire model supports it there. The Claude
+/// API defers on models with `tool_changes`; Claude Code's tool search on every model.
+fn route_deferral(route: &str, model_id: &str) -> Option<Deferral> {
+    match route {
+        "claude_code" => Some(Deferral::Provider),
+        ANTHROPIC_API_ROUTE if claude_model_facts(model_id).tool_changes => Some(Deferral::Native),
+        _ => None,
+    }
+}
+
+/// `SYLVIA_GM_TOOL_LIST`, stripped and casefolded; a value that is not text reads as unset.
 fn tool_list_value(environment: &Environment) -> String {
     let value = environment.get(TOOL_LIST_ENV).and_then(Result::ok).unwrap_or("");
     text::casefold(text::strip(value))
 }
 
-/// `tool_list_setting(environ, transport=..., provider_key=...)`: `SYLVIA_GM_TOOL_LIST` when it
-/// names a list, else [`DEFAULT_TOOL_LIST`]. The route no longer chooses (differences row 74).
-pub fn tool_list_setting(
-    environment: &Environment,
-    _transport: Option<&str>,
-    _provider_key: Option<&str>,
-) -> &'static str {
-    let setting = tool_list_value(environment);
-    TOOL_LISTS.iter().find(|name| **name == setting).copied().unwrap_or(DEFAULT_TOOL_LIST)
-}
-
-/// `stable_tool_list(environ, transport=..., provider_key=...)`: whether ledger mode sends one
-/// tool list for the session on this route.
-pub fn stable_tool_list(
-    environment: &Environment,
-    transport: Option<&str>,
-    provider_key: Option<&str>,
-) -> bool {
-    [STABLE_TOOL_LIST, FIXED_TOOL_LIST, DEFERRED_TOOL_LIST].contains(&tool_list_setting(
-        environment,
-        transport,
-        provider_key,
-    ))
+/// The list `SYLVIA_GM_TOOL_LIST` names, else [`ToolList::Deferred`].
+pub fn tool_list_setting(environment: &Environment) -> ToolList {
+    ToolList::parse(&tool_list_value(environment)).unwrap_or(ToolList::Deferred)
 }
 
 /// Whether `SYLVIA_GM_TOOL_LIST` names a tool list, which then applies whatever the route says.
 pub fn tool_list_named(environment: &Environment) -> bool {
-    TOOL_LISTS.contains(&tool_list_value(environment).as_str())
+    ToolList::parse(&tool_list_value(environment)).is_some()
 }
 
-/// `environment` with the `stable` list unless it names one: scripted Game Master replies call
+/// `environment` with the stable list unless it names one: scripted Game Master replies call
 /// tools directly, never through the loader, and each request says which listed tools can be
-/// called (differences D43).
+/// called.
 pub fn with_direct_calls(environment: Environment) -> Environment {
     if tool_list_named(&environment) {
         return environment;
     }
-    environment.with(&[(TOOL_LIST_ENV, STABLE_TOOL_LIST)])
+    environment.with(&[(TOOL_LIST_ENV, ToolList::Stable.as_str())])
 }
 
-/// `fixed_tool_list(environ)`: the full, state-independent catalog is opt-in; route defaults
-/// stay unchanged.
+/// Whether the full catalog is opted in.
 pub fn fixed_tool_list(environment: &Environment) -> bool {
-    tool_list_value(environment) == FIXED_TOOL_LIST
+    tool_list_setting(environment) == ToolList::Fixed
 }
 
-/// `deferred_tool_list(environ, transport=..., provider_key=..., model_id=...)`: how this route
-/// defers tools (`native`, `provider` or `loader`), or `None` without `deferred`. A registered
-/// route whose model cannot defer there uses the loader (differences row 74; Python gave that
-/// model the `stable` list, without a fixed catalog).
+/// How this route defers tools, or `None` without the deferred list. A route whose provider can't
+/// defer for this model uses the loader.
 pub fn deferred_tool_list(
     environment: &Environment,
     transport: Option<&str>,
     provider_key: Option<&str>,
     model_id: Option<&str>,
-) -> Option<&'static str> {
-    if tool_list_setting(environment, transport, provider_key) != DEFERRED_TOOL_LIST {
-        return None;
-    }
-    let route = gm_route(transport, provider_key);
-    let own = [
-        (PROVIDER_DEFERRAL, provider_deferred_route(&route)),
-        (NATIVE_DEFERRAL, native_deferred_route(&route)),
-    ]
-    .into_iter()
-    .find_map(|(kind, supports)| Some((kind, supports?)));
-    match own {
-        Some((kind, supports)) if supports(model_id.unwrap_or("")) => Some(kind),
-        _ => Some(LOADER_DEFERRAL),
-    }
+) -> Option<Deferral> {
+    (tool_list_setting(environment) == ToolList::Deferred).then(|| {
+        route_deferral(&gm_route(transport, provider_key), model_id.unwrap_or("")).unwrap_or(Deferral::Loader)
+    })
 }
 
 // ── seal and contract ──────────────────────────────────────────────────────────────────────
@@ -248,51 +217,44 @@ fn text(key: &str) -> &'static str {
     texts()[key].as_str().expect("an exported text")
 }
 
-/// `host_seal(session_id)`: a short deterministic token that marks genuine host records for this
-/// session.
+/// A short deterministic token that marks genuine host records for this session.
 pub fn host_seal(session_id: &str) -> String {
     let mut bytes = b"sylvia-gm-host-record-seal/v1\x00".to_vec();
     bytes.extend_from_slice(session_id.as_bytes());
     sylvia_base::hash::sha256_hex(&bytes)[..12].to_owned()
 }
 
-/// `seal_prefix(seal)`.
 pub fn seal_prefix(seal: &str) -> String {
     format!("[host-seal {seal}] ")
 }
 
-/// `ledger_contract(seal)`: the fixed instruction block that replaces the data and
-/// player-message guidance.
+/// The fixed instruction block that replaces the data and player-message guidance.
 pub fn ledger_contract(seal: &str) -> String {
     let token = text::strip(&seal_prefix(seal)).to_owned();
     format!("{}{token}{}", text("ledger_contract_prefix"), text("ledger_contract_suffix"))
 }
 
-/// `_withdrawn(label)`: the record that replaces a latest-wins label canonical assembly no
-/// longer sends; the earlier records stay true history.
-pub fn withdrawn(label: &str) -> String {
+/// The record that replaces a latest-wins label canonical assembly no longer sends; the earlier
+/// records stay true history.
+fn withdrawn(label: &str) -> String {
     format!("{label}{}", text("withdrawn_suffix"))
 }
 
-/// `_FACTS_HEADER`.
-pub fn facts_header() -> &'static str {
+fn facts_header() -> &'static str {
     text("facts_header")
 }
 
-/// `_FACTS_ADDED_HEADER`.
-pub fn facts_added_header() -> &'static str {
+fn facts_added_header() -> &'static str {
     text("facts_added_header")
 }
 
-/// `_UPDATE_HEADER`.
-pub fn update_header() -> &'static str {
+fn update_header() -> &'static str {
     text("update_header")
 }
 
 // ── the tag check ──────────────────────────────────────────────────────────────────────────
 
-/// `LedgerTagError`, a `ValueError`: canonical assembly's ledger tags were lost. The owner
-/// answers a `ValueError` as a rejection under its own class name.
+/// Canonical assembly's ledger tags were lost: the owner rejects the request under this name.
 fn ledger_tag_error(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("LedgerTagError")
 }
@@ -305,9 +267,7 @@ fn is_system(message: &Tagged) -> bool {
     message.message.get("role").and_then(Json::as_str) == Some("system")
 }
 
-/// `check_fixed_blocks_tagged(canonical)`: fail loudly instead of sending the GM contract or a
-/// fixed block as a host record. Content that is not text never starts with a label
-/// (`str(...)` of a list or `None` does not).
+/// Fails instead of sending the GM contract or a fixed block as a host record.
 pub fn check_fixed_blocks_tagged(canonical: &[Tagged]) -> CodedResult<()> {
     if let Some(first) = canonical.first() {
         if is_system(first) && !tagged_stable(first) {
@@ -328,13 +288,12 @@ pub fn check_fixed_blocks_tagged(canonical: &[Tagged]) -> CodedResult<()> {
 
 // ── export markers ─────────────────────────────────────────────────────────────────────────
 
-/// `value.get(key)`: `null` when absent.
 fn get(value: &JsonMap, key: &str) -> Json {
     value.get(key).cloned().unwrap_or(Json::Null)
 }
 
 /// The count of a list or mapping; absent (`null`) counts nothing. Any other value is a damaged
-/// record, the owner's internal fault (`differences.md` VA1).
+/// record, the owner's internal fault.
 fn length_or_empty(value: &Json) -> CodedResult<usize> {
     match value {
         Json::Null => Ok(0),
@@ -348,8 +307,8 @@ fn length_or_empty(value: &Json) -> CodedResult<usize> {
     }
 }
 
-/// `_stub_marker(value)`: a record left out of an export keeps only its kind.
-pub fn stub_marker(value: &JsonMap) -> Option<JsonMap> {
+/// A record left out of an export keeps only its kind.
+fn stub_marker(value: &JsonMap) -> Option<JsonMap> {
     if value.get("omitted_from_export") != Some(&Json::Bool(true)) {
         return None;
     }
@@ -359,7 +318,7 @@ pub fn stub_marker(value: &JsonMap) -> Option<JsonMap> {
     Some(stub)
 }
 
-/// `native_marker(value)`: the only part of a native-records record that may leave the owner.
+/// The only part of a native-records record that may leave the owner.
 pub fn native_marker(value: &JsonMap) -> CodedResult<JsonMap> {
     if let Some(stub) = stub_marker(value) {
         return Ok(stub);
@@ -373,8 +332,7 @@ pub fn native_marker(value: &JsonMap) -> CodedResult<JsonMap> {
     Ok(marker)
 }
 
-/// `journal_marker(value)`: the only part of a journal record that may leave the owner (it
-/// holds GM-private data).
+/// The only part of a journal record that may leave the owner (it holds GM-private data).
 pub fn journal_marker(value: &JsonMap) -> CodedResult<JsonMap> {
     if let Some(stub) = stub_marker(value) {
         return Ok(stub);

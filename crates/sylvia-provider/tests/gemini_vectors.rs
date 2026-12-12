@@ -6,6 +6,7 @@
 
 use futures_util::StreamExt;
 mod py_literal;
+mod rechunk;
 
 use serde_json::Value;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -414,48 +415,66 @@ async fn completions_match_python() {
 async fn streams_match_python() {
     let vectors = vectors();
     for scenario in vectors["streams"].as_array().unwrap() {
-        let name = scenario["name"].as_str().unwrap();
-        let pieces =
-            scenario["pieces"].as_array().unwrap().iter().map(|p| b64(p.as_str().unwrap())).collect();
-        let run = provider_for(
-            "https://standin.test/v1beta",
-            "gemini-2.5-flash",
-            Vec::new(),
-            reply_for(scenario, pieces),
-        );
-        let request = ProviderRequest {
-            messages: array(&vectors["messages"]).unwrap(),
-            tools: array(&vectors["tools"]),
-            stream: scenario["generate"].as_bool().unwrap(),
-            timeout: 30.0,
-            options: JsonMap::new(),
-        };
-        let mut chunks = Vec::new();
-        let mut error = None;
-        if scenario["generate"].as_bool().unwrap() {
-            match run.provider.generate(request).await {
-                Ok(response) => check_response(&response, &scenario["response"], name),
+        let pieces = rechunk::recorded(scenario, b64);
+        check_stream(&vectors, scenario, pieces.clone()).await;
+        check_stream(&vectors, scenario, rechunk::bytewise(&pieces)).await;
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn streams_match_python_at_any_cuts((scenario, cuts) in rechunk::scenario_and_cuts()) {
+        let vectors = vectors();
+        let scenarios = vectors["streams"].as_array().unwrap();
+        let scenario = &scenarios[scenario.index(scenarios.len())];
+        let pieces = rechunk::cut(&rechunk::recorded(scenario, b64), &cuts);
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().start_paused(true).build();
+        runtime.expect("a test runtime").block_on(check_stream(&vectors, scenario, pieces));
+    }
+}
+
+/// One stream scenario through the provider, its body cut into these pieces, against the
+/// recording.
+async fn check_stream(vectors: &Value, scenario: &Value, pieces: Vec<Vec<u8>>) {
+    let name = scenario["name"].as_str().unwrap();
+    let run = provider_for(
+        "https://standin.test/v1beta",
+        "gemini-2.5-flash",
+        Vec::new(),
+        reply_for(scenario, pieces),
+    );
+    let request = ProviderRequest {
+        messages: array(&vectors["messages"]).unwrap(),
+        tools: array(&vectors["tools"]),
+        stream: scenario["generate"].as_bool().unwrap(),
+        timeout: 30.0,
+        options: JsonMap::new(),
+    };
+    let mut chunks = Vec::new();
+    let mut error = None;
+    if scenario["generate"].as_bool().unwrap() {
+        match run.provider.generate(request).await {
+            Ok(response) => check_response(&response, &scenario["response"], name),
+            Err(failure) => error = Some(failure),
+        }
+    } else {
+        let mut stream = run.provider.generate_stream(request);
+        while let Some(item) = stream.next().await {
+            match item {
+                Ok(chunk) => chunks.push(chunk),
                 Err(failure) => error = Some(failure),
             }
-        } else {
-            let mut stream = run.provider.generate_stream(request);
-            while let Some(item) = stream.next().await {
-                match item {
-                    Ok(chunk) => chunks.push(chunk),
-                    Err(failure) => error = Some(failure),
-                }
-            }
         }
-        let expected = scenario["chunks"].as_array().unwrap();
-        assert_eq!(chunks.len(), expected.len(), "chunk count for {name}");
-        for (position, (ours, theirs)) in chunks.iter().zip(expected).enumerate() {
-            check_chunk(ours, theirs, &format!("{name} chunk {position}"));
-        }
-        check_error(error.as_ref(), &scenario["error"], name);
-        let scenario = &departed(scenario, name);
-        check_hooks(&run, scenario, name);
-        check_requests(&run, scenario, name);
     }
+    let expected = scenario["chunks"].as_array().unwrap();
+    assert_eq!(chunks.len(), expected.len(), "chunk count for {name}");
+    for (position, (ours, theirs)) in chunks.iter().zip(expected).enumerate() {
+        check_chunk(ours, theirs, &format!("{name} chunk {position}"));
+    }
+    check_error(error.as_ref(), &scenario["error"], name);
+    let scenario = &departed(scenario, name);
+    check_hooks(&run, scenario, name);
+    check_requests(&run, scenario, name);
 }
 
 /// A scenario's attempts as this owner makes them: a stream that fails before its first chunk

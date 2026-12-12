@@ -89,10 +89,7 @@ fn config_record(config: &sylvia_provider::config::SylviaGMConfig) -> J {
 }
 
 fn error_record(error: &ConfigFailure) -> J {
-    let class = match error {
-        ConfigFailure::Config(_) => "ConfigError",
-        ConfigFailure::Python { class, .. } => class,
-    };
+    let class = error.class_name();
     json!({"class": class, "message": token(&error.to_string())})
 }
 

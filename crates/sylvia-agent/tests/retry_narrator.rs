@@ -465,6 +465,32 @@ async fn a_retry_answers_a_tool_call_with_a_tool_error() {
 }
 
 #[tokio::test]
+async fn a_retry_names_tool_calls_streamed_without_an_id() {
+    // A local OpenAI-compatible server may stream calls with no id: each gets its own, as a
+    // turn's calls do, so two refusals answer two distinct calls.
+    let unnamed = |index: i64| json!({"tool_call_delta": {"index": index, "function": {"name": "update_campaign_file", "arguments": "{}"}}});
+    let first = [unnamed(0), unnamed(1)];
+    let second = [json!({"content": "The keeper nods."})];
+    let run =
+        narrate_rounds(&J::Null, "model-1", player_history(), retry(Some(receipt())), &[&first, &second])
+            .await;
+    assert!(run.outcome.is_ok(), "{:?}", run.outcome);
+    let messages = run.sent[1]["messages"].as_array().unwrap();
+    let call = messages.iter().rev().find(|message| message["role"] == "assistant").unwrap();
+    let ids: Vec<&str> =
+        call["tool_calls"].as_array().unwrap().iter().map(|call| call["id"].as_str().unwrap()).collect();
+    assert_eq!(ids.len(), 2);
+    assert!(ids.iter().all(|id| id.starts_with("call-") && id.len() > "call-".len()), "{ids:?}");
+    assert_ne!(ids[0], ids[1]);
+    let answered: Vec<&str> = messages
+        .iter()
+        .filter(|message| message["role"] == "tool")
+        .map(|message| message["tool_call_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(answered, ids);
+}
+
+#[tokio::test]
 async fn a_retry_asks_the_player_after_three_tool_calls_in_a_row() {
     let rounds: Vec<[J; 1]> = (1..=3).map(|n| [tool_call(&format!("call-{n}"))]).collect();
     let rounds: Vec<&[J]> = rounds.iter().map(|round| &round[..]).collect();

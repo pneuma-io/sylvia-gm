@@ -1,15 +1,13 @@
-//! `agent/_fixed_tool_projection.py`: current choices kept outside the fixed GM tool
-//! definitions.
+//! Current choices kept outside the fixed GM tool definitions.
 //!
-//! The fixed and deferred tool lists declare each tool once, with state-independent schemas;
-//! the current enum choices and fields go in an appended record beside the callable tools
-//! (`argument_choices_record`), and a mutation's arguments are checked against them before it
-//! is submitted (`unavailable_values`). `compact_schema` factors repeated simple property
+//! The fixed and deferred tool lists declare each tool once, with state-independent schemas; the
+//! current enum choices and fields go in an appended record beside the callable tools
+//! ([`argument_choices_record`]), and a mutation's arguments are checked against them before it
+//! is submitted ([`unavailable_values`]). [`compact_schema`] factors repeated simple property
 //! schemas into local references when that saves bytes.
 //!
 //! Values compare as JSON and schemas are read as the types JSON Schema gives them: an `enum` is
-//! a list, `properties` a mapping. A malformed schema is an internal fault (#628, `differences.md`
-//! VA1).
+//! a list, `properties` a mapping. A malformed schema is an internal fault.
 
 use serde_json::Value as Json;
 use std::collections::BTreeMap;
@@ -183,7 +181,7 @@ fn visit(value: &Json, schema: &Json, stable: &Json, path: &str, issues: &mut Ve
     Ok(())
 }
 
-/// `compact_schema.dump(value)`.
+/// Canonical JSON, the bytes a compacted schema is measured in.
 fn dump(value: &Json) -> String {
     json::dumps(value, Dump::CANONICAL)
 }

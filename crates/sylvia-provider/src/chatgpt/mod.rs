@@ -1,25 +1,26 @@
-//! `provider/_chatgpt.py`'s `ChatGPTProvider`: subscription inference through Codex, with
-//! Sylvia retaining the tool loop. Lane 5.
+//! ChatGPT subscription inference through Codex, with Sylvia retaining the tool loop.
+//!
+//! - [`ChatGPTProvider`] (here) runs each request.
+//! - [`thread`] holds the request side, the rules and the pool of kept runtime threads.
+//! - [`process`] is the private stdio connection to the Codex App Server child.
+//! - [`account`] is the managed sign-in and the setup facts from Codex's catalog.
 //!
 //! Each call runs one turn on an ephemeral runtime thread loaded from Sylvia's history, or, for
 //! a request the context ledger built, on a thread kept from the last request: continued with a
 //! further turn (`stable`), or (`answer`) with the call its open turn waits on answered in
 //! place. At the first Sylvia tool call the turn stops; Codex never runs a Sylvia operation.
 //! A turn that ends in prose keeps its thread too, and the next request that repeats the prose
-//! continues it with a further turn (#228; 0.4.1 started a fresh thread there).
+//! continues it with a further turn.
 //!
-//! Python's `generate_stream` and `_attempt` are async generators whose `finally` blocks keep
-//! or close the thread and write the reuse and lifecycle audits. Here they are [`generator`]
-//! bodies: an error or the end runs the same steps; a stream dropped mid-turn (Python's
-//! cancellation) stops and closes the child from a guard, which cannot await those audits
-//! (differences row 45's rule, for this provider).
+//! The stream and each attempt are [`generator`] bodies whose last steps keep or close the
+//! thread and write the reuse and lifecycle audits: an error or the end runs the same steps. A
+//! stream dropped mid-turn stops and closes the child from a guard, which cannot await those
+//! audits.
 
-use crate::chatgpt::{
-    app_server_request, call_tail, continuation_failed, in_place_answer, kept_threads, prose_tail,
-    reported_usage, thread_setting, usage_figures, KeptThread, KeptThreadMismatch, PendingCall, ThreadState,
-    DRAFT_KEEPING_VALUE, THREAD_MODES, TURN_MOVED_ON, USAGE_REPORT_SECONDS, USAGE_SETTLE_SECONDS,
-};
-use crate::codex_rpc::{perf_counter_ns, python_resolve, CodexConnection, CodexError};
+pub mod account;
+pub mod process;
+pub mod thread;
+
 use crate::config::env::Environment;
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs};
 use crate::context_mode::take_ledger_request;
@@ -28,21 +29,28 @@ use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
 use crate::json_value::is_set;
 use crate::json_value::text_of;
-use crate::lifecycle::LifecycleTiming;
+use crate::lifecycle::{monotonic_ns, LifecycleTiming};
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
+use crate::runtime_process::resolve_path;
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
+use process::{CodexConnection, CodexError};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
+use thread::{
+    app_server_request, call_tail, continuation_failed, in_place_answer, kept_threads, prose_tail,
+    reported_usage, thread_setting, usage_figures, KeptThread, KeptThreadMismatch, PendingCall, ThreadState,
+    DRAFT_KEEPING_VALUE, THREAD_MODES, TURN_MOVED_ON, USAGE_REPORT_SECONDS, USAGE_SETTLE_SECONDS,
+};
 
 const PROVIDER_KEY: &str = "chatgpt_subscription";
-/// `call(...)`'s default timeout.
+/// How long a runtime call waits for its reply.
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
-/// `next_event()`'s default wait.
+/// How long one wait for a runtime event lasts, so a stop is noticed promptly.
 const EVENT_WAIT: Duration = Duration::from_millis(250);
 
 type Chunks = Co<ProviderResult<ProviderStreamChunk>>;
@@ -56,7 +64,7 @@ fn text(value: &str) -> Json {
 }
 
 /// A failure of an attempt: the provider error, and for a kept thread that cannot serve the
-/// request, the reason code a fresh thread is started for (`getattr(error, "reason", ...)`).
+/// request, the reason code a fresh thread is started for.
 struct Failure {
     error: ProviderError,
     reason: Option<&'static str>,
@@ -74,8 +82,8 @@ impl From<KeptThreadMismatch> for Failure {
     }
 }
 
-/// A runtime failure as the attempt meets it: `CodexCancelledError` is a cancellation,
-/// `CodexConnectionError` a lost connection, and an `OSError` escapes as it is.
+/// A runtime failure as the attempt meets it: a cancellation, a lost connection, or an
+/// operating-system failure passed on as it is.
 enum Runtime {
     Cancelled,
     Connection(String),
@@ -123,7 +131,7 @@ fn local(message: impl Into<String>) -> ProviderError {
     ProviderError::new(ErrorKind::Internal, message)
 }
 
-/// `value[key]` of a reply, as Python indexes it (`KeyError` or `TypeError` escaping).
+/// `value[key]` of a reply; a missing key or a value that is not an object fails the request.
 fn index<'a>(value: &'a Json, key: &str) -> Result<&'a Json, Fault> {
     match value {
         Json::Object(map) => map.get(key).ok_or_else(|| local(format!("'{key}'")).into()),
@@ -131,12 +139,12 @@ fn index<'a>(value: &'a Json, key: &str) -> Result<&'a Json, Fault> {
     }
 }
 
-/// `params.get(key) in {None, value}`.
+/// `key` is absent, null or `value`.
 fn none_or(params: &JsonMap, key: &str, value: &Json) -> bool {
     params.get(key).is_none_or(|found| found.is_null() || (found == value))
 }
 
-/// `_Request`: one generation request, as the runtime will see it, and how it ended.
+/// One generation request, as the runtime will see it, and how it ended.
 struct Request {
     model: String,
     allowed: BTreeSet<String>,
@@ -152,15 +160,15 @@ struct Request {
     status: Option<&'static str>,
     keep: Option<Arc<KeptThread>>,
     kept_dropped_draft: bool,
-    /// This attempt continued a prose-ended thread whose prose the request dropped (#228).
+    /// This attempt continued a prose-ended thread whose prose the request dropped.
     prose_dropped: bool,
     usage_reports: Vec<JsonMap>,
-    /// Builder research (#722): the thread runs with Codex's live web search.
+    /// Builder research: the thread runs with Codex's live web search.
     web_search: bool,
 }
 
-/// The state of the attempt in progress (Python's `_usage_reports`, `_owing`, `_owing_ago`
-/// and `_extra_call_seen`).
+/// The state of the attempt in progress: usage reports, the usage owed, and whether a second
+/// call of a response was seen.
 struct Attempt<'a> {
     usage_reports: &'a mut Vec<JsonMap>,
     /// The kept thread whose waiting call's usage this attempt expects first.
@@ -188,7 +196,7 @@ impl Drop for ChildGuard {
 
 type Clock = Box<dyn Fn() -> String + Send + Sync>;
 
-/// `ChatGPTProvider`: one runtime generation through Sylvia's streaming provider interface.
+/// One runtime generation through Sylvia's streaming provider interface.
 pub struct ChatGPTProvider {
     home: PathBuf,
     model: ModelInfo,
@@ -205,8 +213,8 @@ pub struct ChatGPTProvider {
 }
 
 impl ChatGPTProvider {
-    /// `ChatGPTProvider(home, model_info, executable=...)`, reading `SYLVIA_CHATGPT_THREAD`
-    /// from `environment`. The model's context figures become live: a window the runtime
+    /// A provider for the runtime home `home`, reading `SYLVIA_CHATGPT_THREAD` from
+    /// `environment`. The model's context figures become live: a window the runtime
     /// reports is what every holder of this `ModelInfo` plans within.
     pub fn new(
         home: &Path,
@@ -233,7 +241,7 @@ impl ChatGPTProvider {
         }
     }
 
-    /// Python's `datetime.now(UTC).isoformat()`, replaced (tests).
+    /// Replace the UTC clock audits are stamped with (tests).
     pub fn with_clock(mut self, clock: Clock) -> Self {
         self.clock = clock;
         self
@@ -244,10 +252,10 @@ impl ChatGPTProvider {
     }
 
     fn resolved_home(&self) -> PathBuf {
-        python_resolve(&self.home)
+        resolve_path(&self.home)
     }
 
-    /// `_audit(method, params, received=...)`: the runtime boundary, without claiming the
+    /// Audit the runtime boundary, without claiming the
     /// downstream wire.
     async fn audit(&self, method: &str, params: Json, received: bool) {
         let request_json = object(vec![
@@ -266,7 +274,7 @@ impl ChatGPTProvider {
         self.hooks.fire_on_request(&context).await;
     }
 
-    /// `_observe_context_window(value)`: the runtime's reported window, without raising a
+    /// The runtime's reported window, without raising a
     /// configured operating cap.
     fn observe_context_window(&self, value: Option<&Json>) {
         let Some(Json::Number(number)) = value else { return };
@@ -296,7 +304,7 @@ impl ChatGPTProvider {
         });
     }
 
-    /// `_capture_usage(response, params, thread_id, turn_id)`: the latest owned last-request
+    /// The latest owned last-request
     /// report; the first after an answer belongs to the answered call's exchange.
     fn capture_usage(
         &self,
@@ -347,7 +355,7 @@ impl ChatGPTProvider {
         response.usage_reported = Some(true);
     }
 
-    /// `_note_extra_call`: a second tool call of the same response; nothing is kept.
+    /// A second tool call of the same response; nothing is kept.
     fn note_extra_call(
         attempt: &mut Attempt<'_>,
         method: Option<&Json>,
@@ -395,7 +403,7 @@ impl ChatGPTProvider {
         Ok(None)
     }
 
-    /// `_await_usage_after_tool_call`: collect this request's usage before the runtime is
+    /// Collect this request's usage before the runtime is
     /// stopped, by interrupting the turn. Bounded; never fails the request.
     async fn await_usage_after_tool_call(
         &self,
@@ -429,7 +437,7 @@ impl ChatGPTProvider {
         }
     }
 
-    /// `_await_interrupted_turn_end`: wait, bounded, until the interrupted turn ends.
+    /// Wait, bounded, until the interrupted turn ends.
     async fn await_interrupted_turn_end(
         &self,
         connection: &CodexConnection,
@@ -450,7 +458,7 @@ impl ChatGPTProvider {
         name: &str,
         work: impl std::future::Future<Output = Result<T, Fault>>,
     ) -> Result<T, Fault> {
-        let start = perf_counter_ns();
+        let start = monotonic_ns();
         let outcome = work.await;
         let status = match &outcome {
             Ok(_) => "completed",
@@ -458,11 +466,11 @@ impl ChatGPTProvider {
             Err(Fault::Provider(failure)) if failure.error.kind == ErrorKind::Cancelled => "cancelled",
             Err(_) => "error",
         };
-        timing.record(name, start, perf_counter_ns(), status, None);
+        timing.record(name, start, monotonic_ns(), status, None);
         outcome
     }
 
-    /// `_inject`.
+    /// Inject history items into a thread.
     async fn inject(
         &self,
         connection: &CodexConnection,
@@ -480,7 +488,7 @@ impl ChatGPTProvider {
         Ok(())
     }
 
-    /// `_open_thread`: an ephemeral thread with Sylvia's whole history.
+    /// An ephemeral thread with Sylvia's whole history.
     async fn open_thread(
         &self,
         connection: &CodexConnection,
@@ -498,8 +506,8 @@ impl ChatGPTProvider {
             "dynamicTools": request.dynamic_tools,
         });
         if request.web_search {
-            // Builder research (#722): this thread only. The process starts with web search
-            // off (`codex_rpc::APP_SERVER_ARGUMENTS`), so every other thread keeps it off.
+            // Builder research: this thread only. The process starts with web search
+            // off (`process::APP_SERVER_ARGUMENTS`), so every other thread keeps it off.
             start["config"] = serde_json::json!({"web_search": "live"});
         }
         self.audit("thread/start", start.clone(), false).await;
@@ -523,7 +531,7 @@ impl ChatGPTProvider {
         Ok(thread_id)
     }
 
-    /// `_continue_thread`: only what this request appends, which must start with the model's
+    /// Only what this request appends, which must start with the model's
     /// own text, call and result.
     async fn continue_thread(
         &self,
@@ -538,7 +546,7 @@ impl ChatGPTProvider {
         };
         let tail = &request.items[held.min(request.items.len())..];
         if call_id.is_empty() {
-            // The last turn ended in prose (#228): only what follows the prose is new. Prose the
+            // The last turn ended in prose: only what follows the prose is new. Prose the
             // request dropped stays in the runtime's thread, before Sylvia's word on why.
             let (rest, dropped) = prose_tail(tail, &spoken)?;
             let rest = rest.to_vec();
@@ -552,7 +560,7 @@ impl ChatGPTProvider {
         self.inject(connection, &Json::String(kept.thread_id.clone()), tail, timing).await
     }
 
-    /// `_answer_pending_call`: what this request appends, delivered as the answer to the call
+    /// What this request appends, delivered as the answer to the call
     /// the open turn waits on; user-role messages are steered into the turn first.
     async fn answer_pending_call(
         &self,
@@ -644,7 +652,7 @@ impl ChatGPTProvider {
         .await
     }
 
-    /// `_close_kept`: collect idle kept children; a failure to close never fails a request.
+    /// Collect idle kept children; a failure to close never fails a request.
     async fn close_kept(threads: Vec<Arc<KeptThread>>) {
         let pool = Arc::clone(kept_threads());
         for kept in threads {
@@ -660,7 +668,7 @@ impl ChatGPTProvider {
         }
     }
 
-    /// `_take_kept_thread`.
+    /// The kept thread this request continues, if any, closing the ones it supersedes.
     async fn take_kept_thread(&self, request: &mut Request) -> Option<Arc<KeptThread>> {
         let pool = kept_threads();
         let home = self.resolved_home();
@@ -672,7 +680,7 @@ impl ChatGPTProvider {
         kept
     }
 
-    /// `_keep_thread`.
+    /// Keep a thread for the next request; `false` when the pool refused it.
     async fn keep_thread(&self, kept: Arc<KeptThread>) -> bool {
         let stale = kept_threads().keep(Arc::clone(&kept));
         let refused = stale.iter().any(|each| Arc::ptr_eq(each, &kept));
@@ -809,7 +817,7 @@ impl ChatGPTProvider {
         outcome
     }
 
-    /// `_attempt`: one turn on a fresh runtime thread, or on the kept thread it continues. The
+    /// One turn on a fresh runtime thread, or on the kept thread it continues. The
     /// child is closed when the attempt ends, unless a kept-thread mode is on and the turn ended
     /// in a tool call or in prose; `request.keep` then names the thread for the caller to keep.
     async fn attempt(
@@ -891,7 +899,7 @@ impl ChatGPTProvider {
         request.status = Some(status);
         // Closing the owned child cancels unresolved runtime calls and ephemeral history.
         if let Some(start) = stream_start.take() {
-            timing.record("turn_stream", start, perf_counter_ns(), status, None);
+            timing.record("turn_stream", start, monotonic_ns(), status, None);
         }
         if request.keep.is_none() {
             if let Some(kept) = &kept {
@@ -1016,7 +1024,7 @@ impl ChatGPTProvider {
             }
         };
         let mut last_event = Instant::now();
-        *stream_start = Some(perf_counter_ns());
+        *stream_start = Some(monotonic_ns());
         loop {
             let Some(event) = next_event(connection).await? else {
                 if last_event.elapsed().as_secs_f64() > request.timeout {
@@ -1132,7 +1140,7 @@ impl ChatGPTProvider {
                     // Stop the runtime before the owner can run this call; a kept runtime has
                     // ended its turn (or waits on the call) and starts nothing until continued.
                     if let Some(start) = stream_start.take() {
-                        timing.record("turn_stream", start, perf_counter_ns(), "completed", None);
+                        timing.record("turn_stream", start, monotonic_ns(), "completed", None);
                     }
                     if !keep {
                         stop(connection, timing).await;
@@ -1175,7 +1183,7 @@ impl ChatGPTProvider {
                         .into());
                     }
                     // A turn that ended in prose leaves its thread idle, like an interrupted
-                    // call's: the next request continues it when it appends that prose (#228).
+                    // call's: the next request continues it when it appends that prose.
                     keep = request.thread_mode.is_some();
                     break;
                 }
@@ -1185,7 +1193,7 @@ impl ChatGPTProvider {
         // Usage received around shutdown is kept without starting another model call; a kept
         // child stays open, and draining clears its queue for the next turn.
         if let Some(start) = stream_start.take() {
-            timing.record("turn_stream", start, perf_counter_ns(), "completed", None);
+            timing.record("turn_stream", start, monotonic_ns(), "completed", None);
         }
         if !keep {
             stop(connection, timing).await;
@@ -1262,7 +1270,7 @@ impl ChatGPTProvider {
         Ok(())
     }
 
-    /// `release_idle()`: close this home and model's kept threads; a waiting turn's usage is
+    /// Close this home and model's kept threads; a waiting turn's usage is
     /// collected first and written to the audit now.
     async fn release(&self) {
         if !self.stable_threads {
@@ -1302,17 +1310,17 @@ async fn next_event(connection: &CodexConnection) -> Result<Option<JsonMap>, Cod
     blocking(move || connection.next_event(EVENT_WAIT)).await
 }
 
-/// `_close_owned`: collect the child.
+/// Collect the child.
 async fn close_owned(connection: &CodexConnection) {
     let connection = connection.clone();
     let _ = tokio::task::spawn_blocking(move || connection.close()).await;
 }
 
-/// `stop()`: the shutdown span, then the child collected.
+/// The shutdown span, then the child collected.
 async fn stop(connection: &CodexConnection, timing: &LifecycleTiming) {
-    let start = perf_counter_ns();
+    let start = monotonic_ns();
     close_owned(connection).await;
-    timing.record("shutdown", start, perf_counter_ns(), "completed", None);
+    timing.record("shutdown", start, monotonic_ns(), "completed", None);
 }
 
 impl Provider for ChatGPTProvider {
@@ -1320,7 +1328,7 @@ impl Provider for ChatGPTProvider {
         Some(&self.model)
     }
 
-    /// Codex's own web search runs on OpenAI's servers (#722).
+    /// Codex's own web search runs on OpenAI's servers.
     fn native_web_search(&self) -> bool {
         true
     }

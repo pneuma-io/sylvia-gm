@@ -1,10 +1,6 @@
-//! The wire journal and Claude Code's native records (L3): the journal's state for one context
-//! epoch and generation, rebuilt from saved `gm_wire_journal` evidence and checked link by link,
-//! and the `gm_native_records` evidence of what each request's Claude Code session file held.
-//!
-//! A saved value is read as Python reads it: `isinstance(x, int)` admits a boolean (so a saved
-//! `true` generation is generation 1, printed `True`), `int(x)` converts a float or a string,
-//! and comparisons are Python's `==`.
+//! The wire journal and Claude Code's native records: the journal's state for one context epoch
+//! and generation, rebuilt from saved `gm_wire_journal` evidence and checked link by link, and
+//! the `gm_native_records` evidence of what each request's Claude Code session file held.
 
 use super::state::reconstruct_state;
 use super::tools::saved;
@@ -23,8 +19,7 @@ fn is_int(value: &Json) -> bool {
 }
 
 /// A journal integer (a generation, a count, a boundary). Sylvia writes integers; any other value
-/// is a damaged journal, an internal fault (`differences.md` VA1). Python's `int()` also took a
-/// boolean, a float or numeric text.
+/// is a damaged journal, an internal fault.
 pub fn journal_int(value: &Json) -> DomainResult<i64> {
     value
         .as_i64()
@@ -49,13 +44,13 @@ fn has_text(value: &&Json) -> bool {
     value.as_str().is_some_and(|text| !text.is_empty())
 }
 
-/// `_genesis(epoch, generation)`: the chain's first head.
+/// The chain's first head.
 pub fn genesis(epoch: &str, generation: &Json) -> String {
-    // The chain's hash is over the text it has always used for the generation (VA2).
+    // Saved chains hash the generation as this text.
     sha(&format!("{JOURNAL_KIND}/v{JOURNAL_VERSION}|{epoch}|{}", python_text(generation)))
 }
 
-/// `_chain(head, entries)`: the head after appending `entries`, one link each.
+/// The head after appending `entries`, one link each.
 pub fn chain(head: &str, entries: &[Json]) -> String {
     let mut head = head.to_owned();
     for entry in entries {
@@ -64,8 +59,7 @@ pub fn chain(head: &str, entries: &[Json]) -> String {
     head
 }
 
-/// `_valid_entry(entry)`: a journal entry, its message and class as the ledger writes them. The
-/// class is looked up in a set, so an unhashable one is Python's `TypeError`.
+/// A journal entry, its message and class as the ledger writes them.
 pub fn valid_entry(entry: &Json) -> DomainResult<bool> {
     let Json::Object(entry) = entry else {
         return Ok(false);
@@ -80,7 +74,6 @@ pub fn valid_entry(entry: &Json) -> DomainResult<bool> {
     }))
 }
 
-/// `all(_valid_entry(entry) for entry in entries)`: stops at the first invalid one.
 fn all_valid(entries: &[Json]) -> DomainResult<bool> {
     for entry in entries {
         if !valid_entry(entry)? {
@@ -90,11 +83,11 @@ fn all_valid(entries: &[Json]) -> DomainResult<bool> {
     Ok(true)
 }
 
-/// `JournalState`: one context epoch and generation of the wire journal.
+/// One context epoch and generation of the wire journal.
 #[derive(Debug, Clone, PartialEq)]
 pub struct JournalState {
     pub epoch: String,
-    /// A Python `int`: an integer, or a boolean a saved record carried.
+    /// As saved, so a reloaded chain hashes the same text.
     pub generation: Json,
     pub entries: Vec<JsonMap>,
     pub head: String,
@@ -118,7 +111,6 @@ pub struct JournalState {
 }
 
 impl JournalState {
-    /// `JournalState.fresh(epoch, generation)`.
     pub fn fresh(epoch: &str, generation: Json) -> Self {
         let head = genesis(epoch, &generation);
         Self {
@@ -151,7 +143,6 @@ fn max_int(values: &[Json]) -> DomainResult<Option<Json>> {
     Ok(best.map(|(_, value)| value.clone()))
 }
 
-/// `latest + 1`.
 fn plus_one(value: &Json) -> DomainResult<Json> {
     Ok(Json::from(journal_int(value)? + 1))
 }
@@ -164,8 +155,7 @@ pub struct SavedTip {
     pub head: String,
 }
 
-/// `saved_tip(records, epoch)`: the generation, journal length and head of the newest saved
-/// record for `epoch`.
+/// The generation, journal length and head of the newest saved record for `epoch`.
 pub fn saved_tip(records: &[Json], epoch: &str) -> DomainResult<Option<SavedTip>> {
     let rows: Vec<&JsonMap> = records
         .iter()
@@ -191,8 +181,7 @@ pub fn saved_tip(records: &[Json], epoch: &str) -> DomainResult<Option<SavedTip>
     Ok(Some(SavedTip { generation: latest, count, head: head_text(last.get("head")) }))
 }
 
-/// `load_journal(records, epoch=..., context_owner=..., seal=...)`: the epoch's latest
-/// generation rebuilt from saved evidence; invalid evidence is discarded. The second value is a
+/// The epoch's latest generation rebuilt from saved evidence; invalid evidence is discarded. The second value is a
 /// reset reason (`journal_invalid`), `None` when the saved chain is valid or absent.
 pub fn load_journal(
     records: &[Json],
@@ -282,7 +271,7 @@ pub fn load_journal(
             continue;
         }
         let boundary = journal_int(field("boundary"))?;
-        // `state.heads.get(boundary) == record.get("head")`: a missing head on both sides matches.
+        // A missing head on both sides matches.
         let head = usize::try_from(boundary)
             .ok()
             .and_then(|key| state.heads.get(&key))
@@ -310,7 +299,7 @@ pub fn load_journal(
 /// A native record's `key` with its mappings' keys in the order Claude Code wrote them: the
 /// `<key>_text` copy when it holds the same value, else the saved value. Evidence is saved as
 /// canonical JSON, with keys sorted, and Claude reads a tool call's input as written, so a
-/// reopened session's replay would otherwise differ from the one before it (#220).
+/// reopened session's replay would otherwise differ from the one before it.
 fn in_saved_order(record: &JsonMap, key: &str) -> Json {
     let saved = record.get(key).cloned().unwrap_or(Json::Null);
     record
@@ -331,9 +320,8 @@ fn native_status(state: &JournalState, key: i64) -> Option<&str> {
     state.native.get(&key).and_then(|native| native.get("status")).and_then(Json::as_str)
 }
 
-/// `native_gap(state, end)`: would a transcript ending at journal length `end` replay unknown
-/// CLI records? The first request of a generation always leaves records, so a missing first
-/// entry means they were lost.
+/// Would a transcript ending at journal length `end` replay unknown CLI records? The first
+/// request of a generation always leaves records, so a missing first entry means they were lost.
 pub fn native_gap(state: &JournalState, end: usize) -> bool {
     let replayed = replayed(state, end);
     let Some(first) = replayed.first() else {
@@ -353,9 +341,8 @@ pub struct NativeInputs {
     pub records: IndexMap<i64, Vec<Json>>,
 }
 
-/// `native_inputs(state)`: the boundaries of earlier requests and their collected CLI records,
-/// for the transcript.
-pub fn native_inputs(state: &JournalState) -> DomainResult<NativeInputs> {
+/// The boundaries of earlier requests and their collected CLI records, for the transcript.
+pub fn native_inputs(state: &JournalState) -> NativeInputs {
     let boundaries = replayed(state, state.entries.len());
     let mut records = IndexMap::new();
     for (key, native) in &state.native {
@@ -368,11 +355,10 @@ pub fn native_inputs(state: &JournalState) -> DomainResult<NativeInputs> {
             records.insert(*key, listed);
         }
     }
-    Ok(NativeInputs { boundaries, records })
+    NativeInputs { boundaries, records }
 }
 
-/// `native_answers(state)`: earlier boundaries whose call a kept Claude Code process answered
-/// in place.
+/// Earlier boundaries whose call a kept Claude Code process answered in place.
 pub fn native_answers(state: &JournalState) -> IndexMap<i64, JsonMap> {
     let end = state.entries.len() as i64;
     state
@@ -386,9 +372,7 @@ pub fn native_answers(state: &JournalState) -> IndexMap<i64, JsonMap> {
         .collect()
 }
 
-/// `native_record(state, context_owner=..., boundary=..., status=..., reason=..., records=...,
-/// answer=...)`: session evidence for what one request's Claude Code session file contained.
-/// `record_id` is the `uuid4().hex` Python draws for it.
+/// Session evidence for what one request's Claude Code session file contained.
 #[allow(clippy::too_many_arguments)]
 pub fn native_record(
     state: &JournalState,
@@ -414,7 +398,7 @@ pub fn native_record(
     record.insert("status".into(), status.into());
     record.insert("reason".into(), reason.map_or(Json::Null, Json::from));
     record.insert("records".into(), Json::Array(records.to_vec()));
-    // The same, in Claude Code's key order, which canonical evidence does not keep (#220).
+    // The same, in Claude Code's key order, which canonical evidence does not keep.
     let ordered = |value: &Json| Json::String(sylvia_base::json::dumps(value, sylvia_base::json::Dump::WIRE));
     record.insert("records_text".into(), ordered(&Json::Array(records.to_vec())));
     if let Some(answer) = answer {

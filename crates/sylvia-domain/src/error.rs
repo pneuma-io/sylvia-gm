@@ -1,10 +1,10 @@
-//! The Python exceptions the domain layer raises, and `domain/errors.py`'s diagnostics.
+//! The errors the domain layer raises, and their diagnostics.
 //!
-//! Python's domain code raises `ValueError` for invalid content and `TypeError` for values of
-//! the wrong kind. Callers catch them differently: the owner turns an uncaught `ValueError` into
-//! a `command_rejected` reply with `str(error)` as the message (and the exception's
-//! `diagnostics`, when it has them), and several parsers wrap both into one message of their
-//! own. The message is behaviour and is copied byte for byte.
+//! [`DomainError::Value`] is invalid content and [`DomainError::Type`] a value of the wrong
+//! kind. Callers catch them differently: the owner turns an uncaught `Value` into a
+//! `command_rejected` reply with the message (and the diagnostics, when there are any), and
+//! several parsers wrap both into one message of their own. The message is behaviour and is
+//! kept byte for byte.
 
 use sylvia_base::{CodedError, Json, JsonMap};
 
@@ -64,7 +64,7 @@ pub struct MechanicsValidationIssue {
     pub actual_type: Option<String>,
     pub parent_path: Option<String>,
     pub allowed_values: Vec<String>,
-    /// A Python `int` of any size, so kept as the JSON number.
+    /// An integer of any size, so kept as the JSON number.
     pub minimum: Option<serde_json::Number>,
     pub maximum: Option<serde_json::Number>,
     pub actual_length: Option<i64>,
@@ -108,24 +108,24 @@ impl MechanicsValidationIssue {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MechanicsDetails {
     pub field_paths: Vec<String>,
-    /// At most 64, as Python keeps `validation_issues[:64]`.
+    /// At most 64.
     pub validation_issues: Vec<MechanicsValidationIssue>,
     pub state_changed: bool,
     /// At most 64.
     pub refusal_reasons: Vec<String>,
-    /// The facts Sylvia measured for the refused call (#291, `derived_facts`: input, value, the
-    /// GM's overridden value and the source), so the GM sees the value that decided it. Empty
-    /// unless the Ruleset measured some.
+    /// The facts Sylvia measured for the refused call (input, value, the GM's overridden value
+    /// and the source), so the GM sees the value that decided it. Empty unless the Ruleset
+    /// measured some.
     pub derived_facts: Vec<Json>,
 }
 
-/// A Python exception the domain raises, with its exact `str(error)`.
+/// An error the domain raises, with its exact message.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DomainError {
-    /// `raise ValueError(message)`.
+    /// Invalid content (`ValueError`).
     #[error("{0}")]
     Value(String),
-    /// `raise TypeError(message)`.
+    /// A value of the wrong kind (`TypeError`).
     #[error("{0}")]
     Type(String),
     /// A `ValueError` subclass that carries diagnostics, such as `ContentShapeError`.
@@ -133,31 +133,25 @@ pub enum DomainError {
     Diagnosed {
         /// `type(error).__name__`, for example `ContentShapeError`.
         error_type: &'static str,
-        /// `str(error)`.
         message: String,
-        /// `error.diagnostics`.
         diagnostics: Vec<RulesetDiagnostic>,
     },
     /// A `ValueError` subclass that carries field-level validation issues, such as
     /// `ParticipantValidationError.issues`. The owner reports it as any `ValueError`.
     #[error("{message}")]
     Issues {
-        /// `type(error).__name__`.
+        /// The class name, for example `ParticipantValidationError`.
         error_type: &'static str,
-        /// `str(error)`.
         message: String,
-        /// `error.issues`.
         issues: Vec<MechanicsValidationIssue>,
     },
-    /// An `AuthorityError` (a `RuntimeError` in Python): `CommandRejected`, `MechanicsRejected`,
-    /// `StaleRevision` and the rest, with the stable `code` the owner replies with.
+    /// An authority refusal (`CommandRejected`, `MechanicsRejected`, `StaleRevision` and the
+    /// rest), with the stable `code` the owner replies with.
     #[error("{message}")]
     Rejected {
-        /// `type(error).__name__`.
+        /// The class name, for example `CommandRejected`.
         error_type: &'static str,
-        /// `error.code`.
         code: String,
-        /// `str(error)`.
         message: String,
         /// `error.diagnostics` (at most 16).
         diagnostics: Vec<RulesetDiagnostic>,
@@ -168,20 +162,19 @@ pub enum DomainError {
     /// `IndexError`, `zlib.error`, `EOFError`): the owner's `internal_error`.
     #[error("{message}")]
     Uncaught {
-        /// `type(error).__name__`.
+        /// The class name, for example `KeyError`.
         error_type: &'static str,
-        /// `str(error)`.
         message: String,
     },
 }
 
-/// `_NAMED_INPUT.findall(reason)`: every input a Ruleset refusal names, as in
-/// "Missing input 'target_distance'" or "Missing required parameter 'target_willing'".
+/// Every input a Ruleset refusal names, as in "Missing input 'target_distance'" or "Missing
+/// required parameter 'target_willing'".
 ///
 /// The pattern is `\b(?:[Ii]nput|required parameter) '([A-Za-z][A-Za-z0-9_]{0,79})'`, matched
-/// left to right without overlap as `re.findall` does. Python's `\b` before the first word
-/// character needs the character before it, if any, not to be a word character, where a word
-/// character is `c.isalnum()` (CPython's table) or `_`.
+/// left to right without overlap. The `\b` needs the character before the first word
+/// character, if any, not to be a word character, where a word character is alphanumeric
+/// (`sylvia_base::text`'s table) or `_`.
 pub fn named_inputs(reason: &str) -> Vec<String> {
     let chars: Vec<char> = reason.chars().collect();
     let word = |c: char| sylvia_base::text::is_alnum(c) || c == '_';
@@ -234,12 +227,10 @@ fn model_safe(reason: &str) -> bool {
 }
 
 impl DomainError {
-    /// `ValueError(message)`.
     pub fn value(message: impl Into<String>) -> Self {
         Self::Value(message.into())
     }
 
-    /// `TypeError(message)`.
     pub fn type_error(message: impl Into<String>) -> Self {
         Self::Type(message.into())
     }
@@ -249,7 +240,7 @@ impl DomainError {
         Self::command_rejected_with(message, "command_rejected", Vec::new())
     }
 
-    /// `CommandRejected(message, code=..., diagnostics=...)`; Python keeps `diagnostics[:16]`.
+    /// A `CommandRejected` with a code and at most 16 diagnostics (the rest are dropped).
     pub fn command_rejected_with(
         message: impl Into<String>,
         code: impl Into<String>,
@@ -286,9 +277,7 @@ impl DomainError {
         }
     }
 
-    /// `MechanicsRejected(message, code=..., field_paths=..., validation_issues=...,
-    /// state_changed=..., refusal_reasons=...)`. Python raises `ValueError` while constructing
-    /// it when a refusal reason is not model-safe.
+    /// A `MechanicsRejected`. Fails with a `ValueError` when a refusal reason is not model-safe.
     pub fn mechanics_rejected(
         message: impl Into<String>,
         code: impl Into<String>,
@@ -308,8 +297,8 @@ impl DomainError {
         })
     }
 
-    /// This refusal with the facts Sylvia measured for the call (#291). Only a mechanics refusal
-    /// carries them; any other error is unchanged.
+    /// This refusal with the facts Sylvia measured for the call. Only a mechanics refusal carries
+    /// them; any other error is unchanged.
     pub fn with_derived_facts(mut self, facts: &[Json]) -> Self {
         if let Self::Rejected { mechanics: Some(details), .. } = &mut self {
             if !facts.is_empty() {
@@ -319,7 +308,7 @@ impl DomainError {
         self
     }
 
-    /// `RulesetPreconditionRejected(safe_reason, reasons=...)`.
+    /// A `RulesetPreconditionRejected` carrying the safe reason and the full reasons.
     pub fn ruleset_precondition_rejected(safe_reason: &str, reasons: &[String]) -> DomainResult<Self> {
         if !model_safe(safe_reason) {
             return Err(Self::value("Ruleset precondition reason is not model-safe"));
@@ -331,7 +320,7 @@ impl DomainError {
             }
         }
         // A reason that names the caller's input ("Missing input 'x'", "input 'x'") gives its
-        // field path, so the GM can correct or report it without guessing (#279).
+        // field path, so the GM can correct or report it without guessing.
         let mut field_paths: Vec<String> = Vec::new();
         for name in refusal_reasons.iter().flat_map(|reason| named_inputs(reason)) {
             if !field_paths.contains(&name) {
@@ -356,7 +345,6 @@ impl DomainError {
         Self::Uncaught { error_type, message: message.into() }
     }
 
-    /// `str(error)`.
     pub fn message(&self) -> &str {
         match self {
             Self::Value(message)
@@ -400,7 +388,7 @@ impl DomainError {
         }
     }
 
-    /// `type(error).__name__` of the exception Python raised.
+    /// The error's class name, as the owner reports it.
     pub fn python_class(&self) -> &'static str {
         match self {
             Self::Value(_) => "ValueError",
@@ -412,18 +400,17 @@ impl DomainError {
         }
     }
 
-    /// Whether Python would have raised a `ValueError` (or a subclass). An `AuthorityError`
-    /// is a `RuntimeError`, not a `ValueError`.
+    /// Whether this is a `ValueError` or one of its subclasses. An authority refusal is not.
     pub fn is_value_error(&self) -> bool {
         matches!(self, Self::Value(_) | Self::Diagnosed { .. } | Self::Issues { .. })
     }
 
     /// The owner reply for this error if it reaches the owner uncaught.
     ///
-    /// The Python owner catches `ValueError` and `AuthorityError`, and replies with
-    /// `getattr(error, "code", "command_rejected")`, `str(error)` and the diagnostics payloads;
-    /// `error_type` is `type(error).__name__`. It does not catch `TypeError` or the
-    /// [`DomainError::Uncaught`] classes: those become its `internal_error` reply, which the owner lane writes, so this returns `None`.
+    /// The owner replies to a `ValueError` or an authority refusal with its code (or
+    /// `command_rejected`), message and diagnostics; `error_type` is the class name. It does not
+    /// catch a `TypeError` or the [`DomainError::Uncaught`] classes: those become its
+    /// `internal_error` reply, which the owner writes, so this returns `None`.
     pub fn rejection(&self) -> Option<CodedError> {
         if let Self::Type(_) | Self::Uncaught { .. } = self {
             return None;
@@ -444,8 +431,8 @@ pub type DomainResult<T> = Result<T, DomainError>;
 mod tests {
     use super::*;
 
-    /// #291: a mechanics refusal carries the facts Sylvia measured; any other error is unchanged,
-    /// and no facts leave the refusal as it was.
+    /// A mechanics refusal carries the facts Sylvia measured; any other error is unchanged, and no
+    /// facts leave the refusal as it was.
     #[test]
     fn a_mechanics_refusal_carries_its_measured_facts() {
         let fact = serde_json::json!({"input": "attack_distance", "value": 30, "given": 5, "source": "map"});

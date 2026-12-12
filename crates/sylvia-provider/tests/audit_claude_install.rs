@@ -15,11 +15,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use sylvia_base::{Json, JsonMap};
-use sylvia_provider::claude_install::{
+use sylvia_provider::claude::install::{
     release_platform_for, verify_manifest, ClaudeInstaller, InstallState, InstallSystem, RELEASES,
     SIGNING_KEY,
 };
-use sylvia_provider::claude_runtime::MINIMUM_VERSION_TEXT;
+use sylvia_provider::claude::process::MINIMUM_VERSION_TEXT;
 use sylvia_provider::http::{Piece, ScriptedReply, ScriptedTransport};
 
 #[test]
@@ -85,7 +85,7 @@ fn the_status_reports_a_download_and_cancel_stops_it() {
     use sha2::Digest;
     let home = home("cancel");
     let build = if cfg!(windows) { "win32-x64" } else { "linux-x64" };
-    let executable = sylvia_provider::claude_runtime::executable_name();
+    let executable = sylvia_provider::claude::process::executable_name();
     let body = format!("claude-version:{MINIMUM_VERSION_TEXT}").into_bytes();
     let manifest = serde_json::json!({"version": MINIMUM_VERSION_TEXT, "platforms": {build: {
         "binary": executable, "checksum": hex::encode(sha2::Sha256::digest(&body)), "size": body.len()}}});

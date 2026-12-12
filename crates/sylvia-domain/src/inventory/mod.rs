@@ -1,4 +1,4 @@
-//! `domain/inventory.py`: rules-neutral holdings.
+//! Rules-neutral holdings.
 //!
 //! The shared schemas the package format refers to, and in [`holdings`] the holding
 //! validation, transfers and player projection.
@@ -9,13 +9,11 @@ pub use holdings::{player_inventory, transfer_holding, validate_holdings, Holdin
 use std::sync::OnceLock;
 use sylvia_base::{json, Json};
 
-/// `INVENTORY_RECORD_ID`.
 pub const INVENTORY_RECORD_ID: &str = "sylvia-fallback-inventory";
-/// `INVENTORY_ENTITY_KIND`.
 pub const INVENTORY_ENTITY_KIND: &str = "inventory_ledger";
 
-/// `inventory_update_schema()`: the shared inventory tool's input schema, exported from Python
-/// by `generate_inventory_schema.py` because the model reads its text.
+/// The shared inventory tool's input schema, exported as data because the model reads its
+/// text.
 pub fn inventory_update_schema() -> &'static Json {
     static SCHEMA: OnceLock<Json> = OnceLock::new();
     SCHEMA.get_or_init(|| {

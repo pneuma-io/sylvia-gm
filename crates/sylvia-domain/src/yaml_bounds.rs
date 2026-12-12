@@ -1,17 +1,14 @@
-//! `application/_yaml_bounds.py`: check YAML's composed graph before aliases or merges can
-//! expand into values.
+//! Check YAML's composed graph before aliases or merges can expand into values.
 //!
 //! Callers run [`validate_yaml_graph`] from a `construct_document` hook
-//! (`sylvia_base::yaml::Hooks`), as Python's bounded loaders do in their
-//! `construct_document` override, then call `Constructor::base_construct_document`.
+//! (`sylvia_base::yaml::Hooks`), then call `Constructor::base_construct_document`.
 //! A [`YamlShapeError`] converts into `YamlError::Python { class: "YamlShapeError", .. }`, so a
-//! caller can tell it apart by class as Python's `except YamlShapeError` does.
+//! caller can tell it apart by class.
 
 use std::collections::{HashMap, HashSet};
 use sylvia_base::yaml::{NodeGraph, NodeId, NodeKind, YamlError};
 
-/// `YamlShapeError`: a source graph exceeds its caller's size or nesting limits (a
-/// `ValueError` subclass in Python).
+/// A source graph exceeds its caller's size or nesting limits (a `ValueError`).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct YamlShapeError(pub &'static str);
