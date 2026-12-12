@@ -248,12 +248,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn splits_like_python_bytes_splitlines() {
-        assert_eq!(split_lines_keep(b"a\nb\r\nc\rd"), vec![&b"a\n"[..], b"b\r\n", b"c\r", b"d"]);
-        assert_eq!(split_lines_keep(b"\n\n"), vec![&b"\n"[..], b"\n"]);
-    }
-
-    #[test]
     fn decodes_events_across_pieces() {
         let mut decoder = SseDecoder::new();
         assert!(decoder.feed(b"data: {\"a\"").is_empty());
@@ -272,14 +266,28 @@ mod tests {
         assert!(decoded[1].is_err());
     }
 
+    /// The one cut that changes the events, in the SDK too: a piece ending `\r\r` ends a block,
+    /// and the `\n` after it then arrives as an empty line of its own, which dispatches again.
+    #[test]
+    fn a_cut_between_cr_cr_and_lf_dispatches_twice_as_the_sdk_does() {
+        let decode = |pieces: &[&[u8]]| {
+            let mut decoder = SseDecoder::new();
+            let mut events: Vec<_> = pieces.iter().flat_map(|piece| decoder.feed(piece)).collect();
+            events.extend(decoder.finish());
+            events.into_iter().map(|event| event.unwrap().id).collect::<Vec<_>>()
+        };
+        let one = Some("1".to_owned());
+        assert_eq!(decode(&[b"id: 1\r\r\n"]), vec![one.clone()]);
+        assert_eq!(decode(&[b"id: 1\r\r", b"\n"]), vec![one.clone(), one]);
+    }
+
     mod properties {
         use super::super::*;
         use proptest::prelude::*;
         use proptest::sample::Index;
 
         /// Bytes from the pieces of an event stream, with any line endings and bytes that are not
-        /// UTF-8. A cut inside `\r\r\n` ends a block early (the SDK splits each piece into lines
-        /// on its own), but the lines decoded, and so the events, are the same.
+        /// UTF-8.
         fn stream() -> impl Strategy<Value = Vec<u8>> {
             let token = prop::sample::select(vec![
                 &b"data: "[..],
@@ -304,8 +312,16 @@ mod tests {
             prop::collection::vec(token, 0..60).prop_map(|tokens| tokens.concat())
         }
 
+        /// The bytes in pieces, never splitting a `\r\n`: a cut between `\r\r` and `\n` changes the
+        /// events (see `a_cut_between_cr_cr_and_lf_dispatches_twice_as_the_sdk_does`).
         fn cut(bytes: &[u8], cuts: &[Index]) -> Vec<Vec<u8>> {
-            let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(bytes.len() + 1)).collect();
+            let mut points: Vec<usize> = cuts
+                .iter()
+                .map(|cut| cut.index(bytes.len() + 1))
+                .filter(|&point| {
+                    !(point > 0 && bytes[point - 1] == b'\r' && bytes.get(point) == Some(&b'\n'))
+                })
+                .collect();
             points.extend([0, bytes.len()]);
             points.sort_unstable();
             points.dedup();

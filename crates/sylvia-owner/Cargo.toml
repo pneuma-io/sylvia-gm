@@ -1,6 +1,6 @@
 [package]
 name = "sylvia-owner"
-description = "Lane 5: the Sylvia GM owner process, the Rust replacement for sylvia_gm.interfaces.owner_process"
+description = "The Sylvia GM owner process"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -126,7 +126,6 @@ sylvia-app.workspace = true
 sylvia-provider.workspace = true
 sylvia-agent.workspace = true
 ed25519-dalek.workspace = true
-unicode-normalization.workspace = true
 rusqlite.workspace = true
 
 [target.'cfg(windows)'.dependencies]

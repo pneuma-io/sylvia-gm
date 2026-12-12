@@ -9,6 +9,7 @@
 use crate::character_rules::{
     prepare_character_rules, runtime_json, validate_character_rules, verify_character_rules,
 };
+use crate::common::canonical;
 use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::json_read::same_value;
@@ -310,12 +311,6 @@ pub fn initial_character_input_schema(
 }
 
 type Calculation = (String, String, Option<String>);
-
-/// `json.loads(canonical_json_bytes(value))`: the value in canonical (sorted) key order.
-fn canonical(value: &Json) -> Json {
-    let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    json::loads(&text).expect("canonical JSON reads back")
-}
 
 fn canonical_object(value: &Json) -> JsonMap {
     match canonical(value) {

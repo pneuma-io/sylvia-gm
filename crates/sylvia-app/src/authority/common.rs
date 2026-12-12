@@ -4,6 +4,7 @@
 //! guided Interview, the campaign creation and the construction handoff all make
 //! (`_validate_campaign_inputs`, `_validate_required_plan_state`, `_model_guidance_for_lock`).
 
+use crate::common::rejected_with;
 use crate::interview_content::require_active_ruleset;
 use crate::plan_state_admission::validate_plan_state;
 use std::collections::BTreeSet;
@@ -22,11 +23,6 @@ use sylvia_store::{StoreError, StoreHandle, StoreResult};
 /// One of Python's `AuthorityError` classes, by name.
 pub(super) fn coded(kind: &'static str, message: &str) -> StoreError {
     StoreError::Coded(sylvia_store::error::authority_coded(kind, message))
-}
-
-/// `CommandRejected(message, code=code)`.
-pub(super) fn rejected(message: &str, code: &str) -> StoreError {
-    sylvia_domain::DomainError::command_rejected_with(message, code, Vec::new()).into()
 }
 
 pub(super) fn canonical_sha256(value: &Json) -> String {
@@ -83,21 +79,21 @@ pub(super) fn validate_campaign_inputs(
         }
         if participant.validation_status() == ParticipantValidationStatus::Validated {
             let Some(package_sha256) = participant.package_sha256() else {
-                return Err(rejected(
+                return Err(rejected_with(
                     "Validated participant package proof is incomplete",
                     "command_rejected",
                 ));
             };
             let identity = (participant.package_id(), participant.package_version(), package_sha256);
             if !packages.contains(&identity) {
-                return Err(rejected(
+                return Err(rejected_with(
                     "Participant exact package identity must be pinned by the campaign lock",
                     "participant_package_unlocked",
                 ));
             }
             let declarations = store.exact_participant_declarations(identity.0, identity.1, identity.2)?;
             let Some(declaration) = declarations.iter().find(|item| item.kind == participant.kind()) else {
-                return Err(rejected(
+                return Err(rejected_with(
                     "Participant package does not declare its artifact kind",
                     "participant_schema_unavailable",
                 ));
@@ -105,7 +101,7 @@ pub(super) fn validate_campaign_inputs(
             if participant.schema_id() != Some(declaration.schema_id.as_str())
                 || participant.schema_sha256() != Some(declaration.schema_sha256.as_str())
             {
-                return Err(rejected(
+                return Err(rejected_with(
                     "Participant exact schema identity does not match its package declaration",
                     "participant_schema_mismatch",
                 ));
@@ -116,13 +112,13 @@ pub(super) fn validate_campaign_inputs(
                 &format!("Participant {}", participant.participant_id()),
             )?;
             if !store.participant_adaptation_is_admitted(participant)? {
-                return Err(rejected(
+                return Err(rejected_with(
                     "Cross-schema participant reuse requires a durable adaptation operation",
                     "participant_adaptation_required",
                 ));
             }
         } else if campaign_schema_is_active && !legacy_participants_are_admitted {
-            return Err(rejected(
+            return Err(rejected_with(
                 "New v5 participants require exact validated package and schema proof",
                 "participant_exact_proof_required",
             ));
@@ -143,7 +139,7 @@ pub(super) fn validate_campaign_inputs(
         .iter()
         .any(|participant| !canonical_payload_is_safe(&Json::Object(participant.data().clone())))
     {
-        return Err(rejected(
+        return Err(rejected_with(
             "Participant data contains a reserved canonical channel",
             "unsafe_canonical_payload",
         ));
@@ -156,7 +152,7 @@ pub(super) fn validate_campaign_inputs(
         !canonical_payload_is_safe(&Json::Object(outer))
     });
     if unsafe_state {
-        return Err(rejected(
+        return Err(rejected_with(
             "Initial state contains a reserved canonical channel",
             "unsafe_canonical_payload",
         ));

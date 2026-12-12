@@ -5,6 +5,7 @@
 //! `generic_inventory_surface` is the player panel `campaign_panels` adds when no Ruleset
 //! surface shows the inventory.
 
+use crate::common::rejected;
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, CampaignSnapshot, CampaignState};
@@ -13,10 +14,6 @@ use sylvia_domain::inventory::{INVENTORY_ENTITY_KIND, INVENTORY_RECORD_ID};
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::{DomainError, DomainResult};
-
-fn rejected(message: &str) -> DomainError {
-    DomainError::command_rejected(message)
-}
 
 fn value(message: &str) -> DomainError {
     DomainError::value(message)
@@ -27,7 +24,11 @@ fn holding_records(value: Option<&Json>) -> DomainResult<Vec<JsonMap>> {
     match value {
         Some(Json::Array(items)) => items
             .iter()
-            .map(|item| item.as_object().cloned().ok_or_else(|| rejected("Inventory holdings are malformed")))
+            .map(|item| {
+                item.as_object()
+                    .cloned()
+                    .ok_or_else(|| rejected::<DomainError>("Inventory holdings are malformed"))
+            })
             .collect(),
         _ => Err(rejected("Inventory holdings are malformed")),
     }

@@ -1,6 +1,5 @@
-//! The owner executable's two update modes, as `sylvia_gm_owner_entry.py` serves them (and as
-//! `test_desktop_update_identity.py` and `test_desktop_update_helper.py` check them): no
-//! storage, provider or database is opened, and nothing is written in the working folder.
+//! The owner executable's two update modes: no storage, provider or database is opened, and
+//! nothing is written in the working folder.
 
 use std::process::{Command, Stdio};
 
@@ -55,7 +54,7 @@ fn either_mode_with_an_extra_argument_exits_2_silently() {
 
 /// The helper launched with no request refuses without starting the owner or opening a
 /// database: a build with no trusted key at the trust check (`trust_not_configured`), a build
-/// that trusts the release key (#615) at the request it was not given (`invalid_helper_request`).
+/// that trusts the release key at the request it was not given (`invalid_helper_request`).
 #[test]
 fn the_helper_without_a_request_refuses_without_owner_or_database() {
     let place = folder("helper");

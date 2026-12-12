@@ -172,6 +172,5 @@ pub fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
             json!({"rejected": [error.message(), details.refusal_reasons, details.field_paths]})
         }
         Err(MechanicFailure::Failed { class, message, cause }) => json!({"failed": [class, message, cause]}),
-        Err(MechanicFailure::PortPending(message)) => json!({"pending": message}),
     }
 }

@@ -12,8 +12,8 @@
 //! their own fields.
 
 use super::actions::ActionError;
-use super::common::rejected;
 use crate::bundled_packages::BundledPackages;
+use crate::common::rejected_with;
 use crate::interview_content::ARCHIVED_RULESET_IDS;
 use crate::package_runtime::{
     load_bounded_runtime_yaml, package_tool_permanently_refused, PackageRuntimeFailure,
@@ -206,9 +206,10 @@ fn offer_bundled_update(store: &AuthorityStore, bundled: &BundledPackages, campa
     let Some(source) =
         candidates.iter().find(|candidate| candidate.closure_sha256() == current.closure_sha256)
     else {
-        return Err(
-            rejected("The campaign's retained package source is unavailable", "command_rejected").into()
-        );
+        return Err(rejected_with(
+            "The campaign's retained package source is unavailable",
+            "command_rejected",
+        ));
     };
     let original = crate::package_snapshots::retained_package_drafts(store, source.candidate_id(), true)?;
     let rules =
@@ -226,9 +227,10 @@ fn offer_bundled_update(store: &AuthorityStore, bundled: &BundledPackages, campa
             manifest.files.iter().map(|file| (file.path().to_owned(), file.sha256().to_owned())).collect()
         };
         if files(retained) != files(replacement) {
-            return Err(
-                rejected("The update must preserve every owned Setting file", "command_rejected").into()
-            );
+            return Err(rejected_with(
+                "The update must preserve every owned Setting file",
+                "command_rejected",
+            ));
         }
     }
     ReferenceOwner::install_package_archive(store, &result.archive, &install_id)?;
@@ -1423,9 +1425,10 @@ pub async fn adopt_campaign_rules_update(
 ) -> Outcome<ActivationResult> {
     let confirmation = adoption.confirmation;
     if confirmation.chars().count() != 64 || confirmation.chars().any(|c| !"0123456789abcdef".contains(c)) {
-        return Err(
-            rejected("Preview the selected rules update before adopting it.", "command_rejected").into()
-        );
+        return Err(rejected_with(
+            "Preview the selected rules update before adopting it.",
+            "command_rejected",
+        ));
     }
     let command = ActivationCommand::new(
         adoption.campaign_id,
@@ -1440,18 +1443,16 @@ pub async fn adopt_campaign_rules_update(
     let preserve = move |state: JsonMap| async move {
         let reviewed = store.call(move |store| Ok(preview_on(store, &campaign, &candidate))).await??;
         if reviewed.get("compatible") != Some(&Json::Bool(true)) {
-            return Err(rejected(
+            return Err(rejected_with(
                 "This update has conflicts. Preview again; no rules changed.",
                 "rules_update_conflict",
-            )
-            .into());
+            ));
         }
         if reviewed.get("confirmation") != Some(&Json::from(reviewed_confirmation)) {
-            return Err(rejected(
+            return Err(rejected_with(
                 "The campaign changed. Preview the update again.",
                 "rules_update_stale_preview",
-            )
-            .into());
+            ));
         }
         Ok(Json::Object(state))
     };

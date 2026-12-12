@@ -1,12 +1,13 @@
-//! The device-id migration on this machine's own devices: every id the Python worker lists
-//! (`vectors/list_portaudio_devices.py`, written outside the checkout) against the Rust worker's
-//! cpal list. Metadata only: no stream is opened and nothing is recorded. Windows, `dictation`
-//! feature, never part of check.sh (see the dictation check in docs/rust-port/README.md).
+//! The device-id migration on this machine's own devices: every id PortAudio lists against the
+//! Rust worker's cpal list. Metadata only: no stream is opened and nothing is recorded. Windows,
+//! `dictation` feature, never part of check.sh (see the dictation check in
+//! docs/rust-port/README.md).
 //!
-//! Needs `SYLVIA_DICTATION_PORTAUDIO_DEVICES`, the generator's output. Each PortAudio input
-//! under MME, DirectSound or WASAPI must select the cpal endpoint with the same name (MME's cut
-//! to 31 characters), PortAudio's own default entries must follow the system default, and no
-//! WDM-KS id may select anything (those players choose again).
+//! Needs `SYLVIA_DICTATION_PORTAUDIO_DEVICES`, the device list `list_portaudio_devices.py`
+//! writes (in git history before be864fe2). Each PortAudio input under MME, DirectSound or WASAPI
+//! must select the cpal endpoint with the same name (MME's cut to 31 characters), PortAudio's own
+//! default entries must follow the system default, and no WDM-KS id may select anything (those
+//! players choose again).
 
 use serde_json::Value as J;
 

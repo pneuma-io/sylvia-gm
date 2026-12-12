@@ -1,16 +1,16 @@
 //! What the session loop runs for one provider turn. Both the GM's provider session adapter and
 //! the Builder's session are session providers.
 //!
-//! Python's provider is a generator the loop iterates. Here the provider is given the loop's
-//! [`SessionEvents`] and awaits [`SessionEvents::emit`] where Python yields, so each event is
-//! handled before the provider continues, as with the turn phases' `TurnEvents`.
+//! The provider is given the loop's [`SessionEvents`] and awaits [`SessionEvents::emit`] for each
+//! event, so each event is handled before the provider continues, as with the turn phases'
+//! `TurnEvents`.
 
 use super::{ProviderEvent, SessionProviderInput};
 use crate::provider_turn::TurnFailure;
 use sylvia_base::CodedError;
 use sylvia_provider::{BoxFuture, ProviderError};
 
-/// A provider the session loop runs: Python's `provider(provider_input)`, consumed to the end.
+/// A provider the session loop runs to the end.
 pub trait SessionProvider: Send + Sync {
     /// Run one provider turn, emitting its events through `events`.
     fn run<'a>(
@@ -46,7 +46,7 @@ pub enum SessionFailure {
 }
 
 impl SessionProviderError {
-    /// `AgentLoopError(reason)` with its user message, raised as itself.
+    /// The Builder runner's failure, with its user message.
     pub fn agent_loop(reason: impl Into<String>, message: impl Into<String>) -> Self {
         let reason = reason.into();
         Self {

@@ -3,26 +3,26 @@
 # and say why in the pull request.
 
 # python-comments: comment lines naming Python or its libraries
-python-comments crates/sylvia-agent 440
-python-comments crates/sylvia-app 1204
+python-comments crates/sylvia-agent 321
+python-comments crates/sylvia-app 1200
 python-comments crates/sylvia-base 2
 python-comments crates/sylvia-compare 0
 python-comments crates/sylvia-domain 78
 python-comments crates/sylvia-engine 87
-python-comments crates/sylvia-owner 767
+python-comments crates/sylvia-owner 23
 python-comments crates/sylvia-provider 485
 python-comments crates/sylvia-store 837
 python-comments xtask 3
 python-comments tests 12
 
 # history-comments: comment lines citing issues, port rows, lanes or what code used to do
-history-comments crates/sylvia-agent 59
-history-comments crates/sylvia-app 187
+history-comments crates/sylvia-agent 50
+history-comments crates/sylvia-app 186
 history-comments crates/sylvia-base 9
 history-comments crates/sylvia-compare 1
 history-comments crates/sylvia-domain 12
 history-comments crates/sylvia-engine 16
-history-comments crates/sylvia-owner 192
+history-comments crates/sylvia-owner 1
 history-comments crates/sylvia-provider 147
 history-comments crates/sylvia-store 53
 history-comments crates/sylvia-update-signing 0
@@ -32,13 +32,13 @@ history-comments src-tauri/frontend 1
 history-comments tests 0
 
 # name-only-docs: doc comments that only repeat a name
-name-only-docs crates/sylvia-agent 121
-name-only-docs crates/sylvia-app 318
+name-only-docs crates/sylvia-agent 42
+name-only-docs crates/sylvia-app 310
 name-only-docs crates/sylvia-base 4
 name-only-docs crates/sylvia-compare 1
 name-only-docs crates/sylvia-domain 4
 name-only-docs crates/sylvia-engine 3
-name-only-docs crates/sylvia-owner 277
+name-only-docs crates/sylvia-owner 6
 name-only-docs crates/sylvia-provider 107
 name-only-docs crates/sylvia-store 345
 name-only-docs xtask 0
@@ -50,18 +50,18 @@ json-maps crates/sylvia-base 12
 json-maps crates/sylvia-compare 81
 json-maps crates/sylvia-domain 365
 json-maps crates/sylvia-engine 189
-json-maps crates/sylvia-owner 823
+json-maps crates/sylvia-owner 720
 json-maps crates/sylvia-provider 558
 json-maps crates/sylvia-store 574
 json-maps xtask 5
 
 # error-class-names: Python exception class names given to errors (with_error_type) outside tests
 error-class-names crates/sylvia-agent 120
-error-class-names crates/sylvia-app 3
+error-class-names crates/sylvia-app 2
 error-class-names crates/sylvia-base 4
 error-class-names crates/sylvia-domain 1
 error-class-names crates/sylvia-engine 1
-error-class-names crates/sylvia-owner 60
+error-class-names crates/sylvia-owner 30
 error-class-names crates/sylvia-provider 2
 error-class-names crates/sylvia-store 10
 

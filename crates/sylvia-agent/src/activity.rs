@@ -1,5 +1,4 @@
-//! `agent/_activity.py`: a small, private-content-free snapshot of one admitted response
-//! attempt.
+//! A small, private-content-free snapshot of one admitted response attempt.
 
 use std::sync::{Arc, Mutex};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -18,7 +17,7 @@ fn strip_tool_prefix(name: &str) -> &str {
     }
 }
 
-/// `operation_category(name)`: a tool name reduced to the fixed vocabulary live activity shows.
+/// A tool name reduced to the fixed vocabulary live activity shows.
 pub fn operation_category(name: Option<&str>) -> &'static str {
     let name = strip_tool_prefix(name.unwrap_or(""));
     match name {
@@ -95,7 +94,6 @@ fn value_error(message: &str) -> CodedError {
 }
 
 impl AttemptProgress {
-    /// `AttemptProgress(clock)`.
     pub fn new(clock: Clock) -> Self {
         let now = clock();
         Self {
@@ -118,7 +116,6 @@ impl AttemptProgress {
         self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// `update(phase, tool=None)`.
     pub fn update(&self, phase: &str, tool: Option<&str>) -> CodedResult<()> {
         if !matches!(
             phase,
@@ -177,7 +174,7 @@ impl AttemptProgress {
         state.revision += 1;
     }
 
-    /// `observe()`: record receipt without exposing provider text or restarting the phase.
+    /// Record receipt without exposing provider text or restarting the phase.
     pub fn observe(&self) {
         let mut state = self.lock();
         if state.ended.is_some() || state.phase == "stopping" {
@@ -191,7 +188,7 @@ impl AttemptProgress {
         }
     }
 
-    /// `expect_correction()`: Retrying starts only when another request is admitted.
+    /// Retrying starts only when another request is admitted.
     pub fn expect_correction(&self) {
         let mut state = self.lock();
         if state.ended.is_none() {
@@ -199,7 +196,6 @@ impl AttemptProgress {
         }
     }
 
-    /// `finish(status)`.
     pub fn finish(&self, status: &str) -> CodedResult<JsonMap> {
         if !matches!(status, "completed" | "stopped" | "failed" | "interrupted") {
             return Err(value_error("Unsupported terminal activity status"));
@@ -215,7 +211,6 @@ impl AttemptProgress {
         Ok(snapshot(&state, ended))
     }
 
-    /// `snapshot()`.
     pub fn snapshot(&self) -> JsonMap {
         let state = self.lock();
         let now = state.ended.unwrap_or_else(|| (self.clock)());
@@ -223,7 +218,7 @@ impl AttemptProgress {
     }
 }
 
-/// `max(0, int(seconds * 1000))`: `int` truncates toward zero.
+/// Whole milliseconds, truncated toward zero, never negative.
 fn milliseconds(seconds: f64) -> i64 {
     ((seconds * 1000.0).trunc() as i64).max(0)
 }
