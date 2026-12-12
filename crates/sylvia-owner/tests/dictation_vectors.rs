@@ -1,12 +1,11 @@
-//! The dictation worker against vectors generated from the Python snapshot by
-//! `vectors/generate_dictation_vectors.py` (CPython 3.12.11 on Windows, NumPy 2.5.4).
+//! The dictation worker against the recorded vectors (`tests/vectors/dictation_vectors.json`).
 //!
-//! Each scenario drives `sylvia_owner::dictation::worker::serve` with stand-ins that behave as
-//! the generator's stand-ins for `sounddevice`, `faster_whisper`, `urlopen` and `disk_usage`, and
-//! compares the reply bytes, the exit code, every call on the stand-ins and the files left in the
-//! model folder. `processes` runs the real `sylvia-gm-owner --dictation-worker` against the real
-//! Python worker's recorded output. Desktop dictation is Windows-only, and the vectors carry
-//! Windows' `\r\n` replies and universal-newline input.
+//! Each scenario drives `sylvia_owner::dictation::worker::serve` with stand-ins for
+//! `sounddevice`, `faster_whisper`, `urlopen` and `disk_usage`, and compares the reply bytes, the
+//! exit code, every call on the stand-ins and the files left in the model folder. `processes`
+//! runs the real `sylvia-gm-owner --dictation-worker` against the recorded output. Desktop
+//! dictation is Windows-only, and the vectors carry Windows' `\r\n` replies and
+//! universal-newline input.
 #![cfg(windows)]
 
 mod support;

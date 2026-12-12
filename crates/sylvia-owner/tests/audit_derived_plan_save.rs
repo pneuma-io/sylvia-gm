@@ -1,15 +1,13 @@
 //! Saving a reviewed campaign-local Derived Plan as a reusable sibling through the owner's
-//! `save_reusable_campaign_plan`, against Python (lane 1 test audit,
-//! `docs/rust-port/test-audit/lane-1.md`, gap W2: `tests/test_guided_campaign_draft.py`'s
-//! `test_reviewed_guided_subflow_can_save_a_reusable_plan_without_rebinding_draft`).
+//! `save_reusable_campaign_plan` command.
 //!
-//! `tests/vectors/audit_derived_plan_save/audit_derived_plan_save.json`, written by
-//! `generate_audit_derived_plan_save.py`, records Python's state and answers. This test makes the
-//! same state through the same calls: a guided draft answered through its boundaries, a
-//! customization subflow whose child holds the publish and completion evidence, the campaign-local
-//! Plan files (checked against Python's SHA-256), and the subflow used. Then it dispatches the
-//! four saves (a stale revision, the save, its repeat, a missing title) and compares each answer,
-//! the draft left unchanged, and every saved library file.
+//! `tests/vectors/audit_derived_plan_save/audit_derived_plan_save.json` records the expected
+//! state and answers. This test makes the same state through the same calls: a guided draft
+//! answered through its boundaries, a customization subflow whose child holds the publish and
+//! completion evidence, the campaign-local Plan files (checked against the recorded SHA-256),
+//! and the subflow used. Then it dispatches the four saves (a stale revision, the save, its
+//! repeat, a missing title) and compares each answer, the draft left unchanged, and every saved
+//! library file.
 
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -30,8 +28,8 @@ fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The content 0.4.1 shipped (`tests/fixtures/shipped-0.4.1`), which Python's vectors were
-/// recorded on; the live tree moves on with each package bump.
+/// The content 0.4.1 shipped (`tests/fixtures/shipped-0.4.1`), which the vectors were recorded
+/// on; the live tree moves on with each package bump.
 fn shipped_0_4_1() -> PathBuf {
     repository().join("tests/fixtures/shipped-0.4.1")
 }
@@ -79,7 +77,6 @@ async fn a_used_customization_saves_a_reusable_sibling_as_pythons_owner() {
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
     let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&shipped_0_4_1())));
 
-    // The test's state, made as Python makes it.
     let draft = create_guided_campaign_draft(
         &store,
         "create-guided-save-reusable",

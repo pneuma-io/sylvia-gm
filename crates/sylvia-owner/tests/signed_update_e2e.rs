@@ -1,4 +1,4 @@
-//! A signed in-app update from start to finish (#615): a 0.4.2 portable copy in the Rust layout
+//! A signed in-app update from start to finish: a 0.4.2 portable copy in the Rust layout
 //! finds 0.4.3 in a local release index, verifies its signed manifest, downloads and verifies the
 //! ZIP, extracts it, takes the data checkpoint and replaces its files, and the result passes the
 //! inventory check the next update starts from. The releases are signed the way

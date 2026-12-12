@@ -126,7 +126,6 @@ sylvia-app.workspace = true
 sylvia-provider.workspace = true
 sylvia-agent.workspace = true
 ed25519-dalek.workspace = true
-unicode-normalization.workspace = true
 rusqlite.workspace = true
 
 [target.'cfg(windows)'.dependencies]

@@ -6,6 +6,8 @@
 //! methods, [`run`](mod@run) answers the run loop's own and [`dispatch`](mod@dispatch) routes
 //! the rest to [`commands`].
 
+#![warn(unreachable_pub)]
+
 pub mod background_priority;
 pub mod builder_owner;
 pub mod chat_start;

@@ -1,7 +1,7 @@
-//! `application/desktop_update/manifest.py`: the bounded, signed identity of one desktop
-//! release, independent of downloading or running it.
+//! The bounded, signed identity of one desktop release, independent of downloading or
+//! running it.
 //!
-//! The checks run in Python's order, because the first failing check names the refusal.
+//! The checks run in a fixed order, because the first failing check names the refusal.
 //! `update_vectors` compares every refusal and every accepted manifest with the snapshot.
 
 use super::update_error;
@@ -12,25 +12,21 @@ use std::sync::OnceLock;
 use sylvia_base::json;
 use sylvia_base::{CodedError, CodedResult, Json};
 
-/// `MANIFEST_LIMIT`.
 pub const MANIFEST_LIMIT: usize = 2 * 1024 * 1024;
-/// `ARTIFACT_LIMIT`.
 pub const ARTIFACT_LIMIT: u64 = 512 * 1024 * 1024;
-/// `EXPANDED_LIMIT`.
 pub const EXPANDED_LIMIT: u64 = 2 * 1024 * 1024 * 1024;
-/// `OFFICIAL_RELEASES`.
 pub const OFFICIAL_RELEASES: &str = "https://api.github.com/repos/pneuma-io/sylvia-gm/releases?per_page=30";
 /// `sylvia_gm.__release_channel__`: the channel the running build declares.
 pub const RELEASE_CHANNEL: &str = "alpha";
-/// `sylvia_gm.__version__`.
 #[cfg(not(feature = "reference-version"))]
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-/// Test builds only (`reference-version`): the version of the Python reference the update vectors
-/// were recorded from, so they keep testing the same logic when the product version moves.
+/// Test builds only (`reference-version`): the version of the reference build the update
+/// vectors were recorded from, so they keep testing the same logic when the product version
+/// moves.
 #[cfg(feature = "reference-version")]
 pub const APP_VERSION: &str = "0.4.1";
 
-/// `_MUTABLE`: top-level data folders an application payload may never write.
+/// Top-level data folders an application payload may never write.
 const MUTABLE: [&str; 10] = [
     "isolated-data",
     "campaigns",
@@ -44,10 +40,8 @@ const MUTABLE: [&str; 10] = [
     ".application-updates",
 ];
 
-/// `portable_artifact.LEGAL_FILES`.
 pub const LEGAL_FILES: [&str; 4] =
     ["LICENSE", "COPYRIGHT", "LICENSING-STATUS.md", "SYLVIA-ADDITIONAL-PERMISSIONS.md"];
-/// `portable_artifact.ENTRY_MANIFEST`.
 pub const ENTRY_MANIFEST: &str = "ENTRY-HASHES.json";
 
 /// What every Rust build ships in its `resources` folder (`cargo xtask stage-owner`), at the
@@ -59,31 +53,31 @@ pub const SHIPPED_RESOURCES: [&str; 3] = [
     "resources/rulesets/srd-lite/package-record.json",
     "resources/campaign-settings/severed-lands/package-record.json",
 ];
-/// Test builds only (`reference-version`): the Python reference shipped no `resources` folder.
+/// Test builds only (`reference-version`): the reference build shipped no `resources` folder.
 #[cfg(feature = "reference-version")]
 pub const SHIPPED_RESOURCES: [&str; 0] = [];
 
-/// The folders a portable copy holds besides its named files. The Rust layout keeps its content
-/// in `resources/` (#615); every path in them still passes [`payload_path`] and the package path
-/// rules (`validate_portable_path`).
+/// The folders a portable copy holds besides its named files. Its content is in `resources/`;
+/// every path in them still passes [`payload_path`] and the package path rules
+/// (`validate_portable_path`).
 #[cfg(not(feature = "reference-version"))]
 pub const PORTABLE_FOLDERS: [&str; 2] = ["licenses/", "resources/"];
-/// Test builds only (`reference-version`): the Python reference's PyInstaller layout, which the
-/// update vectors were recorded on, had only `licenses/`.
+/// Test builds only (`reference-version`): the reference build's layout, which the update
+/// vectors were recorded on, had only `licenses/`.
 #[cfg(feature = "reference-version")]
 pub const PORTABLE_FOLDERS: [&str; 1] = ["licenses/"];
 
-/// The bundled packages a portable copy of the Python reference carried at its top level.
+/// The bundled packages a portable copy of the reference build carried at its top level.
 #[cfg(not(feature = "reference-version"))]
 const ROOT_PACKAGES: [&str; 0] = [];
 #[cfg(feature = "reference-version")]
 const ROOT_PACKAGES: [&str; 2] = ["SRD-Lite.sylvia-gm-package", "Severed-Lands.sylvia-gm-package"];
 
-/// `portable_artifact.REQUIRED_PAYLOADS`: the files a complete portable copy has. For the Rust
-/// layout (`cargo xtask build-release windows`): both programs, the portable marker and README,
-/// the licence files at the top and in `licenses/`, the notices, and [`SHIPPED_RESOURCES`]. The
-/// Python reference's layout (the update vectors, `reference-version`) had the two bundled
-/// packages at the top level instead of a `resources` folder.
+/// The files a complete portable copy has. For this layout (`cargo xtask build-release
+/// windows`): both programs, the portable marker and README, the licence files at the top and
+/// in `licenses/`, the notices, and [`SHIPPED_RESOURCES`]. The reference build's layout (the
+/// update vectors, `reference-version`) had the two bundled packages at the top level instead
+/// of a `resources` folder.
 pub fn required_payloads() -> Vec<String> {
     let mut names: Vec<String> =
         ["Sylvia GM.exe", "sylvia-gm-owner.exe", "sylvia-portable.json", "README-PORTABLE.txt"]
@@ -116,8 +110,7 @@ fn invalid_version() -> CodedError {
     update_error("invalid_version", "The release version is not valid SemVer.")
 }
 
-/// `Version`: a SemVer release identity. Equality and order ignore build metadata, as
-/// Python's `__eq__` and `__lt__` do; `text` keeps it.
+/// A SemVer release identity. Equality and order ignore build metadata; `text` keeps it.
 #[derive(Debug, Clone)]
 pub struct Version {
     pub text: String,
@@ -150,7 +143,6 @@ fn numeric_order(left: &str, right: &str) -> Ordering {
 }
 
 impl Version {
-    /// `Version.parse(value)`.
     pub fn parse(value: &Json) -> CodedResult<Version> {
         match value {
             Json::String(text) => Self::parse_text(text),
@@ -177,7 +169,6 @@ impl Version {
         Ok(Version { text: text.to_string(), core, prerelease })
     }
 
-    /// `Version.channel`.
     pub fn channel(&self) -> &str {
         self.prerelease.first().map_or("stable", String::as_str)
     }
@@ -233,9 +224,8 @@ impl Ord for Version {
     }
 }
 
-/// `binascii.a2b_base64(data, strict_mode=True)`, as `base64.b64decode(..., validate=True)`
-/// calls it. Python does not check that the unused low bits of the last character are zero,
-/// so neither does this. `None` where Python raises.
+/// Strict base64: only the alphabet and correct padding. The unused low bits of the last
+/// character are not checked. `None` for anything else.
 pub fn b64decode_strict(text: &str) -> Option<Vec<u8>> {
     if !text.is_ascii() {
         return None;
@@ -311,7 +301,6 @@ pub struct KeyRing {
 }
 
 impl KeyRing {
-    /// `KeyRing(keys)`.
     pub fn new(keys: BTreeMap<String, [u8; 32]>) -> Self {
         Self { keys }
     }
@@ -321,7 +310,6 @@ impl KeyRing {
         !self.keys.is_empty()
     }
 
-    /// `KeyRing.verify(key_id, message, signature)`.
     pub fn verify(&self, key_id: &str, message: &[u8], signature: &[u8]) -> CodedResult<()> {
         if self.keys.is_empty() {
             return Err(update_error(
@@ -366,8 +354,8 @@ fn reserved_device(name: &str) -> bool {
         })
 }
 
-/// `payload_path(value)`: a relative ASCII application path outside every data folder.
-/// Python's `str(PurePosixPath(value)) != value` test is implied by the part checks.
+/// A relative ASCII application path outside every data folder, already in normal form (the
+/// part checks imply it).
 pub fn payload_path(value: &Json) -> CodedResult<String> {
     let unsafe_path = || update_error("unsafe_payload", "The update contains an unsafe application path.");
     let Json::String(value) = value else {
@@ -422,7 +410,7 @@ pub struct Manifest {
     pub envelope_bytes: Vec<u8>,
 }
 
-/// `_size(value, maximum)`: an integer (never a boolean) in `1..=maximum`.
+/// An integer (never a boolean) in `1..=maximum`.
 fn size(value: &Json, maximum: u64) -> CodedResult<u64> {
     match value.as_u64() {
         Some(number) if value.is_number() && (1..=maximum).contains(&number) => Ok(number),
@@ -430,7 +418,7 @@ fn size(value: &Json, maximum: u64) -> CodedResult<u64> {
     }
 }
 
-/// `_hash(value)`: 64 lowercase hex digits.
+/// 64 lowercase hex digits.
 fn content_hash(value: &Json) -> CodedResult<String> {
     match value {
         Json::String(text)
@@ -442,7 +430,6 @@ fn content_hash(value: &Json) -> CodedResult<String> {
     }
 }
 
-/// `set(object) == expected`.
 fn has_exactly(object: &sylvia_base::JsonMap, expected: &[&str]) -> bool {
     object.len() == expected.len() && expected.iter().all(|key| object.contains_key(*key))
 }
@@ -456,7 +443,6 @@ pub struct Context<'a> {
     pub keyring: &'a KeyRing,
 }
 
-/// `parse_manifest(raw, current=, target=, distribution=, verify=)`.
 pub fn parse_manifest(raw: &[u8], context: Context<'_>) -> CodedResult<Manifest> {
     parse(raw, context, false)
 }
@@ -566,7 +552,7 @@ fn parse(raw: &[u8], context: Context<'_>, current_recovery: bool) -> CodedResul
             _ => return Err(update_error("invalid_metadata", "The application file inventory is invalid.")),
         };
         let name = payload_path(&row["path"])?;
-        // Not in the Python reference, which checked this only on the live copy (#615).
+        // The reference build checked this only on the live copy.
         if cfg!(not(feature = "reference-version"))
             && context.distribution == "portable"
             && !portable_payload_allowed(&name)
@@ -630,14 +616,14 @@ fn parse(raw: &[u8], context: Context<'_>, current_recovery: bool) -> CodedResul
     })
 }
 
-/// `canonical_bytes(value)`: sorted, compact, UTF-8. A `Json` value always encodes, so
-/// Python's `invalid_metadata` failure cannot happen here.
+/// Sorted, compact, UTF-8. A `Json` value always encodes, so `invalid_metadata` cannot happen
+/// here.
 pub fn canonical_bytes(value: &Json) -> Vec<u8> {
     json::canonical_bytes(value)
 }
 
-/// Fails when an object has a repeated key, checked when the object closes as Python's
-/// `object_pairs_hook` is, so a syntax error earlier in the same object wins.
+/// Fails when an object has a repeated key, checked when the object closes, so a syntax error
+/// earlier in the same object wins.
 struct UniqueKeys;
 
 const DUPLICATE: &str = "sylvia: duplicate field";
@@ -696,17 +682,16 @@ impl<'de> Visitor<'de> for UniqueKeysVisitor {
     }
 }
 
-/// `bounded_json(raw, maximum=MANIFEST_LIMIT)`.
 pub fn bounded_json(raw: &[u8], maximum: usize) -> CodedResult<Json> {
     if raw.is_empty() || raw.len() > maximum {
         return Err(update_error("metadata_limit", "Release metadata is missing or too large."));
     }
     let unreadable = || update_error("invalid_metadata", "Release metadata could not be read.");
     let text = std::str::from_utf8(raw).map_err(|_| unreadable())?;
-    // Python's `json.loads` reads `NaN`, `Infinity`, `-Infinity` and floats beyond the double
-    // range, which its walk below then refuses as unsupported values, like every float. A Rust
-    // value cannot hold them (difference 2), so each float token stands in as `0.5`: the walk
-    // meets the same limits first and refuses with Python's message.
+    // A manifest may hold `NaN`, `Infinity`, `-Infinity` or floats beyond the double range,
+    // which the walk below refuses as unsupported values, like every float. A `Json` value
+    // cannot hold them, so each float token stands in as `0.5`: the walk meets the same limits
+    // first and refuses with the same message.
     let floats = float_tokens_as_half(text);
     let text = floats.as_str();
     if let Err(error) = serde_json::from_str::<UniqueKeys>(text) {
@@ -715,9 +700,8 @@ pub fn bounded_json(raw: &[u8], maximum: usize) -> CodedResult<Json> {
         }
         return Err(unreadable());
     }
-    // Python's integer and `NaN` rules: see differences 1 and 2.
     let value = json::loads(text).map_err(|_| unreadable())?;
-    // The same walk as Python, last pushed first, so the same limit is met first.
+    // Last pushed first, so the same limit is always met first.
     let mut pending: Vec<(&Json, usize)> = vec![(&value, 1)];
     let mut count = 0usize;
     while let Some((item, depth)) = pending.pop() {
@@ -741,8 +725,8 @@ pub fn bounded_json(raw: &[u8], maximum: usize) -> CodedResult<Json> {
 }
 
 /// `text` with every float literal outside strings (`NaN`, `Infinity`, `-Infinity`, and numbers
-/// with a fraction or exponent) replaced by `0.5`. Anything else is left as it is, so text
-/// Python cannot read stays unreadable.
+/// with a fraction or exponent) replaced by `0.5`. Anything else is left as it is, so
+/// unreadable text stays unreadable.
 fn float_tokens_as_half(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
@@ -757,7 +741,7 @@ fn float_tokens_as_half(text: &str) -> String {
                 }
                 index += 1;
             }
-            // Python has no `-NaN`: after a sign it stays unreadable.
+            // There is no `-NaN`: after a sign it stays unreadable.
             b'N' if text[index..].starts_with("NaN") && (index == 0 || bytes[index - 1] != b'-') => {
                 out.push_str(&text[start..index]);
                 out.push_str("0.5");
@@ -785,7 +769,7 @@ fn float_tokens_as_half(text: &str) -> String {
                     index += 1;
                 }
                 let token = &text[begin..index];
-                if token.contains(['.', 'e', 'E']) && serde_json::from_str::<f64>(token).is_ok_or_overflow() {
+                if token.contains(['.', 'e', 'E']) && is_float_literal(token) {
                     out.push_str(&text[start..begin]);
                     out.push_str("0.5");
                     start = index;
@@ -799,17 +783,11 @@ fn float_tokens_as_half(text: &str) -> String {
 }
 
 /// A float literal JSON allows: it parses, or fails only because it is beyond the double range
-/// (Python reads that as infinity).
-trait FloatLiteral {
-    fn is_ok_or_overflow(&self) -> bool;
-}
-
-impl FloatLiteral for Result<f64, serde_json::Error> {
-    fn is_ok_or_overflow(&self) -> bool {
-        match self {
-            Ok(_) => true,
-            Err(error) => error.to_string().starts_with("number out of range"),
-        }
+/// (read as infinity).
+fn is_float_literal(token: &str) -> bool {
+    match serde_json::from_str::<f64>(token) {
+        Ok(_) => true,
+        Err(error) => error.to_string().starts_with("number out of range"),
     }
 }
 

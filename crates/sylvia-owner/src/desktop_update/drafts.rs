@@ -1,5 +1,4 @@
-//! Local unsent text, scoped to the selected data folder; never executable work:
-//! `application/desktop_update/drafts.py`.
+//! Local unsent text, scoped to the selected data folder; never executable work.
 
 use super::manifest::{bounded_json, canonical_bytes, MANIFEST_LIMIT};
 use super::storage::{checked_file, directory_identity, operation_id, Identity};
@@ -9,19 +8,17 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use sylvia_base::{CodedResult, Json};
 
-/// `MAX_SESSIONS`.
 pub const MAX_SESSIONS: usize = 128;
-/// `MAX_QUESTIONS`.
 pub const MAX_QUESTIONS: usize = 256;
 /// `MAX_TEXT`, in characters.
 pub const MAX_TEXT: usize = 256 * 1024;
 
-/// `_text(value, maximum, nonempty=)`: a string of at most `maximum` characters.
+/// A string of at most `maximum` characters.
 fn text(value: &Json, maximum: usize, nonempty: bool) -> bool {
     value.as_str().is_some_and(|text| (!nonempty || !text.is_empty()) && text.chars().count() <= maximum)
 }
 
-/// Python's `type(value) is int and value == 1`.
+/// The integer `1`, never `true` or `1.0`.
 fn is_int_one(value: &Json) -> bool {
     value.as_number().is_some_and(|number| (number.is_i64() || number.is_u64()) && number.as_i64() == Some(1))
 }
@@ -137,7 +134,6 @@ impl DraftStore {
         Ok(value)
     }
 
-    /// `save(value)`.
     pub fn save(&self, value: &Json) -> CodedResult<Json> {
         self.check()?;
         validate_drafts(value)?;

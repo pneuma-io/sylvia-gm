@@ -1,6 +1,6 @@
-//! Desktop-update pieces the Python test audit found untested, against
-//! `vectors/generate_small_vectors.py`: draft validation and its limits, the engineering-override
-//! refusal, the persistent phase tables and the recovery request bound. The environment case sets process variables, so it
+//! Desktop-update pieces against the recorded vectors (`tests/vectors/small_vectors.json`):
+//! draft validation and its limits, the engineering-override refusal, the persistent phase
+//! tables and the recovery request bound. The environment case sets process variables, so it
 //! lives in this binary alone.
 
 use serde_json::{json, Value as J};
@@ -137,7 +137,7 @@ fn paths_through_an_alias_are_refused_like_python() {
     let folder = std::env::temp_dir().join(format!("sylvia-path-safety-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
-    // Resolved like Python's `resolve()`, without Windows' `\\?\` prefix the owner never receives.
+    // Resolved as the recorded paths are, without Windows' `\\?\` prefix the owner never receives.
     let resolved = folder.canonicalize().unwrap().to_string_lossy().into_owned();
     let folder = std::path::PathBuf::from(resolved.strip_prefix(r"\\?\").unwrap_or(&resolved));
     let outside = folder.join("outside");

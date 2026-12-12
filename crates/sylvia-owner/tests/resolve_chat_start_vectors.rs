@@ -1,7 +1,7 @@
-//! `chat_start::resolve_chat_start` against Python's `_chat_start.resolve_chat_start`
-//! (`tests/vectors/generate_resolve_chat_start_vectors.py`): every catalog row, role, saved
-//! `chat_defaults` mapping and set of chosen parameters must give Python's `ChatStart`, or its
-//! failure with the same class, code and message.
+//! `chat_start::resolve_chat_start` against the recorded vectors
+//! (`tests/vectors/resolve_chat_start_vectors.json`): every catalog row, role, saved
+//! `chat_defaults` mapping and set of chosen parameters must give the recorded `ChatStart`, or
+//! its failure with the same class, code and message.
 
 use serde_json::{json, Value as J};
 use sylvia_base::CodedError;
