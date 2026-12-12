@@ -374,13 +374,18 @@ impl SharedSelection {
     }
 }
 
+/// A successful source selection's answer, with the references it captured.
+fn selected(references: JsonMap) -> Json {
+    serde_json::json!({"success": true, "references": references})
+}
+
 impl SourceSelection for SharedSelection {
     fn select(&self, ruleset_id: &str) -> Result<Json, DomainError> {
-        self.with(|selection| selection.select(ruleset_id)).map(Json::Object)
+        self.with(|selection| selection.select(ruleset_id)).map(selected)
     }
 
     fn select_setting(&self, candidate_id: Option<&str>, setting_id: &str) -> Result<Json, DomainError> {
-        self.with(|selection| selection.select_setting(candidate_id, setting_id)).map(Json::Object)
+        self.with(|selection| selection.select_setting(candidate_id, setting_id)).map(selected)
     }
 }
 

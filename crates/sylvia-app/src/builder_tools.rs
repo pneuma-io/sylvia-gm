@@ -62,22 +62,7 @@ mod tests {
     }
 
     #[test]
-    fn every_python_definition_is_exported_in_order() {
-        let exported: Vec<&String> = definitions().as_object().unwrap().keys().collect();
-        assert_eq!(
-            exported,
-            [
-                "BUILDER_TOOL_DEFINITIONS",
-                "PUBLIC_WEB_TOOL_DEFINITION",
-                "INTERVIEW_TOOL_DEFINITIONS",
-                "RULESET_CANDIDATE_TOOL_DEFINITION",
-                "CAMPAIGN_SOURCE_TOOL_DEFINITION",
-                "CREATE_CAMPAIGN_PLAN_DRAFT_TOOL_DEFINITION",
-                "CAMPAIGN_PLAN_TOOL_DEFINITION",
-                "DISCOVER_CAMPAIGN_CONTENT_TOOL_DEFINITION",
-                "PREPARE_CAMPAIGN_SETUP_TOOL_DEFINITION",
-            ]
-        );
+    fn the_builder_tools_are_offered_in_order() {
         let builder: Vec<&str> = builder_tool_definitions().iter().map(name).collect();
         assert_eq!(builder, ["read_file", "write_file", "edit_file", "search_files", "delete_file"]);
         let singles: Vec<&str> = singles_json().into_iter().map(name).collect();

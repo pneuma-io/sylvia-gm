@@ -17,6 +17,7 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
+use sylvia_domain::player_actions::{control_kind, ControlKind};
 use sylvia_domain::DomainError;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -212,7 +213,7 @@ fn prepare(
     if pending.is_some() {
         return Err(rejected("Resolve the pending mechanics choice first"));
     }
-    let panel = request.source.get("kind").and_then(Json::as_str) == Some("panel");
+    let panel = control_kind(&request.source) == Some(ControlKind::Panel);
     let control = if panel {
         resolve_panel_control(store, &snapshot, &request.source, &request.selection, request.preview_only)?
     } else {
@@ -696,7 +697,7 @@ pub(super) fn player_action_preview(
     source: &Json,
     selection: &Json,
 ) -> Result<Option<JsonMap>, Failure> {
-    let panel = source.get("kind").and_then(Json::as_str) == Some("panel");
+    let panel = control_kind(source) == Some(ControlKind::Panel);
     let mut segment: Option<JsonMap> = None;
     if panel && sylvia_domain::json_read::is_set(selection) {
         let surfaces = player_surfaces(store, &snapshot.state.campaign_id)?;
@@ -1011,9 +1012,8 @@ fn availability_on(
     let action_ids: Vec<String> = requests
         .iter()
         .filter_map(|request| {
-            let source = request["source"].as_object()?;
-            let kind = source.get("kind");
-            if kind == Some(&Json::from("panel")) {
+            let source = &request["source"];
+            if control_kind(source) == Some(ControlKind::Panel) {
                 return None;
             }
             source.get("action_id")?.as_str().map(str::to_owned)

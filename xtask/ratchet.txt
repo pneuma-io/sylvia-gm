@@ -44,8 +44,8 @@ name-only-docs crates/sylvia-store 345
 name-only-docs xtask 0
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
-json-maps crates/sylvia-agent 1763
-json-maps crates/sylvia-app 1873
+json-maps crates/sylvia-agent 1760
+json-maps crates/sylvia-app 1867
 json-maps crates/sylvia-base 12
 json-maps crates/sylvia-compare 81
 json-maps crates/sylvia-domain 365
