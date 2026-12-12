@@ -1,5 +1,4 @@
-//! `application/desktop_update/checkpoint.py`: a consistent authority backup taken before an
-//! update, and its explicit, resumable restore.
+//! A consistent authority backup taken before an update, and its explicit, resumable restore.
 
 use super::manifest::{bounded_json, canonical_bytes, PayloadFile, Version, MANIFEST_LIMIT};
 use super::replacement::file_matches;
@@ -19,7 +18,6 @@ pub const STORAGE_COMPATIBILITY: i64 = 1;
 /// `RESTORE_CONFIRMATION`: the exact words that admit losing post-checkpoint progress.
 pub const RESTORE_CONFIRMATION: &str = "Restore pre-update data";
 
-/// `RestorePhase`.
 pub mod restore_phase {
     pub const RESTORING: &str = "restoring";
     pub const RESTORED: &str = "restored";
@@ -63,8 +61,8 @@ fn private_regular_file(path: &Path) -> std::io::Result<bool> {
     Ok(link_count(path)? == 1)
 }
 
-/// `acquire_update_data_lock(database)`: refuse an aliased lock file before the authority
-/// lock may create or append a byte, then take it. A held lock is Python's `OwnerConflict`.
+/// Takes the update data lock, refusing an aliased lock file before the authority lock may
+/// create or append a byte. A held lock is an owner conflict.
 pub fn acquire_update_data_lock(database: &Path) -> CodedResult<OwnerLock> {
     directory_identity(database.parent().unwrap_or(Path::new("")))?;
     let identity = authority_lock_identity(database);
@@ -80,8 +78,7 @@ pub fn acquire_update_data_lock(database: &Path) -> CodedResult<OwnerLock> {
     })
 }
 
-/// `_fingerprint(path)`: the size and SHA-256 of a regular private file, refused when it
-/// changes while read.
+/// The size and SHA-256 of a regular private file, refused when it changes while read.
 fn fingerprint(path: &Path) -> CodedResult<PayloadFile> {
     directory_identity(path.parent().unwrap_or(Path::new("")))?;
     if !private_regular_file(path).map_err(|error| os_error(&error))? {
@@ -128,7 +125,6 @@ fn record(row: &PayloadFile) -> Json {
     Json::Object(value)
 }
 
-/// `_parse_record(value, name)`.
 fn parse_record(value: &Json, name: &str) -> CodedResult<PayloadFile> {
     let invalid = || update_error("invalid_checkpoint", "The update checkpoint receipt is invalid.");
     let object = value.as_object().ok_or_else(invalid)?;
@@ -213,7 +209,6 @@ const CHECKPOINT_KEYS: [&str; 7] = [
 ];
 
 impl DataCheckpoint {
-    /// `DataCheckpoint(database, operation)`.
     pub fn new(database: &Path, operation: &Path) -> CodedResult<Self> {
         let data_identity = directory_identity(database.parent().unwrap_or(Path::new("")))?;
         let operation_identity = directory_identity(operation)?;
@@ -230,7 +225,6 @@ impl DataCheckpoint {
         })
     }
 
-    /// `_check()`.
     fn check(&self) -> CodedResult<()> {
         if directory_identity(self.database.parent().unwrap_or(Path::new("")))? != self.data_identity
             || directory_identity(&self.operation)? != self.operation_identity
@@ -240,7 +234,6 @@ impl DataCheckpoint {
         Ok(())
     }
 
-    /// `prepare(backup_database, work_quiesced, app_version)`.
     pub fn prepare(
         &self,
         backup_database: &dyn Fn(&Path) -> CodedResult<()>,
@@ -298,8 +291,7 @@ impl DataCheckpoint {
         )
     }
 
-    /// `_load(expected_storage_compatibility=)`: the checkpoint receipt, with the retained
-    /// files and schema checked against it.
+    /// The checkpoint receipt, with the retained files and schema checked against it.
     pub fn load(&self, expected_storage_compatibility: i64) -> CodedResult<JsonMap> {
         if !(0 < expected_storage_compatibility && expected_storage_compatibility < 1 << 31) {
             return Err(update_error("invalid_checkpoint", "The retained storage contract is invalid."));
@@ -338,7 +330,6 @@ impl DataCheckpoint {
         Ok(value)
     }
 
-    /// `require_compatible(started_storage_compatibility, expected_storage_compatibility=)`.
     pub fn require_compatible(&self, started: i64, expected_storage_compatibility: i64) -> CodedResult<()> {
         let row = self.load(expected_storage_compatibility)?;
         let schema = schema_identity(&self.database)?;
@@ -354,7 +345,7 @@ impl DataCheckpoint {
         Ok(())
     }
 
-    /// `_paths()`: the live files a restore replaces, by key.
+    /// The live files a restore replaces, by key.
     fn paths(&self) -> [(&'static str, PathBuf); 4] {
         let with_suffix = |suffix: &str| {
             let mut name = self.database.file_name().unwrap_or_default().to_os_string();
@@ -395,8 +386,8 @@ impl DataCheckpoint {
         outcome
     }
 
-    /// `_restore_receipt()`: a retained restore intent, validated before a missing live file
-    /// is treated as resumable.
+    /// A retained restore intent, validated before a missing live file is treated as
+    /// resumable.
     fn restore_receipt(&self) -> CodedResult<Option<JsonMap>> {
         self.check()?;
         let receipt = self.root.join("restore.json");
@@ -438,7 +429,7 @@ impl DataCheckpoint {
         Ok(self.restore_receipt()?.is_some_and(|row| row["phase"] == restore_phase::RESTORING))
     }
 
-    /// `_restore_locked(processes_exited)`, under the data lock.
+    /// Restores the checkpoint; the caller holds the data lock.
     pub fn restore_locked(&self, processes_exited: &dyn Fn() -> CodedResult<bool>) -> CodedResult<()> {
         let checkpoint = self.load(STORAGE_COMPATIBILITY)?;
         let receipt = self.root.join("restore.json");

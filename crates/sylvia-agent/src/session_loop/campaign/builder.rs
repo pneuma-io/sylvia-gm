@@ -1,9 +1,9 @@
-//! The Builder run (T5b): `run_builder` drives a Builder chat's provider with provisional
-//! prose, private records and its terminal, through its event sink ([`BuilderEvents`]).
+//! The Builder run: `run_builder` drives a Builder chat's provider with provisional prose,
+//! private records and its terminal, through its event sink ([`BuilderEvents`]).
 
 use super::*;
 
-/// `_run_builder_with_session_work`'s event loop, as the Builder provider's event sink.
+/// The Builder provider's event sink.
 struct BuilderEvents<'a> {
     run: &'a CampaignSessionLoop,
     request: &'a SessionRunRequest,
@@ -17,8 +17,8 @@ struct BuilderEvents<'a> {
 }
 
 impl BuilderEvents<'_> {
-    /// `flush_provisional()`: each completed provisional segment saved, a TALK with its
-    /// response and native requirements.
+    /// Each completed provisional segment saved, a TALK with its response and native
+    /// requirements.
     async fn flush_provisional(&mut self) -> Result<(), SessionFailure> {
         for (message_id, kind, mut content) in self.active.take_completed_provisional().map_err(failure)? {
             if kind == SessionMessageKind::Talk {
@@ -40,7 +40,6 @@ impl BuilderEvents<'_> {
         Ok(())
     }
 
-    /// `record_terminal(status, reason_code=...)`.
     async fn record_terminal(&self, status: &str, reason_code: Option<&str>) -> Result<(), SessionFailure> {
         let (owner, request) = (self.run.owner.as_ref(), self.request);
         owner
@@ -203,8 +202,8 @@ impl SessionEvents for BuilderEvents<'_> {
 }
 
 impl CampaignSessionLoop {
-    /// `run_builder(request, provider, persist)`: one Builder turn under Stop and shutdown,
-    /// without gameplay authority; the messages it appended.
+    /// One Builder turn under Stop and shutdown, without gameplay authority; the messages it
+    /// appended.
     pub async fn run_builder(
         &self,
         request: SessionRunRequest,
@@ -226,7 +225,6 @@ impl CampaignSessionLoop {
         outcome
     }
 
-    /// `_run_builder_with_session_work(request, provider, persist, context)`.
     async fn run_builder_with_session_work(
         &self,
         request: SessionRunRequest,
@@ -247,8 +245,8 @@ impl CampaignSessionLoop {
                 if !request.user_text.is_empty() || !launched {
                     return Err(failure(rejected("Builder start requires its saved launch context")));
                 }
-                // A one-prompt Plan chat's launch wrote the player's prompt as its first message
-                // (#722): the start answers it.
+                // A one-prompt Plan chat's launch wrote the player's prompt as its first message:
+                // the start answers it.
                 if context.messages.iter().any(|message| {
                     (message.kind() == SessionMessageKind::User
                         && !content_is(

@@ -1,4 +1,4 @@
-//! The campaign commands' tests, against Python's recorded answers.
+//! The campaign commands' tests, against recorded answers.
 
 use super::common::*;
 use super::library::*;
@@ -11,8 +11,7 @@ fn workspace(path: &str) -> std::path::PathBuf {
     crate::util::source_root().join(path)
 }
 
-/// `test_dm_start_rejects_missing_or_empty_builder_plan` and the rest of
-/// `_campaign_plan_text`'s refusals. Finalize reads the Plan before it writes anything, so a
+/// The Plan-text refusals of a DM start. Finalize reads the Plan before it writes anything, so a
 /// refusal leaves the Builder the writer.
 #[test]
 fn the_campaign_plan_file_is_refused_as_python_refuses_it() {
@@ -85,7 +84,7 @@ fn read_json(path: &str) -> Json {
     serde_json::from_str(&std::fs::read_to_string(workspace(path)).unwrap()).unwrap()
 }
 
-/// Without `model_guidance`, whose key order lane 3's vector writes as the persisted payload.
+/// Without `model_guidance`, whose key order the vector writes as the persisted payload.
 fn without_guidance(value: &Json) -> String {
     let mut value = value.clone();
     for session in value["sessions"].as_array_mut().unwrap() {
@@ -96,7 +95,7 @@ fn without_guidance(value: &Json) -> String {
 
 #[test]
 fn campaign_rail_entries_keep_pythons_field_order() {
-    // Lane 3's Python-made seed and the entries Python's owner projects from it.
+    // The recorded seed and the entries the owner projects from it.
     let expected = read_json("crates/sylvia-store/tests/vectors/campaigns/campaign_index.json");
     let folder = std::env::temp_dir().join(format!("sylvia-owner-campaign-index-{}", std::process::id()));
     // A folder left by an earlier run must go, or its files would look like this run's.
@@ -141,7 +140,7 @@ fn campaign_rail_entries_keep_pythons_field_order() {
 
 #[test]
 fn model_guidance_keeps_the_dataclass_order_of_the_owners_reply() {
-    // The Python owner's `campaign_index` reply recorded in `ruleless-turn`.
+    // The `campaign_index` reply recorded in `ruleless-turn`.
     let recording = read_json("crates/sylvia-compare/recordings/windows/ruleless-turn.recording.json");
     let reply = recording["steps"]
         .as_array()
@@ -156,7 +155,7 @@ fn model_guidance_keeps_the_dataclass_order_of_the_owners_reply() {
     assert_eq!(model_guidance_value(&decision).to_string(), recorded.to_string());
 }
 
-/// The parameters Python's handler reads for one of lane 3's lifecycle runs.
+/// The parameters the handler reads for one recorded lifecycle run.
 fn lifecycle_params(run: &Json) -> JsonMap {
     let mut params = JsonMap::new();
     for key in [
@@ -176,11 +175,10 @@ fn lifecycle_params(run: &Json) -> JsonMap {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn lifecycle_commands_answer_as_pythons_runs() {
-    // Lane 3's Python run of the five lifecycle operations (`generate_lifecycle_runs.py`),
-    // through the owner's dispatch: each reply in Python's dataclass order, or Python's
-    // refusal. The handler refuses an empty identity and a negative revision itself, as
-    // Python's `_required_text` and `_required_nonnegative_int` do. Runs that need a commit
-    // fault or held campaign work are proven by `sylvia-app/tests/lifecycle.rs` instead.
+    // The recorded runs of the five lifecycle operations, through the owner's dispatch: each
+    // reply in its recorded field order, or the recorded refusal. The handler refuses an empty
+    // identity and a negative revision itself. Runs that need a commit fault or held campaign
+    // work are proven by `sylvia-app/tests/lifecycle.rs` instead.
     let record = read_json("crates/sylvia-app/tests/vectors/lifecycle/lifecycle_runs.json");
     let folder = std::env::temp_dir().join(format!("sylvia-owner-lifecycle-{}", std::process::id()));
     // A folder left by an earlier run must go, or its files would look like this run's.
@@ -206,22 +204,14 @@ async fn lifecycle_commands_answer_as_pythons_runs() {
         sylvia_store::AuthorityStore::open_for_application_owner(&path, None)
     })
     .unwrap();
-    let context = crate::dispatch_types::DispatchContext {
-        owner_id: "lifecycle-test".into(),
-        storage_root: folder.clone(),
-        handshake_verified: true,
-        method: String::new(),
-        gm_system_prompt: None,
-        leases: crate::leases::Leases::with_defaults(store.clone()),
+    let context = crate::dispatch_types::DispatchContext::new(
+        "lifecycle-test".into(),
+        folder.clone(),
         store,
-        providers: None,
-        session_loop: None,
-        campaign_loop: None,
-        bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+        std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
         )),
-        record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-    };
+    );
     let mut answered = 0;
     for run in record["runs"].as_array().unwrap() {
         if run.get("fault").is_some() || run.get("busy").is_some() {
@@ -229,7 +219,12 @@ async fn lifecycle_commands_answer_as_pythons_runs() {
         }
         let method = run["op"].as_str().unwrap();
         let label = format!("{method} {}", run["operation_id"]);
-        let reply = crate::dispatch::dispatch(&context, method, &lifecycle_params(run)).await;
+        let reply = crate::dispatch::dispatch(
+            &context,
+            crate::method::Method::parse(method).expect("a known method"),
+            &lifecycle_params(run),
+        )
+        .await;
         let want = &run["outcome"];
         let protocol = if run["operation_id"] == "" {
             Some("operation_id must be a nonempty string")
@@ -257,7 +252,7 @@ async fn lifecycle_commands_answer_as_pythons_runs() {
         answered += 1;
     }
     assert_eq!(answered, 43);
-    // Python's `_optional_text`: present means a nonempty string.
+    // An optional text, when present, is a nonempty string.
     for (method, key, value) in [
         ("archive_campaign", "designated_session_id", Json::from("")),
         ("trash_campaign", "designated_session_id", Json::from(5)),
@@ -268,8 +263,12 @@ async fn lifecycle_commands_answer_as_pythons_runs() {
         params.insert("campaign_id".into(), "campaign-story".into());
         params.insert("expected_revision".into(), 0.into());
         params.insert(key.into(), value);
-        let Err(crate::dispatch_types::Failure::Rejected(error)) =
-            crate::dispatch::dispatch(&context, method, &params).await
+        let Err(crate::dispatch_types::Failure::Rejected(error)) = crate::dispatch::dispatch(
+            &context,
+            crate::method::Method::parse(method).expect("a known method"),
+            &params,
+        )
+        .await
         else {
             panic!("{method} must refuse {key}")
         };
@@ -303,7 +302,7 @@ fn workspace_tree(root: &std::path::Path) -> Json {
     Json::Array(entries.into_iter().map(|(_, entry)| entry).collect())
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's exactly.
+/// Every table's rows, sorted, for comparing a database with the recorded one exactly.
 fn table_rows(path: &std::path::Path) -> std::collections::BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection
@@ -343,10 +342,9 @@ fn gunzip_to(relative: &str, target: &std::path::Path) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn purges_answer_and_leave_the_workspace_as_pythons_handler_does() {
-    // Lane 3's Python run of `handle_purge_campaign` (`generate_purge_runs.py`): the owner's
-    // purge with the Builder sources' quarantine, restore and finalize, and `trash_campaign`,
-    // through the owner's dispatch. Each reply, the campaign workspace after each step, and
-    // the database afterwards must be Python's.
+    // The recorded purge runs: the owner's purge with the Builder sources' quarantine, restore
+    // and finalize, and `trash_campaign`, through the owner's dispatch. Each reply, the campaign
+    // workspace after each step, and the database afterwards must be the recorded ones.
     let record = read_json("crates/sylvia-app/tests/vectors/purge/purge_runs.json");
     let folder = std::env::temp_dir().join(format!("sylvia-owner-purge-{}", std::process::id()));
     // A folder left by an earlier run must go, or its files would look like this run's.
@@ -383,22 +381,14 @@ async fn purges_answer_and_leave_the_workspace_as_pythons_handler_does() {
         Ok(store)
     })
     .unwrap();
-    let context = crate::dispatch_types::DispatchContext {
-        owner_id: "purge-test".into(),
-        storage_root: folder.clone(),
-        handshake_verified: true,
-        method: String::new(),
-        gm_system_prompt: None,
-        leases: crate::leases::Leases::with_defaults(store.clone()),
+    let context = crate::dispatch_types::DispatchContext::new(
+        "purge-test".into(),
+        folder.clone(),
         store,
-        providers: None,
-        session_loop: None,
-        campaign_loop: None,
-        bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+        std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
         )),
-        record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-    };
+    );
     for (index, run) in record["runs"].as_array().unwrap().iter().enumerate() {
         let method = run["op"].as_str().unwrap();
         let label = format!("#{index} {method}");
@@ -428,7 +418,12 @@ async fn purges_answer_and_leave_the_workspace_as_pythons_handler_does() {
             } else {
                 None
             };
-            let reply = crate::dispatch::dispatch(&context, method, &params).await;
+            let reply = crate::dispatch::dispatch(
+                &context,
+                crate::method::Method::parse(method).expect("a known method"),
+                &params,
+            )
+            .await;
             drop(work);
             *armed.lock().unwrap() = None;
             match reply {
@@ -496,15 +491,14 @@ fn exports_tree(root: &std::path::Path) -> Json {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn exports_answer_and_publish_as_pythons_handler_does() {
-    // Lane 3's Python run of `handle_export_campaign` (`generate_export_runs.py`): the
-    // handler's and the owner's checks, then exports of the story and Builder campaigns,
-    // through the owner's dispatch. Each reply and the exports folder after each call must be
-    // Python's.
+    // The recorded export runs: the handler's and the owner's checks, then exports of the story
+    // and Builder campaigns, through the owner's dispatch. Each reply and the exports folder
+    // after each call must be the recorded ones.
     let record = read_json("crates/sylvia-app/tests/vectors/export/export_runs.json");
-    // A short root, as Python's run had (`tmpXXXXXXXX/storage`): the 128-character export
+    // A short root, as the recording had (`tmpXXXXXXXX/storage`): the 128-character export
     // identity's claimed temporary then stays under `MAX_PATH`. A test binary carries no
     // `longPathAware` manifest; the owner executables do, so their Win32 file calls take long
-    // paths exactly when Windows enables them, as Python's do.
+    // paths exactly when Windows enables them.
     let folder = std::env::temp_dir().join(format!("sgx-{}", std::process::id()));
     // A folder left by an earlier run must go, or its files would look like this run's.
     if let Err(error) = std::fs::remove_dir_all(&folder) {
@@ -523,34 +517,31 @@ async fn exports_answer_and_publish_as_pythons_handler_does() {
         sylvia_store::AuthorityStore::open_for_application_owner(&path, None)
     })
     .unwrap();
-    let context = crate::dispatch_types::DispatchContext {
-        owner_id: "export-test".into(),
-        storage_root: folder.clone(),
-        handshake_verified: true,
-        method: String::new(),
-        gm_system_prompt: None,
-        leases: crate::leases::Leases::with_defaults(store.clone()),
+    let context = crate::dispatch_types::DispatchContext::new(
+        "export-test".into(),
+        folder.clone(),
         store,
-        providers: None,
-        session_loop: None,
-        campaign_loop: None,
-        bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+        std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
         )),
-        record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-    };
+    );
     let root = resolve_strict(&folder).unwrap();
     for (index, run) in record["runs"].as_array().unwrap().iter().enumerate() {
         let method = run["op"].as_str().unwrap();
         let label = format!("#{index} {method}");
         let want = &run["outcome"];
-        let mut asked = context.clone();
-        asked.method = method.to_owned();
+        let asked = context.clone();
         let params = run["params"].as_object().unwrap().clone();
-        match crate::dispatch::dispatch(&asked, method, &params).await {
+        match crate::dispatch::dispatch(
+            &asked,
+            crate::method::Method::parse(method).expect("a known method"),
+            &params,
+        )
+        .await
+        {
             Ok(mut value) => {
                 if let Some(path) = value.get("artifact_path").and_then(Json::as_str).map(str::to_owned) {
-                    // Python records the path relative to the resolved storage root.
+                    // The recording holds the path relative to the resolved storage root.
                     let relative = std::path::Path::new(&path).strip_prefix(&root).unwrap().to_path_buf();
                     let parts: Vec<String> = relative
                         .components()
@@ -605,11 +596,10 @@ fn from_hex(text: &str) -> Vec<u8> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn recoveries_answer_and_store_as_pythons_handlers_do() {
-    // Lane 3's Python run of `handle_recover_campaign` and `handle_recover_campaign_file`
-    // (`generate_recovery_runs.py`) on three storage roots: the handlers' checks, staging's
-    // refusals, every damaged archive of the validation vectors, replays, collisions, purges
-    // of recovered campaigns and both commit seams. Each reply and each final database must be
-    // Python's.
+    // The recorded recovery runs on three storage roots: the handlers' checks, staging's
+    // refusals, every damaged archive of the validation vectors, replays, collisions, purges of
+    // recovered campaigns and both commit seams. Each reply and each final database must be the
+    // recorded ones.
     let record = read_json("crates/sylvia-app/tests/vectors/recovery/recovery_runs.json");
     let archives = validation_archives();
     let bases = [
@@ -655,24 +645,16 @@ async fn recoveries_answer_and_store_as_pythons_handlers_do() {
             Ok(store)
         })
         .unwrap();
-        let context = crate::dispatch_types::DispatchContext {
-            owner_id: "recovery-test".into(),
-            storage_root: folder.clone(),
-            handshake_verified: true,
-            method: String::new(),
-            gm_system_prompt: None,
-            leases: crate::leases::Leases::with_defaults(store.clone()),
+        let context = crate::dispatch_types::DispatchContext::new(
+            "recovery-test".into(),
+            folder.clone(),
             store,
-            providers: None,
-            session_loop: None,
-            campaign_loop: None,
-            bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+            std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
                 sylvia_app::bundled_packages::BundledSources::from_repository_root(
                     &crate::util::source_root(),
                 ),
             )),
-            record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-        };
+        );
         let root = folder.to_string_lossy().replace('\\', "/");
         for (index, run) in record["roots"][name].as_array().unwrap().iter().enumerate() {
             let method = run["op"].as_str().unwrap();
@@ -705,10 +687,14 @@ async fn recoveries_answer_and_store_as_pythons_handlers_do() {
                     *value = text.replace("<root>", &root).into();
                 }
             }
-            let mut asked = context.clone();
-            asked.method = method.to_owned();
+            let asked = context.clone();
             *armed.lock().unwrap() = run["fault"].as_str().map(str::to_owned);
-            let reply = crate::dispatch::dispatch(&asked, method, &params).await;
+            let reply = crate::dispatch::dispatch(
+                &asked,
+                crate::method::Method::parse(method).expect("a known method"),
+                &params,
+            )
+            .await;
             *armed.lock().unwrap() = None;
             let got = match reply {
                 Ok(value) => serde_json::json!({ "ok": value }),
@@ -722,9 +708,9 @@ async fn recoveries_answer_and_store_as_pythons_handlers_do() {
                 }
                 Err(other) => serde_json::json!({ "other": format!("{other:?}") }),
             };
-            // Python's internal errors are compared by class (the generator's `Fault` is a
-            // `RuntimeError`); its other failures by class, code and message. A protocol
-            // refusal carries the owner's own code.
+            // Internal errors are compared by class (the recording's fault is a
+            // `RuntimeError`); other failures by class, code and message. A protocol refusal
+            // carries the owner's own code.
             let expected = match want["error"].as_str() {
                 None => serde_json::json!({ "ok": want["ok"] }),
                 Some("Fault") => serde_json::json!({ "error": "RuntimeError" }),
@@ -741,7 +727,7 @@ async fn recoveries_answer_and_store_as_pythons_handlers_do() {
                     "message": want["message"],
                 }),
             };
-            // Damaged archives Python accepted and the store now refuses (#628; differences.md VS3).
+            // Damaged archives the recording accepted and the store refuses.
             let expected = INTENDED_RECOVERIES
                 .iter()
                 .find(|(intended, _)| *intended == label)
@@ -763,10 +749,9 @@ async fn recoveries_answer_and_store_as_pythons_handlers_do() {
     assert!(failures.is_empty(), "{} recovery runs differ:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// Recovery runs whose recorded Python outcome the store now deliberately differs from (#628;
-/// `docs/rust-port/differences.md` VS3): a damaged archive with `true` for its manifest's
-/// `format_version`, or a member size written as text, which Python accepted before failing on
-/// the campaign collision, is refused as invalid first.
+/// Recovery runs whose recorded outcome the store deliberately differs from: a damaged archive
+/// with `true` for its manifest's `format_version`, or a member size written as text, which the
+/// recording accepted before failing on the campaign collision, is refused as invalid first.
 const INTENDED_RECOVERIES: &[(&str, &str)] = &[
     (
         "damaged #59 recover_campaign_file",

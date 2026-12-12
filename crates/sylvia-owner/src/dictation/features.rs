@@ -16,13 +16,9 @@
 //!
 //! The reference vectors (`dictation_feature_vectors`) check every value bit for bit.
 
-/// `n_fft`.
 pub const N_FFT: usize = 400;
-/// `hop_length`.
 pub const HOP_LENGTH: usize = 160;
-/// `feature_size`.
 pub const N_MELS: usize = 80;
-/// `sampling_rate`.
 pub const SAMPLING_RATE: usize = 16_000;
 /// Frequency bins of a 400-point real transform.
 pub const N_BINS: usize = N_FFT / 2 + 1;
@@ -93,7 +89,6 @@ fn numpy_maximum(a: f64, b: f64) -> f64 {
     }
 }
 
-/// `np.hanning(401)[:-1].astype("float32")`.
 pub fn hann_window() -> Vec<f32> {
     let m = (N_FFT + 1) as f64;
     // n = arange(1 - M, M, 2); 0.5 + 0.5 * cos(pi * n / (M - 1))
@@ -114,7 +109,6 @@ pub struct RealFft {
     twiddles: Vec<f64>,
 }
 
-/// `sincos_2pibyn<double>`.
 struct SinCos {
     n: usize,
     mask: usize,
@@ -488,7 +482,6 @@ impl MelProduct for super::openblas::OpenBlas {
     }
 }
 
-/// `FeatureExtractor()(waveform, padding=padding)`.
 pub fn log_mel(waveform: &[f32], padding: usize, blas: &dyn MelProduct) -> Features {
     let mut audio = waveform.to_vec();
     audio.extend(std::iter::repeat_n(0.0_f32, padding));

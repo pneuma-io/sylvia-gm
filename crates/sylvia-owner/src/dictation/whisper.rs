@@ -15,13 +15,9 @@ use std::path::Path;
 
 /// `nb_max_frames` (30 s of 10 ms frames).
 const WINDOW_FRAMES: usize = 3000;
-/// `feature_extractor.time_per_frame`.
 const TIME_PER_FRAME: f64 = 160.0 / 16_000.0;
-/// `time_precision`.
 const TIME_PRECISION: f64 = 0.02;
-/// `input_stride`.
 const INPUT_STRIDE: usize = 2;
-/// `max_length`.
 const MAX_LENGTH: usize = 448;
 /// `temperature`'s default schedule.
 const TEMPERATURES: [f64; 6] = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
@@ -87,12 +83,10 @@ impl WhisperTokenizer {
         })
     }
 
-    /// `timestamp_begin`.
     fn timestamp_begin(&self) -> usize {
         self.no_timestamps + 1
     }
 
-    /// `tokenizer.token_to_id("<|language|>")`.
     fn language(&self, code: &str) -> Option<usize> {
         self.inner.token_to_id(&format!("<|{code}|>")).map(|id| id as usize)
     }
@@ -111,7 +105,6 @@ impl WhisperTokenizer {
         self.inner.decode(&ids, true).map_err(|e| TranscribeError::Tokenizer(e.to_string()))
     }
 
-    /// `non_speech_tokens`.
     fn non_speech_tokens(&self) -> Result<Vec<usize>, TranscribeError> {
         let mut symbols: Vec<String> =
             "\"#()*+/:;<=>@[\\]^_`{|}~「」『』".chars().map(String::from).collect();
@@ -133,7 +126,6 @@ impl WhisperTokenizer {
         Ok(result.into_iter().collect())
     }
 
-    /// `get_suppressed_tokens(tokenizer, [-1])`.
     pub fn suppressed_tokens(&self) -> Result<Vec<usize>, TranscribeError> {
         let mut tokens: std::collections::BTreeSet<usize> = self.non_speech_tokens()?.into_iter().collect();
         tokens.extend([
@@ -155,34 +147,24 @@ impl WhisperTokenizer {
 /// One `Segment`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Segment {
-    /// `id`.
     pub id: usize,
-    /// `seek`.
     pub seek: usize,
     /// `start`, after `restore_speech_timestamps`.
     pub start: f64,
     /// `end`, after `restore_speech_timestamps`.
     pub end: f64,
-    /// `text`.
     pub text: String,
-    /// `tokens`.
     pub tokens: Vec<usize>,
-    /// `temperature`.
     pub temperature: f64,
-    /// `avg_logprob`.
     pub avg_logprob: f64,
-    /// `compression_ratio`.
     pub compression_ratio: f64,
-    /// `no_speech_prob`.
     pub no_speech_prob: f64,
 }
 
 /// The result of one transcription.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Transcription {
-    /// `info.language`.
     pub language: String,
-    /// `info.language_probability`.
     pub language_probability: f64,
     /// The VAD's speech chunks.
     pub speech_chunks: Vec<(i64, i64)>,
@@ -214,7 +196,6 @@ fn round2(value: f64) -> f64 {
     format!("{value:.2}").parse().unwrap_or(value)
 }
 
-/// `SpeechTimestampsMap(chunks, 16000)`.
 struct TimestampMap {
     chunk_end_sample: Vec<i64>,
     total_silence_before: Vec<f64>,
@@ -271,14 +252,11 @@ pub struct Pipeline<'a> {
 }
 
 /// `compression_ratio_threshold`, `log_prob_threshold` and `no_speech_threshold`; `None` turns a
-/// check off, as Python's `None` does.
+/// check off.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Thresholds {
-    /// `compression_ratio_threshold`.
     pub compression_ratio: Option<f64>,
-    /// `log_prob_threshold`.
     pub log_prob: Option<f64>,
-    /// `no_speech_threshold`.
     pub no_speech: Option<f64>,
 }
 
@@ -291,7 +269,6 @@ impl Thresholds {
 }
 
 impl Pipeline<'_> {
-    /// `generate_with_fallback(encoder_output, prompt, tokenizer, options)`.
     fn generate_with_fallback(
         &self,
         encoder_output: &ct2rs::sys::StorageView,

@@ -1,7 +1,5 @@
-//! Compare `select_campaign_memory` with the frozen Python reference, ranked by lane 3's port of
-//! `application/knowledge_search.rank_references` (`sylvia_owner::preflight::rank_references`).
-//!
-//! Regenerate with `tests/vectors/generate_campaign_memory_vectors.py`.
+//! `select_campaign_memory`, ranked by `sylvia_owner::preflight::rank_references`, against the
+//! recorded vectors (`tests/vectors/campaign_memory_vectors.json`).
 
 use serde_json::Value as J;
 use sylvia_agent::campaign_memory::select_with;

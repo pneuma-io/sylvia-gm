@@ -1,13 +1,13 @@
-//! Compare the guided-start opening preflight with two real Python preflights.
+//! The guided-start opening preflight against two recorded preflights
+//! (`tests/vectors/opening_preflight_vectors.json`).
 //!
-//! Regenerate with `tests/vectors/generate_opening_preflight_vectors.py`. Each vector holds the
-//! preflight's arguments, the provider the resolver gave, every owner and bus read (arguments
-//! and full result, in order) and the Admin Full Audit records, which the trace forced on. The
-//! fake reads answer from the recording and check Rust makes the same reads in the same order;
-//! the resolver gives the same stand-in Chat Completions provider. The audit's context-fit
-//! record (the measurement, the request's SHA-256, the provider identity and the turn's
-//! selections) must then be Python's, byte for byte, except that the measurement is Sylvia's
-//! token estimate instead of one token per byte.
+//! Each vector holds the preflight's arguments, the provider the resolver gave, every owner and
+//! bus read (arguments and full result, in order) and the Admin Full Audit records, which the
+//! trace forced on. The fake reads answer from the recording and check that the same reads are
+//! made in the same order; the resolver gives the same stand-in Chat Completions provider. The
+//! audit's context-fit record (the measurement, the request's SHA-256, the provider identity and
+//! the turn's selections) must then match byte for byte, except that the measurement is
+//! Sylvia's token estimate instead of one token per byte.
 
 use futures_util::future::BoxFuture;
 use futures_util::FutureExt;
@@ -401,7 +401,7 @@ fn model(value: &J) -> ModelInfo {
     model
 }
 
-/// The resolver: the stand-in Chat Completions provider Python resolved, never sent to.
+/// The resolver: the recorded stand-in Chat Completions provider, never sent to.
 struct Resolved {
     provider: Arc<dyn Provider>,
     sessions: Mutex<Vec<J>>,
@@ -459,7 +459,6 @@ fn opening_preflights_match_python() {
             model_id: request["model_id"].as_str().unwrap(),
             plan_text: request["plan_text"].as_str().unwrap(),
             structured_plan: structured_plan.as_ref(),
-            gm_system_prompt: request["gm_system_prompt"].as_str(),
             reasoning_effort: request["reasoning_effort"].as_str(),
         };
         let outcome = preflight_guided_start(
