@@ -1,10 +1,10 @@
-//! `infrastructure/package_archive.py`: strict bounded portable package archive admission.
+//! Strict bounded portable package archive admission.
 //!
 //! [`admit_package_archive`] reads one `.sylvia-gm-package` archive, checks its directory,
 //! members, manifest, records, closure, file hashes and declaration files, and returns the
-//! admitted manifests and files. Lane 3 writes them to the database.
+//! admitted manifests and files. The store writes them to the database.
 //!
-//! The failure classes are Python's:
+//! The failure classes:
 //! - `CommandRejected` (`archive_limit`, `manifest_invalid`, `package_content_invalid`,
 //!   `package_knowledge_invalid`, and any from `validate_json_schema`) passes through;
 //! - `ValueError` (with `UnicodeDecodeError` and `ContentShapeError`), `TypeError`,
@@ -85,7 +85,7 @@ impl AdmittedPackageArchive {
     }
 }
 
-/// A failure inside admission, before Python's final handlers sort it.
+/// A failure inside admission, before [`classify`] sorts it.
 enum Fault {
     Domain(DomainError),
     Zip(ZipError),
@@ -128,7 +128,7 @@ fn read_fault(error: ReadError<DomainError>) -> DomainError {
     }
 }
 
-/// `_normalized_name(name)`: a portable, NFC, case-folded member name.
+/// A portable, NFC, case-folded member name.
 fn normalized_name(name: &str) -> DomainResult<String> {
     validate_portable_path(name)?;
     let normalized: String = name.nfc().collect();
@@ -138,7 +138,6 @@ fn normalized_name(name: &str) -> DomainResult<String> {
     Ok(text::casefold(&normalized))
 }
 
-/// `_read_member(archive, name, maximum=...)`.
 fn read_member(archive: &ZipArchive<'_>, info: &ZipInfo, maximum: Option<usize>) -> Result<Vec<u8>, Fault> {
     let mut result = Vec::new();
     archive.read_chunks(info, PACKAGE_CHUNK_LIMIT, |chunk| {
@@ -167,10 +166,10 @@ pub fn admit_package_archive(source: &[u8]) -> DomainResult<AdmittedPackageArchi
     admit(source).map_err(classify)
 }
 
-/// Python's final handlers: `except CommandRejected: raise` (with its subclasses), then
-/// `except (OSError, ValueError, TypeError, RuntimeError, BadZipFile, LargeZipFile)`, which wraps
-/// the error as `archive_invalid`. Any other `AuthorityError` is a `RuntimeError` and is wrapped.
-/// Everything else escapes to the owner's internal error.
+/// Sorts a failure: a `CommandRejected` (or a subclass) passes through; an `OSError`,
+/// `ValueError`, `TypeError`, `RuntimeError`, `BadZipFile` or `LargeZipFile` is wrapped as
+/// `archive_invalid`, as is any other authority refusal. Everything else escapes to the
+/// owner's internal error.
 fn classify(fault: Fault) -> DomainError {
     match fault {
         Fault::Domain(
@@ -188,7 +187,7 @@ fn classify(fault: Fault) -> DomainError {
     }
 }
 
-/// The `archive_invalid` rejection Python's final handler raises.
+/// The `archive_invalid` rejection that wraps a failure.
 fn admission_failed(message: &str) -> DomainError {
     DomainError::command_rejected_with(
         "Package archive admission failed",
@@ -402,7 +401,7 @@ mod tests {
     use serde_json::json;
     use sylvia_base::json;
 
-    /// The fault Rust raises where Python raises `class(message)`.
+    /// The fault raised as `class(message)`.
     fn fault(class: &str, message: &str) -> Fault {
         let domain = |error| Fault::Domain(error);
         match class {
@@ -429,8 +428,8 @@ mod tests {
         }
     }
 
-    /// `generate_archive_vectors.py` raises each class from inside Python's admission; the same
-    /// fault through `classify` reaches the same handler with the same text.
+    /// Each exception class the archive vectors raise from inside admission reaches the same
+    /// handler with the same text through `classify`.
     #[test]
     fn each_exception_class_reaches_pythons_handler() {
         let vectors = json::loads(include_str!("../../tests/vectors/archive_handler_vectors.json")).unwrap();

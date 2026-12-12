@@ -1,13 +1,13 @@
 //! The content definitions' patterns (`pattern` in a content schema), in the dialect their
-//! authors write: Python's `re` syntax, searched anywhere in the text.
+//! authors write: the `re` syntax 0.4.1 used, searched anywhere in the text.
 //!
 //! Three things in that dialect mean something different to Rust's engines, so a pattern is
 //! translated before `fancy_regex` compiles it:
 //!
-//! - `\s` and `\S` are Python's `str.isspace()` set, which includes U+001C to U+001F; Rust's
+//! - `\s` and `\S` are the `str.isspace()` set, which includes U+001C to U+001F; Rust's
 //!   `\s` is the Unicode `White_Space` property, which does not.
 //! - `$` (no `MULTILINE`) also matches just before a final `\n`; Rust's `$` only at the end.
-//! - `\Z` is Python's end of text; Rust spells it `\z`.
+//! - `\Z` is the end of text; Rust spells it `\z`.
 //!
 //! Everything else the definitions use (`^`, groups, lookahead, classes with ranges, `\x00`,
 //! `\u0000`, `.` excluding only `\n`, quantifiers) means the same in both. A construct this
@@ -16,7 +16,7 @@
 
 use crate::error::{DomainError, DomainResult};
 
-/// The members of Python's `\s`, written for use inside a Rust character class. The test
+/// The members of the authors' `\s`, written for use inside a Rust character class. The test
 /// `whitespace_class_is_python_isspace` checks it against `sylvia_base::text::is_space`.
 const PY_SPACE: &str =
     r"\t\n\x0B\x0C\r\x1C-\x20\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}";
@@ -37,7 +37,7 @@ impl ContentPattern {
         Ok(Self { source: pattern.to_owned(), compiled })
     }
 
-    /// `re.search(pattern, text) is not None`.
+    /// Whether the pattern matches anywhere in `text`.
     pub fn search(&self, text: &str) -> bool {
         // fancy_regex reports a backtracking limit as an error; the shipped patterns are
         // bounded, and treating a limit as "no match" would hide it, so it panics in tests.
@@ -46,13 +46,13 @@ impl ContentPattern {
             .unwrap_or_else(|error| panic!("pattern {:?} failed: {error}", self.source))
     }
 
-    /// The Python source of the pattern.
+    /// The pattern as its author wrote it.
     pub fn source(&self) -> &str {
         &self.source
     }
 }
 
-/// The Rust spelling of a Python pattern.
+/// The Rust spelling of an authored pattern.
 pub fn translate(pattern: &str) -> DomainResult<String> {
     let unsupported = |what: &str| DomainError::value(format!("Pattern {pattern:?} uses {what}"));
     let mut out = String::with_capacity(pattern.len() + 16);
@@ -117,14 +117,14 @@ pub fn translate(pattern: &str) -> DomainResult<String> {
                     out.push('^');
                 }
             }
-            // `]` first in a Python class is a literal.
+            // `]` first in a class is a literal.
             ']' if in_class && at_class_start => out.push_str(r"\]"),
             ']' if in_class => {
                 in_class = false;
                 out.push(']');
             }
             '[' if in_class => out.push_str(r"\["),
-            // Python reads these literally inside a class; Rust gives them set meanings.
+            // The authored dialect reads these literally inside a class; Rust gives them set meanings.
             '&' | '~' | '-' if in_class && chars.peek() == Some(&c) => {
                 out.push('\\');
                 out.push(c);

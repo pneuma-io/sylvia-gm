@@ -5,8 +5,12 @@
 //! here the same bytes go through the pure pipeline (SSE decoding, the `[DONE]` tracker, chunk
 //! parsing and the per-stream state). The HTTP, hook and retry parts are checked with the
 //! provider itself.
+//!
+//! Each stream is also replayed one byte at a time and cut at random points (`rechunk`): the
+//! result must not depend on where the network split the body.
 
 mod py_literal;
+mod rechunk;
 
 use serde_json::Value;
 use sylvia_base::json::{self, Dump};
@@ -216,10 +220,8 @@ fn metadata_matches_python() {
     }
 }
 
-/// The pure part of `generate_stream` over the scenario's bytes.
-fn run_stream(scenario: &Value) -> (Vec<ProviderStreamChunk>, Option<ProviderError>) {
-    let pieces: Vec<Vec<u8>> =
-        scenario["pieces"].as_array().unwrap().iter().map(|p| b64(p.as_str().unwrap())).collect();
+/// The pure part of `generate_stream` over the scenario's body, cut into these pieces.
+fn run_stream(scenario: &Value, pieces: &[Vec<u8>]) -> (Vec<ProviderStreamChunk>, Option<ProviderError>) {
     let status = scenario["status"].as_u64().unwrap() as u16;
     if status != 200 {
         let body: Vec<u8> = pieces.concat();
@@ -234,22 +236,19 @@ fn run_stream(scenario: &Value) -> (Vec<ProviderStreamChunk>, Option<ProviderErr
     let mut tracker = DoneTracker::default();
     let mut chunks = Vec::new();
     let mut run = || -> Result<(), ChatError> {
-        let mut events = Vec::new();
-        'pieces: for piece in &pieces {
-            tracker.observe(piece);
-            events.extend(decoder.feed(piece)?);
-            for event in events.drain(..) {
-                match stream_item(&event)? {
+        // The end of the body (`None`) decodes what is left.
+        'pieces: for piece in pieces.iter().map(Some).chain([None]) {
+            let events = match piece {
+                Some(piece) => {
+                    tracker.observe(piece);
+                    decoder.feed(piece)
+                }
+                None => decoder.finish(),
+            };
+            for event in events {
+                match stream_item(&event?)? {
                     StreamItem::Done => break 'pieces,
                     StreamItem::Chunk(raw) => chunks.extend(state.on_chunk(&raw)?),
-                }
-            }
-            if pieces.last() == Some(piece) {
-                for event in decoder.finish()? {
-                    match stream_item(&event)? {
-                        StreamItem::Done => break 'pieces,
-                        StreamItem::Chunk(raw) => chunks.extend(state.on_chunk(&raw)?),
-                    }
                 }
             }
         }
@@ -303,8 +302,27 @@ fn streams_match_python() {
     let scenarios = vectors["streams"].as_array().unwrap();
     assert!(scenarios.len() >= 40);
     for scenario in scenarios {
+        let pieces = rechunk::recorded(scenario, b64);
+        check_stream(scenario, &pieces);
+        check_stream(scenario, &rechunk::bytewise(&pieces));
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn streams_match_python_at_any_cuts((scenario, cuts) in rechunk::scenario_and_cuts()) {
+        let vectors = vectors();
+        let scenarios = vectors["streams"].as_array().unwrap();
+        let scenario = &scenarios[scenario.index(scenarios.len())];
+        check_stream(scenario, &rechunk::cut(&rechunk::recorded(scenario, b64), &cuts));
+    }
+}
+
+/// One stream scenario over the given pieces of its body against the recorded chunks and error.
+fn check_stream(scenario: &Value, pieces: &[Vec<u8>]) {
+    {
         let name = scenario["name"].as_str().unwrap();
-        let (chunks, error) = run_stream(scenario);
+        let (chunks, error) = run_stream(scenario, pieces);
         let expected = scenario["chunks"].as_array().unwrap();
         assert_eq!(chunks.len(), expected.len(), "chunk count for {name}: {chunks:?}");
         for (position, (actual, want)) in chunks.iter().zip(expected).enumerate() {

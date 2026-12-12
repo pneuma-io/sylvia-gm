@@ -1,5 +1,4 @@
-//! `domain/interview_contribution.py`: restricted artifact-owned questions for the guided
-//! Campaign Interview.
+//! Restricted artifact-owned questions for the guided Campaign Interview.
 
 use crate::content::validate_content_shape;
 use crate::error::{DomainError, DomainResult};
@@ -8,13 +7,9 @@ use serde_json::json;
 use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 
-/// `INTERVIEW_CONTRIBUTION_PATH`.
 pub const INTERVIEW_CONTRIBUTION_PATH: &str = "interview-contribution.json";
-/// `INTERVIEW_CONTRIBUTION_FORMAT_ID`.
 pub const INTERVIEW_CONTRIBUTION_FORMAT_ID: &str = "sylvia-gm-interview-contribution";
-/// `INTERVIEW_CONTRIBUTION_FORMAT_VERSION`.
 pub const INTERVIEW_CONTRIBUTION_FORMAT_VERSION: i64 = 1;
-/// `INTERVIEW_CONTRIBUTION_BYTE_LIMIT`.
 pub const INTERVIEW_CONTRIBUTION_BYTE_LIMIT: usize = 32 * 1024;
 const OWNER_KINDS: [&str; 3] = ["ruleset", "campaign_setting", "campaign_plan"];
 
@@ -29,7 +24,6 @@ pub struct InterviewContribution {
 }
 
 impl InterviewContribution {
-    /// `as_payload()`.
     pub fn as_payload(&self) -> JsonMap {
         let payload = json!({
             "format_id": INTERVIEW_CONTRIBUTION_FORMAT_ID,
@@ -56,7 +50,7 @@ impl InterviewContribution {
     }
 }
 
-/// `_text(value, label, maximum=...)`: trimmed, nonempty text without NUL.
+/// Trimmed, nonempty text without NUL.
 fn text(value: &Json, label: &str, maximum: usize) -> DomainResult<String> {
     match value {
         Json::String(text)

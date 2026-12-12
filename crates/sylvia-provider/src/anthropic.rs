@@ -19,7 +19,7 @@ use crate::model_facts::{claude_model_facts, claude_model_id};
 use crate::openai_compat::BuildError;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::sdk_models::{Node, Table};
-use crate::sse::{ServerSentEvent, SseDecoder};
+use crate::sse::{Decoded, ServerSentEvent, SseDecoder};
 use crate::types::{
     CacheUsage, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, RetryConfig, TimeoutConfig,
     TokenUsage, ToolCall,
@@ -1722,7 +1722,7 @@ struct StreamRun<'a> {
     status: u16,
     retry_after: Option<String>,
     decoder: SseDecoder,
-    events: VecDeque<ServerSentEvent>,
+    events: VecDeque<Decoded>,
     body_ended: bool,
     content: StreamContent,
     usage: StreamUsage,
@@ -1865,9 +1865,12 @@ impl<'a> StreamRun<'a> {
 
     /// One step of `async for event in stream`: the next event, a piece of the body, or the end.
     async fn read_step(&mut self) {
-        if let Some(event) = self.events.pop_front() {
-            self.handle_event(&event).await;
-            return;
+        match self.events.pop_front() {
+            Some(Ok(event)) => return self.handle_event(&event).await,
+            Some(Err(Malformed(message))) => {
+                return self.fail_generic(ProviderError::new(ErrorKind::Internal, message)).await
+            }
+            None => {}
         }
         if self.body_ended {
             self.response = None;
@@ -1896,7 +1899,7 @@ impl<'a> StreamRun<'a> {
             self.body_ended = true;
             return;
         };
-        let decoded = match response.body.next_piece().await {
+        let events = match response.body.next_piece().await {
             None => {
                 self.body_ended = true;
                 self.decoder.finish()
@@ -1913,12 +1916,7 @@ impl<'a> StreamRun<'a> {
                 return;
             }
         };
-        match decoded {
-            Ok(events) => self.events.extend(events),
-            Err(Malformed(message)) => {
-                self.fail_generic(ProviderError::new(ErrorKind::Internal, message)).await
-            }
-        }
+        self.events.extend(events);
     }
 
     async fn handle_event(&mut self, event: &ServerSentEvent) {

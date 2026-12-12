@@ -19,13 +19,7 @@ use sylvia_provider::types::{transport, ModelInfo};
 /// A configuration failure as the owner answers it: `ConfigError` and `ValueError` are
 /// rejections; anything else is the internal error with its class.
 pub(crate) fn config_error(failure: ConfigFailure) -> CodedError {
-    failure.rejection().unwrap_or_else(|| {
-        let class = match &failure {
-            ConfigFailure::Python { class, .. } => *class,
-            ConfigFailure::Config(_) => "ConfigError",
-        };
-        CodedError::new("internal_error", failure.to_string()).with_error_type(class)
-    })
+    failure.coded()
 }
 
 /// Run `operation` with the product's configuration sources: the shipped defaults, this

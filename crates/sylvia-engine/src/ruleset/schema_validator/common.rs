@@ -11,58 +11,95 @@ use sylvia_base::yaml::Data;
 
 pub(super) type Errors = Vec<String>;
 
-/// `VALID_PARAM_TYPES`.
 pub const VALID_PARAM_TYPES: &[&str] =
     &["entity_id", "string", "integer", "number", "boolean", "array", "object", "enum", "entity_id_list"];
 
-/// `VALID_EFFECT_KEYS` (`frozenset(_EFFECT_HANDLERS)`), in sorted order.
-pub const VALID_EFFECT_KEYS: &[&str] = &[
-    "advance_initiative",
-    "advance_time",
-    "aoe",
-    "apply_ability_damage",
-    "apply_condition",
-    "apply_damage",
-    "call",
-    "clock_create",
-    "clock_tick",
-    "condition",
-    "count_successes",
-    "create_entity",
-    "decrement",
-    "defer",
-    "dice",
-    "for_each",
-    "heal",
-    "hunger_dice",
-    "increment",
-    "initiative",
-    "list_pop",
-    "list_push",
-    "log",
-    "narrate",
-    "publish",
-    "random_table",
-    "register_initiative_trigger",
-    "remove_condition",
-    "request_choice",
-    "require",
-    "reroll",
-    "save_throw",
-    "set",
-    "set_flag",
-    "set_participant",
-    "shot_effect",
-    "shuffle",
-    "sort",
-    "spatial_mutation",
-    "spatial_query",
-    "table_lookup",
-    "transition_scene",
-    "trigger",
-];
+/// Declares [`EffectKind`] from its variants and names, in name order.
+macro_rules! effect_kinds {
+    ($($variant:ident = $name:literal,)+) => {
+        /// A Ruleset effect: the key that names its handler.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum EffectKind {
+            $($variant,)+
+        }
 
-/// `VALID_TRIGGERS`.
+        impl EffectKind {
+            pub const ALL: [Self; [$($name),+].len()] = [$(Self::$variant),+];
+
+            pub const fn name(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $name,)+
+                }
+            }
+        }
+    };
+}
+
+effect_kinds! {
+    AdvanceInitiative = "advance_initiative",
+    AdvanceTime = "advance_time",
+    Aoe = "aoe",
+    ApplyAbilityDamage = "apply_ability_damage",
+    ApplyCondition = "apply_condition",
+    ApplyDamage = "apply_damage",
+    Call = "call",
+    ClockCreate = "clock_create",
+    ClockTick = "clock_tick",
+    Condition = "condition",
+    CountSuccesses = "count_successes",
+    CreateEntity = "create_entity",
+    Decrement = "decrement",
+    Defer = "defer",
+    Dice = "dice",
+    ForEach = "for_each",
+    Heal = "heal",
+    HungerDice = "hunger_dice",
+    Increment = "increment",
+    Initiative = "initiative",
+    ListPop = "list_pop",
+    ListPush = "list_push",
+    Log = "log",
+    Narrate = "narrate",
+    Publish = "publish",
+    RandomTable = "random_table",
+    RegisterInitiativeTrigger = "register_initiative_trigger",
+    RemoveCondition = "remove_condition",
+    RequestChoice = "request_choice",
+    Require = "require",
+    Reroll = "reroll",
+    SaveThrow = "save_throw",
+    Set = "set",
+    SetFlag = "set_flag",
+    SetParticipant = "set_participant",
+    ShotEffect = "shot_effect",
+    Shuffle = "shuffle",
+    Sort = "sort",
+    SpatialMutation = "spatial_mutation",
+    SpatialQuery = "spatial_query",
+    TableLookup = "table_lookup",
+    TransitionScene = "transition_scene",
+    Trigger = "trigger",
+}
+
+impl EffectKind {
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+}
+
+const EFFECT_NAMES: [&str; EffectKind::ALL.len()] = {
+    let mut names = [""; EffectKind::ALL.len()];
+    let mut index = 0;
+    while index < names.len() {
+        names[index] = EffectKind::ALL[index].name();
+        index += 1;
+    }
+    names
+};
+
+/// Every effect's name, in sorted order.
+pub const VALID_EFFECT_KEYS: &[&str] = &EFFECT_NAMES;
+
 pub const VALID_TRIGGERS: &[&str] = &[
     "on_combat_start",
     "on_combat_end",
@@ -87,7 +124,7 @@ pub(super) fn is_effect_key(key: &Data) -> bool {
     matches!(key, Data::Str(text) if VALID_EFFECT_KEYS.contains(&text.as_str()))
 }
 
-// ── Patterns (all ASCII classes, as in Python's `re` for these literal ranges) ──────────
+// ── Patterns (all ASCII classes) ────────────────────────────────────────────────────────
 
 pub(super) fn ident_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
@@ -125,14 +162,14 @@ pub(super) fn is_state_path(text: &str) -> bool {
     text.strip_prefix("state.").is_some_and(|rest| rest.split('.').all(is_identifier))
 }
 
-/// `_SPATIAL_TEMPLATE.fullmatch`: `{name}` or `{a.b.c}`.
+/// A spatial template: `{name}` or `{a.b.c}`.
 pub(super) fn is_spatial_template(text: &str) -> bool {
     text.strip_prefix('{')
         .and_then(|rest| rest.strip_suffix('}'))
         .is_some_and(|inner| inner.split('.').all(is_identifier))
 }
 
-/// `re.match(r"^[a-z_][a-z0-9_]*$", name)`.
+/// `^[a-z_][a-z0-9_]*$` (`$` also matches before a final newline).
 pub(super) fn is_snake_tool_name(text: &str) -> bool {
     anchored_match(text, |candidate| {
         let mut chars = candidate.chars();
@@ -141,7 +178,7 @@ pub(super) fn is_snake_tool_name(text: &str) -> bool {
     })
 }
 
-/// `re.match(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", text)`.
+/// `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$` (`$` also matches before a final newline).
 pub(super) fn is_kebab(text: &str) -> bool {
     anchored_match(text, |candidate| {
         let mut parts = candidate.split('-');
@@ -155,7 +192,7 @@ pub(super) fn is_kebab(text: &str) -> bool {
     })
 }
 
-/// `VALID_TRIGGER_PATTERN.fullmatch`: `on_[a-z][a-z0-9_]*`.
+/// `on_[a-z][a-z0-9_]*`, the whole text.
 pub(super) fn is_trigger_name(text: &str) -> bool {
     text.strip_prefix("on_").is_some_and(|rest| {
         let mut chars = rest.chars();
@@ -172,12 +209,12 @@ pub(super) fn text(value: Option<&Data>) -> Option<&str> {
     data_ops::text(value)
 }
 
-/// `value.strip()` is non-empty for a `str`.
+/// Text that is non-empty once stripped.
 pub(super) fn nonblank(value: Option<&Data>) -> bool {
     text(value).is_some_and(|text| !strip(text).is_empty())
 }
 
-/// `for item in value`, as Python iterates it.
+/// The items iterating the value yields.
 pub(super) fn iterate(value: &Data) -> EngineResult<Vec<Data>> {
     Ok(match value {
         Data::List(items) | Data::Tuple(items) | Data::Set(items) => items.clone(),
@@ -193,8 +230,8 @@ pub(super) fn iterate(value: &Data) -> EngineResult<Vec<Data>> {
     })
 }
 
-/// `_validate_expression(expression)`: parse only, behind Python's `lru_cache(maxsize=1024)`,
-/// which keeps the texts that parsed (a failure raises, so it is checked again next time).
+/// Parses only, behind a cache of up to 1024 texts that parsed (a failure is checked again
+/// next time).
 pub(super) fn expression_error(expression: &str) -> Option<String> {
     static VALIDATED: TextCache<()> = TextCache::new(1024);
     VALIDATED
@@ -203,7 +240,7 @@ pub(super) fn expression_error(expression: &str) -> Option<String> {
         .map(|error| error.message)
 }
 
-/// `_spatial_literal_or_template(value, int)` (an `int`, `bool` included, or a template).
+/// An integer (`bool` included) or a template.
 pub(super) fn int_or_template(value: Option<&Data>) -> bool {
     match value {
         Some(Data::Str(text)) => is_spatial_template(text),
@@ -212,7 +249,7 @@ pub(super) fn int_or_template(value: Option<&Data>) -> bool {
     }
 }
 
-/// `_spatial_literal_or_template(value, bool)`.
+/// A bool or a template.
 pub(super) fn bool_or_template(value: Option<&Data>) -> bool {
     match value {
         Some(Data::Bool(_)) => true,
@@ -232,7 +269,7 @@ pub(super) fn finite_number(value: &Data) -> Option<f64> {
     }
 }
 
-/// `_spatial_positive_number_or_template(value)`.
+/// A positive number or a template.
 pub(super) fn positive_number_or_template(value: Option<&Data>) -> bool {
     match value {
         Some(Data::Str(text)) => is_spatial_template(text),
@@ -241,7 +278,7 @@ pub(super) fn positive_number_or_template(value: Option<&Data>) -> bool {
     }
 }
 
-/// `_spatial_coordinate(value, dimensions, integer=...)`.
+/// A coordinate of `dimensions` numbers (integers when `integer`), or templates.
 pub(super) fn coordinate(value: Option<&Data>, dimensions: usize, integer: bool) -> bool {
     match value {
         Some(Data::Str(text)) => is_spatial_template(text),
@@ -263,7 +300,7 @@ pub(super) fn metadata_filter_ok(selector: &Data) -> bool {
         && bool_or_template(selector.get_str("missing_matches"))
 }
 
-/// `_iter_effects(effects)`: every effect dict, depth first.
+/// Every effect dict, depth first.
 pub(super) fn iter_effects(effects: &Data, out: &mut Vec<Data>) {
     let Data::List(items) = effects else { return };
     for effect in items {
@@ -288,11 +325,11 @@ pub(super) fn iter_effects(effects: &Data, out: &mut Vec<Data>) {
     }
 }
 
-/// `_suggest(target, options)`: the closest option within an edit distance of 3, as `str()`.
+/// The closest option within an edit distance of 3, as display text.
 ///
-/// Python takes the first minimum in set order, which hash randomisation varies between runs;
-/// ties here go to the first in sorted order of `str()` (`differences.md`). An option without a
-/// length raises CPython's `TypeError`, as `_levenshtein` does.
+/// The recorded rules take the first minimum in an order that varies between runs; ties here
+/// go to the first in sorted order of display text (`differences.md`). An option without a
+/// length raises the `TypeError` the distance does.
 pub fn suggest(target: &Data, options: &[Data]) -> EngineResult<Option<String>> {
     // Only a name has a closest name; any other value gets no suggestion (VE1).
     let Data::Str(target) = target else { return Ok(None) };
@@ -307,14 +344,14 @@ pub fn suggest(target: &Data, options: &[Data]) -> EngineResult<Option<String>> 
     Ok(scored.into_iter().next().filter(|(distance, _)| *distance <= 3).map(|(_, text)| text))
 }
 
-/// `_levenshtein(a, b)` over code points.
+/// Edit distance over code points.
 pub fn levenshtein(a: &str, b: &str) -> usize {
     let a: Vec<Data> = a.chars().map(|c| Data::Str(c.to_string())).collect();
     let b: Vec<Data> = b.chars().map(|c| Data::Str(c.to_string())).collect();
     levenshtein_items(&a, &b)
 }
 
-/// `_levenshtein` over the items Python iterates (characters, bytes as ints, tuple items).
+/// Edit distance over the items iteration yields (characters, bytes as ints, tuple items).
 fn levenshtein_items(a: &[Data], b: &[Data]) -> usize {
     let (a, b) = if a.len() < b.len() { (b, a) } else { (a, b) };
     if b.is_empty() {

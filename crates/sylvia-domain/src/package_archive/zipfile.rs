@@ -1,22 +1,19 @@
-//! CPython 3.12.11's `zipfile` read path, translated (see docs/rust-port/third-party-ports.md).
+//! The ZIP read path of CPython 3.12.11's `zipfile`, translated (see docs/rust-port/third-party-ports.md).
 //!
-//! Package admission shows `str(error)` of a `zipfile` failure to the player, so this follows
-//! the library's source rather than only its results: `_EndRecData` / `_EndRecData64`,
-//! `ZipFile._RealGetContents`, `ZipInfo._decodeExtra`, the local-header checks of
-//! `ZipFile.open` and `ZipExtFile.read`, with the same messages and the same order of checks.
-//! Raw DEFLATE (`zlib.decompressobj(-15)`) is `flate2`; only stored and DEFLATE members are
-//! read (package admission refuses every other method before reading).
+//! Package admission shows a failure's message to the player, so this follows the library's
+//! source rather than only its results: the same checks, in the same order, with the same
+//! messages. Raw DEFLATE is `flate2`; only stored and DEFLATE members are read (package
+//! admission refuses every other method before reading).
 //!
 //! The archive is read through a [`ZipSource`]: an in-memory spool ([`ZipArchive::open`], package
 //! admission's) or a file read by position ([`ZipArchive::open_file`], portable campaign archive
-//! validation's, which must not hold an archive of up to 8 GiB in memory). Python's spool is a
-//! `BytesIO` until it passes 256 KiB, and a `BytesIO` clamps a negative end-relative seek to 0
-//! where a real file raises `OSError`. Both sources clamp here. For admission the directory
-//! preflight (`zip_bounds`) makes the difference unreachable; campaign archive validation reports
-//! either outcome of a failed open as the same refusal.
+//! validation's, which must not hold an archive of up to 8 GiB in memory). Both clamp a negative
+//! end-relative seek to 0, where a real file would fail. For admission the directory preflight
+//! (`zip_bounds`) makes that unreachable; campaign archive validation reports either outcome of
+//! a failed open as the same refusal.
 //!
-//! Two behaviours depend on the platform, as in CPython: on Windows `_sanitize_filename`
-//! turns `\` into `/`, and `is_dir` also accepts a trailing `\`.
+//! Two behaviours depend on the platform: on Windows a `\` in a member name becomes `/`, and
+//! `is_dir` also accepts a trailing `\`.
 
 use super::cp437_table::CP437_HIGH;
 use crate::value_ops::{py_bytes_repr, py_utf8_decode};
@@ -27,11 +24,9 @@ use sylvia_base::text::repr;
 /// reports it (`archive_invalid`) or lets it escape as an internal error.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ZipError {
-    /// `zipfile.BadZipFile(message)`.
     BadZip(String),
     /// `NotImplementedError(message)` (a `RuntimeError` subclass).
     NotImplemented(String),
-    /// `RuntimeError(message)`.
     Runtime(String),
     /// `UnicodeDecodeError` (a `ValueError` subclass), with its `str()`.
     UnicodeDecode(String),
@@ -44,7 +39,7 @@ pub enum ZipError {
 }
 
 impl ZipError {
-    /// `type(error).__name__`.
+    /// The error's class name, such as `BadZipFile`.
     pub fn python_class(&self) -> &'static str {
         match self {
             ZipError::BadZip(_) => "BadZipFile",
@@ -57,7 +52,6 @@ impl ZipError {
         }
     }
 
-    /// `str(error)`.
     pub fn message(&self) -> &str {
         match self {
             ZipError::BadZip(m)
@@ -103,10 +97,9 @@ fn u64_at(data: &[u8], at: usize) -> u64 {
     u64::from_le_bytes(data[at..at + 8].try_into().expect("eight bytes"))
 }
 
-/// Random access to an archive's bytes. `len` is taken once, when the archive is opened (as
-/// CPython's `fp.seek(0, 2)` in `_EndRecData`), so a file that grows afterwards does not change
-/// it. `read_at` returns up to `count` bytes from `offset`, fewer only at the end, as `fp.read(n)`
-/// does; nothing relies on a file cursor.
+/// Random access to an archive's bytes. `len` is taken once, when the archive is opened, so a
+/// file that grows afterwards does not change it. `read_at` returns up to `count` bytes from
+/// `offset`, fewer only at the end; nothing relies on a file cursor.
 pub trait ZipSource: std::fmt::Debug {
     /// The byte length of the source.
     fn len(&self) -> u64;
@@ -202,7 +195,6 @@ impl<'a> Spool<'a> {
     fn new(source: &'a dyn ZipSource) -> Self {
         Self { source, len: source.len(), position: 0 }
     }
-    /// `seek(offset, 0)`.
     fn seek_start(&mut self, offset: u64) {
         self.position = offset;
     }
@@ -221,7 +213,7 @@ impl<'a> Spool<'a> {
     }
 }
 
-/// `bytes.decode("cp437")`.
+/// Decodes code page 437, the encoding of a member name without the UTF-8 flag.
 fn cp437(data: &[u8]) -> String {
     data.iter().map(|&b| if b < 0x80 { b as char } else { CP437_HIGH[(b - 0x80) as usize] }).collect()
 }
@@ -234,7 +226,7 @@ fn decode_name(data: &[u8], utf8: bool) -> ZipResult<String> {
     }
 }
 
-/// `_sanitize_filename(filename)`.
+/// The name up to its first NUL, with `\` turned into `/` on Windows.
 fn sanitize_filename(filename: &str) -> String {
     let filename = match filename.find('\0') {
         Some(index) => &filename[..index],
@@ -268,7 +260,7 @@ pub struct ZipInfo {
     pub create_system: u8,
     /// `internal_attr`: the central header's 16 bits at offset 36.
     pub internal_attr: u16,
-    /// `extra`: the raw extra field (`_decodeExtra` reads it but leaves it unchanged).
+    /// `extra`: the raw extra field, unchanged by decoding.
     pub extra: Vec<u8>,
     /// `comment`: the raw member comment.
     pub comment: Vec<u8>,
@@ -276,12 +268,11 @@ pub struct ZipInfo {
 }
 
 impl ZipInfo {
-    /// `is_dir()`.
     pub fn is_dir(&self) -> bool {
         self.filename.ends_with('/') || (cfg!(windows) && self.filename.ends_with('\\'))
     }
 
-    /// `_decodeExtra(filename_crc)`.
+    /// Reads the zip64 and Unicode path extra fields.
     fn decode_extra(&mut self, mut extra: &[u8], filename_crc: u32) -> ZipResult<()> {
         while extra.len() >= 4 {
             let tp = u16_at(extra, 0);
@@ -335,7 +326,7 @@ pub struct ZipArchive<'a> {
     comment: Vec<u8>,
 }
 
-/// The end-of-central-directory fields `_RealGetContents` reads.
+/// The end-of-central-directory fields the directory read needs.
 struct EndRecord {
     signature64: bool,
     size: u64,
@@ -345,7 +336,6 @@ struct EndRecord {
     comment: Vec<u8>,
 }
 
-/// `_EndRecData64(fpin, offset, endrec)`.
 fn end_record64(spool: &mut Spool<'_>, offset: i64, record: EndRecord) -> ZipResult<EndRecord> {
     spool.seek_end(offset - SIZE_END_CENT_DIR64_LOCATOR as i64);
     let data = spool.read(SIZE_END_CENT_DIR64_LOCATOR)?;
@@ -370,7 +360,6 @@ fn end_record64(spool: &mut Spool<'_>, offset: i64, record: EndRecord) -> ZipRes
     })
 }
 
-/// `_EndRecData(fpin)`.
 fn end_record(spool: &mut Spool<'_>) -> ZipResult<Option<EndRecord>> {
     let filesize = spool.len as usize;
     spool.seek_end(-(SIZE_END_CENT_DIR as i64));
@@ -509,13 +498,12 @@ impl<'a> ZipArchive<'a> {
         &self.comment
     }
 
-    /// `infolist()`.
     pub fn infos(&self) -> &[ZipInfo] {
         &self.infos
     }
 
-    /// `ZipFile.open(info)` followed by `member.read(chunk)` until it returns nothing, calling
-    /// `sink` with each chunk (Python's caller loop). `sink` may stop the read with its own error.
+    /// Opens `info` and reads it to the end, calling `sink` with each chunk. `sink` may stop the
+    /// read with its own error.
     pub fn read_chunks<E>(
         &self,
         info: &ZipInfo,
@@ -581,8 +569,8 @@ impl<'a> ZipArchive<'a> {
         let decompressor = match info.compress_type {
             ZIP_STORED => None,
             ZIP_DEFLATED => Some(Inflater::new()),
-            // Python reads these; package admission refuses them before reading, and no
-            // other port caller opens them yet.
+            // The library reads these; package admission refuses them before reading, and no other
+            // caller opens them.
             12 | 14 => {
                 return Err(ZipError::NotImplemented(
                     "bzip2 and lzma members are not read by the port".into(),
@@ -612,7 +600,7 @@ pub enum ReadError<E> {
     Caller(E),
 }
 
-/// `_SharedFile`: a position into the source.
+/// A position into the source.
 struct Shared<'a> {
     source: &'a dyn ZipSource,
     len: u64,
@@ -643,14 +631,13 @@ impl Inflater {
         Self { inner: Decompress::new(false), unconsumed_tail: Vec::new(), eof: false }
     }
 
-    /// CPython's `zlib_error`: zlib's own message, or its fixed text for `Z_DATA_ERROR`. flate2's
-    /// `Display` adds a prefix of its own, so the message is read directly.
+    /// zlib's own message, or its fixed text for `Z_DATA_ERROR`, in the library's wording.
+    /// flate2's `Display` adds a prefix of its own, so the message is read directly.
     fn zlib_error(error: flate2::DecompressError) -> ZipError {
         let message = error.message().unwrap_or("invalid input data");
         ZipError::Zlib(format!("Error -3 while decompressing data: {message}"))
     }
 
-    /// `decompress(data, max_length)`.
     fn decompress(&mut self, data: &[u8], max_length: usize) -> ZipResult<Vec<u8>> {
         if self.eof {
             self.unconsumed_tail.clear();
@@ -725,7 +712,6 @@ struct MemberReader<'a> {
 }
 
 impl MemberReader<'_> {
-    /// `read(n)`.
     fn read(&mut self, n: i64) -> ZipResult<Vec<u8>> {
         let end = n as usize + self.offset;
         if end < self.read_buffer.len() {
@@ -751,7 +737,6 @@ impl MemberReader<'_> {
         Ok(buffer)
     }
 
-    /// `_read1(n)`.
     fn read1(&mut self, n: i64) -> ZipResult<Vec<u8>> {
         if self.eof || n <= 0 {
             return Ok(Vec::new());
@@ -787,7 +772,6 @@ impl MemberReader<'_> {
         Ok(data)
     }
 
-    /// `_read2(n)`.
     fn read2(&mut self, n: i64) -> ZipResult<Vec<u8>> {
         if self.compress_left <= 0 {
             return Ok(Vec::new());
@@ -801,7 +785,6 @@ impl MemberReader<'_> {
         Ok(data)
     }
 
-    /// `_update_crc(newdata)`.
     fn update_crc(&mut self, data: &[u8]) -> ZipResult<()> {
         self.crc.update(data);
         if self.eof && self.crc.sum() != self.expected_crc {

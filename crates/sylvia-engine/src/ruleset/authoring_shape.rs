@@ -1,12 +1,11 @@
-//! `runtime/_authoring_shape.py` (with the tables of `runtime/_authoring_declarations.py`):
-//! closed authoring shapes for runtime effects, reported as field paths.
+//! Closed authoring shapes for runtime effects, reported as field paths.
 
 use super::data_ops::{self, is_sequence, sorted, to_str};
 use super::schema_validator::validate_effects;
 use crate::error::EngineResult;
 use sylvia_base::yaml::Data;
 
-/// `EFFECT_BODY_FIELDS`, in its declaration order.
+/// Each effect's body fields, in declaration order.
 pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
     ("publish", &["fields"]),
     ("shuffle", &["collection"]),
@@ -95,10 +94,9 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
     ("clock_tick", &["id", "clock_id", "segments"]),
 ];
 
-/// `SCALAR_EFFECT_BODIES`.
 pub const SCALAR_EFFECT_BODIES: &[&str] = &["call", "trigger"];
 
-/// `NEUTRAL_EFFECT_HANDLERS`: `sorted(_NEUTRAL_EFFECT_KEYS)` of `runtime/_effect_executor.py`.
+/// The neutral effect handlers, sorted.
 pub const NEUTRAL_EFFECT_HANDLERS: &[&str] = &[
     "advance_initiative",
     "advance_time",
@@ -140,7 +138,7 @@ pub const NEUTRAL_EFFECT_HANDLERS: &[&str] = &[
     "trigger",
 ];
 
-/// `COMPATIBILITY_EFFECT_HANDLERS`: `sorted(_COMPATIBILITY_EFFECT_KEYS)`.
+/// The compatibility effect handlers, sorted.
 pub const COMPATIBILITY_EFFECT_HANDLERS: &[&str] =
     &["apply_ability_damage", "apply_damage", "heal", "hunger_dice", "save_throw"];
 
@@ -148,7 +146,7 @@ fn body_fields(handler: &str) -> Option<&'static [&'static str]> {
     EFFECT_BODY_FIELDS.iter().find(|(name, _)| *name == handler).map(|(_, fields)| *fields)
 }
 
-/// `sorted(set(mapping) - allowed)`.
+/// The keys outside `allowed`, sorted.
 fn undeclared(pairs: &[(Data, Data)], allowed: &[&str]) -> EngineResult<Vec<Data>> {
     Ok(sorted(&data_ops::keys_except(pairs, allowed)))
 }
@@ -301,8 +299,7 @@ impl Collector {
     }
 }
 
-/// `runtime_authoring_shape_errors(raw)`: `(path, message)` for executable keys the runtime
-/// would ignore, at most 16.
+/// `(path, message)` for executable keys the runtime would ignore, at most 16.
 pub fn runtime_authoring_shape_errors(raw: &Data) -> EngineResult<Vec<(String, String)>> {
     let mut collector = Collector { errors: Vec::new(), loops: Vec::new() };
     let Data::Dict(_) = raw else { return Ok(collector.errors) };

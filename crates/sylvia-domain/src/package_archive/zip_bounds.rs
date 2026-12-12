@@ -1,4 +1,4 @@
-//! `infrastructure/zip_bounds.py`: bound the ZIP directory before reading untrusted bytes.
+//! Bound the ZIP directory before reading untrusted bytes.
 
 use super::zipfile::{slice_source, ZipInfo, ZipSource, ZIP_DEFLATED, ZIP_STORED};
 use crate::error::{DomainError, DomainResult};
@@ -38,7 +38,7 @@ pub fn preflight_zip_directory(
 
 /// [`preflight_zip_directory`] on any [`ZipSource`], read by position: the tail, the zip64 end
 /// record and the central directory itself, which is bounded by `maximum_directory_bytes` before
-/// it is read. A failed read is the source's `OSError`, which Python's callers do not catch.
+/// it is read. A failed read is the source's `OSError`, which callers do not catch.
 pub fn preflight_zip_directory_source(
     source: &dyn ZipSource,
     maximum_members: u64,
