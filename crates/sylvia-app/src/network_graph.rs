@@ -11,6 +11,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{list_items, member, optional_member, python_text, scalar};
+use sylvia_domain::package_library::Renderer;
 use sylvia_domain::package_library::NETWORK_UI_DYNAMIC_SELECTIONS;
 use sylvia_domain::value_ops::{py_set, py_type_name};
 
@@ -35,7 +36,6 @@ const NODE_FIELDS: [&str; 10] = [
 const LINK_FIELDS: [&str; 7] = ["source", "target", "label", "kind", "status", "direction", "visible"];
 const FUNCTION_FIELDS: [&str; 4] = ["label", "state", "enabled", "visible"];
 const GROUP_FIELDS: [&str; 2] = ["label", "visible"];
-const PHYSICAL_RENDERERS: [&str; 2] = ["tactical_grid", "coordinate_map"];
 
 /// `NetworkGraphError` (a `ValueError` subclass): a safe rejection of a graph projection or
 /// renderer selection.
@@ -406,11 +406,11 @@ pub fn resolve_network_action_parameters(
     Ok(parameters)
 }
 
-/// `surface.get("renderer") in {"tactical_grid", "coordinate_map"}` and `data` is a mapping.
+/// The surface draws a map of places and its `data` is a mapping.
 fn physical_surface(surface: &Json) -> DomainResult<bool> {
     let renderer = optional_member(surface, "renderer")?.cloned().unwrap_or(Json::Null);
     scalar(&renderer)?;
-    let physical = renderer.as_str().is_some_and(|name| PHYSICAL_RENDERERS.contains(&name));
+    let physical = Renderer::named(Some(&renderer)).is_some_and(Renderer::is_map);
     Ok(physical && matches!(optional_member(surface, "data")?, Some(Json::Object(_))))
 }
 
@@ -475,7 +475,7 @@ pub fn bind_physical_network_surfaces(surfaces: &[Json]) -> DomainResult<Vec<Jso
     for surface_at in 0..copied.len() {
         let surface = &copied[surface_at];
         let renderer = optional_member(surface, "renderer")?.cloned().unwrap_or(Json::Null);
-        if !same_value(&renderer, &json!("network_graph"))
+        if Renderer::named(Some(&renderer)) != Some(Renderer::NetworkGraph)
             || !matches!(optional_member(surface, "data")?, Some(Json::Object(_)))
         {
             continue;

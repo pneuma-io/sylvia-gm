@@ -17,6 +17,7 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
+use sylvia_domain::package_library::Renderer;
 use sylvia_domain::player_actions::{control_kind, ControlKind};
 use sylvia_domain::DomainError;
 use sylvia_store::mechanics_choices::awaiting_receipt;
@@ -563,7 +564,7 @@ pub(super) fn resolve_panel_control(
         rejected_with::<DomainError>("Panel mechanic is unavailable", "panel_action_unavailable")
     })?;
     let Some(Json::Object(fixed)) = action.get("params") else { return Err(invalid()) };
-    let renderer = surface.get("renderer").and_then(Json::as_str);
+    let renderer = Renderer::named(surface.get("renderer"));
     let surface_source = surface.get("source").unwrap_or(&Json::Null);
     let (state, participants) = (&snapshot.state.state, &snapshot.state.participants);
     let source_data = || -> Result<Json, Failure> {
@@ -577,10 +578,10 @@ pub(super) fn resolve_panel_control(
             }
             owned_payload(&Json::Object(fixed.clone()))?
         }
-        (Some(_), Some("inventory")) => {
+        (Some(_), Some(Renderer::Inventory)) => {
             crate::player_actions::resolve_inventory_action_parameters(action, selection, &source_data()?)?
         }
-        (Some(_), Some("piece_table")) => {
+        (Some(_), Some(Renderer::PieceTable)) => {
             let data = source_data()?;
             let declared = super::content_reads::decision_scope_declaration(store, &snapshot.state)?;
             let viewers = crate::decision_scope::player_viewer_ids(&snapshot.state, declared.as_ref());
@@ -599,21 +600,21 @@ pub(super) fn resolve_panel_control(
                 })
                 .map_err(|_| selection_invalid())?
         }
-        (Some(_), Some(kind @ ("party" | "unit_list"))) => {
+        (Some(_), Some(kind @ (Renderer::Party | Renderer::UnitList))) => {
             crate::player_actions::resolve_party_action_parameters(
                 action,
                 selection,
                 &source_data()?,
-                kind == "unit_list",
+                kind == Renderer::UnitList,
             )?
         }
-        (Some(_), Some(kind @ ("tactical_grid" | "coordinate_map"))) => {
+        (Some(_), Some(kind @ (Renderer::TacticalGrid | Renderer::CoordinateMap))) => {
             let (data, state_paths) = crate::tactical_grid::resolve_surface_source_with_state_paths(
                 surface_source,
                 state,
                 participants,
             )?;
-            let projection = if kind == "coordinate_map" {
+            let projection = if kind == Renderer::CoordinateMap {
                 let actions = surface.get("actions").unwrap_or(&Json::Null);
                 let actor =
                     crate::tactical_grid::coordinate_actor_reference(actions).map_err(tactical_failure)?;
@@ -641,7 +642,7 @@ pub(super) fn resolve_panel_control(
             )
             .map_err(tactical_failure)?
         }
-        (Some(_), Some("network_graph")) => {
+        (Some(_), Some(Renderer::NetworkGraph)) => {
             let data = source_data()?;
             let graph = |error: DomainError| -> Failure {
                 if error.python_class() == "NetworkGraphError" {
