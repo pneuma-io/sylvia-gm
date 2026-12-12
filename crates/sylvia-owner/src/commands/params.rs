@@ -139,17 +139,6 @@ impl Param for JsonMap {
     }
 }
 
-/// A value for the provider settings, which check it themselves; absent is none.
-impl Param for sylvia_provider::config::Data {
-    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
-        match value {
-            None => Ok(Self::None),
-            Some(value) => sylvia_provider::config::data_from_json(value)
-                .map_err(crate::commands::provider_config::config_error),
-        }
-    }
-}
-
 /// The value as sent, `null` when absent, for a service that checks it itself.
 impl Param for Json {
     fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {

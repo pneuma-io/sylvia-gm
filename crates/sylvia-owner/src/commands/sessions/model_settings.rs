@@ -8,6 +8,18 @@ use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::session::SessionRecordFields;
 use sylvia_provider::config::Data;
 
+/// A value for the provider settings, which check it themselves; absent is none. Kept here, not
+/// in `params`, so `params` imports no command file.
+impl Param for Data {
+    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
+        match value {
+            None => Ok(Self::None),
+            Some(value) => sylvia_provider::config::data_from_json(value)
+                .map_err(crate::commands::provider_config::config_error),
+        }
+    }
+}
+
 /// A chosen reasoning effort, as sent; its type is checked once the session is idle.
 pub(crate) struct EffortChoice(Json);
 
