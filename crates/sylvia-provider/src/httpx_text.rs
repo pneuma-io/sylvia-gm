@@ -4,9 +4,9 @@
 //! - [`TextDecoder`] is httpx's incremental text decoder (`codecs.getincrementaldecoder(...)`
 //!   with `errors="replace"`), for the encoding `Response.encoding` names (differences row 35
 //!   for charsets other than UTF-8, ASCII and Latin-1).
-//! - [`LineDecoder`] is httpx's line decoder for `aiter_lines()`: lines split as
+//! - `LineDecoder` is httpx's line decoder for `aiter_lines()`: lines split as
 //!   `str.splitlines()` splits them, with a trailing carriage return held back for the next piece.
-//! - [`quote`] is `urllib.parse.quote(text, safe="")`.
+//! - `quote` is `urllib.parse.quote(text, safe="")`.
 //!
 //! Moved unchanged from `config::validation` (lane 4, 23 Nov 2026); `validation_vectors` is the
 //! proof for all five.

@@ -239,7 +239,7 @@ fn is_mechanics_rejected(error: &DomainError) -> bool {
     matches!(error.python_class(), "MechanicsRejected" | "RulesetPreconditionRejected")
 }
 
-/// The handler's `action_payload`, in Python's key order.
+/// The handler's action payload, in its fixed key order.
 fn execution_payload(execution: &ActionExecution) -> JsonMap {
     let value = match execution {
         ActionExecution::AwaitingChoice(receipt) => json!({

@@ -1,8 +1,7 @@
-//! `config/_credential_protection.py`: current-user protection for owner-local provider
-//! secrets.
+//! Current-user protection for owner-local provider secrets.
 //!
 //! Windows uses current-user DPAPI ([`windows`]); Linux seals with AES-256-GCM under a
-//! per-user key file in the state folder ([`linux`]). Each platform opens only its own envelope
+//! per-user key file in the state folder (`linux`). Each platform opens only its own envelope
 //! kind; other platforms fail closed. The envelope is
 //! `{"version": 1, "protection": ..., "data": base64}` over the JSON of the key and headers.
 
@@ -19,41 +18,41 @@ use sylvia_base::json;
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 
-/// `UNAVAILABLE_MESSAGE`.
+/// The message when saved credentials cannot be opened.
 #[cfg(target_os = "linux")]
 pub const UNAVAILABLE_MESSAGE: &str = "This computer could not unlock this connection's saved credentials. Re-enter its API key and private headers, or remove the connection.";
-/// `UNAVAILABLE_MESSAGE`.
+/// The message when saved credentials cannot be opened.
 #[cfg(not(target_os = "linux"))]
 pub const UNAVAILABLE_MESSAGE: &str = "Windows could not unlock this connection's saved credentials. Re-enter its API key and private headers, or remove the connection.";
 
-/// `_PROTECTION`: the envelope kind this platform writes and opens.
+/// The envelope kind this platform writes and opens.
 #[cfg(target_os = "linux")]
 pub const PROTECTION: &str = "linux-user-key-file";
-/// `_PROTECTION`: the envelope kind this platform writes and opens.
+/// The envelope kind this platform writes and opens.
 #[cfg(not(target_os = "linux"))]
 pub const PROTECTION: &str = "windows-dpapi-user";
 
-/// `_VERIFY_FAILED`.
+/// The message when a sealed value does not open back to itself.
 #[cfg(target_os = "linux")]
 pub const VERIFY_FAILED: &str = "Saved credential protection could not be verified";
-/// `_VERIFY_FAILED`.
+/// The message when a sealed value does not open back to itself.
 #[cfg(not(target_os = "linux"))]
 pub const VERIFY_FAILED: &str = "Windows credential protection could not be verified";
 
-/// `_SECRET_BYTE_LIMIT`.
+/// The most bytes of key and headers one connection may protect.
 pub const SECRET_BYTE_LIMIT: usize = 128 * 1024;
 
-/// `"Protected credentials exceed the supported size"`.
+/// The refusal over [`SECRET_BYTE_LIMIT`].
 pub const OVERSIZE_MESSAGE: &str = "Protected credentials exceed the supported size";
 
-/// `_platform_seal(value, decrypt=...)`: seal or open bytes with user-scoped protection.
+/// Seal or open bytes with user-scoped protection.
 /// `Send + Sync` so a settings operation can run inside the owner's async tasks.
 pub trait Seal: Send + Sync {
     fn seal(&self, value: &[u8], decrypt: bool) -> Result<Vec<u8>, ConfigFailure>;
 }
 
 /// This platform's protection: DPAPI on Windows, the key file under the user's state folder
-/// on Linux, and on any other platform the refusal Python gives there.
+/// on Linux, and a refusal on any other platform.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PlatformSeal;
 

@@ -268,7 +268,7 @@ pub fn narrative_input_schema(operation: &str, options: &JsonMap) -> CodedResult
     Ok(Json::Object(item))
 }
 
-/// `_CAMPAIGN_FILE_COLLECTIONS`: each note type's operation and its batch collection, in order.
+/// Each note type's operation and its batch collection, in order.
 pub fn campaign_file_collections() -> Vec<(String, String)> {
     exported(&["campaign_file", "collections"])
         .as_array()
@@ -526,8 +526,7 @@ pub(crate) async fn server_list_tools_fixed(
 /// `null` is dropped; nested values are left as they are.
 pub fn wire_input_schema(schema: JsonMap) -> CodedResult<JsonMap> {
     if schema.get("type").and_then(Json::as_str) != Some("object") {
-        // Pydantic refuses the result (`type: Literal["object"]`); no admitted tool has another
-        // root type, so its exact message is not reproduced.
+        // Only an object schema is admitted; no admitted tool has another root type.
         return Err(CodedError::new("internal_error", "Tool input schema type must be 'object'")
             .with_error_type("ValidationError"));
     }
