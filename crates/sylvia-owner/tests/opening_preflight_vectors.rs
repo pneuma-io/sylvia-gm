@@ -459,7 +459,6 @@ fn opening_preflights_match_python() {
             model_id: request["model_id"].as_str().unwrap(),
             plan_text: request["plan_text"].as_str().unwrap(),
             structured_plan: structured_plan.as_ref(),
-            gm_system_prompt: request["gm_system_prompt"].as_str(),
             reasoning_effort: request["reasoning_effort"].as_str(),
         };
         let outcome = preflight_guided_start(

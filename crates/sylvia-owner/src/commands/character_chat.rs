@@ -120,7 +120,7 @@ pub(crate) async fn handle_character_chat(ctx: &DispatchContext, p: CharacterCha
                 model_id = Some(String::read(default.get("model_id"), "model_id")?);
             }
             let (provider_id, model_id) = (provider_id.unwrap_or_default(), model_id.unwrap_or_default());
-            let choices = crate::commands::provider_config::model_choices(ctx).await?;
+            let choices = ctx.providers.model_choices().await?;
             let (provider_id, model_id) =
                 validate_model_choice(&choices, &provider_id, &model_id).map_err(|error| domain(&error))?;
             let operation_id = p.operation_id.get()?;
@@ -189,13 +189,8 @@ pub(crate) async fn handle_send_character_chat_message(
         let (chat_id, operation_id) = (chat_id.clone(), operation_id.clone());
         Box::pin(async move {
             let session = SessionRecord::new(fields).map_err(|error| domain(&error))?;
-            let Some(providers) = ctx.providers.as_ref() else {
-                return Err(Failure::from(
-                    CodedError::new("internal_error", "The provider resolver is not available.")
-                        .with_error_type("RuntimeError"),
-                ));
-            };
-            let provider: Arc<dyn sylvia_provider::provider::Provider> = providers.resolve(&session).await?;
+            let provider: Arc<dyn sylvia_provider::provider::Provider> =
+                ctx.providers.resolve(&session).await?;
             let options = request_options(provider.as_ref());
             let (_in_progress, control) = InProgress::start(&chat_id, &operation_id);
             sylvia_agent::character_chat::collect_reply(provider, messages, options, &control).await.map_err(

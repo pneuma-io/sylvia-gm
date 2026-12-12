@@ -1050,33 +1050,14 @@ fn launch(envelope: &JsonMap) -> Result<Launched, LaunchFailure> {
         store_thread.join();
         return Err(LaunchFailure::Other);
     }
-    let providers: Arc<dyn crate::services::ProviderResolver> =
-        Arc::new(crate::providers::OwnerProviders::new(&storage_root));
     // Without a disconnect grace, starting or disconnecting a narration attempt is refused.
     if store.narration().set_disconnect_grace(crate::leases::DEFAULT_DISCONNECT_GRACE_SECONDS).is_err() {
         return Err(LaunchFailure::Other);
     }
-    // The GM turn's owner reads, which also execute its mechanics, with the leases as the
-    // loop's lifecycle hooks.
-    let leases = crate::leases::Leases::with_defaults(store.clone());
-    let campaign_loop = Arc::new(sylvia_agent::session_loop::campaign::CampaignSessionLoop::new(
-        Arc::new(crate::owner_reads::OwnerReads::for_owner(store.clone(), owner_id.clone())),
-        leases.loop_hooks(),
+    let bundled = Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+        sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::bundled_root()),
     ));
-    let context = DispatchContext {
-        owner_id,
-        storage_root,
-        handshake_verified: true,
-        gm_system_prompt: None,
-        leases,
-        store,
-        providers: Some(providers),
-        campaign_loop: Some(campaign_loop),
-        bundled: Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
-            sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::bundled_root()),
-        )),
-        record_provider_warning: Arc::new(|_: &str| {}),
-    };
+    let context = DispatchContext::new(owner_id, storage_root, store, bundled);
     let (installation, startup) = std::mem::take(&mut *checked.lock().expect("startup context lock"));
     Ok(Launched { context, response_hex, store_thread, installation, startup, opened })
 }
@@ -1285,22 +1266,12 @@ mod tests {
         .unwrap();
         let saved = store.session_context(session_id).await.unwrap().session.fields().clone();
         let resolved = Resolved::default();
-        let context = DispatchContext {
-            owner_id: "next-reply-leftover".into(),
-            storage_root: folder.clone(),
-            handshake_verified: true,
-            gm_system_prompt: None,
-            leases: crate::leases::Leases::with_defaults(store.clone()),
-            store: store.clone(),
-            providers: Some(Arc::new(RecordingResolver(Arc::clone(&resolved)))),
-            campaign_loop: None,
-            bundled: Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
-                sylvia_app::bundled_packages::BundledSources::from_repository_root(
-                    &crate::util::source_root(),
-                ),
-            )),
-            record_provider_warning: Arc::new(|_: &str| {}),
-        };
+        let bundled = Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+            sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
+        ));
+        let mut context =
+            DispatchContext::new("next-reply-leftover".into(), folder.clone(), store.clone(), bundled);
+        context.providers = Arc::new(RecordingResolver(Arc::clone(&resolved)));
         let request = |message_id: &str| {
             params(
                 json!({"session_id": session_id, "user_text": "Look around.", "message_id": message_id, "turn_id": "t-1"}),

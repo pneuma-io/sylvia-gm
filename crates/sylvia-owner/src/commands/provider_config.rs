@@ -43,24 +43,6 @@ pub(crate) fn config_path(ctx: &DispatchContext) -> PathBuf {
     ctx.storage_root.join("config.yaml")
 }
 
-/// `OwnerProtocolError("Provider settings reload is unavailable")` when there is no resolver.
-pub(crate) fn providers(
-    ctx: &DispatchContext,
-) -> CodedResult<&std::sync::Arc<dyn crate::services::ProviderResolver>> {
-    ctx.providers.as_ref().ok_or_else(|| {
-        CodedError::rejected("Provider settings reload is unavailable").with_error_type("OwnerProtocolError")
-    })
-}
-
-/// `ctx.model_choices()`.
-pub(crate) async fn model_choices(ctx: &DispatchContext) -> CodedResult<Vec<Json>> {
-    let Some(providers) = ctx.providers.as_ref() else {
-        return Err(CodedError::new("internal_error", "The provider resolver is not available.")
-            .with_error_type("RuntimeError"));
-    };
-    providers.model_choices().await
-}
-
 /// `_chat_start.explicit_effort(model, role, value)`: a chosen effort checked against this model;
 /// the value a chat stores (`None` for the mode default).
 pub fn explicit_effort(model: Option<&ModelInfo>, role: &str, value: &Json) -> CodedResult<Option<String>> {

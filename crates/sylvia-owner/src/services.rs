@@ -1,4 +1,6 @@
-//! The provider resolver the dispatch context holds, a trait so tests can stand in for it.
+//! The provider resolver the dispatch context holds. It is a trait because tests stand in for
+//! it: `opening_preflights_match_python` (`tests/opening_preflight_vectors.rs`) and
+//! `a_041_next_reply_choice_applies_to_one_more_reply_then_is_cleared` (`run.rs`).
 
 use futures_util::future::BoxFuture;
 use std::sync::Arc;

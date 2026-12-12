@@ -1,8 +1,7 @@
 //! `TurnOwner` for the owner's reads: the GM turn's owner calls, as delegation.
 //!
-//! Each method is the owner's whole operation (lane 3's: `sylvia_app::authority::turn_reads`,
-//! #414 and #420, and the store's own operations). A call added later that lane 3 has not
-//! ported yet answers `rust_port_pending`, naming the `AuthorityOwner` method.
+//! Each method is the owner's whole operation (`sylvia_app::authority::turn_reads`, the other
+//! authority modules, and the store's own operations).
 
 use crate::commands::params::{rejected, store_error};
 use crate::owner_reads::OwnerReads;
@@ -22,7 +21,7 @@ use sylvia_app::authority::narration_attempts::{self as narration, NarrationStar
 use sylvia_app::authority::narration_attempts::{RetryNarration, RetryStream};
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_app::authority::{campaign_file, content_reads, knowledge, player_reads, turn_reads, turns};
-use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
+use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::authority::ModelDecisionBoundary;
 use sylvia_domain::authority::{
     ActionCommand, ActionReceipt, CanonicalEvent, CanonicalReplay, ManualRetryResult, NarrationInterruption,
@@ -35,7 +34,7 @@ use sylvia_domain::session::{
 };
 use sylvia_provider::BoxFuture;
 
-/// The loop's Retry narrator, as lane 3's `manual_retry` runs a narrator.
+/// The loop's Retry narrator, as the application's `manual_retry` runs a narrator.
 struct LoopNarration<'n> {
     inner: Box<dyn LoopRetryNarration + 'n>,
 }
@@ -93,19 +92,6 @@ fn authority_failure(error: ActionError) -> AuthorityFailure {
     }
 }
 
-/// The owner identity a GM turn's commands carry; reads built without one are a fault.
-fn missing_owner() -> AuthorityFailure {
-    CodedError::new("internal_error", "The GM turn's owner reads were built without the owner's identity.")
-        .with_error_type("RuntimeError")
-        .into()
-}
-
-impl OwnerReads {
-    fn turn_owner_id(&self) -> Result<&str, AuthorityFailure> {
-        self.owner_id().ok_or_else(missing_owner)
-    }
-}
-
 impl TurnOwner for OwnerReads {
     // The store's lifecycle lives as long as the owner; every command's reads share it.
     fn owner_token(&self) -> Option<std::sync::Arc<dyn std::any::Any + Send + Sync>> {
@@ -145,7 +131,7 @@ impl TurnOwner for OwnerReads {
     }
 
     fn campaign_panels<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<JsonMap>> {
-        // `owner.campaign_panels(campaign_id)`: lane 3's (#521), with its default `after_revision`.
+        // The campaign's panels, with the default `after_revision`.
         Box::pin(async move {
             sylvia_app::authority::campaign_panels::campaign_panels(self.store(), campaign_id, None)
                 .await
@@ -153,14 +139,14 @@ impl TurnOwner for OwnerReads {
         })
     }
 
-    // Lane 2's `action_sequences` over lane 3's `AuthoritySequences` (#514), one per call.
+    // The application's `action_sequences` over `AuthoritySequences`, one per call.
     fn action_sequence<'a>(
         &'a self,
         session_id: &'a str,
         sequence_id: Option<&'a Json>,
     ) -> BoxFuture<'a, Result<Option<JsonMap>, AuthorityFailure>> {
         Box::pin(async move {
-            let owner = AuthoritySequences::new(self.store(), self.turn_owner_id()?);
+            let owner = AuthoritySequences::new(self.store(), self.owner_id());
             // `content.get("sequence_id") == sequence_id`: a saved identity is validated text, so
             // a value that is not text (one the model sent with a call that was refused) finds
             // none. The empty identity stands for it: no saved identity is ever empty.
@@ -178,7 +164,7 @@ impl TurnOwner for OwnerReads {
         request: &'a ComposeRequest,
     ) -> BoxFuture<'a, Result<JsonMap, AuthorityFailure>> {
         Box::pin(async move {
-            let owner = AuthoritySequences::new(self.store(), self.turn_owner_id()?);
+            let owner = AuthoritySequences::new(self.store(), self.owner_id());
             action_sequences::compose_action_sequence(&owner, request, true).await.map_err(authority_failure)
         })
     }
@@ -188,7 +174,7 @@ impl TurnOwner for OwnerReads {
         request: &'a ExecuteRequest,
     ) -> BoxFuture<'a, Result<JsonMap, AuthorityFailure>> {
         Box::pin(async move {
-            let owner = AuthoritySequences::new(self.store(), self.turn_owner_id()?);
+            let owner = AuthoritySequences::new(self.store(), self.owner_id());
             action_sequences::execute_action_sequence(&owner, request, true).await.map_err(authority_failure)
         })
     }
@@ -196,7 +182,7 @@ impl TurnOwner for OwnerReads {
     fn record_mechanics_diagnostic(&self, diagnostic: JsonMap) -> CodedResult<()> {
         // `with self._operation():`, refused once the owner is closing.
         let _operation = self.store().operation().map_err(store_error)?;
-        // Kept beside the Full Audit trace in lane 3's `NarrationState` (#442).
+        // Kept beside the Full Audit trace in the store's `NarrationState`.
         self.store().narration().record_mechanics_diagnostic(diagnostic);
         Ok(())
     }
@@ -302,7 +288,7 @@ impl TurnOwner for OwnerReads {
         command: &'a ActionCommand,
     ) -> BoxFuture<'a, Result<ActionExecution, AuthorityFailure>> {
         Box::pin(async move {
-            let owner_id = self.turn_owner_id()?;
+            let owner_id = self.owner_id();
             actions::execute_action(self.store(), owner_id, command).await.map_err(|error| match error {
                 ActionError::Domain(error) => AuthorityFailure::Domain(error),
                 ActionError::Store(error) => AuthorityFailure::Coded(store_error(error)),
@@ -331,7 +317,7 @@ impl TurnOwner for OwnerReads {
         turn_id: Option<&'a str>,
     ) -> BoxFuture<'a, Result<JsonMap, AuthorityFailure>> {
         Box::pin(async move {
-            let owner_id = self.turn_owner_id()?;
+            let owner_id = self.owner_id();
             let update = campaign_file::CampaignFileUpdate {
                 session_id: session_id.to_owned(),
                 update_id: update_id.to_owned(),
@@ -772,9 +758,8 @@ mod tests {
     use sylvia_agent::stateless_mcp::listing::listing_refusal;
     use sylvia_base::CodedError;
 
-    /// A listing the MCP server refuses reaches Python's owner as an `ExceptionGroup`, which
-    /// its `except AuthorityError` does not catch: the fixed `internal_error` reply, with
-    /// `ExceptionGroup` in local diagnostics.
+    /// A listing the MCP server refuses is not an authority refusal: the fixed
+    /// `internal_error` reply, with `ExceptionGroup` in local diagnostics.
     #[test]
     fn a_refused_listing_is_an_internal_fault() {
         let refused =

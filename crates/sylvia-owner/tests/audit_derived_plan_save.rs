@@ -191,18 +191,12 @@ async fn a_used_customization_saves_a_reusable_sibling_as_pythons_owner() {
     assert_eq!(json!(returned.construction_revision), record["revision"]);
 
     // The four saves through the owner's dispatch.
-    let context = DispatchContext {
-        owner_id: record["owner_id"].as_str().unwrap().to_owned(),
-        storage_root: storage.clone(),
-        handshake_verified: true,
-        gm_system_prompt: None,
-        leases: sylvia_owner::leases::Leases::with_defaults(store.clone()),
-        store: store.clone(),
-        providers: None,
-        campaign_loop: None,
-        bundled: Arc::clone(&bundled),
-        record_provider_warning: Arc::new(|_: &str| {}),
-    };
+    let context = DispatchContext::new(
+        record["owner_id"].as_str().unwrap().to_owned(),
+        storage.clone(),
+        store.clone(),
+        Arc::clone(&bundled),
+    );
     let before = format!(
         "{:?}",
         sylvia_app::authority::snapshots::snapshot(&store, &draft.campaign_id).await.unwrap()

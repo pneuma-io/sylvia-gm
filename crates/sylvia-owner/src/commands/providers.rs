@@ -3,8 +3,7 @@
 //! parameters, which it checks.
 
 use super::provider_config::{
-    catalog_model_info, config_error, config_path, explicit_effort, explicit_speed, model_choices, providers,
-    with_sources,
+    catalog_model_info, config_error, config_path, explicit_effort, explicit_speed, with_sources,
 };
 use crate::commands::params::{field, params, protocol, rejected, resolve_strict};
 use crate::dispatch_types::DispatchContext;
@@ -30,7 +29,7 @@ fn reply(value: &Data) -> CodedResult<Json> {
 }
 
 pub(crate) async fn handle_model_choices(ctx: &DispatchContext) -> CodedResult<Json> {
-    Ok(Json::Array(model_choices(ctx).await?))
+    Ok(Json::Array(ctx.providers.model_choices().await?))
 }
 
 pub(crate) async fn handle_provider_settings(ctx: &DispatchContext) -> CodedResult<Json> {
@@ -104,7 +103,7 @@ pub(crate) async fn handle_save_provider_settings(
     ctx: &DispatchContext,
     params: &JsonMap,
 ) -> CodedResult<Json> {
-    let providers = providers(ctx)?;
+    let providers = &ctx.providers;
     let request = SaveProvider {
         provider_id: field(params, "provider_id")?,
         preset_id: field(params, "preset_id")?,
@@ -143,7 +142,7 @@ pub(crate) async fn handle_remove_provider_settings(
     ctx: &DispatchContext,
     params: &JsonMap,
 ) -> CodedResult<Json> {
-    let providers = providers(ctx)?;
+    let providers = &ctx.providers;
     let provider_id = field(params, "provider_id")?;
     let path = config_path(ctx);
     with_sources(|sources| remove_provider_settings(sources, &path, &provider_id))?;
@@ -168,7 +167,7 @@ pub(crate) async fn handle_set_chat_defaults(ctx: &DispatchContext, params: &Jso
         with_sources(|sources| require_configured_model(sources, &path, &provider_id, &model_id))?;
     let text = |key: &str| selection.get_str(key).and_then(Data::as_str).unwrap_or_default().to_owned();
     let (provider_id, model_id) = (text("provider_id"), text("model_id"));
-    let choices = model_choices(ctx).await?;
+    let choices = ctx.providers.model_choices().await?;
     let model = catalog_model_info(&provider_id, &model_id, &choices)?;
     // Role only picks the mode default, which is never saved as a named level.
     let effort = match params.get("reasoning_effort") {
@@ -219,14 +218,13 @@ pub(crate) fn claude_install_system() -> sylvia_provider::claude_install::Instal
     )
 }
 
-/// Sylvia's own Claude Code copy and its sign-in. `add_model` needs the provider resolver, which
-/// is reloaded after it; a connection error is the owner's protocol refusal with its text. The action
+/// Sylvia's own Claude Code copy and its sign-in. The provider resolver reloads after
+/// `add_model`; a connection error is the owner's protocol refusal with its text. The action
 /// installs, signs in and runs the binary, so it runs on a blocking thread.
 pub(crate) async fn handle_claude_connection(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     use sylvia_provider::config::claude_settings::{claude_settings_action, ClaudeSettingsError};
     let action = params.get("action").cloned().unwrap_or(Json::Null);
     let adding = action.as_str() == Some("add_model");
-    let resolver = if adding { Some(std::sync::Arc::clone(providers(ctx)?)) } else { ctx.providers.clone() };
     let options = params.get("options").cloned().unwrap_or(Json::Null);
     let storage_root = ctx.storage_root.clone();
     let outcome = tokio::task::spawn_blocking(move || {
@@ -253,9 +251,7 @@ pub(crate) async fn handle_claude_connection(ctx: &DispatchContext, params: &Jso
         }
     };
     if adding {
-        if let Some(resolver) = resolver {
-            resolver.reload().await?;
-        }
+        ctx.providers.reload().await?;
     }
     Ok(Json::Object(result))
 }
@@ -268,7 +264,6 @@ pub(crate) async fn handle_chatgpt_connection(ctx: &DispatchContext, params: &Js
     use sylvia_provider::config::host_browser::open_in_browser;
     let action = params.get("action").cloned().unwrap_or(Json::Null);
     let adding = action.as_str() == Some("add_model");
-    let resolver = if adding { Some(std::sync::Arc::clone(providers(ctx)?)) } else { ctx.providers.clone() };
     let model = params.get("model").cloned().unwrap_or(Json::Null);
     let storage_root = ctx.storage_root.clone();
     let outcome = tokio::task::spawn_blocking(move || {
@@ -299,9 +294,7 @@ pub(crate) async fn handle_chatgpt_connection(ctx: &DispatchContext, params: &Js
     };
     let refreshed = crate::commands::params::flag(result.get("saved_models_refreshed"));
     if adding || refreshed {
-        if let Some(resolver) = resolver {
-            resolver.reload().await?;
-        }
+        ctx.providers.reload().await?;
     }
     Ok(Json::Object(result))
 }
@@ -631,9 +624,7 @@ async fn untracked_provider_stream(
     if ctx.leases.provider_grace_expired(session_id, attempt_id) {
         return Err(unavailable());
     }
-    let activity = crate::commands::sessions::common::campaign_loop(ctx)?
-        .builder_activity(session_id, Some(attempt_id))
-        .await?;
+    let activity = ctx.campaign_loop.builder_activity(session_id, Some(attempt_id)).await?;
     match activity.as_ref().and_then(|activity| activity.get("status")).and_then(Json::as_str) {
         // Saved or live but not tracked yet, or not saved yet.
         None | Some("active" | "unavailable") if expected_generation.is_none() => Ok(unattached(None)),
@@ -650,9 +641,7 @@ pub(crate) async fn handle_provider_stream_status(
     p: ProviderStream,
 ) -> CodedResult<Json> {
     let (session_id, attempt_id) = (p.campaign_id, p.attempt_id);
-    let activity = crate::commands::sessions::common::campaign_loop(ctx)?
-        .builder_activity(&session_id, Some(&attempt_id))
-        .await?;
+    let activity = ctx.campaign_loop.builder_activity(&session_id, Some(&attempt_id)).await?;
     if let Some(activity) = &activity {
         if activity.get("status").and_then(Json::as_str) != Some("active") {
             return crate::owner_json::json_value(&Json::Object(activity.clone()));

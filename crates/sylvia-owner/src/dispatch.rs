@@ -33,7 +33,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::ManualRetrySession => {
             return sessions::run_control::handle_manual_retry_session(context, parse(params)?).await
         }
-        M::HandshakeStatus => campaigns::opening::handle_handshake_status(context).await,
+        M::HandshakeStatus => campaigns::opening::handle_handshake_status().await,
         M::CampaignIndex => campaigns::library::handle_campaign_index(context).await,
         M::PlayerProjectionPage => {
             campaigns::opening::handle_player_projection_page(context, parse(params)?).await

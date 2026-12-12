@@ -192,7 +192,7 @@ pub(crate) async fn handle_archive_builder_chat(
     archived: bool,
 ) -> CodedResult<Json> {
     let session_id = p.session_id;
-    let session_loop = std::sync::Arc::clone(crate::commands::sessions::common::campaign_loop(ctx)?);
+    let session_loop = std::sync::Arc::clone(&ctx.campaign_loop);
     let store = ctx.store.clone();
     let runtime = tokio::runtime::Handle::current();
     let chat = tokio::task::spawn_blocking(move || {

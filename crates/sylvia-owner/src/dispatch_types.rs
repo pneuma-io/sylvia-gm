@@ -1,5 +1,4 @@
-//! What every command handler shares: the dispatch context, a command's failure and result,
-//! and the required-text parameter check.
+//! What every command handler shares: the dispatch context and a command's failure and result.
 //!
 //! Kept apart from [`crate::dispatch`], which imports every command file, so the handlers don't
 //! import the router.
@@ -7,6 +6,8 @@
 use crate::services::ProviderResolver;
 use std::path::PathBuf;
 use std::sync::Arc;
+use sylvia_agent::session_loop::campaign::CampaignSessionLoop;
+use sylvia_app::bundled_packages::BundledPackages;
 use sylvia_base::{CodedError, Json};
 use sylvia_provider::error::ProviderError;
 use sylvia_store::{StoreError, StoreHandle};
@@ -18,23 +19,43 @@ pub struct DispatchContext {
     pub owner_id: String,
     /// The folder holding the database.
     pub storage_root: PathBuf,
-    /// The run loop starts only after the launch handshake is verified, so this is true
-    /// whenever a command runs.
-    pub handshake_verified: bool,
-    /// A replacement GM system prompt; `None` in the product.
-    pub gm_system_prompt: Option<Arc<str>>,
     pub store: StoreHandle,
     /// Narration and provider-work leases, shared with the session loop's lifecycle hooks.
     pub leases: crate::leases::Leases,
-    pub providers: Option<Arc<dyn ProviderResolver>>,
-    /// Built at launch over the GM turn's owner reads. `None` only in a context a unit test
-    /// builds by hand.
-    pub campaign_loop: Option<Arc<sylvia_agent::session_loop::campaign::CampaignSessionLoop>>,
-    /// The bundled package sources (the shipped Ruleset, Setting, Plan and archives), built
-    /// once at launch.
-    pub bundled: Arc<sylvia_app::bundled_packages::BundledPackages>,
+    pub providers: Arc<dyn ProviderResolver>,
+    /// The GM turn's session loop over this owner's reads, with the leases as its hooks.
+    pub campaign_loop: Arc<CampaignSessionLoop>,
+    /// The bundled package sources (the shipped Ruleset, Setting, Plan and archives).
+    pub bundled: Arc<BundledPackages>,
     /// Writes a `provider_warning` record to local diagnostics.
     pub record_provider_warning: Arc<dyn Fn(&str) + Send + Sync>,
+}
+
+impl DispatchContext {
+    /// The owner `owner_id`'s context over `store`: providers from `storage_root/config.yaml`,
+    /// default leases, and a session loop whose reads also execute this owner's mechanics.
+    pub fn new(
+        owner_id: String,
+        storage_root: PathBuf,
+        store: StoreHandle,
+        bundled: Arc<BundledPackages>,
+    ) -> Self {
+        let leases = crate::leases::Leases::with_defaults(store.clone());
+        let campaign_loop = Arc::new(CampaignSessionLoop::new(
+            Arc::new(crate::owner_reads::OwnerReads::for_owner(store.clone(), owner_id.clone())),
+            leases.loop_hooks(),
+        ));
+        Self {
+            providers: Arc::new(crate::providers::OwnerProviders::new(&storage_root)),
+            owner_id,
+            storage_root,
+            store,
+            leases,
+            campaign_loop,
+            bundled,
+            record_provider_warning: Arc::new(|_: &str| {}),
+        }
+    }
 }
 
 impl std::fmt::Debug for DispatchContext {
@@ -43,8 +64,6 @@ impl std::fmt::Debug for DispatchContext {
             .debug_struct("DispatchContext")
             .field("owner_id", &self.owner_id)
             .field("storage_root", &self.storage_root)
-            .field("providers", &self.providers.is_some())
-            .field("campaign_loop", &self.campaign_loop.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -55,8 +74,8 @@ pub enum Failure {
     /// The reply carries the error's code and message. Diagnostics records its `error_type`,
     /// or `CommandRejected` when it names none.
     Rejected(CodedError),
-    /// The reply's code and player-facing sentence come from
-    /// `sylvia_provider::reply::provider_error_reply`.
+    /// A provider failure: the reply's code and player-facing sentence come from the provider's
+    /// error reply.
     Provider(ProviderError),
     /// The reply is the fixed `internal_error` text; diagnostics records `error_type`.
     Internal { error_type: &'static str },
