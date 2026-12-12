@@ -1,9 +1,7 @@
-//! The owner-startup migration of former campaign-creation content chats
-//! (`sqlite_builder_launch.py` and `builder_workspace_migration.py`, the parts the migration
-//! uses). Lane 5 writes this module beside lane 3's store at the manager's direction.
+//! The owner-startup migration of former campaign-creation content chats.
 //!
-//! [`AuthorityStore::legacy_builder_contexts`] finds them; `builder_workspace_migration`'s
-//! [`retain_legacy_workspace`] copies a chat's shared campaign workspace to its own folder; and
+//! [`AuthorityStore::legacy_builder_contexts`] finds them; [`retain_legacy_workspace`] copies a
+//! chat's shared campaign workspace to its own folder; and
 //! [`AuthorityStore::detach_legacy_builder_chat`] then moves the chat to independent storage with
 //! its migration evidence.
 
@@ -17,15 +15,14 @@ use sylvia_domain::authority::{owned_payload, WriterRole};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::session::{SessionContext, SessionMessageKind, SessionStatus};
 
-/// `CONTENT_PURPOSES`.
 pub const CONTENT_PURPOSES: [&str; 5] = ["ruleset", "setting", "plan", "player_character", "companion"];
 
 /// The `kind` of a former content child's link evidence.
 const LINK_KIND: &str = "creation_subflow_link";
 
 impl AuthorityStore {
-    /// `legacy_builder_contexts()`: the former reusable-content children, oldest first, read
-    /// without creating session tables in a fresh database (other delegated work stays attached).
+    /// The former reusable-content children, oldest first, read without creating session tables in
+    /// a fresh database (other delegated work stays attached).
     pub fn legacy_builder_contexts(&self) -> StoreResult<Vec<SessionContext>> {
         let connection = self.connect_read_only()?;
         connection.execute_batch("BEGIN")?;
@@ -46,13 +43,12 @@ impl AuthorityStore {
             }
             legacy_contexts(&connection)
         })();
-        // Python closes the connection without committing a read-only transaction.
+        // End the read-only transaction without committing.
         let _ = connection.execute_batch("ROLLBACK");
         result
     }
 }
 
-/// `sqlite_builder_launch.legacy_contexts(connection)`.
 fn legacy_contexts(connection: &rusqlite::Connection) -> StoreResult<Vec<SessionContext>> {
     let mut statement = connection.prepare(
         "SELECT session.session_id FROM agent_sessions AS session \
@@ -84,7 +80,7 @@ fn legacy_contexts(connection: &rusqlite::Connection) -> StoreResult<Vec<Session
                     content_link = true;
                     break;
                 }
-                // `purpose in CONTENT_PURPOSES`: a list or dict is unhashable (`TypeError`).
+                // An array or object purpose is a type fault.
                 Some(Json::Array(_) | Json::Object(_)) => {
                     let kind = if matches!(content.get("purpose"), Some(Json::Array(_))) {
                         "FrozenJsonList"
@@ -106,8 +102,7 @@ fn legacy_contexts(connection: &rusqlite::Connection) -> StoreResult<Vec<Session
 /// The two message tables migration evidence may be appended to.
 const MIGRATION_TABLES: [&str; 2] = ["agent_session_messages", "standalone_builder_chat_messages"];
 
-/// `_append_migration_evidence(connection, table=, session_id=, message_id=, content=)`: one
-/// `evidence` message after the session's last, without changing earlier ones.
+/// One `evidence` message after the session's last, without changing earlier ones.
 fn append_migration_evidence(
     connection: &rusqlite::Connection,
     table: &str,
@@ -129,12 +124,11 @@ fn append_migration_evidence(
     Ok(())
 }
 
-/// `canonical_json_bytes(value).decode("utf-8")`.
 fn canonical_text(value: &Json) -> StoreResult<String> {
     String::from_utf8(canonical_json_bytes(value)).map_err(|_| value_error("canonical JSON is not UTF-8"))
 }
 
-/// `value in CONTENT_PURPOSES`, as Python evaluates it: a list or dict is unhashable.
+/// Whether `value` is a content purpose; a list or object is a fault.
 fn is_content_purpose(value: Option<&Json>) -> StoreResult<bool> {
     match value {
         Some(Json::String(purpose)) => Ok(CONTENT_PURPOSES.contains(&purpose.as_str())),
@@ -153,8 +147,7 @@ fn is_link(map: &JsonMap) -> bool {
     map.get("kind") == Some(&Json::String(LINK_KIND.into()))
 }
 
-/// `sqlite_builder_launch.detach_legacy_chat(connection, ...)`: move a former content subflow to
-/// independent storage in the caller's transaction.
+/// Move a former content subflow to independent storage in the caller's transaction.
 fn detach_legacy_chat(
     connection: &rusqlite::Connection,
     session_id: &str,
@@ -166,7 +159,7 @@ fn detach_legacy_chat(
     let messages = read_messages(connection, session_id)?;
     let fields = session.fields();
     let Some(campaign_id) = fields.campaign_id.clone() else { return Ok(()) };
-    // `or` short-circuits as Python's does: the purpose is tested last.
+    // The purpose is tested last, so it is only read when everything else matches.
     if fields.role != WriterRole::Builder
         || messages.len() != expected_message_count
         || !is_content_purpose(launch_context.get("purpose"))?
@@ -250,7 +243,8 @@ fn detach_legacy_chat(
         &format!("builder-migrated-{suffix}"),
         launch_context,
     )?;
-    // Completion used to mean the subflow was closed; explicit Stop and review stay.
+    // Only an explicit Stop or review is carried over: a completed status meant the subflow had
+    // closed, not that the chat ended.
     if matches!(fields.status, SessionStatus::Stopped | SessionStatus::ReviewRequired) {
         update_session_status(connection, session_id, fields.status)?;
     }
@@ -302,8 +296,8 @@ fn detach_legacy_chat(
 }
 
 impl AuthorityStore {
-    /// `detach_legacy_builder_chat(...)`: commit the relocation, after its independent workspace
-    /// is retained ([`retain_legacy_workspace`]), in one verified owner transaction.
+    /// Commit the relocation, after its independent workspace is retained
+    /// ([`retain_legacy_workspace`]), in one verified owner transaction.
     pub fn detach_legacy_builder_chat(
         &self,
         session_id: &str,
@@ -322,10 +316,9 @@ impl AuthorityStore {
     }
 }
 
-/// `builder_workspace_migration._RECEIPT`.
 const RECEIPT: &str = ".sylvia-legacy-workspace.json";
 
-/// `os.lstat(path)` shows a symbolic link, or on Windows a reparse point.
+/// Whether `path` is a symbolic link, or on Windows a reparse point.
 fn linked(path: &Path) -> std::io::Result<bool> {
     let metadata = std::fs::symlink_metadata(path)?;
     #[cfg(windows)]
@@ -343,8 +336,8 @@ fn not_a_name() -> StoreError {
     rejected("Builder workspace migration identity is not a directory name", "command_rejected")
 }
 
-/// `shutil.copytree(source, target)` of a tree already checked to hold no links: directories,
-/// then each file with its contents and, as `copy2` keeps them, its permissions and times.
+/// Copies a tree already checked to hold no links: directories, then each file with its contents,
+/// permissions and times.
 fn copy_tree(source: &Path, target: &Path) -> std::io::Result<()> {
     std::fs::create_dir(target)?;
     let mut entries: Vec<_> = std::fs::read_dir(source)?.collect::<Result<_, _>>()?;
@@ -366,7 +359,6 @@ fn copy_tree(source: &Path, target: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// `builder_workspace_migration.retain_legacy_workspace(storage_root, campaign_id=, session_id=)`:
 /// publish one complete independent copy of the campaign's workspace as the chat's own
 /// (`builder-chats/<session>`), with a receipt; a retry finds its own receipt and replaces nothing.
 pub fn retain_legacy_workspace(
@@ -391,7 +383,7 @@ pub fn retain_legacy_workspace(
         }
         let mut ancestor = path.clone();
         while ancestor != root {
-            // `ancestor.exists()` follows links: a dangling one is passed over, as in Python.
+            // `exists` follows links, so a dangling one is passed over.
             if ancestor.exists() && linked(&ancestor)? {
                 return Err(rejected(
                     "Builder workspace migration cannot follow linked directories",
@@ -411,8 +403,8 @@ pub fn retain_legacy_workspace(
     let receipt = Json::Object(receipt);
     if target.exists() {
         let marker = target.join(RECEIPT);
-        // An unreadable or unparsable receipt is not this migration's (`except (OSError,
-        // ValueError): pass`); a link or an oversized one is refused outright.
+        // An unreadable or unparsable receipt is not this migration's; a link or an oversized one
+        // is refused outright.
         if let Ok(metadata) = std::fs::symlink_metadata(&marker) {
             if linked(&marker)? || metadata.len() > 4096 {
                 return Err(rejected("Builder migration receipt is invalid", "command_rejected"));

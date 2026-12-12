@@ -1,7 +1,5 @@
 //! The Campaign Interview's navigation and its independent Builder launch, the store half:
-//! `sqlite_interview_navigation.navigate` with `SQLiteAuthorityStore.navigate_guided_campaign_draft`,
-//! and `sqlite_builder_launch.launch_from_interview` with `start_interview_builder_chat`. The
-//! application half is `sylvia_app::authority::guided`.
+//! `navigate_guided_campaign_draft` and `start_interview_builder_chat`. The application half is `sylvia_app::authority::guided`.
 //!
 //! Navigation saves a revisited question as a new Interview State, never as a changed answer:
 //! the answers stay as they are, and only questions already reached (the navigation frontier)
@@ -32,7 +30,7 @@ fn interview_state(messages: &[SessionMessage]) -> JsonMap {
         .unwrap_or_default()
 }
 
-/// `value in mapping` (or in a sequence) for a JSON container, as Python's `in` reads it.
+/// Whether `key` is a member of an object, an item of an array, or part of a string.
 fn contains(container: Option<&Json>, key: &str) -> bool {
     match container {
         None => false,
@@ -54,8 +52,7 @@ pub struct NavigateDraft<'a> {
     pub steps: &'a [&'a str],
 }
 
-/// `sqlite_interview_navigation.navigate`: revisit a retained question without answering again
-/// or skipping an unfinished one.
+/// Revisit a retained question without answering again or skipping an unfinished one.
 fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult<GuidedCampaignDraft> {
     let session = read_session(connection, request.builder_session_id)?;
     let messages = read_messages(connection, request.builder_session_id)?;
@@ -200,10 +197,10 @@ pub struct InterviewLaunch<'a> {
     pub child_provider_id: &'a str,
     pub child_model_id: &'a str,
     pub references: Option<&'a JsonMap>,
-    /// A structured No Ruleset Draft's Plan chat (#571): Builder writes the Plan into its own
+    /// A structured No Ruleset Draft's Plan chat: Builder writes the Plan into its own
     /// workspace, and the Interview takes it from there. Recorded in the launch evidence.
     pub no_ruleset_plan: bool,
-    /// A one-prompt build of that Plan (#722): `{text, research}`, the player's prompt and
+    /// A one-prompt build of that Plan: `{text, research}`, the player's prompt and
     /// whether Builder may research online. The prompt becomes the chat's first player message
     /// ([`ONE_PROMPT_MESSAGE_KIND`]), written with the launch, and `research` goes in the launch
     /// evidence. The launch request keeps the pair's digest, so a replay with a different prompt
@@ -211,12 +208,11 @@ pub struct InterviewLaunch<'a> {
     pub one_prompt: Option<&'a JsonMap>,
 }
 
-/// The `one_prompt` marker on a one-prompt Plan chat's first player message (#722): the message
+/// The `one_prompt` marker on a one-prompt Plan chat's first player message: the message
 /// the launch wrote, which Builder's start then answers.
 pub const ONE_PROMPT_MESSAGE_KIND: &str = "one_prompt";
 
-/// `sqlite_builder_launch.launch_from_interview`: capture a launch snapshot without suspending or
-/// changing the Interview's answers.
+/// Capture a launch snapshot without suspending or changing the Interview's answers.
 fn launch_from_interview(
     connection: &Connection,
     launch: &InterviewLaunch<'_>,
@@ -376,7 +372,7 @@ fn launch_from_interview(
             None,
         )?;
         if let Some(text) = launch.one_prompt.and_then(|one_prompt| one_prompt.get("text")) {
-            // The player's prompt, as the chat's first player message (#722).
+            // The player's prompt, as the chat's first player message.
             let message = object(vec![("text", text.clone()), ("kind", ONE_PROMPT_MESSAGE_KIND.into())]);
             append_message(
                 connection,
@@ -400,8 +396,7 @@ fn launch_from_interview(
 }
 
 impl AuthorityStore {
-    /// `SQLiteAuthorityStore.navigate_guided_campaign_draft`: an Interview cursor change with its
-    /// original answers intact, in one immediate transaction.
+    /// An Interview cursor change with its original answers intact, in one immediate transaction.
     pub fn navigate_guided_campaign_draft(
         &self,
         request: &NavigateDraft<'_>,
@@ -417,8 +412,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `SQLiteAuthorityStore.start_interview_builder_chat`: the saved chat and its launch
-    /// snapshot in one immediate transaction.
+    /// The saved chat and its launch snapshot in one immediate transaction.
     pub fn start_interview_builder_chat(
         &self,
         launch: &InterviewLaunch<'_>,

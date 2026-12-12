@@ -1,7 +1,5 @@
-//! `advance_guided_campaign_draft`: one Campaign Interview answer, the next question and the new
-//! resume state, in the store (`SQLiteAuthorityStore`). The application half (`AuthorityOwner`,
-//! with `_next_guided_question` and `_guided_answer_value`, and the steps it does not run yet) is
-//! `sylvia_app::authority::guided`.
+//! One Campaign Interview answer, the next question and the new resume state, in the store. The
+//! application half is `sylvia_app::authority::guided`.
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{authority, rejected, schema_identity, StoreError, StoreResult};
@@ -13,7 +11,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, GuidedCampaignDraft, WriterRole};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
 
-/// `{**value, key: item, ...}` with Python's dict semantics: existing keys keep their place.
+/// `value` with `changes` applied: existing keys keep their place, new ones go at the end.
 fn merged(mut value: JsonMap, changes: Vec<(&str, Json)>) -> JsonMap {
     for (key, item) in changes {
         value.insert(key.to_owned(), item);
@@ -37,8 +35,7 @@ pub struct AdvanceDraft<'a> {
 }
 
 impl AuthorityStore {
-    /// `SQLiteAuthorityStore.advance_guided_campaign_draft`: append one exact answer, the next
-    /// Builder question and the new resume state.
+    /// Append one exact answer, the next Builder question and the new resume state.
     pub fn advance_guided_campaign_draft(
         &self,
         advance: &AdvanceDraft<'_>,
@@ -75,7 +72,7 @@ impl AuthorityStore {
             if let Some(values) = rows.into_iter().next() {
                 let replay = message_from_row(&Named { columns: &columns, values })?;
                 let content = replay.content();
-                // `isinstance(revision, int)`: a JSON integer (Python would also take a bool).
+                // A JSON integer; a bool is not one.
                 let revision = content.get("construction_revision").and_then(Json::as_i64);
                 let conflict = replay.kind() != SessionMessageKind::Evidence
                     || content.get("kind") != Some(&Json::String("campaign_interview_state".into()))
@@ -88,7 +85,7 @@ impl AuthorityStore {
                         "Guided Campaign answer identity payload does not match",
                     ));
                 }
-                // Python rolls back here; nothing was written, so committing is the same.
+                // Nothing was written, so committing is the same as rolling back.
                 return Ok(draft(revision.unwrap_or_default()));
             }
             let (columns, rows) = named_rows(

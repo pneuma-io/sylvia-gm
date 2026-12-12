@@ -1,12 +1,9 @@
-//! Lane 3 (storage and authority): the Rust home of `src/sylvia_gm/infrastructure` and
-//! `application/authority.py`.
+//! Storage and authority: the SQLite store, its migrations and verifiers, and the owner's
+//! operations on top of it.
 //!
-//! Python's store and authority import each other; here they are modules of one crate with
-//! explicit transaction operations. One dedicated thread owns the SQLite connection and takes
-//! requests over a channel ([`handle::StoreHandle`]). See `docs/rust-port/README.md`.
-//!
-//! Ported so far: connection settings, the owner lock, the schema migration chain and the
-//! exact schema identity check. The stored-content verifiers and transaction families follow.
+//! The store and the owner's authority are modules of one crate with explicit transaction
+//! operations. One dedicated thread owns the SQLite connection and takes requests over a channel
+//! ([`handle::StoreHandle`]).
 //!
 //! Dependencies point one way. The leaves ([`error`], `rows`, `json_text`, [`authority_store`],
 //! [`plans`], [`campaigns`], [`schema`]) use no store family. The families (`actions`,
@@ -93,7 +90,7 @@ pub use lanes::{LaneGuard, LaneHold, LaneRegistry, OwnerLanes};
 pub use owner_sessions::SessionWork;
 pub use stored_construction::OperationResult;
 
-/// The SQLite library this crate is built with (`sqlite3.sqlite_version` in Python).
+/// The version of the SQLite library this crate is built with.
 pub fn sqlite_version() -> &'static str {
     rusqlite::version()
 }

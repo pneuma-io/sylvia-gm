@@ -1,7 +1,7 @@
-//! Portable campaign export against Python (`tests/vectors/export_writer/export_runs.json`,
-//! written by `generate_export_writer_runs.py`): each case copies a Python-made profile, exports
-//! one campaign with the export fault seam recording every stage and acting where the case says,
-//! and must match Python's outcome, the stages in order, what is left under `exports/`, the
+//! Portable campaign export against recorded runs (`tests/vectors/export_writer/export_runs.json`):
+//! each case copies a recorded profile, exports one campaign with the export fault seam recording
+//! every stage and acting where the case says, and must match the recorded outcome, the stages in
+//! order, what is left under `exports/`, the
 //! published archive's bytes and the package read leases left.
 
 mod common;
@@ -271,8 +271,8 @@ fn exports_match_python() {
     );
 }
 
-/// A published archive is exactly the bytes Python's owner exported for the archive validation
-/// vectors: the same profile and campaign give the same archive.
+/// A published archive is exactly the bytes recorded for the archive validation vectors: the same
+/// profile and campaign give the same archive.
 #[test]
 fn published_archives_are_the_validation_vectors_own() {
     let exports = common::read_json("tests/vectors/export_writer/export_runs.json");
@@ -303,8 +303,8 @@ fn published_archives_are_the_validation_vectors_own() {
     }
 }
 
-/// #671: an export target longer than Windows' 260-character `MAX_PATH` publishes the same
-/// archive as Python's `story` case, which exported to a short one.
+/// An export target longer than Windows' 260-character `MAX_PATH` publishes the same archive as
+/// the recorded `story` case, which exported to a short one.
 #[test]
 fn a_target_longer_than_max_path_publishes_the_same_archive() {
     let record = common::read_json("tests/vectors/export_writer/export_runs.json");

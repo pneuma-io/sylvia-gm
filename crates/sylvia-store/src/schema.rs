@@ -1,10 +1,7 @@
 //! Schema versions, migration identities, the migration steps and the exact schema identity.
 //!
-//! Python: the migration constants and helpers in `sqlite_authority.py`, `sqlite_packages.py`,
-//! `sqlite_session.py`, `sqlite_campaign.py`, `sqlite_recovery.py`, `sqlite_state_ownership.py`,
-//! `sqlite_mechanics_choice.py`, `sqlite_continuity.py`, `sqlite_draft_lifecycle.py`,
-//! `sqlite_reasoning.py` and `sqlite_effort.py`. Each step runs the same statements in the same
-//! order, so SQLite stores the same `sqlite_master` text.
+//! Each step runs the statements 0.4.1 ran, in the same order, so SQLite stores the same
+//! `sqlite_master` text and existing profiles keep their exact schema identity.
 
 use crate::error::StoreResult;
 use crate::rows::stored_text;
@@ -16,75 +13,46 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::json::Dump;
 use sylvia_base::{text, Json};
 
-/// `_SCHEMA_VERSION`.
 pub const SCHEMA_VERSION: i64 = 3;
-/// `_SESSION_SCHEMA_VERSION`.
 pub const SESSION_SCHEMA_VERSION: i64 = 4;
-/// `_PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION`.
 pub const PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION: i64 = 5;
-/// `_STATE_OWNERSHIP_SCHEMA_VERSION`.
 pub const STATE_OWNERSHIP_SCHEMA_VERSION: i64 = 6;
-/// `_PRE_BUILDER_CHAT_SCHEMA_VERSION`.
 pub const PRE_BUILDER_CHAT_SCHEMA_VERSION: i64 = 7;
-/// `_PRE_CONTINUITY_SCHEMA_VERSION`.
 pub const PRE_CONTINUITY_SCHEMA_VERSION: i64 = 8;
-/// `_PRE_DRAFT_LIFECYCLE_SCHEMA_VERSION`.
 pub const PRE_DRAFT_LIFECYCLE_SCHEMA_VERSION: i64 = 9;
-/// `_PRE_REASONING_SCHEMA_VERSION`.
 pub const PRE_REASONING_SCHEMA_VERSION: i64 = 10;
-/// `_PRE_EFFORT_SCHEMA_VERSION`.
 pub const PRE_EFFORT_SCHEMA_VERSION: i64 = 11;
-/// `_CAMPAIGN_SCHEMA_VERSION`: the current schema.
+/// The current schema.
 pub const CAMPAIGN_SCHEMA_VERSION: i64 = 12;
 
-/// `_MIGRATION_1_NAME`.
 pub const MIGRATION_1_NAME: &str = "f1_neutral_authority";
-/// `_MIGRATION_2_NAME`.
 pub const MIGRATION_2_NAME: &str = "f2_provisional_event_protocol";
-/// `sqlite_packages.MIGRATION_3_NAME`.
 pub const MIGRATION_3_NAME: &str = "f3_sqlite_package_library";
-/// `sqlite_session.MIGRATION_4_NAME`.
 pub const MIGRATION_4_NAME: &str = "f4_builder_dm_sessions";
-/// `sqlite_campaign.MIGRATION_5_NAME`.
 pub const MIGRATION_5_NAME: &str = "f5_campaign_lifecycle_recovery";
-/// `sqlite_state_ownership.MIGRATION_6_NAME`.
 pub const MIGRATION_6_NAME: &str = "f7_relational_state_namespace_ownership";
-/// `sqlite_mechanics_choice.MIGRATION_7_NAME`.
 pub const MIGRATION_7_NAME: &str = "mechanics_choice_reservations";
-/// `sqlite_session.MIGRATION_8_NAME`.
 pub const MIGRATION_8_NAME: &str = "standalone_builder_chats";
-/// `sqlite_continuity.MIGRATION_9_NAME`.
 pub const MIGRATION_9_NAME: &str = "campaign_state_continuity";
-/// `sqlite_draft_lifecycle.MIGRATION_10_NAME`.
 pub const MIGRATION_10_NAME: &str = "unbound_draft_lifecycle";
-/// `sqlite_reasoning.MIGRATION_11_NAME`.
 pub const MIGRATION_11_NAME: &str = "private_provider_records";
-/// `sqlite_effort.MIGRATION_12_NAME`.
 pub const MIGRATION_12_NAME: &str = "session_reasoning_preferences";
-/// `sqlite_campaign.PREDECESSOR_MIGRATION_5_SHA256`: a literal in Python, not computed.
+/// Recorded as a literal rather than computed from a script.
 pub const PREDECESSOR_MIGRATION_5_SHA256: &str =
     "49d01f74743bd178ab23848c4493dda234bf51a26ad7115236c2356714c48802";
-/// `sqlite_campaign.CAMPAIGN_IDENTITY_EXTENSION_NAME`.
 pub const CAMPAIGN_IDENTITY_EXTENSION_NAME: &str = "f5_probe_01_stable_campaign_identity";
-/// `sqlite_campaign.LIFECYCLE_EXTENSION_NAME`.
 pub const LIFECYCLE_EXTENSION_NAME: &str = "f5_reversible_lifecycle_v3";
-/// `sqlite_recovery.RECOVERY_EXTENSION_NAME`.
 pub const RECOVERY_EXTENSION_NAME: &str = "f5_portable_campaign_recovery_v1";
-/// `sqlite_campaign.PURGE_EXTENSION_NAME`.
 pub const PURGE_EXTENSION_NAME: &str = "f5_campaign_purge_v1";
 
-/// Every SHA-256 the schema identity names, computed as each Python constant is.
+/// Every SHA-256 the schema identity names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Digests {
     /// `sql_sha256` of migrations 1 to 12, by version (index 0 is migration 1).
     pub migrations: [String; 12],
-    /// `sqlite_campaign.CAMPAIGN_IDENTITY_DELTA_SHA256`.
     pub campaign_identity_delta: String,
-    /// `sqlite_campaign.LIFECYCLE_EXTENSION_SHA256`.
     pub lifecycle_extension: String,
-    /// `sqlite_recovery.RECOVERY_EXTENSION_SHA256`.
     pub recovery_extension: String,
-    /// `sqlite_campaign.PURGE_EXTENSION_SHA256`.
     pub purge_extension: String,
 }
 
@@ -117,7 +85,7 @@ pub fn digests() -> &'static Digests {
     })
 }
 
-/// The `schema_migrations` row Python inserts for `version` (1 to 12).
+/// The `schema_migrations` row for `version` (1 to 12).
 pub fn migration_row(version: i64) -> (i64, &'static str, &'static str) {
     let names = [
         MIGRATION_1_NAME,
@@ -144,7 +112,7 @@ fn extension_row(name: &str, sha256: &str, predecessor: &str, predecessor_sha256
     [name.to_owned(), sha256.to_owned(), predecessor.to_owned(), predecessor_sha256.to_owned()]
 }
 
-/// The campaign identity extension row (`_insert_campaign_identity_extension`).
+/// The campaign identity extension row.
 pub fn campaign_identity_extension_row() -> ExtensionRow {
     extension_row(
         CAMPAIGN_IDENTITY_EXTENSION_NAME,
@@ -184,7 +152,7 @@ pub fn purge_extension_row() -> ExtensionRow {
     )
 }
 
-/// `_expected_campaign_extension_rows`: sorted, as Python sorts the tuples.
+/// The extension rows a campaign schema holds, in sorted order.
 pub fn expected_campaign_extension_rows(include_recovery: bool, include_purge: bool) -> Vec<ExtensionRow> {
     let mut rows = vec![campaign_identity_extension_row(), lifecycle_extension_row()];
     if include_recovery {
@@ -197,7 +165,6 @@ pub fn expected_campaign_extension_rows(include_recovery: bool, include_purge: b
     rows
 }
 
-/// Insert one extension row with the statement Python uses.
 pub fn insert_extension(connection: &Connection, row: &ExtensionRow) -> StoreResult<()> {
     connection.execute(
         "INSERT INTO authority_schema_extensions \
@@ -208,8 +175,7 @@ pub fn insert_extension(connection: &Connection, row: &ExtensionRow) -> StoreRes
     Ok(())
 }
 
-/// Insert the `schema_migrations` row for `version` and set `user_version`, as every Python
-/// step does.
+/// Insert the `schema_migrations` row for `version` and set `user_version`, as every step does.
 pub fn record_migration(connection: &Connection, version: i64) -> StoreResult<()> {
     let (version, name, sha256) = migration_row(version);
     connection.execute(
@@ -220,7 +186,6 @@ pub fn record_migration(connection: &Connection, version: i64) -> StoreResult<()
     Ok(())
 }
 
-/// `for statement in sql.split(";"): if statement.strip(): connection.execute(statement)`.
 pub fn execute_statements(connection: &Connection, sql: &str) -> StoreResult<()> {
     for statement in sql.split(';') {
         if !text::strip(statement).is_empty() {
@@ -230,8 +195,8 @@ pub fn execute_statements(connection: &Connection, sql: &str) -> StoreResult<()>
     Ok(())
 }
 
-/// `connection.executescript(sql)` without Python's implicit COMMIT, which no caller relies on:
-/// every Python call site runs it outside a transaction or as the transaction's first text.
+/// Run a migration script. Every caller runs it outside a transaction or as a transaction's first
+/// statements.
 pub fn execute_script(connection: &Connection, sql: &str) -> StoreResult<()> {
     connection.execute_batch(sql)?;
     Ok(())
@@ -255,7 +220,6 @@ fn column_names(connection: &Connection, table: &str) -> StoreResult<Vec<(String
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
-/// `sqlite_campaign.apply_lifecycle_extension`.
 pub fn apply_lifecycle_extension(connection: &Connection) -> StoreResult<()> {
     if column_names(connection, "campaign_revisions")?
         .iter()
@@ -266,7 +230,6 @@ pub fn apply_lifecycle_extension(connection: &Connection) -> StoreResult<()> {
     execute_statements(connection, sql::LIFECYCLE_EXTENSION)
 }
 
-/// `sqlite_recovery.apply_recovery_extension`.
 pub fn apply_recovery_extension(
     connection: &Connection,
     predecessor_name: &str,
@@ -284,7 +247,6 @@ pub fn apply_recovery_extension(
     )
 }
 
-/// `sqlite_authority._apply_portable_recovery_extension`.
 pub fn apply_portable_recovery_extension(connection: &Connection) -> StoreResult<()> {
     apply_recovery_extension(connection, LIFECYCLE_EXTENSION_NAME, &digests().lifecycle_extension)
 }
@@ -294,7 +256,6 @@ const PURGE_OPERATION_COLUMNS: &str =
      semantic_payload_sha256, result_json, basis_turn_id, basis_lock_id, \
      basis_revision, resulting_revision FROM campaign_operations";
 
-/// `sqlite_campaign.apply_purge_extension`.
 pub fn apply_purge_extension(connection: &Connection) -> StoreResult<()> {
     let columns = column_names(connection, "campaign_operations")?;
     let not_null =
@@ -337,18 +298,17 @@ pub fn apply_purge_extension(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
-/// `tuple(str(row[0]).casefold() for row in PRAGMA integrity_check) == ("ok",)`.
 fn integrity_ok(connection: &Connection) -> StoreResult<bool> {
     let rows = all_rows(connection, "PRAGMA integrity_check")?;
     Ok(rows.len() == 1 && casefold_equals(&stored_text(&rows[0][0])?, "ok"))
 }
 
-/// `str(text).casefold() == ascii`, as Python compares `PRAGMA journal_mode`.
+/// A case-insensitive (Unicode case folding) comparison with an ASCII name, as `PRAGMA
+/// journal_mode` answers are compared.
 pub(crate) fn casefold_equals(text: &str, ascii: &str) -> bool {
     sylvia_base::text::casefold(text) == ascii
 }
 
-/// `sqlite_state_ownership._TRIGGER_NAMES`.
 pub const TRIGGER_NAMES: [&str; 6] = [
     "campaign_state_owner_delete_requires_empty",
     "campaign_state_owner_immutable",
@@ -358,12 +318,10 @@ pub const TRIGGER_NAMES: [&str; 6] = [
     "mutation_requires_matching_namespace_owner",
 ];
 
-/// `sqlite_mechanics_choice.apply_migration`.
 pub fn apply_mechanics_choice_migration(connection: &Connection) -> StoreResult<()> {
     execute_statements(connection, sql::MIGRATION_7)
 }
 
-/// `sqlite_draft_lifecycle.apply_migration`.
 pub fn apply_draft_lifecycle_migration(connection: &Connection) -> StoreResult<()> {
     let before_operations = all_rows(connection, "SELECT * FROM campaign_operations ORDER BY operation_id")?;
     let before_constructions =
@@ -387,13 +345,11 @@ pub fn apply_draft_lifecycle_migration(connection: &Connection) -> StoreResult<(
     Ok(())
 }
 
-/// `sqlite_reasoning.apply_migration`.
 pub fn apply_reasoning_migration(connection: &Connection) -> StoreResult<()> {
     connection.execute(sql::MIGRATION_11, [])?;
     Ok(())
 }
 
-/// `sqlite_effort.apply_migration`.
 pub fn apply_effort_migration(connection: &Connection) -> StoreResult<()> {
     execute_statements(connection, sql::MIGRATION_12)
 }
@@ -401,7 +357,6 @@ pub fn apply_effort_migration(connection: &Connection) -> StoreResult<()> {
 /// One table's normalized identity: `(name, " ".join(sql.split()).casefold())`.
 pub type SchemaIdentity = Vec<(String, String)>;
 
-/// `sqlite_authority._schema_identity`.
 pub fn schema_identity_of(connection: &Connection) -> StoreResult<SchemaIdentity> {
     let mut statement = connection.prepare(
         "SELECT name, sql FROM sqlite_master \
@@ -415,7 +370,6 @@ pub fn schema_identity_of(connection: &Connection) -> StoreResult<SchemaIdentity
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
-/// `sqlite_state_ownership.trigger_identity`.
 pub fn trigger_identity_of(connection: &Connection) -> StoreResult<SchemaIdentity> {
     let placeholders = vec!["?"; TRIGGER_NAMES.len()].join(",");
     let mut statement = connection.prepare(&format!(
@@ -429,7 +383,6 @@ pub fn trigger_identity_of(connection: &Connection) -> StoreResult<SchemaIdentit
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
-/// `sqlite_state_ownership.EXPECTED_TRIGGER_IDENTITY`.
 pub fn expected_trigger_identity() -> &'static SchemaIdentity {
     static IDENTITY: OnceLock<SchemaIdentity> = OnceLock::new();
     IDENTITY.get_or_init(|| {
@@ -440,45 +393,30 @@ pub fn expected_trigger_identity() -> &'static SchemaIdentity {
     })
 }
 
-/// The schema states `_verify_exact_schema_identity` recognises, one per Python
-/// `_EXPECTED_*_SCHEMA_IDENTITY` constant.
+/// The schema states the exact identity check recognises, oldest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Known {
-    /// `_EXPECTED_SCHEMA_IDENTITY` (schema 3).
+    /// Schema 3.
     Base,
-    /// `_EXPECTED_SESSION_SCHEMA_IDENTITY` (schema 4).
+    /// Schema 4.
     Session,
-    /// `_EXPECTED_PREDECESSOR_CAMPAIGN_SCHEMA_IDENTITY`.
     PredecessorCampaign,
-    /// `_EXPECTED_PROBE01_CAMPAIGN_SCHEMA_IDENTITY`.
     Probe01Campaign,
-    /// `_EXPECTED_CAMPAIGN_SCHEMA_IDENTITY` (W11 schema 5).
+    /// Schema 5.
     Campaign,
-    /// `_EXPECTED_W12_CAMPAIGN_SCHEMA_IDENTITY`.
     W12Campaign,
-    /// `_EXPECTED_PURGE_CAMPAIGN_SCHEMA_IDENTITY`.
     PurgeCampaign,
-    /// `_EXPECTED_STATE_OWNERSHIP_SCHEMA_IDENTITY`.
     StateOwnership,
-    /// `_EXPECTED_PURGE_STATE_OWNERSHIP_SCHEMA_IDENTITY`.
     PurgeStateOwnership,
-    /// `_EXPECTED_MECHANICS_CHOICE_SCHEMA_IDENTITY`.
     MechanicsChoice,
-    /// `_EXPECTED_PURGE_MECHANICS_CHOICE_SCHEMA_IDENTITY`.
     PurgeMechanicsChoice,
-    /// `_EXPECTED_BUILDER_CHAT_SCHEMA_IDENTITY`.
     BuilderChat,
-    /// `_EXPECTED_PURGE_BUILDER_CHAT_SCHEMA_IDENTITY`.
     PurgeBuilderChat,
-    /// `_EXPECTED_CONTINUITY_SCHEMA_IDENTITY`.
     Continuity,
-    /// `_EXPECTED_PURGE_CONTINUITY_SCHEMA_IDENTITY`.
     PurgeContinuity,
-    /// `_EXPECTED_DRAFT_LIFECYCLE_SCHEMA_IDENTITY`.
     DraftLifecycle,
-    /// `_EXPECTED_REASONING_SCHEMA_IDENTITY`.
     Reasoning,
-    /// `_EXPECTED_EFFORT_SCHEMA_IDENTITY` (schema 12, current).
+    /// Schema 12, the current one.
     Effort,
 }
 
@@ -505,7 +443,7 @@ impl Known {
         Known::Effort,
     ];
 
-    /// The key `sql/generate_sql.py` gives this state.
+    /// This state's key in the recorded schema vectors.
     pub fn vector_key(self) -> &'static str {
         match self {
             Known::Base => "base",
@@ -529,7 +467,7 @@ impl Known {
         }
     }
 
-    /// The `_expected_schema_identity(...)` arguments behind this state.
+    /// The optional parts this state's schema has.
     fn include(self) -> Include {
         let sessions = Include { sessions: true, ..Include::default() };
         let campaign = Include { campaign: true, lifecycle: true, ..sessions };
@@ -563,7 +501,7 @@ impl Known {
         }
     }
 
-    /// The identity, built once in an in-memory database as Python builds it at import.
+    /// The identity, built once in an in-memory database.
     pub fn identity(self) -> &'static SchemaIdentity {
         static IDENTITIES: OnceLock<Vec<SchemaIdentity>> = OnceLock::new();
         let all = IDENTITIES.get_or_init(|| {
@@ -596,7 +534,6 @@ struct Include {
     effort: bool,
 }
 
-/// `sqlite_authority._expected_schema_identity`.
 fn expected_schema_identity(include: Include) -> StoreResult<SchemaIdentity> {
     let connection = Connection::open_in_memory()?;
     execute_script(&connection, sql::MIGRATION_1)?;
@@ -645,7 +582,7 @@ fn expected_schema_identity(include: Include) -> StoreResult<SchemaIdentity> {
     schema_identity_of(&connection)
 }
 
-/// The vectors' digest of an identity: table count and SHA-256 of `json.dumps(identity)`.
+/// The vectors' digest of an identity: table count and SHA-256 of the identity's default JSON text.
 pub fn identity_digest(identity: &SchemaIdentity) -> (usize, String) {
     let value = Json::Array(
         identity

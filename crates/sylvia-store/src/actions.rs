@@ -1,15 +1,9 @@
-//! The turns-and-actions family: `commit_action`, the TURN operations and the receipt reads of
-//! `SQLiteAuthorityStore`, with their reads, writes, retry and conflict behaviour.
-//!
-//! Python: `sqlite_authority.py` (`commit_action`, `open_turn`, `current_open_turn`,
-//! `complete_turn`, `turn_is_completed`, `action_receipt`, `idempotency_hit`, `action_hit`),
-//! `sqlite_session.require_active_campaign` and `sqlite_state_ownership.owner_for_mutation`.
+//! The turns-and-actions family: committing an action, the TURN operations and the receipt reads,
+//! with their reads, writes, retry and conflict behaviour.
 //!
 //! A commit may resolve a pending mechanics choice ([`CommitAction::choice_resolution`]) and
 //! replace live characters (the outcome's participant mutations, checked again by
-//! `_validate_participant_mutations` and recorded as `participant_updated` consequences). Not yet
-//! ported: Campaign File command batches, which Python's `commit_action` takes as an optional
-//! argument; [`CommitAction`] has no field for them yet.
+//! [`validate_participant_mutations`] and recorded as `participant_updated` consequences).
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::current_package_ids;
@@ -25,15 +19,15 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::state_ownership::owner_matches_package_lock;
 
-/// One of Python's `AuthorityError` classes, through lane 1's constructor; `code` is the
-/// class's code, checked here so a call site cannot drift from it.
+/// One of the domain's authority error classes; `code` is the class's code, checked here so a call
+/// site cannot drift from it.
 fn coded(kind: &'static str, code: &str, message: &str) -> StoreError {
     let error = crate::error::authority_coded(kind, message);
     debug_assert_eq!(error.code, code, "{kind}'s code");
     StoreError::Coded(error)
 }
 
-/// One `commit_action` call: Python's keyword arguments without the not-yet-ported ones.
+/// One action to commit.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CommitAction {
     pub campaign_id: String,
@@ -80,20 +74,19 @@ enum Resolution {
     },
 }
 
-/// `IdempotencyHit`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct IdempotencyHit {
     pub payload_hash: String,
     pub receipt: ActionReceipt,
 }
 
-/// `Enum(str(value))`; Python raises `ValueError` for an unknown value.
+/// A stored enum value; an unknown one is a value refusal.
 fn parse_enum<T>(value: &Value, parse: fn(&str) -> Option<T>, name: &str) -> StoreResult<T> {
     let text = stored_text(value)?;
     parse(&text).ok_or_else(|| value_error(format!("'{text}' is not a valid {name}")))
 }
 
-/// The receipt Python builds from an `actions` or `idempotency_records` row.
+/// The receipt of an `actions` or `idempotency_records` row.
 fn receipt_from(campaign_id: &str, row: &[Value]) -> StoreResult<ActionReceipt> {
     Ok(ActionReceipt {
         campaign_id: campaign_id.to_owned(),
@@ -119,7 +112,6 @@ fn one_row(
     Ok(row)
 }
 
-/// `sqlite_state_ownership.package_uses_content_declarations`.
 pub(crate) fn package_uses_content_declarations(
     connection: &Connection,
     id: &str,
@@ -262,7 +254,7 @@ pub(crate) struct MutationActor<'a> {
     pub package_sha256: &'a str,
 }
 
-/// `sqlite_state_ownership.owner_for_mutation`: the existing owner, or one new actor claim.
+/// The existing owner, or one new actor claim.
 pub(crate) fn owner_for_mutation(
     connection: &Connection,
     actor: &MutationActor<'_>,
@@ -308,8 +300,7 @@ pub(crate) fn owner_for_mutation(
 }
 
 impl AuthorityStore {
-    /// `commit_action`: one atomic action at the expected revision, or the stored receipt of
-    /// an idempotent replay.
+    /// One atomic action at the expected revision, or the stored receipt of an idempotent replay.
     pub fn commit_action(&self, command: &CommitAction) -> StoreResult<ActionReceipt> {
         if !canonical_payload_is_safe(&Json::Object(command.parameters.clone()))
             || !mechanic_outcome_is_safe(&command.outcome)
@@ -673,7 +664,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `open_turn`: one new TURN after the previous one reached a checkpoint.
+    /// One new TURN after the previous one reached a checkpoint.
     pub fn open_turn(&self, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
         self.in_immediate(|connection| {
             require_active_campaign(connection, campaign_id)?;
@@ -706,7 +697,6 @@ impl AuthorityStore {
         })
     }
 
-    /// `current_open_turn`.
     pub fn current_open_turn(&self, campaign_id: &str) -> StoreResult<Option<String>> {
         let connection = self.connect()?;
         let row = one_row(
@@ -717,13 +707,12 @@ impl AuthorityStore {
         row.map(|row| stored_text(&row[0])).transpose()
     }
 
-    /// `complete_turn`.
     pub fn complete_turn(&self, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
         self.in_immediate(|connection| complete_open_turn(connection, campaign_id, turn_id))
     }
 
-    /// Stop Session's end of the DM's open TURN (#779): settle each stopped attempt on it that
-    /// follows a committed action (`settle_stopped_interruptions`), then complete it as
+    /// Stop Session's end of the DM's open TURN: settle each stopped attempt on it that follows a
+    /// committed action (`settle_stopped_interruptions`), then complete it as
     /// [`Self::complete_turn`] does, in one transaction.
     pub fn stop_turn(&self, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
         self.in_immediate(|connection| {
@@ -737,7 +726,6 @@ impl AuthorityStore {
         })
     }
 
-    /// `turn_is_completed`.
     pub fn turn_is_completed(&self, campaign_id: &str, turn_id: &str) -> StoreResult<bool> {
         let connection = self.connect()?;
         let Some(row) = one_row(
@@ -751,7 +739,6 @@ impl AuthorityStore {
         Ok(text_is(&row[0], TurnStatus::Completed.as_str()))
     }
 
-    /// `idempotency_hit`.
     pub fn idempotency_hit(&self, campaign_id: &str, key: &str) -> StoreResult<Option<IdempotencyHit>> {
         self.hit(
             "SELECT payload_hash, action_id, status, result_json, resulting_revision \
@@ -761,7 +748,6 @@ impl AuthorityStore {
         )
     }
 
-    /// `action_hit`.
     pub fn action_hit(&self, campaign_id: &str, action_id: &str) -> StoreResult<Option<IdempotencyHit>> {
         self.hit(
             "SELECT payload_hash, action_id, status, result_json, resulting_revision \
@@ -771,7 +757,6 @@ impl AuthorityStore {
         )
     }
 
-    /// `action_receipt`.
     pub fn action_receipt(&self, campaign_id: &str, action_id: &str) -> StoreResult<ActionReceipt> {
         match self.action_hit(campaign_id, action_id)? {
             Some(hit) => Ok(hit.receipt),
@@ -838,10 +823,8 @@ fn complete_open_turn(connection: &Connection, campaign_id: &str, turn_id: &str)
     Ok(())
 }
 
-/// `_validate_participant_mutations(connection, campaign_id, package_id, package_version,
-/// package_sha256, outcome)`: each live replacement's participant must be validated, still owned
-/// by the acting exact Ruleset through its schema's lineage, and the new data must match the
-/// participant's exact schema.
+/// Each live replacement's participant must be validated, still owned by the acting exact Ruleset
+/// through its schema's lineage, and the new data must match the participant's exact schema.
 pub(crate) fn validate_participant_mutations(
     connection: &rusqlite::Connection,
     actor: &MutationActor<'_>,
@@ -887,9 +870,7 @@ pub(crate) fn validate_participant_mutations(
     Ok(())
 }
 
-/// `sqlite_packages.participant_owner_is_current(connection, campaign_id=..., source_identity=...,
-/// actor_identity=..., kind=..., schema_id=..., schema_sha256=...)`: the acting package is the
-/// current exact authority along the participant's committed lineage, and every package on that
+/// Whether the acting package is the current exact authority along the participant's committed lineage, and every package on that
 /// lineage still declares the participant's unchanged character contract.
 fn participant_owner_is_current(
     connection: &rusqlite::Connection,

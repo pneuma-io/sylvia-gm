@@ -1,9 +1,5 @@
-//! Campaign reads: the campaign rail (`campaign_index`) and the stored records it projects.
-//!
-//! Python: `SQLiteAuthorityStore.campaign_index` and `CampaignIndexRecord`;
-//! `sqlite_packages` (`read_lock_record`, `current_lock_record`,
-//! `_package_lock_from_membership_rows`, `_manifest_from_identity`, `exact_manifest`);
-//! `sqlite_session` (`session_from_row`, `handoff_from_row`, `interview_name`).
+//! Campaign reads: the campaign rail (`campaign_index`) and the stored records it projects, with
+//! the lock, manifest, session and handoff records they read.
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{rejected, StoreError, StoreResult};
@@ -39,12 +35,11 @@ pub struct CampaignIndexRecord {
     pub interview_name: Option<String>,
 }
 
-/// `sqlite_packages._parse`: `parse_canonical_json_bytes` with its default label.
+/// `parse_canonical_json_bytes` with its default label.
 pub(crate) fn parse_canonical(text: &str) -> StoreResult<Json> {
     Ok(parse_canonical_json_bytes(text.as_bytes(), DEFAULT_LABEL, JsonShapeLimits::NONE)?)
 }
 
-/// `sqlite_campaign._parse_mapping`.
 pub(crate) fn parse_mapping(text: &str) -> StoreResult<sylvia_base::JsonMap> {
     match parse_canonical(text)? {
         Json::Object(map) => Ok(map),
@@ -52,14 +47,14 @@ pub(crate) fn parse_mapping(text: &str) -> StoreResult<sylvia_base::JsonMap> {
     }
 }
 
-/// `_manifest_from_json`: `manifest_from_record` of the parsed text, reused by its exact text
-/// (`lru_cache(maxsize=64)`, [`crate::manifest_reuse`]).
+/// `manifest_from_record` of the parsed text, reused by its exact text (`lru_cache(maxsize=64)`,
+/// [`crate::manifest_reuse`]).
 pub(crate) fn manifest_from_json(text: &str) -> StoreResult<std::sync::Arc<PackageManifest>> {
     crate::manifest_reuse::manifests()
         .get_or_parse(text, |text| Ok(manifest_from_record(&parse_canonical(text)?, None)?))
 }
 
-/// `_manifest_from_identity`: the exact published manifest, parsed as `manifest_from_record`.
+/// The exact published manifest, parsed as `manifest_from_record`.
 pub(crate) fn manifest_from_identity(
     connection: &Connection,
     identity: (&str, &str, &str),
@@ -89,7 +84,6 @@ pub(crate) fn shared_manifest_from_identity(
     }
 }
 
-/// `_package_lock_from_membership_rows`.
 pub(crate) fn package_lock_from_memberships(
     connection: &Connection,
     rows: &[Vec<Value>],
@@ -173,7 +167,6 @@ pub(crate) fn package_lock_from_memberships(
     Ok(PackageLock::new(entries)?)
 }
 
-/// `sqlite_packages.read_lock_record`.
 pub fn read_lock_record(connection: &Connection, lock_id: &str) -> StoreResult<PackageLockRecord> {
     let (columns, rows) =
         named_rows(connection, "SELECT * FROM campaign_locks WHERE lock_id = ?", &[&lock_id])?;
@@ -203,7 +196,6 @@ pub fn read_lock_record(connection: &Connection, lock_id: &str) -> StoreResult<P
     })
 }
 
-/// `sqlite_packages.current_lock_record`.
 pub fn current_lock_record(connection: &Connection, campaign_id: &str) -> StoreResult<PackageLockRecord> {
     let lock: Option<Value> = connection
         .query_row("SELECT current_lock_id FROM campaigns WHERE campaign_id = ?", [campaign_id], |row| {
@@ -245,7 +237,6 @@ fn all_rows_with(
     Ok(rows.collect::<Result<Vec<Vec<Value>>, _>>()?)
 }
 
-/// `sqlite_session.session_from_row`.
 pub(crate) fn session_from_row(row: &Named<'_>) -> StoreResult<SessionRecord> {
     let scope = match sylvia_base::json::loads(&row.text("scope_json")?).map_err(crate::error::json_error)? {
         Json::Array(items) => items.iter().map(json_string).collect::<StoreResult<_>>()?,
@@ -291,7 +282,6 @@ pub(crate) fn python_type(value: &Json) -> &'static str {
     }
 }
 
-/// `sqlite_session.handoff_from_row`.
 pub(crate) fn handoff_from_row(row: &Named<'_>) -> StoreResult<BuilderDMHandoff> {
     let safe_payload = session_payload(&row.text("safe_payload_json")?)?;
     let mut expected = JsonMap::new();
@@ -339,7 +329,7 @@ pub(crate) fn handoff_from_row(row: &Named<'_>) -> StoreResult<BuilderDMHandoff>
     })?)
 }
 
-/// `sqlite_session.interview_name`: the accepted campaign name of a default-titled Interview.
+/// The accepted campaign name of a default-titled Interview.
 fn interview_name(
     connection: &Connection,
     session_id: &str,
@@ -383,7 +373,7 @@ fn interview_name(
 }
 
 impl AuthorityStore {
-    /// `campaign_index`: the campaign rail by case-insensitive name, exact name, then identity.
+    /// The campaign rail by case-insensitive name, exact name, then identity.
     pub fn campaign_index(&self) -> StoreResult<Vec<CampaignIndexRecord>> {
         let connection = self.connect_read_only()?;
         connection.execute_batch("BEGIN")?;

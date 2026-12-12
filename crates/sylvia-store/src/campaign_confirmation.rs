@@ -1,15 +1,8 @@
-//! Confirming a NEW CAMPAIGN and completing its construction, in the store
-//! (`SQLiteAuthorityStore.confirm_new_campaign`, `complete_campaign_construction` and
-//! `campaign_confirmation`), and the owner's prepared-start fence
-//! (`AuthorityOwner._ready_campaign_lock` and `_rejected_ready_campaign_operations`, with
-//! `ready_campaign_start_work`, `_assert_campaign_creation_not_rejected`,
-//! `reject_uncreated_ready_campaign` and `campaign_confirmation`).
+//! Confirming a NEW CAMPAIGN and completing its construction, in the store, and the owner's
+//! prepared-start fence (identities refused without creating a campaign).
 //!
 //! The application halves are `sylvia_app::authority::campaign_creation`. Beginning construction
 //! is `guided_start`, which the guided Interview shares.
-//!
-//! Python's `_before_construction_commit` is a fault-injection hook that does nothing outside its
-//! tests, so nothing runs in its place.
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{authority, rejected, StoreError, StoreResult};
@@ -38,14 +31,13 @@ use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::session::{SessionRecord, SessionStatus};
 use tokio::sync::OwnedMutexGuard;
 
-/// The fence held, as `with self._operation(), self._ready_campaign_lock:` holds it.
+/// The operation fence and the ready-campaign lock, held together.
 pub struct ReadyStartWork {
     rejected: OwnedMutexGuard<BTreeSet<String>>,
     _operation: OperationGuard,
 }
 
 impl ReadyStartWork {
-    /// `_assert_campaign_creation_not_rejected(operation_id)`.
     pub fn assert_not_rejected(&self, operation_id: &str) -> StoreResult<()> {
         if self.rejected.contains(operation_id) {
             return Err(rejected(
@@ -67,26 +59,25 @@ impl StoreHandle {
         Ok(ReadyStartWork { rejected, _operation: operation })
     }
 
-    /// `AuthorityOwner.ready_campaign_start_work(operation_id)`: the fence held, refusing an
-    /// identity already rejected. The start's work runs while the returned value is held; hand it
-    /// to `confirm_new_campaign`, which would otherwise take the fence again (Python's lock is
-    /// reentrant).
+    /// The fence held, refusing an identity already rejected. The start's work runs while the
+    /// returned value is held; hand it to `confirm_new_campaign`, which would otherwise take the
+    /// fence again and wait on itself.
     pub async fn ready_campaign_start_work(&self, operation_id: &str) -> StoreResult<ReadyStartWork> {
         let held = self.hold_ready_campaigns().await?;
         held.assert_not_rejected(operation_id)?;
         Ok(held)
     }
 
-    /// `AuthorityOwner.reject_uncreated_ready_campaign`: fence a rejected identity before
-    /// reporting its absence, unless it already confirmed a campaign.
+    /// Fence a rejected identity before reporting its absence, unless it already confirmed a
+    /// campaign.
     pub async fn reject_uncreated_ready_campaign(&self, operation_id: &str) -> StoreResult<bool> {
         let mut held = self.hold_ready_campaigns().await?;
         self.reject_uncreated_ready_campaign_held(&mut held, operation_id).await
     }
 
     /// `reject_uncreated_ready_campaign` inside a prepared start that already holds the fence
-    /// (`with owner.ready_campaign_start_work(id):`; Python's lock is reentrant): the operation
-    /// guard and the confirmation check, then the identity fenced in the held set.
+    /// ([`Self::ready_campaign_start_work`]): the operation guard and the confirmation check, then
+    /// the identity fenced in the held set.
     pub async fn reject_uncreated_ready_campaign_held(
         &self,
         held: &mut ReadyStartWork,
@@ -100,8 +91,7 @@ impl StoreHandle {
         Ok(true)
     }
 
-    /// `AuthorityOwner.campaign_confirmation`: the identity check (a `ValueError` Python does not
-    /// catch), then the store's read.
+    /// The identity check (an invalid identity is a fault), then the store's read.
     pub async fn campaign_confirmation(
         &self,
         operation_id: &str,
@@ -137,8 +127,7 @@ pub struct CompleteConstruction<'a> {
 }
 
 impl AuthorityStore {
-    /// `campaign_confirmation`: the saved confirmation, on a read-only connection; none before
-    /// the campaign schema exists.
+    /// The saved confirmation, on a read-only connection; none before the campaign schema exists.
     pub fn campaign_confirmation(&self, operation_id: &str) -> StoreResult<Option<CampaignConfirmation>> {
         let connection = self.connect_read_only()?;
         let version = crate::verify::verify_exact_schema_identity(&connection, None)?;
@@ -157,8 +146,8 @@ impl AuthorityStore {
         }
     }
 
-    /// `confirm_new_campaign`: create the campaign, its initial basis, its construction authority
-    /// and its receipt in one transaction.
+    /// Create the campaign, its initial basis, its construction authority and its receipt in one
+    /// transaction.
     pub fn confirm_new_campaign(
         &self,
         confirm: &ConfirmNewCampaign<'_>,
@@ -305,8 +294,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `complete_campaign_construction`: commit the lane-neutral canonical representation on the
-    /// begun exact basis.
+    /// Commit the lane-neutral canonical representation on the begun exact basis.
     pub fn complete_campaign_construction(
         &self,
         complete: &CompleteConstruction<'_>,

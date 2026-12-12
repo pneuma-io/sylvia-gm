@@ -924,7 +924,7 @@ fn append_initial(
 }
 
 /// One record a handoff seeds beside the accepted Plan's: its identity, its kind (`entity` or
-/// `fact`) and payload. A No Ruleset campaign's party arrives this way (#571).
+/// `fact`) and payload. A No Ruleset campaign's party arrives this way.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InitialRecord {
     pub record_id: String,

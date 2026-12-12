@@ -1,9 +1,8 @@
 //! Owner-level Builder chat rename and delete on the lane registry.
 //!
-//! The paired run (`tests/vectors/builder_chat_owner`, written by
-//! `generate_builder_chat_owner_runs.py`) replays Python's `AuthorityOwner` operations through the
+//! The recorded run (`tests/vectors/builder_chat_owner`) replays the owner operations through the
 //! store handle: identity and confirmation refusals, the busy owner lane, and the store's own
-//! outcomes, then compares the database with Python's. The concurrency tests show the lanes'
+//! outcomes, then compares the database with the recorded one. The concurrency tests show the lanes'
 //! waiting behaviour, which a recorded run cannot: a held owner lane makes a delete refuse at
 //! once, and a held session lane makes a rename or delete wait until it is released.
 
@@ -101,7 +100,7 @@ fn check(label: &str, got: StoreResult<Json>, want: &Json) {
                 panic!("{label}: Rust fault {error:?}, Python {want}")
             };
             assert_eq!(coded.error_type, kind.as_str(), "{label}: type");
-            // Python's ValueError carries no code; its owner replies `command_rejected`.
+            // A value refusal carries no code; the owner replies `command_rejected`.
             let code = want["code"].as_str().unwrap_or("command_rejected");
             assert_eq!(coded.code, code, "{label}: code");
             assert_eq!(coded.message, want["message"].as_str().unwrap(), "{label}: message");
@@ -149,7 +148,7 @@ async fn held_owner_lane_refuses_delete_and_does_not_hold_up_rename() {
             .expect("a busy delete is refused at once, never queued")
             .unwrap_err();
     assert_eq!(refused.rejection().unwrap().code, "builder_chat_work_in_progress");
-    // Rename takes only the session lane, as Python's does.
+    // Rename takes only the session lane.
     let renamed = tokio::time::timeout(NEVER, handle.rename_builder_chat("chat-a", "While busy", false))
         .await
         .expect("rename does not wait for the owner lane")

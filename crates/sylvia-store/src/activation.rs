@@ -1,14 +1,11 @@
-//! Package activation, the store half: `sqlite_packages.activation_hit` and `commit_activation`
-//! (with `_new_activation_state_identity` and `_lock_legacy_representation`),
-//! `sqlite_state_ownership.activation_owner`, and `SQLiteAuthorityStore.activation_hit`,
-//! `activation_basis`, `_activation_old_authority_is_intact` and `commit_package_activation`.
+//! Package activation, the store half: the stored activation receipt, the activation basis, the
+//! commit with its replacement state ownership, and resolving an uncertain commit.
 //!
-//! `commit_package_activation` resolves a commit that raised the way Python does: a durable
+//! `commit_package_activation` resolves a commit that failed: a durable
 //! activation row with this payload is the committed result (`durable_commit_resolved`); old
 //! authority left exactly as it was is `activation_commit_rolled_back`; anything else is
 //! `activation_commit_uncertain`. The faults `before_activation_commit`, `activation_commit`
-//! (in place of `COMMIT`) and `after_activation_commit` stand in for Python's
-//! `_before_activation_commit`, a commit that raises, and `_after_activation_commit`.
+//! (in place of `COMMIT`) and `after_activation_commit` exercise each case.
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::{current_lock_record, read_lock_record};
@@ -29,7 +26,7 @@ use sylvia_domain::package_library::{
     ActivationResult, ActivationStatus, CandidateStatus, PackageCandidate, PackageLockRecord,
 };
 
-/// `sqlite_packages.activation_hit`: the stored result and its payload hash.
+/// The stored result and its payload hash.
 pub fn activation_hit(
     connection: &Connection,
     activation_id: &str,
@@ -50,7 +47,7 @@ fn migration_invalid(message: &str) -> StoreError {
     rejected(message, "migration_invalid")
 }
 
-/// `_prefix_matches`: the package ids that own `namespace` (equal, or a dotted prefix).
+/// The package ids that own `namespace` (equal, or a dotted prefix).
 fn prefix_matches<'a>(package_ids: &[&'a str], namespace: &str) -> Vec<&'a str> {
     package_ids
         .iter()
@@ -61,7 +58,7 @@ fn prefix_matches<'a>(package_ids: &[&'a str], namespace: &str) -> Vec<&'a str> 
         .collect()
 }
 
-/// `sqlite_state_ownership.activation_owner`: replacement ownership under the new lock.
+/// Replacement ownership under the new lock.
 pub fn activation_owner(
     package_lock: &PackageLock,
     namespace: &str,
@@ -86,7 +83,7 @@ pub fn activation_owner(
     }
 }
 
-/// `_new_activation_state_identity`: a new relational key from one exact package id.
+/// A new relational key from one exact package id.
 fn new_activation_state_identity(
     flat_key: &str,
     package_lock: &PackageLock,
@@ -110,7 +107,7 @@ fn new_activation_state_identity(
     Ok((namespace.to_owned(), key.to_owned()))
 }
 
-/// One `commit_activation` call: Python's keyword arguments.
+/// One activation to commit.
 #[derive(Debug, Clone, Copy)]
 pub struct ActivationCommit<'a> {
     pub campaign_id: &'a str,
@@ -138,7 +135,7 @@ fn completed_turn(connection: &Connection, campaign_id: &str) -> StoreResult<boo
         .is_some())
 }
 
-/// `sqlite_packages.commit_activation`, inside the caller's transaction.
+/// Commits a package activation inside the caller's transaction.
 pub fn commit_activation(
     connection: &Connection,
     commit: &ActivationCommit<'_>,
@@ -384,12 +381,11 @@ fn read_transaction<T>(connection: &Connection, body: impl FnOnce() -> StoreResu
 }
 
 impl AuthorityStore {
-    /// `activation_hit`: the stored result for `activation_id` and its payload hash.
+    /// The stored result for `activation_id` and its payload hash.
     pub fn activation_hit(&self, activation_id: &str) -> StoreResult<Option<(String, ActivationResult)>> {
         activation_hit(&self.connect()?, activation_id)
     }
 
-    /// `activation_basis(campaign_id, candidate_id)`.
     pub fn activation_basis(&self, campaign_id: &str, candidate_id: &str) -> StoreResult<ActivationBasis> {
         let connection = self.connect()?;
         read_transaction(&connection, || {
@@ -411,8 +407,8 @@ impl AuthorityStore {
         })
     }
 
-    /// `_activation_old_authority_is_intact`: no activation row, and the campaign's revision,
-    /// lock and state exactly as before. Any read failure is `false`.
+    /// No activation row, and the campaign's revision, lock and state exactly as before. Any read
+    /// failure is `false`.
     fn activation_old_authority_is_intact(
         &self,
         campaign_id: &str,
@@ -452,8 +448,8 @@ impl AuthorityStore {
         intact
     }
 
-    /// `commit_package_activation(...)`: the activation in one immediate transaction, with a
-    /// commit that raised resolved as Python resolves it (see the module note).
+    /// The activation in one immediate transaction, with a failed commit resolved (see the module
+    /// note).
     pub fn commit_package_activation(&self, commit: &ActivationCommit<'_>) -> StoreResult<ActivationResult> {
         let connection = self.connect()?;
         let mut commit_started = false;
@@ -525,8 +521,7 @@ impl AuthorityStore {
             Ok(result) => {
                 if let Some(fault) = &self.faults.after_activation_commit {
                     if fault().is_err() {
-                        // Python's inner handler: the durable result, else `uncertain`, which its
-                        // outer handler then resolves again.
+                        // The durable result, else `uncertain`, which is then resolved again.
                         return match resolved(self)? {
                             Some(result) => Ok(result),
                             None => after_commit_failure(),

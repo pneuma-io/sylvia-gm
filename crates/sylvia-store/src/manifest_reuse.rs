@@ -1,18 +1,16 @@
-//! `sqlite_packages._manifest_from_json`'s `functools.lru_cache(maxsize=64)`: an exact published
-//! manifest's parse, reused by its exact canonical text.
+//! An exact published manifest's parse, reused by its exact canonical text.
 //!
 //! A manifest is immutable for its text, so an earlier parse is the value a fresh parse would
-//! give; callers still read the current database rows (status, identity) first, as in Python. As
-//! with `lru_cache`, at most [`MAXIMUM_MANIFESTS`] are kept, the least recently used is evicted
-//! first, and a parse that fails is never kept. There is one cache per process, as Python's is
-//! module-level. It changes only how long a read takes, never what it answers: without it every
-//! snapshot parsed SRD Lite's whole manifest (about 700 KB) once per lock entry.
+//! give; callers still read the current database rows (status, identity) first. At most
+//! [`MAXIMUM_MANIFESTS`] are kept, the least recently used is evicted first, and a parse that
+//! fails is never kept. There is one cache per process. It changes only how long a read takes,
+//! never what it answers: without it every snapshot parsed SRD Lite's whole manifest (about
+//! 700 KB) once per lock entry.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use sylvia_domain::package_library::PackageManifest;
 
-/// `lru_cache(maxsize=64)`.
 pub const MAXIMUM_MANIFESTS: usize = 64;
 
 /// Parses kept by their exact text, in least recently used order.
@@ -84,7 +82,7 @@ impl<T> ManifestReuse<T> {
     }
 }
 
-/// The process's one cache (`_manifest_from_json`'s).
+/// The process's one cache.
 pub fn manifests() -> &'static ManifestReuse<PackageManifest> {
     static CACHE: OnceLock<ManifestReuse<PackageManifest>> = OnceLock::new();
     CACHE.get_or_init(|| ManifestReuse::new(MAXIMUM_MANIFESTS))

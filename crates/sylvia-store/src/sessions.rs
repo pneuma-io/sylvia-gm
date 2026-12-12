@@ -1,16 +1,8 @@
 //! Sessions and messages, part 1: agent sessions, standalone Builder chats, message appends and
 //! reads, and the status, model and reasoning-preference updates.
 //!
-//! Python: `sqlite_session.py` (`read_session`, `builder_chat_from_row`, `read_builder_chat(s)`,
-//! `message_from_row`, `read_messages`, `read_context`, `append_message`,
-//! `update_session_status`, `restore_stopped_session`, `insert_builder_chat`,
-//! `rename_builder_chat`, `delete_builder_chat`, `update_session_model`, `insert_session`),
-//! `sqlite_effort.update_preferences`, `builder_workspace_migration.remove_builder_workspace`
-//! and the session operations of `SQLiteAuthorityStore`.
-//!
-//! Part 2 adds `_with_mechanics_activity`, `read_activity_basis`, `read_history_page`,
-//! `plan_from_row`, `read_plan`, `read_handoff`, `require_human_review`, `insert_child_session` and
-//! `return_child_evidence`, with their store operations.
+//! Also here: mechanics activity on messages, activity bases, history pages, Plans and handoffs,
+//! human review, and child sessions with their returned evidence.
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::session_from_row;
@@ -37,7 +29,6 @@ fn table_exists(connection: &Connection, name: &str) -> StoreResult<bool> {
         .is_some())
 }
 
-/// `sqlite_session.builder_chat_from_row`.
 fn builder_chat_from_row(row: &Named<'_>) -> StoreResult<BuilderChatRecord> {
     let preference = |column: &str| -> StoreResult<Option<String>> {
         if row.has(column) {
@@ -64,7 +55,6 @@ fn builder_chat_from_row(row: &Named<'_>) -> StoreResult<BuilderChatRecord> {
     Ok(record)
 }
 
-/// `sqlite_session.read_session`.
 pub(crate) fn read_session(connection: &Connection, session_id: &str) -> StoreResult<SessionRecord> {
     if let Some((columns, values)) =
         first(connection, "SELECT * FROM agent_sessions WHERE session_id = ?", &[&session_id])?
@@ -82,7 +72,6 @@ pub(crate) fn read_session(connection: &Connection, session_id: &str) -> StoreRe
     }
 }
 
-/// `sqlite_session.read_builder_chat`.
 fn read_builder_chat(connection: &Connection, session_id: &str) -> StoreResult<BuilderChatRecord> {
     match first(connection, "SELECT * FROM standalone_builder_chats WHERE session_id = ?", &[&session_id])? {
         Some((columns, values)) => builder_chat_from_row(&Named { columns: &columns, values }),
@@ -90,14 +79,13 @@ fn read_builder_chat(connection: &Connection, session_id: &str) -> StoreResult<B
     }
 }
 
-/// `sqlite_session.read_builder_chats`: newest first.
+/// Newest first.
 pub(crate) fn read_builder_chats(connection: &Connection) -> StoreResult<Vec<BuilderChatRecord>> {
     let (columns, rows) =
         named_rows(connection, "SELECT * FROM standalone_builder_chats ORDER BY created_ordinal DESC", &[])?;
     rows.into_iter().map(|values| builder_chat_from_row(&Named { columns: &columns, values })).collect()
 }
 
-/// `sqlite_session.message_from_row`.
 pub(crate) fn message_from_row(row: &Named<'_>) -> StoreResult<SessionMessage> {
     let canonical_sequence = match row.get("canonical_sequence")? {
         Value::Null => None,
@@ -121,8 +109,7 @@ fn message_table(session: &SessionRecord) -> &'static str {
     }
 }
 
-/// `sqlite_session.read_messages`. Python's decoded-message cache only saves work; every read
-/// still decodes exactly the saved rows, as here.
+/// Every saved message of a session, decoded from its rows.
 pub(crate) fn read_messages(connection: &Connection, session_id: &str) -> StoreResult<Vec<SessionMessage>> {
     let session = read_session(connection, session_id)?;
     let (columns, rows) = named_rows(
@@ -133,7 +120,6 @@ pub(crate) fn read_messages(connection: &Connection, session_id: &str) -> StoreR
     rows.into_iter().map(|values| message_from_row(&Named { columns: &columns, values })).collect()
 }
 
-/// `sqlite_session.append_message`.
 pub(crate) fn append_message(
     connection: &Connection,
     session_id: &str,
@@ -254,7 +240,6 @@ fn store_session(
     Ok(())
 }
 
-/// `sqlite_session.update_session_status`.
 pub(crate) fn update_session_status(
     connection: &Connection,
     session_id: &str,
@@ -278,7 +263,6 @@ pub(crate) fn update_session_status(
     read_session(connection, session_id)
 }
 
-/// `sqlite_session.restore_stopped_session`.
 pub(crate) fn restore_stopped_session(
     connection: &Connection,
     session_id: &str,
@@ -303,7 +287,6 @@ pub(crate) fn restore_stopped_session(
     read_session(connection, session_id)
 }
 
-/// `sqlite_session.update_session_model`.
 fn update_session_model(
     connection: &Connection,
     session_id: &str,
@@ -339,7 +322,6 @@ fn update_session_model(
     read_session(connection, session_id)
 }
 
-/// `sqlite_effort.update_preferences`.
 fn update_preferences(
     connection: &Connection,
     session_id: &str,
@@ -360,7 +342,6 @@ fn update_preferences(
     read_session(connection, session_id)
 }
 
-/// `sqlite_session.insert_builder_chat`.
 pub(crate) fn insert_builder_chat(
     connection: &Connection,
     session_id: &str,
@@ -418,8 +399,7 @@ pub(crate) fn insert_builder_chat(
     Ok(record)
 }
 
-/// `sqlite_session.rename_builder_chat`: a user rename records the preference that protects it
-/// from a later automatic title.
+/// A user rename records the preference that protects it from a later automatic title.
 fn rename_builder_chat(
     connection: &Connection,
     session_id: &str,
@@ -450,7 +430,6 @@ fn rename_builder_chat(
     Ok(updated)
 }
 
-/// `sqlite_session.insert_session`.
 pub(crate) fn insert_session(connection: &Connection, record: &SessionRecord) -> StoreResult<SessionRecord> {
     let fields = record.fields();
     let Some(campaign_id) = fields.campaign_id.as_deref() else {
@@ -527,7 +506,6 @@ pub(crate) fn insert_session(connection: &Connection, record: &SessionRecord) ->
     Ok(record.clone())
 }
 
-/// `builder_workspace_migration._is_link_or_reparse`.
 fn is_link_or_reparse(path: &Path) -> std::io::Result<bool> {
     let metadata = std::fs::symlink_metadata(path)?;
     let link = metadata.file_type().is_symlink();
@@ -542,8 +520,8 @@ fn is_link_or_reparse(path: &Path) -> std::io::Result<bool> {
     }
 }
 
-/// `PureWindowsPath(session_id).is_reserved()` for an identity holding no separator or colon
-/// (CPython 3.12.11, `Lib/pathlib.py`): the part before the first `.`, right-stripped of spaces
+/// Whether an identity holding no separator or colon is a reserved Windows name: the part before
+/// the first `.`, right-stripped of spaces
 /// and upper-cased, is one of Windows' reserved device names.
 fn is_reserved_windows_name(session_id: &str) -> bool {
     const RESERVED: [&str; 30] = [
@@ -585,7 +563,6 @@ fn is_reserved_windows_name(session_id: &str) -> bool {
     RESERVED.contains(&text::upper(name).as_str())
 }
 
-/// `builder_workspace_migration._builder_workspace_path`.
 fn builder_workspace_path(storage_root: &Path, session_id: &str) -> StoreResult<PathBuf> {
     if session_id.is_empty()
         || session_id.ends_with(['.', ' '])
@@ -615,7 +592,6 @@ fn builder_workspace_path(storage_root: &Path, session_id: &str) -> StoreResult<
     Ok(target)
 }
 
-/// `builder_workspace_migration.remove_builder_workspace`.
 fn remove_builder_workspace(storage_root: &Path, session_id: &str) -> StoreResult<()> {
     let target = builder_workspace_path(storage_root, session_id)?;
     if std::fs::symlink_metadata(&target).is_err() {
@@ -645,7 +621,6 @@ fn remove_builder_workspace(storage_root: &Path, session_id: &str) -> StoreResul
 }
 
 impl AuthorityStore {
-    /// `create_agent_session`.
     pub fn create_agent_session(&self, record: &SessionRecord) -> StoreResult<SessionRecord> {
         self.ensure_session_schema()?;
         self.in_immediate(|connection| {
@@ -657,7 +632,6 @@ impl AuthorityStore {
         })
     }
 
-    /// `create_builder_chat`.
     pub fn create_builder_chat(
         &self,
         session_id: &str,
@@ -671,7 +645,6 @@ impl AuthorityStore {
         })
     }
 
-    /// `builder_chat_index`.
     pub fn builder_chat_index(&self) -> StoreResult<Vec<BuilderChatRecord>> {
         self.in_immediate(|connection| {
             self.ensure_campaign_schema(connection)?;
@@ -679,9 +652,9 @@ impl AuthorityStore {
         })
     }
 
-    /// The newest standalone Builder chat a structured No Ruleset Interview launched for its Plan
-    /// (#571): the chat whose `builder_launch_context` says `no_ruleset_plan` and names this
-    /// campaign and parent Interview, found from that evidence alone, without reading any chat.
+    /// The newest standalone Builder chat a structured No Ruleset Interview launched for its Plan:
+    /// the chat whose `builder_launch_context` says `no_ruleset_plan` and names this campaign and
+    /// parent Interview, found from that evidence alone, without reading any chat.
     pub fn latest_no_ruleset_plan_chat(
         &self,
         campaign_id: &str,
@@ -707,7 +680,6 @@ impl AuthorityStore {
         })
     }
 
-    /// `rename_builder_chat`.
     pub fn rename_builder_chat(
         &self,
         session_id: &str,
@@ -720,7 +692,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `delete_builder_chat`: the chat and its workspace go together, or neither does.
+    /// The chat and its workspace go together, or neither does.
     pub fn delete_builder_chat(&self, session_id: &str) -> StoreResult<BuilderChatRecord> {
         let storage_root = self.database_path().parent().map(Path::to_path_buf).unwrap_or_default();
         self.in_immediate(|connection| {
@@ -737,7 +709,6 @@ impl AuthorityStore {
         })
     }
 
-    /// `update_agent_session_reasoning`.
     pub fn update_agent_session_reasoning(
         &self,
         session_id: &str,
@@ -750,7 +721,6 @@ impl AuthorityStore {
         })
     }
 
-    /// `update_agent_session_model`.
     pub fn update_agent_session_model(
         &self,
         session_id: &str,
@@ -761,9 +731,9 @@ impl AuthorityStore {
         self.in_immediate(|connection| update_session_model(connection, session_id, provider_id, model_id))
     }
 
-    /// `resume_agent_session`: reactivate the exact stopped top-level writer session; a DM
-    /// session gets an open TURN, and retryable interruptions with no committed action move to
-    /// it. One that follows a committed action on a completed TURN is settled (#779).
+    /// Reactivate the exact stopped top-level writer session; a DM session gets an open TURN, and
+    /// retryable interruptions with no committed action move to it. One that follows a committed
+    /// action on a completed TURN is settled.
     pub fn resume_agent_session(&self, session_id: &str) -> StoreResult<SessionRecord> {
         self.ensure_session_schema()?;
         self.in_immediate(|connection| {
@@ -790,9 +760,9 @@ impl AuthorityStore {
             }
             let result = restore_stopped_session(connection, session_id)?;
             if fields.role == WriterRole::Dm {
-                // A campaign stopped by an owner before #779 kept a stopped attempt after a
-                // committed action on its completed TURN, and nothing could carry it on: settle it
-                // as Stop Session now does.
+                // A campaign stopped by an older owner can keep a stopped attempt after a committed
+                // action on its completed TURN, and nothing could carry it on: settle it as Stop
+                // Session does.
                 crate::stopped_attempts::settle_stopped_interruptions(
                     connection,
                     &campaign_id,
@@ -825,7 +795,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `session_context`: the session and every saved message.
+    /// The session and every saved message.
     pub fn session_context(&self, session_id: &str) -> StoreResult<SessionContext> {
         self.ensure_session_schema()?;
         let connection = self.connect()?;
@@ -840,7 +810,6 @@ impl AuthorityStore {
         result
     }
 
-    /// `update_agent_session_status`.
     pub fn update_agent_session_status(
         &self,
         session_id: &str,
@@ -850,7 +819,6 @@ impl AuthorityStore {
         self.in_immediate(|connection| update_session_status(connection, session_id, status))
     }
 
-    /// `append_agent_message`.
     pub fn append_agent_message(
         &self,
         session_id: &str,
@@ -868,8 +836,8 @@ impl AuthorityStore {
 
 // ---- Sessions part 2: display pages, activity bases, plans, review and child sessions ----
 
-/// `_with_mechanics_activity`: attach the saved execution link to each `tool_result` row, even
-/// when its evidence is on an older page.
+/// Attach the saved execution link to each `tool_result` row, even when its evidence is on an older
+/// page.
 fn with_mechanics_activity(
     connection: &Connection,
     session: &SessionRecord,
@@ -951,8 +919,7 @@ fn optional_int(
     Ok(value_int(&value))
 }
 
-/// `sqlite_session.read_activity_basis`: only the selected accepted input and its terminal
-/// outcome.
+/// Only the selected accepted input and its terminal outcome.
 fn read_activity_basis(
     connection: &Connection,
     session_id: &str,
@@ -1009,8 +976,7 @@ fn read_activity_basis(
     Ok(SessionActivityBasis { session, accepted, terminal, has_compaction })
 }
 
-/// `sqlite_session.read_history_page`: the newest rows before a stable cursor, without decoding
-/// the rest of history.
+/// The newest rows before a stable cursor, without decoding the rest of history.
 fn read_history_page(
     connection: &Connection,
     session_id: &str,
@@ -1111,7 +1077,6 @@ fn read_history_page(
     })
 }
 
-/// `sqlite_session.read_handoff`.
 pub(crate) fn read_handoff(
     connection: &Connection,
     handoff_id: &str,
@@ -1124,7 +1089,6 @@ pub(crate) fn read_handoff(
     }
 }
 
-/// `sqlite_session.require_human_review`.
 fn require_human_review(
     connection: &Connection,
     session_id: &str,
@@ -1142,7 +1106,7 @@ fn require_human_review(
     update_session_status(connection, session_id, SessionStatus::ReviewRequired)
 }
 
-/// `sqlite_session.insert_child_session`, with Python's bound of three children.
+/// A child session, at most three per parent.
 fn insert_child_session(connection: &Connection, record: &SessionRecord) -> StoreResult<SessionRecord> {
     const MAXIMUM_CHILDREN: i64 = 3;
     let fields = record.fields();
@@ -1177,7 +1141,6 @@ fn insert_child_session(connection: &Connection, record: &SessionRecord) -> Stor
     insert_session(connection, record)
 }
 
-/// `sqlite_session.return_child_evidence`.
 fn return_child_evidence(
     connection: &Connection,
     evidence: &ChildEvidence,
@@ -1205,7 +1168,7 @@ fn return_child_evidence(
 }
 
 impl AuthorityStore {
-    /// `session_activity_basis`: attempt recovery facts from one consistent saved state.
+    /// Attempt recovery facts from one consistent saved state.
     pub fn session_activity_basis(
         &self,
         session_id: &str,
@@ -1219,7 +1182,7 @@ impl AuthorityStore {
         result
     }
 
-    /// `session_history_page`: page rows and current sequence metadata in one read transaction.
+    /// Page rows and current sequence metadata in one read transaction.
     pub fn session_history_page(
         &self,
         session_id: &str,
@@ -1234,7 +1197,6 @@ impl AuthorityStore {
         result
     }
 
-    /// `require_agent_human_review`.
     pub fn require_agent_human_review(
         &self,
         session_id: &str,
@@ -1245,13 +1207,12 @@ impl AuthorityStore {
         self.in_immediate(|connection| require_human_review(connection, session_id, review_id, content))
     }
 
-    /// `create_builder_child_session`.
     pub fn create_builder_child_session(&self, record: &SessionRecord) -> StoreResult<SessionRecord> {
         self.ensure_session_schema()?;
         self.in_immediate(|connection| insert_child_session(connection, record))
     }
 
-    /// `return_builder_child_evidence`: the evidence on the parent, and the completed child.
+    /// The evidence on the parent, and the completed child.
     pub fn return_builder_child_evidence(
         &self,
         evidence: &ChildEvidence,
@@ -1260,19 +1221,17 @@ impl AuthorityStore {
         self.in_immediate(|connection| return_child_evidence(connection, evidence))
     }
 
-    /// `campaign_plan_hit`.
     pub fn campaign_plan_hit(&self, plan_id: &str) -> StoreResult<Option<CampaignPlan>> {
         self.ensure_session_schema()?;
         read_plan(&self.connect()?, plan_id)
     }
 
-    /// `handoff_hit`.
     pub fn handoff_hit(&self, handoff_id: &str) -> StoreResult<Option<BuilderDMHandoff>> {
         self.ensure_session_schema()?;
         read_handoff(&self.connect()?, handoff_id)
     }
 
-    /// `accepted_campaign_plan`: the latest accepted revision.
+    /// The latest accepted revision.
     pub fn accepted_campaign_plan(&self, campaign_id: &str) -> StoreResult<Option<CampaignPlan>> {
         self.ensure_session_schema()?;
         let connection = self.connect()?;
@@ -1287,7 +1246,7 @@ impl AuthorityStore {
         }
     }
 
-    /// `campaign_adventures`: the accepted adventure lineage, oldest first.
+    /// The accepted adventure lineage, oldest first.
     pub fn campaign_adventures(&self, campaign_id: &str) -> StoreResult<Vec<CampaignPlan>> {
         let connection = self.connect_read_only()?;
         crate::plans::adventure_rows(&connection, campaign_id)?
@@ -1298,8 +1257,8 @@ impl AuthorityStore {
 }
 
 impl AuthorityStore {
-    /// `append_canonical_references(session_id, events)`: each canonical event placed in the
-    /// session as its `canonical_reference` message (`canonical-<sequence>`), in one transaction.
+    /// Each canonical event placed in the session as its `canonical_reference` message
+    /// (`canonical-<sequence>`), in one transaction.
     pub fn append_canonical_references(
         &self,
         session_id: &str,

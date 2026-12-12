@@ -1,7 +1,4 @@
-//! Campaign snapshots, from `sqlite_authority.py`: `SQLiteAuthorityStore.snapshot`,
-//! `display_snapshot` and the `_read_snapshot` they share, with `_read_state`.
-//!
-//! Both read one campaign's current authority in one transaction: the campaign, its lock, state,
+//! Campaign snapshots, complete and for display. Both read one campaign's current authority in one transaction: the campaign, its lock, state,
 //! participants and turns, its continuity at schema 12, and its history. A complete snapshot has
 //! every action, event, mutation and consequence; a display snapshot has only the actions and
 //! events a [`DisplayQuery`] asks for, and never mutations or consequences.
@@ -34,7 +31,7 @@ pub struct DisplayQuery {
     pub include_continuity: bool,
 }
 
-/// What `_read_snapshot` read.
+/// What a snapshot read.
 struct Read {
     state: CampaignState,
     actions: Vec<ActionRecord>,
@@ -72,7 +69,7 @@ fn optional_int(row: &Named<'_>, column: &str) -> StoreResult<Option<i64>> {
     }
 }
 
-/// `_read_state`: every state value by `namespace.state_key`, in key order.
+/// Every state value by `namespace.state_key`, in key order.
 pub(crate) fn read_state(connection: &Connection, campaign_id: &str) -> StoreResult<JsonMap> {
     let mut state = JsonMap::new();
     for row in rows(
@@ -140,7 +137,7 @@ pub(crate) fn event(row: &Named<'_>) -> StoreResult<CanonicalEvent> {
 }
 
 impl AuthorityStore {
-    /// `snapshot(campaign_id)`: the complete campaign snapshot the engine runs on.
+    /// The complete campaign snapshot the engine runs on.
     pub fn snapshot(&self, campaign_id: &str) -> StoreResult<CampaignSnapshot> {
         let read = self.read_snapshot(campaign_id, None)?;
         Ok(CampaignSnapshot {
@@ -154,7 +151,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `display_snapshot(campaign_id, ...)`: current state plus the requested history.
+    /// Current state plus the requested history.
     pub fn display_snapshot(
         &self,
         campaign_id: &str,
@@ -170,7 +167,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `_read_snapshot(campaign_id, display_only=...)`, in one transaction.
+    /// One snapshot read, in one transaction.
     fn read_snapshot(&self, campaign_id: &str, display: Option<&DisplayQuery>) -> StoreResult<Read> {
         let connection = self.connect()?;
         connection.execute_batch("BEGIN")?;

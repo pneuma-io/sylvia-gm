@@ -1,10 +1,8 @@
-//! Pending mechanics choices, from `sqlite_authority.py`: `_pending_from_row`,
-//! `pending_mechanics_action`, `pending_mechanics_hit`, `reserve_mechanics_choice`,
-//! `advance_mechanics_choice` and `mechanics_choice_resolution_receipt`. Committing an answered
-//! choice is `commit_action`'s resolution branch ([`crate::actions`]).
+//! Pending mechanics choices: reading, reserving and advancing one, and the resolution receipt.
+//! Committing an answered choice is the action commit's resolution branch ([`crate::actions`]).
 //!
-//! Every descriptor and resolution payload is hashed over Python's `_dump` (sorted keys, compact,
-//! not ASCII-escaped), so the stored SHA-256 values are Python's.
+//! Every descriptor and resolution payload is hashed over its canonical text (sorted keys,
+//! compact, not ASCII-escaped), so stored SHA-256 values stay comparable across versions.
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{idempotency_conflict, rejected, schema_identity, stale_revision, StoreResult};
@@ -21,7 +19,6 @@ use sylvia_domain::mechanics_choices::{
     answer_payload, answers_from_payload, choice_from_payload, choice_payload,
 };
 
-/// `_dump(value)`.
 pub(crate) fn dump(value: &Json) -> String {
     dumps(value, Dump::CANONICAL)
 }
@@ -36,7 +33,6 @@ pub(crate) fn request_descriptor_sha256(choice: &MechanicsChoiceRequest) -> Stri
     sha256_hex(dump(&Json::Object(request_descriptor(choice))).as_bytes())
 }
 
-/// `_pending_from_row(row)`.
 pub(crate) fn pending_from_row(row: &Named<'_>) -> StoreResult<PendingMechanicsAction> {
     let descriptor_json = row.text("descriptor_json")?;
     if sha256_hex(descriptor_json.as_bytes()) != row.text("descriptor_sha256")? {
@@ -105,7 +101,7 @@ fn pending_on(connection: &Connection, campaign_id: &str) -> StoreResult<Option<
     rows.into_iter().next().map(|values| pending_from_row(&Named { columns: &columns, values })).transpose()
 }
 
-/// `AwaitingChoiceReceipt` for a pending choice (`_awaiting_choice_receipt`).
+/// The receipt of a choice still awaiting the player.
 pub fn awaiting_receipt(pending: &PendingMechanicsAction) -> AwaitingChoiceReceipt {
     AwaitingChoiceReceipt {
         campaign_id: pending.campaign_id.clone(),
@@ -165,7 +161,6 @@ fn answer_matches(
 }
 
 impl AuthorityStore {
-    /// `pending_mechanics_action(campaign_id)`.
     pub fn pending_mechanics_action(&self, campaign_id: &str) -> StoreResult<Option<PendingMechanicsAction>> {
         let connection = self.connect_read_only()?;
         if !table_exists(&connection, "pending_mechanics_actions")? {
@@ -174,8 +169,7 @@ impl AuthorityStore {
         pending_on(&connection, campaign_id)
     }
 
-    /// `pending_mechanics_hit(campaign_id, idempotency_key)`: the alias's payload hash and the
-    /// pending choice it names.
+    /// The alias's payload hash and the pending choice it names.
     pub fn pending_mechanics_hit(
         &self,
         campaign_id: &str,
@@ -199,8 +193,8 @@ impl AuthorityStore {
         Ok(Some((row.text("alias_payload_hash")?, pending_from_row(&row)?)))
     }
 
-    /// `reserve_mechanics_choice(...)`: one pending choice and its transport alias, or the
-    /// pending choice an exact alias replay names.
+    /// One pending choice and its transport alias, or the pending choice an exact alias replay
+    /// names.
     pub fn reserve_mechanics_choice(
         &self,
         reservation: &ChoiceReservation<'_>,
@@ -325,8 +319,7 @@ impl AuthorityStore {
         outcome
     }
 
-    /// `advance_mechanics_choice(pending, answer, next_choice)`: one answer and the next request
-    /// saved, without committing any mechanical effect.
+    /// One answer and the next request saved, without committing any mechanical effect.
     pub fn advance_mechanics_choice(
         &self,
         pending: &PendingMechanicsAction,
@@ -392,9 +385,9 @@ impl AuthorityStore {
         })
     }
 
-    /// `mechanics_choice_resolution_receipt(...)`: what this resolution identity already answered,
-    /// from its committed resolution, the pending choice's saved answers, or a completed action's
-    /// saved answers; a different payload under the same identity is a conflict.
+    /// What this resolution identity already answered, from its committed resolution, the pending
+    /// choice's saved answers, or a completed action's saved answers; a different payload under the
+    /// same identity is a conflict.
     pub fn mechanics_choice_resolution_receipt(
         &self,
         identity: &ResolutionIdentity<'_>,

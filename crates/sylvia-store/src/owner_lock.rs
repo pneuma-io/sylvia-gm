@@ -1,18 +1,16 @@
-//! `infrastructure/owner_lock.py`: the cross-process lock held for an owner's lifetime.
+//! The cross-process lock held for an owner's lifetime.
 //!
-//! Python opens `<identity>.owner.lock` for appending, writes `0` into an empty file and takes
-//! a non-blocking exclusive lock: `fcntl.flock(LOCK_EX | LOCK_NB)` on Linux and
-//! `msvcrt.locking(LK_NBLCK, 1)` (byte 0) on Windows. Rust's `File::try_lock` is
-//! `flock(LOCK_EX | LOCK_NB)` on Linux, the same call, and `LockFileEx` over the whole file on
-//! Windows, a range that contains Python's byte, so a Python owner and a Rust owner exclude
-//! each other on both platforms (`tests/vectors/lock_interop.py` checks it both ways).
+//! The owner opens `<identity>.owner.lock` for appending, writes `0` into an empty file and takes a
+//! non-blocking exclusive lock with `File::try_lock`: `flock(LOCK_EX | LOCK_NB)` on Linux and
+//! `LockFileEx` over the whole file on Windows. 0.4.1 locked byte 0 on Windows, inside that range,
+//! so an older owner and this one exclude each other on both platforms.
 
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use sylvia_base::CodedError;
 
-/// `authority_lock_identity`: shared by authority startup and application-update recovery.
+/// Shared by authority startup and application-update recovery.
 pub fn authority_lock_identity(database_path: &Path) -> PathBuf {
     let mut name = database_path.file_name().unwrap_or_default().to_os_string();
     name.push(".authority-owner");
@@ -32,8 +30,8 @@ pub struct OwnerLock {
 impl OwnerLock {
     /// Take the lock for `identity` (its file is `<identity>.owner.lock`).
     ///
-    /// A held lock is refused with Python's `OwnerConflict`; I/O failures before the lock
-    /// attempt surface as the `OSError` Python would raise.
+    /// A held lock is refused as `OwnerConflict`; I/O failures before the lock attempt surface as
+    /// I/O errors.
     pub fn acquire(identity: &Path) -> Result<Self, OwnerLockError> {
         let mut name = identity.file_name().unwrap_or_default().to_os_string();
         name.push(".owner.lock");
@@ -41,7 +39,7 @@ impl OwnerLock {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(OwnerLockError::Io)?;
         }
-        // Python's "a+b": read, append, create.
+        // Read, append, create.
         let mut file = OpenOptions::new()
             .read(true)
             .append(true)
@@ -56,7 +54,7 @@ impl OwnerLock {
         file.seek(SeekFrom::Start(0)).map_err(OwnerLockError::Io)?;
         match file.try_lock() {
             Ok(()) => Ok(Self { path, file: Some(file) }),
-            // Python turns every OSError from the lock call into OwnerConflict.
+            // Every failure of the lock call is a conflict.
             Err(TryLockError::WouldBlock | TryLockError::Error(_)) => Err(OwnerLockError::Conflict(
                 crate::error::authority_coded("OwnerConflict", OWNER_CONFLICT_MESSAGE),
             )),
@@ -130,8 +128,8 @@ mod tests {
         first.close();
         let second = OwnerLock::acquire(&identity).expect("lock is free after close");
         let path = second.path().to_path_buf();
-        // On Windows the held range cannot be read through another handle (Python's 1-byte
-        // lock over the 1-byte file behaves the same), so read it after release.
+        // On Windows the held range cannot be read through another handle, so read it after
+        // release.
         drop(second);
         assert_eq!(std::fs::read(path).unwrap(), b"0");
         let _ = std::fs::remove_dir_all(&folder);

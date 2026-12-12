@@ -1,4 +1,4 @@
-//! Take the authority owner lock for a database path, for `tests/vectors/lock_interop.py`.
+//! Take the authority owner lock for a database path, for the lock interop vectors.
 //!
 //! `owner_lock_probe <database> try` prints `acquired` or `conflict` and exits.
 //! `owner_lock_probe <database> hold` prints `acquired`, then holds the lock until stdin closes.

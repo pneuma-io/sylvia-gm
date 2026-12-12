@@ -1,5 +1,5 @@
-//! Per-task ownership of the owner's reentrant locks, as Python's per-thread `RLock`s keep it:
-//! `AuthorityOwner._lane(campaign_id)` and `_narration_lock`.
+//! Per-task ownership of the owner's reentrant locks: the campaign lanes and the narration
+//! region.
 //!
 //! A caller that has taken an owner lane or the narration region runs its body inside
 //! [`holding_lane`] or [`holding_narration`]; a nested call on the same task asks [`holds_lane`]

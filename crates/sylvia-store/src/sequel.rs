@@ -1,8 +1,7 @@
 //! Campaign adventures: the accepted Campaign Plan lineage of one campaign.
 //!
-//! Python: `sqlite_sequel.adventure_rows`, `verify_sequel` and `commit_sequel` (the store's
-//! `commit_campaign_sequel`), on lane 1's `campaign_sequel`, and the store's
-//! `pending_player_response`, which only the sequel preview reads.
+//! Verifying and committing a sequel (on `sylvia_domain::campaign_sequel`), and the pending
+//! player response, which only the sequel preview reads.
 
 use crate::error::{authority, value_error, StoreError, StoreResult};
 use crate::json_text::bind_json;
@@ -22,8 +21,8 @@ fn plus_one(value: &Json) -> StoreResult<Json> {
         .ok_or_else(|| StoreError::Other("Stored sequel number is not an integer".into()))
 }
 
-/// `list(dict.fromkeys(items))`: first occurrences in order. Items are scalars (the story
-/// boundaries); an array or object is a damaged record.
+/// First occurrences in order. Items are scalars (the story boundaries); an array or object is a
+/// damaged record.
 pub fn unique(items: Vec<Json>) -> StoreResult<Vec<Json>> {
     let mut kept: Vec<Json> = Vec::new();
     for value in items {
@@ -37,8 +36,8 @@ pub fn unique(items: Vec<Json>) -> StoreResult<Vec<Json>> {
     Ok(kept)
 }
 
-/// `verify_sequel`: the exact retained source, reviewed mapping and predecessor of a sequel
-/// Plan, without library access.
+/// The exact retained source, reviewed mapping and predecessor of a sequel Plan, without library
+/// access.
 pub fn verify_sequel(
     plan: &sylvia_domain::session::CampaignPlan,
     previous: &sylvia_domain::session::CampaignPlan,
@@ -150,8 +149,8 @@ const PENDING_PLAYER_RESPONSE: &str = "SELECT a.action_id, a.turn_id, c.payload_
      ORDER BY a.resulting_revision DESC, c.ordinal DESC LIMIT 1";
 
 impl crate::authority_store::AuthorityStore {
-    /// `pending_player_response(campaign_id)`: the latest unanswered player action since the last
-    /// saved GM narration (`action_id`, `turn_id` and its `origin`), if any.
+    /// The latest unanswered player action since the last saved GM narration (`action_id`,
+    /// `turn_id` and its `origin`), if any.
     pub fn pending_player_response(&self, campaign_id: &str) -> StoreResult<Option<JsonMap>> {
         self.ensure_session_schema()?;
         let connection = self.connect()?;
@@ -166,11 +165,11 @@ impl crate::authority_store::AuthorityStore {
         Ok(Some(sylvia_domain::authority::owned_payload(&Json::Object(response))?))
     }
 
-    /// `commit_campaign_sequel(plan)` (`sqlite_sequel.commit_sequel`): the reviewed preparation
-    /// and its adoption evidence committed together, in one transaction, never live game state.
-    /// An exact retry returns the committed Plan; the campaign, its writer, revision and package
-    /// lock, the adventure lineage, the GM session that owns it, its narration, and any pending
-    /// action or interrupted reply are all checked again inside the transaction.
+    /// The reviewed preparation and its adoption evidence committed together, in one transaction,
+    /// never live game state. An exact retry returns the committed Plan; the campaign, its writer,
+    /// revision and package lock, the adventure lineage, the GM session that owns it, its
+    /// narration, and any pending action or interrupted reply are all checked again inside the
+    /// transaction.
     pub fn commit_campaign_sequel(
         &self,
         plan: &sylvia_domain::session::CampaignPlan,

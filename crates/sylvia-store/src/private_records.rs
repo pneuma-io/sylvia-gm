@@ -1,8 +1,8 @@
-//! The optional private provider member of a portable archive, from `private_records_archive.py`:
-//! `validate_rows`, `encode` (the export's) and `decode` (archive validation's and recovery's).
+//! The optional private provider member of a portable archive: row validation, the export's
+//! encoding, and the decoding archive validation and recovery use.
 //!
-//! Declared difference: a continuation payload holding an integer past 64 bits, which Python
-//! reads, is refused here as an invalid member (`docs/rust-port/differences.md`).
+//! A continuation payload holding an integer past 64 bits is refused as an invalid member
+//! (`docs/rust-port/differences.md`).
 
 use crate::error::{StoreError, StoreResult};
 use rusqlite::types::Value;
@@ -10,13 +10,9 @@ use std::collections::{HashMap, HashSet};
 use sylvia_base::json::{self, Dump, HookPolicy};
 use sylvia_base::{Json, JsonMap};
 
-/// `MEMBER_NAME`.
 pub const MEMBER_NAME: &str = "provider-private.jsonl";
-/// `MAX_BYTES`.
 pub const MAX_BYTES: usize = 67_108_864;
-/// `MAX_ROW_BYTES`.
 pub const MAX_ROW_BYTES: usize = 16_777_216;
-/// `MAX_ROWS`.
 pub const MAX_ROWS: usize = 250_000;
 /// `FIELDS`, in the member's order.
 pub const FIELDS: [&str; 11] = [
@@ -33,7 +29,6 @@ pub const FIELDS: [&str; 11] = [
     "status",
 ];
 
-/// `_reject()`.
 pub fn reject() -> StoreError {
     crate::error::rejected(
         "Invalid private provider archive member",
@@ -41,10 +36,9 @@ pub fn reject() -> StoreError {
     )
 }
 
-/// `validate_rows(rows, session_ids=...)`: every row an object with exactly [`FIELDS`], its
-/// texts non-empty, its `source_order` a non-negative integer, its session in `session_ids`,
-/// its identity unique and its attempt's status consistent; each row comes back in [`FIELDS`]
-/// order.
+/// Every row an object with exactly [`FIELDS`], its texts non-empty, its `source_order` a
+/// non-negative integer, its session in `session_ids`, its identity unique and its attempt's status
+/// consistent; each row comes back in [`FIELDS`] order.
 pub fn validate_rows(rows: &[Json], session_ids: &HashSet<String>) -> StoreResult<Vec<JsonMap>> {
     let mut result = Vec::new();
     let mut identities: HashSet<(String, String, i64)> = HashSet::new();
@@ -89,8 +83,7 @@ pub fn validate_rows(rows: &[Json], session_ids: &HashSet<String>) -> StoreResul
             return Err(reject());
         }
         if kind == "continuation" {
-            // `json.loads(payload, object_pairs_hook=_unique_object)`: duplicate members are
-            // refused, `NaN` and `Infinity` are read.
+            // Duplicate members are refused; `NaN` and `Infinity` are read.
             let policy = HookPolicy { refuse_duplicates: true, refuse_constants: false };
             match json::loads_hooked(&text("payload").unwrap_or_default(), policy) {
                 Ok(read) if matches!(read.value, Json::Object(_)) => {}
@@ -102,9 +95,8 @@ pub fn validate_rows(rows: &[Json], session_ids: &HashSet<String>) -> StoreResul
     Ok(result)
 }
 
-/// A row of `provider_private_records` in [`FIELDS`] order as the values Python's `sqlite3`
-/// gives `validate_rows`: a value that is neither text nor an integer is refused there whatever
-/// it holds, so it stands as `null`.
+/// A row of `provider_private_records` in [`FIELDS`] order, for validation: a value that is
+/// neither text nor an integer is refused whatever it holds, so it stands as `null`.
 fn row_json(row: &[Value]) -> Json {
     Json::Object(
         FIELDS
@@ -122,8 +114,7 @@ fn row_json(row: &[Value]) -> Json {
     )
 }
 
-/// `encode(rows, session_ids=...)`: the member's JSONL bytes, for rows read from
-/// `provider_private_records` in [`FIELDS`] order.
+/// The member's JSONL bytes, for rows read from `provider_private_records` in [`FIELDS`] order.
 pub fn encode(rows: &[Vec<Value>], session_ids: &HashSet<String>) -> StoreResult<Vec<u8>> {
     let rows: Vec<Json> = rows.iter().map(|row| row_json(row)).collect();
     let mut output = Vec::new();
@@ -138,10 +129,9 @@ pub fn encode(rows: &[Vec<Value>], session_ids: &HashSet<String>) -> StoreResult
     Ok(output)
 }
 
-/// `decode(data, session_ids=...)`: the member's rows, read back as `json.loads` reads each
-/// `bytes` line: decoded by its leading bytes (UTF-8, with or without its byte order mark,
-/// UTF-16 or UTF-32), as `json.loads(bytes)` decodes. Empty data is no rows. A lone surrogate,
-/// which a Python string can hold, is refused (`docs/rust-port/differences.md` row 3).
+/// The member's rows, one JSON line each, decoded by its leading bytes (UTF-8, with or without
+/// its byte order mark, UTF-16 or UTF-32), as 0.4.1 accepted them. Empty data is no rows. A lone
+/// surrogate is refused.
 pub fn decode(data: &[u8], session_ids: &HashSet<String>) -> StoreResult<Vec<JsonMap>> {
     if data.len() > MAX_BYTES || (!data.is_empty() && !data.ends_with(b"\n")) {
         return Err(reject());
@@ -161,7 +151,7 @@ pub fn decode(data: &[u8], session_ids: &HashSet<String>) -> StoreResult<Vec<Jso
     validate_rows(&rows, session_ids)
 }
 
-/// `bytes.splitlines(keepends=True)`: lines end at `\n`, `\r` or `\r\n`.
+/// Lines end at `\n`, `\r` or `\r\n`.
 fn split_lines_keep_ends(data: &[u8]) -> Vec<&[u8]> {
     let mut lines = Vec::new();
     let mut start = 0;
@@ -190,8 +180,7 @@ fn split_lines_keep_ends(data: &[u8]) -> Vec<&[u8]> {
 mod tests {
     use super::*;
 
-    /// `test_private_archive_bounds_and_framing`'s size bound at the real limits (Python's test
-    /// lowers `MAX_BYTES`): each answer was recorded from Python's `decode` on the same bytes.
+    /// The size bound at its real limit; each answer was recorded from 0.4.1 on the same bytes.
     #[test]
     fn the_member_row_and_row_count_bounds_refuse_as_python_does() {
         let sessions: HashSet<String> = ["s".to_owned()].into();

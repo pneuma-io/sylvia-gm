@@ -1,4 +1,4 @@
-//! `safe_file`: the platform-independent parsing against Python's vectors, and the observable
+//! `safe_file`: the platform-independent parsing against the recorded vectors, and the observable
 //! behaviour of each platform primitive, including the three wrapped Windows calls.
 
 mod common;
@@ -15,7 +15,7 @@ fn mount_types_and_classification_match_python() {
         );
         assert_eq!(got.as_deref(), case["type"].as_str(), "{case}");
     }
-    // Python refused overlayfs; the port admits it as local (differences.md row 57, #612).
+    // 0.4.1 refused overlayfs; the store admits it as local (an intended difference).
     for (name, expected) in vectors["classify_filesystem"].as_object().unwrap() {
         let expected = if name == "overlay" { None } else { expected.as_str() };
         assert_eq!(safe_file::classify_filesystem(Some(name)), expected, "{name}");
