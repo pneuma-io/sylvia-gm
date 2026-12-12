@@ -846,9 +846,19 @@ impl AuthorityStore {
 
 #[cfg(test)]
 mod tests {
-    use super::{same, sql_value};
+    use super::{same, sql_value, INSERTION_ORDER};
+    use crate::campaign_archive::TABLES;
     use rusqlite::types::Value;
     use serde_json::json;
+
+    #[test]
+    fn the_insert_order_names_every_recovered_table_once() {
+        let mut ordered: Vec<&str> = INSERTION_ORDER.to_vec();
+        ordered.sort_unstable();
+        let mut archived: Vec<&str> = TABLES.iter().map(|table| table.name).collect();
+        archived.sort_unstable();
+        assert_eq!(ordered, archived);
+    }
 
     #[test]
     fn staged_values_are_read_as_sqlite_stores_them() {
