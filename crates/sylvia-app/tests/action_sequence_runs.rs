@@ -1,11 +1,10 @@
-//! Replay Python's own action-sequence runs through sylvia-app::action_sequences.
+//! Replay 0.4.1's recorded action-sequence runs through `sylvia_app::action_sequences`.
 //!
-//! Each run (`tests/vectors/generate_action_sequence_runs.py`) is one top-level call of `read`,
-//! `compose`, `execute` or `last_attempt_commit`, with the ordered trace of every owner operation
-//! Python's sequence code made. A scripted [`SequenceOwner`] answers each call from the trace in
-//! order, checking the call's name and exact arguments and each guard's nesting (its enter and
-//! exit around the body); the run's result or exception must be Python's, and the whole trace must
-//! be consumed.
+//! Each run is one top-level call of `read`, `compose`, `execute` or `last_attempt_commit`, with
+//! the ordered trace of every owner operation the sequence made. A scripted [`SequenceOwner`]
+//! answers each call from the trace in order, checking the call's name and exact arguments and
+//! each guard's nesting (its enter and exit around the body); the run's result or error must be
+//! the recorded one, and the whole trace must be consumed.
 
 mod intended;
 
@@ -37,7 +36,7 @@ use sylvia_store::actions::IdempotencyHit;
 
 const RUNS: &str = include_str!("vectors/action_sequence_runs.json");
 
-/// The classes Python's `except AuthorityError` catches, as their `DomainError::Rejected` form.
+/// The authority error classes, as their `DomainError::Rejected` form.
 const AUTHORITY: [&str; 13] = [
     "AuthorityError",
     "CommandRejected",
@@ -334,8 +333,8 @@ impl Scripted {
             return Err(self.mismatch(format!("Rust called {name} {args}; Python's next was {event}")));
         }
         let recorded = match (name, event.get("args")) {
-            // Python's envelope has no `confirmation` key before its preview, and the request
-            // always carries one.
+            // The recorded envelope has no `confirmation` key before its preview, and the request always
+            // carries one.
             ("player_action_in_owned_work", Some(Json::Object(recorded))) => {
                 let mut normalized = JsonMap::new();
                 for key in [
@@ -726,8 +725,8 @@ fn action_sequence_runs_replay_as_python() {
         let owner = Scripted { events: Mutex::new(events), failure: Mutex::new(None), base: base.clone() };
         let actual = runtime.block_on(replay(run, &owner));
         let label = run["label"].as_str().unwrap();
-        // A run whose outcome changed on purpose (#628) leaves Python's trace where Rust's
-        // behaviour starts to differ, so only its outcome is compared, with the listed one.
+        // A run whose outcome changed on purpose leaves the recorded trace where Rust's behaviour starts
+        // to differ, so only its outcome is compared, with the listed one.
         if intended::listed("action_sequence_runs", label).is_some() {
             let expected = intended::expected("action_sequence_runs", label, &actual, &run["outcome"]);
             if let Some(difference) = json_difference(&actual, &expected) {

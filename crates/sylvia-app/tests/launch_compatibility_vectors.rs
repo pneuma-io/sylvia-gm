@@ -1,7 +1,6 @@
-//! `player_ui_surfaces` against the real Python function
-//! (`tests/vectors/generate_launch_compatibility_vectors.py`): the surfaces it returns, with
-//! their key order, or the exception's class and text, for SRD Lite as the primary package, as a
-//! dependency, another primary, an empty lock, and surfaces whose actions Python cannot filter.
+//! `player_ui_surfaces` against the real 0.4.1 function: the surfaces it returns, with their key
+//! order, or the exception's class and text, for SRD Lite as the primary package, as a dependency,
+//! another primary, an empty lock, and surfaces whose actions 0.4.1 cannot filter.
 
 mod intended;
 

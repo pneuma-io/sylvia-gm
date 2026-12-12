@@ -1,7 +1,4 @@
-//! Compare sylvia_app::plan_snapshot and the bundled Rift snapshot functions with the frozen
-//! Python.
-//!
-//! Regenerate with `tests/vectors/generate_plan_snapshot_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia_app::plan_snapshot and the bundled Rift snapshot functions with the frozen 0.4.1.
 
 use serde_json::json;
 use std::path::PathBuf;

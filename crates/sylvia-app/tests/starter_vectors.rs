@@ -1,9 +1,7 @@
-//! Compare sylvia_app::bundled_starter_characters with the frozen Python: each scenario replays
-//! the generator's steps on one fresh `BundledPackages`, so the roster cache behaves as Python's
-//! process cache did, and compares every call's participants or error, the `on_invalid` reports
-//! and the storage tree after each step.
-//!
-//! Regenerate with `tests/vectors/generate_starter_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia_app::bundled_starter_characters with 0.4.1's recorded answers: each scenario
+//! replays the generator's steps on one fresh `BundledPackages`, so the roster cache behaves as
+//! 0.4.1's process cache did, and compares every call's participants or error, the `on_invalid`
+//! reports and the storage tree after each step.
 
 use serde_json::json;
 use std::collections::HashMap;

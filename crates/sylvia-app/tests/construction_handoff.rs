@@ -1,16 +1,16 @@
-//! Finishing a construction one operation at a time against Python
-//! (`tests/vectors/construction_handoff/runs.json`, written by
-//! `generate_construction_handoff_runs.py` on its own `base.sqlite3.gz`): Builder evidence, Plan
-//! admission, the Builder-to-DM handoff, their reads, and the prepared and legacy branch of
-//! `finalize_campaign_construction`. Each answer is compared with `json_difference`, then the
-//! final database row for row. The base holds the campaigns, so every identity is Python's.
+//! Finishing a construction one operation at a time against 0.4.1
+//! (`tests/vectors/construction_handoff/runs.json`, on its own `base.sqlite3.gz`): Builder
+//! evidence, Plan admission, the Builder-to-DM handoff, their reads, and the prepared and legacy
+//! branch of `finalize_campaign_construction`. Each answer is compared with `json_difference`,
+//! then the final database row for row. The base holds the campaigns, so every identity is
+//! 0.4.1's.
 //!
-//! #561 dropped the model guidance gate, so three things differ from the recording on purpose
-//! (`differences.md` row 66): the `model_guidance` read is gone, so its five steps aren't run; a
-//! finalize without a go-ahead for an unrated model (step 38) now starts the campaign, exactly as
-//! Python's finalize with one (step 39) did, and step 39 replays it; and the handoff it records
+//! Without the model guidance gate, three things differ from the recording on purpose
+//! (`differences.md`): the `model_guidance` read is gone, so its five steps aren't run; a
+//! finalize without a go-ahead for an unrated model (step 38) starts the campaign, exactly as
+//! 0.4.1's finalize with one (step 39) did, and step 39 replays it; and the handoff it records
 //! holds no go-ahead, so its saved guidance says `override_accepted: false` and its payload hash
-//! differs. Everything else must match Python's answers and final rows.
+//! differs. Everything else must match 0.4.1's answers and final rows.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -216,8 +216,8 @@ async fn constructions_finish_as_pythons_owner() {
     let runs = record["runs"].as_array().unwrap();
     assert_eq!(runs.len(), 46);
     let mut failures = Vec::new();
-    // #561: the guided finalize without a go-ahead (38) answers as the one with it (39) did, apart
-    // from the handoff's payload hash, which binds guidance without a go-ahead.
+    // The guided finalize without a go-ahead (38) answers as the one with it (39) did, apart from
+    // the handoff's payload hash, which binds guidance without a go-ahead.
     let started_without_go_ahead = (38, 39);
     let mut new_handoff_sha = None;
     let mut guidance_steps = 0;
@@ -261,8 +261,8 @@ async fn constructions_finish_as_pythons_owner() {
     let python = folder.join("python.sqlite3");
     std::fs::write(&python, gunzip(&vectors.join("final.sqlite3.gz"))).unwrap();
     let (rust_rows, mut python_rows) = (table_rows(&database), table_rows(&python));
-    // #561: the prepared campaign's handoff records no go-ahead. A row is its values' `Debug`
-    // text, so a saved JSON quote reads `\"`.
+    // The prepared campaign's handoff records no go-ahead. A row is its values' `Debug` text, so a
+    // saved JSON quote reads `\"`.
     let mut rewritten = 0;
     for rows in python_rows.values_mut() {
         for row in rows.iter_mut() {

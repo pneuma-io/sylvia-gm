@@ -1,10 +1,9 @@
-//! `application/network_graph.py`: safe projection and dynamic-intent binding for persistent
-//! graph surfaces.
+//! Safe projection and dynamic-intent binding for persistent graph surfaces.
 //!
 //! The host understands only visible nodes, visible links, presentation state, and references
 //! to already-visible tactical entities. Rulesets keep discovery, traversal, privilege,
 //! detection, sessions and remote operations. Package state reaches these functions as untyped
-//! JSON, so Python's operator errors on malformed values are raised with their text.
+//! JSON, so a malformed value's operator errors are raised with their text.
 
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -15,7 +14,6 @@ use sylvia_domain::json_read::{list_items, member, optional_member, python_text,
 use sylvia_domain::package_library::NETWORK_UI_DYNAMIC_SELECTIONS;
 use sylvia_domain::value_ops::{py_set, py_type_name};
 
-/// `NETWORK_SELECTION_BINDINGS`.
 pub const NETWORK_SELECTION_BINDINGS: &[&str] = NETWORK_UI_DYNAMIC_SELECTIONS;
 
 const MAX_GRAPH_ITEMS: usize = 512;
@@ -49,7 +47,7 @@ fn graph_error(message: impl Into<String>) -> DomainError {
     }
 }
 
-/// `_small_text(value, label, maximum=...)`: trimmed, nonempty text of bounded UTF-8 size.
+/// Trimmed, nonempty text of bounded UTF-8 size.
 fn small_text(value: Option<&Json>, label: &str, maximum: usize) -> DomainResult<String> {
     match value {
         Some(Json::String(text))
@@ -61,7 +59,6 @@ fn small_text(value: Option<&Json>, label: &str, maximum: usize) -> DomainResult
     }
 }
 
-/// `_records(value, label, maximum=...)`.
 fn records<'a>(value: Option<&'a Json>, label: &str, maximum: usize) -> DomainResult<&'a JsonMap> {
     match value {
         Some(Json::Object(map)) if map.len() <= maximum => Ok(map),
@@ -69,14 +66,13 @@ fn records<'a>(value: Option<&'a Json>, label: &str, maximum: usize) -> DomainRe
     }
 }
 
-/// `sorted(records.items(), key=lambda item: str(item[0]))`.
 fn sorted_items(map: &JsonMap) -> Vec<(&String, &Json)> {
     let mut items: Vec<(&String, &Json)> = map.iter().collect();
     items.sort_by(|a, b| a.0.cmp(b.0));
     items
 }
 
-/// `_visible_record(value, fields, label)`: a visible record with only declared fields.
+/// A visible record with only declared fields.
 fn visible_record<'a>(value: &'a Json, fields: &[&str], label: &str) -> DomainResult<Option<&'a JsonMap>> {
     let Json::Object(map) = value else { return Ok(None) };
     if map.get("visible") != Some(&Json::Bool(true)) {
@@ -88,7 +84,6 @@ fn visible_record<'a>(value: &'a Json, fields: &[&str], label: &str) -> DomainRe
     Ok(Some(map))
 }
 
-/// `_optional_text(source, target, field)`.
 fn optional_text(source: &JsonMap, target: &mut JsonMap, field: &str) -> DomainResult<()> {
     if let Some(value) = source.get(field).filter(|value| !value.is_null()) {
         target.insert(field.into(), Json::String(small_text(Some(value), field, MAX_LABEL_BYTES)?));
@@ -232,12 +227,11 @@ fn get<'a>(map: &'a JsonMap, key: &str) -> &'a Json {
     map.get(key).unwrap_or(&Json::Null)
 }
 
-/// The `nodes` or `links` list of a projection (`projection.get(name, ())`).
+/// The `nodes` or `links` list of a projection.
 fn listed<'a>(projection: &'a JsonMap, name: &str) -> Vec<&'a JsonMap> {
     projection.get(name).and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_object).collect()
 }
 
-/// `_link_by_id(projection, link_id)`.
 fn link_by_id<'a>(projection: &'a JsonMap, link_id: &str) -> Option<&'a JsonMap> {
     listed(projection, "links").into_iter().find(|item| same_value(get(item, "id"), &Json::from(link_id)))
 }
@@ -250,7 +244,6 @@ fn node_has_enabled_function(node: &JsonMap, function_id: &Json) -> bool {
     )
 }
 
-/// `_selection_value_valid(source, value, projection, action_id=..., controlled_actor_ids=...)`.
 fn selection_value_valid(
     source: &str,
     value: &Json,
@@ -313,8 +306,7 @@ fn project_selection(value: Option<&Json>, projection: &JsonMap) -> Json {
     Json::Object(result)
 }
 
-/// `project_network_graph(value, visible_physical_entities=...)`: only explicitly visible graph
-/// topology and safe physical bindings.
+/// Only explicitly visible graph topology and safe physical bindings.
 pub fn project_network_graph(value: &Json, visible_physical_entities: &Physical) -> DomainResult<JsonMap> {
     let Json::Object(source) = value else {
         return Err(graph_error("Network graph source must be an object"));
@@ -348,8 +340,7 @@ pub fn project_network_graph(value: &Json, visible_physical_entities: &Physical)
     Ok(projection)
 }
 
-/// `resolve_network_action_parameters(action, selection, projection, controlled_actor_ids=...)`:
-/// bind a current visible graph selection to an ordinary package operation.
+/// Bind a current visible graph selection to an ordinary package operation.
 pub fn resolve_network_action_parameters(
     action: &Json,
     selection: &Json,
@@ -423,8 +414,7 @@ fn physical_surface(surface: &Json) -> DomainResult<bool> {
     Ok(physical && matches!(optional_member(surface, "data")?, Some(Json::Object(_))))
 }
 
-/// `visible_physical_entity_ids(surfaces)`: active entity identities already admitted to
-/// tactical projections.
+/// Active entity identities already admitted to tactical projections.
 pub fn visible_physical_entity_ids(surfaces: &[Json]) -> DomainResult<Physical> {
     let mut result = Physical::new();
     for surface in surfaces {
@@ -448,8 +438,7 @@ pub fn visible_physical_entity_ids(surfaces: &[Json]) -> DomainResult<Physical> 
     Ok(result)
 }
 
-/// `bind_physical_network_surfaces(surfaces)`: add reverse navigation using only identities
-/// visible on both projected surfaces.
+/// Add reverse navigation using only identities visible on both projected surfaces.
 pub fn bind_physical_network_surfaces(surfaces: &[Json]) -> DomainResult<Vec<JsonMap>> {
     let mut copied = Vec::with_capacity(surfaces.len());
     for item in surfaces {

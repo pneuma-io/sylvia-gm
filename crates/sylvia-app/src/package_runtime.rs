@@ -1,13 +1,12 @@
-//! `application/package_runtime.py`, validation only: `validate_package_runtime`, which every
-//! exposed runtime tool must pass before a package candidate is published.
+//! Package runtime validation: every exposed runtime tool must pass it before a package
+//! candidate is published.
 //!
-//! The order of checks is Python's, because the first failure decides the message: byte limit,
+//! The first failure decides the message, so the checks run in a fixed order: byte limit,
 //! the bounded and unique-key YAML load, the JSON shape, the shared `package_runtime` content
 //! schema, the authoring shape, parameter declarations, the runtime descriptor, the
 //! `RulesetFile` model, the executable layer, the loaded tables, trigger links, the static call
 //! graph, and then each manifest declaration with its player controls, activity label and
-//! result card. Python caches parsed runtimes; the cache never changes a result, so there is
-//! none here.
+//! result card.
 
 use crate::player_actions::{parse_player_controls, PlayerControls};
 use crate::result_card_admission::{validate_activity_label, validate_result_card_declaration};
@@ -27,24 +26,20 @@ use sylvia_engine::ruleset::runtime_tables::{load_runtime_tables, RuntimeTables,
 use sylvia_engine::ruleset::{validate_parameter_declarations, validate_ruleset_data};
 use sylvia_engine::{EngineError, ErrorKind};
 
-/// `PACKAGE_RUNTIME_PATH`.
 pub const PACKAGE_RUNTIME_PATH: &str = "runtime/ruleset.yaml";
-/// `PACKAGE_RUNTIME_BYTE_LIMIT`: 16 MiB.
 pub const PACKAGE_RUNTIME_BYTE_LIMIT: usize = 16 * 1024 * 1024;
 const RUNTIME_FORMAT: i64 = 1;
 const MAX_RUNTIME_DEPTH: usize = 64;
 /// The most nodes a runtime may hold, before and after its parameter declarations are expanded.
-/// Python's limit was 501,000; SRD Lite outgrew it (`ledger/port-differences.md` row 76). The
-/// engine's cap on a new entity's state (`sylvia_engine::exec::shape`) is separate.
+/// SRD Lite needs more than 501,000. The engine's cap on a new entity's state
+/// (`sylvia_engine::exec::shape`) is separate.
 const MAX_RUNTIME_NODES: usize = 600_000;
 const MAX_OBJECT_MEMBERS: usize = 25_000;
 const MERGE_TAG: &str = "tag:yaml.org,2002:merge";
 
-/// `PackageRuntimeError`: an admitted package's executable bytes are invalid or inconsistent.
-/// A `ValueError` in Python, with `.diagnostics`.
+/// An admitted package's executable bytes are invalid or inconsistent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackageRuntimeError {
-    /// `str(error)`.
     pub message: String,
     pub diagnostics: Vec<RulesetDiagnostic>,
 }
@@ -59,14 +54,15 @@ impl PackageRuntimeError {
     }
 }
 
-/// What `validate_package_runtime` raises.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PackageRuntimeFailure {
-    /// `PackageRuntimeError`.
     Rejected(PackageRuntimeError),
-    /// Another exception Python lets through (a `TypeError` from validation, an
-    /// `AttributeError` on a malformed table, a `KeyError` from the YAML bool table).
-    Uncaught { class: &'static str, message: String },
+    /// Any other failure: a type error from validation, a malformed table, or a key the YAML bool
+    /// table lacks.
+    Uncaught {
+        class: &'static str,
+        message: String,
+    },
 }
 
 type Outcome<T> = Result<T, PackageRuntimeFailure>;
@@ -96,13 +92,13 @@ const GRAPH_LIMITS: YamlGraphLimits = YamlGraphLimits {
     count_mapping_keys: false,
 };
 
-/// `_BoundedRuntimeLoader.construct_document`: check the source graph before construction.
+/// Check the source graph before construction.
 fn bounded_document(constructor: &mut Constructor, root: NodeId) -> Result<Option<Value>, YamlError> {
     validate_yaml_graph(constructor.graph, root, GRAPH_LIMITS)?;
     constructor.base_construct_document(root)
 }
 
-/// `_UniqueRuntimeLoader.flatten_mapping`: every authored key is unique text, before merges.
+/// Every authored key is unique text, before merges.
 fn unique_keys_flatten(constructor: &mut Constructor, node: NodeId) -> Result<(), YamlError> {
     if !constructor.flagged.contains(&node) {
         let NodeKind::Mapping(pairs) = constructor.graph.node(node).kind.clone() else {
@@ -130,16 +126,13 @@ fn unique_keys_flatten(constructor: &mut Constructor, node: NodeId) -> Result<()
     constructor.base_flatten_mapping(node)
 }
 
-/// `yaml.load(runtime_bytes.decode("utf-8"), Loader=_BoundedRuntimeLoader)`: the raw runtime
-/// document as the execution loader builds it, the graph checked first, for readers that need
-/// the authored tables rather than [`RuntimeTables`] (`AuthorityOwner.inspect_package_candidate`).
+/// The raw runtime document as the execution loader builds it, the graph checked first, for readers
+/// that need the authored tables rather than [`RuntimeTables`].
 pub fn load_bounded_runtime_yaml(runtime_bytes: &[u8]) -> Result<Data, PackageRuntimeFailure> {
     load_yaml(runtime_bytes, false)
 }
 
-/// `yaml.load(text, Loader=_UniqueRuntimeLoader)` with `_load_runtime`'s exception handling.
-/// `yaml.load(text, Loader=_UniqueRuntimeLoader if authoring else _BoundedRuntimeLoader)`: both
-/// check the node graph first; only the authoring loader refuses duplicate keys.
+/// Both loaders check the node graph first; only the authoring loader refuses duplicate keys.
 fn load_yaml(runtime_bytes: &[u8], authoring: bool) -> Outcome<Data> {
     const INVALID: &str = "Package runtime YAML is invalid";
     let Ok(text) = std::str::from_utf8(runtime_bytes) else {
@@ -169,9 +162,8 @@ fn load_yaml(runtime_bytes: &[u8], authoring: bool) -> Outcome<Data> {
         .unwrap_or(Data::None))
 }
 
-/// `_validate_shape(value)`: depth, node count, member count, text keys and JSON values, in
-/// Python's visiting order (each key is checked just before its value is visited). `Data` is a
-/// tree, so the recursive-alias case cannot arise.
+/// Depth, node count, member count, text keys and JSON values; each key is checked just before
+/// its value is visited.
 fn validate_shape(value: &Data) -> Result<(), PackageRuntimeError> {
     fn visit(item: &Data, depth: usize, nodes: &mut usize) -> Result<(), PackageRuntimeError> {
         if depth > MAX_RUNTIME_DEPTH {
@@ -218,8 +210,8 @@ fn json_of(value: &Data) -> Json {
 
 // ── Static links between effects ───────────────────────────────────────────────────────────
 
-/// What `for effect in effects` followed by `"name" in effect` and `effect.get(...)` raises for
-/// an item that is not a mapping (`steps` the shared schema did not constrain).
+/// The error for an effect item that is not a mapping (`steps` the shared schema did not
+/// constrain).
 fn non_mapping_effect(item: &Data, handler: &str) -> EngineError {
     let type_name = sylvia_engine::ruleset::data_ops::type_name(item);
     match item {
@@ -236,8 +228,7 @@ fn non_mapping_effect(item: &Data, handler: &str) -> EngineError {
     }
 }
 
-/// The items `for effect in effects` visits: a list's items, a mapping's keys, a text's
-/// characters. (`effects` and `steps` are `... or []`, so `None` never arrives here.)
+/// The items an effect list yields: a list's items, a mapping's keys, a text's characters.
 fn effect_items(effects: &Data) -> Result<Vec<Data>, EngineError> {
     match effects {
         Data::List(items) | Data::Tuple(items) => Ok(items.clone()),
@@ -251,7 +242,6 @@ fn effect_items(effects: &Data) -> Result<Vec<Data>, EngineError> {
     }
 }
 
-/// A nested list that `_trigger_names` and `_call_names` follow: a list of mappings only.
 fn mapping_list(value: Option<&Data>) -> Option<&Data> {
     match value {
         Some(list @ Data::List(items)) if items.iter().all(|item| matches!(item, Data::Dict(_))) => {
@@ -261,10 +251,10 @@ fn mapping_list(value: Option<&Data>) -> Option<&Data> {
     }
 }
 
-/// `_trigger_names(effects)` (handler `"trigger"`, name from `name` then `trigger`) and
-/// `_call_names(effects)` (handler `"call"`, name from `call` then `name`, which must also be
-/// alphanumeric with underscores). Python's generators are lazy, so each name goes to `sink`
-/// as it is found: a consumer that stops at an unknown name does so before later names are read.
+/// Trigger names (handler `"trigger"`, name from `name` then `trigger`) or call names (handler
+/// `"call"`, name from `call` then `name`, which must also be alphanumeric with underscores).
+/// Each name goes to `sink` as it is found: a consumer that stops at an unknown name does so
+/// before later names are read.
 fn linked_names(
     effects: &Data,
     handler: &str,
@@ -333,8 +323,6 @@ fn call_names(effects: &Data, sink: &mut dyn FnMut(String) -> Outcome<()>) -> Ou
     )
 }
 
-/// Every name, as `set(generator)` or `referenced.update(generator)` consumes it.
-/// A name sink: [`linked_names`] hands it each name as Python's generator yields it.
 type Sink<'a> = &'a mut dyn FnMut(String) -> Outcome<()>;
 
 fn all_names(walk: fn(&Data, Sink) -> Outcome<()>, effects: &Data) -> Outcome<Vec<String>> {
@@ -346,7 +334,7 @@ fn all_names(walk: fn(&Data, Sink) -> Outcome<()>, effects: &Data) -> Outcome<Ve
     Ok(names)
 }
 
-/// `_validate_trigger_links(runtime)`: every referenced trigger has a procedure.
+/// Every referenced trigger has a procedure.
 fn validate_trigger_links(runtime: &RuntimeTables) -> Outcome<()> {
     let available: Vec<&Data> = runtime.procedures.iter().map(|(_, procedure)| &procedure.trigger).collect();
     let mut referenced = Vec::new();
@@ -364,8 +352,7 @@ fn validate_trigger_links(runtime: &RuntimeTables) -> Outcome<()> {
     }
 }
 
-/// `_validate_static_call_graph(runtime)`: known targets and no cycle. Python walks each
-/// tool's targets in `set` order; Rust walks them sorted (`differences.md`).
+/// Known targets and no cycle. Each tool's targets are walked sorted.
 fn validate_static_call_graph(runtime: &RuntimeTables) -> Outcome<()> {
     let tool_name = |key: &Data| match key {
         Data::Str(text) => Some(text.clone()),
@@ -432,7 +419,6 @@ fn validate_static_call_graph(runtime: &RuntimeTables) -> Outcome<()> {
 
 // ── Manifest declarations ──────────────────────────────────────────────────────────────────
 
-/// `list(value or [])` for `enum_values`.
 fn listed(value: &Data) -> Outcome<Json> {
     if !declared(value) {
         return Ok(Json::Array(Vec::new()));
@@ -455,8 +441,8 @@ fn is_text(value: &Data, text: &str) -> bool {
     matches!(value, Data::Str(value) if value == text)
 }
 
-/// `_runtime_parameter_schema(tool)`. `None` when a parameter name is not text, which no
-/// manifest's text-keyed schema can then agree with.
+/// `None` when a parameter name is not text, which no manifest's text-keyed schema can then agree
+/// with.
 fn runtime_parameter_schema(tool: &ToolDef) -> Outcome<Option<(JsonMap, Vec<String>)>> {
     let mut properties = JsonMap::new();
     let mut required = Vec::new();
@@ -514,13 +500,13 @@ fn runtime_parameter_schema(tool: &ToolDef) -> Outcome<Option<(JsonMap, Vec<Stri
     Ok(Some((properties, required)))
 }
 
-/// `set(values)` compared as Python compares sets of JSON scalars.
+/// Whether two lists of JSON scalars hold the same set.
 fn same_set(a: &[Json], b: &[Json]) -> bool {
     let contains = |set: &[Json], item: &Json| set.iter().any(|other| same_value(other, item));
     a.iter().all(|item| contains(b, item)) && b.iter().all(|item| contains(a, item))
 }
 
-/// `set(sequence)` of a declared `required`: a list's items or a text's characters.
+/// The set of a declared `required`: a list's items or a text's characters.
 fn required_items(value: Option<&Json>) -> Outcome<Vec<Json>> {
     match value {
         None => Ok(Vec::new()),
@@ -546,7 +532,6 @@ fn required_items(value: Option<&Json>) -> Outcome<Vec<Json>> {
     }
 }
 
-/// `_schemas_agree(runtime_schema, declaration)`.
 fn schemas_agree(runtime: Option<(JsonMap, Vec<String>)>, declaration: &ToolDeclaration) -> Outcome<bool> {
     let declared = &declaration.input_schema;
     if declared.get("type") != Some(&Json::String("object".into()))
@@ -600,8 +585,7 @@ fn shape_error(message: &str, error: ContentShapeError) -> PackageRuntimeFailure
 
 // ── The whole check ────────────────────────────────────────────────────────────────────────
 
-/// `_load_runtime(package_id=..., runtime_bytes=..., authoring=...)`. The execution load
-/// (`authoring=False`) skips the content schema and the authoring shape checks.
+/// The execution load (`authoring=False`) skips the content schema and the authoring shape checks.
 fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outcome<RuntimeTables> {
     if runtime_bytes.len() > PACKAGE_RUNTIME_BYTE_LIMIT {
         return reject("Package runtime exceeds the byte limit");
@@ -684,8 +668,6 @@ fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outc
     Ok(runtime)
 }
 
-/// `validate_package_runtime(package_id=..., declarations=..., runtime_bytes=...)`: validate all
-/// exposed runtime tools before package candidate publication.
 pub fn validate_package_runtime(
     package_id: &str,
     declarations: &[ToolDeclaration],
@@ -736,11 +718,9 @@ pub fn validate_package_runtime(
 }
 
 /// A package runtime's bytes as a caller holds them: a slice, a `Vec`, or a shared
-/// `Arc<Vec<u8>>`. Python keys its parse cache by the bytes object, and a dict lookup takes the
-/// same object without comparing its contents. A caller that keeps its bytes in an `Arc` gets
-/// that here: a kept entry holding the same `Arc` is found without comparing 14.5 MB.
+/// `Arc<Vec<u8>>`. A caller that keeps its bytes in an `Arc` gets an identity match in the parse
+/// cache: a kept entry holding the same `Arc` is found without comparing 14.5 MB.
 pub trait RuntimeBytes {
-    /// The bytes.
     fn runtime_bytes(&self) -> &[u8];
     /// The shared allocation, when the caller holds one.
     fn shared(&self) -> Option<&std::sync::Arc<Vec<u8>>> {
@@ -769,7 +749,7 @@ impl RuntimeBytes for std::sync::Arc<Vec<u8>> {
     }
 }
 
-/// `_parse_runtime(package_id=..., runtime_bytes=...)`, the execution parse.
+/// The execution parse.
 pub(crate) fn parse_runtime(
     package_id: &str,
     runtime_bytes: &(impl RuntimeBytes + ?Sized),
@@ -777,31 +757,25 @@ pub(crate) fn parse_runtime(
     cached_parse(package_id, runtime_bytes, false)
 }
 
-/// `_parse_runtime(package_id=..., runtime_bytes=..., authoring=...)`.
+/// The 16 most recently used parsed runtimes, keyed by the package id, the exact bytes and
+/// `authoring`. Package validation (`authoring=true`) reads and fills the authoring entries. An
+/// execution parse first takes an authoring entry for the same bytes: an authoring parse that
+/// succeeds has no duplicate keys, so the execution parse of those bytes builds the same data.
+/// An authoring parse never takes an execution entry, since the execution load skips the
+/// stricter checks. Neither the cache nor the reuse can change a result.
 ///
-/// Python keeps the 16 most recently used parsed runtimes in the process, keyed by the package
-/// id, the exact bytes and `authoring`. Package validation (`authoring=True`) reads and fills the
-/// authoring entries. An execution parse first takes an authoring entry for the same bytes: an
-/// authoring parse that succeeds has no duplicate keys, so the execution parse of those bytes
-/// builds the same data. An authoring parse never takes an execution entry, since the execution
-/// load skips the stricter checks. Neither the cache nor the reuse can change a result.
-///
-/// This keeps the same bound and the same key. A lookup matches as Python's dict does: the same
-/// object first (here the same `Arc`, see [`RuntimeBytes`]), then equal bytes, by length and
+/// A lookup matches the same `Arc` first (see [`RuntimeBytes`]), then equal bytes, by length and
 /// then by content. It never hashes them: a SHA-256 of SRD Lite's 14.5 MB runtime took about
 /// 64 ms on every call. The identity check is sound because an entry holds its own clone of the
-/// `Arc`, so that allocation stays alive and unchanged while the entry exists: a caller's `Arc`
-/// at the same address is the same bytes. Two different runtimes can never share an entry.
+/// `Arc`, so that allocation stays alive and unchanged while the entry exists.
 ///
 /// A miss for bytes another read is already parsing waits for that parse instead of starting a
-/// second one. The wait ends however that parse ends. When it failed or panicked, nothing was
-/// kept, so the waiter parses for itself and gets its own result, the one it would have had
-/// without the wait.
+/// second one. When that parse failed or panicked, nothing was kept, so the waiter parses for
+/// itself and gets the result it would have had without the wait.
 ///
-/// A read never waits for a background warm-up parse ([`warm_execution_parse`], #575): that
-/// parse runs at idle priority, and on a busy machine a read waiting for it would wait far
-/// longer than its own parse takes. The read parses for itself, as it would with no warm-up.
-/// When two parses of one key both finish, the first one kept stays, and both get it.
+/// A read never waits for a background warm-up parse ([`warm_execution_parse`]): that parse runs
+/// at idle priority, and on a busy machine a read waiting for it would wait far longer than its
+/// own parse takes. When two parses of one key both finish, the first one kept stays.
 fn cached_parse(
     package_id: &str,
     runtime_bytes: &(impl RuntimeBytes + ?Sized),
@@ -857,7 +831,7 @@ fn cached_parse_with(
     // Ends this flight on every exit, a panic included, after the result is kept.
     let flight = FlightDone(id);
     let bytes = flight.bytes();
-    // A failed parse is not kept, as Python keeps only parsed runtimes.
+    // A failed parse is not kept.
     let runtime = Arc::new(load()?);
     let parsed = parsed_runtimes();
     let mut entries = parsed.lock().unwrap_or_else(PoisonError::into_inner);
@@ -869,8 +843,7 @@ fn cached_parse_with(
     }
     entries.push(ParsedRuntime {
         package_id: package_id.to_owned(),
-        // The caller's own allocation when it shares one, as Python's key holds the caller's
-        // bytes object; otherwise a copy.
+        // The caller's own allocation when it shares one; otherwise a copy.
         bytes,
         authoring,
         runtime: runtime.clone(),
@@ -906,8 +879,7 @@ fn kept_in(
     runtime_bytes: &(impl RuntimeBytes + ?Sized),
     authoring: bool,
 ) -> Option<std::sync::Arc<RuntimeTables>> {
-    // Execution accepts legacy files; it cannot attest the stricter authoring checks. Python
-    // asks for the admitted key first, then its own: one scan for each finds the same entry.
+    // Execution accepts legacy files; it cannot attest the stricter authoring checks.
     let admitted = || entries.iter().position(|entry| entry.is(package_id, runtime_bytes, true));
     let found = if authoring {
         admitted()
@@ -917,8 +889,7 @@ fn kept_in(
     let index = found?;
     let mut entry = entries.remove(index);
     // Keep the caller's allocation for this key from now on, so its next lookup is the
-    // identity match (Python's dict keeps the first object, and compares contents for
-    // every other one). The bytes are equal, so the key is unchanged.
+    // identity match. The bytes are equal, so the key is unchanged.
     if let Some(shared) = runtime_bytes.shared() {
         if !std::sync::Arc::ptr_eq(shared, &entry.bytes) {
             entry.bytes = std::sync::Arc::clone(shared);
@@ -991,17 +962,17 @@ impl Drop for FlightDone {
 }
 
 /// Warm the execution parse of one package runtime into the process-wide cache, so the first
-/// read that needs it finds it parsed (#575). No read waits for it (see [`cached_parse`]). The
-/// result is dropped: a runtime that fails to parse fails again, with the same error, for the
-/// read that needs it.
+/// read that needs it finds it parsed. No read waits for it (see `cached_parse`). The result is
+/// dropped: a runtime that fails to parse fails again, with the same error, for the read that
+/// needs it.
 pub fn warm_execution_parse(package_id: &str, runtime_bytes: &std::sync::Arc<Vec<u8>>) {
     let _ = cached_parse_with(package_id, runtime_bytes, false, true, || {
         load_runtime(package_id, runtime_bytes, false)
     });
 }
 
-/// One kept parse and its key: the package id, the exact bytes (kept alive here, as Python's key
-/// holds the bytes object) and whether it was the authoring parse.
+/// One kept parse and its key: the package id, the exact bytes (kept alive here) and whether it
+/// was the authoring parse.
 struct ParsedRuntime {
     package_id: String,
     bytes: std::sync::Arc<Vec<u8>>,
@@ -1010,7 +981,6 @@ struct ParsedRuntime {
 }
 
 impl ParsedRuntime {
-    /// Whether this entry's key is `(package_id, runtime_bytes, authoring)`.
     fn is(&self, package_id: &str, runtime_bytes: &(impl RuntimeBytes + ?Sized), authoring: bool) -> bool {
         if self.authoring != authoring || self.package_id != package_id {
             return false;
@@ -1023,24 +993,21 @@ impl ParsedRuntime {
     }
 }
 
-/// `_PARSED_RUNTIMES`' bound: at most this many parsed runtimes stay in the process.
 const PARSED_RUNTIME_LIMIT: usize = 16;
 
-/// What the Ruleset test worker reads of the primary package's runtime
-/// (`interfaces/ruleset_test_worker.py` `run_archive`).
+/// What the Ruleset test worker reads of the primary package's runtime.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RulesetTestRuntimeFacts {
-    /// `{name for name in required if runtime.tools[name].pre_conditions}`, in `required`'s order.
+    /// The `required` tools that have pre-conditions, in `required`'s order.
     pub required_preconditions: Vec<String>,
-    /// `runtime.model_decision_scope is not None`: the Ruleset declares a `model_decision_scope`
-    /// object (an empty one counts; no fallback to the boundary).
+    /// The Ruleset declares a `model_decision_scope` object (an empty one counts; no fallback to the
+    /// boundary).
     pub requires_handoff: bool,
 }
 
-/// `ruleset_test_runtime_facts(package_id, runtime_bytes, required)`: the cached
-/// `_parse_runtime`, then which required tools have pre-conditions (Python's truthiness) and
-/// whether the Ruleset needs a decision handoff. A required name the runtime lacks is
-/// `runtime.tools[name]`'s `KeyError`, for the first missing name in `required`'s order.
+/// The cached execution parse, then which required tools have pre-conditions and whether the
+/// Ruleset needs a decision handoff. A required name the runtime lacks fails, for the first
+/// missing name in `required`'s order.
 pub fn ruleset_test_runtime_facts(
     package_id: &str,
     runtime_bytes: &(impl RuntimeBytes + ?Sized),
@@ -1065,9 +1032,8 @@ pub fn ruleset_test_runtime_facts(
     Ok(RulesetTestRuntimeFacts { required_preconditions, requires_handoff })
 }
 
-/// `package_model_decision_boundary(package_id=..., runtime_bytes=...)`: the validated
-/// Ruleset-owned active-actor control projection, `model_decision_scope or
-/// model_decision_boundary`, as mutable JSON. An empty scope falls back to the boundary, and a
+/// The validated Ruleset-owned active-actor control projection (`model_decision_scope`, else
+/// `model_decision_boundary`), as mutable JSON. An empty scope falls back to the boundary, and a
 /// value that is not an object counts as absent.
 pub fn package_model_decision_boundary(
     package_id: &str,
@@ -1090,8 +1056,7 @@ pub fn package_model_decision_boundary(
     }))
 }
 
-/// `_validate_runtime_declaration(runtime, declaration)`: the runtime has the declared tool and
-/// its parameters agree with the declared schema.
+/// The runtime has the declared tool and its parameters agree with the declared schema.
 pub(crate) fn validate_runtime_declaration<'r>(
     runtime: &'r RuntimeTables,
     declaration: &ToolDeclaration,
@@ -1102,14 +1067,13 @@ pub(crate) fn validate_runtime_declaration<'r>(
     }
 }
 
-/// `runtime.tools[name]`: an undeclared tool is Python's `KeyError`.
 fn runtime_tool<'r>(runtime: &'r RuntimeTables, name: &str) -> Outcome<&'r ToolDef> {
     runtime
         .tool(name)
         .ok_or_else(|| PackageRuntimeFailure::Uncaught { class: "KeyError", message: format!("'{name}'") })
 }
 
-/// `tool.metadata`, which Python reads with `.get`: anything but a mapping is its `AttributeError`.
+/// The tool's metadata, which must be a mapping.
 fn tool_metadata(tool: &ToolDef) -> Outcome<JsonMap> {
     match json_of(&tool.metadata) {
         Json::Object(map) => Ok(map),
@@ -1123,7 +1087,7 @@ fn tool_metadata(tool: &ToolDef) -> Outcome<JsonMap> {
     }
 }
 
-/// `package_tool_permanently_refused(...)`: the tool is in the runtime's literal-false refusal set.
+/// The tool is in the runtime's literal-false refusal set.
 pub fn package_tool_permanently_refused(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1136,8 +1100,7 @@ pub fn package_tool_permanently_refused(
         .any(|name| matches!(name, Data::Str(text) if *text == declaration.name)))
 }
 
-/// `package_tool_description(...)`: the package-authored model-facing purpose,
-/// `str(description).strip()`.
+/// The package-authored model-facing purpose, trimmed.
 pub fn package_tool_description(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1149,8 +1112,7 @@ pub fn package_tool_description(
     Ok(sylvia_base::text::strip(&text).to_owned())
 }
 
-/// `package_tool_model_behavior(...)`: the Ruleset-authored model behavior and its state
-/// predicates. A malformed declaration is the `PackageRuntimeError` Python raises.
+/// The Ruleset-authored model behavior and its state predicates.
 pub fn package_tool_model_behavior(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1193,8 +1155,7 @@ pub fn package_tool_model_behavior(
     Ok((behavior, predicates))
 }
 
-/// `package_tool_decision_title(...)`: an authored result-card title of 1 to 256 characters,
-/// stripped, or "".
+/// An authored result-card title of 1 to 256 characters, stripped, or "".
 pub fn package_tool_decision_title(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1215,8 +1176,7 @@ pub fn package_tool_decision_title(
     })
 }
 
-/// `package_tool_player_controls(...)`: the direct-input policy from the same bytes. Python reads
-/// the tool without checking the declaration, so an undeclared tool is its `KeyError`.
+/// The direct-input policy from the same bytes, read without checking the declaration.
 pub fn package_tool_player_controls(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1227,12 +1187,10 @@ pub fn package_tool_player_controls(
     Ok(parse_player_controls(metadata.get("player_controls")))
 }
 
-/// A `PackageRuntimeError(message)`.
 pub(crate) fn rejection(message: &str) -> PackageRuntimeFailure {
     PackageRuntimeError::new(message).into()
 }
 
-/// `runtime.tools[name].metadata`, read with `.get`.
 pub(crate) fn tool_metadata_of(runtime: &RuntimeTables, name: &str) -> Outcome<JsonMap> {
     tool_metadata(runtime_tool(runtime, name)?)
 }
@@ -1317,7 +1275,7 @@ tools:
         let bytes = runtime(package, "Nod once.");
         let parsed = parse_runtime(package, &bytes).unwrap();
         assert!(Arc::ptr_eq(&parsed, &parse_runtime(package, &bytes).unwrap()));
-        // Another allocation of the same bytes is the same key, as Python's bytes equality is.
+        // Another allocation of the same bytes is the same key.
         let copy = bytes.clone();
         assert!(Arc::ptr_eq(&parsed, &parse_runtime(package, &copy).unwrap()));
     }
@@ -1375,8 +1333,8 @@ tools:
 
     #[test]
     fn procedure_step_checks_apply_only_to_authoring_admission() {
-        // tests/test_runtime_authoring_shape.py: admission refuses these steps at the steps list;
-        // the execution load of the same bytes keeps them as written.
+        // Admission refuses these steps at the steps list; the execution load of the same bytes keeps
+        // them as written.
         for (index, step) in
             ["{nested_call: helper}", "{condition: \"eval('x')\", on_true: []}"].into_iter().enumerate()
         {

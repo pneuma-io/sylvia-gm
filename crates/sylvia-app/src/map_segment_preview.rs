@@ -1,5 +1,5 @@
-//! `application/map_segment_preview.py`: a declared physical segment preview. No action costs or
-//! mechanics are inferred; the owner lets every exception through, so they all keep their class.
+//! A declared physical segment preview. No action costs or mechanics are inferred; the owner lets
+//! every exception through, so they all keep their class.
 
 use crate::spatial_preview::project_spatial_preview;
 use crate::tactical_grid::{project_coordinate_map, project_tactical_grid, StatePaths, TacticalGridError};
@@ -21,9 +21,8 @@ fn point(value: &Json) -> Vec<f64> {
     value.as_array().expect("an admitted point").iter().map(|item| item.as_f64().expect("a number")).collect()
 }
 
-/// `segment_preview(surface, data, selection)`: raw intent measured against the safe known
-/// scene through the shared spatial engine, or `None` when the action declares no segment
-/// preview or the selection has no endpoints.
+/// Raw intent measured against the safe known scene through the shared spatial engine, or `None`
+/// when the action declares no segment preview or the selection has no endpoints.
 pub fn segment_preview(
     surface: &JsonMap,
     data: &Json,

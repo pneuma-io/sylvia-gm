@@ -1,11 +1,10 @@
-//! `builder/_guardrail.py`: keep Builder file operations inside one allowed root directory.
+//! Keep Builder file operations inside one allowed root directory.
 //!
-//! Python resolves paths with `Path.resolve()`, whose behaviour is the platform's:
-//! `ntpath.realpath` on Windows (normalize `..` lexically, then the final path name of the longest
-//! existing prefix, with `\\?\` stripped) and `posixpath.realpath` on Linux (symbolic links
-//! resolved component by component, before `..`). `relative_to` compares case-insensitively on
-//! Windows only. Both are reproduced here, per platform, because the resolved path appears in the
-//! model-facing refusal text.
+//! Paths resolve as the platform resolves them: on Windows `..` is normalized lexically, then
+//! the longest existing prefix takes its final path name, with `\\?\` stripped; on Linux symbolic
+//! links are resolved component by component, before `..`. The relative-path check compares
+//! case-insensitively on Windows only. Both are reproduced here, per platform, because the
+//! resolved path appears in the model-facing refusal text.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -20,7 +19,6 @@ pub struct GuardrailBlockedError {
 }
 
 impl fmt::Display for GuardrailBlockedError {
-    /// `str(error)`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -43,11 +41,8 @@ pub struct PathGuardrail {
     allowed_root: String,
 }
 
-/// `WRITE_DENIED_PATTERNS`.
 const WRITE_DENIED_PATTERNS: [&str; 3] = [".env", ".key", ".pem"];
-/// `READ_ONLY_ROOTS`.
 const READ_ONLY_ROOTS: [&str; 1] = [".builder-sources"];
-/// `INTERNAL_ROOTS`.
 const INTERNAL_ROOTS: [&str; 1] = [".builder-sources-purge-pending"];
 
 /// The message `Path.resolve()` raises for a path containing NUL, on this platform.
@@ -57,7 +52,7 @@ const EMBEDDED_NULL: &str = "stat: embedded null character in path";
 const EMBEDDED_NULL: &str = "embedded null byte";
 
 impl PathGuardrail {
-    /// `PathGuardrail(allowed_root)`: the root, resolved.
+    /// The root, resolved.
     pub fn new(allowed_root: &Path) -> Self {
         let text = allowed_root.to_string_lossy().into_owned();
         let absolute =
@@ -79,7 +74,7 @@ impl PathGuardrail {
         }
     }
 
-    /// `validate(raw_path, for_write=...)`: the resolved path, or the refusal.
+    /// The resolved path, or the refusal.
     pub fn validate(&self, raw_path: &str, for_write: bool) -> Result<PathBuf, GuardrailBlockedError> {
         if raw_path.contains('\0') {
             // `Path.resolve()` raises `ValueError`; the guardrail reports `Path(raw_path)`.
@@ -153,14 +148,14 @@ pub mod platform {
         ("", path)
     }
 
-    /// `PureWindowsPath.is_absolute()`: a drive and a root.
+    /// A drive and a root.
     pub fn is_absolute(path: &str) -> bool {
         let (drive, rest) = split_drive(path);
         !drive.is_empty()
             && (rest.starts_with(is_sep) || drive.starts_with("\\\\") || drive.starts_with("//"))
     }
 
-    /// `PureWindowsPath(base) / other`.
+    /// `base` joined with `other` as a Windows path.
     pub fn join(base: &str, other: &str) -> String {
         let (other_drive, other_rest) = split_drive(other);
         let (base_drive, _) = split_drive(base);
@@ -204,7 +199,7 @@ pub mod platform {
         }
     }
 
-    /// `_getfinalpathname(path)` with the `\\?\` prefix stripped, as `realpath` strips it.
+    /// The final path name of `path`, with the `\\?\` prefix stripped.
     fn final_path_name(path: &str) -> Option<String> {
         let canonical = std::fs::canonicalize(path).ok()?;
         let text = canonical.to_string_lossy().into_owned();
@@ -275,13 +270,12 @@ pub mod platform {
         matches.then(|| resolved_parts[root_parts.len()..].to_vec())
     }
 
-    /// `PureWindowsPath(path).name`.
+    /// A Windows path's last component.
     pub fn name(path: &str) -> String {
         let (_, rest) = split_drive(path);
         rest.rsplit(is_sep).next().unwrap_or_default().to_owned()
     }
 
-    /// `str(Path(raw))`.
     pub fn display(raw: &str) -> String {
         let (drive, rest) = split_drive(raw);
         let parts: Vec<&str> = rest.split(is_sep).filter(|part| !part.is_empty() && *part != ".").collect();
@@ -309,7 +303,7 @@ pub mod platform {
         path.starts_with('/')
     }
 
-    /// `PurePosixPath(base) / other`.
+    /// `base` joined with `other` as a POSIX path.
     pub fn join(base: &str, other: &str) -> String {
         if other.starts_with('/') {
             other.to_owned()
@@ -345,7 +339,6 @@ pub mod platform {
         }
     }
 
-    /// `posixpath._joinrealpath(path, rest, strict=False, seen)`.
     fn join_real(mut path: String, rest: &str, seen: &mut HashMap<String, Option<String>>) -> (String, bool) {
         let mut rest = rest.to_owned();
         if rest.starts_with('/') {
@@ -439,7 +432,7 @@ pub mod platform {
         normpath(&absolute)
     }
 
-    /// `resolved.relative_to(root).parts`.
+    /// The parts of `resolved` relative to `root`, or `None` when it is not inside.
     pub fn relative_parts(resolved: &str, root: &str) -> Option<Vec<String>> {
         let parts = |path: &str| -> Vec<String> {
             path.split('/').filter(|p| !p.is_empty()).map(str::to_owned).collect()
@@ -453,7 +446,6 @@ pub mod platform {
         path.rsplit('/').next().unwrap_or_default().to_owned()
     }
 
-    /// `str(Path(raw))`.
     pub fn display(raw: &str) -> String {
         let parts: Vec<&str> = raw.split('/').filter(|part| !part.is_empty() && *part != ".").collect();
         let root = if raw.starts_with("//") && !raw.starts_with("///") {

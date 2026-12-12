@@ -1,8 +1,5 @@
-//! Compare `sylvia_app::character_card_import` with the frozen Python: card previews, and the
-//! desktop import lifecycle on one storage folder, and the lifecycle scripts on fresh ones.
-//!
-//! Regenerate with `tests/vectors/generate_character_card_vectors.py` (needs the snapshot's
-//! Python).
+//! Compare `sylvia_app::character_card_import` with 0.4.1's recorded answers: card previews, and
+//! the desktop import lifecycle on one storage folder, and the lifecycle scripts on fresh ones.
 
 use std::path::Path;
 use sylvia_app::character_card_import::{

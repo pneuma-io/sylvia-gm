@@ -1,7 +1,5 @@
-//! Compare sylvia_app::reusable_participants with the frozen Python: Character File parses, and
-//! one save/load/list/delete scenario replayed in a fresh storage root.
-//!
-//! Regenerate with `tests/vectors/generate_reusable_participant_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia_app::reusable_participants with 0.4.1's recorded answers: Character File parses,
+//! and one save/load/list/delete scenario replayed in a fresh storage root.
 
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -395,7 +393,7 @@ fn reusable_participants_match_python() {
         );
         let actual = scenario.outcome(result, |item| shape(&item));
         if case.get("row").is_some() {
-            // Differences row 2: Python reads NaN; the port refuses the file as invalid JSON.
+            // 0.4.1 read NaN; the file is refused as invalid JSON (`differences.md`).
             if actual[1] != "Setting Character File is invalid JSON" {
                 failures.push(format!("parse {} (row 2): rust {actual}", case["name"]));
             }

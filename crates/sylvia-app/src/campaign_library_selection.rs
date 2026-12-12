@@ -1,19 +1,10 @@
-//! `application/campaign_library_selection.py`: resolve saved campaign choices against their exact
-//! installed source packages.
-//!
-//! Here: `participant_catalog_payload` (with `_character_state_reference` and
-//! `_participant_choice`), and the selection: [`CampaignLibrarySelection`] with `party_options`,
-//! `read_required_plan_characters`, `require_completed_plan_characters`,
-//! `resolve_campaign_plan_selection` (with `_plan_party_template`),
-//! `resolve_campaign_library_selection` and `plan_with_interview_intent`. The party
-//! materialization: `materialize_library_party` and `materialize_template_party`.
+//! Resolve saved campaign choices against their exact installed source packages: the participant
+//! catalog, the Plan and library selections ([`CampaignLibrarySelection`]), and the party
+//! materialization from the library or the Plan's party template.
 //!
 //! The owner is [`SelectionOwner`]: the reference owner plus `exact_participant_declarations` and
-//! `export_package_candidate`. `AuthorityStore` implements it, its export through lane 3's
-//! `export_package_candidate_on`.
-//!
-//! Python's `except` clauses name exception families; [`OwnerError::as_domain`] reads an owner
-//! error's class for them.
+//! `export_package_candidate`. `AuthorityStore` implements it. [`OwnerError::as_domain`] reads an
+//! owner error's class.
 
 use crate::builder_references::{DomainOwner, OwnerError, ReferenceOwner};
 use crate::bundled_packages::BundledPackages;
@@ -54,10 +45,10 @@ use crate::reusable_participants::ReusableParticipant;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult};
 
-/// `AuthorityOwner.package_file_paths`' default `maximum_files`.
+/// The default most package files to list.
 const FILE_LIMIT: i64 = sylvia_store::package_reads::DEFAULT_MAXIMUM_FILES;
 
-/// A `PackageRuntimeError` (a `ValueError` with diagnostics), or the exception Python lets through.
+/// A package runtime error as the domain's error.
 pub(crate) fn runtime_error(failure: PackageRuntimeFailure) -> DomainError {
     match failure {
         PackageRuntimeFailure::Rejected(error) => DomainError::Diagnosed {
@@ -69,8 +60,7 @@ pub(crate) fn runtime_error(failure: PackageRuntimeFailure) -> DomainError {
     }
 }
 
-/// `_character_state_reference(owner, package_id, version, sha256)`: the exact Ruleset location
-/// used by both readiness and party materialization.
+/// The exact Ruleset location used by both readiness and party materialization.
 pub fn character_state_reference<O: LibraryOwner>(
     owner: &O,
     package_id: &str,
@@ -92,8 +82,7 @@ pub fn character_state_reference<O: LibraryOwner>(
     Ok(boundary.and_then(|boundary| boundary.get("actor_entities").and_then(Json::as_object).cloned()))
 }
 
-/// `_participant_choice(item, entity_reference)`: keep reusable-save receipts and campaign
-/// choices honest about playable state.
+/// Keep reusable-save receipts and campaign choices honest about playable state.
 pub fn participant_choice(item: &ReusableParticipant, entity_reference: Option<&JsonMap>) -> JsonMap {
     let mut row = item.catalog_payload();
     let missing_location = !item.entity_state.is_empty() && entity_reference.is_none();
@@ -107,8 +96,7 @@ pub fn participant_choice(item: &ReusableParticipant, entity_reference: Option<&
     row
 }
 
-/// `participant_catalog_payload(owner, item)`: a saved Character's readiness against its
-/// immutable Ruleset, without a Plan.
+/// A saved Character's readiness against its immutable Ruleset, without a Plan.
 pub fn participant_catalog_payload<O: LibraryOwner>(
     owner: &O,
     item: &ReusableParticipant,
@@ -118,18 +106,15 @@ pub fn participant_catalog_payload<O: LibraryOwner>(
     Ok(participant_choice(item, reference.as_ref()))
 }
 
-// ── The selection ────────────────────────────────────────────────────────────────────────────
-
 /// The owner the selection uses.
 pub trait SelectionOwner: ReferenceOwner {
-    /// `owner.exact_participant_declarations(package_id, version, sha256)`.
     fn exact_participant_declarations(
         &self,
         package_id: &str,
         version: &str,
         sha256: &str,
     ) -> Result<Vec<ParticipantArtifactDeclaration>, Self::Error>;
-    /// `owner.export_package_candidate(candidate_id, target)`: the written archive bytes.
+    /// The written archive bytes.
     fn export_package_candidate(&self, candidate_id: &str) -> Result<Vec<u8>, Self::Error>;
 }
 
@@ -143,14 +128,14 @@ impl SelectionOwner for AuthorityStore {
         AuthorityStore::exact_participant_declarations(self, package_id, version, sha256)
     }
     fn export_package_candidate(&self, candidate_id: &str) -> Result<Vec<u8>, StoreError> {
-        // `owner.export_package_candidate(candidate_id, io.BytesIO())`: the bytes written.
+        // The exported archive's bytes.
         let mut archive = Vec::new();
         crate::authority::portable::export_package_candidate_on(self, candidate_id, &mut archive)?;
         Ok(archive)
     }
 }
 
-/// `retained_plan_snapshot`'s two owner reads, from a [`SelectionOwner`].
+/// The retained Plan snapshot's two owner reads, from a [`SelectionOwner`].
 struct SnapshotReads<'a, O>(&'a O);
 
 impl<O: SelectionOwner> PlanSnapshotOwner for SnapshotReads<'_, O> {
@@ -163,7 +148,6 @@ impl<O: SelectionOwner> PlanSnapshotOwner for SnapshotReads<'_, O> {
     }
 }
 
-/// `isinstance(error, CommandRejected)`.
 fn is_command_rejected(error: &DomainError) -> bool {
     matches!(
         error.python_class(),
@@ -175,7 +159,6 @@ fn is_command_rejected(error: &DomainError) -> bool {
     )
 }
 
-/// `isinstance(error, OSError)`.
 fn is_os_error(error: &DomainError) -> bool {
     matches!(
         error.python_class(),
@@ -188,12 +171,10 @@ fn is_os_error(error: &DomainError) -> bool {
     )
 }
 
-/// `isinstance(error, UnicodeError)`.
 fn is_unicode_error(error: &DomainError) -> bool {
     matches!(error.python_class(), "UnicodeError" | "UnicodeDecodeError" | "UnicodeEncodeError")
 }
 
-/// `except (OSError, UnicodeError, ValueError)`.
 fn content_failure(error: &DomainError) -> bool {
     is_os_error(error) || is_unicode_error(error) || error.is_value_error()
 }
@@ -210,8 +191,7 @@ fn primary_entry(candidate: &PackageCandidate) -> Option<&PackageLockEntry> {
     candidate.package_lock().entries().iter().find(|entry| entry.role() == PackageRole::Primary)
 }
 
-/// `CampaignLibrarySelection`: validated sources shared by party discovery and the final campaign
-/// handoff.
+/// Validated sources shared by party discovery and the final campaign handoff.
 pub struct CampaignLibrarySelection<'a, O: LibraryOwner> {
     pub candidate: PackageCandidate,
     pub sources: CampaignPlanToolAuthority<'a, O>,
@@ -224,8 +204,7 @@ pub struct CampaignLibrarySelection<'a, O: LibraryOwner> {
 }
 
 impl<O: LibraryOwner> CampaignLibrarySelection<'_, O> {
-    /// `party_options()`: compatible authored files, and the required Setting files that are
-    /// unavailable, explained.
+    /// Compatible authored files, and the required Setting files that are unavailable, explained.
     pub fn party_options(&self, bundled: &BundledPackages) -> DomainResult<JsonMap> {
         let starting_party = self.plan.plan.payload["starting_party"].clone();
         if let Some(template) = &self.party_template {
@@ -263,7 +242,7 @@ impl<O: LibraryOwner> CampaignLibrarySelection<'_, O> {
             }
         }
         for (role, reference) in required_character_references(&policy) {
-            // `{item.artifact_id: item for item in ...}`: a later file replaces an earlier one.
+            // A later file replaces an earlier one.
             let item = self
                 .required_participants
                 .iter()
@@ -306,7 +285,7 @@ fn object(value: Json) -> JsonMap {
     }
 }
 
-/// `_required_character_references(policy)`: the Plan's exact files and party roles together.
+/// The Plan's exact files and party roles together.
 fn required_character_references(
     policy: &StartingPartyPolicy,
 ) -> Vec<(&'static str, &CampaignPlanCharacterReference)> {
@@ -318,8 +297,7 @@ fn required_character_references(
     references
 }
 
-/// `read_required_plan_characters(sources, policy, primary, declarations, require_complete=...)`:
-/// complete Setting files admitted against the selected Ruleset's participant schemas.
+/// Complete Setting files admitted against the selected Ruleset's participant schemas.
 pub fn read_required_plan_characters<O: LibraryOwner>(
     sources: &CampaignPlanToolAuthority<'_, O>,
     policy: &StartingPartyPolicy,
@@ -395,8 +373,7 @@ where
     Ok(participants)
 }
 
-/// `require_completed_plan_characters(owner, candidate_id, plan)`: usable fixed and required files
-/// when Builder explicitly completes the Plan's party.
+/// Usable fixed and required files when Builder explicitly completes the Plan's party.
 pub fn require_completed_plan_characters<O: SelectionOwner>(
     owner: &O,
     candidate_id: &str,
@@ -419,8 +396,7 @@ pub fn require_completed_plan_characters<O: SelectionOwner>(
     Ok(())
 }
 
-/// `_plan_party_template(plan, candidate, sources)`: the party template a campaign setup's
-/// Setting supplies as campaign data.
+/// The party template a campaign setup's Setting supplies as campaign data.
 fn plan_party_template<O: LibraryOwner>(
     bundled: &BundledPackages,
     plan: &ReusableCampaignPlan,
@@ -469,9 +445,7 @@ where
     Ok(Some(bundled.bundled_rift_template()?))
 }
 
-/// `resolve_campaign_plan_selection(owner, storage_root, candidate_id=..., setting_id=...,
-/// plan_id=..., required_setup_id=...)`: exact Plan sources and required files, without
-/// discovering the character library.
+/// Exact Plan sources and required files, without discovering the character library.
 pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
     owner: &'a O,
     bundled: &BundledPackages,
@@ -571,9 +545,7 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
     })
 }
 
-/// `resolve_campaign_library_selection(owner, storage_root, candidate_id=..., setting_id=...,
-/// plan_id=...)`: ordinary picker choices revalidated, including compatible saved files and
-/// starters.
+/// Ordinary picker choices revalidated, including compatible saved files and starters.
 pub fn resolve_campaign_library_selection<'a, O: SelectionOwner>(
     owner: &'a O,
     bundled: &BundledPackages,
@@ -619,7 +591,7 @@ pub fn resolve_campaign_library_selection<'a, O: SelectionOwner>(
             )?);
         }
         // A Plan whose party needs companions also offers the built-in starters as companions,
-        // after the player's own (#573).
+        // after the player's own.
         let policy = parse_starting_party_policy(&selection.plan.plan.payload["starting_party"])?;
         if policy.custom_companion_minimum > 0 {
             for declaration in &declarations {
@@ -649,8 +621,7 @@ pub fn resolve_campaign_library_selection<'a, O: SelectionOwner>(
     Ok(selection)
 }
 
-/// `plan_with_interview_intent(selection, intent, readable_markdown=...)`: the selected story
-/// with the player's accepted campaign instructions.
+/// The selected story with the player's accepted campaign instructions.
 pub fn plan_with_interview_intent<O: LibraryOwner>(
     selection: &CampaignLibrarySelection<'_, O>,
     intent: &JsonMap,
@@ -716,22 +687,18 @@ pub fn plan_with_interview_intent<O: LibraryOwner>(
 
 const NEWLINE: &str = "\n";
 
-/// `payload["gm_guidance"]["instructions"] += text`.
+/// Append `text` to the payload's GM guidance instructions.
 fn append_instructions(payload: &mut Json, text: &str) {
     let instructions = &mut payload["gm_guidance"]["instructions"];
     let current = instructions.as_str().expect("validated instructions are text").to_owned();
     *instructions = Json::from(current + text);
 }
 
-// ── The party ────────────────────────────────────────────────────────────────────────────────
-
-/// `materialize_template_party`'s result: the participants, the initial state, the selected
-/// party record and the Plan with the player's instructions.
+/// A template party: the participants, the initial state, the selected party record and the Plan
+/// with the player's instructions.
 pub type TemplateParty = (Vec<Participant>, Vec<StateValue>, Vec<Json>, ValidatedCampaignPlan);
 
-/// `materialize_template_party(owner, selection, operation_id=..., player_character_id=...,
-/// companion_ids=..., intent=...)`: a party chosen from the Plan's party template plus compatible
-/// saved files.
+/// A party chosen from the Plan's party template plus compatible saved files.
 pub fn materialize_template_party<O: SelectionOwner>(
     owner: &O,
     bundled: &BundledPackages,
@@ -800,7 +767,7 @@ pub fn materialize_template_party<O: SelectionOwner>(
     Ok((template_party.participants, template_party.initial_state, selected_party, plan))
 }
 
-/// `mapping[item.artifact_id] = item`, keeping the first insertion's position.
+/// Put `item` by its artifact id, keeping the first insertion's position.
 fn put<'a>(artifacts: &mut Vec<(String, &'a ReusableParticipant)>, item: &'a ReusableParticipant) {
     match artifacts.iter_mut().find(|(id, _)| *id == item.artifact_id) {
         Some(slot) => slot.1 = item,
@@ -808,13 +775,10 @@ fn put<'a>(artifacts: &mut Vec<(String, &'a ReusableParticipant)>, item: &'a Reu
     }
 }
 
-/// `materialize_library_party`'s result: the participants, the initial state and the selected
-/// party record.
+/// A library party: the participants, the initial state and the selected party record.
 pub type LibraryParty = (Vec<Participant>, Vec<StateValue>, Vec<Json>);
 
-/// `materialize_library_party(owner, selection, operation_id=..., player_character_id=...,
-/// companion_ids=...)`: selected characters copied into the Plan's authored world without
-/// replacing its NPCs.
+/// Selected characters copied into the Plan's authored world without replacing its NPCs.
 pub fn materialize_library_party<O: SelectionOwner>(
     owner: &O,
     selection: &CampaignLibrarySelection<'_, O>,
@@ -824,7 +788,7 @@ pub fn materialize_library_party<O: SelectionOwner>(
 ) -> Result<LibraryParty, O::Error> {
     let plan_payload = Json::Object(selection.plan.plan.payload.clone());
     let policy = parse_starting_party_policy(&plan_payload["starting_party"])?;
-    // `{item.artifact_id: item for item in ...}`: a later file replaces an earlier one.
+    // A later file replaces an earlier one.
     let mut artifacts: Vec<(String, &ReusableParticipant)> = Vec::new();
     let mut required: Vec<(String, &ReusableParticipant)> = Vec::new();
     for item in &selection.required_participants {

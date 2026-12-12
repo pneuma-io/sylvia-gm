@@ -1,7 +1,6 @@
-//! A campaign's panels against Python's owner (`tests/vectors/campaign_panels/
-//! campaign_panel_runs.json`, written by `generate_campaign_panel_runs.py`): five scenarios, each
-//! step replayed through `sylvia_app::authority::campaign_panels`, each answer compared with
-//! `json_difference`, then each final database row for row.
+//! A campaign's panels against 0.4.1: five scenarios, each step replayed through
+//! `sylvia_app::authority::campaign_panels`, each answer compared with `json_difference`, then each
+//! final database row for row.
 
 use flate2::read::GzDecoder;
 use serde_json::json;

@@ -1,14 +1,11 @@
-//! `application/spatial_preview.py`: bounded map drawings from queries made against the
-//! player's known physical scene.
+//! Bounded map drawings from queries made against the player's known physical scene.
 //!
-//! Python raises `ValueError` (or lets a `KeyError` through) where a preview cannot be drawn;
-//! its only caller, the player-action previewer, turns every one into no preview, so each is
-//! `Err(Unavailable)` here.
+//! Where a preview cannot be drawn, the only caller, the player-action previewer, shows no
+//! preview, so every such case is `Err(Unavailable)`.
 
 use sylvia_base::{Json, JsonMap};
 use sylvia_engine::spatial::SpatialEngine;
 
-/// `PREVIEW_NOTICE`.
 pub const PREVIEW_NOTICE: &str = "Based on the visible map. The action rechecks current game state.";
 
 /// A preview that cannot be drawn.
@@ -36,9 +33,8 @@ fn array(value: &Json) -> Preview<&Vec<Json>> {
     value.as_array().ok_or(Unavailable)
 }
 
-/// `project_preflight_path(route, cost, scene)`: only a qualified public route's drawing fields.
-/// `route` is `None` when the selected route is not a mapping; `cost` is `None` when it is not an
-/// `int` or `float`.
+/// Only a qualified public route's drawing fields. `route` is `None` when the selected route is not
+/// a mapping; `cost` is `None` when it is not an `int` or `float`.
 pub fn project_preflight_path(
     route: Option<&JsonMap>,
     cost: Option<&Json>,
@@ -96,8 +92,7 @@ fn crossings(result: &JsonMap) -> Preview<Json> {
     Ok(Json::Array(items))
 }
 
-/// `project_spatial_preview(declaration, results=..., queries=..., scenes=...)`: only the
-/// selected drawing fields; private provenance and arbitrary metadata stay out.
+/// Only the selected drawing fields; private provenance and arbitrary metadata stay out.
 pub fn project_spatial_preview(
     declaration: &JsonMap,
     results: &JsonMap,

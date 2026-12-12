@@ -1,6 +1,4 @@
-//! Compare sylvia-app::tactical_grid::resolve_surface_source with the frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_surface_source_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia-app::tactical_grid::resolve_surface_source with 0.4.1's recorded answers.
 
 use serde_json::{json, Value as Json};
 use sylvia_app::tactical_grid::{
@@ -47,8 +45,8 @@ fn class(error: &DomainError) -> &'static str {
     }
 }
 
-/// The paths in a stable order: a keyed value a later entry replaces keeps its position in
-/// Python's dict, so only the set of paths is the contract.
+/// The paths in a stable order: a keyed value a later entry replaces keeps its position in 0.4.1's
+/// dict, so only the set of paths is the contract.
 fn sorted(paths: &StatePaths) -> Vec<Json> {
     let mut paths: Vec<Json> = paths.paths().iter().map(|path| json!(path)).collect();
     paths.sort_by_key(|path| path.to_string());

@@ -1,11 +1,11 @@
 //! The bundled-asset index: where the bundled package sources are ([`BundledSources`]) and the
 //! per-process state every bundled-asset module reads ([`BundledPackages`]), as a leaf of the
-//! crate's import graph (#635).
+//! crate's import graph.
 //!
 //! The modules that read the bundled assets (`bundled_packages`, `bundled_campaign_plans`,
 //! `bundled_starter_characters`, `plan_snapshot`, `reusable_plans`) implement their parts on
 //! [`BundledPackages`] or take it as a parameter. Each module's caches live on it in a
-//! [`CacheSlot`], made on first use, so this index names none of their types.
+//! `CacheSlot`, made on first use, so this index names none of their types.
 
 use crate::package_materialization::MaterializedPackageArchive;
 use std::any::Any;
@@ -18,17 +18,17 @@ use sylvia_domain::campaign_plan::PackageBinding;
 /// Where the bundled package sources are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BundledSources {
-    /// `rulesets/srd-lite`.
+    /// The SRD Lite Ruleset, `rulesets/srd-lite`.
     pub srd_root: PathBuf,
-    /// `campaign-settings/severed-lands`.
+    /// The Severed Lands Setting, `campaign-settings/severed-lands`.
     pub setting_root: PathBuf,
-    /// `campaign-plans/the-rift-awakening`.
+    /// The Rift Awakening Plan, `campaign-plans/the-rift-awakening`.
     pub rift_plan_root: PathBuf,
-    /// `rulesets/riichi-mahjong/riichi-mahjong-0.1.1.sylvia-gm-package`.
+    /// The Riichi Mahjong archive, `rulesets/riichi-mahjong/riichi-mahjong-0.1.1.sylvia-gm-package`.
     pub riichi_archive: PathBuf,
     /// `app-data/campaign/the-rift-awakening.json`, the shipped Rift party template.
     pub rift_party_template: PathBuf,
-    /// `campaign-plans`, the bundled Campaign Plan collection (`bundled_plans_root()`).
+    /// `campaign-plans`, the bundled Campaign Plan collection.
     pub campaign_plans_root: PathBuf,
     /// `app-data/campaign/srd-starters.json`, the twelve authored SRD starter characters.
     pub srd_starters: PathBuf,
@@ -71,13 +71,13 @@ pub struct BundledPackages {
     pub(crate) srd: OnceLock<MaterializedPackageArchive>,
     pub(crate) rift: OnceLock<MaterializedPackageArchive>,
     pub(crate) authority: OnceLock<BundledRiftAuthority>,
-    /// `_bundled_campaign_content_catalog`'s `lru_cache`.
+    /// The bundled campaign content catalog.
     pub(crate) content_catalog: OnceLock<Vec<JsonMap>>,
-    /// `campaign/rift.py`'s `_template` `lru_cache`.
+    /// The Rift party template.
     pub(crate) rift_template: OnceLock<Json>,
     /// `bundled_starter_characters`' caches (its `StarterCaches`).
     pub(crate) starter_caches: CacheSlot,
-    /// `bundled_campaign_plans`' caches (its `PlanCaches`, Python's `lru_cache`s).
+    /// `bundled_campaign_plans`' caches (its `PlanCaches`).
     pub(crate) plan_caches: CacheSlot,
 }
 

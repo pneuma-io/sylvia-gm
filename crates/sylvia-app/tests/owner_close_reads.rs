@@ -1,6 +1,5 @@
-//! Lane 5's guarded owner reads on a closed owner, against Python's
-//! (`vectors/generate_owner_close_reads.py`): each is refused with the closed owner's
-//! `RuntimeError`, except a text read of an export-only path, whose check comes first.
+//! The guarded owner reads on a closed owner, against 0.4.1's: each is refused with the closed
+//! owner's `RuntimeError`, except a text read of an export-only path, whose check comes first.
 
 use flate2::read::GzDecoder;
 use serde_json::json;

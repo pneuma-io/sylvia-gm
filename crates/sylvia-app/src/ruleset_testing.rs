@@ -1,11 +1,10 @@
-//! `application/ruleset_testing.py`: bounded process isolation for saved Builder Ruleset tests.
+//! Bounded process isolation for saved Builder Ruleset tests.
 //!
 //! [`run_ruleset_tests`] writes the exact archive to a fresh temporary folder and runs the
 //! worker in its own process: the owner executable with `--ruleset-test-worker --archive X
-//! --result Y` (lane 5's worker mode, Python's frozen command; a Rust owner is always frozen).
-//! The parent waits, polling every 0.1 s for cancellation and the deadline, kills the worker
-//! when either comes, and admits only a bounded result object with a known status. Termination
-//! never touches live campaign state: the worker has only the copied archive.
+//! --result Y`. The parent waits, polling every 0.1 s for cancellation and the deadline, kills
+//! the worker when either comes, and admits only a bounded result object with a known status.
+//! Termination never touches live campaign state: the worker has only the copied archive.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -41,7 +40,7 @@ impl WorkerCommand {
     }
 }
 
-/// `{"status": status, "scenarios": [], "message": message}`.
+/// A result object with no scenarios.
 fn outcome(status: &str, message: &str) -> JsonMap {
     let mut result = JsonMap::new();
     result.insert("status".into(), status.into());
@@ -50,7 +49,7 @@ fn outcome(status: &str, message: &str) -> JsonMap {
     result
 }
 
-/// `tempfile.TemporaryDirectory(prefix="sylvia-ruleset-test-")`: removed when dropped.
+/// Removed when dropped.
 struct TemporaryDirectory {
     path: PathBuf,
 }
@@ -97,7 +96,7 @@ impl Drop for TemporaryDirectory {
     }
 }
 
-/// `_stop_worker(process)`: never leave a disposable worker alive.
+/// Never leave a disposable worker alive.
 struct Worker(Child);
 
 impl Drop for Worker {
@@ -122,8 +121,8 @@ pub fn run_ruleset_tests(
 
 /// `run_ruleset_tests` with a given worker command: test an exact archive in a child process.
 ///
-/// A non-positive timeout is Python's `ValueError`; a file or process failure its `OSError`.
-/// Every other outcome is a result object.
+/// A non-positive timeout is a value error; a file or process failure a file system error. Every
+/// other outcome is a result object.
 pub fn run_ruleset_tests_with(
     worker: &WorkerCommand,
     archive: &[u8],

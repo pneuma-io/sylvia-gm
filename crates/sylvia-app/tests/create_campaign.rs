@@ -1,6 +1,5 @@
-//! Campaign creation against Python's owner (`tests/vectors/create_campaign/
-//! create_campaign_runs.json`, written by `generate_create_campaign_runs.py`): each step replayed
-//! through `sylvia_app::authority::campaign_creation::create_campaign`, each answer compared with
+//! Campaign creation against 0.4.1: each step replayed through
+//! `sylvia_app::authority::campaign_creation::create_campaign`, each answer compared with
 //! `json_difference`, then each final database row for row.
 //!
 //! An unnamed campaign's identity is a random UUID (seeded in the generator) and its lock
@@ -193,8 +192,8 @@ async fn create_campaign_answers_as_pythons_owner() {
     let record: Json =
         serde_json::from_str(&std::fs::read_to_string(vectors.join("create_campaign_runs.json")).unwrap())
             .unwrap();
-    // Python's `uuid.uuid4` is seeded in the generator; the Rust owner makes its own, so an
-    // unnamed campaign's identity is checked as a UUID and its answer takes Python's.
+    // 0.4.1's `uuid.uuid4` is seeded in the generator; the Rust owner makes its own, so an unnamed
+    // campaign's identity is checked as a UUID and its answer takes 0.4.1's.
     let scenarios = record["scenarios"].as_array().unwrap();
     assert_eq!(scenarios.len(), 2);
     let mut failures = Vec::new();

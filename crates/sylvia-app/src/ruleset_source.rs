@@ -1,12 +1,10 @@
-//! `builder/_ruleset_source.py`: compile compact Builder-authored Ruleset source into one
-//! normalized package draft.
+//! Compile compact Builder-authored Ruleset source into one normalized package draft.
 //!
-//! Python works on the objects PyYAML built, and `yaml.safe_dump` writes a container reached
-//! twice as an anchor and aliases (`&id001`, `*id001`). `copy.deepcopy` keeps sharing inside
-//! what it copies, so a YAML alias inside `definitions` or one procedure reaches the hashed
-//! `runtime/ruleset.yaml` as an anchor. This module therefore keeps Python's object graph
-//! ([`Py`], containers shared by reference), with `deepcopy`'s memo, and converts to JSON only
-//! where Python encodes JSON.
+//! A YAML container reached twice is written as an anchor and aliases (`&id001`, `*id001`), and
+//! a deep copy keeps sharing inside what it copies, so a YAML alias inside `definitions` or one
+//! procedure reaches the hashed `runtime/ruleset.yaml` as an anchor. This module therefore keeps
+//! the source's object graph (`Py`, containers shared by reference), with a deep copy's memo,
+//! and converts to JSON only where JSON is encoded. The hashes depend on it.
 
 use crate::package_materialization::{NormalizedPackageDraft, Payloads};
 use std::cell::RefCell;
@@ -33,7 +31,6 @@ use sylvia_domain::starting_state::{
 };
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 
-/// `COMPACT_RULESET_SOURCE`.
 pub const COMPACT_RULESET_SOURCE: &str = "ruleset-source.yaml";
 const SOURCE_DEPTH_LIMIT: usize = 64;
 const SOURCE_NODE_LIMIT: usize = 250_000;
@@ -62,12 +59,12 @@ pub struct CompiledRulesetSource {
     pub required_engine_features: Vec<String>,
 }
 
-// ── Python's object graph ──────────────────────────────────────────────────────────────────
+// ── The source's object graph ──────────────────────────────────────────────────────────────
 
 type List = Rc<RefCell<Vec<Py>>>;
 type Dict = Rc<RefCell<Vec<(String, Py)>>>;
 
-/// A Python value of the source: JSON-compatible data, containers shared by reference.
+/// A value of the source: JSON-compatible data, containers shared by reference.
 #[derive(Debug, Clone)]
 enum Py {
     None,
@@ -106,7 +103,6 @@ impl Py {
         }
     }
 
-    /// `type(value).__name__`.
     fn type_name(&self) -> &'static str {
         match self {
             Py::None => "NoneType",
@@ -138,7 +134,6 @@ impl Py {
         }
     }
 
-    /// `mapping.pop(key, None)`.
     fn pop(&self, key: &str) -> Py {
         let mut map = self.as_dict().expect("a dict").borrow_mut();
         match map.iter().position(|(name, _)| name == key) {
@@ -166,17 +161,17 @@ impl Py {
         }
     }
 
-    /// `value is True`.
+    /// Whether the value is `true`.
     fn is_true(&self) -> bool {
         matches!(self, Py::Bool(true))
     }
 
-    /// Python `==` against text.
+    /// Equality with text.
     fn eq_str(&self, other: &str) -> bool {
         self.as_str() == Some(other)
     }
 
-    /// `str(value)` for the scalars `_substitute` embeds.
+    /// A scalar as substitution embeds it.
     fn str_scalar(&self) -> String {
         match self {
             Py::Str(value) => value.clone(),
@@ -188,7 +183,7 @@ impl Py {
         }
     }
 
-    /// `value in {...}` for a set of text: Python hashes first, so a list or dict raises.
+    /// Membership in a set of text; a list or dict is a type error.
     fn in_text_set(&self, members: &[&str]) -> DomainResult<bool> {
         match self {
             Py::List(_) | Py::Dict(_) => {
@@ -217,7 +212,7 @@ impl Py {
     }
 }
 
-/// `copy.deepcopy(value)`: containers copied once each, so sharing inside the value is kept.
+/// Containers copied once each, so sharing inside the value is kept.
 fn deepcopy(value: &Py) -> Py {
     fn copy(value: &Py, memo: &mut HashMap<usize, Py>) -> Py {
         match value {
@@ -250,7 +245,7 @@ fn deepcopy(value: &Py) -> Py {
     copy(value, &mut HashMap::new())
 }
 
-/// The loaded document as Python objects, aliases as the same object.
+/// The loaded document as shared values, aliases as the same object.
 fn from_loaded(loaded: &Loaded, value: &Value, memo: &mut HashMap<ObjectId, Py>) -> Py {
     match value {
         Value::None => Py::None,
@@ -290,7 +285,7 @@ fn from_loaded(loaded: &Loaded, value: &Value, memo: &mut HashMap<ObjectId, Py>)
     }
 }
 
-/// The object graph as PyYAML's representer sees it: one object per Python container.
+/// The object graph as the YAML writer sees it: one node per container.
 fn to_loaded(root: &Py) -> Loaded {
     fn value(item: &Py, objects: &mut Vec<Object>, ids: &mut HashMap<usize, ObjectId>) -> Value {
         match item {
@@ -341,7 +336,7 @@ fn python_error(class: &'static str, message: &str) -> YamlError {
     YamlError::Python { class, message: message.to_owned() }
 }
 
-/// `_SourceLoader.construct_document`: bound the node graph before constructing it.
+/// Bound the node graph before constructing it.
 fn bounded_document(constructor: &mut Constructor, root: NodeId) -> Result<Option<Value>, YamlError> {
     let limits = YamlGraphLimits {
         maximum_depth: SOURCE_DEPTH_LIMIT,
@@ -353,7 +348,7 @@ fn bounded_document(constructor: &mut Constructor, root: NodeId) -> Result<Optio
     constructor.base_construct_document(root)
 }
 
-/// `_SourceLoader.construct_mapping`: unique text field names only.
+/// Unique text field names only.
 fn unique_text_mapping(
     constructor: &mut Constructor,
     node: NodeId,
@@ -381,8 +376,8 @@ fn caught(error: &YamlError) -> bool {
         )
 }
 
-/// `_read_source(source_bytes)`'s walk: bound the tree (aliases counted at every occurrence)
-/// and refuse YAML-only values.
+/// The source walk: bound the tree (aliases counted at every occurrence) and refuse YAML-only
+/// values.
 fn check_tree(loaded: &Loaded) -> bool {
     let root = loaded.root.clone().unwrap_or(Value::None);
     let mut pending = vec![(root, 0usize)];
@@ -408,7 +403,7 @@ fn check_tree(loaded: &Loaded) -> bool {
     true
 }
 
-/// `_read_source`, then `compile_ruleset_source`'s refusal of anything it raises.
+/// Read the source, refusing anything that fails.
 fn read_source(source_bytes: &[u8]) -> DomainResult<Py> {
     let refused = || {
         diagnostic(
@@ -439,7 +434,6 @@ fn read_source(source_bytes: &[u8]) -> DomainResult<Py> {
 
 // ── Diagnostics ────────────────────────────────────────────────────────────────────────────
 
-/// `_diagnostic(message, code=..., path=..., package_id=..., guidance=...)`.
 fn diagnostic(
     message: &str,
     code: &str,
@@ -463,7 +457,7 @@ fn diagnostic(
     )
 }
 
-/// `_mapping(value, path=..., package_id=...)`: a fresh dict of deep copies.
+/// A fresh dict of deep copies.
 fn mapping(value: &Py, path: &str, package_id: Option<&str>) -> DomainResult<Py> {
     let Some(map) = value.as_dict() else {
         return Err(diagnostic(
@@ -478,7 +472,6 @@ fn mapping(value: &Py, path: &str, package_id: Option<&str>) -> DomainResult<Py>
     Ok(dict(pairs))
 }
 
-/// `_require_fields(value, required, optional=..., path=..., package_id=...)`.
 fn require_fields(
     value: &Py,
     required: &[&str],
@@ -524,7 +517,7 @@ fn require_fields(
     Err(DomainError::command_rejected_with(INVALID, INVALID_CODE, diagnostics))
 }
 
-/// `_sequence(value, path=..., package_id=...)`: `list(value)` of a list.
+/// `list(value)` of a list.
 fn sequence(value: &Py, path: &str, package_id: &str) -> DomainResult<Vec<Py>> {
     match value {
         Py::List(items) => Ok(items.borrow().clone()),
@@ -538,7 +531,7 @@ fn sequence(value: &Py, path: &str, package_id: &str) -> DomainResult<Vec<Py>> {
     }
 }
 
-/// `list(value)`, with Python's `TypeError` for a value that is not iterable.
+/// A value's items, a type error for a value that is not iterable.
 fn py_list(value: &Py) -> DomainResult<Vec<Py>> {
     match value {
         Py::List(items) => Ok(items.borrow().clone()),
@@ -550,7 +543,7 @@ fn py_list(value: &Py) -> DomainResult<Vec<Py>> {
 
 // ── Compilation ────────────────────────────────────────────────────────────────────────────
 
-/// `_substitute(value, configuration)`: expand whole or embedded `{name}` tokens.
+/// Expand whole or embedded `{name}` tokens.
 fn substitute(value: &Py, configuration: &[(String, Py)]) -> DomainResult<Py> {
     match value {
         Py::Str(original) => {
@@ -591,8 +584,7 @@ fn substitute(value: &Py, configuration: &[(String, Py)]) -> DomainResult<Py> {
     }
 }
 
-/// `_runtime_parameter(raw, path=..., package_id=...)`: the runtime declaration and, for a
-/// model-supplied input, its JSON Schema.
+/// The runtime declaration and, for a model-supplied input, its JSON Schema.
 fn runtime_parameter(raw: &Py, path: &str, package_id: &str) -> DomainResult<(Py, Option<Py>)> {
     const ALLOWED: [&str; 15] = [
         "name",
@@ -705,7 +697,7 @@ fn runtime_parameter(raw: &Py, path: &str, package_id: &str) -> DomainResult<(Py
     Ok((parameter, Some(schema)))
 }
 
-/// `_required_engine_features(value)`: the host capabilities the compiled runtime data uses.
+/// The host capabilities the compiled runtime data uses.
 fn required_engine_features(value: &Py) -> BTreeSet<String> {
     const COLLECTION_CALLS: [&str; 12] = [
         "indices",
@@ -790,7 +782,6 @@ struct Operations {
     support_records: Vec<Py>,
 }
 
-/// `compile_operation(raw, path=..., public=...)`.
 fn compile_operation(
     raw: &Py,
     path: &str,
@@ -921,7 +912,7 @@ fn compile_operation(
     Ok(())
 }
 
-/// `item.get(key)` on each member of a list, with Python's `AttributeError` for a non-dict.
+/// Whether any member of a list passes `test`; a member that is not a dict is an attribute error.
 fn any_member(items: &Py, test: impl Fn(&Py) -> bool) -> DomainResult<bool> {
     let members = match items {
         Py::Dict(_) => items.keys().into_iter().map(Py::Str).collect(),
@@ -949,8 +940,7 @@ fn texts(values: impl IntoIterator<Item = String>) -> Py {
     list(values.into_iter().map(Py::Str).collect())
 }
 
-/// `compile_ruleset_source(source_bytes)`: compile readable family-based YAML into the
-/// existing portable runtime representation.
+/// Compile readable family-based YAML into the existing portable runtime representation.
 pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRulesetSource> {
     let loaded = read_source(source_bytes)?;
     let source = mapping(&loaded, "$", None)?;

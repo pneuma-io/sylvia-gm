@@ -1,18 +1,10 @@
-//! The GM context's content reads, the application half: `AuthorityOwner.
-//! ruleset_gm_operating_guide`, `catalog` (with `_catalog`), `campaign_knowledge_catalog` and
-//! `campaign_knowledge_catalog_for_plan` (with `_active_dm_context`,
-//! `_optional_dm_structured_plan`, `_retained_preparation`, `_campaign_setting_knowledge`,
-//! `_exact_setting_knowledge` and `_campaign_secret_catalog`), and `model_context_owner` (with
-//! `_decision_scope_declaration`).
+//! The GM context's content reads, the application half: the Ruleset's operating guide, the tool
+//! catalog, the campaign knowledge catalog (for a campaign or a Plan), and the model context
+//! owner with its decision scope declaration.
 //!
-//! `catalog` builds each admitted tool with `_package_tool`, through lane 2's materialization
+//! The catalog builds each admitted tool through the package materialization
 //! (`materialize_package_mechanic`, the `package_tool_*` readers and the player-action checker
-//! and previewer). A campaign that is not active has none, as in Python.
-//!
-//! Python's owner keeps every built tool (`_tools`) and the last 16 runtimes it read
-//! (`_runtime_payloads`). Building an exact package identity's tool is deterministic, so here
-//! each catalog builds its tools again; lane 2's 16-entry parse cache keeps that from parsing
-//! a runtime twice. Nothing a caller sees differs.
+//! and previewer). A campaign that is not active has none.
 
 use crate::common::rejected;
 use crate::package_library::{declaration_admitted, dependency_only_manifest_rebind};
@@ -32,13 +24,10 @@ use sylvia_domain::session::{SessionContext, SessionStatus};
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
-/// `_RULESET_GM_OPERATING_GUIDE_PATH`.
 pub const RULESET_GM_OPERATING_GUIDE_PATH: &str = "prompts/gm-operating-guide.md";
-/// `_RULESET_GM_OPERATING_GUIDE_BYTE_LIMIT`.
 pub const RULESET_GM_OPERATING_GUIDE_BYTE_LIMIT: i64 = 64 * 1024;
 
-/// `AuthorityOwner.ruleset_gm_operating_guide(campaign_id)`: the locked primary Ruleset's GM
-/// guide, Sylvia's No Ruleset guide, or none.
+/// The locked primary Ruleset's GM guide, Sylvia's No Ruleset guide, or none.
 pub async fn ruleset_gm_operating_guide(
     store: &StoreHandle,
     campaign_id: &str,
@@ -79,9 +68,9 @@ pub async fn ruleset_gm_operating_guide(
         .await
 }
 
-/// `CatalogTool`: one exact package-bound mechanic, with what the model and the player see of it
-/// and the executable parts lane 2 materializes (`execute`, `check_player_action`,
-/// `preview_player_action`), which compare by identity as Python's callables do.
+/// One exact package-bound mechanic, with what the model and the player see of it and the
+/// executable parts the package materializes (`execute`, `check_player_action`,
+/// `preview_player_action`), which compare by identity.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CatalogTool {
     pub package_id: String,
@@ -113,22 +102,20 @@ impl CatalogTool {
     }
 }
 
-/// `AuthorityOwner.catalog(campaign_id, include_unexposed=...)`: the campaign's admitted tools,
-/// sorted by package identity and name.
+/// The campaign's admitted tools, sorted by package identity and name.
 pub async fn catalog(
     store: &StoreHandle,
     campaign_id: &str,
     include_unexposed: bool,
 ) -> StoreResult<Vec<CatalogTool>> {
     let _operation = store.operation()?;
-    // `_ensure_campaign_not_transitioning`, under the owner's work registry.
+    // The campaign must not be transitioning, under the owner's work registry.
     store.lanes().work.ensure_not_transitioning(campaign_id)?;
     let id = campaign_id.to_owned();
     store.call(move |store| catalog_on(store, &id, false, include_unexposed)).await
 }
 
-/// `_catalog(campaign_id, include_character_updates=..., include_unexposed=...)` past its
-/// transition check.
+/// The catalog past its transition check.
 pub(super) fn catalog_on(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -192,19 +179,18 @@ pub(super) fn catalog_on(
     Ok(available)
 }
 
-/// A lane 2 failure Python lets through: its class and message.
+/// An unchecked package failure: its class and message.
 fn uncaught(class: &'static str, message: String) -> StoreError {
     DomainError::uncaught(class, message).into()
 }
 
-/// `_package_tool(package, declaration)`: the exact package's tool, or `None` when the package
-/// has no runtime or its runtime refuses the tool (`except PackageRuntimeError: return None`).
-/// `package_tool_permanently_refused` is read after that `try`, so its refusal escapes as
-/// Python's `PackageRuntimeError`, a `ValueError`.
+/// The exact package's tool, or `None` when the package has no runtime or its runtime refuses the
+/// tool. `package_tool_permanently_refused` is read after that, so its refusal escapes as a runtime
+/// error.
 ///
-/// Each tool is materialized once per owner and kept (`_tools`, keyed by the exact package
-/// identity and tool name), and the runtime bytes it reads are kept for its siblings
-/// (`_runtime_payloads`, the last 16 packages), all under `_tools_lock` ([`AuthorityStore::tool_cache`]).
+/// Each tool is materialized once per owner and kept, keyed by the exact package identity and
+/// tool name, and the runtime bytes it reads are kept for its siblings (the last 16 packages)
+/// ([`AuthorityStore::tool_cache`]).
 pub(super) fn package_tool(
     store: &AuthorityStore,
     entry: &sylvia_domain::authority::PackageLockEntry,
@@ -242,7 +228,7 @@ pub(super) fn package_tool(
     })
 }
 
-/// The materialization `_package_tool` makes from a package's runtime bytes.
+/// The materialization of a package's runtime bytes.
 fn materialize_tool(
     entry: &sylvia_domain::authority::PackageLockEntry,
     declaration: &sylvia_domain::package_library::ToolDeclaration,
@@ -325,7 +311,7 @@ fn materialize_tool(
     Ok(Some(tool))
 }
 
-/// `_active_dm_context(session_id)`: one active campaign-bound DM session.
+/// One active campaign-bound DM session.
 pub(super) fn active_dm_context(store: &AuthorityStore, session_id: &str) -> StoreResult<SessionContext> {
     let context = store.session_context(session_id)?;
     let session = &context.session;
@@ -338,8 +324,7 @@ pub(super) fn active_dm_context(store: &AuthorityStore, session_id: &str) -> Sto
     Ok(context)
 }
 
-/// `_optional_dm_structured_plan(session_id)`: the DM context and its structured plan, empty
-/// when there is no accepted one.
+/// The DM context and its structured plan, empty when there is no accepted one.
 pub(super) fn optional_dm_structured_plan(
     store: &AuthorityStore,
     session_id: &str,
@@ -356,13 +341,13 @@ pub(super) fn optional_dm_structured_plan(
     }
 }
 
-/// Python's `set` of hashable JSON identities: membership as Python's `==` and hash give it.
+/// Membership in a set of JSON identities, compared by value.
 fn contains(seen: &[Json], value: &Json) -> bool {
     seen.iter().any(|known| same_value(known, value))
 }
 
-/// `_retained_preparation(campaign_id, plan)`: during an accepted sequel, the earlier adventures'
-/// structure, objectives and secrets stay usable.
+/// During an accepted sequel, the earlier adventures' structure, objectives and secrets stay
+/// usable.
 pub(super) fn retained_preparation(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -410,8 +395,7 @@ pub(super) fn retained_preparation(
     Ok(owned_payload(&Json::Object(result))?)
 }
 
-/// `_exact_setting_knowledge(identity)`: one exact bounded Setting artifact's facts and private
-/// references.
+/// One exact bounded Setting artifact's facts and private references.
 pub(super) fn exact_setting_knowledge(
     store: &AuthorityStore,
     identity: (&str, &str, &str),
@@ -452,8 +436,8 @@ pub(super) fn exact_setting_knowledge(
     Ok((facts, knowledge.private_references.clone()))
 }
 
-/// `_campaign_setting_knowledge(campaign_id, plan)`: the Setting knowledge the plan binds, read
-/// from the locked package (or its dependency-only rebind).
+/// The Setting knowledge the plan binds, read from the locked package (or its dependency-only
+/// rebind).
 pub(super) fn campaign_setting_knowledge(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -507,14 +491,14 @@ pub(super) fn campaign_setting_knowledge(
             return Err(rejected("Campaign Setting knowledge binding is stale"));
         }
         // Read the equivalent current artifact without rewriting the accepted Plan, historical
-        // lock, Builder handoff or previously pinned package.
+        // lock, Builder handoff or the package pinned before.
         content_sha256 = replacements[0].sha256().to_owned();
     }
     exact_setting_knowledge(store, (&package_id, &version, &content_sha256))
 }
 
-/// `_campaign_secret_catalog(campaign_id, plan)`: the plan's inline secrets merged with the exact
-/// Setting facts it references, then the remaining Setting facts by identity.
+/// The plan's inline secrets merged with the exact Setting facts it references, then the remaining
+/// Setting facts by identity.
 pub(super) fn campaign_secret_catalog(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -523,9 +507,8 @@ pub(super) fn campaign_secret_catalog(
     campaign_secret_catalog_with(store, campaign_id, plan, None)
 }
 
-/// `_campaign_secret_catalog(campaign_id, plan, setting_facts=...)`: with `setting_facts` given,
-/// those facts stand in for the campaign's own Setting knowledge (the rules update checks a
-/// candidate's).
+/// With `setting_facts` given, those facts stand in for the campaign's own Setting knowledge (the
+/// rules update checks a candidate's).
 pub(super) fn campaign_secret_catalog_with(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -597,8 +580,7 @@ fn knowledge_catalog(store: &AuthorityStore, campaign_id: &str, plan: &JsonMap) 
     Ok(owned_payload(&Json::Object(catalog))?)
 }
 
-/// `AuthorityOwner.campaign_knowledge_catalog(session_id)`: the merged private facts and the
-/// private Setting reference index of the DM session's campaign.
+/// The merged private facts and the private Setting reference index of the DM session's campaign.
 pub async fn campaign_knowledge_catalog(store: &StoreHandle, session_id: &str) -> StoreResult<JsonMap> {
     let _operation = store.operation()?;
     let id = session_id.to_owned();
@@ -612,8 +594,7 @@ pub async fn campaign_knowledge_catalog(store: &StoreHandle, session_id: &str) -
         .await
 }
 
-/// `AuthorityOwner.campaign_knowledge_catalog_for_plan(campaign_id, plan)`: the exact opening
-/// knowledge, before the DM session is admitted.
+/// The exact opening knowledge, before the DM session is admitted.
 pub async fn campaign_knowledge_catalog_for_plan(
     store: &StoreHandle,
     campaign_id: &str,
@@ -624,11 +605,9 @@ pub async fn campaign_knowledge_catalog_for_plan(
     store.call(move |store| knowledge_catalog(store, &id, &plan)).await
 }
 
-/// `_decision_scope_declaration(snapshot)`: the actor-control metadata the exact locked primary
-/// package declares, read from its runtime (lane 2's `package_model_decision_boundary`).
-///
-/// Python reuses runtime bytes `_package_tool` cached for the catalog; a cached copy is the same
-/// immutable bytes, so reading them here gives the same answer.
+/// The actor-control metadata the exact locked primary package declares, read from its runtime.
+/// The catalog's cached runtime bytes are the same immutable bytes, so reading them here gives
+/// the same answer.
 pub fn decision_scope_declaration(
     store: &AuthorityStore,
     state: &sylvia_domain::authority::CampaignState,
@@ -661,8 +640,7 @@ pub fn decision_scope_declaration(
     }
 }
 
-/// `AuthorityOwner.model_context_owner(campaign_id)`: the GM's native history owner, when the
-/// campaign's package opts into isolated participants.
+/// The GM's native history owner, when the campaign's package opts into isolated participants.
 pub async fn model_context_owner(store: &StoreHandle, campaign_id: &str) -> StoreResult<Option<JsonMap>> {
     let _operation = store.operation()?;
     let id = campaign_id.to_owned();

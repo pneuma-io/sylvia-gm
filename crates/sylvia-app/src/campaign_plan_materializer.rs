@@ -1,5 +1,5 @@
-//! `builder/_campaign_plan_materializer.py`: validate the fixed Builder Campaign Plan draft
-//! without scanning unrelated workspace data, then publish its canonical handoff files.
+//! Validate the fixed Builder Campaign Plan draft without scanning unrelated workspace data, then
+//! publish its canonical handoff files.
 
 use crate::package_materializer::reject_reparse_chain;
 use crate::plan_state_admission::validate_starting_declarations;
@@ -41,7 +41,7 @@ pub struct PlanDraftExpectations<'a> {
     pub setting_knowledge_ids: &'a BTreeSet<String>,
 }
 
-/// `_bounded_text(path, label)`: one regular UTF-8 draft file under the Campaign Plan ceiling.
+/// One regular UTF-8 draft file under the Campaign Plan ceiling.
 fn bounded_text(path: &Path, label: &str) -> DomainResult<String> {
     let is_link = std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink());
     if is_link || !path.is_file() {
@@ -61,13 +61,12 @@ fn bounded_text(path: &Path, label: &str) -> DomainResult<String> {
     })
 }
 
-/// `json.loads(plan_text, object_pairs_hook=_strict_object, parse_constant=...)`, then Python's
-/// refusal of a decode error.
+/// The Plan's JSON, refusing duplicate members and NaN or Infinity, and a decode error.
 fn read_plan(text: &str) -> DomainResult<Json> {
     match loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
         Ok(hooked) if !hooked.non_finite => Ok(hooked.value),
-        // Differences row 2: Python reads an overflowing number as `inf` and validates on; a
-        // Rust value cannot hold it, so the text is refused as invalid JSON.
+        // An overflowing number cannot be held, so the text is refused as invalid JSON
+        // (`differences.md`).
         Ok(_) => Err(DomainError::value("Campaign Plan JSON is invalid")),
         Err(HookFailure::Decode(_)) => Err(DomainError::value("Campaign Plan JSON is invalid")),
         Err(HookFailure::Duplicate(_)) => {
@@ -76,14 +75,13 @@ fn read_plan(text: &str) -> DomainResult<Json> {
         Err(HookFailure::Constant(constant)) => {
             Err(DomainError::value(format!("Campaign Plan JSON constant {constant} is invalid")))
         }
-        // Differences rows 1, 3 and 4: beyond 64-bit integers, lone surrogates and nesting of
-        // 128 levels or more are refused by the declared limits.
+        // Integers beyond 64 bits, lone surrogates and nesting of 128 levels or more are refused by
+        // the declared limits (`differences.md`).
         Err(HookFailure::Unsupported(_)) => Err(DomainError::value("Campaign Plan JSON is invalid")),
     }
 }
 
-/// `materialize_campaign_plan_draft(workspace, ...)`: validate exactly
-/// `campaign-plan-draft/plan.json` and `plan.md`.
+/// Validate exactly `campaign-plan-draft/plan.json` and `plan.md`.
 pub fn materialize_campaign_plan_draft(
     workspace: &Path,
     expected: PlanDraftExpectations<'_>,
@@ -110,8 +108,7 @@ pub fn materialize_campaign_plan_draft(
     })
 }
 
-/// `publish_campaign_plan_draft(workspace, ..., state_schemas=...)`: validate a draft, then
-/// publish the exact canonical files the DM handoff uses.
+/// Validate a draft, then publish the exact canonical files the DM handoff uses.
 pub fn publish_campaign_plan_draft(
     workspace: &Path,
     expected: PlanDraftExpectations<'_>,
@@ -131,7 +128,6 @@ pub fn publish_campaign_plan_draft(
     publish_campaign_plan_files(workspace, draft.plan)
 }
 
-/// `tempfile.NamedTemporaryFile(dir=workspace, prefix=".plan-save-", delete=False)`.
 fn temporary_file(directory: &Path) -> std::io::Result<(PathBuf, std::fs::File)> {
     const CHARACTERS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789_";
     let mut seed = std::time::SystemTime::now()
@@ -156,8 +152,7 @@ fn temporary_file(directory: &Path) -> std::io::Result<(PathBuf, std::fs::File)>
     Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, "No usable temporary file name found"))
 }
 
-/// `publish_campaign_plan_files(workspace, plan)`: write the canonical handoff files only after
-/// the complete Plan has been validated.
+/// Write the canonical handoff files only after the complete Plan has been validated.
 pub fn publish_campaign_plan_files(
     workspace: &Path,
     plan: ValidatedCampaignPlan,

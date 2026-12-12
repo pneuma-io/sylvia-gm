@@ -1,8 +1,8 @@
-//! The store's exports for `retained_plan_snapshot` and the selection owner: both call lane 3's
-//! `export_package_candidate_on`, whose bytes lane 3's `package_export` vectors prove against
-//! Python's owner. This checks the wiring on a real store with the Riichi archive installed: the
-//! retained snapshot of a payload bound to the installed closure is the candidate's export, it
-//! admits to the same closure, and the selection owner exports the same bytes.
+//! The store's exports for `retained_plan_snapshot` and the selection owner: both call
+//! `export_package_candidate_on`, whose bytes the `package_export` vectors prove against
+//! 0.4.1. This checks the wiring on a real store with the Riichi archive installed: the retained
+//! snapshot of a payload bound to the installed closure is the candidate's export, it admits to the
+//! same closure, and the selection owner exports the same bytes.
 
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};

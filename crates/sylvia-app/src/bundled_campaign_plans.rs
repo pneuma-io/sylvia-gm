@@ -1,5 +1,4 @@
-//! `application/bundled_campaign_plans.py`: selected built-in adventures and their exact
-//! retained Setting snapshots.
+//! Selected built-in adventures and their exact retained Setting snapshots.
 //!
 //! The module's `lru_cache`s are [`PlanCaches`] on [`BundledPackages`], which holds the bundled
 //! content for the process. Like `lru_cache`, they keep only successful results. The collection
@@ -39,7 +38,7 @@ pub struct PlanSources {
 
 type Additions = Vec<(String, Vec<u8>)>;
 
-/// The module's caches: `plan_sources` (8), `_catalogue` (1) and `_bundled_plan` (256).
+/// The module's caches: Plan sources (8), the catalogue (1) and bundled Plans (256).
 #[derive(Debug, Default)]
 pub struct PlanCaches {
     sources: Mutex<Vec<(Additions, PlanSources)>>,
@@ -60,12 +59,11 @@ fn json_bytes(data: &[u8]) -> DomainResult<Json> {
     })
 }
 
-/// `json.loads(path.read_text(encoding="utf-8"))`.
 fn read_json(path: &Path) -> DomainResult<Json> {
     crate::reusable_plans::loads(&read_text(path)?)
 }
 
-/// `_contained_plan_path(root, path)`: reject escaped paths before reading or selecting them.
+/// Reject escaped paths before reading or selecting them.
 fn contained_plan_path(root: &Path, path: PathBuf) -> DomainResult<PathBuf> {
     if platform::relative_parts(&resolve(&path), &resolve(root)).is_none() {
         return Err(DomainError::value("Bundled Plan file is missing or outside the selected collection"));
@@ -73,7 +71,6 @@ fn contained_plan_path(root: &Path, path: PathBuf) -> DomainResult<PathBuf> {
     Ok(path)
 }
 
-/// `re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", text)`.
 fn is_plan_identity(text: &str) -> bool {
     !text.is_empty()
         && text.split('-').all(|part| {
@@ -81,8 +78,7 @@ fn is_plan_identity(text: &str) -> bool {
         })
 }
 
-/// `read_plan_catalogue(root)`: validate the explicit public inventory used by both packaging and
-/// the chooser.
+/// Validate the explicit public inventory used by both packaging and the chooser.
 pub fn read_plan_catalogue(root: &Path) -> DomainResult<Vec<JsonMap>> {
     let catalogue = contained_plan_path(root, root.join("catalogue.json"))?;
     let Json::Array(rows) = read_json(&catalogue)? else {
@@ -117,8 +113,7 @@ fn invalid_character_path(path: &str) -> bool {
     path.starts_with('/') || path.split('/').any(|part| part == "..") || path.contains('\\')
 }
 
-/// `bundled_plan_files(root)`: package only selected Plans and their explicitly referenced
-/// additional Character Files.
+/// Package only selected Plans and their explicitly referenced additional Character Files.
 pub fn bundled_plan_files(root: &Path) -> DomainResult<Vec<PathBuf>> {
     let mut files = vec![root.join("catalogue.json")];
     let catalogue = read_plan_catalogue(root)?;
@@ -221,8 +216,7 @@ impl BundledPackages {
         self.plan_caches.get()
     }
 
-    /// `plan_sources(additions)`: keep Plan-owned Character Files in its contained Setting,
-    /// never the base source.
+    /// Keep Plan-owned Character Files in its contained Setting, never the base source.
     pub fn plan_sources(&self, additions: &[(String, Vec<u8>)]) -> DomainResult<PlanSources> {
         if let Some((_, sources)) =
             locked(&self.plan_caches().sources).iter().find(|(key, _)| key == additions)
@@ -296,8 +290,7 @@ impl BundledPackages {
         Ok(sources)
     }
 
-    /// `sources_for(root)`: the retained portable snapshot, or this public Plan's authored
-    /// Setting files.
+    /// The retained portable snapshot, or this public Plan's authored Setting files.
     pub fn sources_for(&self, root: &Path) -> DomainResult<PlanSources> {
         let snapshot_path = root.join(PLAN_SNAPSHOT_FILENAME);
         if snapshot_path.is_file() {
@@ -320,7 +313,6 @@ impl BundledPackages {
         self.plan_sources(&additions)
     }
 
-    /// `_catalogue()`.
     fn catalogue(&self) -> DomainResult<Vec<JsonMap>> {
         if let Some(rows) = locked(&self.plan_caches().catalogue).as_ref() {
             return Ok(rows.clone());
@@ -330,8 +322,7 @@ impl BundledPackages {
         Ok(rows)
     }
 
-    /// `_bundled_plan(plan_id)`: validate one inventoried adventure against the snapshot shipped
-    /// with it.
+    /// Validate one inventoried adventure against the snapshot shipped with it.
     fn load_bundled_plan(&self, plan_id: &str) -> DomainResult<Option<ReusableCampaignPlan>> {
         let plans_root = &self.sources.campaign_plans_root;
         let public = match self.catalogue()?.into_iter().find(|row| row["id"] == plan_id) {
@@ -387,7 +378,7 @@ impl BundledPackages {
         }))
     }
 
-    /// `bundled_plan(plan_id)`: caller-owned Plan data, so one request cannot alter later reads.
+    /// Caller-owned Plan data, so one request cannot alter later reads.
     pub fn bundled_plan(&self, plan_id: &str) -> DomainResult<Option<ReusableCampaignPlan>> {
         if let Some(plan) = locked(&self.plan_caches().plans).get(plan_id) {
             return Ok(plan.clone());
@@ -401,8 +392,7 @@ impl BundledPackages {
         Ok(plan)
     }
 
-    /// `selected_campaign_plan(storage_root, plan_id, validate_plan=...)`: a built-in or saved
-    /// selection, without copying built-ins into the user's library.
+    /// A built-in or saved selection, without copying built-ins into the user's library.
     pub fn selected_campaign_plan(
         &self,
         storage_root: &Path,
@@ -415,7 +405,7 @@ impl BundledPackages {
         }
     }
 
-    /// `bundled_plan_catalog()`: public catalogue descriptions instead of private GM premises.
+    /// Public catalogue descriptions instead of private GM premises.
     pub fn bundled_plan_catalog(&self) -> DomainResult<Vec<JsonMap>> {
         let mut rows = Vec::new();
         for public in self.catalogue()? {
@@ -438,8 +428,7 @@ impl BundledPackages {
         Ok(rows)
     }
 
-    /// `bundled_setting_snapshot(ruleset_id, setting_id)`: a world offered by the public bundled
-    /// Plans, without inventing a binding.
+    /// A world offered by the public bundled Plans, without inventing a binding.
     pub fn bundled_setting_snapshot(
         &self,
         ruleset_id: &str,
@@ -457,9 +446,8 @@ impl BundledPackages {
         Ok(None)
     }
 
-    /// `known_builtin_public_summary(plan)`: the public hook for exact retained story copies,
-    /// without rewriting their pins. Bindings may differ; every other field and the complete GM
-    /// Markdown must match.
+    /// The public hook for exact retained story copies, without rewriting their pins. Bindings may
+    /// differ; every other field and the complete GM Markdown must match.
     pub fn known_builtin_public_summary(&self, plan: &ValidatedCampaignPlan) -> DomainResult<Option<String>> {
         let id = plan.payload.get("id").map(sylvia_domain::json_read::python_text).unwrap_or_default();
         let Some(known) = self.bundled_plan(&id)? else { return Ok(None) };
@@ -484,7 +472,6 @@ impl BundledPackages {
     }
 }
 
-/// `bytes.replace(b"\r\n", b"\n")`.
 fn crlf_to_lf(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len());
     let mut index = 0;

@@ -1,10 +1,8 @@
-//! A pending two-choice sequence across a reopen, or across export and recovery, against Python
-//! (lane 1 test audit, P5: `tests/vectors/audit_choice_export/runs.json`, written by
-//! `generate_audit_choice_export_runs.py` from `tests/test_runtime_choice_sequences.py`). For each
-//! variant, from Python's base: the action awaiting its first choice, the first answer awaiting the
-//! second, replays and conflicting answers, then a reopen (`separate`) or Rust's own export and a
-//! recovery into a fresh database (`repeated`), then the second answer committing once and every
-//! replay after another reopen. Each answer must be Python's, and the final database Python's, row
+//! A pending two-choice sequence across a reopen, or across export and recovery, against 0.4.1. For
+//! each variant, from 0.4.1's base: the action awaiting its first choice, the first answer awaiting
+//! the second, replays and conflicting answers, then a reopen (`separate`) or Rust's own export and
+//! a recovery into a fresh database (`repeated`), then the second answer committing once and every
+//! replay after another reopen. Each answer must be 0.4.1's, and the final database 0.4.1's, row
 //! for row. The helpers are `choice_resolution.rs`'s.
 
 use flate2::read::GzDecoder;
@@ -110,7 +108,7 @@ fn receipt(execution: ActionExecution) -> Json {
     }
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing a database with 0.4.1's.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection

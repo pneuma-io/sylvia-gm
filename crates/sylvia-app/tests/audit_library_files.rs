@@ -1,14 +1,11 @@
-//! Library and bundled-source file situations from Python's tests that no vector reaches
-//! (lane 1 test audit, `docs/rust-port/test-audit/lane-1.md`):
+//! Library and bundled-source file situations no vector reaches:
 //!
-//! - a library listing never sees a half-saved character (`test_builder_library`, gap E):
-//!   a save stages its files outside the library and renames the finished entry in;
-//! - a failed bundled admission is not kept: the next call admits again
-//!   (`test_bundled_metadata_reuse`, gap F);
+//! - a library listing never sees a half-saved character: a save stages its files outside the
+//!   library and renames the finished entry in;
+//! - a failed bundled admission is not kept: the next call admits again;
 //! - bundled package text is independent of the checkout's line endings: CRLF text files give
-//!   the same archive, other files keep their bytes (`test_alpha_manual_campaign_plan`, gap AJ).
-//! - a library entry whose cleanup fails is restored for an exact retry
-//!   (`test_reusable_library_deletion`, gap AF).
+//!   the same archive, other files keep their bytes;
+//! - a library entry whose cleanup fails is restored for an exact retry.
 
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
@@ -95,7 +92,7 @@ fn a_failed_bundled_admission_is_admitted_again() {
     std::fs::write(&record, b"{").unwrap();
     let bundled = BundledPackages::new(sources_with_srd(srd.clone()));
     assert!(bundled.bundled_srd_archive().is_err(), "an invalid bundled source must fail");
-    // Python's lru_cache keeps only a success: the corrected source is admitted on the next call.
+    // Only a success is cached: the corrected source is admitted on the next call.
     std::fs::write(&record, &good).unwrap();
     let expected = BundledPackages::new(BundledSources::from_repository_root(&repository_root()))
         .bundled_srd_archive()
@@ -128,9 +125,8 @@ fn bundled_text_ignores_checkout_line_endings() {
     copy_tree(&source, &crlf, &|path, bytes| if text(path) { to_crlf(bytes) } else { bytes });
     let converted = BundledPackages::new(sources_with_srd(crlf)).bundled_srd_archive().unwrap();
     assert_eq!(converted, expected, "CRLF text must give the LF archive");
-    // The previous MIT grant is kept byte for byte (Python's `path.name == "MIT-PREVIOUS-GRANT.txt"`
-    // exception), so a CRLF copy no longer matches its recorded descriptor and is refused, as
-    // Python's `_srd_drafts` refuses it.
+    // The previous MIT grant (`MIT-PREVIOUS-GRANT.txt`) is kept byte for byte, so a CRLF copy does
+    // not match its recorded descriptor and is refused.
     let grant = folder.join("grant");
     copy_tree(&source, &grant, &|path, bytes| {
         if path.file_name().is_some_and(|name| name == "MIT-PREVIOUS-GRANT.txt") {
@@ -163,11 +159,10 @@ fn file_names(folder: &Path) -> Vec<String> {
     names
 }
 
-/// `test_reusable_library_deletion`'s cleanup failures (gap AF), with a real lock where Python's
-/// tests replace `Path.unlink`: a held `profile.md` or `plan.md` cannot be removed, the files
-/// already removed are restored, the entry lists again, and an exact retry deletes it. Python
-/// with the same lock answers `OSError: Some saved content could not be removed; the original
-/// entry was restored for retry` for both, and the retry `True`.
+/// Library deletion cleanup failures, with a real lock: a held `profile.md` or `plan.md` cannot be
+/// removed, the files already removed are restored, the entry lists again, and an exact retry
+/// deletes it. 0.4.1 with the same lock answers `OSError: Some saved content could not be removed;
+/// the original entry was restored for retry` for both, and the retry `True`.
 #[cfg(windows)]
 #[test]
 fn a_held_library_file_restores_the_entry_for_an_exact_retry() {

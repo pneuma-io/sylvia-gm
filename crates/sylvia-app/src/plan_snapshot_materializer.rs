@@ -1,7 +1,6 @@
-//! `builder/_plan_snapshot_materializer.py` and `builder/_plan_draft_check.py`: one Plan-owned
-//! copy of its inherited Setting and Ruleset closure (`materialize_plan_snapshot_draft`), and the
-//! same draft checked against its actual contained package bytes without installing it or saving
-//! a Plan (`check_plan_draft`).
+//! One Plan-owned copy of its inherited Setting and Ruleset closure
+//! (`materialize_plan_snapshot_draft`), and the same draft checked against its actual contained
+//! package bytes without installing it or saving a Plan (`check_plan_draft`).
 
 use crate::builder_references::{DomainOwner, OwnerError};
 use crate::campaign_library_selection::{read_required_plan_characters, SelectionOwner};
@@ -54,13 +53,11 @@ fn stop_iteration() -> DomainError {
     DomainError::uncaught("StopIteration", "")
 }
 
-/// `path.exists() or path.is_symlink()`.
 fn present(path: &Path) -> bool {
     path.exists() || std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink())
 }
 
-/// `_bounded_regular_bytes(workspace, path, label, maximum)`: one fixed regular file after
-/// rejecting links anywhere in its workspace chain.
+/// One fixed regular file after rejecting links anywhere in its workspace chain.
 fn bounded_regular_bytes(
     workspace: &Path,
     path: &Path,
@@ -87,12 +84,9 @@ fn bounded_regular_bytes(
     }
 }
 
-/// `json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
-/// parse_constant=_reject_constant)`, with every refusal Python's callers catch (`UnicodeError`,
-/// `JSONDecodeError`, `ValueError`) as `None`.
-///
-/// Differences rows 1 to 4: an overflowing number, an integer beyond 64 bits, a lone surrogate or
-/// nesting of 128 levels or more is refused here by the declared limits, under the same message.
+/// Strict JSON: UTF-8, unique members, no NaN or Infinity; any refusal is `None`. An overflowing
+/// number, an integer beyond 64 bits, a lone surrogate or nesting of 128 levels or more is refused
+/// here by the declared limits, under the same message (`differences.md`).
 fn strict_json(raw: &[u8]) -> Option<Json> {
     let text = utf8_decode(raw).ok()?;
     match loads_hooked(&text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
@@ -101,7 +95,7 @@ fn strict_json(raw: &[u8]) -> Option<Json> {
     }
 }
 
-/// `_read_plan(workspace)`: the structured artifact and its readable rendering.
+/// The structured artifact and its readable rendering.
 fn read_plan(workspace: &Path) -> DomainResult<(Json, String)> {
     let root = workspace.join(DRAFT_DIRECTORY);
     let structured = bounded_regular_bytes(
@@ -122,8 +116,7 @@ fn read_plan(workspace: &Path) -> DomainResult<(Json, String)> {
     Ok((payload, markdown))
 }
 
-/// `_require_original_bindings(payload, expected)`: Plan JSON cannot select a different
-/// inherited source closure.
+/// Plan JSON cannot select a different inherited source closure.
 fn require_original_bindings<O: crate::library_sources::LibraryOwner>(
     payload: &Json,
     expected: &CampaignPlanToolAuthority<'_, O>,
@@ -151,7 +144,7 @@ fn require_original_bindings<O: crate::library_sources::LibraryOwner>(
     Ok(())
 }
 
-/// `_optional_payloads(workspace, path)`: no edits for an absent or empty directory.
+/// No edits for an absent or empty directory.
 fn optional_payloads(workspace: &Path, path: &Path) -> DomainResult<Payloads> {
     if !present(path) {
         return Ok(Vec::new());
@@ -169,7 +162,7 @@ fn optional_payloads(workspace: &Path, path: &Path) -> DomainResult<Payloads> {
     read_payloads(path)
 }
 
-/// `_removed_paths(workspace, path)`: the explicit `setting/` and `ruleset/` files to drop.
+/// The explicit `setting/` and `ruleset/` files to drop.
 fn removed_paths(workspace: &Path, path: &Path) -> DomainResult<Vec<String>> {
     if !present(path) {
         return Ok(Vec::new());
@@ -205,8 +198,7 @@ fn removed_paths(workspace: &Path, path: &Path) -> DomainResult<Vec<String>> {
     Ok(result)
 }
 
-/// `_apply_plan_file_edits(drafts, setting_changes, ruleset_changes, removals)`: explicit file
-/// changes to the selected owned world and rules.
+/// Explicit file changes to the selected owned world and rules.
 fn apply_plan_file_edits(
     drafts: Vec<NormalizedPackageDraft>,
     setting_changes: &Payloads,
@@ -248,8 +240,7 @@ fn apply_plan_file_edits(
     Ok(result)
 }
 
-/// `_rebind_plan_to_snapshot(snapshot, payload)`: only the derived bindings replaced, after the
-/// raw draft selected its original authority.
+/// Only the derived bindings replaced, after the raw draft selected its original authority.
 fn rebind_plan_to_snapshot(snapshot: &[u8], payload: &Json) -> DomainResult<Json> {
     let invalid = || rejected::<DomainError>("Campaign Plan bindings are invalid");
     let mut rebound = payload.as_object().ok_or_else(invalid)?.clone();
@@ -272,8 +263,7 @@ fn rebind_plan_to_snapshot(snapshot: &[u8], payload: &Json) -> DomainResult<Json
     Ok(Json::Object(rebound))
 }
 
-/// `materialize_plan_snapshot_draft(owner, workspace, candidate_id=..., expected_authority=...)`:
-/// a validated Plan and its exact original or newly owned package snapshot.
+/// A validated Plan and its exact original or newly owned package snapshot.
 pub fn materialize_plan_snapshot_draft<O: SelectionOwner, A: crate::library_sources::LibraryOwner>(
     owner: &O,
     workspace: &Path,

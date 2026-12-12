@@ -57,14 +57,13 @@ pub struct HandoffRequest<'a> {
     pub completed_turn_id: &'a str,
 }
 
-/// The campaign's current lock identity (`self._store.current_package_lock(campaign_id).lock_id`).
+/// The campaign's current lock identity.
 async fn current_lock_id(store: &StoreHandle, campaign_id: &str) -> StoreResult<String> {
     let campaign_id = campaign_id.to_owned();
     Ok(store.call(move |store| current_lock_record(&store.connect()?, &campaign_id)).await?.lock_id)
 }
 
-/// `AuthorityOwner.admit_campaign_plan`: admit one exact accepted plan through the campaign's
-/// revision authority, under its owner lane.
+/// Admit one exact accepted plan through the campaign's revision authority, under its owner lane.
 pub async fn admit_campaign_plan(store: &StoreHandle, admit: &AdmitPlan<'_>) -> StoreResult<CampaignPlan> {
     let _operation = store.operation()?;
     let _lane = store.lanes().owner.acquire(admit.campaign_id).await;
@@ -127,7 +126,6 @@ pub async fn admit_campaign_plan(store: &StoreHandle, admit: &AdmitPlan<'_>) -> 
     store.call(move |store| store.commit_campaign_plan(&request, &payload_sha256)).await
 }
 
-/// `AuthorityOwner.campaign_plan`.
 pub async fn campaign_plan(store: &StoreHandle, plan_id: &str) -> StoreResult<CampaignPlan> {
     let _operation = store.operation()?;
     let plan_id = plan_id.to_owned();
@@ -137,7 +135,6 @@ pub async fn campaign_plan(store: &StoreHandle, plan_id: &str) -> StoreResult<Ca
         .ok_or_else(|| rejected_with("Campaign Plan is unavailable", "command_rejected"))
 }
 
-/// `AuthorityOwner.builder_dm_handoff`.
 pub async fn builder_dm_handoff(store: &StoreHandle, handoff_id: &str) -> StoreResult<BuilderDMHandoff> {
     let _operation = store.operation()?;
     let handoff_id = handoff_id.to_owned();
@@ -147,8 +144,8 @@ pub async fn builder_dm_handoff(store: &StoreHandle, handoff_id: &str) -> StoreR
         .ok_or_else(|| rejected_with("Builder-to-DM handoff is unavailable", "command_rejected"))
 }
 
-/// `AuthorityOwner.handoff_builder_to_dm`: move one existing quiescent campaign from its Builder
-/// to its DM, under its owner lane and a reserved campaign transition.
+/// Move one existing quiescent campaign from its Builder to its DM, under its owner lane and a
+/// reserved campaign transition.
 pub async fn handoff_builder_to_dm(
     store: &StoreHandle,
     handoff: &HandoffRequest<'_>,
@@ -336,7 +333,7 @@ pub(super) async fn finalize_prepared(
         &Json::Object(settled.plan_content.clone()),
     )
     .await?;
-    // Python's third excerpt, for a missing plan file, cannot happen: the text is always given.
+    // A third excerpt, for a missing plan file, cannot happen: the text is always given.
     let excerpt = if settled.prepared_selection {
         "Selected bundled prepared Campaign Plan."
     } else {

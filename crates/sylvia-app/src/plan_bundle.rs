@@ -1,11 +1,10 @@
-//! `application/plan_bundle.py`: portable reusable Plans holding their complete Setting and
-//! Ruleset snapshot (`.sylvia-gm-plan`).
+//! Portable reusable Plans holding their complete Setting and Ruleset snapshot (`.sylvia-gm-plan`).
 //!
 //! [`import_plan_bundle`] validates the whole Plan in a staged library before installing its
 //! package snapshot and exposing the library entry; [`export_plan_bundle`] writes a validated
-//! entry's files as a deterministic ZIP. Errors keep Python's classes: a member or record
-//! problem is a `ValueError`, a damaged archive the `zipfile` class Python raises
-//! (`BadZipFile`), and the snapshot installer's refusal passes through.
+//! entry's files as a deterministic ZIP. Errors keep their classes: a member or record problem is
+//! a `ValueError`, a damaged archive a ZIP error (`BadZipFile`), and the snapshot installer's
+//! refusal passes through.
 
 use crate::bundled_packages::BundledPackages;
 use crate::plan_snapshot::{PLAN_SNAPSHOT_BYTE_LIMIT, PLAN_SNAPSHOT_FILENAME};
@@ -26,7 +25,7 @@ use sylvia_domain::package_archive::zipfile_write::{ZipMember, ZipWriter};
 use sylvia_domain::package_library::{parse_canonical_json_bytes, JsonShapeLimits};
 use sylvia_domain::{DomainError, DomainResult};
 
-/// `_MEMBER_LIMITS`: each member a bundle may hold, and its byte limit.
+/// Each member a bundle may hold, and its byte limit.
 pub const MEMBER_LIMITS: [(&str, usize); 5] = [
     ("record.json", 64 * 1024),
     ("plan.json", CAMPAIGN_PLAN_BYTE_LIMIT),
@@ -35,7 +34,7 @@ pub const MEMBER_LIMITS: [(&str, usize); 5] = [
     (PLAN_SNAPSHOT_FILENAME, PLAN_SNAPSHOT_BYTE_LIMIT),
 ];
 
-/// `PLAN_BUNDLE_BYTE_LIMIT`: the members' limits plus 64 KiB.
+/// The members' limits plus 64 KiB.
 pub const PLAN_BUNDLE_BYTE_LIMIT: usize = 64 * 1024
     + 64 * 1024
     + CAMPAIGN_PLAN_BYTE_LIMIT
@@ -46,14 +45,14 @@ pub const PLAN_BUNDLE_BYTE_LIMIT: usize = 64 * 1024
 /// The one member a bundle may leave out.
 const OPTIONAL_MEMBER: &str = "interview-contribution.json";
 
-/// A regular file's mode in a ZIP member's external attributes (`S_IFREG`).
+/// A regular file's mode in a ZIP member's external attributes.
 const REGULAR_FILE: u32 = 0o100000;
 
 fn member_limit(name: &str) -> Option<usize> {
     MEMBER_LIMITS.iter().find(|(member, _)| *member == name).map(|(_, limit)| *limit)
 }
 
-/// A `zipfile` failure as the exception Python raises (a `UnicodeDecodeError` is a `ValueError`).
+/// A ZIP failure as its error class (a `UnicodeDecodeError` is a `ValueError`).
 pub(crate) fn zip_error(error: ZipError) -> DomainError {
     match error {
         ZipError::UnicodeDecode(message) => DomainError::value(message),
@@ -61,7 +60,7 @@ pub(crate) fn zip_error(error: ZipError) -> DomainError {
     }
 }
 
-/// `bundle.open(info).read(maximum + 1)`: a member's bytes, stopping after `maximum + 1`.
+/// A member's bytes, stopping after `maximum + 1`.
 pub(crate) fn read_member(
     archive: &ZipArchive<'_>,
     info: &sylvia_domain::package_archive::zipfile::ZipInfo,
@@ -83,7 +82,7 @@ pub(crate) fn read_member(
     }
 }
 
-/// `_read_bundle(source)`: a closed set of bounded regular files, never extracted.
+/// A closed set of bounded regular files, never extracted.
 pub fn read_bundle(data: &[u8]) -> DomainResult<(String, BTreeMap<String, Vec<u8>>)> {
     if data.len() > PLAN_BUNDLE_BYTE_LIMIT {
         return Err(DomainError::value("Campaign Plan archive is too large"));
@@ -120,7 +119,7 @@ pub fn read_bundle(data: &[u8]) -> DomainResult<(String, BTreeMap<String, Vec<u8
         parse_canonical_json_bytes(&files["record.json"], "Package manifest", JsonShapeLimits::NONE)?;
     validate_content_shape("portable_plan_bundle_record", &record, Some("record.json"))?;
     let identity = record.get("artifact_id").and_then(Json::as_str).filter(|id| is_reusable_plan_id(id));
-    // `record.get("format_version") != 3`: Python's `==`, so `3.0` is the same version.
+    // `3.0` is the same version as `3`.
     let version_ok = record.get("format_version").is_some_and(|version| same_value(version, &Json::from(3)));
     let (Some(identity), true) = (identity, version_ok) else {
         return Err(DomainError::value("Campaign Plan archive record is invalid"));
@@ -128,7 +127,6 @@ pub fn read_bundle(data: &[u8]) -> DomainResult<(String, BTreeMap<String, Vec<u8
     Ok((identity.to_owned(), files))
 }
 
-/// `re.fullmatch(r"campaign-plan-reusable-[0-9a-f]{24}-[0-9a-f]{16}", text)`.
 pub fn is_reusable_plan_id(text: &str) -> bool {
     let hex = |part: &str, length: usize| {
         part.len() == length && part.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
@@ -138,7 +136,7 @@ pub fn is_reusable_plan_id(text: &str) -> bool {
         .is_some_and(|(operation, digest)| hex(operation, 24) && hex(digest, 16))
 }
 
-/// `tempfile.TemporaryDirectory(prefix=prefix, dir=parent)`: removed when dropped.
+/// Removed when dropped.
 pub(crate) struct TemporaryDirectory {
     pub path: PathBuf,
 }
@@ -176,12 +174,12 @@ impl Drop for TemporaryDirectory {
     }
 }
 
-/// `install_snapshot(snapshot, expected_closure)`: install the Plan's inherited packages.
+/// Install the Plan's inherited packages.
 pub type SnapshotInstaller<'a> = &'a mut dyn FnMut(&[u8], &str) -> DomainResult<()>;
 
-/// `import_plan_bundle(storage_root, source, install_snapshot=...)`: validate the whole Plan before
-/// importing its packages and exposing its library entry. A repeated import of the same Plan
-/// installs its snapshot again (idempotently, through `install_snapshot`) and keeps the entry.
+/// Validate the whole Plan before importing its packages and exposing its library entry. A repeated
+/// import of the same Plan installs its snapshot again (idempotently, through `install_snapshot`)
+/// and keeps the entry.
 pub fn import_plan_bundle(
     storage_root: &Path,
     data: &[u8],
@@ -230,9 +228,8 @@ pub fn import_plan_bundle(
     load_reusable_campaign_plan(storage_root, &artifact_id, None, bundled)
 }
 
-/// `export_plan_bundle(storage_root, artifact_id, expected_content_sha256=..., target=...)`:
-/// the validated entry's files only, never Builder chat or campaign history. Returns the
-/// archive and its receipt.
+/// The validated entry's files only, never Builder chat or campaign history. Returns the archive
+/// and its receipt.
 pub fn export_plan_bundle(
     storage_root: &Path,
     artifact_id: &str,

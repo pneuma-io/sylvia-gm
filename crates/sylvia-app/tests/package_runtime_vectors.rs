@@ -1,7 +1,6 @@
-//! Compare sylvia_app::package_runtime::validate_package_runtime with the frozen Python.
+//! Compare `sylvia_app::package_runtime::validate_package_runtime` with 0.4.1's recorded answers.
 //!
-//! Regenerate with `tests/vectors/generate_package_runtime_vectors.py` (needs the snapshot's
-//! Python). The SRD Lite runtime is 0.4.1's, as recorded (the frozen copy in
+//! The SRD Lite runtime is 0.4.1's, as recorded (the frozen copy in
 //! `tests/fixtures/shipped-0.4.1`); the signal-and-static fixture is read from the repository.
 
 mod intended;
@@ -60,8 +59,7 @@ fn outcome(package_id: &str, declarations: &[ToolDeclaration], runtime: &[u8]) -
     }
 }
 
-/// The execution parse, through `package_tool_description` (`_parse_runtime(authoring=False)`,
-/// then the declaration check).
+/// The execution parse, through `package_tool_description`, then the declaration check.
 fn execution(package_id: &str, declaration: &ToolDeclaration, runtime: &[u8]) -> Json {
     match package_tool_description(package_id, declaration, runtime) {
         Ok(text) => json!({"ok": text}),
@@ -104,9 +102,9 @@ fn shipped_runtimes_validate_as_python() {
     }
 }
 
-/// Whether the runtime holds a YAML type Sylvia refuses at load (#625, differences.md row Y2:
-/// a date, binary data, a set, an omap or pairs). 0.4.1 refused such a runtime as "contains a
-/// non-JSON value"; the loader now refuses it first, as invalid YAML.
+/// Whether the runtime holds a YAML type Sylvia refuses at load (differences.md Y2: a date,
+/// binary data, a set, an omap or pairs). 0.4.1 refused such a runtime as "contains a non-JSON
+/// value"; the loader refuses it first, as invalid YAML.
 fn holds_refused_yaml_type(bytes: &[u8]) -> bool {
     let Ok(text) = std::str::from_utf8(bytes) else { return false };
     let hooks = sylvia_base::yaml::Hooks::default();
@@ -129,17 +127,17 @@ fn every_case_validates_as_python() {
         let actual = outcome(package_id, set, &runtime_bytes(case));
         let refused_type = holds_refused_yaml_type(&runtime_bytes(case));
         refused_types += usize::from(refused_type);
-        // `differences.md` row 5: the YAML loader refuses an integer outside i64; row Y2: and the
-        // YAML types Sylvia does not read.
+        // The YAML loader refuses an integer outside i64 and the YAML types Sylvia does not read
+        // (`differences.md`).
         let wanted = if case.get("wide_int") == Some(&json!(true)) || refused_type {
             json!({"raise": "PackageRuntimeError", "message": "Package runtime YAML is invalid", "diagnostics": []})
         } else {
             case["result"].clone()
         };
-        // Changed on purpose since values are read by type (#628): a runtime Python's validator
-        // crashed on (`unhashable type`) is refused as an invalid executable layer (VE1), one whose
-        // tool's `metadata.category` is `false` or `[]` is refused (VE2), and a runtime `format`
-        // that is not the integer 1 does not match its manifest (VP1).
+        // Changed on purpose since values are read by type: a runtime 0.4.1's validator crashed on
+        // (`unhashable type`) is refused as an invalid executable layer (VE1), one whose tool's
+        // `metadata.category` is `false` or `[]` is refused (VE2), and a runtime `format` that is not
+        // the integer 1 does not match its manifest (VP1).
         let wanted = intended::expected("package_runtime", &format!("{index} result"), &actual, &wanted);
         if json_difference(&actual, &wanted).is_some() {
             failures.push(format!("case {index}: python {wanted}\n  rust {actual}"));
@@ -300,10 +298,10 @@ fn oversized_runtime_is_refused_before_parsing() {
     );
 }
 
-/// The package runtime's node cap (`differences.md` D34, `ledger/port-differences.md` row 76):
-/// admission counts the nodes of the runtime with its parameter declarations resolved, and
-/// admits at most 600,000 (0.4.1 admitted at most 501,000). The signal-and-static fixture is
-/// padded with a `narrative` list to exactly the cap, then to one node more.
+/// The package runtime's node cap (`differences.md` D34): admission counts the nodes of the
+/// runtime with its parameter declarations resolved, and admits at most 600,000 (0.4.1 admitted
+/// at most 501,000). The signal-and-static fixture is padded with a `narrative` list to exactly
+/// the cap, then to one node more.
 #[test]
 fn a_runtime_at_the_node_cap_is_admitted_and_one_node_more_is_refused() {
     const CAP: usize = 600_000;

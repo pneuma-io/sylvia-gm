@@ -1,8 +1,5 @@
-//! Compare `sylvia_app::plan_snapshot_materializer` with the frozen Python, on an owner holding
-//! the same installed candidates.
-//!
-//! Regenerate with `tests/vectors/generate_plan_snapshot_draft_vectors.py` (needs the snapshot's
-//! Python).
+//! Compare `sylvia_app::plan_snapshot_materializer` with 0.4.1's recorded answers, on an owner
+//! holding the same installed candidates.
 
 use std::path::{Path, PathBuf};
 use sylvia_app::campaign_plan_sources::campaign_plan_sources;

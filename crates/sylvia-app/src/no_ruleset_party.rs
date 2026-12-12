@@ -1,4 +1,4 @@
-//! The party of a No Ruleset campaign (#571, `docs/design/no-ruleset-campaigns.md` section 4).
+//! The party of a No Ruleset campaign (`docs/design/no-ruleset-campaigns.md` section 4).
 //!
 //! A No Ruleset campaign has no Ruleset to make participants from, so its Player Character and
 //! companions are Campaign State records. The Start resolves the player's choices (character
@@ -296,9 +296,9 @@ pub fn plan_record_ids(plan: &JsonMap) -> (BTreeSet<String>, BTreeSet<String>) {
     (entities, facts)
 }
 
-/// `check_party_against_plan`: refuse party records whose identity a record of the same kind
-/// from the accepted Plan already uses, since both are seeded in one handoff (#571). The Start
-/// avoids the Plan's ids, so this catches only a Plan changed after the Start.
+/// Refuse party records whose identity a record of the same kind from the accepted Plan already
+/// uses, since both are seeded in one handoff. The Start avoids the Plan's ids, so this catches
+/// only a Plan changed after the Start.
 pub fn check_party_against_plan(records: &[PartyRecord], plan: &JsonMap) -> DomainResult<()> {
     let (entities, facts) = plan_record_ids(plan);
     for record in records {

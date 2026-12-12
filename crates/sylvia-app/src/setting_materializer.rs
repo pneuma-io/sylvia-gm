@@ -1,6 +1,6 @@
-//! `builder/_setting_materializer.py` and `builder/_setting_draft_check.py`: an authored world
-//! published with an owned, optionally customized Ruleset copy (`materialize_setting_draft`),
-//! and the same path checked without installing anything (`check_setting_draft`).
+//! An authored world published with an owned, optionally customized Ruleset copy
+//! (`materialize_setting_draft`), and the same path checked without installing anything
+//! (`check_setting_draft`).
 
 use crate::campaign_library_selection::SelectionOwner;
 use crate::package_library::validate_admitted_package_runtimes;
@@ -17,11 +17,10 @@ use sylvia_domain::json_read::member;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::canonical_json_bytes;
 
-/// The declarations file `_world_draft` writes when the author supplied none.
+/// The declarations file the world draft writes when the author supplied none.
 const DECLARATIONS_PATH: &str = "content/content-declarations.json";
 
-/// `_world_draft(package_id=..., version=..., title=..., payloads=..., ruleset=...)`: the
-/// authored world files indexed, without inventing mechanics or completion claims.
+/// The authored world files indexed, without inventing mechanics or completion claims.
 fn world_draft(
     package_id: &str,
     version: &str,

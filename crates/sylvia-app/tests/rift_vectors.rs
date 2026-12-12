@@ -1,8 +1,6 @@
-//! Compare sylvia_app::campaign_rift with the frozen Python (`campaign/rift.py`): template
-//! validation, the shipped template, the public setup metadata, party materialization and the
-//! final handoff check, all rebuilt from the generator's named inputs.
-//!
-//! Regenerate with `tests/vectors/generate_rift_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia_app::campaign_rift with 0.4.1's recorded answers: template validation, the
+//! shipped template, the public setup metadata, party materialization and the final handoff check,
+//! all rebuilt from the generator's named inputs.
 
 mod intended;
 

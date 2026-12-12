@@ -1,8 +1,7 @@
-//! `application/campaign_starting_world.py`: copy a Plan's authored game state and place the
-//! selected party in its declared state location.
+//! Copy a Plan's authored game state and place the selected party in its declared state location.
 //!
-//! Python copies values through `json.loads(canonical_json_bytes(...))`, which also sorts every
-//! object's keys; the port copies the same way, so key order matches.
+//! Values are copied through canonical JSON bytes, which also sorts every object's keys, so key
+//! order matches 0.4.1's.
 
 use crate::common::{canonical, rejected};
 use std::collections::BTreeMap;
@@ -17,7 +16,7 @@ use sylvia_domain::value_ops::py_type_name;
 
 type World = BTreeMap<(String, String), Json>;
 
-/// `_bind_placement(value, participant_id, name)`: substitute only explicit participant references.
+/// Substitute only explicit participant references.
 fn bind_placement(value: &Json, participant_id: &str, name: &Json) -> Json {
     match value {
         Json::Object(map) if map.len() == 1 && map.contains_key("$participant") => {
@@ -47,7 +46,7 @@ fn authored_list<'w>(world: &'w mut World, namespace: &str, key: &str) -> Option
     current.as_array_mut()
 }
 
-/// `_place_party(world, initial_state, party_entities, party_names)`: apply ordered Plan slots.
+/// Apply ordered Plan slots.
 fn place_party(
     world: &mut World,
     initial_state: &JsonMap,
@@ -105,8 +104,7 @@ fn place_party(
     Ok(entities)
 }
 
-/// `materialize_starting_world(plan, entity_reference=..., party_entities=..., party_names=...)`:
-/// preserve world actors and adjacent state; reject collisions instead of overwriting either.
+/// Preserve world actors and adjacent state; reject collisions instead of overwriting either.
 pub fn materialize_starting_world(
     plan: &ValidatedCampaignPlan,
     entity_reference: Option<&Json>,

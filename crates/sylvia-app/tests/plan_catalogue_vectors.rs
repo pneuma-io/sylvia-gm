@@ -1,8 +1,6 @@
-//! Compare sylvia_app::bundled_campaign_plans and campaign_plan_sources with the frozen Python:
-//! the repository's bundled collection, synthetic collections, and Plan sources over lane 3's
-//! package-read base with the real `AuthorityStore`.
-//!
-//! Regenerate with `tests/vectors/generate_plan_catalogue_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia_app::bundled_campaign_plans and campaign_plan_sources with 0.4.1's recorded
+//! answers: the repository's bundled collection, synthetic collections, and Plan sources over lane
+//! 3's package-read base with the real `AuthorityStore`.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -64,7 +62,7 @@ fn domain_outcome<T>(result: DomainResult<T>, shape: impl FnOnce(T) -> Json, roo
     }
 }
 
-/// An `AuthorityError` carries `code`; Python's `ValueError`s do not.
+/// An `AuthorityError` carries `code`; 0.4.1's `ValueError`s do not.
 fn store_outcome<T>(result: Result<T, StoreError>, shape: impl FnOnce(T) -> Json) -> Json {
     match result {
         Ok(value) => json!(["ok", shape(value)]),

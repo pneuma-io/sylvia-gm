@@ -1,9 +1,8 @@
-//! The Game Master round's further reads and the private provider records against Python
-//! (`tests/vectors/turn_reads/turn_read_runs.json`, written by `generate_turn_read_runs.py`):
-//! `current_package_lock` and `campaign_preparation_boundary` for every campaign of five
-//! Python-made profiles, `campaign_narrative_options` for every session, and a scripted run of
-//! `sqlite_reasoning`'s writes and reads on the session-page profile. Each outcome must be
-//! Python's, compared as text so the order counts.
+//! The Game Master round's further reads and the private provider records against 0.4.1:
+//! `current_package_lock` and `campaign_preparation_boundary` for every campaign of five recorded
+//! profiles, `campaign_narrative_options` for every session, and a scripted run of
+//! `sqlite_reasoning`'s writes and reads on the session-page profile. Each outcome must be 0.4.1's,
+//! compared as text so the order counts.
 
 use flate2::read::GzDecoder;
 use serde_json::json;

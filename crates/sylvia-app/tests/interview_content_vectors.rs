@@ -1,8 +1,7 @@
-//! Compare sylvia_app::interview_content with the frozen Python's `resolve_interview_content`.
+//! Compare sylvia_app::interview_content with 0.4.1's `resolve_interview_content`.
 //!
-//! Regenerate with `tests/vectors/generate_interview_content_vectors.py` (needs the snapshot's
-//! Python). The fake owner installs archives as the generator's does (admitted, its candidate
-//! `cand-<install id>`) and serves package reads from what it has installed.
+//! The fake owner installs archives as the generator's does (admitted, its candidate `cand-<install
+//! id>`) and serves package reads from what it has installed.
 
 mod intended;
 

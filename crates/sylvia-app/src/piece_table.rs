@@ -1,9 +1,9 @@
-//! `application/piece_table.py`: a Ruleset-declared table projected without exposing another
-//! owner's pieces, and a piece selection bound to an advertised action.
+//! A Ruleset-declared table projected without exposing another owner's pieces, and a piece
+//! selection bound to an advertised action.
 //!
 //! This is presentation data, not a game engine. The caller supplies viewer identities from the
 //! admitted player-control scope, never from a renderer request or table data. Every refusal
-//! is Python's one `PieceTableError` message, so the order of the checks cannot show.
+//! is the one `PieceTableError` message, so the order of the checks cannot show.
 
 use std::collections::{BTreeSet, HashSet};
 use sylvia_base::text::strip;
@@ -14,7 +14,6 @@ use sylvia_base::{Json, JsonMap};
 pub struct PieceTableError(pub &'static str);
 
 impl PieceTableError {
-    /// `type(error).__name__`.
     pub fn python_class(&self) -> &'static str {
         "PieceTableError"
     }
@@ -33,7 +32,7 @@ const INVALID_SELECTION: PieceTableError = PieceTableError("Invalid piece select
 
 type Table<T> = Result<T, PieceTableError>;
 
-/// `_object(value, fields)`: a mapping with no other fields.
+/// A mapping with no other fields.
 fn object<'v>(value: Option<&'v Json>, fields: &[&str]) -> Table<&'v JsonMap> {
     match value {
         Some(Json::Object(map)) if map.keys().all(|key| fields.contains(&key.as_str())) => Ok(map),
@@ -41,7 +40,7 @@ fn object<'v>(value: Option<&'v Json>, fields: &[&str]) -> Table<&'v JsonMap> {
     }
 }
 
-/// `_items(value, maximum)`: a list of at most `maximum` items.
+/// A list of at most `maximum` items.
 fn items(value: Option<&Json>, maximum: usize) -> Table<&[Json]> {
     match value {
         Some(Json::Array(items)) if items.len() <= maximum => Ok(items),
@@ -49,7 +48,7 @@ fn items(value: Option<&Json>, maximum: usize) -> Table<&[Json]> {
     }
 }
 
-/// `_label(value)`: visible text without control characters, within 256 UTF-8 bytes.
+/// Visible text without control characters, within 256 UTF-8 bytes.
 fn label(value: Option<&Json>) -> Table<String> {
     match value {
         Some(Json::String(text))
@@ -61,7 +60,7 @@ fn label(value: Option<&Json>) -> Table<String> {
     }
 }
 
-/// `type(value) is int`.
+/// A JSON integer, never a bool or float.
 fn integer(value: Option<&Json>) -> Option<i64> {
     match value {
         Some(Json::Number(number)) if number.is_i64() || number.is_u64() => {
@@ -71,7 +70,7 @@ fn integer(value: Option<&Json>) -> Option<i64> {
     }
 }
 
-/// `_face(value)`: a bounded, declarative tile face; artwork is never parsed from labels or ids.
+/// A bounded, declarative tile face; artwork is never parsed from labels or ids.
 fn face(value: Option<&Json>) -> Table<Json> {
     let face = object(value, &["family", "kind", "red"])?;
     let kind = integer(face.get("kind")).filter(|kind| (0..34).contains(kind)).ok_or(INVALID)?;
@@ -140,9 +139,8 @@ fn piece(value: &Json, piece_ids: &mut HashSet<String>, action_ids: &BTreeSet<St
     Ok(Json::Object(safe))
 }
 
-/// `project_piece_table(value, viewer_ids=..., action_ids=...)`: only declared public fields
-/// and the pieces this viewer owns. A hidden group may disclose its count, never its pieces'
-/// identities, labels, action references or metadata.
+/// Only declared public fields and the pieces this viewer owns. A hidden group may disclose its
+/// count, never its pieces' identities, labels, action references or metadata.
 pub fn project_piece_table(
     value: &Json,
     viewer_ids: &BTreeSet<String>,
@@ -255,8 +253,7 @@ pub fn project_piece_table(
     Ok(result)
 }
 
-/// `resolve_piece_action_parameters(action, selection, projected_table)`: an advertised piece
-/// identity bound only from the viewer's current safe table.
+/// An advertised piece identity bound only from the viewer's current safe table.
 pub fn resolve_piece_action_parameters(
     action: &JsonMap,
     selection: &Json,

@@ -1,8 +1,5 @@
-//! Compare sylvia-app::player_actions' player-control checks and parameter bindings with the
-//! frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_player_action_binding_vectors.py` (needs the
-//! snapshot's Python).
+//! Compare sylvia-app::player_actions' player-control checks and parameter bindings with the frozen
+//! 0.4.1.
 
 use serde_json::{json, Value as Json};
 use sylvia_app::player_actions::{

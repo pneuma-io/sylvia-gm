@@ -1,16 +1,14 @@
-//! Executing one Game Master tool action, the application half: `AuthorityOwner.execute_action`
-//! with `_execute_action`, `_admit`, `_admitted_tool`, `_locked_package`, `_semantic_hash`,
-//! `_participant_context_payload`, `_owned_mechanic_outcome` and `_safe_tool_failure_outcome`.
+//! Executing one Game Master tool action, the application half.
 //!
 //! A mechanic commits, fails, is refused by its Ruleset, or asks for a choice, which
-//! [`resolve_mechanics_choice`] answers (lane 4's T3, steps 1 and 2); its state and participant
-//! mutations are checked and committed (step 3); a Campaign File update's continuity commands
-//! and a player action's origin commit with it (step 4: `campaign_file` and `direct_actions`).
+//! [`resolve_mechanics_choice`] answers; its state and participant mutations are checked and
+//! committed; a Campaign File update's continuity commands and a player action's origin commit
+//! with it (`campaign_file` and `direct_actions`).
 //!
-//! Errors keep Python's classes for lane 4's MCP surface: what `_execute_action` and lane 2's
-//! mechanic raise come back as [`ActionError::Domain`], unchanged (a `MechanicsRejected` keeps its
-//! details, a `RulesetPreconditionRejected` its safe reason), and what the store raises as
-//! [`ActionError::Store`], whose coded refusals carry Python's class.
+//! Errors keep their classes for the MCP surface: what the action and its mechanic raise come
+//! back as [`ActionError::Domain`], unchanged (a `MechanicsRejected` keeps its details, a
+//! `RulesetPreconditionRejected` its safe reason), and what the store raises as
+//! [`ActionError::Store`], whose coded refusals carry their class.
 
 use crate::common::rejected_with;
 use sylvia_base::{CodedError, Json, JsonMap};
@@ -25,19 +23,19 @@ use sylvia_domain::DomainError;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
-/// What `execute_action` answers: `ActionReceipt | AwaitingChoiceReceipt`.
+/// What an action answers: a receipt, or a choice it awaits.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ActionExecution {
     Receipt(ActionReceipt),
     AwaitingChoice(AwaitingChoiceReceipt),
 }
 
-/// What `execute_action` raises: Python's own exception unchanged, or a store failure.
+/// Why an action failed: the domain's own error unchanged, or a store failure.
 #[derive(Debug)]
 pub enum ActionError {
-    /// What `_execute_action` and lane 2's mechanic raise, in Python's class.
+    /// What the action and its mechanic raise, in their class.
     Domain(DomainError),
-    /// What the store raises; its coded refusals carry Python's class.
+    /// What the store raises; its coded refusals carry their class.
     Store(StoreError),
 }
 
@@ -54,8 +52,8 @@ impl From<StoreError> for ActionError {
 }
 
 impl ActionError {
-    /// The owner's reply for this error: its code, message and Python class. A failure Python
-    /// does not catch is the owner's `internal_error`.
+    /// The owner's reply for this error: its code, message and class. An unexpected failure is the
+    /// owner's `internal_error`.
     pub fn into_coded(self) -> CodedError {
         match self {
             Self::Domain(error) => error.rejection().unwrap_or_else(|| {
@@ -79,14 +77,12 @@ fn refused<E: From<DomainError>>(error_type: &'static str, code: &str, message: 
     .into()
 }
 
-/// `_locked_package(package_id, package_lock)`.
 fn locked_package(package_id: &str, lock: &PackageLock) -> Result<PackageLockEntry, DomainError> {
     lock.entries().iter().find(|entry| entry.package_id() == package_id).cloned().ok_or_else(|| {
         rejected_with::<DomainError>("Package tool is inactive or unavailable", "tool_unavailable")
     })
 }
 
-/// `_semantic_hash(command, parameters, package_version=..., package_sha256=...)`.
 fn semantic_hash(command: &ActionCommand, parameters: &JsonMap, package: &PackageLockEntry) -> String {
     let mut payload = JsonMap::new();
     payload.insert("campaign_id".into(), command.campaign_id.as_str().into());
@@ -103,7 +99,6 @@ fn semantic_hash(command: &ActionCommand, parameters: &JsonMap, package: &Packag
     sylvia_base::hash::sha256_hex(encoded.as_bytes())
 }
 
-/// `_admit(command, campaign, turn_status)`.
 fn admit(
     command: &ActionCommand,
     campaign: &CampaignRecord,
@@ -124,7 +119,6 @@ fn admit(
     Ok(())
 }
 
-/// `_participant_context_payload(participant)`.
 pub(super) fn participant_context(participant: &Participant) -> Json {
     let fields = participant.fields();
     let text = |value: &Option<String>| value.as_deref().map_or(Json::Null, Json::from);
@@ -142,9 +136,9 @@ pub(super) fn participant_context(participant: &Participant) -> Json {
     Json::Object(payload)
 }
 
-/// `_owned_mechanic_outcome(outcome)`'s checks on a typed outcome: identities of the state
-/// mutations, participant mutations and consequence kinds, and no authority-owned provenance.
-/// Each failure is the defect path's message.
+/// The checks on a typed outcome: identities of the state mutations, participant mutations and
+/// consequence kinds, and no authority-owned provenance. Each failure is the defect path's
+/// message.
 fn owned_outcome(outcome: &MechanicOutcome) -> Result<(), String> {
     for mutation in &outcome.mutations {
         validate_authority_identity(&mutation.namespace, "Mechanic mutation namespace", false)
@@ -169,14 +163,12 @@ fn owned_outcome(outcome: &MechanicOutcome) -> Result<(), String> {
                 validate_authority_identity(kind, "Mechanic consequence kind", false)
                     .map_err(|error| error.message().to_owned())?;
             }
-            // `validate_authority_identity` of a non-string is Python's `TypeError`.
             Some(_) => return Err("Mechanic consequence kind must be text".into()),
         }
     }
     Ok(())
 }
 
-/// `_safe_tool_failure_outcome()`.
 fn safe_tool_failure_outcome() -> MechanicOutcome {
     let mut result = JsonMap::new();
     result.insert("status".into(), "failed".into());
@@ -196,14 +188,12 @@ fn safe_tool_failure_outcome() -> MechanicOutcome {
     }
 }
 
-/// `str(value)[:2000]`.
 fn clipped(text: &str) -> String {
     text.chars().take(2000).collect()
 }
 
-/// `AuthorityOwner.execute_action(command)`: one Game Master tool action through the campaign's
-/// work and owner lane. `owner_id` is this owner's own identity (`self._owner_id`), which the
-/// command must name.
+/// One Game Master tool action through the campaign's work and owner lane. `owner_id` is this
+/// owner's own identity, which the command must name.
 pub async fn execute_action(
     store: &StoreHandle,
     owner_id: &str,
@@ -214,21 +204,21 @@ pub async fn execute_action(
     execute_action_in_work(store, owner_id, command, &ExecuteOptions::default()).await
 }
 
-/// `_execute_action`'s keyword arguments, which only the owner's own operations pass.
+/// What only the owner's own operations pass to an action.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ExecuteOptions {
-    /// `campaign_file_commands`: the Campaign File notes a character update commits with it.
+    /// The Campaign File notes a character update commits with it.
     pub(crate) campaign_file_commands: Vec<sylvia_domain::authority::CampaignContinuityCommand>,
-    /// `campaign_file_update`: the action is a Campaign File update's bookkeeping.
+    /// The action is a Campaign File update's bookkeeping.
     pub(crate) campaign_file_update: bool,
-    /// `player_action_origin`: the player control this action came from, kept with a choice it
-    /// reserves and committed as the outcome's origin marker (`retain_player_action_origin`).
+    /// The player control this action came from, kept with a choice it reserves and committed as the
+    /// outcome's origin marker.
     pub(crate) player_action_origin: Option<JsonMap>,
 }
 
-/// `with self._lane(campaign_id):`, reentrant on one task as Python's `RLock` is: an action
-/// sequence's `_execute` already holds the lane when it runs a step's direct action
-/// (`sylvia_store::reentry`), and then the lane is not taken again.
+/// The campaign's owner lane, reentrant on one task: an action sequence's execution already holds
+/// the lane when it runs a step's direct action (`sylvia_store::reentry`), and then the lane is
+/// not taken again.
 async fn owner_lane(store: &StoreHandle, campaign_id: &str) -> Option<sylvia_store::lanes::LaneGuard> {
     if sylvia_store::reentry::holds_lane(campaign_id) {
         return None;
@@ -236,15 +226,15 @@ async fn owner_lane(store: &StoreHandle, campaign_id: &str) -> Option<sylvia_sto
     Some(store.lanes().owner.acquire(campaign_id).await)
 }
 
-/// `AuthorityOwner._execute_action(command, ...)`, for a caller already holding the campaign's
-/// work (`execute_action`, `update_campaign_file`).
+/// An action, for a caller already holding the campaign's work (`execute_action`,
+/// `update_campaign_file`).
 pub(crate) async fn execute_action_in_work(
     store: &StoreHandle,
     owner_id: &str,
     command: &ActionCommand,
     options: &ExecuteOptions,
 ) -> Result<ActionExecution, ActionError> {
-    // The identities, as `validate_authority_identity` checks them.
+    // The identities, each a valid authority identity.
     let identities = [
         (&command.campaign_id, "Campaign identity"),
         (&command.action_id, "Action identity"),
@@ -286,7 +276,7 @@ pub(crate) async fn execute_action_in_work(
     };
     let package = locked_package(&command.package_id, &basis.package_lock)?;
     let hash = semantic_hash(command, &parameters, &package);
-    // The replays and the pending choice, in Python's order.
+    // The replays and the pending choice, in order.
     let replay = {
         let (command, hash) = (owned.clone(), hash.clone());
         store
@@ -426,8 +416,8 @@ impl From<DomainError> for ExecuteFailure {
     }
 }
 
-/// `_admitted_tool(command, package_lock, state=..., turn_status=..., writer=...)`: the package's
-/// built tool, if its capability is the package's and its declaration admits this campaign now.
+/// The package's built tool, if its capability is the package's and its declaration admits this
+/// campaign now.
 fn admitted_tool(
     store: &AuthorityStore,
     command: &ActionCommand,
@@ -491,8 +481,8 @@ fn measured_inputs(
     }
 }
 
-/// `_admitted_tool`, the parameter checks, the mechanic and its outcome checks, on the store
-/// thread, with the tool's pending projection held for the run.
+/// The admission, the parameter checks, the mechanic and its outcome checks, on the store thread,
+/// with the tool's pending projection held for the run.
 #[allow(clippy::too_many_arguments)]
 fn execute_on(
     store: &AuthorityStore,
@@ -597,7 +587,7 @@ fn execute_on(
         package_sha256: package.sha256().to_owned(),
         tool_name: command.tool_name.clone(),
         parameters: declared,
-        // `retain_player_action_origin(outcome, player_action_origin)`, the safe failure too.
+        // The origin marker, on the safe failure too.
         outcome: crate::player_actions::retain_player_action_origin(outcome, player_action_origin),
         status,
         choice_resolution: None,
@@ -679,9 +669,9 @@ fn holder(command: &ActionCommand, path: &str) -> Option<(String, String)> {
     }
 }
 
-/// The mechanic run inside Python's `try`: a `RulesetPreconditionRejected` is raised; any other
-/// failure, an unsafe outcome or one that writes outside the package's state is a Ruleset defect,
-/// recorded in the admin audit, and commits the safe failure outcome.
+/// The mechanic run: a `RulesetPreconditionRejected` is raised; any other failure, an unsafe
+/// outcome or one that writes outside the package's state is a Ruleset defect, recorded in the
+/// admin audit, and commits the safe failure outcome.
 fn run_mechanic(
     store: &AuthorityStore,
     narration: &sylvia_store::narration::NarrationState,
@@ -727,16 +717,15 @@ fn run_mechanic(
     ) {
         Ok(true) => Ok((outcome, ActionStatus::Committed)),
         Ok(false) => defect("Mechanic outcome violates state ownership".into(), None),
-        // `except Exception`: a store failure here is a defect too, with its text.
+        // A store failure here is a defect too, with its text.
         Err(error) => defect(error.to_string(), None),
     }
 }
 
-/// `AuthorityOwner.resolve_mechanics_choice(command)`: one answer to the campaign's pending
-/// mechanics choice. The action resumes with the answer; it either asks its next choice (saved
-/// with the answer) or commits with every answer it took. A choice a player action is waiting on
-/// runs under the direct-action work (`_direct_action_work`), refused while other campaign work
-/// runs, and commits with the player action's origin.
+/// One answer to the campaign's pending mechanics choice. The action resumes with the answer; it
+/// either asks its next choice (saved with the answer) or commits with every answer it took. A
+/// choice a player action is waiting on runs under the direct-action work, refused while other
+/// campaign work runs, and commits with the player action's origin.
 pub async fn resolve_mechanics_choice(
     store: &StoreHandle,
     owner_id: &str,
@@ -881,8 +870,7 @@ pub async fn resolve_mechanics_choice(
     }
 }
 
-/// The resumed mechanic on the store thread: any failure leaves the reservation in place, as
-/// Python's `except Exception` around the run does.
+/// The resumed mechanic on the store thread: any failure leaves the reservation in place.
 #[allow(clippy::too_many_arguments)]
 fn resolve_on(
     store: &AuthorityStore,
@@ -951,7 +939,7 @@ fn resolve_on(
         };
         return Ok(Decided::Awaiting(store.advance_mechanics_choice(pending, &answer, next)?));
     }
-    // `origin = pending.player_action_origin`, or the preparation click's.
+    // The pending choice's own origin, or the preparation click's.
     let origin = match &pending.player_action_origin {
         Some(origin) => Some(origin.clone()),
         None => preparation_origin(store, pending, command)?,
@@ -984,8 +972,8 @@ fn resolve_on(
     })))
 }
 
-/// A preparation choice answered in a session is the player's event: its origin is the click
-/// (`player_control_origin` of the mechanics choice), read only when the answer commits.
+/// A preparation choice answered in a session is the player's event: its origin is the click,
+/// read only when the answer commits.
 fn preparation_origin(
     store: &AuthorityStore,
     pending: &sylvia_domain::authority::PendingMechanicsAction,

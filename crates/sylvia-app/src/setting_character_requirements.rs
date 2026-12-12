@@ -1,5 +1,4 @@
-//! `application/setting_character_requirements.py`: parse and enforce Setting-owned Character
-//! File information.
+//! Parse and enforce Setting-owned Character File information.
 
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::content::validate_content_shape;
@@ -8,11 +7,9 @@ use sylvia_domain::json_read::is_set;
 use sylvia_domain::package_library::{canonical_json_bytes, parse_content_json_bytes, JsonShapeLimits};
 use sylvia_domain::schema_admission::{validate_json_schema, validate_parameters};
 
-/// `CHARACTER_REQUIREMENTS_PATH`.
 pub const CHARACTER_REQUIREMENTS_PATH: &str = "character-requirements.json";
 const BYTE_LIMIT: usize = 256 * 1024;
 
-/// `_reject(code, message, path=..., guidance=...)`.
 fn reject(code: &str, message: &str, path: &str, guidance: &str) -> DomainError {
     DomainError::command_rejected_with(
         "Setting character requirements are invalid",
@@ -39,8 +36,7 @@ fn is_command_rejected(error: &DomainError) -> bool {
     )
 }
 
-/// `_require_explicit_object_extensions(schema, path=...)`: every structured object states
-/// whether and how undeclared fields are admitted.
+/// Every structured object states whether and how undeclared fields are admitted.
 fn require_explicit_object_extensions(schema: &JsonMap, path: &str) -> DomainResult<()> {
     if schema.get("type").is_some_and(|kind| kind.as_str() == Some("object"))
         && !schema.contains_key("additionalProperties")
@@ -68,9 +64,8 @@ fn require_explicit_object_extensions(schema: &JsonMap, path: &str) -> DomainRes
     Ok(())
 }
 
-/// `parse_setting_character_requirements(source)`: one bounded, closed requirements envelope;
-/// returns its admitted root schema. (A Rust `&str` is always encodable UTF-8, so Python's
-/// "Use valid UTF-8 text." branch for a lone surrogate cannot arise.)
+/// One bounded, closed requirements envelope; returns its admitted root schema. A `&str` is always
+/// valid UTF-8, so the lone-surrogate refusal cannot arise.
 pub fn parse_setting_character_requirements(source: &str) -> DomainResult<JsonMap> {
     let encoded = source.as_bytes();
     if encoded.is_empty() || encoded.len() > BYTE_LIMIT {
@@ -126,8 +121,7 @@ pub fn parse_setting_character_requirements(source: &str) -> DomainResult<JsonMa
     }
 }
 
-/// `validate_setting_character_data(data, schema=...)`: an owned `setting_data` object after
-/// exact, value-free schema validation.
+/// An owned `setting_data` object after exact, value-free schema validation.
 pub fn validate_setting_character_data(data: &Json, schema: Option<&JsonMap>) -> DomainResult<JsonMap> {
     let Json::Object(captured) = data else {
         return Err(reject(

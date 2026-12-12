@@ -1,10 +1,9 @@
-//! `application/initial_character_state.py`: materialize and verify Ruleset-declared initial
-//! character state, and the admission checks for its declaration.
+//! Materialize and verify Ruleset-declared initial character state, and the admission checks for
+//! its declaration.
 //!
-//! The calculations evaluate with lane 2's expression evaluator. `_RequiredInputs` is the
-//! evaluator's `required_inputs` flag: a missing key under the creation inputs raises
-//! `FieldNotFoundError` instead of giving `None`. Only a `merge(...)` result differs, which Python
-//! leaves a plain dict: differences row 41 (merge results in creation calculations).
+//! The calculations evaluate with the engine's expression evaluator, with its `required_inputs`
+//! flag: a missing key under the creation inputs is a missing field instead of null. A `merge(...)`
+//! result differs from 0.4.1's (`differences.md`, merge results in creation calculations).
 
 use crate::character_rules::{
     prepare_character_rules, runtime_json, validate_character_rules, verify_character_rules,
@@ -26,7 +25,6 @@ const MAX_CALCULATIONS: usize = 128;
 const READABLE_ROOTS: [&str; 5] = ["participant", "state", "setting_data", "rules", "campaign_state"];
 const DECLARABLE_TYPES: [&str; 7] = ["integer", "number", "string", "boolean", "null", "array", "object"];
 
-/// `_rejection(code, message, path=..., guidance=...)`.
 fn rejection(code: &str, message: &str, path: &str, guidance: Option<&str>) -> DomainError {
     DomainError::command_rejected_with(
         "Initial character state is invalid",
@@ -42,8 +40,7 @@ fn rejection(code: &str, message: &str, path: &str, guidance: Option<&str>) -> D
     )
 }
 
-/// `_schema_rejection(error)`: field-level corrections from a `MechanicsRejected`, or one
-/// schema correction.
+/// Field-level corrections from a `MechanicsRejected`, or one schema correction.
 fn schema_rejection(error: &DomainError) -> DomainError {
     const CODE: &str = "character_initial_state_schema_invalid";
     let issues = error.mechanics().map(|details| details.validation_issues.as_slice()).unwrap_or_default();
@@ -79,7 +76,7 @@ fn schema_rejection(error: &DomainError) -> DomainError {
     )
 }
 
-/// `_FIELD_PATH.fullmatch(text)`: `[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*`.
+/// Whether `text` is a dotted path of identifiers.
 fn is_field_path(text: &str) -> bool {
     text.split('.').all(|part| {
         let mut chars = part.chars();
@@ -88,7 +85,7 @@ fn is_field_path(text: &str) -> bool {
     })
 }
 
-/// `_schema_declares_path(schema, path)`: an explicit, typed declaration of every part.
+/// An explicit, typed declaration of every part.
 fn schema_declares_path(schema: &JsonMap, path: &str) -> bool {
     let mut current = schema;
     for part in path.split('.') {
@@ -116,7 +113,7 @@ fn schema_declares_path(schema: &JsonMap, path: &str) -> bool {
     }
 }
 
-/// `_expression_nodes(node)`: the nodes directly inside one node.
+/// The nodes directly inside one node.
 fn expression_nodes(node: &Node) -> Vec<&Node> {
     match node {
         Node::Unary(_, operand) => vec![operand],
@@ -127,8 +124,7 @@ fn expression_nodes(node: &Node) -> Vec<&Node> {
     }
 }
 
-/// `_guard_expression(expression, path=...)`: the existing expression language with only
-/// creation input roots readable.
+/// The existing expression language with only creation input roots readable.
 fn guard_expression(expression: &str, path: &str) -> DomainResult<Node> {
     let root = parse_expression(expression).map_err(|_| {
         rejection(
@@ -156,8 +152,7 @@ fn guard_expression(expression: &str, path: &str) -> DomainResult<Node> {
     Ok(root)
 }
 
-/// `_calculation_contract(schema, calculations)`: the admitted `(field, value, condition)`
-/// calculations, in order.
+/// The admitted `(field, value, condition)` calculations, in order.
 fn calculation_contract(
     schema: &JsonMap,
     calculations: &[Json],
@@ -247,13 +242,13 @@ pub fn validate_initial_character_contract(
     initial_state_validation: Option<&Json>,
 ) -> DomainResult<()> {
     calculation_contract(entity_state_schema, initial_state_calculations)?;
-    // JSON `null` is Python's `None`: no character rules.
+    // JSON `null` means no character rules.
     validate_character_rules(initial_state_validation.filter(|value| !value.is_null()))?;
     Ok(())
 }
 
-/// `_authored_schema(schema, calculated)`: calculated paths removed from `required` lists,
-/// their type declarations kept; re-read from canonical bytes, so keys are sorted.
+/// Calculated paths removed from `required` lists, their type declarations kept; re-read from
+/// canonical bytes, so keys are sorted.
 fn authored_schema(schema: &JsonMap, calculated: &[String]) -> JsonMap {
     let text = String::from_utf8(canonical_json_bytes(&Json::Object(schema.clone())))
         .expect("canonical JSON is UTF-8");
@@ -283,8 +278,7 @@ fn authored_schema(schema: &JsonMap, calculated: &[String]) -> JsonMap {
     result
 }
 
-/// `initial_character_input_schema(entity_state_schema, initial_state_calculations)`: the
-/// authored input shape, without the fields Ruleset calculations own.
+/// The authored input shape, without the fields Ruleset calculations own.
 pub fn initial_character_input_schema(
     entity_state_schema: &JsonMap,
     initial_state_calculations: &[Json],
@@ -319,7 +313,7 @@ fn canonical_object(value: &Json) -> JsonMap {
     }
 }
 
-/// `_reads_root(node, name)`: whether any field read starts at `name`.
+/// Whether any field read starts at `name`.
 fn reads_root(node: &Node, name: &str) -> bool {
     let mut pending = vec![node];
     while let Some(current) = pending.pop() {
@@ -331,8 +325,7 @@ fn reads_root(node: &Node, name: &str) -> bool {
     false
 }
 
-/// `_read_path(root, path)`, with `None` for Python's missing sentinel; `_path_present` is
-/// whether it is `Some`.
+/// The value at a dotted path, or `None` when it is missing.
 fn read_path<'a>(root: &'a JsonMap, path: &str) -> Option<&'a Json> {
     let mut parts = path.split('.');
     let mut current = root.get(parts.next()?)?;
@@ -342,7 +335,6 @@ fn read_path<'a>(root: &'a JsonMap, path: &str) -> Option<&'a Json> {
     Some(current)
 }
 
-/// `_remove_path(root, path)`.
 fn remove_path(root: &mut JsonMap, path: &str) {
     let parts: Vec<&str> = path.split('.').collect();
     let mut current = root;
@@ -355,7 +347,7 @@ fn remove_path(root: &mut JsonMap, path: &str) {
     current.shift_remove(parts[parts.len() - 1]);
 }
 
-/// `_set_path(root, path, value)`: missing or null parents become objects.
+/// Missing or null parents become objects.
 fn set_path(root: &mut JsonMap, path: &str, value: Json) -> DomainResult<()> {
     let parts: Vec<&str> = path.split('.').collect();
     let mut current = root;
@@ -378,9 +370,9 @@ fn set_path(root: &mut JsonMap, path: &str, value: Json) -> DomainResult<()> {
     Ok(())
 }
 
-/// How `_calculate` treats an exception: `CommandRejected` passes through, a missing input and
-/// the calculation classes (`ExpressionError`, `TypeError`, `ValueError`, `ArithmeticError`)
-/// become rejections, anything else escapes.
+/// How a calculation failure is treated: a refusal passes through, a missing input and the
+/// calculation errors (expression, type, value, arithmetic) become rejections, anything else
+/// escapes.
 enum Failure {
     Missing,
     Calculation,
@@ -419,8 +411,8 @@ fn is_command_rejected(error: &DomainError) -> bool {
     matches!(error.python_class(), "CommandRejected" | "MechanicsRejected")
 }
 
-/// A character-rules check inside a calculation: `CommandRejected` as it is, other classes as
-/// `_calculate` catches them.
+/// A character-rules check inside a calculation: a refusal as it is, other classes as calculation
+/// errors.
 fn rules_error(error: DomainError, path: &str) -> DomainError {
     if is_command_rejected(&error) {
         return error;
@@ -439,7 +431,7 @@ fn eval_error(error: EvalError, path: &str) -> DomainError {
     calculation_error(failure, path, escape)
 }
 
-/// `_calculate(...)`: apply each calculation in order to a copy of the authored state.
+/// Apply each calculation in order to a copy of the authored state.
 fn calculate(
     participant: &Json,
     authored_state: &Json,
@@ -515,7 +507,7 @@ fn calculate(
     Ok(state)
 }
 
-/// `validate_parameters(value, schema)` with `CommandRejected` reported as `_schema_rejection`.
+/// Validate state against its schema, reporting a refusal as a schema rejection.
 fn validate_state(value: &JsonMap, schema: &JsonMap) -> DomainResult<()> {
     validate_parameters(value, schema).map_err(|error| {
         if is_command_rejected(&error) {
@@ -526,13 +518,12 @@ fn validate_state(value: &JsonMap, schema: &JsonMap) -> DomainResult<()> {
     })
 }
 
-/// The declaration's validation program; JSON `null` is Python's `None`.
+/// The declaration's validation program; JSON `null` is none.
 fn program(validation: Option<&Json>) -> Option<&Json> {
     validation.filter(|value| !value.is_null())
 }
 
-/// `materialize_initial_character_state(participant, authored_state, ...)`: calculate
-/// Ruleset-owned outputs and validate one complete initial state.
+/// Calculate Ruleset-owned outputs and validate one complete initial state.
 pub fn materialize_initial_character_state(
     participant: &Json,
     authored_state: &JsonMap,
@@ -562,8 +553,7 @@ pub fn materialize_initial_character_state(
     Ok(completed)
 }
 
-/// `verify_initial_character_state(participant, complete_state, ...)`: recompute calculated
-/// fields and reject a stale or inconsistent saved state.
+/// Recompute calculated fields and reject a stale or inconsistent saved state.
 pub fn verify_initial_character_state(
     participant: &Json,
     complete_state: &JsonMap,
@@ -635,8 +625,7 @@ pub fn initialize_campaign_character_state(
     )
 }
 
-/// `verify_placed_character(participant, state, declaration, setting_data)`: recheck fields and
-/// choices after placement, preserving authored injuries and positions.
+/// Recheck fields and choices after placement, preserving authored injuries and positions.
 pub fn verify_placed_character(
     participant: &Json,
     state: &JsonMap,

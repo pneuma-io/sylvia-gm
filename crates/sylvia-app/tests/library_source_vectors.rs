@@ -1,7 +1,6 @@
-//! Compare sylvia_app::library_sources with the frozen Python's `LibrarySourceReader`.
+//! Compare sylvia_app::library_sources with 0.4.1's `LibrarySourceReader`.
 //!
-//! Regenerate with `tests/vectors/generate_library_source_vectors.py` (needs the snapshot's
-//! Python). The owner is the generator's fake, here and there.
+//! The owner is the generator's fake, here and there.
 
 use serde_json::json;
 use sylvia_app::library_sources::{LibraryOwner, LibrarySourceReader};

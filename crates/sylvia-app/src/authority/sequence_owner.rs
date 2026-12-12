@@ -1,21 +1,17 @@
-//! The authority as lane 2's [`SequenceOwner`]: the owner operations
-//! `application/action_sequences.py` calls, on the owner's store handle.
+//! The authority as the [`SequenceOwner`] action sequences work through, on the owner's store
+//! handle.
 //!
 //! [`AuthoritySequences`] is the store handle with the owner's identity, which direct actions
 //! commit under. Each operation is the authority's own (`direct_actions`, `content_reads`,
 //! `narration_attempts`, the store's reads), so a sequence runs exactly what a player's direct
 //! action or the owner's reads run.
 //!
-//! Python's `_lane(campaign_id)` and `_narration_lock` are `RLock`s: `read` runs inside
-//! `_execute`'s held lane, and `bind_narration_action` takes the narration lock `_execute` already
-//! holds. Here the same task's nested call reuses what that task holds, through the task-local
-//! marks of `sylvia_store::reentry`, set while a guard is held. A marker does not follow work into `spawn_blocking` or a
-//! spawned task, and nothing here re-enters a lane or the narration lock from one: store calls
-//! run on the store thread and never take an owner lane.
-//!
-//! `campaign_panels`, which a sequence reads to rebind a coordinate-map step's selection
-//! (`rebind_map`, a panel step whose selection carries `map_revision`), is the authority's own
-//! (`campaign_panels`).
+//! The campaign lane and the narration lock are reentrant: a read runs inside an execution's held
+//! lane, and `bind_narration_action` takes the narration lock the execution already holds. The
+//! same task's nested call reuses what that task holds, through the task-local marks of
+//! `sylvia_store::reentry`, set while a guard is held. A marker does not follow work into
+//! `spawn_blocking` or a spawned task, and nothing here re-enters a lane or the narration lock
+//! from one: store calls run on the store thread and never take an owner lane.
 
 use super::actions::ActionError;
 use super::content_reads::CatalogTool;
@@ -167,7 +163,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
 
     fn campaign_work_count<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, usize> {
         // The registry every campaign work lease counts in, the GM turn's `agent_session_work`
-        // among them (`_campaign_work_counts`).
+        // among them.
         Box::pin(async move { Ok(self.store.lanes().work.count(campaign_id)) })
     }
 
@@ -314,7 +310,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
 
     fn catalog<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, Vec<CatalogTool>> {
         Box::pin(async move {
-            // `_catalog(campaign_id)`: the transition check, then the admitted tools.
+            // The transition check, then the admitted tools.
             self.store.lanes().work.ensure_not_transitioning(campaign_id)?;
             let id = campaign_id.to_owned();
             Ok(self
@@ -352,7 +348,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
     ) -> SequenceFuture<'a, ()> {
         Box::pin(async move {
             if holds_narration() {
-                // `_execute` already holds `_narration_lock` (an `RLock`).
+                // The execution already holds the narration lock.
                 let _operation = self.store.operation()?;
                 return super::narration_attempts::bind_in_region(
                     self.store,

@@ -1,5 +1,4 @@
-//! The GM's Campaign File against Python (`tests/vectors/campaign_file/`, written by
-//! `generate_campaign_file_runs.py`): every step of Python's `update_campaign_file`, replayed
+//! The GM's Campaign File against 0.4.1: every step of 0.4.1's `update_campaign_file`, replayed
 //! through `sylvia_app::authority::campaign_file::update_campaign_file` in order.
 //!
 //! - `campaign_file_runs.json` on its committed base: a Plan-less and a Plan campaign, each step's
@@ -99,7 +98,7 @@ fn failure(error: ActionError) -> Json {
     }
 }
 
-/// Python's recorded failure as the owner treats it: a class it does not catch (anything but
+/// 0.4.1's recorded failure as the owner treats it: a class it does not catch (anything but
 /// `ValueError` and its subclasses, or the `AuthorityError` family) is its internal error.
 fn expected(outcome: &Json) -> Json {
     let caught = [
@@ -156,7 +155,7 @@ async fn replay(
     }
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing a database with 0.4.1's.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection

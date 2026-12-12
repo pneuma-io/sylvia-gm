@@ -1,5 +1,5 @@
-//! `application/plan_state_admission.py`: check a Plan's package-owned starting state without
-//! changing or publishing its values. Also `plan_spatial_admission._plan_state`, which it reads.
+//! Check a Plan's package-owned starting state without changing or publishing its values. Also
+//! `plan_spatial_admission._plan_state`, which it reads.
 
 use serde_json::json;
 use std::collections::HashMap;
@@ -29,10 +29,10 @@ impl Key {
     }
 }
 
-/// `{name: binding}` in insertion order, as Python's dict keeps it.
+/// The bindings by name, in insertion order.
 type Bindings = Vec<(String, Key)>;
 
-/// `_plan_state(payload)`: Plan mechanics in the runtime surface state shape, with source paths.
+/// Plan mechanics in the runtime surface state shape, with source paths.
 pub fn plan_state(payload: &JsonMap) -> (JsonMap, HashMap<String, String>) {
     let mut state = JsonMap::new();
     let mut paths = HashMap::new();
@@ -54,7 +54,7 @@ pub fn plan_state(payload: &JsonMap) -> (JsonMap, HashMap<String, String>) {
     (state, paths)
 }
 
-/// `_reject(path, message)`: an authoring location and correction, never a private value.
+/// An authoring location and correction, never a private value.
 fn reject(path: &str, message: &str) -> DomainError {
     ContentShapeError::new(vec![RulesetDiagnostic {
         code: "plan_starting_state_invalid".into(),
@@ -82,8 +82,7 @@ impl Matches<'_> {
         Ok(())
     }
 
-    /// `_select(value, parts, path, bindings, source=..., key=...)`: literal fields, collection
-    /// members and named source-key bindings only.
+    /// Literal fields, collection members and named source-key bindings only.
     fn select(
         &mut self,
         value: &Json,
@@ -152,8 +151,7 @@ impl Matches<'_> {
     }
 }
 
-/// `_matches(value, selector, path, bindings, source=...)`: bounded even when the package schema
-/// leaves a collection's size open.
+/// Bounded even when the package schema leaves a collection's size open.
 fn matches(
     value: &Json,
     selector: &[String],
@@ -177,14 +175,12 @@ fn same_record(selected: &Json, candidate: &Json) -> bool {
     }
 }
 
-/// `validate_plan_state(payload, manifest)`: exact-key schemas and references inside the
-/// inherited Ruleset's namespace.
+/// Exact-key schemas and references inside the inherited Ruleset's namespace.
 pub fn validate_plan_state(payload: &JsonMap, manifest: &PackageManifest) -> DomainResult<()> {
     validate_starting_declarations(payload, &manifest.package_id, &manifest.version, &manifest.state_schemas)
 }
 
-/// `validate_starting_declarations(payload, package_id, version, declarations)`: the retained
-/// declaration checks Builder also runs before publication.
+/// The retained declaration checks Builder also runs before publication.
 pub fn validate_starting_declarations(
     payload: &JsonMap,
     package_id: &str,

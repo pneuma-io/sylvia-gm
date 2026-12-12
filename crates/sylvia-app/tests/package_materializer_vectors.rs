@@ -1,9 +1,7 @@
-//! Compare sylvia_app::package_materializer with the frozen Python's `materialize_ruleset_draft`,
+//! Compare sylvia_app::package_materializer with 0.4.1's `materialize_ruleset_draft`,
 //! `export_ruleset_candidate` and `ruleset_install_id`.
 //!
-//! Regenerate with `tests/vectors/generate_package_materializer_vectors.py` (needs the
-//! snapshot's Python). One file serves Windows and Linux: links are junctions on Windows and
-//! symbolic links elsewhere.
+//! One file serves Windows and Linux: links are junctions on Windows and symbolic links elsewhere.
 
 use serde_json::json;
 use std::path::{Path, PathBuf};

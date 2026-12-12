@@ -1,8 +1,5 @@
 //! Compare sylvia-app::package_mechanic (`materialize_package_mechanic` and its mechanic) and
-//! sylvia-app::result_cards with the frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_package_mechanic_vectors.py` (needs the snapshot's
-//! Python).
+//! sylvia-app::result_cards with 0.4.1's recorded answers.
 
 mod mechanic_common;
 

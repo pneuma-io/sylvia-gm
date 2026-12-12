@@ -1,12 +1,10 @@
-//! Package activation against Python's owner (`tests/vectors/activation/activation_runs.json`,
-//! written by `generate_activation_runs.py`): each scenario's steps replayed through
+//! Package activation against 0.4.1: each scenario's steps replayed through
 //! `sylvia_app::authority::activation::activate_package` with the migration and fault the step
 //! names, each answer compared with `json_difference`, then each final database row for row.
 //!
-//! The commit faults stand in for the generator's: `before` and `after` raise from
-//! `_before_activation_commit` and `_after_activation_commit`; `rolled-back`, `durable` and
-//! `incoherent` replace the commit as its `_ActivationCommitProxy` does (raise with nothing
-//! committed; commit, then raise; roll back, change the campaign's state, then raise).
+//! The commit faults stand in for the recording's: `before` and `after` raise before and after
+//! the activation commit; `rolled-back`, `durable` and `incoherent` replace the commit (raise with
+//! nothing committed; commit, then raise; roll back, change the campaign's state, then raise).
 
 use flate2::read::GzDecoder;
 use serde_json::json;

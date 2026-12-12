@@ -1,10 +1,9 @@
-//! Package activation, the owner's half: `AuthorityOwner.activate_package` and
-//! `_activate_package`. The store half is `sylvia_store::activation`.
+//! Package activation, the owner's half. The store half is `sylvia_store::activation`.
 //!
-//! In Python's order:
+//! In order:
 //! 1. a `compatible-update-` migration identity only through the reviewed adoption
 //!    ([`activate_package_reviewed`], for `campaign_rules_update.adopt`), and never otherwise;
-//! 2. `_operation()`, then the pending mechanics choice refusal;
+//! 2. the operation, then the pending mechanics choice refusal;
 //! 3. the activation identity looked up before anything else is read: the same payload replays
 //!    the stored result, another payload is an `IdempotencyConflict`;
 //! 4. the candidate, then the campaign's transition reservation (refused, never queued, while
@@ -27,7 +26,6 @@ use sylvia_domain::package_library::{activation_payload_sha256, ActivationComman
 use sylvia_store::activation::ActivationCommit;
 use sylvia_store::StoreHandle;
 
-/// `AuthorityOwner.activate_package(command, migrate)`.
 pub async fn activate_package<F, Fut>(
     store: &StoreHandle,
     command: &ActivationCommand,
@@ -40,7 +38,7 @@ where
     activate(store, command, migrate, false).await
 }
 
-/// `_activate_package(command, migrate, compatible_update=True)`: the reviewed adoption seam.
+/// The reviewed adoption seam.
 pub async fn activate_package_reviewed<F, Fut>(
     store: &StoreHandle,
     command: &ActivationCommand,

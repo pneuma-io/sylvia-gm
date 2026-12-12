@@ -1,5 +1,4 @@
-//! `builder/_package_record_edits.py`: apply explicit package-record replacements to an owned
-//! package snapshot.
+//! Apply explicit package-record replacements to an owned package snapshot.
 
 use crate::common::rejected;
 use crate::package_materialization::NormalizedPackageDraft;
@@ -38,7 +37,7 @@ fn generic(error: &DomainError) -> bool {
         )
 }
 
-/// The body of `_read_record` after the link check; `Err(None)` for the generic rejection.
+/// The record read after the link check; `Err(None)` for the generic rejection.
 fn record_value(workspace: &Path, path: &Path) -> Result<JsonMap, Option<DomainError>> {
     let size = std::fs::metadata(path).map(|metadata| metadata.len()).ok();
     if !path.is_file() || size.is_none_or(|size| size > RECORD_BYTE_LIMIT as u64) {
@@ -72,9 +71,9 @@ fn record_value(workspace: &Path, path: &Path) -> Result<JsonMap, Option<DomainE
                 }],
             )));
         }
-        // Duplicates and NaN/Infinity raise `ValueError`; nesting of 128 levels or more passes
-        // Python's reader but not `_bounded_json_shape`; wider integers and lone surrogates
-        // are the declared limits (differences rows 1 and 3).
+        // Duplicates and NaN/Infinity are value errors; nesting of 128 levels or more reads but fails
+        // the bounded shape check; wider integers and lone surrogates are the declared limits
+        // (`differences.md`).
         Err(_) => return Err(None),
     };
     bounded_json_shape(&hooked.value).map_err(|_| None)?;
@@ -85,7 +84,7 @@ fn record_value(workspace: &Path, path: &Path) -> Result<JsonMap, Option<DomainE
     }
 }
 
-/// `_read_record(workspace, path)`: one bounded regular JSON record, links refused.
+/// One bounded regular JSON record, links refused.
 fn read_record(workspace: &Path, path: &Path) -> DomainResult<JsonMap> {
     reject_reparse_chain(workspace, path)?;
     record_value(workspace, path).map_err(|error| {
@@ -97,8 +96,7 @@ fn has_exactly(keys: &[&String], expected: &[&String]) -> bool {
     keys.len() == expected.len() && expected.iter().all(|key| keys.contains(key))
 }
 
-/// `_editable_record(original, replacement)`: a complete replacement, materializer-owned fields
-/// removed.
+/// A complete replacement, materializer-owned fields removed.
 fn editable_record(original: &NormalizedPackageDraft, replacement: JsonMap) -> DomainResult<JsonMap> {
     let original_record = &original.record;
     let editable: Vec<&String> =
@@ -122,7 +120,7 @@ fn editable_record(original: &NormalizedPackageDraft, replacement: JsonMap) -> D
     Ok(replacement)
 }
 
-/// `_dependencies(record)`: a list of objects.
+/// A list of objects.
 fn dependencies(record: &JsonMap) -> DomainResult<Vec<JsonMap>> {
     match record.get("dependencies") {
         Some(Json::Array(items)) if items.iter().all(Json::is_object) => {
@@ -136,8 +134,7 @@ fn get<'a>(map: &'a JsonMap, key: &str) -> &'a Json {
     map.get(key).unwrap_or(&Json::Null)
 }
 
-/// `_rebind_dependencies(records, originals)`: bind every dependency to its supplied local
-/// draft without guessing rewires.
+/// Bind every dependency to its supplied local draft without guessing rewires.
 fn rebind_dependencies(
     records: &mut [(String, JsonMap)],
     originals: &[(String, &NormalizedPackageDraft)],
@@ -145,8 +142,7 @@ fn rebind_dependencies(
     for index in 0..records.len() {
         let package_id = records[index].0.clone();
         let original = originals.iter().find(|(id, _)| *id == package_id).expect("an original").1;
-        // `{dependency.get("namespace"): dependency for ...}`: Python hashes each key; a later
-        // equal key replaces the value.
+        // Each namespace must be hashable; a later equal key replaces the value.
         let mut by_namespace: Vec<(Json, JsonMap)> = Vec::new();
         for dependency in dependencies(&original.record)? {
             let namespace = get(&dependency, "namespace").clone();
@@ -197,7 +193,7 @@ fn rebind_dependencies(
     Ok(())
 }
 
-/// `_retained_package_ids(records)`: the packages reachable from the primary and the Setting.
+/// The packages reachable from the primary and the Setting.
 fn retained_package_ids(records: &[(String, JsonMap)]) -> DomainResult<Vec<String>> {
     let primaries: Vec<&JsonMap> = records
         .iter()
@@ -299,8 +295,7 @@ fn apply_edits(
         .collect())
 }
 
-/// `apply_package_record_edits(workspace, draft_root, drafts)`: apply whole-record edits and
-/// retain the exact reachable owned closure.
+/// Apply whole-record edits and retain the exact reachable owned closure.
 pub fn apply_package_record_edits(
     workspace: &Path,
     draft_root: &Path,
