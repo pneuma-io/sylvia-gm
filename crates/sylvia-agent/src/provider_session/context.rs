@@ -6,6 +6,8 @@ use super::tagged::{Tagged, ACTIVE_RECORDS_KEY};
 use crate::campaign_memory::{self, RankReferences};
 use crate::context_ledger::Deferral;
 use crate::owner_port::{OpeningReads, TurnOwner};
+use crate::refusals::rejected;
+use crate::refusals::value_error;
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -70,14 +72,6 @@ pub type WarningFn = dyn Fn(&str) + Send + Sync;
 /// The ranker a turn's adapter keeps ([`RankReferences`], owned).
 pub type RankFn =
     dyn Fn(&str, &[campaign_memory::KnowledgeReference]) -> CodedResult<Vec<JsonMap>> + Send + Sync;
-
-fn value_error(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("ValueError")
-}
-
-pub(crate) fn rejected(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("CommandRejected")
-}
 
 /// Whether an error is a refusal (`CommandRejected` or one of its kinds).
 pub(crate) fn is_command_rejected(error: &CodedError) -> bool {
@@ -430,17 +424,7 @@ fn no_ruleset_party_payloads(records: &[JsonMap]) -> Vec<JsonMap> {
     party.into_iter().map(|(_, _, facts)| facts).collect()
 }
 
-/// Whether a JSON value counts as set: not null, false, zero or empty.
-pub(crate) fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null | Json::Bool(false) => false,
-        Json::Number(number) => number.as_f64() != Some(0.0),
-        Json::String(text) => !text.is_empty(),
-        Json::Array(items) => !items.is_empty(),
-        Json::Object(map) => !map.is_empty(),
-        Json::Bool(true) => true,
-    }
-}
+pub(crate) use crate::json_map::truthy;
 
 /// App-owned party roles joined to the live roster by exact participant identity. `None` when
 /// construction has no selected party (or the basis is refused).
@@ -832,7 +816,7 @@ impl ProviderSessionAdapter {
             let mut ids: Vec<String> = continuity
                 .facts
                 .iter()
-                .filter(|fact| fact.get("record_id").is_some_and(crate::provider_session::context::truthy))
+                .filter(|fact| fact.get("record_id").is_some_and(truthy))
                 .filter(|fact| {
                     (fact.get("visibility").and_then(Json::as_str) == Some("player_known")) == player
                 })

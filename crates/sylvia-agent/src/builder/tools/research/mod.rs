@@ -14,6 +14,7 @@ pub mod readable;
 pub mod robots;
 
 use super::spec::{ToolHandler, ToolSpec, ToolsetName};
+use crate::json_map::failure;
 use robots::Robots;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -507,7 +508,7 @@ impl Research {
         let wiki = match self.wiki(&site_url) {
             Ok(Some(wiki)) => wiki,
             Ok(None) => {
-                return failure(&format!(
+                return failure(format!(
                     "{} has no MediaWiki search Builder may use (no API, or its robots.txt disallows it); use web_search with the site's name instead",
                     host_of(&site_url)
                 ))
@@ -527,12 +528,12 @@ impl Research {
         let response = match self.get(&api) {
             Ok(response) if (200..300).contains(&response.status) => response,
             Ok(response) => {
-                return failure(&format!("{} answered with HTTP status {}", wiki.server, response.status))
+                return failure(format!("{} answered with HTTP status {}", wiki.server, response.status))
             }
             Err(message) => return failure(&message),
         };
         let Ok(answer) = json::loads(&String::from_utf8_lossy(&response.body)) else {
-            return failure(&format!("{} returned a search answer Builder could not read", wiki.server));
+            return failure(format!("{} returned a search answer Builder could not read", wiki.server));
         };
         let mut results = Vec::new();
         for hit in answer["query"]["search"].as_array().into_iter().flatten() {
@@ -561,13 +562,6 @@ impl Research {
         out.insert("untrusted_results".into(), Json::Array(results));
         Json::Object(out)
     }
-}
-
-fn failure(message: &str) -> Json {
-    let mut map = JsonMap::new();
-    map.insert("success".into(), Json::Bool(false));
-    map.insert("error".into(), Json::from(message));
-    Json::Object(map)
 }
 
 fn host_of(url: &Url) -> String {

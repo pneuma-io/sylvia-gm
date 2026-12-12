@@ -24,10 +24,13 @@ use super::{
     ProviderControl, ProviderEvent, SessionEvents, SessionFailure, SessionInputKind, SessionProvider,
     SessionProviderError, SessionProviderInput, SessionRunRequest, SessionRunResult, SessionStopResult,
 };
+use crate::json_map::object;
 use crate::owner_port::AuthorityFailure;
 pub use crate::owner_port::NarrationStream;
 use crate::owner_port::{ManualRetryCall, NarrationAttemptStart, RetryRefusal, TurnOwner};
 use crate::provider_turn::TurnFailure;
+use crate::refusals::missing_key;
+use crate::refusals::rejected;
 use crate::stateless_mcp;
 use serde_json::{json, Value as Json};
 use std::collections::{HashMap, HashSet};
@@ -159,15 +162,6 @@ pub struct CampaignSessionLoop {
     ids: Arc<dyn Fn() -> String + Send + Sync>,
 }
 
-/// A saved record missing a key it must have: an internal fault.
-fn key_error(key: &str) -> CodedError {
-    CodedError::new("internal_error", format!("'{key}'")).with_error_type("KeyError")
-}
-
-fn rejected(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("CommandRejected")
-}
-
 fn type_error(message: &str) -> CodedError {
     CodedError::new("internal_error", message).with_error_type("TypeError")
 }
@@ -184,11 +178,6 @@ fn failure(error: CodedError) -> SessionFailure {
 /// An owner refusal raised to the caller.
 fn owner_failure(error: AuthorityFailure) -> SessionFailure {
     failure(error.into_coded())
-}
-
-/// A JSON object from its pairs, in order.
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
 /// `message.content.get(key) == value`.
@@ -586,14 +575,14 @@ impl CampaignSessionLoop {
             (Some(attempt_id), _) => attempt_id,
             // `str(basis.accepted.content["attempt_id"])`.
             (None, Some(accepted)) => {
-                python_text(accepted.content().get("attempt_id").ok_or_else(|| key_error("attempt_id"))?)
+                python_text(accepted.content().get("attempt_id").ok_or_else(|| missing_key("attempt_id"))?)
             }
             (None, None) => return Ok(None),
         };
         let mut activity = JsonMap::new();
         activity.insert("attempt_id".into(), Json::String(attempt_id.clone()));
         if let Some(terminal) = &basis.terminal {
-            let status = terminal.content().get("status").cloned().ok_or_else(|| key_error("status"))?;
+            let status = terminal.content().get("status").cloned().ok_or_else(|| missing_key("status"))?;
             activity.insert("status".into(), status);
             return Ok(Some(activity));
         }

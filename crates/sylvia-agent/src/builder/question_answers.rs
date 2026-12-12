@@ -1,6 +1,6 @@
 //! Genuine Builder form input bound to its immutable saved question evidence.
 
-use super::rejected;
+use crate::refusals::rejected;
 use indexmap::IndexMap;
 use sylvia_base::text::strip;
 use sylvia_base::{CodedResult, Json, JsonMap};

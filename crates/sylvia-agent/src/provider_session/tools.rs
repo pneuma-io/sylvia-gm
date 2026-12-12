@@ -5,8 +5,9 @@
 //! `tests/tool_projection_vectors.rs` pins the projection.
 
 use crate::argument_contracts::{
-    argument_contract, arguments_tool, envelope_schema, python_text, value_error, CONTRACT_KEY,
+    argument_contract, arguments_tool, envelope_schema, python_text, CONTRACT_KEY,
 };
+use crate::refusals::value_error;
 use crate::stateless_mcp::listing::model_guarantee_annotations;
 use crate::stateless_mcp::{ModelMechanicsTool, ModelToolBehavior};
 use indexmap::IndexMap;

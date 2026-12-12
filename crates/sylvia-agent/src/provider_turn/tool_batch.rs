@@ -17,6 +17,7 @@ use super::tool_checks::{
 };
 use super::{TurnEvents, TurnResult};
 use crate::argument_contracts::ARGUMENTS_TOOL_NAME;
+use crate::json_map::object;
 use crate::native_continuation::attach_chat_metadata;
 use crate::owner_port::AuthorityFailure;
 use crate::provider_session::arguments::{
@@ -55,10 +56,6 @@ fn texts() -> &'static Json {
 /// One exported `execute_tool_batch` instruction, by its result's code.
 fn batch_instruction(key: &str) -> &'static str {
     texts()["batch_instructions"][key].as_str().unwrap_or_else(|| panic!("no exported instruction {key}"))
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
 /// Whether the Ruleset refused a call for a game reason no argument can fix: a precondition that

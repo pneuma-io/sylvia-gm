@@ -44,7 +44,7 @@ name-only-docs crates/sylvia-store 345
 name-only-docs xtask 0
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
-json-maps crates/sylvia-agent 1763
+json-maps crates/sylvia-agent 1745
 json-maps crates/sylvia-app 1875
 json-maps crates/sylvia-base 12
 json-maps crates/sylvia-compare 81
@@ -56,7 +56,7 @@ json-maps crates/sylvia-store 574
 json-maps xtask 5
 
 # error-class-names: Python exception class names given to errors (with_error_type) outside tests
-error-class-names crates/sylvia-agent 120
+error-class-names crates/sylvia-agent 103
 error-class-names crates/sylvia-app 3
 error-class-names crates/sylvia-base 4
 error-class-names crates/sylvia-domain 1

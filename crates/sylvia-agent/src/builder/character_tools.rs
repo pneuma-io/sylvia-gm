@@ -10,6 +10,7 @@
 
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
+use crate::json_map::object;
 use indexmap::IndexMap;
 use std::io::Read;
 use std::path::Path;
@@ -55,10 +56,6 @@ pub type ParticipantReader =
 /// `resolve_source_profile(source_profile)`: verify an exact general profile, if one is named.
 pub type SourceProfileResolver =
     Arc<dyn Fn(Option<&Json>) -> Result<Option<JsonMap>, DomainError> + Send + Sync>;
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
 
 fn lower_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))

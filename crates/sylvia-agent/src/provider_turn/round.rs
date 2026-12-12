@@ -3,19 +3,17 @@
 
 use super::decisions as d;
 use super::state::{ProviderTurnState, ToolCallAssembly};
+use crate::json_map::truthy;
 use crate::provider_session::context::{ProviderSessionAdapter, SessionProviderInput};
 use crate::provider_session::control_texts::engine_turn_control_message;
 use crate::provider_session::tagged::Tagged;
 use crate::provider_session::tools::{provider_tools, ToolAliases, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT};
+use crate::refusals::rejected_with;
 use crate::stateless_mcp::{action_sequence_model_tools, ModelMechanicsTool};
 use indexmap::{IndexMap, IndexSet};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{ModelDecisionOwner, ModelToolBehavior, WriterRole};
 use sylvia_domain::json_read::python_text;
-
-fn coded(code: &str, message: &str) -> CodedError {
-    CodedError::new(code, message).with_error_type("CommandRejected")
-}
 
 fn cancelled() -> CodedError {
     CodedError::rejected("Agent session provider work was cancelled").with_error_type("CommandRejected")
@@ -57,18 +55,6 @@ pub(crate) fn require_checked_campaign_file_narration(
 
 fn is_campaign_file_update(tool: &ModelMechanicsTool) -> bool {
     tool.category == "narrative_state" && tool.capability == "narrative_state.update_campaign_file"
-}
-
-/// Whether a JSON value counts as set: not null, false, zero or empty.
-fn truthy(value: Option<&Json>) -> bool {
-    match value {
-        None | Some(Json::Null) => false,
-        Some(Json::Bool(flag)) => *flag,
-        Some(Json::Number(number)) => number.as_f64() != Some(0.0),
-        Some(Json::String(text)) => !text.is_empty(),
-        Some(Json::Array(items)) => !items.is_empty(),
-        Some(Json::Object(map)) => !map.is_empty(),
-    }
 }
 
 /// The round's identities and current catalog, and whether an engine transition must be reviewed
@@ -171,11 +157,9 @@ pub async fn prepare_provider_round(
     let owner = adapter.turn_owner()?;
     let mut model_catalog: Vec<ModelMechanicsTool> = state.locals.current_catalog.clone();
     let opening_update_required = d::opening_needs_campaign_file_update(state);
-    let supported = state
-        .locals
-        .current_catalog
-        .iter()
-        .any(|tool| is_campaign_file_update(tool) && !truthy(tool.input_schema.get("minProperties")));
+    let supported = state.locals.current_catalog.iter().any(|tool| {
+        is_campaign_file_update(tool) && !tool.input_schema.get("minProperties").is_some_and(truthy)
+    });
     state.locals.campaign_file_disposition_supported = supported;
     // Keep every valid next operation available, but do not let a committed Ruleset result skip
     // the Campaign File checkpoint by ending in prose.
@@ -192,15 +176,15 @@ pub async fn prepare_provider_round(
             .cloned()
             .collect();
         if model_catalog.is_empty() {
-            return Err(coded(
-                "campaign_file_update_unavailable",
+            return Err(rejected_with(
                 "Campaign File disposition operation became unavailable",
+                "campaign_file_update_unavailable",
             ));
         }
     } else if opening_update_required && !state.locals.campaign_file_disposition_supported {
-        return Err(coded(
-            "campaign_file_update_unavailable",
+        return Err(rejected_with(
             "Campaign opening requires the Campaign File update operation",
+            "campaign_file_update_unavailable",
         ));
     }
     assign_tools(state, &model_catalog)?;
@@ -289,9 +273,9 @@ pub async fn prepare_provider_round(
                     .collect();
                 if !selected.iter().any(|tool| tool.model_behavior == ModelToolBehavior::ResolvesPlayerIntent)
                 {
-                    return Err(coded(
-                        "player_intent_resolution_unavailable",
+                    return Err(rejected_with(
                         "Ruleset left player intent pending without exposing a resolver",
+                        "player_intent_resolution_unavailable",
                     ));
                 }
                 assign_tools(state, &selected)?;
@@ -379,7 +363,7 @@ fn replace_fresh_state(messages: &mut [Tagged], refreshed: Tagged) {
     let found = messages.iter().position(|message| {
         let message = &message.message;
         let owned = message.get("role").and_then(Json::as_str) == Some("system")
-            || truthy(message.get("_fresh_application_data"));
+            || message.get("_fresh_application_data").is_some_and(truthy);
         owned
             && message
                 .get("content")
