@@ -1,13 +1,12 @@
-//! Provider commands: `interfaces/commands/providers.py`.
-//!
-//! Also here, beside `set_chat_defaults`, three helpers from lane 5's files (ported by lane 4 at
-//! the manager's request): `interfaces/_chat_start.explicit_effort` and `explicit_speed`, and
-//! `interfaces/_session_reasoning.catalog_model_info`.
+//! Provider commands: connections, models, chat defaults, Admin Full Audit and the provider
+//! stream commands. The connection commands build the provider crate's own requests from their
+//! parameters, which it checks.
 
 use super::provider_config::{
     catalog_model_info, config_error, config_path, explicit_effort, explicit_speed, model_choices, providers,
     with_sources,
 };
+use crate::commands::params::{field, params, protocol, rejected, resolve_strict};
 use crate::dispatch_types::DispatchContext;
 use std::path::PathBuf;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -24,53 +23,49 @@ use sylvia_provider::config::provider_writes::{
     SaveProvider,
 };
 use sylvia_provider::config::validation::{validate_provider_model, Validate};
-use sylvia_provider::config::{data_from_json, default_config_path, reply_json, Data};
-
-/// `params.get(key)` as the Python value it holds (`None` when absent).
-fn param(params: &JsonMap, key: &str) -> CodedResult<Data> {
-    params.get(key).map_or(Ok(Data::None), |value| data_from_json(value).map_err(config_error))
-}
+use sylvia_provider::config::{default_config_path, reply_json, Data};
 
 fn reply(value: &Data) -> CodedResult<Json> {
     reply_json(value).map_err(config_error)
 }
 
-/// `handle_model_choices`: `tuple(ctx.model_choices())`.
-pub async fn handle_model_choices(ctx: &DispatchContext, _params: &JsonMap) -> CodedResult<Json> {
+pub(crate) async fn handle_model_choices(ctx: &DispatchContext) -> CodedResult<Json> {
     Ok(Json::Array(model_choices(ctx).await?))
 }
 
-/// `handle_provider_settings`: `provider_settings(ctx.storage_root / "config.yaml")`.
-pub async fn handle_provider_settings(ctx: &DispatchContext, _params: &JsonMap) -> CodedResult<Json> {
+pub(crate) async fn handle_provider_settings(ctx: &DispatchContext) -> CodedResult<Json> {
     let path = config_path(ctx);
     reply(&with_sources(|sources| provider_settings(sources, &path))?)
 }
 
-/// `handle_detect_local_providers`: probe the fixed loopback presets.
-pub async fn handle_detect_local_providers(_ctx: &DispatchContext, _params: &JsonMap) -> CodedResult<Json> {
+/// Probe the fixed loopback presets.
+pub(crate) async fn handle_detect_local_providers() -> CodedResult<Json> {
     reply(&detect_local_providers(network_clients().as_ref()).await.map_err(config_error)?)
 }
 
-/// `handle_discover_provider_models`: one provider's model catalogue, searched and paged.
-pub async fn handle_discover_provider_models(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+/// One provider's model catalogue, searched and paged.
+pub(crate) async fn handle_discover_provider_models(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     let default_config = default_config_path();
     let env = Environment::current();
     let sources = ConfigSources { default_config: &default_config, seal: &PlatformSeal, env: &env };
     let mut request = Discover {
-        provider_id: param(params, "provider_id")?,
-        preset_id: param(params, "preset_id")?,
-        base_url: param(params, "base_url")?,
-        credential: param(params, "credential")?,
-        headers: param(params, "headers")?,
-        query: param(params, "query")?,
+        provider_id: field(params, "provider_id")?,
+        preset_id: field(params, "preset_id")?,
+        base_url: field(params, "base_url")?,
+        credential: field(params, "credential")?,
+        headers: field(params, "headers")?,
+        query: field(params, "query")?,
         ..Discover::default()
     };
-    // `params.get("offset", 0)` and `params.get("limit", 100)`: only a missing key takes the default.
+    // Only a missing key takes the default offset and limit.
     if params.contains_key("offset") {
-        request.offset = param(params, "offset")?;
+        request.offset = field(params, "offset")?;
     }
     if params.contains_key("limit") {
-        request.limit = param(params, "limit")?;
+        request.limit = field(params, "limit")?;
     }
     let path = config_path(ctx);
     let found =
@@ -80,19 +75,22 @@ pub async fn handle_discover_provider_models(ctx: &DispatchContext, params: &Jso
     reply(&found)
 }
 
-/// `handle_validate_provider_model`: one bounded agent-compatibility probe.
-pub async fn handle_validate_provider_model(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+/// One bounded agent-compatibility probe.
+pub(crate) async fn handle_validate_provider_model(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     let default_config = default_config_path();
     let env = Environment::current();
     let sources = ConfigSources { default_config: &default_config, seal: &PlatformSeal, env: &env };
     let request = Validate {
-        provider_id: param(params, "provider_id")?,
-        preset_id: param(params, "preset_id")?,
-        base_url: param(params, "base_url")?,
-        credential: param(params, "credential")?,
-        model_id: param(params, "model_id")?,
-        transport: param(params, "transport")?,
-        headers: param(params, "headers")?,
+        provider_id: field(params, "provider_id")?,
+        preset_id: field(params, "preset_id")?,
+        base_url: field(params, "base_url")?,
+        credential: field(params, "credential")?,
+        model_id: field(params, "model_id")?,
+        transport: field(params, "transport")?,
+        headers: field(params, "headers")?,
     };
     let path = config_path(ctx);
     let report = validate_provider_model(sources, &path, &request, network_clients().as_ref())
@@ -101,34 +99,37 @@ pub async fn handle_validate_provider_model(ctx: &DispatchContext, params: &Json
     reply(&report)
 }
 
-/// `handle_save_provider_settings`: save one model, then reload the provider resolver.
-pub async fn handle_save_provider_settings(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+/// Save one model, then reload the provider resolver.
+pub(crate) async fn handle_save_provider_settings(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     let providers = providers(ctx)?;
     let request = SaveProvider {
-        provider_id: param(params, "provider_id")?,
-        preset_id: param(params, "preset_id")?,
-        display_name: param(params, "display_name")?,
-        base_url: param(params, "base_url")?,
-        credential: param(params, "credential")?,
-        model_id: param(params, "model_id")?,
-        model_name: param(params, "model_name")?,
-        context_window: param(params, "context_window")?,
-        max_output_tokens: param(params, "max_output_tokens")?,
-        declared_max_output_tokens: param(params, "declared_max_output_tokens")?,
-        builder_output_tokens: param(params, "builder_output_tokens")?,
-        declared_context_window: param(params, "declared_context_window")?,
-        declared_context_source: param(params, "declared_context_source")?,
-        runtime_context_window: param(params, "runtime_context_window")?,
-        runtime_context_source: param(params, "runtime_context_source")?,
-        configured_context_window: param(params, "configured_context_window")?,
-        context_observed_at: param(params, "context_observed_at")?,
-        declared_context_observed_at: param(params, "declared_context_observed_at")?,
-        runtime_context_observed_at: param(params, "runtime_context_observed_at")?,
-        configured_context_observed_at: param(params, "configured_context_observed_at")?,
-        transport: param(params, "transport")?,
-        headers: param(params, "headers")?,
-        supports_streaming: param(params, "supports_streaming")?,
-        supports_tools: param(params, "supports_tools")?,
+        provider_id: field(params, "provider_id")?,
+        preset_id: field(params, "preset_id")?,
+        display_name: field(params, "display_name")?,
+        base_url: field(params, "base_url")?,
+        credential: field(params, "credential")?,
+        model_id: field(params, "model_id")?,
+        model_name: field(params, "model_name")?,
+        context_window: field(params, "context_window")?,
+        max_output_tokens: field(params, "max_output_tokens")?,
+        declared_max_output_tokens: field(params, "declared_max_output_tokens")?,
+        builder_output_tokens: field(params, "builder_output_tokens")?,
+        declared_context_window: field(params, "declared_context_window")?,
+        declared_context_source: field(params, "declared_context_source")?,
+        runtime_context_window: field(params, "runtime_context_window")?,
+        runtime_context_source: field(params, "runtime_context_source")?,
+        configured_context_window: field(params, "configured_context_window")?,
+        context_observed_at: field(params, "context_observed_at")?,
+        declared_context_observed_at: field(params, "declared_context_observed_at")?,
+        runtime_context_observed_at: field(params, "runtime_context_observed_at")?,
+        configured_context_observed_at: field(params, "configured_context_observed_at")?,
+        transport: field(params, "transport")?,
+        headers: field(params, "headers")?,
+        supports_streaming: field(params, "supports_streaming")?,
+        supports_tools: field(params, "supports_tools")?,
         ..SaveProvider::default()
     };
     let path = config_path(ctx);
@@ -137,10 +138,13 @@ pub async fn handle_save_provider_settings(ctx: &DispatchContext, params: &JsonM
     reply(&saved)
 }
 
-/// `handle_remove_provider_settings`: remove one connection, then reload the provider resolver.
-pub async fn handle_remove_provider_settings(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+/// Remove one connection, then reload the provider resolver.
+pub(crate) async fn handle_remove_provider_settings(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     let providers = providers(ctx)?;
-    let provider_id = param(params, "provider_id")?;
+    let provider_id = field(params, "provider_id")?;
     let path = config_path(ctx);
     with_sources(|sources| remove_provider_settings(sources, &path, &provider_id))?;
     providers.reload().await?;
@@ -149,18 +153,17 @@ pub async fn handle_remove_provider_settings(ctx: &DispatchContext, params: &Jso
     Ok(Json::Object(result))
 }
 
-/// `handle_set_default_model`.
-pub async fn handle_set_default_model(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let (provider_id, model_id) = (param(params, "provider_id")?, param(params, "model_id")?);
+pub(crate) async fn handle_set_default_model(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let (provider_id, model_id) = (field(params, "provider_id")?, field(params, "model_id")?);
     let path = config_path(ctx);
     reply(&with_sources(|sources| set_default_model_settings(sources, &path, &provider_id, &model_id))?)
 }
 
-/// `handle_set_chat_defaults`: save the model, effort and speed new chats start from; existing
+/// Save the model, effort and speed new chats start from; existing
 /// chats are untouched.
-pub async fn handle_set_chat_defaults(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub(crate) async fn handle_set_chat_defaults(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let path = config_path(ctx);
-    let (provider_id, model_id) = (param(params, "provider_id")?, param(params, "model_id")?);
+    let (provider_id, model_id) = (field(params, "provider_id")?, field(params, "model_id")?);
     let selection =
         with_sources(|sources| require_configured_model(sources, &path, &provider_id, &model_id))?;
     let text = |key: &str| selection.get_str(key).and_then(Data::as_str).unwrap_or_default().to_owned();
@@ -183,7 +186,7 @@ pub async fn handle_set_chat_defaults(ctx: &DispatchContext, params: &JsonMap) -
 }
 
 /// A download client that could not be built (a bad proxy setting): every request fails as a
-/// connection error, as Python's installer fails when its `httpx.Client` cannot be made.
+/// connection error.
 struct UnavailableTransport(String);
 
 impl sylvia_provider::http::HttpTransport for UnavailableTransport {
@@ -199,8 +202,8 @@ impl sylvia_provider::http::HttpTransport for UnavailableTransport {
     }
 }
 
-/// The installer's system: the download client (`httpx.Client(timeout=httpx.Timeout(30.0,
-/// read=60.0), follow_redirects=False)`) and the free-space reading.
+/// The installer's system: the download client (the install timeouts, no redirects followed) and
+/// the free-space reading.
 pub(crate) fn claude_install_system() -> sylvia_provider::claude_install::InstallSystem {
     let mut settings =
         sylvia_provider::net::ClientSettings::from_system(sylvia_provider::claude_install::INSTALL_TIMEOUTS);
@@ -216,11 +219,10 @@ pub(crate) fn claude_install_system() -> sylvia_provider::claude_install::Instal
     )
 }
 
-/// `handle_claude_connection`: Sylvia's own Claude Code copy and its sign-in
-/// (`claude_settings_action`). `add_model` needs the provider resolver, which is reloaded after
-/// it; a `ProviderConnectionError` is the owner's protocol refusal with its text. The action
+/// Sylvia's own Claude Code copy and its sign-in. `add_model` needs the provider resolver, which
+/// is reloaded after it; a connection error is the owner's protocol refusal with its text. The action
 /// installs, signs in and runs the binary, so it runs on a blocking thread.
-pub async fn handle_claude_connection(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub(crate) async fn handle_claude_connection(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     use sylvia_provider::config::claude_settings::{claude_settings_action, ClaudeSettingsError};
     let action = params.get("action").cloned().unwrap_or(Json::Null);
     let adding = action.as_str() == Some("add_model");
@@ -244,9 +246,7 @@ pub async fn handle_claude_connection(ctx: &DispatchContext, params: &JsonMap) -
     .map_err(|error| CodedError::new("internal_error", error.to_string()))?;
     let result = match outcome {
         Ok(result) => result,
-        Err(ClaudeSettingsError::Connection(message)) => {
-            return Err(CodedError::rejected(message).with_error_type("OwnerProtocolError"))
-        }
+        Err(ClaudeSettingsError::Connection(message)) => return Err(protocol(&message)),
         Err(ClaudeSettingsError::Config(failure)) => return Err(config_error(failure)),
         Err(ClaudeSettingsError::Internal(message)) => {
             return Err(CodedError::new("internal_error", message).with_error_type("Exception"))
@@ -260,10 +260,10 @@ pub async fn handle_claude_connection(ctx: &DispatchContext, params: &JsonMap) -
     Ok(Json::Object(result))
 }
 
-/// `handle_chatgpt_connection`: `chatgpt_settings_action(storage_root, action, model)`, with a
-/// `CodexConnectionError` replied as `OwnerProtocolError`. The resolver reloads after `add_model`,
+/// The ChatGPT connection's actions, a connection error replied as a protocol refusal. The
+/// resolver reloads after `add_model`,
 /// and after any action that refreshed the saved models' effort or speed options.
-pub async fn handle_chatgpt_connection(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub(crate) async fn handle_chatgpt_connection(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     use sylvia_provider::config::chatgpt_settings::{chatgpt_settings_action, ChatGPTSettingsError};
     use sylvia_provider::config::host_browser::open_in_browser;
     let action = params.get("action").cloned().unwrap_or(Json::Null);
@@ -290,7 +290,7 @@ pub async fn handle_chatgpt_connection(ctx: &DispatchContext, params: &JsonMap) 
     let result = match outcome {
         Ok(result) => result,
         Err(ChatGPTSettingsError::Codex(error)) if error.is_connection_error() => {
-            return Err(CodedError::rejected(error.message()).with_error_type("OwnerProtocolError"))
+            return Err(protocol(error.message()))
         }
         Err(ChatGPTSettingsError::Codex(error)) => {
             return Err(CodedError::new("internal_error", error.message()).with_error_type(error.class_name()))
@@ -306,10 +306,12 @@ pub async fn handle_chatgpt_connection(ctx: &DispatchContext, params: &JsonMap) 
     Ok(Json::Object(result))
 }
 
-/// `handle_open_provider_setup`: `open_provider_setup(params.get("preset_id"))`, which opens
-/// only a shipped service's setup page.
-pub async fn handle_open_provider_setup(_ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let preset_id = param(params, "preset_id")?;
+/// Open a shipped service's setup page, and only that.
+pub(crate) async fn handle_open_provider_setup(
+    _ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
+    let preset_id = field(params, "preset_id")?;
     let opened = tokio::task::spawn_blocking(move || {
         sylvia_provider::config::provider_settings::open_provider_setup(&preset_id)
     })
@@ -318,37 +320,43 @@ pub async fn handle_open_provider_setup(_ctx: &DispatchContext, params: &JsonMap
     reply(&opened.map_err(config_error)?)
 }
 
-/// `_MAX_ADMIN_AUDIT_VIEW_BYTES` (`owner_process.py`): the largest record the live view carries.
+/// The largest record the Admin Full Audit live view carries, in bytes.
 const MAX_ADMIN_AUDIT_VIEW_BYTES: usize = 256 * 1024;
 
-/// `CommandRejected(message)`.
 fn command_rejected(message: &str) -> CodedError {
     CodedError::rejected(message)
 }
 
-/// `OwnerProtocolError(message)`.
-fn protocol(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("OwnerProtocolError")
-}
-
-/// `handle_admin_full_audit_status`: `AuthorityOwner.admin_full_audit_status()`.
-pub async fn handle_admin_full_audit_status(ctx: &DispatchContext, _params: &JsonMap) -> CodedResult<Json> {
+pub(crate) async fn handle_admin_full_audit_status(ctx: &DispatchContext) -> CodedResult<Json> {
     let _operation = super::operation(ctx)?;
     Ok(Json::Object(ctx.store.narration().admin_full_audit_status()))
 }
 
-/// `handle_set_admin_full_audit`: `set_admin_full_audit(_optional_bool(params, "enabled"))`.
-pub async fn handle_set_admin_full_audit(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let enabled = crate::commands::params::optional_bool(params, "enabled")?;
+params! {
+    pub(crate) struct SetAdminFullAudit { enabled: bool }
+}
+
+pub(crate) async fn handle_set_admin_full_audit(
+    ctx: &DispatchContext,
+    p: SetAdminFullAudit,
+) -> CodedResult<Json> {
+    let enabled = p.enabled;
     let _operation = super::operation(ctx)?;
     Ok(Json::Object(ctx.store.narration().set_admin_full_audit(enabled)))
 }
 
-/// `handle_admin_full_audit_record`: one exact trace, `{"index", "trace"}`, unless its compact
+params! {
+    pub(crate) struct AdminFullAuditRecord { index: i64 }
+}
+
+/// One exact trace, `{"index", "trace"}`, unless its compact
 /// ASCII encoding is over the live-view limit, which answers with its size instead.
-pub async fn handle_admin_full_audit_record(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let index = crate::commands::params::required_nonnegative_int(params, "index")?;
-    // `admin_full_audit_record(index)`: `with self._operation(), self._narration_lock:`.
+pub(crate) async fn handle_admin_full_audit_record(
+    ctx: &DispatchContext,
+    p: AdminFullAuditRecord,
+) -> CodedResult<Json> {
+    let index = p.index;
+    // Under the owner's operation and the narration lock.
     let _operation = super::operation(ctx)?;
     let trace = ctx.store.narration().with(|inner| {
         usize::try_from(index).ok().and_then(|index| inner.inspector_trace.get(index).cloned())
@@ -372,10 +380,9 @@ pub async fn handle_admin_full_audit_record(ctx: &DispatchContext, params: &Json
     Ok(record)
 }
 
-/// The `errno` Python gives an `OSError`: on Windows CPython's `winerror_to_errno` for the
-/// codes whose errno `audit_export_save_error` tests (any other code is `EINVAL`), elsewhere the
-/// raw error number.
-fn python_errno(error: &std::io::Error) -> Option<i32> {
+/// An error's errno: on Windows the C runtime's mapping for the codes whose errno
+/// `audit_export_save_error` tests (any other code is `EINVAL`), elsewhere the raw error number.
+fn errno_of(error: &std::io::Error) -> Option<i32> {
     let raw = error.raw_os_error()?;
     if !cfg!(windows) {
         return Some(raw);
@@ -389,9 +396,9 @@ fn python_errno(error: &std::io::Error) -> Option<i32> {
     })
 }
 
-/// `audit_export_save_error(error)`: the save failure explained without paths or payloads.
+/// The save failure explained without paths or payloads.
 fn audit_export_save_error(error: &std::io::Error) -> String {
-    let errno = python_errno(error);
+    let errno = errno_of(error);
     let winerror = if cfg!(windows) { error.raw_os_error() } else { None };
     // ENOSPC; EACCES, EPERM, EROFS; ENOENT, ENOTDIR, ENODEV (Linux and Windows numbering).
     let (enospc, permission, unavailable): (&[i32], &[i32], &[i32]) = (&[28], &[13, 1, 30], &[2, 20, 19]);
@@ -414,8 +421,8 @@ fn audit_export_save_error(error: &std::io::Error) -> String {
     "Audit export file could not be saved. Try another destination.".into()
 }
 
-/// One value as `json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2)`, each line
-/// after the first indented four more spaces, as the export writes its list items.
+/// One value as indented JSON (two spaces, not ASCII-escaped), each line after the first indented
+/// four more spaces, as the export writes its list items.
 fn audit_export_item(value: &Json) -> Vec<u8> {
     let options = sylvia_base::json::Dump {
         ensure_ascii: false,
@@ -428,8 +435,8 @@ fn audit_export_item(value: &Json) -> Vec<u8> {
     format!("    {}", encoded.replace('\n', "\n    ")).into_bytes()
 }
 
-/// `export_admin_full_audit`'s document: the enabled flag, the traces and the safe mechanics
-/// diagnostics, written exactly as Python's streaming writer writes them.
+/// The audit export document: the enabled flag, the traces and the safe mechanics diagnostics,
+/// in the export's fixed layout.
 fn audit_export_document(enabled: bool, traces: &[Json], diagnostics: &[Json]) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(b"{\n  \"enabled\": ");
@@ -473,10 +480,17 @@ fn audit_temporary_file(folder: &std::path::Path, name: &str) -> std::io::Result
     Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, "No usable temporary file name found"))
 }
 
-/// `handle_export_admin_full_audit`: one immutable audit snapshot, written atomically to the
+params! {
+    pub(crate) struct ExportAdminFullAudit { destination_path: String }
+}
+
+/// One immutable audit snapshot, written atomically to the
 /// selected file (a temporary file beside it, fsynced, then renamed over it).
-pub async fn handle_export_admin_full_audit(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let text = crate::commands::params::required(params, "destination_path")?;
+pub(crate) async fn handle_export_admin_full_audit(
+    ctx: &DispatchContext,
+    p: ExportAdminFullAudit,
+) -> CodedResult<Json> {
+    let text = p.destination_path;
     let selected = std::path::PathBuf::from(&text);
     let Some(name) = selected.file_name().map(|name| name.to_string_lossy().into_owned()) else {
         return Err(protocol("Audit export destination must be an absolute file path"));
@@ -485,10 +499,10 @@ pub async fn handle_export_admin_full_audit(ctx: &DispatchContext, params: &Json
         return Err(protocol("Audit export destination must be an absolute file path"));
     }
     let parent = selected.parent().unwrap_or(&selected);
-    let parent = crate::commands::params::resolve_strict(parent)
-        .map_err(|error| command_rejected(&audit_export_save_error(&error)))?;
+    let parent =
+        resolve_strict(parent).map_err(|error| command_rejected(&audit_export_save_error(&error)))?;
     let destination = parent.join(&name);
-    // `not destination.exists() or destination.is_file()`.
+    // A missing destination is written as a new regular file.
     let regular_file = match std::fs::metadata(&destination) {
         Ok(metadata) => metadata.is_file(),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => true,
@@ -500,7 +514,7 @@ pub async fn handle_export_admin_full_audit(ctx: &DispatchContext, params: &Json
         ));
     }
     // The snapshot, under the owner's operation and one narration lock; the file is written
-    // after both, as Python's `with` block ends before the write.
+    // after both are released.
     let operation = super::operation(ctx)?;
     let (enabled, traces, diagnostics) = ctx.store.narration().with(|inner| {
         (inner.admin_full_audit_enabled, inner.inspector_trace.clone(), inner.mechanics_diagnostics.clone())
@@ -552,33 +566,46 @@ fn record_view_bytes(record: &Json) -> usize {
     sylvia_base::json::dump_bytes(record, options).len()
 }
 
-/// `handle_interrupt_provider_stream`: cancel only the live Builder or provider attempt.
-pub async fn handle_interrupt_provider_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
-    ctx.leases.interrupt_provider_work(&campaign_id, &attempt_id)?;
+params! {
+    pub(crate) struct ProviderStream { campaign_id: String, attempt_id: String }
+}
+
+/// Cancel only the live Builder or provider attempt.
+pub(crate) async fn handle_interrupt_provider_stream(
+    ctx: &DispatchContext,
+    p: ProviderStream,
+) -> CodedResult<Json> {
+    ctx.leases.interrupt_provider_work(&p.campaign_id, &p.attempt_id)?;
     let mut reply = JsonMap::new();
     reply.insert("status".into(), "interrupted".into());
     Ok(Json::Object(reply))
 }
 
-/// `handle_disconnect_provider_stream`: `{"disconnect_deadline": ...}`.
-pub async fn handle_disconnect_provider_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
-    let generation = crate::commands::params::optional_nonnegative_int(params, "attachment_generation")?;
-    let deadline = ctx.leases.disconnect_provider_work(&campaign_id, &attempt_id, generation)?;
+params! {
+    pub(crate) struct ProviderStreamAttachment {
+        campaign_id: String, attempt_id: String, attachment_generation: Option<i64>,
+    }
+}
+
+/// Signal a disconnect: `{"disconnect_deadline"}`.
+pub(crate) async fn handle_disconnect_provider_stream(
+    ctx: &DispatchContext,
+    p: ProviderStreamAttachment,
+) -> CodedResult<Json> {
+    let deadline =
+        ctx.leases.disconnect_provider_work(&p.campaign_id, &p.attempt_id, p.attachment_generation)?;
     let mut reply = JsonMap::new();
     reply.insert("disconnect_deadline".into(), crate::owner_json::float_value(deadline)?);
     Ok(Json::Object(reply))
 }
 
-/// `handle_provider_stream_heartbeat`: `{"attachment_deadline", "attachment_generation"}`, or,
-/// with no lease, the stream's [`untracked_provider_stream`] answer.
-pub async fn handle_provider_stream_heartbeat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
-    let generation = crate::commands::params::optional_nonnegative_int(params, "attachment_generation")?;
+/// `{"attachment_deadline", "attachment_generation"}`, or, with no lease, the stream's
+/// [`untracked_provider_stream`] answer.
+pub(crate) async fn handle_provider_stream_heartbeat(
+    ctx: &DispatchContext,
+    p: ProviderStreamAttachment,
+) -> CodedResult<Json> {
+    let ProviderStreamAttachment { campaign_id, attempt_id, attachment_generation: generation } = p;
     match ctx.leases.heartbeat_provider_work(&campaign_id, &attempt_id, generation)? {
         Some((deadline, generation)) => {
             crate::commands::sessions::run_control::attachment_value(deadline, generation)
@@ -600,7 +627,7 @@ async fn untracked_provider_stream(
     expected_generation: Option<i64>,
 ) -> CodedResult<Json> {
     let unattached = crate::commands::sessions::run_control::unattached_value;
-    let unavailable = || crate::leases::rejected("Provider stream attachment is unavailable");
+    let unavailable = || rejected("Provider stream attachment is unavailable");
     if ctx.leases.provider_grace_expired(session_id, attempt_id) {
         return Err(unavailable());
     }
@@ -615,12 +642,14 @@ async fn untracked_provider_stream(
     }
 }
 
-/// `handle_provider_stream_status`: the loop's saved Builder activity when it is not active,
+/// The loop's saved Builder activity when it is not active,
 /// else the lease's status. A live admitted run can precede its lease or outlive its release, so
 /// only saved terminal evidence completes it.
-pub async fn handle_provider_stream_status(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let session_id = crate::commands::params::required(params, "campaign_id")?;
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+pub(crate) async fn handle_provider_stream_status(
+    ctx: &DispatchContext,
+    p: ProviderStream,
+) -> CodedResult<Json> {
+    let (session_id, attempt_id) = (p.campaign_id, p.attempt_id);
     let activity = crate::commands::sessions::common::campaign_loop(ctx)?
         .builder_activity(&session_id, Some(&attempt_id))
         .await?;
@@ -638,12 +667,13 @@ pub async fn handle_provider_stream_status(ctx: &DispatchContext, params: &JsonM
     Ok(Json::Object(reply))
 }
 
-/// `handle_reconnect_provider_stream`: `{"attachment_generation": ...}`, or, with no lease, the
-/// stream's [`untracked_provider_stream`] answer.
-pub async fn handle_reconnect_provider_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
-    let generation = crate::commands::params::optional_nonnegative_int(params, "attachment_generation")?;
+/// `{"attachment_generation"}`, or, with no lease, the stream's [`untracked_provider_stream`]
+/// answer.
+pub(crate) async fn handle_reconnect_provider_stream(
+    ctx: &DispatchContext,
+    p: ProviderStreamAttachment,
+) -> CodedResult<Json> {
+    let ProviderStreamAttachment { campaign_id, attempt_id, attachment_generation: generation } = p;
     let Some(generation) = ctx.leases.reconnect_provider_work(&campaign_id, &attempt_id, generation)? else {
         return untracked_provider_stream(ctx, &campaign_id, &attempt_id, generation).await;
     };
@@ -652,12 +682,16 @@ pub async fn handle_reconnect_provider_stream(ctx: &DispatchContext, params: &Js
     Ok(Json::Object(reply))
 }
 
-/// `handle_inspect_provider_thinking`: `{"text": owner.inspect_provider_thinking(...)}`, the
-/// selected response's readable thinking or `null`.
-pub async fn handle_inspect_provider_thinking(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let session_id = crate::commands::params::required(params, "session_id")?;
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
-    let response_id = crate::commands::params::required(params, "response_id")?;
+params! {
+    pub(crate) struct InspectProviderThinking { session_id: String, attempt_id: String, response_id: String }
+}
+
+/// `{"text"}`: the selected response's readable thinking or `null`.
+pub(crate) async fn handle_inspect_provider_thinking(
+    ctx: &DispatchContext,
+    p: InspectProviderThinking,
+) -> CodedResult<Json> {
+    let InspectProviderThinking { session_id, attempt_id, response_id } = p;
     let text = sylvia_app::authority::turn_reads::inspect_provider_thinking(
         &ctx.store,
         &session_id,

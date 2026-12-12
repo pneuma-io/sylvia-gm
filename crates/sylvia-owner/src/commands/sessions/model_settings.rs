@@ -1,24 +1,34 @@
 //! A session's model settings: the reasoning, speed and model switches, and the `/model` command.
-//! Python: `interfaces/commands/sessions.py` and `local_owner._model_slash_command`.
 
-use super::common::{campaign_loop, config_json, once_pair, pending_once_model, protocol, session_fields};
+use super::common::{campaign_loop, config_json, once_pair, pending_once_model, session_fields};
+use crate::commands::params::{params, protocol, store_error, Param};
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::text;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::session::SessionRecordFields;
 use sylvia_provider::config::Data;
 
-/// `handle_switch_session_reasoning`: `_switch_session_reasoning(...)`. The chat's saved effort
-/// (`current`, the only scope since #605), validated at the same idle-session boundary as a
-/// model change.
-pub async fn handle_switch_session_reasoning(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let Some(effort) = params.get("effort") else {
-        return Err(protocol("Reasoning selection requires effort"));
-    };
-    // The call's arguments, in Python's order.
-    let session_id = crate::commands::params::required(params, "session_id")?;
-    let mode =
-        crate::commands::params::optional_text(params, "mode")?.unwrap_or_else(|| "current".to_owned());
+/// A chosen reasoning effort, as sent; its type is checked once the session is idle.
+pub(crate) struct EffortChoice(Json);
+
+impl Param for EffortChoice {
+    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
+        value.cloned().map(Self).ok_or_else(|| protocol("Reasoning selection requires effort"))
+    }
+}
+
+params! {
+    pub(crate) struct SwitchSessionReasoning { effort: EffortChoice, session_id: String, mode: Option<String> }
+}
+
+/// The chat's saved effort (`current`, the only scope), validated at the same idle-session
+/// boundary as a model change.
+pub(crate) async fn handle_switch_session_reasoning(
+    ctx: &DispatchContext,
+    p: SwitchSessionReasoning,
+) -> CodedResult<Json> {
+    let (effort, session_id) = (&p.effort.0, p.session_id.clone());
+    let mode = p.mode.clone().unwrap_or_else(|| "current".to_owned());
     let choices = crate::commands::provider_config::model_choices(ctx).await?;
     campaign_loop(ctx)?.assert_idle(&session_id)?;
     if mode != "current" {
@@ -53,7 +63,7 @@ pub async fn handle_switch_session_reasoning(ctx: &DispatchContext, params: &Jso
         .store
         .update_agent_session_reasoning(&session_id, saved.as_deref(), prior.reasoning_effort_once.as_deref())
         .await
-        .map_err(crate::commands::params::store_error)?;
+        .map_err(store_error)?;
     let mut reply = JsonMap::new();
     reply.insert("status".into(), "switched".into());
     reply.insert("session".into(), crate::commands::builder::session_record_value(&record));
@@ -61,13 +71,25 @@ pub async fn handle_switch_session_reasoning(ctx: &DispatchContext, params: &Jso
     Ok(Json::Object(reply))
 }
 
-/// `handle_switch_session_speed`: `_switch_session_speed(...)`. One chat's speed, saved at the
-/// same idle-session boundary as its model and effort.
-pub async fn handle_switch_session_speed(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let Some(speed) = params.get("speed") else {
-        return Err(protocol("Speed selection requires speed"));
-    };
-    let session_id = crate::commands::params::required(params, "session_id")?;
+/// A chosen speed, as sent; its type is checked once the session is idle.
+pub(crate) struct SpeedChoice(Json);
+
+impl Param for SpeedChoice {
+    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
+        value.cloned().map(Self).ok_or_else(|| protocol("Speed selection requires speed"))
+    }
+}
+
+params! {
+    pub(crate) struct SwitchSessionSpeed { speed: SpeedChoice, session_id: String }
+}
+
+/// One chat's speed, saved at the same idle-session boundary as its model and effort.
+pub(crate) async fn handle_switch_session_speed(
+    ctx: &DispatchContext,
+    p: SwitchSessionSpeed,
+) -> CodedResult<Json> {
+    let (speed, session_id) = (&p.speed.0, p.session_id.clone());
     let choices = crate::commands::provider_config::model_choices(ctx).await?;
     campaign_loop(ctx)?.assert_idle(&session_id)?;
     let speed = match speed {
@@ -104,16 +126,7 @@ pub async fn handle_switch_session_speed(ctx: &DispatchContext, params: &JsonMap
     Ok(Json::Object(reply))
 }
 
-/// A config value given to a settings function, from a request parameter (`params.get(key)`).
-fn data_of(value: Option<&Json>) -> CodedResult<Data> {
-    match value {
-        None => Ok(Data::None),
-        Some(value) => sylvia_provider::config::data_from_json(value)
-            .map_err(crate::commands::provider_config::config_error),
-    }
-}
-
-/// `_selection_from_reference(choices, reference)`: an exact or uniquely named configured model,
+/// An exact or uniquely named configured model,
 /// never a guess.
 pub(super) fn selection_from_reference(choices: &[Json], reference: &str) -> CodedResult<(String, String)> {
     let folded = sylvia_base::text::casefold(reference);
@@ -144,7 +157,7 @@ pub(super) fn selection_from_reference(choices: &[Json], reference: &str) -> Cod
     Ok(unique.remove(0))
 }
 
-/// `_release_previous_model_threads(prior, updated, choices)`: a chat that leaves a subscription
+/// A chat that leaves a subscription
 /// model leaves nothing for its kept thread (ChatGPT) or process (Claude Code).
 fn release_previous_model_threads(
     prior: &SessionRecordFields,
@@ -172,8 +185,7 @@ fn release_previous_model_threads(
     Ok(())
 }
 
-/// `AuthorityOwner.update_agent_session_model`: the session's campaign work and lane, then the
-/// store's update.
+/// Update a session's model under the session's campaign work and lane.
 pub(crate) async fn update_session_model(
     ctx: &DispatchContext,
     session_id: &str,
@@ -181,17 +193,16 @@ pub(crate) async fn update_session_model(
     model_id: &str,
 ) -> CodedResult<sylvia_domain::session::SessionRecord> {
     let _operation = crate::commands::operation(ctx)?;
-    let _work =
-        ctx.store.session_campaign_work(session_id).await.map_err(crate::commands::params::store_error)?;
+    let _work = ctx.store.session_campaign_work(session_id).await.map_err(store_error)?;
     let _lane = ctx.store.lanes().sessions.acquire(session_id).await;
     let (session, provider, model) = (session_id.to_owned(), provider_id.to_owned(), model_id.to_owned());
     ctx.store
         .call(move |store| store.update_agent_session_model(&session, &provider, &model))
         .await
-        .map_err(crate::commands::params::store_error)
+        .map_err(store_error)
 }
 
-/// `_switch_session_model(...)`: one idle-session model switch for the chat (`current`), or
+/// One idle-session model switch for the chat (`current`), or
 /// Settings too (`global`). A next-reply model or effort a 0.4.1 profile left is cleared when it
 /// can't apply to the new model: the model, always, and the effort when the new model can't use
 /// it.
@@ -233,7 +244,7 @@ pub(super) async fn switch_session_model(
             .store
             .update_agent_session_reasoning(session_id, updated_fields.reasoning_effort.as_deref(), None)
             .await
-            .map_err(crate::commands::params::store_error)?;
+            .map_err(store_error)?;
     }
     if mode == "global" {
         let saved = crate::commands::provider_config::with_sources(|sources| {
@@ -253,7 +264,7 @@ pub(super) async fn switch_session_model(
         sylvia_provider::config::provider_settings::session_model_once_settings(sources, &path, &session_key)
     })?)?;
     if let Json::Object(pending) = &pending {
-        let expected = |key: &str| data_of(pending.get(key));
+        let expected = |key: &str| Data::read(pending.get(key), key);
         let (expected_provider, expected_model) = (expected("provider_id")?, expected("model_id")?);
         crate::commands::provider_config::with_sources(|sources| {
             sylvia_provider::config::provider_writes::clear_session_model_once_settings(
@@ -295,47 +306,48 @@ pub(super) async fn switch_session_model(
     Ok(Json::Object(reply))
 }
 
-/// `handle_switch_session_model` (`providers.py`): `_switch_session_model(...)` with the
-/// request's model.
-pub async fn handle_switch_session_model(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let session_id = crate::commands::params::required(params, "session_id")?;
-    let provider_id = data_of(params.get("provider_id"))?;
-    let model_id = data_of(params.get("model_id"))?;
-    let mode =
-        crate::commands::params::optional_text(params, "mode")?.unwrap_or_else(|| "current".to_owned());
-    let choices = crate::commands::provider_config::model_choices(ctx).await?;
-    switch_session_model(ctx, &session_id, &provider_id, &model_id, &mode, &choices).await
+params! {
+    pub(crate) struct SwitchSessionModel {
+        session_id: String, provider_id: Data, model_id: Data, mode: Option<String>,
+    }
 }
 
-/// `_model_slash_command(user_text)`: the bounded `/model [reference] [--global]`
+/// A model switch to the request's model.
+pub(crate) async fn handle_switch_session_model(
+    ctx: &DispatchContext,
+    p: SwitchSessionModel,
+) -> CodedResult<Json> {
+    let mode = p.mode.unwrap_or_else(|| "current".to_owned());
+    let choices = crate::commands::provider_config::model_choices(ctx).await?;
+    switch_session_model(ctx, &p.session_id, &p.provider_id, &p.model_id, &mode, &choices).await
+}
+
+/// The bounded `/model [reference] [--global]`
 /// command, as `(reference, mode)`, or `None` when the text is not one.
 pub fn model_slash_command(user_text: &str) -> CodedResult<Option<(Option<String>, &'static str)>> {
-    // `str.split()`: runs of Python whitespace, no empty parts.
+    // Split on runs of whitespace, with no empty parts.
     let parts: Vec<&str> = user_text.split(text::is_space).filter(|part| !part.is_empty()).collect();
     if parts.is_empty() || text::casefold(parts[0]) != "/model" {
         return Ok(None);
     }
     if parts.len() > 3 {
-        return Err(crate::commands::params::protocol(
-            "Model command accepts one model and one optional mode",
-        ));
+        return Err(protocol("Model command accepts one model and one optional mode"));
     }
     let flags: Vec<&str> = parts[1..].iter().copied().filter(|part| part.starts_with("--")).collect();
     let references: Vec<&str> = parts[1..].iter().copied().filter(|part| !part.starts_with("--")).collect();
     if flags.len() > 1 || references.len() > 1 {
-        return Err(crate::commands::params::protocol("Model command is ambiguous"));
+        return Err(protocol("Model command is ambiguous"));
     }
     let mode = match flags.first() {
         None => "current",
         Some(&"--global") => "global",
-        Some(_) => return Err(crate::commands::params::protocol("Model command mode is unsupported")),
+        Some(_) => return Err(protocol("Model command mode is unsupported")),
     };
     Ok(Some((references.first().map(|reference| (*reference).to_owned()), mode)))
 }
 
-/// The refusal a model selection's state reports: its `error` text. Python's `str()` also wrote
-/// a non-text error (`5`, `None`); a selection state's error is always text, so anything else is
-/// an empty message (#628, VO6).
+/// The refusal a model selection's state reports: its `error` text, or an empty message when that
+/// is not text.
 fn selection_error(state: &JsonMap) -> String {
     state.get("error").and_then(Json::as_str).unwrap_or_default().to_owned()
 }

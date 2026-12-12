@@ -1,7 +1,8 @@
-//! `interfaces/commands/character_chat.py`: pick a Universal character card and talk to that
-//! character. The chats themselves are lane 4's `sylvia_app::character_chat`; the reply is
-//! lane 4's `sylvia_agent::character_chat::collect_reply` on the chat's own provider.
+//! Pick a Universal character card and talk to that character. The chats themselves are
+//! `sylvia_app::character_chat`; the reply is `sylvia_agent::character_chat::collect_reply` on
+//! the chat's own provider.
 
+use crate::commands::params::{params, protocol, refused, Later, Param};
 use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
@@ -14,12 +15,8 @@ use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::session::{SessionRecord, SessionRecordFields};
 
-fn protocol(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("OwnerProtocolError")
-}
-
-/// A lane 1 or lane 4 domain error as the owner replies: a refusal in its class, anything else
-/// the owner's internal error.
+/// A domain error as the owner replies: a refusal as itself, anything else the owner's internal
+/// error.
 fn domain(error: &sylvia_domain::DomainError) -> Failure {
     match error.rejection() {
         Some(coded) => Failure::from(coded),
@@ -27,14 +24,6 @@ fn domain(error: &sylvia_domain::DomainError) -> Failure {
             CodedError::new("internal_error", error.message()).with_error_type(error.python_class()),
         ),
     }
-}
-
-fn required(params: &JsonMap, key: &str) -> Result<String, Failure> {
-    crate::commands::params::required(params, key).map_err(Failure::from)
-}
-
-fn optional_text(params: &JsonMap, key: &str) -> Result<Option<String>, Failure> {
-    crate::commands::params::optional_text(params, key).map_err(Failure::from)
 }
 
 /// The character replies in progress, by chat (a chat has one at a time): the message's operation
@@ -87,23 +76,33 @@ fn reply_action(action: &str, chat_id: &str, operation_id: &str) -> DispatchResu
     Ok(serde_json::json!({"replying": reply.is_some(), "retrying": retrying}))
 }
 
-/// `handle_character_chat`: list cards and chats, open a saved chat, or start a new one; while a
-/// reply runs, report whether it is waiting to be tried again, or stop it.
-pub async fn handle_character_chat(ctx: &DispatchContext, params: &JsonMap) -> DispatchResult {
-    let action = required(params, "action")?;
-    match action.as_str() {
-        "reply_status" | "stop_reply" => {
-            reply_action(&action, &required(params, "chat_id")?, &required(params, "operation_id")?)
-        }
+params! {
+    /// The action decides which of the rest it reads.
+    pub(crate) struct CharacterChat {
+        action: String,
+        chat_id: Later<String>,
+        operation_id: Later<String>,
+        provider_id: Later<Option<String>>,
+        model_id: Later<Option<String>>,
+        artifact_id: Later<String>,
+        expected_content_sha256: Later<String>,
+        user_name: Later<Option<String>>,
+    }
+}
+
+/// List cards and chats, open a saved chat, or start a new one; while a reply runs, report
+/// whether it is waiting to be tried again, or stop it.
+pub(crate) async fn handle_character_chat(ctx: &DispatchContext, p: CharacterChat) -> DispatchResult {
+    match p.action.as_str() {
+        "reply_status" | "stop_reply" => reply_action(&p.action, &p.chat_id.get()?, &p.operation_id.get()?),
         "catalog" => chat_catalog(&ctx.storage_root).map_err(|error| domain(&error)),
         "open" => {
-            let chat = load_chat(&ctx.storage_root, &required(params, "chat_id")?)
-                .map_err(|error| domain(&error))?;
+            let chat = load_chat(&ctx.storage_root, &p.chat_id.get()?).map_err(|error| domain(&error))?;
             chat_projection(&ctx.storage_root, &chat).map_err(|error| domain(&error))
         }
         "create" => {
-            let mut provider_id = optional_text(params, "provider_id")?;
-            let mut model_id = optional_text(params, "model_id")?;
+            let mut provider_id = p.provider_id.get()?;
+            let mut model_id = p.model_id.get()?;
             if provider_id.is_none() || model_id.is_none() {
                 let path = crate::commands::provider_config::config_path(ctx);
                 let settings = crate::commands::provider_config::with_sources(|sources| {
@@ -112,25 +111,22 @@ pub async fn handle_character_chat(ctx: &DispatchContext, params: &JsonMap) -> D
                 let settings = sylvia_provider::config::reply_json(&settings)
                     .map_err(crate::commands::provider_config::config_error)?;
                 let Some(Json::Object(default)) = settings.get("default_model") else {
-                    return Err(Failure::from(
-                        CodedError::new(
-                            "character_chat_model_unavailable",
-                            "Configure a default model before starting a character chat",
-                        )
-                        .with_error_type("CommandRejected"),
-                    ));
+                    return Err(Failure::from(refused(
+                        "character_chat_model_unavailable",
+                        "Configure a default model before starting a character chat",
+                    )));
                 };
-                provider_id = Some(required(default, "provider_id")?);
-                model_id = Some(required(default, "model_id")?);
+                provider_id = Some(String::read(default.get("provider_id"), "provider_id")?);
+                model_id = Some(String::read(default.get("model_id"), "model_id")?);
             }
             let (provider_id, model_id) = (provider_id.unwrap_or_default(), model_id.unwrap_or_default());
             let choices = crate::commands::provider_config::model_choices(ctx).await?;
             let (provider_id, model_id) =
                 validate_model_choice(&choices, &provider_id, &model_id).map_err(|error| domain(&error))?;
-            let operation_id = required(params, "operation_id")?;
-            let artifact_id = required(params, "artifact_id")?;
-            let expected_content_sha256 = required(params, "expected_content_sha256")?;
-            let user_name = optional_text(params, "user_name")?;
+            let operation_id = p.operation_id.get()?;
+            let artifact_id = p.artifact_id.get()?;
+            let expected_content_sha256 = p.expected_content_sha256.get()?;
+            let user_name = p.user_name.get()?;
             let chat = create_chat(
                 &ctx.storage_root,
                 &CreateChat {
@@ -149,7 +145,7 @@ pub async fn handle_character_chat(ctx: &DispatchContext, params: &JsonMap) -> D
     }
 }
 
-/// `_request_options(provider)`: the output allowance the Game Master uses for this model.
+/// The output allowance the Game Master uses for this model.
 fn request_options(provider: &dyn sylvia_provider::provider::Provider) -> JsonMap {
     let mut options = JsonMap::new();
     let Some(model) = provider.model_info() else { return options };
@@ -159,11 +155,23 @@ fn request_options(provider: &dyn sylvia_provider::provider::Provider) -> JsonMa
     options
 }
 
-/// `handle_send_character_chat_message`: one message, and the character's reply on the chat's own
-/// provider. The reply has no deadline: it ends when the provider stops streaming or falls silent.
-pub async fn handle_send_character_chat_message(ctx: &DispatchContext, params: &JsonMap) -> DispatchResult {
-    let chat_id = required(params, "chat_id")?;
-    let operation_id = required(params, "operation_id")?;
+params! {
+    /// `text` and `expected_message_count` are checked by the chat.
+    pub(crate) struct SendCharacterChatMessage {
+        chat_id: String,
+        operation_id: String,
+        text: Option<Json>,
+        expected_message_count: Option<Json>,
+    }
+}
+
+/// One message, and the character's reply on the chat's own provider. The reply has no deadline:
+/// it ends when the provider stops streaming or falls silent.
+pub(crate) async fn handle_send_character_chat_message(
+    ctx: &DispatchContext,
+    p: SendCharacterChatMessage,
+) -> DispatchResult {
+    let SendCharacterChatMessage { chat_id, operation_id, text, expected_message_count } = p;
     let generate = |chat: &sylvia_app::character_chat::CharacterChat,
                     _profile: &sylvia_app::character_profiles::CharacterProfile,
                     messages: Vec<JsonMap>|
@@ -206,8 +214,8 @@ pub async fn handle_send_character_chat_message(ctx: &DispatchContext, params: &
         &SendMessage {
             chat_id: &chat_id,
             operation_id: &operation_id,
-            text: params.get("text"),
-            expected_message_count: params.get("expected_message_count"),
+            text: text.as_ref(),
+            expected_message_count: expected_message_count.as_ref(),
         },
         &generate,
     )

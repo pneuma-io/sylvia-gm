@@ -1,5 +1,5 @@
-//! What the session command files share: the protocol refusal, the owner's session loop, and a
-//! session's saved model settings as the replies show them.
+//! What the session command files share: the owner's session loop and a session's saved model
+//! settings as the replies show them.
 
 use crate::dispatch_types::DispatchContext;
 use std::sync::Arc;
@@ -8,16 +8,11 @@ use sylvia_base::{CodedError, CodedResult, Json};
 use sylvia_domain::session::SessionRecordFields;
 use sylvia_provider::config::Data;
 
-/// `_MAX_USER_TEXT_CHARS`: the steering and input text limit.
+/// The steering and input text limit, in characters.
 pub(super) const MAX_USER_TEXT_CHARS: usize = 131_072;
 
-/// `OwnerProtocolError(message)`.
-pub(super) fn protocol(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("OwnerProtocolError")
-}
-
-/// The owner's `CampaignSessionLoop` (lane 4). The owner builds one at launch; a context built
-/// without it (a unit test) has none.
+/// The owner's session loop. The owner builds one at launch; a context built without it (a unit
+/// test) has none.
 pub(crate) fn campaign_loop(ctx: &DispatchContext) -> CodedResult<&Arc<CampaignSessionLoop>> {
     ctx.campaign_loop
         .as_ref()
@@ -29,8 +24,7 @@ pub(super) fn config_json(value: &Data) -> CodedResult<Json> {
     sylvia_provider::config::reply_json(value).map_err(crate::commands::provider_config::config_error)
 }
 
-/// `session_model_once_settings(config_path, session_id=...)`: a next-reply model a 0.4.1
-/// profile saved, as `(provider_id, model_id)`, or `None`.
+/// A next-reply model a 0.4.1 profile saved, as `(provider_id, model_id)`, or `None`.
 pub(super) fn pending_once_model(
     ctx: &DispatchContext,
     session_id: &str,
@@ -64,8 +58,8 @@ pub(super) struct NextReply {
 }
 
 /// A next-reply model or effort that a 0.4.1 profile saved, applied to this reply and cleared
-/// from the profile before the reply runs, so it applies to exactly one reply. Nothing sets
-/// either any more (#605). `with_model`: whether this command answers with a next-reply model
+/// from the profile before the reply runs, so it applies to exactly one reply. Nothing else sets
+/// either. `with_model`: whether this command answers with a next-reply model
 /// (a campaign start, as in 0.4.1, uses only the effort).
 pub(super) async fn take_next_reply_leftover(
     ctx: &DispatchContext,
@@ -102,7 +96,7 @@ pub(super) async fn take_next_reply_leftover(
     Ok(NextReply { fields, model_applied: model.is_some() })
 }
 
-/// `AuthorityOwner.session_context(session_id).session`.
+/// The session's saved fields.
 pub(super) async fn session_fields(
     ctx: &DispatchContext,
     session_id: &str,

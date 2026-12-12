@@ -1,5 +1,4 @@
-//! Session commands: `interfaces/commands/sessions.py`, on lane 4's `CampaignSessionLoop`, one
-//! file per feature:
+//! Session commands, on the owner's session loop, one file per feature:
 //!
 //! - [`reads`]: resuming a session, its context and history pages, the narration attempt status;
 //! - [`model_settings`]: the reasoning, speed and model switches and the `/model` command;

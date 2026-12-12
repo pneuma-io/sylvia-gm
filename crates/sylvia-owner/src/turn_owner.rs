@@ -4,7 +4,7 @@
 //! #414 and #420, and the store's own operations). A call added later that lane 3 has not
 //! ported yet answers `rust_port_pending`, naming the `AuthorityOwner` method.
 
-use crate::commands::params::store_error;
+use crate::commands::params::{rejected, store_error};
 use crate::owner_reads::OwnerReads;
 use sylvia_agent::owner_port::{
     AttemptStarted, HeldWork, LoopRetryNarration, ManualRetryCall, NarrationAttemptStart, RetryRefusal,
@@ -75,7 +75,7 @@ impl NarrationStream for RetryStreamBridge<'_, '_> {
             self.stream
                 .emit(channel, token, blocks.as_ref())
                 .await
-                .map_err(|refused| CodedError::rejected(refused.message).with_error_type("CommandRejected"))
+                .map_err(|refused| rejected(&refused.message))
         })
     }
 }
@@ -292,8 +292,7 @@ impl TurnOwner for OwnerReads {
                 .map_err(store_error)?;
             match plan {
                 Some(plan) => Ok(plan.content().clone()),
-                None => Err(CodedError::rejected("Accepted Campaign Plan is unavailable")
-                    .with_error_type("CommandRejected")),
+                None => Err(rejected("Accepted Campaign Plan is unavailable")),
             }
         })
     }

@@ -74,9 +74,7 @@ fn stop_iteration() -> CodedError {
     CodedError::new("internal_error", "").with_error_type("StopIteration")
 }
 
-fn rejected(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("CommandRejected")
-}
+use crate::commands::params::rejected;
 
 /// A domain check's failure as the owner treats it: a `ValueError` is a rejection, any other
 /// exception an internal fault.
