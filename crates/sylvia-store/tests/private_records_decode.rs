@@ -1,7 +1,6 @@
-//! `private_records::decode` against Python's `private_records_archive.decode`
-//! (`tests/vectors/private_records_decode.json`, written by
-//! `generate_private_records_decode_vectors.py`): each hand-made member decodes to Python's rows,
-//! in Python's key order, or is refused with Python's code and message.
+//! `private_records::decode` against recorded decodes (`tests/vectors/private_records_decode.json`):
+//! each hand-made member decodes to the recorded rows, in the recorded key order, or is refused
+//! with the recorded code and message.
 
 use serde_json::json;
 use std::collections::HashSet;

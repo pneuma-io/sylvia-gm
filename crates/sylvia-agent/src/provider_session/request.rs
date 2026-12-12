@@ -6,9 +6,9 @@
 //! cancelled control first, then any checkpoint write the working context hands over, then the
 //! next chunk.
 
-use super::context::truthy;
 use super::context::{ProviderSessionAdapter, SessionProviderInput};
 use super::tagged::Tagged;
+use crate::json_map::truthy;
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
 use crate::provider_turn::state::ToolCallAssembly;
 use crate::provider_turn::{TurnFailure, TurnResult};
@@ -25,6 +25,8 @@ pub(crate) fn retry_notice(control: &Arc<ProviderControl>) -> RetryNotice {
     let control = Arc::clone(control);
     Arc::new(move |reason| control.progress.waiting_to_retry(reason.map(|reason| reason.as_str())))
 }
+use crate::refusals::missing_key;
+use crate::refusals::rejected_with;
 use indexmap::IndexMap;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -40,14 +42,6 @@ use sylvia_provider::{Provider, ProviderRequest};
 use tokio::sync::mpsc;
 
 const RELEASE_IDLE_TIMEOUT: Duration = Duration::from_secs(5);
-
-fn coded(code: &str, message: &str) -> CodedError {
-    CodedError::new(code, message).with_error_type("CommandRejected")
-}
-
-fn key_error(key: &str) -> CodedError {
-    CodedError::new("internal_error", format!("'{key}'")).with_error_type("KeyError")
-}
 
 /// The ids of the `tool_use` blocks in saved native Claude content, as JSON text.
 fn native_tool_ids(blocks: &Json) -> HashSet<String> {
@@ -157,7 +151,7 @@ impl Drop for RoundStream {
 }
 
 fn cancelled() -> TurnFailure {
-    TurnFailure::Coded(coded("command_rejected", "Agent session provider work was cancelled"))
+    TurnFailure::Coded(rejected_with("Agent session provider work was cancelled", "command_rejected"))
 }
 
 impl RoundStream {
@@ -357,11 +351,11 @@ impl ProviderSessionAdapter {
             let chat_metadata_required = chat_transport && required("chat_completion_required");
             let tool_calls = message.get("tool_calls").is_some_and(truthy);
             if tool_calls && transport == Some("claude_code") {
-                // #220: a fresh Claude Code process replays this exchange as a kept process sent
-                // it, thinking included, so its request still reads the kept process's cache.
-                // Here the blocks only save cost: missing, foreign or mismatched ones leave the
-                // saved message as it is.
-                let response_id = reference.get("response_id").ok_or_else(|| key_error("response_id"))?;
+                // A fresh Claude Code process replays this exchange as a kept process sent it,
+                // thinking included, so its request still reads the kept process's cache. Here
+                // the blocks only save cost: missing, foreign or mismatched ones leave the saved
+                // message as it is.
+                let response_id = reference.get("response_id").ok_or_else(|| missing_key("response_id"))?;
                 let native = self
                     .turn_owner()?
                     .provider_continuation(
@@ -402,7 +396,7 @@ impl ProviderSessionAdapter {
                 || chat_metadata_required
                 || (tool_calls && transport == Some("anthropic_messages"))
             {
-                let response_id = reference.get("response_id").ok_or_else(|| key_error("response_id"))?;
+                let response_id = reference.get("response_id").ok_or_else(|| missing_key("response_id"))?;
                 let native = self
                     .turn_owner()?
                     .provider_continuation(
@@ -415,9 +409,9 @@ impl ProviderSessionAdapter {
                 let context_owner = self.gm_context_owner(input).await?;
                 if let (Some(native), Some(owner)) = (&native, &context_owner) {
                     if native.get("context_owner") != Some(&Json::Object(owner.clone())) {
-                        return Err(coded(
-                            "provider_native_continuation_mismatch",
+                        return Err(rejected_with(
                             "Native continuation belongs to another model context",
+                            "provider_native_continuation_mismatch",
                         ));
                     }
                 }
@@ -442,30 +436,24 @@ impl ProviderSessionAdapter {
                     } else if let Some(reasoning) = saved_reasoning {
                         message.insert("reasoning_content".into(), reasoning.into());
                     } else if required("reasoning_required") {
-                        return Err(coded(
-                            "provider_native_continuation_missing",
-                            "Required provider reasoning is unavailable; restore a backup or an export including Thinking.",
-                        ));
+                        return Err(rejected_with("Required provider reasoning is unavailable; restore a backup or an export including Thinking.", "provider_native_continuation_missing"));
                     }
                     prepared.push(message);
                     continue;
                 }
                 let anthropic = native.as_ref().and_then(|native| native.get("anthropic_content"));
                 if required("anthropic_required") && anthropic.is_none() {
-                    return Err(coded(
-                        "provider_native_continuation_missing",
-                        "This exchange requires native provider data that is unavailable. Restore a backup or an \
-                         export that includes Thinking.",
-                    ));
+                    return Err(rejected_with("This exchange requires native provider data that is unavailable. Restore a backup or an \
+                         export that includes Thinking.", "provider_native_continuation_missing"));
                 }
                 if let Some(blocks) = anthropic {
                     if !message.get("tool_calls").is_some_and(Json::is_array) {
-                        return Err(key_error("tool_calls"));
+                        return Err(missing_key("tool_calls"));
                     }
                     if native_tool_ids(blocks) != saved_tool_ids(&message) {
-                        return Err(coded(
-                            "provider_native_continuation_mismatch",
+                        return Err(rejected_with(
                             "Saved native tool continuation does not match this exchange",
+                            "provider_native_continuation_mismatch",
                         ));
                     }
                     let mut blocks = blocks.clone();

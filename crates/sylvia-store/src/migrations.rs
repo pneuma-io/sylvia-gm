@@ -15,11 +15,10 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::json::canonical_bytes;
 use sylvia_base::{Json, JsonMap};
 
-/// `sqlite_state_ownership.apply_migration`: the schema-6 DDL, then the deterministic owner
-/// backfill for every namespace already in `campaign_state`.
+/// The schema-6 DDL, then the deterministic owner backfill for every namespace already in the
+/// campaign state.
 pub fn apply_state_ownership_migration(connection: &Connection) -> StoreResult<()> {
-    // Python feeds the script line by line to `sqlite3.complete_statement` and executes each
-    // complete statement; `execute_batch` runs the same statements in the same order.
+    // Run statement by statement, in order.
     execute_script(connection, sql::MIGRATION_6)?;
     let namespaces = all_rows(
         connection,
@@ -45,7 +44,6 @@ fn string_column(connection: &Connection, query: &str, params: &[&str]) -> Store
     rows.map(|value| stored_text(&value?)).collect()
 }
 
-/// `sqlite_state_ownership._backfill_owner`.
 fn backfill_owner(
     connection: &Connection,
     campaign_id: &str,
@@ -112,8 +110,8 @@ fn backfill_owner(
     Err(schema_identity("Campaign state namespace ownership is ambiguous"))
 }
 
-/// `sqlite_continuity.apply_migration`: the schema-9 DDL, then continuity seeded from accepted
-/// campaign plans (each campaign's latest) and legacy DM evidence.
+/// The schema-9 DDL, then continuity seeded from accepted campaign plans (each campaign's latest)
+/// and legacy DM evidence.
 pub fn apply_continuity_migration(connection: &Connection) -> StoreResult<()> {
     execute_statements(connection, sql::MIGRATION_9)?;
     crate::continuity::seed_accepted_plans(connection)?;
@@ -121,8 +119,7 @@ pub fn apply_continuity_migration(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
-/// `sqlite_packages.migrate_legacy_campaigns`: schema-1/2 campaigns become explicit
-/// metadata-only unavailable locks.
+/// Schema-1/2 campaigns become explicit metadata-only unavailable locks.
 pub fn migrate_legacy_campaigns(connection: &Connection) -> StoreResult<()> {
     let campaigns = all_rows(connection, "SELECT campaign_id, revision FROM campaigns ORDER BY campaign_id")?;
     for campaign in campaigns {
@@ -181,9 +178,8 @@ pub fn migrate_legacy_campaigns(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
-/// `sqlite_campaign.migrate_v4_participants`: declaration proof backfilled from every published
-/// manifest, then each participant validated against its uniquely reachable revision-0
-/// declaration, or quarantined.
+/// Declaration proof backfilled from every published manifest, then each participant validated
+/// against its uniquely reachable revision-0 declaration, or quarantined.
 pub fn migrate_v4_participants(connection: &Connection) -> StoreResult<()> {
     for row in all_rows(
         connection,
@@ -237,7 +233,7 @@ pub fn migrate_v4_participants(connection: &Connection) -> StoreResult<()> {
                     )?;
                     validated = true;
                 }
-                // Only `CommandRejected` is caught; anything else escapes, as in Python.
+                // Only a rejected command is caught; anything else escapes.
                 Err(sylvia_domain::DomainError::Rejected { error_type: "CommandRejected", .. }) => {}
                 Err(error) => return Err(error.into()),
             }

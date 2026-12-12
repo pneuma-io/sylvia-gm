@@ -1,13 +1,9 @@
-//! Capturing one campaign for portable export, in the store: `SQLiteAuthorityStore.
-//! _capture_campaign_export` with `_assert_export_source_schema`, `_export_relation_predicates`,
-//! `_preflight_export_relations` and `_read_export_rows`, and the `_ExportFailure` model
-//! (`_as_export_failure`, `_run_export_stage`). Writing the archive (`export_campaign`) is
-//! [`crate::export_writer`].
+//! Capturing one campaign for portable export: the source schema check, each relation's rows and
+//! their size preflight, and the export failure model. Writing the archive is
+//! [`crate::export_writer`]; the fault seam is [`crate::authority_store::Faults::export_stage`].
 //!
-//! The fault seam `_export_failure_stage(stage)` is [`crate::authority_store::Faults::export_stage`].
-//!
-//! Declared difference: an evidence message's content holding an integer past 64 bits, which
-//! Python reads and rewrites, fails the capture's read here (`docs/rust-port/differences.md`).
+//! An evidence message's content holding an integer past 64 bits fails the capture's read
+//! (`docs/rust-port/differences.md`).
 
 use crate::authority_store::AuthorityStore;
 use crate::campaign_archive::{
@@ -24,13 +20,11 @@ use std::collections::HashSet;
 use sylvia_base::json::{self, Dump, HookPolicy};
 use sylvia_base::{CodedError, Json, JsonMap};
 
-/// Session evidence a portable export carries only as `{"kind", "omitted_from_export": true}`
-/// (`_EXPORT_STUBBED_EVIDENCE_KINDS`).
+/// Session evidence a portable export carries only as `{"kind", "omitted_from_export": true}`.
 pub const EXPORT_STUBBED_EVIDENCE_KINDS: [&str; 2] = ["gm_native_records", "gm_wire_journal"];
 
-/// `_ExportFailure`: a path-free export failure with its cleanup diagnostics. Python keeps the
-/// supplemental codes on the exception object only; no reply or record carries them, so
-/// [`ExportFailure::into_store_error`] drops them.
+/// A path-free export failure with its cleanup diagnostics. No reply or record carries the
+/// supplemental codes, so [`ExportFailure::into_store_error`] drops them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportFailure {
     pub code: String,
@@ -42,7 +36,7 @@ impl ExportFailure {
         Self { code: code.into(), supplemental_codes: Vec::new() }
     }
 
-    /// `with_supplemental(*codes)`: the codes added once each, in order.
+    /// The codes added once each, in order.
     #[must_use]
     pub fn with_supplemental(mut self, code: &str) -> Self {
         if !self.supplemental_codes.iter().any(|known| known == code) {
@@ -51,7 +45,6 @@ impl ExportFailure {
         self
     }
 
-    /// `str(error)`.
     pub fn message(&self) -> String {
         format!("Portable campaign export failed ({})", self.code)
     }
@@ -64,8 +57,7 @@ impl ExportFailure {
     }
 }
 
-/// `_as_export_failure(error, default_stage=stage)`: a `CommandRejected` keeps its code; any other
-/// error is the stage's own failure.
+/// A `CommandRejected` keeps its code; any other error is the stage's own failure.
 fn as_export_failure(error: StoreError, stage: &str) -> ExportFailure {
     match error.rejection() {
         Some(coded) if matches!(coded.error_type, None | Some("CommandRejected" | "_ExportFailure")) => {
@@ -75,7 +67,7 @@ fn as_export_failure(error: StoreError, stage: &str) -> ExportFailure {
     }
 }
 
-/// `_ExportCapture`: one consistent read of a campaign's portable closure.
+/// One consistent read of a campaign's portable closure.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExportCapture {
     pub campaign_id: String,
@@ -92,7 +84,7 @@ pub struct ExportCapture {
 /// One table's `WHERE` clause and its parameters.
 type Predicate = (String, Vec<String>);
 
-/// `_export_relation_predicates(campaign_id)`, in `TABLES_IN_ORDER`.
+/// Each archived relation's rows of one campaign, in archive table order.
 fn export_relation_predicates(campaign_id: &str) -> Vec<(&'static str, Predicate)> {
     let one = || vec![campaign_id.to_owned()];
     let two = || vec![campaign_id.to_owned(), campaign_id.to_owned()];
@@ -179,8 +171,7 @@ fn int_value(value: &Value) -> StoreResult<i64> {
     }
 }
 
-/// One SQLite value as Python's `json.dumps` would write it: a `bytes` value is its `TypeError`
-/// and a non-finite float its `ValueError` (`allow_nan=False`).
+/// One SQLite value as JSON; bytes and a non-finite float have no JSON form and fail.
 fn json_value(value: &Value) -> StoreResult<Json> {
     Ok(match value {
         Value::Null => Json::Null,
@@ -206,14 +197,14 @@ fn fail(stage: &'static str) -> impl Fn(StoreError) -> ExportFailure {
     move |error| as_export_failure(error, stage)
 }
 
-/// The three bounds `_preflight_export_relations` returns.
+/// The three bounds the size preflight returns.
 struct Preflight {
     member_count: i64,
     single_blob_bytes: i64,
     total_uncompressed_bytes: i64,
 }
 
-/// `_preflight_export_relations`: every bound checked from SQL before any row is read whole.
+/// Every bound checked from SQL before any row is read whole.
 fn preflight_export_relations(
     connection: &Connection,
     predicates: &[(&'static str, Predicate)],
@@ -333,8 +324,7 @@ fn preflight_export_relations(
     Ok(Preflight { member_count, single_blob_bytes: single_blob, total_uncompressed_bytes: total_bound })
 }
 
-/// `_read_export_rows`: every table's rows in key order, with stubbed and path-bearing evidence
-/// rewritten.
+/// Every table's rows in key order, with stubbed and path-bearing evidence rewritten.
 fn read_export_rows(
     connection: &Connection,
     predicates: &[(&'static str, Predicate)],
@@ -368,7 +358,7 @@ fn read_export_rows(
                 let mut rewritten = false;
                 if let Json::Object(object) = &mut content {
                     match object.get("kind") {
-                        // `content.get("kind") in frozenset(...)`: an unhashable kind is a `TypeError`.
+                        // An array or object kind fails the read.
                         Some(Json::Array(_) | Json::Object(_)) => return Err(read_failed()),
                         Some(Json::String(kind))
                             if EXPORT_STUBBED_EVIDENCE_KINDS.contains(&kind.as_str()) =>
@@ -407,7 +397,7 @@ impl ExportFailure {
 }
 
 impl AuthorityStore {
-    /// `_export_failure_stage(stage)`, then the stage's own failure for anything it raises.
+    /// The fault seam for `stage`; anything it raises is that stage's failure.
     fn export_stage(&self, stage: &str) -> StoreResult<()> {
         match &self.faults.export_stage {
             Some(fault) => fault(stage),
@@ -415,7 +405,6 @@ impl AuthorityStore {
         }
     }
 
-    /// `_run_export_stage(stage)`.
     pub(crate) fn run_export_stage(&self, stage: &str) -> Result<(), ExportFailure> {
         self.export_stage(stage).map_err(|error| match error.rejection() {
             Some(coded) if coded.error_type == Some("_ExportFailure") => ExportFailure::new(coded.code),
@@ -423,7 +412,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `_assert_export_source_schema`: only exact current authority, without migration.
+    /// Only exact current authority, without migration.
     fn assert_export_source_schema(connection: &Connection) -> StoreResult<()> {
         let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         if version != CAMPAIGN_SCHEMA_VERSION
@@ -437,9 +426,8 @@ impl AuthorityStore {
         Ok(())
     }
 
-    /// `_capture_campaign_export(campaign_id, include_thinking=...)`: one consistent read of the
-    /// campaign's portable closure, its authority member and, when asked, its private provider
-    /// member.
+    /// One consistent read of the campaign's portable closure, its authority member and, when
+    /// asked, its private provider member.
     pub fn capture_campaign_export(
         &self,
         campaign_id: &str,
@@ -673,8 +661,7 @@ mod tests {
     /// One `campaign_operations` row: its identity, semantic payload and result.
     type Operation = (String, String, Option<String>);
 
-    /// `tests/test_campaign_export_sizing.py`'s `relations` fixture: every archive table, one
-    /// campaign, and the given `campaign_operations` rows.
+    /// Every archive table, one campaign, and the given `campaign_operations` rows.
     fn preflight(operations: &[Operation]) -> Result<(), String> {
         let connection = Connection::open_in_memory().unwrap();
         for table in TABLES {
@@ -701,8 +688,8 @@ mod tests {
         (0..count).map(|index| (index.to_string(), text(index), None)).collect()
     }
 
-    /// The sizing tests at the real limits (Python's patch them lower); each answer was recorded
-    /// from Python's `_preflight_export_relations` on these same rows.
+    /// The sizing limits at their real values; each answer was recorded from 0.4.1 on these same
+    /// rows.
     #[test]
     fn the_preflight_sizes_rows_and_totals_as_python_does() {
         let row = "portable_export_limit_single_authority_row_bytes";

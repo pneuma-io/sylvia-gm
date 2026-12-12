@@ -1,7 +1,5 @@
 //! The Campaign Interview's navigation and its independent Builder launch, the store half:
-//! `sqlite_interview_navigation.navigate` with `SQLiteAuthorityStore.navigate_guided_campaign_draft`,
-//! and `sqlite_builder_launch.launch_from_interview` with `start_interview_builder_chat`. The
-//! application half is `sylvia_app::authority::guided`.
+//! `navigate_guided_campaign_draft` and `start_interview_builder_chat`. The application half is `sylvia_app::authority::guided`.
 //!
 //! Navigation saves a revisited question as a new Interview State, never as a changed answer:
 //! the answers stay as they are, and only questions already reached (the navigation frontier)
@@ -9,8 +7,8 @@
 //! Interview's answers and transcript, without suspending or changing the Interview.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{StoreError, StoreResult};
-use crate::json_text::json_string;
+use crate::error::{authority, command_rejected, StoreResult};
+use crate::json_text::{json_string, object};
 use crate::rows::{named_rows, value_int, Named};
 use crate::sessions::{append_message, insert_builder_chat, message_from_row, read_messages, read_session};
 use rusqlite::{Connection, OptionalExtension};
@@ -18,18 +16,6 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, GuidedCampaignDraft, GuidedCreationSubflow, WriterRole};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
-
-fn coded(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
-
-fn rejected(message: &str) -> StoreError {
-    crate::error::rejected(message, "command_rejected")
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
 
 /// The latest `campaign_interview_state` evidence, or `{}`.
 fn interview_state(messages: &[SessionMessage]) -> JsonMap {
@@ -44,7 +30,7 @@ fn interview_state(messages: &[SessionMessage]) -> JsonMap {
         .unwrap_or_default()
 }
 
-/// `value in mapping` (or in a sequence) for a JSON container, as Python's `in` reads it.
+/// Whether `key` is a member of an object, an item of an array, or part of a string.
 fn contains(container: Option<&Json>, key: &str) -> bool {
     match container {
         None => false,
@@ -66,8 +52,7 @@ pub struct NavigateDraft<'a> {
     pub steps: &'a [&'a str],
 }
 
-/// `sqlite_interview_navigation.navigate`: revisit a retained question without answering again
-/// or skipping an unfinished one.
+/// Revisit a retained question without answering again or skipping an unfinished one.
 fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult<GuidedCampaignDraft> {
     let session = read_session(connection, request.builder_session_id)?;
     let messages = read_messages(connection, request.builder_session_id)?;
@@ -75,9 +60,9 @@ fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult
         || session.role() != WriterRole::Builder
         || session.fields().status != SessionStatus::Active
     {
-        return Err(rejected("Campaign Interview session is unavailable"));
+        return Err(command_rejected("Campaign Interview session is unavailable"));
     }
-    let navigation_request = object(vec![
+    let navigation_request: JsonMap = object(vec![
         ("operation_id", request.operation_id.into()),
         ("campaign_id", request.campaign_id.into()),
         ("builder_session_id", request.builder_session_id.into()),
@@ -92,7 +77,7 @@ fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult
                 .get("navigation_request")
                 .is_some_and(|saved| saved == &Json::Object(navigation_request.clone()));
             if !same {
-                return Err(coded(
+                return Err(authority(
                     "IdempotencyConflict",
                     "Campaign Interview navigation identity does not match",
                 ));
@@ -121,7 +106,7 @@ fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult
                     .is_some_and(|revision| revision == &Json::from(request.expected_construction_revision))
                 || !state.get("active_subflow").is_none_or(Json::is_null)
             {
-                return Err(coded(
+                return Err(authority(
                     "StaleRevision",
                     "Campaign Interview changed; reopen it before changing steps",
                 ));
@@ -146,14 +131,14 @@ fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult
                 _ => true,
             };
             if refused {
-                return Err(rejected("Campaign Interview can only revisit its saved questions"));
+                return Err(command_rejected("Campaign Interview can only revisit its saved questions"));
             }
             let question = messages.iter().rev().find(|message| {
                 message.kind() == SessionMessageKind::Talk
                     && message.content().get("interview_step") == Some(&Json::from(request.target_step))
             });
             let Some(question) = question else {
-                return Err(rejected("The saved Campaign Interview question is unavailable"));
+                return Err(command_rejected("The saved Campaign Interview question is unavailable"));
             };
             let revision = request.expected_construction_revision + 1;
             let mut content = state.clone();
@@ -212,10 +197,10 @@ pub struct InterviewLaunch<'a> {
     pub child_provider_id: &'a str,
     pub child_model_id: &'a str,
     pub references: Option<&'a JsonMap>,
-    /// A structured No Ruleset Draft's Plan chat (#571): Builder writes the Plan into its own
+    /// A structured No Ruleset Draft's Plan chat: Builder writes the Plan into its own
     /// workspace, and the Interview takes it from there. Recorded in the launch evidence.
     pub no_ruleset_plan: bool,
-    /// A one-prompt build of that Plan (#722): `{text, research}`, the player's prompt and
+    /// A one-prompt build of that Plan: `{text, research}`, the player's prompt and
     /// whether Builder may research online. The prompt becomes the chat's first player message
     /// ([`ONE_PROMPT_MESSAGE_KIND`]), written with the launch, and `research` goes in the launch
     /// evidence. The launch request keeps the pair's digest, so a replay with a different prompt
@@ -223,18 +208,17 @@ pub struct InterviewLaunch<'a> {
     pub one_prompt: Option<&'a JsonMap>,
 }
 
-/// The `one_prompt` marker on a one-prompt Plan chat's first player message (#722): the message
+/// The `one_prompt` marker on a one-prompt Plan chat's first player message: the message
 /// the launch wrote, which Builder's start then answers.
 pub const ONE_PROMPT_MESSAGE_KIND: &str = "one_prompt";
 
-/// `sqlite_builder_launch.launch_from_interview`: capture a launch snapshot without suspending or
-/// changing the Interview's answers.
+/// Capture a launch snapshot without suspending or changing the Interview's answers.
 fn launch_from_interview(
     connection: &Connection,
     launch: &InterviewLaunch<'_>,
 ) -> StoreResult<GuidedCreationSubflow> {
     let launch_message_id = format!("builder-launch-{}", &sha256_hex(launch.operation_id.as_bytes())[..24]);
-    let launch_request = object(vec![
+    let launch_request: JsonMap = object(vec![
         ("operation_id", launch.operation_id.into()),
         ("campaign_id", launch.campaign_id.into()),
         ("parent_session_id", launch.parent_session_id.into()),
@@ -258,7 +242,7 @@ fn launch_from_interview(
     )?;
     if !rows.is_empty() {
         if rows.len() != 1 {
-            return Err(coded("IdempotencyConflict", "Builder launch identity is ambiguous"));
+            return Err(authority("IdempotencyConflict", "Builder launch identity is ambiguous"));
         }
         let replay = message_from_row(&Named {
             columns: &columns,
@@ -269,7 +253,7 @@ fn launch_from_interview(
             .get("launch_request")
             .is_some_and(|saved| saved == &Json::Object(launch_request.clone()));
         if !same {
-            return Err(coded("IdempotencyConflict", "Builder launch identity payload does not match"));
+            return Err(authority("IdempotencyConflict", "Builder launch identity payload does not match"));
         }
     } else {
         let parent = read_session(connection, launch.parent_session_id)?;
@@ -284,7 +268,7 @@ fn launch_from_interview(
                 .is_some_and(|revision| revision == &Json::from(launch.expected_construction_revision))
             || !current.get("active_subflow").is_none_or(Json::is_null)
         {
-            return Err(coded("StaleRevision", "Campaign Interview cannot open this Builder chat"));
+            return Err(authority("StaleRevision", "Campaign Interview cannot open this Builder chat"));
         }
         let mut selections = JsonMap::new();
         if let Some(Json::Object(answers)) = current.get("answers") {
@@ -335,7 +319,7 @@ fn launch_from_interview(
             )
             .optional()?;
         if existing.is_some() {
-            return Err(coded("IdempotencyConflict", "Builder launch cannot reuse an existing chat"));
+            return Err(authority("IdempotencyConflict", "Builder launch cannot reuse an existing chat"));
         }
         let display: String = format!("{task_name} \u{b7} {context_name}").chars().take(120).collect();
         insert_builder_chat(
@@ -362,7 +346,7 @@ fn launch_from_interview(
                 ]))
             })
             .collect();
-        let mut content = object(vec![
+        let mut content: JsonMap = object(vec![
             ("kind", "builder_launch_context".into()),
             ("purpose", launch.purpose.into()),
             ("interview_step", launch.expected_step.into()),
@@ -388,7 +372,7 @@ fn launch_from_interview(
             None,
         )?;
         if let Some(text) = launch.one_prompt.and_then(|one_prompt| one_prompt.get("text")) {
-            // The player's prompt, as the chat's first player message (#722).
+            // The player's prompt, as the chat's first player message.
             let message = object(vec![("text", text.clone()), ("kind", ONE_PROMPT_MESSAGE_KIND.into())]);
             append_message(
                 connection,
@@ -412,8 +396,7 @@ fn launch_from_interview(
 }
 
 impl AuthorityStore {
-    /// `SQLiteAuthorityStore.navigate_guided_campaign_draft`: an Interview cursor change with its
-    /// original answers intact, in one immediate transaction.
+    /// An Interview cursor change with its original answers intact, in one immediate transaction.
     pub fn navigate_guided_campaign_draft(
         &self,
         request: &NavigateDraft<'_>,
@@ -429,8 +412,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `SQLiteAuthorityStore.start_interview_builder_chat`: the saved chat and its launch
-    /// snapshot in one immediate transaction.
+    /// The saved chat and its launch snapshot in one immediate transaction.
     pub fn start_interview_builder_chat(
         &self,
         launch: &InterviewLaunch<'_>,

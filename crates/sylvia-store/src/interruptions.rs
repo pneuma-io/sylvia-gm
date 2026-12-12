@@ -1,17 +1,16 @@
-//! Narration's durable half, from `sqlite_authority.py`: `append_narration_segment` with
-//! `_append_narration_in_connection`, `record_interruption`, `interruption`, `interruptions`,
-//! `append_retry_resolution`, `resolve_interruption`, `redirect_interruption`, `reserve_retry`
-//! and `_interruption_from_row`, and the store's `private_provider_index`.
+//! Narration's durable half: narration segments, interruptions and their Retry, redirect and
+//! resolution, and the private provider index.
 //!
 //! A segment is one complete player-safe prose run of a narration attempt, appended as a TALK or
 //! THINK canonical event keyed by `(attempt_id, attempt_ordinal)`, so a replayed append returns
 //! the saved event. An interruption is the safe retry basis of one stopped attempt; a Retry
 //! either appends its final TALK and resolves the interruption in one transaction, or resolves it
-//! by the sequence of its action's last event. Python's `_before_narration_commit` is a test
-//! fault seam with no behaviour, so it has no counterpart here.
+//! by the sequence of its action's last event.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{authority_coded, schema_identity, value_error, StoreError, StoreResult};
+use crate::error::{
+    command_rejected, idempotency_conflict, schema_identity, value_error, StoreError, StoreResult,
+};
 use crate::rows::{named_rows, Named};
 use rusqlite::{params, Connection, OptionalExtension};
 use sylvia_base::{Json, JsonMap};
@@ -33,15 +32,6 @@ pub struct NarrationSegment {
     pub response_blocks: Option<Vec<JsonMap>>,
 }
 
-fn rejected(message: &str) -> StoreError {
-    crate::error::rejected(message, "command_rejected")
-}
-
-fn conflict(message: &str) -> StoreError {
-    StoreError::Coded(authority_coded("IdempotencyConflict", message))
-}
-
-/// `_interruption_from_row(row)`.
 fn interruption_from_row(row: &Named<'_>) -> StoreResult<NarrationInterruption> {
     let optional_int = |column: &str| -> StoreResult<Option<i64>> {
         match row.get(column)? {
@@ -91,7 +81,7 @@ fn admitted_blocks(text: &str, blocks: &[JsonMap]) -> StoreResult<Vec<JsonMap>> 
     let value = Json::Array(blocks.iter().cloned().map(Json::Object).collect());
     let not_safe = |error: sylvia_domain::DomainError| -> StoreError {
         if error.python_class() == "ValueError" {
-            rejected("Response blocks are not player-safe")
+            command_rejected("Response blocks are not player-safe")
         } else {
             error.into()
         }
@@ -100,12 +90,11 @@ fn admitted_blocks(text: &str, blocks: &[JsonMap]) -> StoreResult<Vec<JsonMap>> 
     let fallback = response_blocks_text(&Json::Array(admitted.iter().cloned().map(Json::Object).collect()))
         .map_err(not_safe)?;
     if fallback != text {
-        return Err(rejected("Response block fallback text does not match"));
+        return Err(command_rejected("Response block fallback text does not match"));
     }
     Ok(admitted)
 }
 
-/// `_append_narration_in_connection(connection, ...)`.
 fn append_in_connection(connection: &Connection, segment: &NarrationSegment) -> StoreResult<CanonicalEvent> {
     crate::rows::require_active_campaign(connection, &segment.campaign_id)?;
     let existing = first(
@@ -121,7 +110,7 @@ fn append_in_connection(connection: &Connection, segment: &NarrationSegment) -> 
     let admitted = match &segment.response_blocks {
         Some(blocks) => {
             if event_type != CanonicalEventType::Talk {
-                return Err(rejected("Response blocks are valid only for TALK"));
+                return Err(command_rejected("Response blocks are valid only for TALK"));
             }
             Some(admitted_blocks(&segment.text, blocks)?)
         }
@@ -137,7 +126,7 @@ fn append_in_connection(connection: &Connection, segment: &NarrationSegment) -> 
             || existing.turn_id != segment.turn_id
             || existing.safe_payload != payload
         {
-            return Err(conflict("Narration segment identity payload does not match"));
+            return Err(idempotency_conflict("Narration segment identity payload does not match"));
         }
         return Ok(existing);
     }
@@ -149,7 +138,7 @@ fn append_in_connection(connection: &Connection, segment: &NarrationSegment) -> 
         )
         .optional()?;
     if turn.is_none() {
-        return Err(rejected("TURN is unavailable"));
+        return Err(command_rejected("TURN is unavailable"));
     }
     let sequence: i64 = connection.query_row(
         "SELECT COALESCE(MAX(sequence), 0) + 1 FROM canonical_events WHERE campaign_id = ?",
@@ -185,8 +174,7 @@ fn append_in_connection(connection: &Connection, segment: &NarrationSegment) -> 
 }
 
 impl AuthorityStore {
-    /// `append_narration_segment(...)`: idempotently append one complete player-safe prose
-    /// segment.
+    /// Idempotently append one complete player-safe prose segment.
     pub fn append_narration_segment(&self, segment: &NarrationSegment) -> StoreResult<CanonicalEvent> {
         for (value, label) in [
             (&segment.campaign_id, "Campaign identity"),
@@ -208,9 +196,9 @@ impl AuthorityStore {
         })
     }
 
-    /// `record_interruption(...)`: persist only safe retry metadata for one terminal
-    /// interrupted attempt. A Retry that fails again moves its source interruption onto itself,
-    /// with a later result of the same turn when it has one.
+    /// Persist only safe retry metadata for one terminal interrupted attempt. A Retry that fails
+    /// again moves its source interruption onto itself, with a later result of the same turn when
+    /// it has one.
     pub fn record_interruption(
         &self,
         campaign_id: &str,
@@ -243,7 +231,7 @@ impl AuthorityStore {
                     || record.turn_id != turn_id
                     || record.last_action_id.as_deref() != last_action_id
                 {
-                    return Err(conflict("Interruption identity payload does not match"));
+                    return Err(idempotency_conflict("Interruption identity payload does not match"));
                 }
                 return Ok(record);
             }
@@ -256,7 +244,7 @@ impl AuthorityStore {
             )?;
             if let Some(source) = source {
                 if source.turn_id != turn_id {
-                    return Err(conflict("Retry interruption basis does not match"));
+                    return Err(idempotency_conflict("Retry interruption basis does not match"));
                 }
                 if source.last_action_id.as_deref() != last_action_id {
                     let revision = |action: Option<&str>| {
@@ -277,7 +265,7 @@ impl AuthorityStore {
                         (Some(_), None) => true,
                     };
                     if !later {
-                        return Err(conflict("Retry requires a later result in the same turn"));
+                        return Err(idempotency_conflict("Retry requires a later result in the same turn"));
                     }
                 }
                 connection.execute(
@@ -318,7 +306,6 @@ impl AuthorityStore {
         })
     }
 
-    /// `interruption(campaign_id, interruption_id)`.
     pub fn interruption(
         &self,
         campaign_id: &str,
@@ -331,10 +318,10 @@ impl AuthorityStore {
             &[&campaign_id, &interruption_id],
             interruption_from_row,
         )?
-        .ok_or_else(|| rejected("Narration interruption is unavailable"))
+        .ok_or_else(|| command_rejected("Narration interruption is unavailable"))
     }
 
-    /// `interruptions(campaign_id)`: every interruption of the campaign, oldest first.
+    /// Every interruption of the campaign, oldest first.
     pub fn interruptions(&self, campaign_id: &str) -> StoreResult<Vec<NarrationInterruption>> {
         let connection = self.connect()?;
         let (columns, rows) = named_rows(
@@ -345,8 +332,8 @@ impl AuthorityStore {
         rows.into_iter().map(|values| interruption_from_row(&Named { columns: &columns, values })).collect()
     }
 
-    /// `append_retry_resolution(...)`: atomically append a Retry's final TALK (`segment`, whose
-    /// attempt is the Retry) and resolve its interruption; a resolved one replays its event.
+    /// Atomically append a Retry's final TALK (`segment`, whose attempt is the Retry) and resolve
+    /// its interruption; a resolved one replays its event.
     pub fn append_retry_resolution(
         &self,
         interruption_id: &str,
@@ -361,9 +348,9 @@ impl AuthorityStore {
                 &[&campaign_id, &interruption_id],
                 interruption_from_row,
             )?
-            .ok_or_else(|| rejected("Narration interruption is unavailable"))?;
+            .ok_or_else(|| command_rejected("Narration interruption is unavailable"))?;
             if record.resolving_retry_id.as_deref() != Some(segment.attempt_id.as_str()) {
-                return Err(conflict("Retry identity does not own this interruption"));
+                return Err(idempotency_conflict("Retry identity does not own this interruption"));
             }
             if !record.retryable {
                 let Some(sequence) = record.resolved_sequence else {
@@ -389,8 +376,8 @@ impl AuthorityStore {
         })
     }
 
-    /// `resolve_interruption(...)`: resolve a Retry's interruption by the sequence of its
-    /// chronology (its own event, or its action's).
+    /// Resolve a Retry's interruption by the sequence of its chronology (its own event, or its
+    /// action's).
     pub fn resolve_interruption(
         &self,
         campaign_id: &str,
@@ -406,17 +393,17 @@ impl AuthorityStore {
                 &[&campaign_id, &interruption_id],
                 interruption_from_row,
             )?
-            .ok_or_else(|| rejected("Narration interruption is unavailable"))?;
+            .ok_or_else(|| command_rejected("Narration interruption is unavailable"))?;
             if record.resolving_retry_id.as_deref() != Some(retry_id) {
-                return Err(conflict("Retry identity does not own this interruption"));
+                return Err(idempotency_conflict("Retry identity does not own this interruption"));
             }
             if !record.retryable {
                 if record.resolved_sequence != Some(resolved_sequence) {
-                    return Err(conflict("Retry resolution sequence does not match"));
+                    return Err(idempotency_conflict("Retry resolution sequence does not match"));
                 }
                 return Ok(record);
             }
-            // `str(event["attempt_id"])`: a NULL column is the text "None", never an identity.
+            // A NULL attempt id reads as the text "None", never an identity.
             let event = first(
                 connection,
                 "SELECT attempt_id, action_id FROM canonical_events WHERE campaign_id = ? AND sequence = ?",
@@ -435,7 +422,7 @@ impl AuthorityStore {
                 }
             };
             if !names_retry {
-                return Err(conflict("Retry resolution does not name retry chronology"));
+                return Err(idempotency_conflict("Retry resolution does not name retry chronology"));
             }
             connection.execute(
                 "UPDATE narration_interruptions SET status = 'resolved', \
@@ -467,7 +454,7 @@ impl AuthorityStore {
         immediate(self, |connection| {
             let session = crate::sessions::read_session(connection, session_id)?;
             if session.campaign_id() != Some(interruption.campaign_id.as_str()) {
-                return Err(rejected("Interruption belongs to another campaign"));
+                return Err(command_rejected("Interruption belongs to another campaign"));
             }
             let current = first(
                 connection,
@@ -476,10 +463,10 @@ impl AuthorityStore {
                 interruption_from_row,
             )?;
             if current.as_ref() != Some(interruption) {
-                return Err(conflict("Interruption changed before new input was accepted"));
+                return Err(idempotency_conflict("Interruption changed before new input was accepted"));
             }
             if !interruption.retryable {
-                return Err(rejected("Interruption has already been resolved"));
+                return Err(command_rejected("Interruption has already been resolved"));
             }
             let saved: Option<i64> = connection
                 .query_row(
@@ -489,7 +476,7 @@ impl AuthorityStore {
                 )
                 .optional()?;
             if saved.is_some() {
-                return Err(conflict("Continuation identity already has saved output"));
+                return Err(idempotency_conflict("Continuation identity already has saved output"));
             }
             crate::sessions::append_message(
                 connection,
@@ -509,8 +496,8 @@ impl AuthorityStore {
         })
     }
 
-    /// `reserve_retry(campaign_id, interruption_id, retry_id)`: name the Retry that resolves an
-    /// interruption, once; its identity may be the failed attempt's own, never another's.
+    /// Name the Retry that resolves an interruption, once; its identity may be the failed attempt's
+    /// own, never another's.
     pub fn reserve_retry(
         &self,
         campaign_id: &str,
@@ -526,10 +513,10 @@ impl AuthorityStore {
                 &[&campaign_id, &interruption_id],
                 interruption_from_row,
             )?
-            .ok_or_else(|| rejected("Narration interruption is unavailable"))?;
+            .ok_or_else(|| command_rejected("Narration interruption is unavailable"))?;
             match record.resolving_retry_id.as_deref() {
                 Some(existing) if existing != retry_id => {
-                    return Err(conflict("Interruption already has a different retry identity"));
+                    return Err(idempotency_conflict("Interruption already has a different retry identity"));
                 }
                 Some(_) => {}
                 None => {
@@ -541,7 +528,9 @@ impl AuthorityStore {
                         )
                         .optional()?;
                     if collision.is_some() && record.failed_attempt_id != retry_id {
-                        return Err(conflict("Retry identity already belongs to another narration attempt"));
+                        return Err(idempotency_conflict(
+                            "Retry identity already belongs to another narration attempt",
+                        ));
                     }
                     connection.execute(
                         "UPDATE narration_interruptions SET resolving_retry_id = ? \
@@ -555,8 +544,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `private_provider_index(session_id)`: each thinking attempt's availability and
-    /// correlation, never its text; none before schema 11.
+    /// Each thinking attempt's availability and correlation, never its text; none before schema 11.
     pub fn private_provider_index(&self, session_id: &str) -> StoreResult<Vec<JsonMap>> {
         let connection = self.connect_read_only()?;
         let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -567,12 +555,12 @@ impl AuthorityStore {
     }
 }
 
-/// `f"interruption-{uuid.uuid4()}"`: a new interruption identity.
+/// A new interruption identity.
 pub fn new_interruption_id() -> StoreResult<String> {
     Ok(format!("interruption-{}", uuid4()?))
 }
 
-/// `str(uuid.uuid4())`: a random version 4 UUID in its hyphenated form.
+/// A random version 4 UUID in its hyphenated form.
 pub fn uuid4() -> StoreResult<String> {
     let mut bytes = [0u8; 16];
     getrandom::getrandom(&mut bytes).map_err(|error| StoreError::Other(error.to_string()))?;

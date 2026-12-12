@@ -57,12 +57,12 @@ pub fn schema_rows(connection: &Connection) -> Vec<Json> {
     rows(connection, "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name")
 }
 
-/// SHA-256 of Python's `json.dumps(rows)`, the generator's schema digest.
+/// SHA-256 of the rows' default JSON text, the recorded schema digest.
 pub fn schema_digest(rows: &[Json]) -> String {
     sha256_hex(dumps(&Json::Array(rows.to_vec()), Dump::DEFAULT).as_bytes())
 }
 
-/// The state `generate_schema_fixtures.py` records for the database in `folder`.
+/// The schema state recorded for the database in `folder`.
 pub fn state(folder: &Path) -> Json {
     let database = folder.join("authority.sqlite3");
     let connection =
@@ -102,11 +102,11 @@ pub fn state(folder: &Path) -> Json {
     Json::Object(result)
 }
 
-/// Recorded Python outcomes the store now deliberately differs from (#628;
-/// `docs/rust-port/differences.md`, "Value parsing: sylvia-store"). Python compared and converted
-/// stored values with its own rules (`True == 1`, `1 == 1.0`, `int("8")`, a string iterated as a
-/// list); the store reads them by type, so each case below, a value of the wrong type in a saved
-/// record, an archive or a request, now gets the outcome given here. `(test, case, outcome)`.
+/// Recorded outcomes the store deliberately differs from (`docs/rust-port/differences.md`, "Value
+/// parsing: sylvia-store"). 0.4.1 compared and converted stored values loosely (`true == 1`,
+/// `1 == 1.0`, `"8"` read as 8, a string iterated as a list); the store reads them by type, so
+/// each case below, a value of the wrong type in a saved record, an archive or a request, now
+/// gets the outcome given here. `(test, case, outcome)`.
 const INTENDED: &[(&str, &str, &str)] = &[
     (
         "archive_validation",
@@ -212,7 +212,7 @@ const INTENDED: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// The outcome a case now has instead of Python's, when it is one of [`INTENDED`].
+/// The outcome a case now has instead of the recorded one, when it is one of [`INTENDED`].
 pub fn intended(test: &str, case: &str) -> Option<Json> {
     INTENDED
         .iter()

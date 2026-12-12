@@ -1,4 +1,4 @@
-//! Stop Session's settlement of a stopped attempt that followed a committed action (#779), for
+//! Stop Session's settlement of a stopped attempt that followed a committed action, for
 //! `actions::stop_turn` and `sessions::resume_agent_session`. A leaf module: it reads and writes
 //! `narration_interruptions` directly, so neither caller depends on `interruptions`.
 

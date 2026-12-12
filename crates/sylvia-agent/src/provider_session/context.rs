@@ -5,7 +5,10 @@
 use super::tagged::{Tagged, ACTIVE_RECORDS_KEY};
 use crate::campaign_memory::{self, RankReferences};
 use crate::context_ledger::Deferral;
+use crate::json_map::truthy;
 use crate::owner_port::{OpeningReads, TurnOwner};
+use crate::refusals::rejected;
+use crate::refusals::value_error;
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -70,14 +73,6 @@ pub type WarningFn = dyn Fn(&str) + Send + Sync;
 /// The ranker a turn's adapter keeps ([`RankReferences`], owned).
 pub type RankFn =
     dyn Fn(&str, &[campaign_memory::KnowledgeReference]) -> CodedResult<Vec<JsonMap>> + Send + Sync;
-
-fn value_error(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("ValueError")
-}
-
-pub(crate) fn rejected(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("CommandRejected")
-}
 
 /// Whether an error is a refusal (`CommandRejected` or one of its kinds).
 pub(crate) fn is_command_rejected(error: &CodedError) -> bool {
@@ -310,7 +305,7 @@ impl ProviderSessionAdapter {
         let participants = &snapshot.state.participants;
         let party_roles =
             persisted_selected_party_roles(self.reads.as_ref(), campaign_id, participants).await?;
-        // A No Ruleset campaign's party is its records (#571); the reads above keep their order.
+        // A No Ruleset campaign's party is its records; the reads above keep their order.
         if participants.is_empty() && snapshot.state.package_lock.entries().is_empty() {
             return Ok(no_ruleset_party_payloads(&snapshot.continuity.facts));
         }
@@ -394,8 +389,8 @@ impl ProviderSessionAdapter {
     }
 }
 
-/// The roster of a No Ruleset campaign (#571): its player-known `player_character` and
-/// `companion` records, the Player Character first. Each names its Campaign State record for
+/// The roster of a No Ruleset campaign: its player-known `player_character` and `companion`
+/// records, the Player Character first. Each names its Campaign State record for
 /// `read_campaign_reference`. A campaign with no such records has an empty roster, as before.
 fn no_ruleset_party_payloads(records: &[JsonMap]) -> Vec<JsonMap> {
     let mut party: Vec<(u8, String, JsonMap)> = Vec::new();
@@ -428,18 +423,6 @@ fn no_ruleset_party_payloads(records: &[JsonMap]) -> Vec<JsonMap> {
     }
     party.sort_by(|left, right| (left.0, &left.1).cmp(&(right.0, &right.1)));
     party.into_iter().map(|(_, _, facts)| facts).collect()
-}
-
-/// Whether a JSON value counts as set: not null, false, zero or empty.
-pub(crate) fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null | Json::Bool(false) => false,
-        Json::Number(number) => number.as_f64() != Some(0.0),
-        Json::String(text) => !text.is_empty(),
-        Json::Array(items) => !items.is_empty(),
-        Json::Object(map) => !map.is_empty(),
-        Json::Bool(true) => true,
-    }
 }
 
 /// App-owned party roles joined to the live roster by exact participant identity. `None` when
@@ -832,7 +815,7 @@ impl ProviderSessionAdapter {
             let mut ids: Vec<String> = continuity
                 .facts
                 .iter()
-                .filter(|fact| fact.get("record_id").is_some_and(crate::provider_session::context::truthy))
+                .filter(|fact| fact.get("record_id").is_some_and(truthy))
                 .filter(|fact| {
                     (fact.get("visibility").and_then(Json::as_str) == Some("player_known")) == player
                 })
@@ -1131,8 +1114,8 @@ mod tests {
         value.as_object().cloned().expect("an object")
     }
 
-    /// The No Ruleset roster (#571): player-known party records only, the Player Character
-    /// first, with the record identity in place of a participant identity.
+    /// The No Ruleset roster: player-known party records only, the Player Character first, with
+    /// the record identity in place of a participant identity.
     #[test]
     fn a_no_ruleset_roster_comes_from_party_records() {
         let records = vec![

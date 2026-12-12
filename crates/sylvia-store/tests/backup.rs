@@ -1,6 +1,5 @@
-//! `backup_database` against what the Python store did for the same targets
-//! (`tests/vectors/backup_scenarios.<platform>.json`, written by
-//! `generate_backup_scenarios.py` on each platform).
+//! `backup_database` against the outcomes recorded for the same targets
+//! (`tests/vectors/backup_scenarios.<platform>.json`, one per platform).
 
 mod common;
 
@@ -153,10 +152,8 @@ fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
-/// What `tests/test_alpha_f5_smoke_backup.py`'s round trip, `test_private_provider_records.py`
-/// and `test_session_reasoning_preferences.py` check of a backup: it holds every row of a played
-/// profile, private provider records and saved reasoning efforts included, and opens again as
-/// an owner store. The source is Python's own story profile (`export_capture/story.sqlite3.gz`).
+/// A backup holds every row of a played profile, private provider records and saved reasoning
+/// efforts included, and opens again as an owner store. The source is the recorded story profile (`export_capture/story.sqlite3.gz`).
 #[test]
 fn a_backup_holds_every_row_of_a_played_profile() {
     use std::io::Read;

@@ -1,20 +1,17 @@
-//! `_verify_session_identities`: the session, plan and handoff authority graph, reconciled
-//! at startup and on backups (part 2 of `_verify_stored_authority`).
+//! The session, plan and handoff authority graph, reconciled at startup and on backups (part of
+//! [`crate::stored`]).
 //!
-//! Python: `SQLiteAuthorityStore._verify_session_identities` with `_handoff_candidate_matches_lock`.
+//! A missing value, a wrong type, a bad value or unreadable JSON becomes the schema-identity
+//! refusal; a package or lock read's refusal, a SQLite error or anything else escapes for startup
+//! to word.
 //!
-//! Python catches only `KeyError`, `TypeError`, `ValueError` and `JSONDecodeError` here and
-//! turns them into its `SchemaIdentityError`; a `CommandRejected` from a package or lock read,
-//! a SQLite error or anything else escapes, and startup words it as `_migrate` does.
-//!
-//! A reviewed sequel Plan is checked with `sqlite_sequel.verify_sequel` (`crate::sequel`, on lane
-//! 1's `campaign_sequel`) and its adoption evidence.
+//! A reviewed sequel Plan is checked with [`crate::sequel`] and its adoption evidence.
 
 use crate::campaigns::{handoff_from_row, read_lock_record, session_from_row};
 use crate::error::{schema_identity, StoreError, StoreResult};
 use crate::json_text::{dump, field, load_payload};
 use crate::plans::plan_from_row;
-use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
+use crate::rows::{named_rows, stored_text, text_is, value_int, value_text, Named};
 use crate::sessions::{message_from_row, read_builder_chats};
 use rusqlite::types::Value;
 use rusqlite::Connection;
@@ -35,8 +32,7 @@ use sylvia_domain::DomainError;
 
 const INVALID: &str = "Saved campaign records failed an integrity check";
 
-/// One step's failure: an exception Python turns into its `SchemaIdentityError`, or one that
-/// escapes.
+/// One step's failure: one that becomes the schema-identity refusal, or one that escapes.
 enum Flow {
     Invalid,
     Escape(StoreError),
@@ -47,7 +43,7 @@ type Checked<T> = Result<T, Flow>;
 impl From<StoreError> for Flow {
     fn from(error: StoreError) -> Self {
         match &error {
-            // Lane 1's uncaught `KeyError` and `TypeError` reach the store as `Other`.
+            // The domain's missing-value and type faults reach the store as `Other`.
             StoreError::Other(_) => Flow::Invalid,
             StoreError::Coded(coded)
                 if matches!(coded.error_type, Some("ValueError" | "TypeError" | "JSONDecodeError")) =>
@@ -95,14 +91,6 @@ fn first(
     Ok(if found.is_empty() { None } else { Some((columns, found.swap_remove(0))) })
 }
 
-fn text_of(value: &Value) -> Option<&str> {
-    match value {
-        Value::Text(text) => Some(text),
-        _ => None,
-    }
-}
-
-/// `_handoff_candidate_matches_lock`.
 pub(crate) fn handoff_candidate_matches_lock(
     lock: &PackageLockRecord,
     candidate: Option<&PackageCandidate>,
@@ -140,7 +128,6 @@ fn identities_are_unique(messages: &[SessionMessage]) -> bool {
     messages.iter().map(SessionMessage::message_id).collect::<HashSet<_>>().len() == messages.len()
 }
 
-/// `_verify_session_identities`.
 pub(crate) fn verify_session_identities(connection: &Connection) -> StoreResult<()> {
     let present: Vec<String> =
         named_rows(connection, "SELECT name FROM sqlite_master WHERE type = 'table'", &[])?
@@ -351,10 +338,10 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
                         }
                         if lifecycle == "archived" {
                             stopped_source_is_valid =
-                                text_of(state.get("designated_session_id")?) == Some(&designated);
+                                value_text(state.get("designated_session_id")?) == Some(&designated);
                         } else if lifecycle == "tombstoned" {
                             stopped_source_is_valid =
-                                text_of(state.get("tombstone_prior_session_id")?) == Some(&designated);
+                                value_text(state.get("tombstone_prior_session_id")?) == Some(&designated);
                         }
                     }
                 }
@@ -511,10 +498,10 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
                     if dm.fields().status == SessionStatus::Stopped {
                         if lifecycle == "archived" {
                             dm_projection_is_valid =
-                                text_of(state.get("designated_session_id")?) == Some(&h.dm_session_id);
+                                value_text(state.get("designated_session_id")?) == Some(&h.dm_session_id);
                         } else if lifecycle == "tombstoned" {
-                            dm_projection_is_valid =
-                                text_of(state.get("tombstone_prior_session_id")?) == Some(&h.dm_session_id);
+                            dm_projection_is_valid = value_text(state.get("tombstone_prior_session_id")?)
+                                == Some(&h.dm_session_id);
                         }
                     }
                 }
@@ -540,8 +527,8 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
                 && plan.content_sha256 == h.plan_content_sha256
                 && plan.resulting_campaign_revision <= h.expected_revision
         });
-        // Python evaluates these in order and stops at the first failure, so the lock walk
-        // (which can raise) only runs once everything before it holds.
+        // Stop at the first failure, so the lock walk (which can fail) only runs once everything
+        // before it holds.
         if !builder_ok || !dm_ok || !plan_ok {
             return invalid();
         }

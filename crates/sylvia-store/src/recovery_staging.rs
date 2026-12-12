@@ -1,19 +1,14 @@
-//! Staging one portable campaign archive for recovery, from `campaign_archive.py`:
-//! `stage_campaign_archive` with `PortableRecoveryFailure`, `StagedCampaignArchive` (`iter_rows`,
-//! `iter_blob`, `private_records`), `_recovery_zip_preflight`, `_discover_recovery_manifest`,
-//! `_write_recovery_spool` and `_stage_recovery_members`.
+//! Staging one portable campaign archive for recovery.
 //!
 //! The source is copied once into an unnamed temporary file and hashed as it is copied, so every
 //! later read sees the same sealed bytes. The ZIP directory is bounded before the archive is
 //! opened, the manifest is discovered, the archive is validated
 //! ([`crate::archive_validation::validate_campaign_archive_file`]) and its authority lines and
 //! blobs are spooled into two more temporary files, indexed by position. Every temporary file is
-//! deleted when the staged archive is dropped, as Python closes them when its context ends.
+//! deleted when the staged archive is dropped; closing one cannot fail.
 //!
-//! A failure Python does not catch (a `BadZipFile` from reading a member, an `OSError` from a
-//! spool) keeps its class: it is an `internal_error` with that class, which the owner reports as
-//! its internal-error reply. Python's cleanup diagnostics (`portable_recovery_cleanup_incomplete`)
-//! are kept on its exception object only; closing a temporary file here cannot fail.
+//! An unexpected failure (a bad ZIP member read, an I/O error from a spool) keeps its class: it is
+//! an `internal_error` with that class, which the owner reports as its internal-error reply.
 
 use crate::campaign_archive::{
     failure, limit, PRE_EFFORT_SOURCE_AUTHORITY_SCHEMA_VERSION, PRIVATE_FORMAT_VERSION, PRIVATE_MEMBER_NAME,
@@ -30,18 +25,14 @@ use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::package_archive::zip_bounds::preflight_zip_directory_source;
 use sylvia_domain::package_archive::zipfile::{file_source, ReadError, ZipArchive, ZipError, ZipInfo};
 
-/// `STREAM_CHUNK_BYTES`.
 pub const STREAM_CHUNK_BYTES: usize = 65_536;
-/// `RECOVERY_MAX_ARCHIVE_BYTES`.
 pub const RECOVERY_MAX_ARCHIVE_BYTES: u64 = 8_608_809_058;
-/// `RECOVERY_MAX_CENTRAL_DIRECTORY_BYTES`.
 pub const RECOVERY_MAX_CENTRAL_DIRECTORY_BYTES: u64 = 9_437_184;
-/// `RECOVERY_MAX_MEMBER_NAME_BYTES`.
 pub const RECOVERY_MAX_MEMBER_NAME_BYTES: usize = 70;
-/// The detail Python adds to an archive's own refusal.
+/// The detail added to an archive's own refusal.
 const INVALID_DETAIL: &str = "Campaign file is invalid or unsupported. Try another export.";
 
-/// `PortableRecoveryFailure(code, detail=...)`: a path-free `CommandRejected` with its code.
+/// A path-free `CommandRejected` with its code.
 pub fn recovery_failure(code: &str, detail: Option<&str>) -> StoreError {
     let mut message = format!("Portable campaign recovery failed ({code})");
     if let Some(detail) = detail {
@@ -51,7 +42,7 @@ pub fn recovery_failure(code: &str, detail: Option<&str>) -> StoreError {
     StoreError::Coded(CodedError::new(code, message).with_error_type("PortableRecoveryFailure"))
 }
 
-/// An exception Python does not catch, with its class: the owner's internal-error reply.
+/// An unexpected failure with its class: the owner's internal-error reply.
 pub fn uncaught(class: &'static str, message: impl Into<String>) -> StoreError {
     StoreError::Coded(CodedError::new("internal_error", message).with_error_type(class))
 }
@@ -60,7 +51,6 @@ fn zip_uncaught(error: &ZipError) -> StoreError {
     uncaught(error.python_class(), error.message())
 }
 
-/// `_decode_json(data, code)`.
 fn decode_json(data: &[u8], code: &str) -> StoreResult<Json> {
     if data.starts_with(b"\xef\xbb\xbf") {
         return Err(failure(code));
@@ -72,8 +62,7 @@ fn decode_json(data: &[u8], code: &str) -> StoreResult<Json> {
     }
 }
 
-/// `_read_member(archive, info)`, through `iter_bounded_chunks(member, limit=info.file_size)`.
-/// A failed ZIP read escapes with its class.
+/// One member, read in chunks up to its declared size. A failed ZIP read escapes with its class.
 fn read_member(archive: &ZipArchive<'_>, info: &ZipInfo) -> StoreResult<Vec<u8>> {
     let mut buffer = Vec::new();
     let outcome = archive.read_chunks(info, STREAM_CHUNK_BYTES, |chunk| {
@@ -96,7 +85,7 @@ fn read_member(archive: &ZipArchive<'_>, info: &ZipInfo) -> StoreResult<Vec<u8>>
     Ok(buffer)
 }
 
-/// `fp.read(count)` on a regular file: `count` bytes, fewer only at the end.
+/// Up to `count` bytes of a regular file, fewer only at the end.
 fn read_full(file: &mut impl Read, count: usize) -> std::io::Result<Vec<u8>> {
     let mut buffer = vec![0u8; count];
     let mut filled = 0;
@@ -112,7 +101,6 @@ fn read_full(file: &mut impl Read, count: usize) -> std::io::Result<Vec<u8>> {
     Ok(buffer)
 }
 
-/// `_write_recovery_spool(handle, data)`.
 fn write_spool(handle: &mut File, data: &[u8]) -> StoreResult<()> {
     handle.write_all(data).map_err(|_| recovery_failure("portable_recovery_spool_write_failed", None))
 }
@@ -122,7 +110,7 @@ fn spool() -> StoreResult<File> {
         .map_err(|_| recovery_failure("portable_recovery_spool_create_failed", None))
 }
 
-/// `StagedCampaignArchive`: the sealed, validated archive bytes and their disk indexes.
+/// The sealed, validated archive bytes and their disk indexes.
 #[derive(Debug)]
 pub struct StagedCampaignArchive {
     pub campaign_id: String,
@@ -133,15 +121,15 @@ pub struct StagedCampaignArchive {
     raw: File,
     authority_spool: File,
     blob_spool: File,
-    /// `_table_ranges`, in the order the tables first appear: offset, bytes, rows.
+    /// Each table's spooled lines, in the order the tables first appear: offset, bytes, rows.
     table_ranges: Vec<(String, (u64, u64, u64))>,
-    /// `_blob_ranges`, in member order: offset, bytes.
+    /// Each spooled blob, in member order: offset, bytes.
     blob_ranges: Vec<(String, (u64, u64))>,
 }
 
 impl StagedCampaignArchive {
-    /// `iter_rows(table)`: each validated row of `table`, in archive order, given to `each`; an
-    /// archive made before effort preferences gains the two absent session preferences.
+    /// Each validated row of `table`, in archive order, given to `each`; an archive made before
+    /// effort preferences gains the two absent session preferences.
     pub fn for_each_row(
         &self,
         table: &str,
@@ -194,7 +182,7 @@ impl StagedCampaignArchive {
         Ok(())
     }
 
-    /// `iter_blob(blob_sha256)`: one validated blob in `STREAM_CHUNK_BYTES` chunks, given to `each`.
+    /// One validated blob in `STREAM_CHUNK_BYTES` chunks, given to `each`.
     pub fn for_each_blob_chunk(
         &self,
         blob_sha256: &str,
@@ -220,8 +208,8 @@ impl StagedCampaignArchive {
         Ok(())
     }
 
-    /// `private_records()`: the sealed private member's rows, read only for recovery; none
-    /// unless the archive's format carries it.
+    /// The sealed private member's rows, read only for recovery; none unless the archive's format
+    /// carries it.
     pub fn private_records(&self) -> StoreResult<Vec<JsonMap>> {
         if !self
             .manifest
@@ -251,13 +239,12 @@ impl StagedCampaignArchive {
         crate::private_records::decode(&data, &session_ids)
     }
 
-    /// `blob_sha256s`.
     pub fn blob_sha256s(&self) -> impl Iterator<Item = &str> {
         self.blob_ranges.iter().map(|(sha, _)| sha.as_str())
     }
 }
 
-/// `_recovery_zip_preflight(raw, byte_count)`: bound the central directory before opening it.
+/// Bound the central directory before opening it.
 fn recovery_zip_preflight(raw: &File, byte_count: u64) -> StoreResult<()> {
     let metadata = || recovery_failure("portable_export_invalid_zip_metadata", None);
     let read_at = |offset: u64, count: usize| -> StoreResult<Vec<u8>> {
@@ -343,13 +330,13 @@ fn recovery_zip_preflight(raw: &File, byte_count: u64) -> StoreResult<()> {
         RECOVERY_MAX_CENTRAL_DIRECTORY_BYTES,
     )
     .map_err(|error| match error.rejection() {
-        // Its `ValueError`s; a failed read is the source's uncaught `OSError`.
+        // Its refusals are metadata faults; a failed read is an I/O fault.
         Some(_) => metadata(),
         None => uncaught("OSError", error.message().to_owned()),
     })
 }
 
-/// `_discover_recovery_manifest(raw)`: the manifest's campaign and captured revision.
+/// The manifest's campaign and captured revision.
 fn discover_recovery_manifest(raw: &File) -> StoreResult<(String, i64)> {
     let Ok(archive) = ZipArchive::open_file(raw) else {
         return Err(recovery_failure("portable_export_invalid_zip", None));
@@ -389,8 +376,7 @@ fn discover_recovery_manifest(raw: &File) -> StoreResult<(String, i64)> {
     Ok((campaign_id, captured_revision))
 }
 
-/// `_stage_recovery_members(raw, authority_spool, blob_spool)`: the authority lines and blobs
-/// spooled, with each table's and blob's range.
+/// The authority lines and blobs spooled, with each table's and blob's range.
 #[allow(clippy::type_complexity)]
 fn stage_recovery_members(
     raw: &File,
@@ -483,9 +469,9 @@ fn stage_recovery_members(
     Ok((table_ranges, blob_ranges))
 }
 
-/// `stage_campaign_archive(path)`: open the source once, seal it, validate it and spool it.
+/// Open the source once, seal it, validate it and spool it.
 pub fn stage_campaign_archive(path: &Path) -> StoreResult<StagedCampaignArchive> {
-    // Python's `open(path, "rb")` refuses a folder on every platform.
+    // A folder is refused on every platform.
     let source = File::open(path)
         .ok()
         .filter(|file| file.metadata().map_or(true, |metadata| !metadata.is_dir()))

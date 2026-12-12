@@ -1,21 +1,17 @@
-//! Recovering one staged portable campaign, from `sqlite_recovery.py` (`semantic_payload`,
-//! `lookup_receipt`, `RELATION_UNIQUE_KEYS`, `_row_status`, `_blob_chunk_rows`,
-//! `_staging_chunk_rows`, `plan_recovery`, `_insert_row`, `insert_recovery_graph`,
-//! `insert_receipt`, `plan_keys_absent`) and `sqlite_authority.py` (`campaign_recovery_hit`,
-//! `recover_campaign`, `_resolve_recovery_commit_ambiguity` and the two commit seams).
+//! Recovering one staged portable campaign into this profile's authority: the collision plan,
+//! the inserts in one transaction with the recovery receipt, and the resolution of a commit
+//! whose outcome is uncertain.
 //!
-//! A row's values are compared with the stored row as Python compares them: `1 == 1.0 == True`,
-//! text with text and bytes with bytes, and a list or object equals nothing SQLite returns. A
-//! value is bound as Python's `sqlite3` binds it (a bool as an integer); a list or object is its
-//! `ProgrammingError`. The archive validator admits neither, so no vector reaches that.
+//! Each staged value is read into the value SQLite stores for it at the boundary ([`sql_value`])
+//! and compared with stored rows as SQLite compares values ([`same`]).
 
 use crate::authority_store::AuthorityStore;
-use crate::campaign_archive::{self, FORMAT_ID, FORMAT_VERSION, PRODUCT_GENERATION, PRODUCT_ID, TABLES};
-use crate::error::{schema_identity, StoreError, StoreResult};
-use crate::json_text::json_string;
+use crate::campaign_archive::{FORMAT_ID, FORMAT_VERSION, PRODUCT_GENERATION, PRODUCT_ID, TABLES};
+use crate::error::{rejected, schema_identity, StoreError, StoreResult};
+use crate::json_text::{json_string, object};
 use crate::recovery::{receipt_result, result_json, verify_recovery_receipts, CampaignRecoveryResult};
-use crate::recovery_staging::{uncaught, StagedCampaignArchive};
-use crate::rows::{named_rows, stored_text};
+use crate::recovery_staging::{recovery_failure, uncaught, StagedCampaignArchive};
+use crate::rows::{exists, named_rows, stored_text, value_int, Named};
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION};
 use rusqlite::types::Value;
 use rusqlite::Connection;
@@ -23,8 +19,7 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 
-/// `RELATION_UNIQUE_KEYS`: every primary and unique identity of each recovered relation, the
-/// primary first.
+/// Every primary and unique identity of each recovered relation, the primary first.
 const RELATION_UNIQUE_KEYS: &[(&str, &[&[&str]])] = &[
     ("campaigns", &[&["campaign_id"]]),
     ("campaign_lifecycle_state", &[&["campaign_id"]]),
@@ -145,7 +140,7 @@ const RELATION_UNIQUE_KEYS: &[(&str, &[&[&str]])] = &[
     ("package_staging_chunks", &[&["install_id", "file_order", "chunk_order"]]),
 ];
 
-/// `_REUSABLE_TABLES`: package content a recovered campaign may share with existing authority.
+/// Package content a recovered campaign may share with existing authority.
 const REUSABLE_TABLES: [&str; 16] = [
     "package_candidates",
     "package_candidate_memberships",
@@ -165,55 +160,154 @@ const REUSABLE_TABLES: [&str; 16] = [
     "package_staging_chunks",
 ];
 
-/// `_PHYSICAL_COLUMNS`: the two relations rebuilt from the archive's blobs, in this order.
-const PHYSICAL_COLUMNS: [(&str, &[&str]); 2] = [
-    ("package_blob_chunks", &["blob_sha256", "chunk_order", "byte_count", "chunk_sha256", "data"]),
-    (
-        "package_staging_chunks",
-        &[
-            "install_id",
-            "file_order",
-            "chunk_order",
-            "package_id",
-            "version",
-            "content_sha256",
-            "portable_path",
-            "chunk_sha256",
-            "data",
-        ],
-    ),
+const BLOB_CHUNK_COLUMNS: &[&str] = &["blob_sha256", "chunk_order", "byte_count", "chunk_sha256", "data"];
+const STAGING_CHUNK_COLUMNS: &[&str] = &[
+    "install_id",
+    "file_order",
+    "chunk_order",
+    "package_id",
+    "version",
+    "content_sha256",
+    "portable_path",
+    "chunk_sha256",
+    "data",
 ];
 
-/// `RecoveryPlan`: the collision plan, with each new row's primary identity.
+/// The two relations rebuilt from the archive's blobs rather than read from its rows, in this
+/// order.
+const PHYSICAL_TABLES: [&str; 2] = ["package_blob_chunks", "package_staging_chunks"];
+
+/// The insert order: package prerequisites before the first table that names them, and the
+/// relations that refer back to the campaign's operations last.
+const INSERTION_ORDER: [&str; 43] = [
+    "campaigns",
+    "package_blobs",
+    "packages",
+    "package_dependencies",
+    "package_manifests",
+    "package_manifest_files",
+    "package_exact_dependencies",
+    "package_capabilities",
+    "package_tools",
+    "package_prompt_fragments",
+    "package_ui_surfaces",
+    "package_participant_artifacts",
+    "campaign_package_memberships",
+    "campaign_lifecycle_state",
+    "campaign_constructions",
+    "campaign_revisions",
+    "participants",
+    "participant_quarantines",
+    "campaign_locks",
+    "campaign_lock_memberships",
+    "campaign_state_namespace_owners",
+    "campaign_state",
+    "turns",
+    "actions",
+    "idempotency_records",
+    "canonical_events",
+    "narration_interruptions",
+    "mutations",
+    "consequences",
+    "package_activations",
+    "campaign_plans",
+    "builder_dm_handoffs",
+    "agent_sessions",
+    "agent_session_messages",
+    "package_candidates",
+    "package_candidate_memberships",
+    "package_staging",
+    "campaign_operations",
+    "campaign_continuity_records",
+    "campaign_lifecycle_transitions",
+    "pending_mechanics_actions",
+    "pending_mechanics_action_aliases",
+    "mechanics_choice_resolutions",
+];
+
+const PRIVATE_RECORD_KEY: [&str; 3] = ["session_id", "attempt_id", "source_order"];
+
+/// The primary identity of one row the plan will insert.
 #[derive(Debug, Clone)]
-pub struct RecoveryPlan {
-    pub inserted_count: u64,
-    pub reused_count: u64,
-    new_keys: Vec<(String, Vec<&'static str>, Vec<Cell>)>,
+struct NewKey {
+    table: &'static str,
+    columns: &'static [&'static str],
+    values: Vec<Value>,
 }
 
-/// One value of a recovered row: a parsed JSON value or a rebuilt chunk's bytes.
-#[derive(Debug, Clone)]
-enum Cell {
-    Json(Json),
-    Bytes(Vec<u8>),
-}
-
-/// One recovered row: its members in their order.
+/// The collision plan: how many rows are new and how many reuse identical package content, with
+/// each new row's primary identity.
 #[derive(Debug, Clone, Default)]
-struct Row(Vec<(String, Cell)>);
+struct RecoveryPlan {
+    inserted_count: u64,
+    reused_count: u64,
+    new_keys: Vec<NewKey>,
+}
+
+impl RecoveryPlan {
+    fn count(&mut self, table: &'static str, row: Option<&Row>) -> StoreResult<()> {
+        match row {
+            Some(row) => {
+                let columns = unique_keys(table)[0];
+                self.new_keys.push(NewKey { table, columns, values: row.values(columns)? });
+                self.inserted_count += 1;
+            }
+            None => self.reused_count += 1,
+        }
+        Ok(())
+    }
+}
+
+/// A staged value as SQLite stores it: a bool as 0 or 1. A list, an object or an integer past
+/// 64 bits has no stored form; no export writes one, so the archive is refused.
+fn sql_value(value: &Json) -> StoreResult<Value> {
+    let invalid = || recovery_failure("portable_export_invalid_authority_schema", None);
+    Ok(match value {
+        Json::Null => Value::Null,
+        Json::Bool(flag) => Value::Integer(i64::from(*flag)),
+        Json::Number(number) => match (number.as_i64(), number.as_f64()) {
+            (Some(integer), _) => Value::Integer(integer),
+            (None, Some(real)) if !number.is_u64() => Value::Real(real),
+            _ => return Err(invalid()),
+        },
+        Json::String(text) => Value::Text(text.clone()),
+        Json::Array(_) | Json::Object(_) => return Err(invalid()),
+    })
+}
+
+/// Whether two values are equal as SQLite compares them: an integer equals a real of the same
+/// value, and no other types meet.
+fn same(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::Integer(integer), Value::Real(real)) | (Value::Real(real), Value::Integer(integer)) => {
+            // Integral and inside i64's range, so the cast is exact.
+            real.fract() == 0.0 && (-2f64.powi(63)..2f64.powi(63)).contains(real) && *real as i64 == *integer
+        }
+        _ => left == right,
+    }
+}
+
+fn all_same(left: &[Value], right: &[Value]) -> bool {
+    left.len() == right.len() && left.iter().zip(right).all(|(left, right)| same(left, right))
+}
+
+/// One recovered row: its columns and their stored values, in order.
+#[derive(Debug, Clone, Default)]
+struct Row(Vec<(String, Value)>);
 
 impl Row {
-    fn from_json(row: JsonMap) -> Self {
-        Self(row.into_iter().map(|(key, value)| (key, Cell::Json(value))).collect())
+    fn from_json(row: &JsonMap) -> StoreResult<Self> {
+        row.iter()
+            .map(|(key, value)| Ok((key.clone(), sql_value(value)?)))
+            .collect::<StoreResult<_>>()
+            .map(Self)
     }
 
-    fn push(&mut self, key: &str, value: Cell) {
+    fn push(&mut self, key: &str, value: Value) {
         self.0.push((key.to_owned(), value));
     }
 
-    /// `row[column]`, or Python's `KeyError`.
-    fn get(&self, column: &str) -> StoreResult<&Cell> {
+    fn get(&self, column: &str) -> StoreResult<&Value> {
         self.0
             .iter()
             .find(|(key, _)| key == column)
@@ -221,7 +315,7 @@ impl Row {
             .ok_or_else(|| uncaught("KeyError", format!("'{column}'")))
     }
 
-    fn values(&self, columns: &[&str]) -> StoreResult<Vec<Cell>> {
+    fn values(&self, columns: &[&str]) -> StoreResult<Vec<Value>> {
         columns.iter().map(|column| self.get(column).cloned()).collect()
     }
 }
@@ -230,126 +324,44 @@ fn unique_keys(table: &str) -> &'static [&'static [&'static str]] {
     RELATION_UNIQUE_KEYS.iter().find(|(name, _)| *name == table).map_or(&[], |(_, keys)| keys)
 }
 
-/// `_projected_columns(table)`.
 fn projected_columns(table: &str) -> &'static [&'static str] {
-    if let Some(table) = campaign_archive::table(table) {
-        return table.columns;
+    match table {
+        "package_blob_chunks" => BLOB_CHUNK_COLUMNS,
+        "package_staging_chunks" => STAGING_CHUNK_COLUMNS,
+        _ => crate::campaign_archive::table(table).map_or(&[], |table| table.columns),
     }
-    PHYSICAL_COLUMNS.iter().find(|(name, _)| *name == table).map_or(&[], |(_, columns)| columns)
-}
-
-/// Python's exact comparison of an integer with a float.
-fn int_float_eq(integer: i128, float: f64) -> bool {
-    float.is_finite() && float.fract() == 0.0 && float.abs() < 1.8e19 && float as i128 == integer
-}
-
-/// `value == stored`, as Python compares a row's value with what `sqlite3` returns.
-fn cell_eq(cell: &Cell, stored: &Value) -> bool {
-    match (cell, stored) {
-        (Cell::Bytes(bytes), Value::Blob(stored)) => bytes == stored,
-        (Cell::Bytes(_), _) => false,
-        (Cell::Json(Json::Null), Value::Null) => true,
-        (Cell::Json(Json::Bool(flag)), stored) => int_eq(i128::from(*flag), stored),
-        (Cell::Json(Json::Number(number)), stored) => {
-            if let Some(integer) = number.as_i64() {
-                int_eq(i128::from(integer), stored)
-            } else if let Some(integer) = number.as_u64() {
-                int_eq(i128::from(integer), stored)
-            } else {
-                let float = number.as_f64().unwrap_or(f64::NAN);
-                match stored {
-                    Value::Integer(integer) => int_float_eq(i128::from(*integer), float),
-                    Value::Real(real) => float == *real,
-                    _ => false,
-                }
-            }
-        }
-        (Cell::Json(Json::String(text)), Value::Text(stored)) => text == stored,
-        _ => false,
-    }
-}
-
-fn int_eq(integer: i128, stored: &Value) -> bool {
-    match stored {
-        Value::Integer(stored) => i128::from(*stored) == integer,
-        Value::Real(real) => int_float_eq(integer, *real),
-        _ => false,
-    }
-}
-
-/// Two stored values compared as Python compares them.
-fn value_eq(left: &Value, right: &Value) -> bool {
-    match (left, right) {
-        (Value::Null, Value::Null) => true,
-        (Value::Integer(left), Value::Integer(right)) => left == right,
-        (Value::Real(left), Value::Real(right)) => left == right,
-        (Value::Integer(integer), Value::Real(real)) | (Value::Real(real), Value::Integer(integer)) => {
-            int_float_eq(i128::from(*integer), *real)
-        }
-        (Value::Text(left), Value::Text(right)) => left == right,
-        (Value::Blob(left), Value::Blob(right)) => left == right,
-        _ => false,
-    }
-}
-
-/// The values bound for `cells`, as Python's `sqlite3` binds them.
-fn bind(cells: &[Cell]) -> StoreResult<Vec<Value>> {
-    cells
-        .iter()
-        .enumerate()
-        .map(|(index, cell)| match cell {
-            Cell::Bytes(bytes) => Ok(Value::Blob(bytes.clone())),
-            Cell::Json(Json::Null) => Ok(Value::Null),
-            Cell::Json(Json::Bool(flag)) => Ok(Value::Integer(i64::from(*flag))),
-            Cell::Json(Json::Number(number)) => match (number.as_i64(), number.is_u64()) {
-                (Some(integer), _) => Ok(Value::Integer(integer)),
-                (None, true) => {
-                    Err(uncaught("OverflowError", "Python int too large to convert to SQLite INTEGER"))
-                }
-                (None, false) => Ok(Value::Real(number.as_f64().unwrap_or(f64::NAN))),
-            },
-            Cell::Json(Json::String(text)) => Ok(Value::Text(text.clone())),
-            Cell::Json(other) => Err(uncaught(
-                "ProgrammingError",
-                format!(
-                    "Error binding parameter {}: type '{}' is not supported",
-                    index + 1,
-                    if other.is_array() { "list" } else { "dict" }
-                ),
-            )),
-        })
-        .collect()
 }
 
 fn quoted(columns: &[&str]) -> String {
     columns.iter().map(|column| format!("\"{column}\"")).collect::<Vec<_>>().join(", ")
 }
 
-/// `_row_status(connection, table, row)`: `insert` for a new identity, `reuse` for an identical
-/// row of shareable package content, and a refusal for anything else.
+fn where_equal(columns: &[&str]) -> String {
+    columns.iter().map(|column| format!("\"{column}\" = ?")).collect::<Vec<_>>().join(" AND ")
+}
+
+/// Whether `row` is new to `table`. An identical row of shareable package content is reused
+/// (`false`); any other collision with existing authority is refused.
 fn row_is_new(connection: &Connection, table: &str, row: &Row) -> StoreResult<bool> {
     let columns = projected_columns(table);
     let keys = unique_keys(table);
-    // `hits`, a dict keyed by each hit's primary identity, in first-hit order.
+    // Existing rows hit by any identity, by primary identity, in first-hit order.
     let mut hits: Vec<(Vec<Value>, Vec<Value>)> = Vec::new();
     for key_columns in keys {
         let values = row.values(key_columns)?;
         // SQLite UNIQUE permits more than one row when any participating value is NULL.
-        if values.iter().any(|value| matches!(value, Cell::Json(Json::Null))) {
+        if values.contains(&Value::Null) {
             continue;
         }
-        let bound = bind(&values)?;
-        let where_clause =
-            key_columns.iter().map(|column| format!("\"{column}\" = ?")).collect::<Vec<_>>().join(" AND ");
-        let sql = format!("SELECT {} FROM \"{table}\" WHERE {where_clause}", quoted(columns));
+        let sql = format!("SELECT {} FROM \"{table}\" WHERE {}", quoted(columns), where_equal(key_columns));
         let mut statement = connection.prepare(&sql)?;
         let selected: Vec<Vec<Value>> = statement
-            .query_map(rusqlite::params_from_iter(bound.iter()), |found| {
+            .query_map(rusqlite::params_from_iter(values.iter()), |found| {
                 (0..columns.len()).map(|index| found.get::<_, Value>(index)).collect()
             })?
             .collect::<Result<_, _>>()?;
         if selected.len() > 1 {
-            return Err(crate::error::rejected(
+            return Err(rejected(
                 "Portable recovery collision plan found ambiguous identity",
                 "command_rejected",
             ));
@@ -359,10 +371,7 @@ fn row_is_new(connection: &Connection, table: &str, row: &Row) -> StoreResult<bo
                 .iter()
                 .map(|column| found[columns.iter().position(|name| name == column).unwrap_or(0)].clone())
                 .collect();
-            let same = |known: &Vec<Value>| {
-                known.len() == primary.len() && known.iter().zip(&primary).all(|(a, b)| value_eq(a, b))
-            };
-            match hits.iter_mut().find(|(known, _)| same(known)) {
+            match hits.iter_mut().find(|(known, _)| all_same(known, &primary)) {
                 Some((_, projected)) => *projected = found,
                 None => hits.push((primary, found)),
             }
@@ -371,12 +380,9 @@ fn row_is_new(connection: &Connection, table: &str, row: &Row) -> StoreResult<bo
     if hits.is_empty() {
         return Ok(true);
     }
-    let expected = row.values(columns)?;
-    let identical = hits.len() == 1
-        && hits[0].1.len() == expected.len()
-        && expected.iter().zip(&hits[0].1).all(|(cell, stored)| cell_eq(cell, stored));
+    let identical = hits.len() == 1 && all_same(&row.values(columns)?, &hits[0].1);
     if !identical || !REUSABLE_TABLES.contains(&table) {
-        return Err(crate::error::rejected(
+        return Err(rejected(
             "Portable recovery collision conflicts with existing authority",
             "portable_recovery_collision",
         ));
@@ -384,49 +390,42 @@ fn row_is_new(connection: &Connection, table: &str, row: &Row) -> StoreResult<bo
     Ok(false)
 }
 
-fn text_of(cell: &Cell) -> StoreResult<String> {
-    match cell {
-        Cell::Json(value) => json_string(value),
-        Cell::Bytes(_) => Err(StoreError::Other("Stored JSON value is not text".into())),
-    }
+fn member<'a>(object: &'a JsonMap, key: &str) -> StoreResult<&'a Json> {
+    object.get(key).ok_or_else(|| uncaught("KeyError", format!("'{key}'")))
 }
 
-/// A JSON integer (64-bit, signed or unsigned); anything else is a damaged record.
-fn int_of(cell: &Cell) -> StoreResult<i128> {
-    match cell {
-        Cell::Json(Json::Number(number)) => number
-            .as_i64()
-            .map(i128::from)
-            .or_else(|| number.as_u64().map(i128::from))
-            .ok_or_else(|| StoreError::Other("Stored JSON value is not an integer".into())),
-        _ => Err(StoreError::Other("Stored JSON value is not an integer".into())),
-    }
+fn stored_int(value: &Value) -> StoreResult<i64> {
+    value_int(value).ok_or_else(|| StoreError::Other("Stored value is not an integer".into()))
 }
 
-/// `_blob_chunk_rows(staged)`, given to `each`.
+fn chunk_len(chunk: &[u8]) -> i64 {
+    i64::try_from(chunk.len()).unwrap_or(i64::MAX)
+}
+
+/// Each blob's chunk rows, rebuilt from its bytes, given to `each`.
 fn blob_chunk_rows(
     staged: &StagedCampaignArchive,
     each: &mut dyn FnMut(Row) -> StoreResult<()>,
 ) -> StoreResult<()> {
     staged.for_each_row("package_blobs", |blob| {
-        let blob = Row::from_json(blob);
-        let blob_sha256 = text_of(blob.get("blob_sha256")?)?;
-        let (mut chunk_order, mut byte_count) = (0i64, 0i128);
+        let blob = Row::from_json(&blob)?;
+        let blob_sha256 = stored_text(blob.get("blob_sha256")?)?;
+        let (mut chunk_order, mut byte_count) = (0i64, 0i64);
         staged.for_each_blob_chunk(&blob_sha256, |chunk| {
-            byte_count += chunk.len() as i128;
+            byte_count += chunk_len(&chunk);
             let mut row = Row::default();
-            row.push("blob_sha256", Cell::Json(Json::from(blob_sha256.as_str())));
-            row.push("chunk_order", Cell::Json(Json::from(chunk_order)));
-            row.push("byte_count", Cell::Json(Json::from(chunk.len() as i64)));
-            row.push("chunk_sha256", Cell::Json(Json::from(sha256_hex(&chunk))));
-            row.push("data", Cell::Bytes(chunk));
+            row.push("blob_sha256", Value::Text(blob_sha256.clone()));
+            row.push("chunk_order", Value::Integer(chunk_order));
+            row.push("byte_count", Value::Integer(chunk_len(&chunk)));
+            row.push("chunk_sha256", Value::Text(sha256_hex(&chunk)));
+            row.push("data", Value::Blob(chunk));
             chunk_order += 1;
             each(row)
         })?;
-        if byte_count != int_of(blob.get("byte_count")?)?
-            || i128::from(chunk_order) != int_of(blob.get("chunk_count")?)?
+        if byte_count != stored_int(blob.get("byte_count")?)?
+            || chunk_order != stored_int(blob.get("chunk_count")?)?
         {
-            return Err(crate::error::rejected(
+            return Err(rejected(
                 "Portable recovery blob reconstruction is invalid",
                 "portable_export_invalid_blob_closure",
             ));
@@ -435,70 +434,57 @@ fn blob_chunk_rows(
     })
 }
 
-/// `_staging_chunk_rows(staged)`, given to `each`.
+/// Each staged install's file chunk rows, rebuilt from its manifest and blobs, given to `each`.
 fn staging_chunk_rows(
     staged: &StagedCampaignArchive,
     each: &mut dyn FnMut(Row) -> StoreResult<()>,
 ) -> StoreResult<()> {
     let graph = || {
-        crate::error::rejected(
+        rejected(
             "Portable recovery staging reconstruction is invalid",
             "portable_export_invalid_package_graph",
         )
     };
     staged.for_each_row("package_staging", |staging| {
-        let staging = Row::from_json(staging);
-        // `json.loads(str(...))["packages"]`: a missing member or a non-container is refused.
-        let manifest =
-            sylvia_base::json::loads(&text_of(staging.get("manifest_json")?)?).map_err(|_| graph())?;
-        let packages = match &manifest {
-            Json::Object(object) => object.get("packages").cloned().ok_or_else(graph)?,
-            _ => return Err(graph()),
+        let manifest_json = json_string(member(&staging, "manifest_json")?)?;
+        let manifest = sylvia_base::json::loads(&manifest_json).map_err(|_| graph())?;
+        let Some(Json::Array(packages)) =
+            manifest.as_object().map(|object| object.get("packages")).ok_or_else(graph)?
+        else {
+            return Err(graph());
         };
-        let Json::Array(packages) = packages else { return Err(graph()) };
-        let install_id = staging.get("install_id")?.clone();
+        let install_id = sql_value(member(&staging, "install_id")?)?;
         let mut file_order = 0i64;
-        for package in &packages {
+        for package in packages {
             let Json::Object(package) = package else {
                 return Err(uncaught("AttributeError", "object has no attribute 'get'"));
             };
             let Some(Json::Array(files)) = package.get("files") else { return Err(graph()) };
-            let member = |key: &str| {
-                package
-                    .get(key)
-                    .cloned()
-                    .map(Cell::Json)
-                    .ok_or_else(|| uncaught("KeyError", format!("'{key}'")))
-            };
-            for value in files {
-                let Json::Object(value) = value else { return Err(graph()) };
-                let field = |key: &str| {
-                    value
-                        .get(key)
-                        .cloned()
-                        .map(Cell::Json)
-                        .ok_or_else(|| uncaught("KeyError", format!("'{key}'")))
-                };
-                let blob_sha256 = text_of(&field("sha256")?)?;
-                let mut byte_count = 0i128;
-                let mut chunk_order = 0i64;
+            for file in files {
+                let Json::Object(file) = file else { return Err(graph()) };
+                let blob_sha256 = json_string(member(file, "sha256")?)?;
+                let (mut chunk_order, mut byte_count) = (0i64, 0i64);
                 staged.for_each_blob_chunk(&blob_sha256, |chunk| {
-                    byte_count += chunk.len() as i128;
+                    byte_count += chunk_len(&chunk);
                     let mut row = Row::default();
                     row.push("install_id", install_id.clone());
-                    row.push("file_order", Cell::Json(Json::from(file_order)));
-                    row.push("chunk_order", Cell::Json(Json::from(chunk_order)));
-                    row.push("package_id", member("id")?);
-                    row.push("version", member("version")?);
-                    row.push("content_sha256", member("content_sha256")?);
-                    row.push("portable_path", field("path")?);
-                    row.push("chunk_sha256", Cell::Json(Json::from(sha256_hex(&chunk))));
-                    row.push("data", Cell::Bytes(chunk));
+                    row.push("file_order", Value::Integer(file_order));
+                    row.push("chunk_order", Value::Integer(chunk_order));
+                    row.push("package_id", sql_value(member(package, "id")?)?);
+                    row.push("version", sql_value(member(package, "version")?)?);
+                    row.push("content_sha256", sql_value(member(package, "content_sha256")?)?);
+                    row.push("portable_path", sql_value(member(file, "path")?)?);
+                    row.push("chunk_sha256", Value::Text(sha256_hex(&chunk)));
+                    row.push("data", Value::Blob(chunk));
                     chunk_order += 1;
                     each(row)
                 })?;
-                if byte_count != int_of(&field("bytes")?)? {
-                    return Err(crate::error::rejected(
+                let declared_bytes = match member(file, "bytes")? {
+                    Json::Number(number) if number.is_i64() || number.is_u64() => number.as_i64(),
+                    _ => return Err(StoreError::Other("Stored JSON value is not an integer".into())),
+                };
+                if declared_bytes != Some(byte_count) {
+                    return Err(rejected(
                         "Portable recovery staging reconstruction is invalid",
                         "portable_export_invalid_blob_closure",
                     ));
@@ -510,7 +496,6 @@ fn staging_chunk_rows(
     })
 }
 
-/// `_physical_rows(staged, table)`, given to `each`.
 fn physical_rows(
     staged: &StagedCampaignArchive,
     table: &str,
@@ -522,150 +507,188 @@ fn physical_rows(
     }
 }
 
-/// The present tables.
 fn present_tables(connection: &Connection) -> StoreResult<Vec<String>> {
     let rows = named_rows(connection, "SELECT name FROM sqlite_master WHERE type = 'table'", &[])?.1;
-    rows.iter().map(|row| stored_text(&row[0])).collect::<StoreResult<_>>()
+    rows.iter().map(|row| stored_text(&row[0])).collect()
 }
 
-/// The primary identity of a new row, for `plan_keys_absent`.
-fn primary_key(table: &str, row: &Row) -> StoreResult<(String, Vec<&'static str>, Vec<Cell>)> {
-    let keys = unique_keys(table)[0];
-    Ok((table.to_owned(), keys.to_vec(), row.values(keys)?))
+/// One recovery request: its identity, its staged archive and the canonical semantic payload
+/// its receipt records, with that payload's SHA-256.
+struct Recovery<'a> {
+    id: &'a str,
+    staged: &'a StagedCampaignArchive,
+    payload_json: String,
+    payload_sha256: String,
 }
 
-/// `semantic_payload(recovery_id, staged)`: the recovery's canonical semantic payload and its
-/// SHA-256.
-pub fn semantic_payload(recovery_id: &str, staged: &StagedCampaignArchive) -> StoreResult<(String, String)> {
-    let manifest =
-        |key: &str| staged.manifest.get(key).cloned().ok_or_else(|| uncaught("KeyError", format!("'{key}'")));
-    let mut payload = JsonMap::new();
-    payload.insert("operation_id".into(), recovery_id.into());
-    payload.insert("operation_kind".into(), "recover_campaign".into());
-    payload.insert("campaign_id".into(), staged.campaign_id.as_str().into());
-    payload.insert("captured_revision".into(), staged.captured_revision.into());
-    payload.insert("archive_sha256".into(), staged.archive_sha256.as_str().into());
-    payload.insert("archive_byte_count".into(), staged.byte_count.into());
-    payload.insert("format_id".into(), FORMAT_ID.into());
-    payload.insert("format_version".into(), FORMAT_VERSION.into());
-    payload.insert("product_id".into(), PRODUCT_ID.into());
-    payload.insert("product_generation".into(), PRODUCT_GENERATION.into());
-    for key in
-        ["source_authority_schema_version", "source_authority_schema_identity_sha256", "migration_provenance"]
-    {
-        payload.insert(key.into(), manifest(key)?);
+impl<'a> Recovery<'a> {
+    fn new(id: &'a str, staged: &'a StagedCampaignArchive) -> StoreResult<Self> {
+        let manifest = |key| member(&staged.manifest, key).cloned();
+        let payload: Json = object([
+            ("operation_id", id.into()),
+            ("operation_kind", "recover_campaign".into()),
+            ("campaign_id", staged.campaign_id.as_str().into()),
+            ("captured_revision", staged.captured_revision.into()),
+            ("archive_sha256", staged.archive_sha256.as_str().into()),
+            ("archive_byte_count", staged.byte_count.into()),
+            ("format_id", FORMAT_ID.into()),
+            ("format_version", FORMAT_VERSION.into()),
+            ("product_id", PRODUCT_ID.into()),
+            ("product_generation", PRODUCT_GENERATION.into()),
+            ("source_authority_schema_version", manifest("source_authority_schema_version")?),
+            ("source_authority_schema_identity_sha256", manifest("source_authority_schema_identity_sha256")?),
+            ("migration_provenance", manifest("migration_provenance")?),
+        ]);
+        let payload_json = String::from_utf8(canonical_json_bytes(&payload))
+            .map_err(|error| StoreError::Other(error.to_string()))?;
+        let payload_sha256 = sha256_hex(payload_json.as_bytes());
+        Ok(Self { id, staged, payload_json, payload_sha256 })
     }
-    let encoded = canonical_json_bytes(&Json::Object(payload));
-    let text = String::from_utf8(encoded).map_err(|error| StoreError::Other(error.to_string()))?;
-    let sha256 = sha256_hex(text.as_bytes());
-    Ok((text, sha256))
-}
 
-/// `lookup_receipt(connection, ...)`: the durable result of an earlier recovery with this
-/// identity, refused if its archive semantics differ.
-fn lookup_receipt(
-    connection: &Connection,
-    recovery_id: &str,
-    payload_json: &str,
-    payload_sha256: &str,
-) -> StoreResult<Option<CampaignRecoveryResult>> {
-    if !present_tables(connection)?.iter().any(|name| name == "campaign_recovery_receipts") {
-        return Ok(None);
-    }
-    let (columns, rows) = named_rows(
-        connection,
-        "SELECT * FROM campaign_recovery_receipts WHERE recovery_id = ?",
-        &[&recovery_id],
-    )?;
-    match rows.into_iter().next() {
-        None => Ok(None),
-        Some(values) => {
-            receipt_result(&crate::rows::Named { columns: &columns, values }, payload_json, payload_sha256)
-                .map(Some)
+    /// The durable result of an earlier recovery with this identity; refused if its archive
+    /// semantics differ.
+    fn receipt(&self, connection: &Connection) -> StoreResult<Option<CampaignRecoveryResult>> {
+        if !present_tables(connection)?.iter().any(|name| name == "campaign_recovery_receipts") {
+            return Ok(None);
         }
+        let (columns, rows) = named_rows(
+            connection,
+            "SELECT * FROM campaign_recovery_receipts WHERE recovery_id = ?",
+            &[&self.id],
+        )?;
+        rows.into_iter()
+            .next()
+            .map(|values| {
+                receipt_result(&Named { columns: &columns, values }, &self.payload_json, &self.payload_sha256)
+            })
+            .transpose()
     }
-}
 
-/// `TABLES_IN_ORDER`.
-fn tables_in_order() -> Vec<&'static str> {
-    TABLES.iter().map(|table| table.name).collect()
-}
+    fn campaign_exists(&self, connection: &Connection) -> StoreResult<bool> {
+        exists(connection, "SELECT 1 FROM campaigns WHERE campaign_id = ?", &[&self.staged.campaign_id])
+    }
 
-/// `plan_recovery(connection, staged)`: every collision and reuse decision, before any write.
-pub fn plan_recovery(connection: &Connection, staged: &StagedCampaignArchive) -> StoreResult<RecoveryPlan> {
-    let exists =
-        named_rows(connection, "SELECT 1 FROM campaigns WHERE campaign_id = ?", &[&staged.campaign_id])?.1;
-    if !exists.is_empty() {
-        return Err(crate::error::rejected(
-            "Portable recovery campaign identity collision: campaign already exists",
-            "portable_recovery_campaign_collision",
-        ));
-    }
-    let present = present_tables(connection)?;
-    let mut plan = RecoveryPlan { inserted_count: 0, reused_count: 0, new_keys: Vec::new() };
-    for table in tables_in_order() {
-        let is_present = present.iter().any(|name| name == table);
-        staged.for_each_row(table, |row| {
-            let row = Row::from_json(row);
-            if !is_present || row_is_new(connection, table, &row)? {
-                plan.inserted_count += 1;
-                plan.new_keys.push(primary_key(table, &row)?);
-            } else {
-                plan.reused_count += 1;
-            }
-            Ok(())
-        })?;
-    }
-    for (table, _) in PHYSICAL_COLUMNS {
-        if !present.iter().any(|name| name == table) {
-            continue;
+    /// Every collision and reuse decision, before any write.
+    fn plan(&self, connection: &Connection) -> StoreResult<RecoveryPlan> {
+        if self.campaign_exists(connection)? {
+            return Err(rejected(
+                "Portable recovery campaign identity collision: campaign already exists",
+                "portable_recovery_campaign_collision",
+            ));
         }
-        physical_rows(staged, table, &mut |row| {
-            if row_is_new(connection, table, &row)? {
-                plan.inserted_count += 1;
-                plan.new_keys.push(primary_key(table, &row)?);
-            } else {
-                plan.reused_count += 1;
-            }
-            Ok(())
-        })?;
-    }
-    let private_present = present.iter().any(|name| name == "provider_private_records");
-    for row in staged.private_records()? {
-        let row = Row::from_json(row);
-        let keys = ["session_id", "attempt_id", "source_order"];
-        let identity = row.values(&keys)?;
-        if private_present {
-            let bound = bind(&identity)?;
-            let found = named_rows(
-                connection,
-                "SELECT 1 FROM provider_private_records WHERE session_id = ? AND attempt_id = ? AND source_order = ?",
-                &[&bound[0], &bound[1], &bound[2]],
-            )?
-            .1;
-            if !found.is_empty() {
-                return Err(crate::error::rejected(
+        let present = present_tables(connection)?;
+        let is_present = |table: &str| present.iter().any(|name| name == table);
+        let mut plan = RecoveryPlan::default();
+        for table in TABLES.iter().map(|table| table.name) {
+            let table_present = is_present(table);
+            self.staged.for_each_row(table, |row| {
+                let row = Row::from_json(&row)?;
+                let new = !table_present || row_is_new(connection, table, &row)?;
+                plan.count(table, new.then_some(&row))
+            })?;
+        }
+        for table in PHYSICAL_TABLES.into_iter().filter(|table| is_present(table)) {
+            physical_rows(self.staged, table, &mut |row| {
+                let new = row_is_new(connection, table, &row)?;
+                plan.count(table, new.then_some(&row))
+            })?;
+        }
+        let private_present = is_present("provider_private_records");
+        for row in self.staged.private_records()? {
+            let key = Row::from_json(&row)?.values(&PRIVATE_RECORD_KEY)?;
+            if private_present
+                && exists(
+                    connection,
+                    "SELECT 1 FROM provider_private_records \
+                     WHERE session_id = ? AND attempt_id = ? AND source_order = ?",
+                    &[&key[0], &key[1], &key[2]],
+                )?
+            {
+                return Err(rejected(
                     "Portable recovery private record identity collision",
                     "portable_recovery_private_record_collision",
                 ));
             }
+            plan.inserted_count += 1;
+            plan.new_keys.push(NewKey {
+                table: "provider_private_records",
+                columns: &PRIVATE_RECORD_KEY,
+                values: key,
+            });
         }
-        plan.inserted_count += 1;
-        plan.new_keys.push(("provider_private_records".into(), keys.to_vec(), identity));
+        Ok(plan)
     }
-    Ok(plan)
+
+    /// Every staged row inserted or reused, then the rebuilt chunks and the private records: the
+    /// inserted and reused counts.
+    fn insert_graph(&self, connection: &Connection) -> StoreResult<(u64, u64)> {
+        let (mut inserted, mut reused) = (0u64, 0u64);
+        let mut count = |new: bool| if new { inserted += 1 } else { reused += 1 };
+        for table in INSERTION_ORDER {
+            self.staged.for_each_row(table, |row| {
+                count(insert_row(connection, table, &Row::from_json(&row)?)?);
+                Ok(())
+            })?;
+        }
+        for table in PHYSICAL_TABLES {
+            physical_rows(self.staged, table, &mut |row| {
+                count(insert_row(connection, table, &row)?);
+                Ok(())
+            })?;
+        }
+        let fields = crate::private_records::FIELDS;
+        let sql = format!(
+            "INSERT INTO provider_private_records ({}, agent_session_id, builder_session_id) VALUES ({}, ?, NULL)",
+            fields.join(", "),
+            vec!["?"; fields.len()].join(", ")
+        );
+        for row in self.staged.private_records()? {
+            let row = Row::from_json(&row)?;
+            let mut values = row.values(&fields)?;
+            // The last field is the status; an attempt still partial when exported was interrupted.
+            if let Some(status) = values.last_mut() {
+                if *status == Value::Text("partial".into()) {
+                    *status = Value::Text("interrupted".into());
+                }
+            }
+            values.push(row.get("session_id")?.clone());
+            connection.execute(&sql, rusqlite::params_from_iter(values.iter()))?;
+            inserted += 1;
+        }
+        Ok((inserted, reused))
+    }
+
+    fn insert_receipt(&self, connection: &Connection, result: &CampaignRecoveryResult) -> StoreResult<()> {
+        connection.execute(
+            "INSERT INTO campaign_recovery_receipts (recovery_id, campaign_id, semantic_payload_json, \
+             semantic_payload_sha256, archive_sha256, archive_byte_count, captured_revision, result_json) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            rusqlite::params![
+                self.id,
+                result.campaign_id,
+                self.payload_json,
+                self.payload_sha256,
+                result.archive_sha256,
+                result.byte_count,
+                result.captured_revision,
+                result_json(result),
+            ],
+        )?;
+        Ok(())
+    }
 }
 
-/// `_insert_row(connection, table, row)`: whether the row was new (and inserted).
 fn insert_row(connection: &Connection, table: &str, row: &Row) -> StoreResult<bool> {
     if !row_is_new(connection, table, row)? {
         return Ok(false);
     }
     let columns = projected_columns(table);
-    let placeholders = vec!["?"; columns.len()].join(", ");
-    let bound = bind(&row.values(columns)?)?;
-    let sql = format!("INSERT INTO \"{table}\" ({}) VALUES ({placeholders})", quoted(columns));
-    match connection.execute(&sql, rusqlite::params_from_iter(bound.iter())) {
+    let sql = format!(
+        "INSERT INTO \"{table}\" ({}) VALUES ({})",
+        quoted(columns),
+        vec!["?"; columns.len()].join(", ")
+    );
+    match connection.execute(&sql, rusqlite::params_from_iter(row.values(columns)?.iter())) {
         Ok(_) => Ok(true),
         Err(rusqlite::Error::SqliteFailure(error, _))
             if error.code == rusqlite::ErrorCode::ConstraintViolation =>
@@ -676,222 +699,80 @@ fn insert_row(connection: &Connection, table: &str, row: &Row) -> StoreResult<bo
     }
 }
 
-/// `insert_recovery_graph`'s table order: package prerequisites before the first table that
-/// names them, and the relations that refer back to the campaign's operations last.
-fn insertion_order() -> Vec<&'static str> {
-    let order = tables_in_order();
-    let owner_index = order.iter().position(|table| *table == "campaign_state_namespace_owners").unwrap_or(0);
-    let prerequisites = ["campaign_locks", "campaign_lock_memberships"];
-    let mut provisional: Vec<&str> = order[..owner_index].to_vec();
-    provisional.extend(prerequisites);
-    provisional.extend(order[owner_index..].iter().filter(|table| !prerequisites.contains(table)));
-    let package_prerequisites = [
-        "package_blobs",
-        "packages",
-        "package_dependencies",
-        "package_manifests",
-        "package_manifest_files",
-        "package_exact_dependencies",
-        "package_capabilities",
-        "package_tools",
-        "package_prompt_fragments",
-        "package_ui_surfaces",
-        "package_participant_artifacts",
-    ];
-    let mut deferred: Vec<&str> = package_prerequisites.to_vec();
-    deferred.extend([
-        "campaign_package_memberships",
-        "campaign_lifecycle_transitions",
-        "campaign_operations",
-        "campaign_continuity_records",
-        "pending_mechanics_actions",
-        "pending_mechanics_action_aliases",
-        "mechanics_choice_resolutions",
-    ]);
-    let insertion: Vec<&str> = provisional.into_iter().filter(|table| !deferred.contains(table)).collect();
-    let campaigns_index = insertion.iter().position(|table| *table == "campaigns").unwrap_or(0) + 1;
-    let mut package_index = campaigns_index;
-    for table in ["package_candidates", "package_staging", "package_activations", "campaign_locks"] {
-        if let Some(index) = insertion.iter().position(|name| *name == table) {
-            package_index = package_index.min(index);
-        }
-    }
-    let mut result: Vec<&str> = insertion[..package_index].to_vec();
-    result.extend(package_prerequisites);
-    result.push("campaign_package_memberships");
-    result.extend(&insertion[package_index..]);
-    result.extend([
-        "campaign_operations",
-        "campaign_continuity_records",
-        "campaign_lifecycle_transitions",
-        "pending_mechanics_actions",
-        "pending_mechanics_action_aliases",
-        "mechanics_choice_resolutions",
-    ]);
-    result
-}
-
-/// `insert_recovery_graph(connection, staged)`: every staged row inserted or reused, then the
-/// rebuilt chunks and the private records; the inserted and reused counts.
-fn insert_recovery_graph(connection: &Connection, staged: &StagedCampaignArchive) -> StoreResult<(u64, u64)> {
-    let (mut inserted, mut reused) = (0u64, 0u64);
-    let mut count = |new: bool| if new { inserted += 1 } else { reused += 1 };
-    for table in insertion_order() {
-        staged.for_each_row(table, |row| {
-            count(insert_row(connection, table, &Row::from_json(row))?);
-            Ok(())
-        })?;
-    }
-    for (table, _) in PHYSICAL_COLUMNS {
-        physical_rows(staged, table, &mut |row| {
-            count(insert_row(connection, table, &row)?);
-            Ok(())
-        })?;
-    }
-    for row in staged.private_records()? {
-        let row = Row::from_json(row);
-        let fields = crate::private_records::FIELDS;
-        let mut values = row.values(&fields)?;
-        let status = match row.get("status")? {
-            Cell::Json(Json::String(status)) if status == "partial" => Cell::Json(Json::from("interrupted")),
-            other => other.clone(),
-        };
-        let last = values.len() - 1;
-        values[last] = status;
-        values.push(row.get("session_id")?.clone());
-        let bound = bind(&values)?;
-        let sql = format!(
-            "INSERT INTO provider_private_records ({}, agent_session_id, builder_session_id) VALUES ({}, ?, NULL)",
-            fields.join(", "),
-            vec!["?"; fields.len()].join(", ")
-        );
-        connection.execute(&sql, rusqlite::params_from_iter(bound.iter()))?;
-        inserted += 1;
-    }
-    Ok((inserted, reused))
-}
-
-/// `insert_receipt(connection, ...)`.
-fn insert_receipt(
-    connection: &Connection,
-    recovery_id: &str,
-    payload_json: &str,
-    payload_sha256: &str,
-    result: &CampaignRecoveryResult,
-) -> StoreResult<()> {
-    connection.execute(
-        "INSERT INTO campaign_recovery_receipts (recovery_id, campaign_id, semantic_payload_json, \
-         semantic_payload_sha256, archive_sha256, archive_byte_count, captured_revision, result_json) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        rusqlite::params![
-            recovery_id,
-            result.campaign_id,
-            payload_json,
-            payload_sha256,
-            result.archive_sha256,
-            result.byte_count,
-            result.captured_revision,
-            result_json(result),
-        ],
-    )?;
-    Ok(())
-}
-
-/// `plan_keys_absent(connection, plan)`: whether none of the plan's new identities exists.
+/// Whether none of the plan's new identities exists.
 fn plan_keys_absent(connection: &Connection, plan: &RecoveryPlan) -> StoreResult<bool> {
     let present = present_tables(connection)?;
-    for (table, columns, values) in &plan.new_keys {
-        if !present.iter().any(|name| name == table) {
+    for key in &plan.new_keys {
+        if !present.iter().any(|name| name == key.table) {
             continue;
         }
-        let where_clause =
-            columns.iter().map(|column| format!("\"{column}\" = ?")).collect::<Vec<_>>().join(" AND ");
-        let bound = bind(values)?;
-        let mut statement = connection.prepare(&format!("SELECT 1 FROM \"{table}\" WHERE {where_clause}"))?;
-        if statement.exists(rusqlite::params_from_iter(bound.iter()))? {
+        let sql = format!("SELECT 1 FROM \"{}\" WHERE {}", key.table, where_equal(key.columns));
+        if connection.prepare(&sql)?.exists(rusqlite::params_from_iter(key.values.iter()))? {
             return Ok(false);
         }
     }
     Ok(true)
 }
 
-/// `CommandRejected("Portable recovery commit outcome is uncertain")`.
 fn outcome_uncertain() -> StoreError {
-    crate::error::rejected(
-        "Portable recovery commit outcome is uncertain",
-        "portable_recovery_commit_outcome_uncertain",
-    )
+    rejected("Portable recovery commit outcome is uncertain", "portable_recovery_commit_outcome_uncertain")
+}
+
+/// How far one recovery transaction got: its plan, and whether its commit began.
+#[derive(Default)]
+struct Progress {
+    plan: Option<RecoveryPlan>,
+    commit_started: bool,
 }
 
 impl AuthorityStore {
-    /// `campaign_recovery_hit(recovery_id=..., staged=...)`: the side-effect-free receipt lookup
-    /// before the campaign's lane is taken.
+    /// The receipt of an earlier recovery with this identity, read without side effects before
+    /// the campaign's lane is taken.
     pub fn campaign_recovery_hit(
         &self,
         recovery_id: &str,
         staged: &StagedCampaignArchive,
     ) -> StoreResult<Option<CampaignRecoveryResult>> {
-        let (payload_json, payload_sha256) = semantic_payload(recovery_id, staged)?;
-        let connection = self.connect_read_only()?;
-        lookup_receipt(&connection, recovery_id, &payload_json, &payload_sha256)
+        let recovery = Recovery::new(recovery_id, staged)?;
+        recovery.receipt(&self.connect_read_only()?)
     }
 
-    /// `recover_campaign(recovery_id=..., staged=...)`: the staged graph recovered in one
-    /// `BEGIN IMMEDIATE` transaction with its receipt. A recovery that may have committed is
-    /// resolved from durable authority, or refused as uncertain.
+    /// The staged graph recovered in one `BEGIN IMMEDIATE` transaction with its receipt. A
+    /// recovery that may have committed is resolved from durable authority, or refused as
+    /// uncertain.
     pub fn recover_campaign(
         &self,
         recovery_id: &str,
         staged: &StagedCampaignArchive,
     ) -> StoreResult<CampaignRecoveryResult> {
-        let (payload_json, payload_sha256) = semantic_payload(recovery_id, staged)?;
+        let recovery = Recovery::new(recovery_id, staged)?;
         let connection = self.connect()?;
-        let mut plan = None;
-        let mut commit_started = false;
-        let outcome = self.recovery_transaction(
-            &connection,
-            recovery_id,
-            staged,
-            &payload_json,
-            &payload_sha256,
-            &mut plan,
-            &mut commit_started,
-        );
-        let error = match outcome {
+        let mut progress = Progress::default();
+        let error = match self.recovery_transaction(&connection, &recovery, &mut progress) {
             Ok(result) => return Ok(result),
             Err(error) => error,
         };
-        if !commit_started {
+        if !progress.commit_started {
             if !connection.is_autocommit() {
                 let _ = connection.execute_batch("ROLLBACK");
             }
             return Err(error);
         }
-        // Commit and acknowledgement failures are resolved only from durable read-only
-        // authority, after the uncertain connection is closed.
+        // A failed commit or acknowledgement is resolved only from durable read-only authority,
+        // after the uncertain connection is closed.
         drop(connection);
-        match self.resolve_recovery_commit(recovery_id, &payload_json, &payload_sha256, staged, plan.as_ref())
-        {
-            Ok(Some(result)) => Ok(result),
-            Ok(None) => Err(error),
-            Err(error) => Err(error),
-        }
+        self.resolve_recovery_commit(&recovery, progress.plan.as_ref())?.ok_or(error)
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn recovery_transaction(
         &self,
         connection: &Connection,
-        recovery_id: &str,
-        staged: &StagedCampaignArchive,
-        payload_json: &str,
-        payload_sha256: &str,
-        plan_out: &mut Option<RecoveryPlan>,
-        commit_started: &mut bool,
+        recovery: &Recovery<'_>,
+        progress: &mut Progress,
     ) -> StoreResult<CampaignRecoveryResult> {
         connection.execute_batch("BEGIN IMMEDIATE")?;
         let version = crate::verify::verify_exact_schema_identity(connection, None)?;
-        if let Some(replay) = lookup_receipt(connection, recovery_id, payload_json, payload_sha256)? {
+        if let Some(replay) = recovery.receipt(connection)? {
             connection.execute_batch("ROLLBACK")?;
             return Ok(replay);
         }
@@ -900,25 +781,27 @@ impl AuthorityStore {
         if version == CAMPAIGN_SCHEMA_VERSION {
             crate::f5::verify_f5_campaign_authority(connection)?;
         }
-        plan_recovery(connection, staged)?;
+        // Planned before the migration so a collision refuses without migrating, and again after
+        // it against the migrated schema.
+        recovery.plan(connection)?;
         self.ensure_campaign_schema(connection)?;
         if schema::schema_identity_of(connection)? != *Known::Effort.identity() {
             return Err(schema_identity("Portable recovery schema ownership is not exact"));
         }
-        let plan = plan_out.insert(plan_recovery(connection, staged)?);
-        // The migration and every semantic insert share this same transaction.
+        let plan = progress.plan.insert(recovery.plan(connection)?);
         connection.execute_batch("PRAGMA defer_foreign_keys = ON")?;
-        let (inserted, reused) = insert_recovery_graph(connection, staged)?;
+        let (inserted, reused) = recovery.insert_graph(connection)?;
         if inserted != plan.inserted_count || reused != plan.reused_count {
             return Err(schema_identity("Portable recovery collision plan drifted"));
         }
+        let staged = recovery.staged;
         let result = CampaignRecoveryResult {
             campaign_id: staged.campaign_id.clone(),
             captured_revision: staged.captured_revision,
             archive_sha256: staged.archive_sha256.clone(),
             byte_count: staged.byte_count,
         };
-        insert_receipt(connection, recovery_id, payload_json, payload_sha256, &result)?;
+        recovery.insert_receipt(connection, &result)?;
         crate::verify::verify_exact_schema_identity(connection, Some(CAMPAIGN_SCHEMA_VERSION))?;
         crate::stored::verify_stored_authority(connection)?;
         crate::packages::verify_package_authority(connection)?;
@@ -927,7 +810,7 @@ impl AuthorityStore {
         if let Some(fault) = &self.faults.before_recovery_commit {
             fault()?;
         }
-        *commit_started = true;
+        progress.commit_started = true;
         connection.execute_batch("COMMIT")?;
         if let Some(fault) = &self.faults.after_recovery_commit {
             fault()?;
@@ -935,31 +818,20 @@ impl AuthorityStore {
         Ok(result)
     }
 
-    /// `_resolve_recovery_commit_ambiguity`: the receipt's result if the recovery committed,
-    /// `None` if nothing it would have written exists, and otherwise the uncertain refusal. A
-    /// failure while reading is uncertain too.
+    /// The receipt's result if the recovery committed, `None` if nothing it would have written
+    /// exists, and otherwise (or on any failure while reading) the uncertain refusal.
     fn resolve_recovery_commit(
         &self,
-        recovery_id: &str,
-        payload_json: &str,
-        payload_sha256: &str,
-        staged: &StagedCampaignArchive,
+        recovery: &Recovery<'_>,
         plan: Option<&RecoveryPlan>,
     ) -> StoreResult<Option<CampaignRecoveryResult>> {
         let read = || -> StoreResult<Option<CampaignRecoveryResult>> {
             let connection = self.connect_read_only()?;
-            if let Some(receipt) = lookup_receipt(&connection, recovery_id, payload_json, payload_sha256)? {
+            if let Some(receipt) = recovery.receipt(&connection)? {
                 verify_recovery_receipts(&connection)?;
                 return Ok(Some(receipt));
             }
-            let campaign_absent = named_rows(
-                &connection,
-                "SELECT 1 FROM campaigns WHERE campaign_id = ?",
-                &[&staged.campaign_id],
-            )?
-            .1
-            .is_empty();
-            if campaign_absent {
+            if !recovery.campaign_exists(&connection)? {
                 if let Some(plan) = plan {
                     if plan_keys_absent(&connection, plan)? {
                         return Ok(None);
@@ -968,7 +840,49 @@ impl AuthorityStore {
             }
             Err(outcome_uncertain())
         };
-        // Python re-raises only its own `CommandRejected`, which here is the uncertain refusal.
         read().map_err(|_| outcome_uncertain())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{same, sql_value, INSERTION_ORDER};
+    use crate::campaign_archive::TABLES;
+    use rusqlite::types::Value;
+    use serde_json::json;
+
+    #[test]
+    fn the_insert_order_names_every_recovered_table_once() {
+        let mut ordered: Vec<&str> = INSERTION_ORDER.to_vec();
+        ordered.sort_unstable();
+        let mut archived: Vec<&str> = TABLES.iter().map(|table| table.name).collect();
+        archived.sort_unstable();
+        assert_eq!(ordered, archived);
+    }
+
+    #[test]
+    fn staged_values_are_read_as_sqlite_stores_them() {
+        // A staged `true` is the stored integer 1, so it matches a saved 1.
+        assert_eq!(sql_value(&json!(true)).unwrap(), Value::Integer(1));
+        assert_eq!(sql_value(&json!(7)).unwrap(), Value::Integer(7));
+        assert_eq!(sql_value(&json!(1.5)).unwrap(), Value::Real(1.5));
+        assert_eq!(sql_value(&json!("a")).unwrap(), Value::Text("a".into()));
+        assert_eq!(sql_value(&json!(null)).unwrap(), Value::Null);
+        for unstorable in [json!([1]), json!({"a": 1}), json!(u64::MAX)] {
+            let refusal = sql_value(&unstorable).unwrap_err().rejection().unwrap();
+            assert_eq!(refusal.code, "portable_export_invalid_authority_schema", "{unstorable}");
+        }
+    }
+
+    #[test]
+    fn an_integer_and_an_integral_real_are_the_same_value() {
+        // A saved 1 matches a staged 1.0, as SQLite's own `=` compares them.
+        assert!(same(&Value::Integer(1), &Value::Real(1.0)));
+        assert!(same(&Value::Real(-3.0), &Value::Integer(-3)));
+        assert!(!same(&Value::Integer(1), &Value::Real(1.5)));
+        assert!(!same(&Value::Integer(i64::MAX), &Value::Real(2f64.powi(63))));
+        assert!(!same(&Value::Integer(1), &Value::Text("1".into())));
+        assert!(same(&Value::Null, &Value::Null));
+        assert!(same(&Value::Blob(vec![1]), &Value::Blob(vec![1])));
     }
 }

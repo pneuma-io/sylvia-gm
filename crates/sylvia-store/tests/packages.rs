@@ -1,9 +1,8 @@
-//! Paired runs for package installation (`tests/vectors/packages`, written by
-//! `generate_package_runs.py`): staging, publication, the candidate and manifest reads, damage
-//! between operations and the startup verifier on reopen. From Python's starting database, the
-//! Rust store runs each run's operations on archives admitted by lane 1's
-//! `admit_package_archive`, and must give Python's outcomes (and, where marked, a database that
-//! dumps the same).
+//! Recorded runs for package installation (`tests/vectors/packages`, recorded from 0.4.1):
+//! staging, publication, the candidate and manifest reads, damage between operations and the
+//! startup verifier on reopen. From each run's recorded starting database, the store runs the
+//! operations on admitted archives and must give the recorded outcomes (and, where marked, a
+//! database that dumps the same).
 
 mod common;
 
@@ -83,7 +82,8 @@ fn run(state: &mut Run, op: &Json) -> StoreResult<Json> {
     match kind {
         "sql" => {
             let connection = rusqlite::Connection::open(&state.database).unwrap();
-            // Python's `sqlite3` leaves foreign keys off; rusqlite's bundled SQLite turns them on.
+            // The damage was recorded with foreign keys off; rusqlite's bundled SQLite turns them
+            // on.
             connection.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
             connection.execute_batch(&text(op, "statement")).unwrap();
             return Ok(Json::Null);
@@ -154,16 +154,14 @@ fn check(label: &str, got: StoreResult<Json>, want: &Json) {
             assert_eq!(message, want["message"].as_str().unwrap(), "{label}: fault");
         }
         (Err(error), Some(kind)) => {
-            let Some(coded) = error.rejection() else {
-                panic!("{label}: Rust fault {error:?}, Python {want}")
-            };
+            let Some(coded) = error.rejection() else { panic!("{label}: fault {error:?}, recorded {want}") };
             assert_eq!(coded.error_type, kind.as_str(), "{label}: type");
-            // Python's ValueError carries no code; its owner replies `command_rejected`.
+            // A value refusal carries no code; the owner replies `command_rejected`.
             let code = want["code"].as_str().unwrap_or("command_rejected");
             assert_eq!(coded.code, code, "{label}: code");
             assert_eq!(coded.message, want["message"].as_str().unwrap(), "{label}: message");
         }
-        (got, _) => panic!("{label}: Rust {got:?}, Python {want}"),
+        (got, _) => panic!("{label}: got {got:?}, recorded {want}"),
     }
 }
 
@@ -183,7 +181,11 @@ fn every_package_run_matches_python() {
             let outcome = run(&mut state, op);
             check(&format!("{name} #{index} {}", op["op"]), outcome, want);
             if state.store.is_none() {
-                assert_eq!(index + 1, outcomes.len(), "{name}: Python stopped where the reopen failed");
+                assert_eq!(
+                    index + 1,
+                    outcomes.len(),
+                    "{name}: the recorded run stopped where the reopen failed"
+                );
                 break;
             }
         }
@@ -197,7 +199,10 @@ fn every_package_run_matches_python() {
                 sylvia_compare::diff::normalise(&sylvia_compare::dbdump::dump(path).unwrap(), &rules).unwrap()
             };
             let differences = sylvia_compare::diff::compare(&dump(&python), &dump(&database), 20);
-            assert!(differences.is_empty(), "{name}: database differs from Python's: {differences:#?}");
+            assert!(
+                differences.is_empty(),
+                "{name}: database differs from the recorded one: {differences:#?}"
+            );
         }
     }
 }
@@ -223,8 +228,8 @@ fn row_values(connection: &rusqlite::Connection, query: &str) -> Json {
     Json::Array(rows.map(|row| Json::Array(row.unwrap())).collect())
 }
 
-/// Migration 5's participant backfill, function-level: Python's `migrate_v4_participants` and
-/// the Rust one on the same schema-4 database with the Riichi closure and legacy rows.
+/// Migration 5's participant backfill, function-level, against the recorded result on a schema-4
+/// database with the Riichi closure and legacy rows.
 #[test]
 fn participant_backfill_matches_python() {
     let record = common::read_json("tests/vectors/packages/package_runs.json");
@@ -235,7 +240,8 @@ fn participant_backfill_matches_python() {
         let database = folder.join("authority.sqlite3");
         std::fs::write(&database, &base).unwrap();
         let connection = rusqlite::Connection::open(&database).unwrap();
-        // Python's `sqlite3` leaves foreign keys off; rusqlite's bundled SQLite turns them on.
+        // The damage was recorded with foreign keys off; rusqlite's bundled SQLite turns them
+        // on.
         connection.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
         for statement in case["sql"].as_array().unwrap() {
             connection.execute_batch(statement.as_str().unwrap()).unwrap();
@@ -248,7 +254,7 @@ fn participant_backfill_matches_python() {
                 assert_eq!(coded.error_type, want["error"].as_str(), "{name}: type");
                 assert_eq!(coded.message, want["message"].as_str().unwrap(), "{name}: message");
             }
-            (got, _) => panic!("{name}: Rust {got:?}, Python {want}"),
+            (got, _) => panic!("{name}: got {got:?}, recorded {want}"),
         }
         let rows = json!({
             "participants": row_values(&connection, "SELECT * FROM participants ORDER BY campaign_id, participant_id"),

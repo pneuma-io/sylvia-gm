@@ -1,16 +1,14 @@
-//! Bounded package reads for read-only application queries (lane 1's library sources):
-//! `SQLiteAuthorityStore.package_file_paths` and `package_file_bytes`, and `AuthorityOwner`'s
-//! `package_file_paths`, `package_text_file`, `package_record` and `package_label`.
+//! Bounded package reads for read-only application queries (the library sources): file paths, file
+//! bytes and text, and package records and labels.
 //!
-//! Python opens a connection for each `package_file_bytes` call. Opening one costs about as much
-//! as reading a small file, so a caller reading many files in one store call (the knowledge
-//! search reads every text file of its packages) reads them through one [`PackageFileReader`].
-//! The answers are the same: each read is its own autocommit statement, and an installed
-//! package's files and blobs never change.
+//! Opening a connection costs about as much as reading a small file, so a caller reading many files
+//! in one store call (the knowledge search reads every text file of its packages) reads them
+//! through one [`PackageFileReader`]. The answers are the same as one connection per read: each
+//! read is its own autocommit statement, and an installed package's files and blobs never change.
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::parse_canonical;
-use crate::error::{value_error, StoreError, StoreResult};
+use crate::error::{rejected, value_error, StoreError, StoreResult};
 use crate::handle::StoreHandle;
 use crate::json_text::json_string;
 use crate::packages::{exact_manifest, verify_blob};
@@ -19,18 +17,13 @@ use rusqlite::Connection;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::owned_payload;
 
-/// `AuthorityOwner.package_file_paths`'s default bound.
+/// The default bound on listed package files.
 pub const DEFAULT_MAXIMUM_FILES: i64 = 512;
-/// `AuthorityOwner.package_text_file`'s default bound.
+/// The default bound on a package text file's bytes.
 pub const DEFAULT_MAXIMUM_BYTES: i64 = 64 * 1024;
 
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
-}
-
 impl AuthorityStore {
-    /// `package_file_paths`: one exact package's portable paths, in order, refused when there are
-    /// more than `maximum_files`.
+    /// One exact package's portable paths, in order; more than `maximum_files` is refused.
     pub fn package_file_paths(
         &self,
         package_id: &str,
@@ -41,7 +34,8 @@ impl AuthorityStore {
         if maximum_files < 1 {
             return Err(value_error("Package file limit must be positive"));
         }
-        // Python binds `maximum_files + 1`; past SQLite's integer range its `sqlite3` refuses.
+        // One more than the limit is read to detect overflow; past SQLite's integer range that is a
+        // fault.
         let limit = maximum_files
             .checked_add(1)
             .ok_or_else(|| StoreError::Other("Python int too large to convert to SQLite INTEGER".into()))?;
@@ -61,8 +55,7 @@ impl AuthorityStore {
         rows.iter().map(|row| stored_text(&row[0])).collect::<StoreResult<_>>()
     }
 
-    /// `package_file_bytes`: one exact package file under a byte bound, or `None` when the
-    /// package has no such path.
+    /// One exact package file under a byte bound, or `None` when the package has no such path.
     pub fn package_file_bytes(
         &self,
         package_id: &str,
@@ -82,10 +75,9 @@ impl AuthorityStore {
         Ok(PackageFileReader { connection: self.connect()?, _store: self })
     }
 
-    /// `AuthorityOwner.package_text_file`: one exact package file as UTF-8 (pass
-    /// [`DEFAULT_MAXIMUM_BYTES`] for Python's default). A missing path and text that is not
-    /// UTF-8 are `CommandRejected`. For synchronous callers on the store thread, such as lane 1's
-    /// library sources; [`StoreHandle::package_text_file`] is the same read.
+    /// One exact package file as UTF-8 (pass [`DEFAULT_MAXIMUM_BYTES`] for the default). A missing
+    /// path and text that is not UTF-8 are refused. For synchronous callers on the store thread,
+    /// such as the library sources; [`StoreHandle::package_text_file`] is the same read.
     pub fn package_text_file(
         &self,
         package_id: &str,
@@ -109,7 +101,7 @@ impl AuthorityStore {
         parse_canonical(&manifest.canonical_json)
     }
 
-    /// `AuthorityOwner.package_record`: one exact installed package record.
+    /// One exact installed package record.
     pub fn package_record(
         &self,
         package_id: &str,
@@ -119,8 +111,7 @@ impl AuthorityStore {
         Ok(owned_payload(&self.manifest_record(package_id, version, content_sha256)?)?)
     }
 
-    /// `AuthorityOwner.package_label`: `str(record["metadata"]["label"])`. A record without one is
-    /// Python's uncaught `KeyError` or `TypeError`.
+    /// The record's `metadata.label`. A record without one is a fault.
     pub fn package_label(
         &self,
         package_id: &str,
@@ -187,8 +178,7 @@ impl PackageFileReader<'_> {
 }
 
 impl StoreHandle {
-    /// `AuthorityOwner.package_file_paths` (`_operation()` around the store's read; pass
-    /// [`DEFAULT_MAXIMUM_FILES`] for Python's default).
+    /// The store's read as an owner operation (pass [`DEFAULT_MAXIMUM_FILES`] for the default).
     pub async fn package_file_paths(
         &self,
         package_id: &str,
@@ -202,8 +192,7 @@ impl StoreHandle {
         self.call(move |store| store.package_file_paths(&package_id, &version, &sha256, maximum_files)).await
     }
 
-    /// `AuthorityOwner.package_text_file` ([`AuthorityStore::package_text_file`] on the store
-    /// thread).
+    /// [`AuthorityStore::package_text_file`] on the store thread.
     pub async fn package_text_file(
         &self,
         package_id: &str,
@@ -219,7 +208,7 @@ impl StoreHandle {
             .await
     }
 
-    /// `AuthorityOwner.package_record` ([`AuthorityStore::package_record`] on the store thread).
+    /// [`AuthorityStore::package_record`] on the store thread.
     pub async fn package_record(
         &self,
         package_id: &str,
@@ -232,7 +221,7 @@ impl StoreHandle {
         self.call(move |store| store.package_record(&package_id, &version, &sha256)).await
     }
 
-    /// `AuthorityOwner.package_label` ([`AuthorityStore::package_label`] on the store thread).
+    /// [`AuthorityStore::package_label`] on the store thread.
     pub async fn package_label(
         &self,
         package_id: &str,

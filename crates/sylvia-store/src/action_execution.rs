@@ -1,14 +1,12 @@
-//! The store reads and writes an action's execution makes before its commit, from
-//! `sqlite_authority.py`: `action_basis`, `declared_package_tool`, `mechanic_mutations_are_owned`
-//! (with `_validate_participant_mutations` and `sqlite_packages.participant_owner_is_current`, which
-//! `commit_action` checks again), and `bind_transport_alias`. The pending mechanics choices are
-//! [`crate::mechanics_choices`].
+//! The store reads and writes an action's execution makes before its commit: the action basis,
+//! the declared package tool, whether the mutations are owned (which the commit checks again),
+//! and the transport alias. The pending mechanics choices are [`crate::mechanics_choices`].
 
 use crate::actions::{owner_for_mutation, validate_participant_mutations, MutationActor};
 use crate::authority_store::AuthorityStore;
-use crate::error::{authority_coded, rejected, StoreError, StoreResult};
+use crate::error::{idempotency_conflict, rejected, StoreError, StoreResult};
 use crate::json_text::load_payload;
-use crate::rows::{named_rows, stored_text, value_int, Named};
+use crate::rows::{named_rows, stored_text, Named};
 use crate::schema::CAMPAIGN_SCHEMA_VERSION;
 use rusqlite::types::Value;
 use sylvia_domain::authority::{
@@ -16,7 +14,7 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::package_library::ToolDeclaration;
 
-/// `ActionBasis`: what an action is admitted against.
+/// What an action is admitted against.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActionBasis {
     pub campaign: CampaignRecord,
@@ -24,10 +22,6 @@ pub struct ActionBasis {
     pub state: sylvia_base::JsonMap,
     pub package_lock: PackageLock,
     pub participants: Vec<Participant>,
-}
-
-fn idempotency_conflict(message: &str) -> StoreError {
-    StoreError::Coded(authority_coded("IdempotencyConflict", message))
 }
 
 fn receipt(campaign_id: &str, action_id: &str, row: &Named<'_>) -> StoreResult<ActionReceipt> {
@@ -38,14 +32,12 @@ fn receipt(campaign_id: &str, action_id: &str, row: &Named<'_>) -> StoreResult<A
         status: ActionStatus::parse(&status)
             .ok_or_else(|| crate::error::value_error(format!("'{status}' is not a valid ActionStatus")))?,
         result: load_payload(&row.text("result_json")?)?,
-        resulting_revision: value_int(row.get("resulting_revision")?)
-            .ok_or_else(|| crate::error::value_error("invalid literal for int()"))?,
+        resulting_revision: row.int("resulting_revision")?,
     })
 }
 
 impl AuthorityStore {
-    /// `action_basis(campaign_id, turn_id)`: the campaign, its TURN's status, its state, its
-    /// lock and its participants.
+    /// The campaign, its TURN's status, its state, its lock and its participants.
     pub fn action_basis(&self, campaign_id: &str, turn_id: &str) -> StoreResult<ActionBasis> {
         let connection = self.connect()?;
         let (columns, campaigns) =
@@ -82,7 +74,6 @@ impl AuthorityStore {
         Ok(ActionBasis { campaign, turn_status, state, package_lock, participants })
     }
 
-    /// `declared_package_tool(package_id, version, sha256, tool_name)`.
     pub fn declared_package_tool(
         &self,
         package_id: &str,
@@ -93,10 +84,10 @@ impl AuthorityStore {
         crate::catalog_reads::declared_tool(&self.connect()?, (package_id, version, sha256, tool_name))
     }
 
-    /// `mechanic_mutations_are_owned(...)`: whether every captured state mutation's namespace is
-    /// the acting package's to write, and every live character replacement keeps its owning exact
-    /// Ruleset and schema (`_validate_participant_mutations`). A campaign schema behind the current
-    /// one is advanced first when there are either, as Python does.
+    /// Whether every captured state mutation's namespace is the acting package's to write, and
+    /// every live character replacement keeps its owning exact Ruleset and schema
+    /// (`actions::validate_participant_mutations`). A campaign schema behind the current
+    /// one is advanced first when there are either.
     pub fn mechanic_mutations_are_owned(
         &self,
         campaign_id: &str,
@@ -132,7 +123,7 @@ impl AuthorityStore {
         }
     }
 
-    /// `bind_transport_alias(...)`: a new transport key reserved for a durable action's replay.
+    /// A new transport key reserved for a durable action's replay.
     pub fn bind_transport_alias(
         &self,
         campaign_id: &str,
@@ -195,7 +186,7 @@ impl AuthorityStore {
     }
 }
 
-/// Whether a Python class is `CommandRejected` or one of its subclasses (`errors.py`). Every
+/// Whether an error class is `CommandRejected` or one of its subclasses. Every
 /// store rejection carries its class (`DomainError::rejection` always sets it), so an untyped
 /// coded error is not one, and propagates.
 fn is_command_rejected(error_type: Option<&str>) -> bool {
