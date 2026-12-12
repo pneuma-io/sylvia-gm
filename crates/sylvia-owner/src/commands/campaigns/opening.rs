@@ -32,10 +32,14 @@ pub async fn handle_player_projection(ctx: &DispatchContext, params: &JsonMap) -
 
 /// `handle_snapshot` and `handle_display_snapshot`: the desktop's snapshot of a campaign
 /// (`AuthorityOwner.desktop_snapshot`), complete or, for `display_snapshot`, display-only.
-pub async fn handle_snapshot(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub async fn handle_snapshot(
+    ctx: &DispatchContext,
+    method: crate::method::Method,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     use sylvia_app::authority::snapshots::{desktop_snapshot, DesktopSnapshot};
     let campaign_id = required(params, "campaign_id")?;
-    let display_only = ctx.method == "display_snapshot";
+    let display_only = method == crate::method::Method::DisplaySnapshot;
     match desktop_snapshot(&ctx.store, &campaign_id, display_only).await.map_err(store_error)? {
         DesktopSnapshot::Full(snapshot) => crate::owner_json::snapshot_value(&snapshot),
         DesktopSnapshot::Display(snapshot) => crate::owner_json::display_snapshot_value(&snapshot),

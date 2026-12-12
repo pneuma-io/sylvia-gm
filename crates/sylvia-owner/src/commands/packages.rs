@@ -59,7 +59,11 @@ pub async fn handle_compare_package_candidates(ctx: &DispatchContext, params: &J
 /// `exports/<export_id>.sylvia-gm-package` under the storage root. As in Python, the target is
 /// opened (and truncated) before `candidate_id` is read, and a failed export leaves what was
 /// written. The file command also answers with the archive's resolved path.
-pub async fn handle_export_package_candidate(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub async fn handle_export_package_candidate(
+    ctx: &DispatchContext,
+    method: crate::method::Method,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     let export_id = required_artifact_id(params, "export_id")?;
     let exports = ctx.storage_root.join("exports");
     let target = exports.join(format!("{export_id}.sylvia-gm-package"));
@@ -72,7 +76,7 @@ pub async fn handle_export_package_candidate(ctx: &DispatchContext, params: &Jso
             .await
             .map_err(store_error)?;
     drop(stream);
-    if ctx.method != "export_package_candidate_file" {
+    if method != crate::method::Method::ExportPackageCandidateFile {
         return Ok(Json::Object(result));
     }
     let resolved = resolve_strict(&target).map_err(|error| os_error(&error))?;
@@ -343,12 +347,13 @@ pub async fn handle_install_package_file(ctx: &DispatchContext, params: &JsonMap
 /// with its own text; anything else keeps its reply.
 pub async fn handle_confirm_character_card_import(
     ctx: &DispatchContext,
+    method: crate::method::Method,
     params: &JsonMap,
 ) -> CodedResult<Json> {
     let invalid = |message: String| {
         CodedError::new("character_card_invalid", message).with_error_type("CommandRejected")
     };
-    let previewing = ctx.method == "preview_character_card_file";
+    let previewing = method == crate::method::Method::PreviewCharacterCardFile;
     let argument = required(params, if previewing { "source_path" } else { "source_sha256" })
         .map_err(|error| invalid(error.message))?;
     let storage_root = ctx.storage_root.clone();
@@ -442,12 +447,10 @@ mod tests {
             owner_id: "package-export-test".into(),
             storage_root: folder.clone(),
             handshake_verified: true,
-            method: String::new(),
             gm_system_prompt: None,
             leases: crate::leases::Leases::with_defaults(store.clone()),
             store,
             providers: None,
-            session_loop: None,
             campaign_loop: None,
             bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
                 sylvia_app::bundled_packages::BundledSources::from_repository_root(
@@ -460,11 +463,16 @@ mod tests {
         let mut failures = Vec::new();
         for (index, run) in record["runs"].as_array().unwrap().iter().enumerate() {
             let method = run["op"].as_str().unwrap();
-            let mut asked = context.clone();
-            asked.method = method.to_owned();
+            let asked = context.clone();
             let params = run["params"].as_object().unwrap().clone();
             let want = &run["outcome"];
-            let got = match crate::dispatch::dispatch(&asked, method, &params).await {
+            let got = match crate::dispatch::dispatch(
+                &asked,
+                crate::method::Method::parse(method).expect("a known method"),
+                &params,
+            )
+            .await
+            {
                 Ok(mut value) => {
                     if let Some(path) = value.get("artifact_path").and_then(Json::as_str).map(str::to_owned) {
                         let relative = std::path::Path::new(&path).strip_prefix(&root).unwrap().to_path_buf();
@@ -616,12 +624,10 @@ mod tests {
             owner_id: "plan-bundle-test".into(),
             storage_root: storage.clone(),
             handshake_verified: true,
-            method: "install_package_file".into(),
             gm_system_prompt: None,
             leases: crate::leases::Leases::with_defaults(store.clone()),
             store,
             providers: None,
-            session_loop: None,
             campaign_loop: None,
             bundled: std::sync::Arc::clone(&bundled),
             record_provider_warning: std::sync::Arc::new(|_: &str| {}),
@@ -640,37 +646,39 @@ mod tests {
                     std::fs::write(&path, data).unwrap();
                 }
             }
-            let got = match crate::dispatch::dispatch(&context, "install_package_file", &params).await {
-                Ok(mut value) => {
-                    if value.get("status").and_then(Json::as_str) == Some("repairable") {
-                        // `sha256(canonical([install_id, source_sha256, str(source)]))`.
-                        let digest = sylvia_base::hash::sha256_hex(std::fs::read(&source).unwrap());
-                        let expected = sylvia_base::hash::sha256_hex(
-                            sylvia_domain::package_library::canonical_json_bytes(&serde_json::json!([
-                                params["install_id"],
-                                digest,
-                                source.to_string_lossy()
-                            ])),
-                        );
-                        assert_eq!(value["repair_id"], expected.as_str(), "#{index} repair identity");
-                        value["repair_id"] = "<repair>".into();
+            let got =
+                match crate::dispatch::dispatch(&context, crate::method::Method::InstallPackageFile, &params)
+                    .await
+                {
+                    Ok(mut value) => {
+                        if value.get("status").and_then(Json::as_str) == Some("repairable") {
+                            // `sha256(canonical([install_id, source_sha256, str(source)]))`.
+                            let digest = sylvia_base::hash::sha256_hex(std::fs::read(&source).unwrap());
+                            let expected =
+                                sylvia_base::hash::sha256_hex(
+                                    sylvia_domain::package_library::canonical_json_bytes(&serde_json::json!(
+                                        [params["install_id"], digest, source.to_string_lossy()]
+                                    )),
+                                );
+                            assert_eq!(value["repair_id"], expected.as_str(), "#{index} repair identity");
+                            value["repair_id"] = "<repair>".into();
+                        }
+                        serde_json::json!({ "ok": value })
                     }
-                    serde_json::json!({ "ok": value })
-                }
-                Err(crate::dispatch_types::Failure::Rejected(error)) => {
-                    let code = if error.error_type == Some("OwnerProtocolError") {
-                        Json::Null
-                    } else {
-                        Json::from(error.code)
-                    };
-                    serde_json::json!({
-                        "error": error.error_type.unwrap_or("CommandRejected"),
-                        "code": code,
-                        "message": error.message,
-                    })
-                }
-                Err(other) => serde_json::json!({ "other": format!("{other:?}") }),
-            };
+                    Err(crate::dispatch_types::Failure::Rejected(error)) => {
+                        let code = if error.error_type == Some("OwnerProtocolError") {
+                            Json::Null
+                        } else {
+                            Json::from(error.code)
+                        };
+                        serde_json::json!({
+                            "error": error.error_type.unwrap_or("CommandRejected"),
+                            "code": code,
+                            "message": error.message,
+                        })
+                    }
+                    Err(other) => serde_json::json!({ "other": format!("{other:?}") }),
+                };
             let label = format!("#{index} {name}");
             if let Some(difference) = sylvia_base::testing::json_difference(&got, &run["outcome"]) {
                 failures.push(format!("{label}: {difference}"));

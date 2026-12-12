@@ -9,17 +9,21 @@ use sylvia_base::{CodedResult, Json, JsonMap};
 /// `append_campaign_sequel`: `campaign_id` and `session_id`, then the context; or `source_id` and
 /// the preview; or the append's own arguments in Python's keyword order, on lane 3's
 /// `campaign_sequels`.
-pub async fn handle_append_campaign_sequel(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub async fn handle_append_campaign_sequel(
+    ctx: &DispatchContext,
+    method: crate::method::Method,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     use sylvia_app::authority::campaign_sequels::{
         append_campaign_sequel, campaign_sequel_context, preview_campaign_sequel, CampaignSequelAppend,
     };
     let campaign_id = required(params, "campaign_id")?;
     let session_id = required(params, "session_id")?;
-    let answer = if ctx.method == "campaign_sequel_context" {
+    let answer = if method == crate::method::Method::CampaignSequelContext {
         campaign_sequel_context(&ctx.store, &campaign_id, &session_id).await
     } else {
         let source_id = required(params, "source_id")?;
-        if ctx.method == "preview_campaign_sequel" {
+        if method == crate::method::Method::PreviewCampaignSequel {
             preview_campaign_sequel(&ctx.store, &ctx.bundled, &campaign_id, &session_id, &source_id).await
         } else {
             let operation_id = required(params, "operation_id")?;
@@ -83,11 +87,15 @@ pub async fn handle_ready_campaign_catalog(ctx: &DispatchContext, _params: &Json
 /// `start_ready_campaign`: editable copies of a prepared party, or a started copy of the
 /// campaign. The start settles the Game Master's chat choices before anything is created
 /// (`display_name` is read after them, as in Python) and applies them once the copy is ready.
-pub async fn handle_customize_ready_campaign(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub async fn handle_customize_ready_campaign(
+    ctx: &DispatchContext,
+    method: crate::method::Method,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     let operation_id = required(params, "operation_id")?;
     let template_id = required(params, "template_id")?;
     let expected_content_sha256 = required(params, "expected_content_sha256")?;
-    if ctx.method == "customize_ready_campaign" {
+    if method == crate::method::Method::CustomizeReadyCampaign {
         let _operation = crate::commands::operation(ctx)?;
         let (storage_root, bundled) = (ctx.storage_root.clone(), std::sync::Arc::clone(&ctx.bundled));
         let reply = ctx

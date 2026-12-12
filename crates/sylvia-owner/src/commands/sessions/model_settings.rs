@@ -2,7 +2,7 @@
 //! Python: `interfaces/commands/sessions.py` and `local_owner._model_slash_command`.
 
 use super::common::{campaign_loop, config_json, once_pair, pending_once_model, protocol, session_fields};
-use crate::dispatch_types::{DispatchContext, Failure};
+use crate::dispatch_types::DispatchContext;
 use sylvia_base::text;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::session::SessionRecordFields;
@@ -309,24 +309,26 @@ pub async fn handle_switch_session_model(ctx: &DispatchContext, params: &JsonMap
 
 /// `_model_slash_command(user_text)`: the bounded `/model [reference] [--global]`
 /// command, as `(reference, mode)`, or `None` when the text is not one.
-pub fn model_slash_command(user_text: &str) -> Result<Option<(Option<String>, &'static str)>, Failure> {
+pub fn model_slash_command(user_text: &str) -> CodedResult<Option<(Option<String>, &'static str)>> {
     // `str.split()`: runs of Python whitespace, no empty parts.
     let parts: Vec<&str> = user_text.split(text::is_space).filter(|part| !part.is_empty()).collect();
     if parts.is_empty() || text::casefold(parts[0]) != "/model" {
         return Ok(None);
     }
     if parts.len() > 3 {
-        return Err(Failure::protocol("Model command accepts one model and one optional mode"));
+        return Err(crate::commands::params::protocol(
+            "Model command accepts one model and one optional mode",
+        ));
     }
     let flags: Vec<&str> = parts[1..].iter().copied().filter(|part| part.starts_with("--")).collect();
     let references: Vec<&str> = parts[1..].iter().copied().filter(|part| !part.starts_with("--")).collect();
     if flags.len() > 1 || references.len() > 1 {
-        return Err(Failure::protocol("Model command is ambiguous"));
+        return Err(crate::commands::params::protocol("Model command is ambiguous"));
     }
     let mode = match flags.first() {
         None => "current",
         Some(&"--global") => "global",
-        Some(_) => return Err(Failure::protocol("Model command mode is unsupported")),
+        Some(_) => return Err(crate::commands::params::protocol("Model command mode is unsupported")),
     };
     Ok(Some((references.first().map(|reference| (*reference).to_owned()), mode)))
 }

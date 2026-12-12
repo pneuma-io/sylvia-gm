@@ -571,7 +571,11 @@ pub async fn handle_export_campaign_plan_file(ctx: &DispatchContext, params: &Js
 /// `handle_export_campaign`, for both `export_campaign` and `export_campaign_file`: one portable
 /// archive published at `exports/<export_id>.sylvia-gm-campaign` under the storage root. The
 /// file command also answers with the archive's resolved path.
-pub async fn handle_export_campaign(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub async fn handle_export_campaign(
+    ctx: &DispatchContext,
+    method: crate::method::Method,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     let export_id = required_artifact_id(params, "export_id")?;
     let exports = ctx.storage_root.join("exports");
     let target = exports.join(format!("{export_id}.sylvia-gm-campaign"));
@@ -596,7 +600,7 @@ pub async fn handle_export_campaign(ctx: &DispatchContext, params: &JsonMap) -> 
     value.insert("captured_revision".into(), result.captured_revision.into());
     value.insert("archive_sha256".into(), result.archive_sha256.into());
     value.insert("byte_count".into(), result.byte_count.into());
-    if ctx.method != "export_campaign_file" {
+    if method != crate::method::Method::ExportCampaignFile {
         return Ok(Json::Object(value));
     }
     // `str(target.resolve(strict=True))`; a failure is an uncaught `OSError`.

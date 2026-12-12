@@ -153,7 +153,11 @@ pub async fn handle_retryable_interruption(ctx: &DispatchContext, params: &JsonM
 /// `handle_execute_player_action`, for `execute_player_action` and `preview_player_action`: a
 /// player's direct action from a saved result card's control, through lane 3's
 /// `direct_actions::player_action` (`preview_only` for the preview).
-pub async fn handle_execute_player_action(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub async fn handle_execute_player_action(
+    ctx: &DispatchContext,
+    method: crate::method::Method,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     use sylvia_app::authority::direct_actions::{player_action, PlayerActionAnswer, PlayerActionRequest};
     let source = params.get("source").cloned().unwrap_or(Json::Null);
     let selection = params.get("selection").cloned().unwrap_or(Json::Null);
@@ -173,7 +177,7 @@ pub async fn handle_execute_player_action(ctx: &DispatchContext, params: &JsonMa
         selection,
         session_id: Some(session_id),
         confirmation,
-        preview_only: ctx.method == "preview_player_action",
+        preview_only: method == crate::method::Method::PreviewPlayerAction,
     };
     match player_action(&ctx.store, &ctx.owner_id, &request).await.map_err(action_error)? {
         PlayerActionAnswer::Receipt(receipt) => {
@@ -226,7 +230,11 @@ pub async fn handle_action_sequence(ctx: &DispatchContext, params: &JsonMap) -> 
 /// `handle_compose_action_sequence`, for `compose_action_sequence` and `execute_action_sequence`:
 /// the shared arguments in Python's order, then the player's compose (`expected_revision`,
 /// `steps`) or execute (`confirmation`), never as the GM's agent.
-pub async fn handle_compose_action_sequence(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub async fn handle_compose_action_sequence(
+    ctx: &DispatchContext,
+    method: crate::method::Method,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     use sylvia_app::action_sequences::{
         compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest,
     };
@@ -236,7 +244,7 @@ pub async fn handle_compose_action_sequence(ctx: &DispatchContext, params: &Json
     let sequence_id = required(params, "sequence_id")?;
     let expected_version = required_nonnegative_int(params, "expected_version")?;
     let owner = AuthoritySequences::new(&ctx.store, &ctx.owner_id);
-    let result = if ctx.method == "compose_action_sequence" {
+    let result = if method == crate::method::Method::ComposeActionSequence {
         let expected_revision = required_nonnegative_int(params, "expected_revision")?;
         let request = ComposeRequest {
             campaign_id,
@@ -267,7 +275,11 @@ pub async fn handle_compose_action_sequence(ctx: &DispatchContext, params: &Json
 /// (lane 3's `direct_actions::panel_action_receipt`: the matching receipt or `null`), or
 /// `execute_panel_action` / `preview_panel_action`, which are `player_action` with a panel source
 /// (lane 3's `direct_actions::player_action`). Only execute reads `confirmation`.
-pub async fn handle_execute_panel_action(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+pub async fn handle_execute_panel_action(
+    ctx: &DispatchContext,
+    method: crate::method::Method,
+    params: &JsonMap,
+) -> CodedResult<Json> {
     use sylvia_app::authority::direct_actions::{player_action, PlayerActionRequest};
     let campaign_id = required(params, "campaign_id")?;
     let surface_id = required(params, "surface_id")?;
@@ -276,7 +288,7 @@ pub async fn handle_execute_panel_action(ctx: &DispatchContext, params: &JsonMap
     let expected_revision = required_nonnegative_int(params, "expected_revision")?;
     let selection = optional_payload(params, "selection")?;
     let session_id = crate::commands::params::optional_text(params, "session_id")?;
-    if ctx.method == "panel_action_receipt" {
+    if method == crate::method::Method::PanelActionReceipt {
         use sylvia_app::authority::direct_actions::{panel_action_receipt, PanelActionReceipt};
         let request = PanelActionReceipt {
             campaign_id,
@@ -292,7 +304,7 @@ pub async fn handle_execute_panel_action(ctx: &DispatchContext, params: &JsonMap
             Some(answer) => answer_value(answer),
         };
     }
-    let preview_only = ctx.method == "preview_panel_action";
+    let preview_only = method == crate::method::Method::PreviewPanelAction;
     let confirmation =
         if preview_only { None } else { crate::commands::params::optional_text(params, "confirmation")? };
     let mut source = JsonMap::new();
