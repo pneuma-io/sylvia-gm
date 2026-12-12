@@ -161,10 +161,11 @@ pub fn read_user_settings(seal: &dyn Seal, path: &Path) -> Result<Data, ConfigFa
     let unreadable = || ConfigFailure::config("The local provider settings file could not be read");
     let bytes = std::fs::read(path).map_err(|_| unreadable())?;
     let text = yaml::read_text(&bytes).map_err(ConfigFailure::NotUtf8File)?;
+    // Broken YAML can't be read; a value it can't build is refused with its place in the file.
     let loaded = match yaml::safe_load(&text) {
         Ok(loaded) => loaded,
-        Err(error) if error.is_yaml_error() => return Err(unreadable()),
-        Err(error) => return Err(ConfigFailure::Yaml(error)),
+        Err(error @ yaml::YamlError::Value(_)) => return Err(ConfigFailure::Yaml(error)),
+        Err(_) => return Err(unreadable()),
     };
     let document = match loaded.to_data() {
         Ok(None) | Ok(Some(Data::None)) => return Ok(Data::Dict(Vec::new())),

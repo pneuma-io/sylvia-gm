@@ -1,680 +1,469 @@
-//! Nodes to values.
+//! Nodes to values, with YAML 1.1's types and merge keys.
 //!
-//! Containers are built in two steps: the empty list, mapping or set is created and recorded
-//! first, and filled later (after the rest of the document, or at once for a "deep"
-//! construction). That order decides which container an alias gets and which error a broken
-//! document reports first, and the YAML vectors pin both.
-//!
-//! Sylvia's bounded loaders replace `construct_document`, `flatten_mapping` or
-//! `construct_mapping`. [`Hooks`] holds those replacements as functions; each receives the
-//! constructor and can call the base behaviour (`base_*`).
+//! A container is recorded before it is filled, so every alias of a node is the same
+//! container ([`ObjectId`]) and a document may contain itself.
 
-use super::compose::{Node, NodeGraph, NodeId, NodeKind, STR_TAG};
-use super::error::{Mark, MarkedError, MarkedKind, YamlError};
+use super::error::{At, YamlError};
+use super::parse::{whole, Document, NodeGraph, NodeId, NodeKind, IMPLICIT_FLOAT, INT_PATTERN};
 use super::value::{fresh_float, key_eq, Date, DateTime, Loaded, Object, ObjectId, Value, SHARED_NAN};
-use crate::text::{self, repr, IntParseError};
+use crate::text::INT_RANGE_MESSAGE;
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-type ConstructResult<T> = Result<T, YamlError>;
-
-pub type DocumentHook = fn(&mut Constructor, NodeId) -> Result<Option<Value>, YamlError>;
-pub type FlattenHook = fn(&mut Constructor, NodeId) -> Result<(), YamlError>;
-pub type MappingHook = fn(&mut Constructor, NodeId, bool) -> Result<Vec<(Value, Value)>, YamlError>;
-
-/// A loader's replacements for constructor steps. `None` keeps the base behaviour.
-#[derive(Clone, Copy, Default)]
-pub struct Hooks {
-    /// The bounded loaders check the node graph first, then call
-    /// [`Constructor::base_construct_document`].
-    pub construct_document: Option<DocumentHook>,
-    /// Calls [`Constructor::base_flatten_mapping`] for the base behaviour.
-    pub flatten_mapping: Option<FlattenHook>,
-    /// Returns the mapping's pairs in order, a later duplicate key replacing an earlier value.
-    /// Calls [`Constructor::base_construct_mapping`] for the base behaviour.
-    pub construct_mapping: Option<MappingHook>,
-    /// Build timestamps, binary data, sets, omaps and pairs, which no Sylvia value can hold,
-    /// instead of refusing them. Only Sylvia's own configuration and the provider
-    /// settings file set it (`safe_load`, `safe_load_stream`): a hand-edited value there is
-    /// refused by the entry that holds it, so the rest of the file still reads. Package
-    /// runtimes and Ruleset sources, read with `load`, refuse them while loading.
-    pub read_unread_types: bool,
+/// How a caller reads a document.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Options {
+    pub keys: Keys,
+    /// Build dates and times, binary data, sets, omaps and pairs, which no Sylvia value holds,
+    /// instead of refusing them. Configuration and the hand-edited provider settings file set
+    /// it, so a value there is refused by the entry holding it and the rest of the file reads.
+    pub unread_types: bool,
 }
 
-#[derive(Debug, Clone, Copy)]
-enum Fill {
-    Seq(NodeId, ObjectId),
-    Map(NodeId, ObjectId),
-    Set(NodeId, ObjectId),
-    Omap(NodeId, ObjectId),
-    Pairs(NodeId, ObjectId),
+/// Which keys a mapping may have.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Keys {
+    /// Any value that can be a key. A repeated key keeps its first place and its last value,
+    /// merged keys included, so a mapping's own key overrides a merged one.
+    #[default]
+    LastWins,
+    /// Package runtimes: every key a mapping is written with is unique text (a merge key counts
+    /// as `<<`); keys its merges bring follow `LastWins`.
+    UniqueWrittenText,
+    /// Ruleset sources: every key is unique text once merges apply.
+    UniqueText,
 }
 
-/// One document's construction.
-pub struct Constructor<'g> {
-    /// The composed graph; `flatten_mapping` moves merge keys in it.
-    pub graph: &'g mut NodeGraph,
-    objects: Vec<Object>,
-    constructed: HashMap<NodeId, Value>,
-    recursive: HashSet<NodeId>,
-    pending: Vec<Fill>,
-    deep: bool,
-    hooks: Hooks,
-    /// Per-node flags a hook can use, for example to mark a mapping whose keys it checked.
-    pub flagged: HashSet<NodeId>,
-}
-
-fn constructor_error(
-    context: Option<&str>,
-    context_mark: Option<Mark>,
-    problem: String,
-    problem_mark: Mark,
-) -> YamlError {
-    YamlError::Marked(MarkedError::new(
-        MarkedKind::Constructor,
-        context.map(str::to_owned),
-        context_mark,
-        problem,
-        Some(problem_mark),
-    ))
-}
-
-impl<'g> Constructor<'g> {
-    /// A constructor over a composed graph.
-    pub fn new(graph: &'g mut NodeGraph, hooks: Hooks) -> Self {
-        Self {
-            graph,
+impl Document {
+    /// The document's value; `None` as the root for a text with no document.
+    pub fn construct(&self, options: Options) -> Result<Loaded, YamlError> {
+        let Some(root) = self.root else { return Ok(Loaded::default()) };
+        let mut constructor = Constructor {
+            graph: &self.graph,
+            options,
             objects: Vec::new(),
-            constructed: HashMap::new(),
-            recursive: HashSet::new(),
-            pending: Vec::new(),
-            deep: false,
-            hooks,
-            flagged: HashSet::new(),
+            built: HashMap::new(),
+            flattened: HashMap::new(),
+            flattening: HashSet::new(),
+        };
+        let root = constructor.value(root)?;
+        Ok(Loaded { root: Some(root), objects: constructor.objects })
+    }
+}
+
+struct Constructor<'g> {
+    graph: &'g NodeGraph,
+    options: Options,
+    objects: Vec<Object>,
+    built: HashMap<NodeId, Value>,
+    /// Each mapping's pairs with its merges applied.
+    flattened: HashMap<NodeId, Vec<(NodeId, NodeId)>>,
+    flattening: HashSet<NodeId>,
+}
+
+fn value_error(what: impl std::fmt::Display, at: &At) -> YamlError {
+    YamlError::Value(format!("{what} at {at}"))
+}
+
+/// A tag as a person writes it: `!!int` for YAML's own.
+fn short_tag(tag: &str) -> String {
+    tag.strip_prefix("tag:yaml.org,2002:").map_or_else(|| tag.to_owned(), |name| format!("!!{name}"))
+}
+
+impl Constructor<'_> {
+    fn at(&self, node: NodeId) -> &At {
+        &self.graph.node(node).at
+    }
+
+    fn kind_name(&self, node: NodeId) -> &'static str {
+        match self.graph.node(node).kind {
+            NodeKind::Scalar(_) => "a scalar",
+            NodeKind::Sequence(_) => "a sequence",
+            NodeKind::Mapping(_) => "a mapping",
         }
     }
 
-    /// The containers built so far.
-    pub fn into_objects(self) -> Vec<Object> {
-        self.objects
+    fn wrong_kind(&self, node: NodeId, needs: &str) -> YamlError {
+        let tag = short_tag(&self.graph.node(node).tag);
+        value_error(format!("{tag} needs {needs}, not {}", self.kind_name(node)), self.at(node))
     }
 
-    /// A container built so far.
-    pub fn object(&self, id: ObjectId) -> &Object {
-        &self.objects[id.0]
-    }
-
-    fn node(&self, id: NodeId) -> &Node {
-        self.graph.node(id)
-    }
-
-    /// The document's value, through the hook when one is set.
-    pub fn construct_document(&mut self, root: NodeId) -> ConstructResult<Option<Value>> {
-        match self.hooks.construct_document {
-            Some(hook) => hook(self, root),
-            None => self.base_construct_document(root),
-        }
-    }
-
-    /// The document's value, then every queued fill.
-    pub fn base_construct_document(&mut self, root: NodeId) -> ConstructResult<Option<Value>> {
-        let data = self.construct_object(root, false)?;
-        while !self.pending.is_empty() {
-            let fills = std::mem::take(&mut self.pending);
-            for fill in fills {
-                self.run_fill(fill)?;
-            }
-        }
-        self.constructed.clear();
-        self.recursive.clear();
-        self.deep = false;
-        Ok(Some(data))
-    }
-
-    /// A node's value; an alias gets the value its anchor built.
-    pub fn construct_object(&mut self, node: NodeId, deep: bool) -> ConstructResult<Value> {
-        if let Some(value) = self.constructed.get(&node) {
+    /// A node's value; every alias of it gets the same value.
+    fn value(&mut self, node: NodeId) -> Result<Value, YamlError> {
+        if let Some(value) = self.built.get(&node) {
             return Ok(value.clone());
         }
-        let old_deep = self.deep;
-        if deep {
-            self.deep = true;
-        }
-        if self.recursive.contains(&node) {
-            return Err(constructor_error(
-                None,
-                None,
-                "found unconstructable recursive node".into(),
-                self.node(node).start_mark.clone(),
-            ));
-        }
-        self.recursive.insert(node);
-        let tag = self.node(node).tag.clone();
-        let data = match tag.as_str() {
-            "tag:yaml.org,2002:null" => {
-                self.construct_scalar(node)?;
+        let tag = self.graph.node(node).tag.clone();
+        let name = tag.strip_prefix("tag:yaml.org,2002:").unwrap_or("");
+        let value = match name {
+            "null" => {
+                self.scalar(node)?;
                 Value::None
             }
-            "tag:yaml.org,2002:bool" => self.construct_yaml_bool(node)?,
-            "tag:yaml.org,2002:int" => self.construct_yaml_int(node)?,
-            "tag:yaml.org,2002:float" => self.construct_yaml_float(node)?,
-            "tag:yaml.org,2002:str" => Value::Str(self.construct_scalar(node)?),
-            "tag:yaml.org,2002:binary" if self.hooks.read_unread_types => self.construct_yaml_binary(node)?,
-            "tag:yaml.org,2002:timestamp" if self.hooks.read_unread_types => {
-                self.construct_yaml_timestamp(node)?
+            "bool" => self.boolean(node)?,
+            "int" => self.integer(node)?,
+            "float" => self.float(node)?,
+            "str" => Value::Str(self.scalar(node)?),
+            "seq" => {
+                let NodeKind::Sequence(items) = &self.graph.node(node).kind else {
+                    return Err(self.wrong_kind(node, "a sequence"));
+                };
+                let id = self.start(node, Value::List);
+                let items = items.iter().map(|item| self.value(*item)).collect::<Result<_, _>>()?;
+                self.objects[id.0] = Object::List(items);
+                Value::List(id)
             }
-            "tag:yaml.org,2002:omap" if self.hooks.read_unread_types => {
-                self.start_fill(node, Object::List(Vec::new()), Fill::Omap)?
+            "map" => {
+                self.require_mapping(node)?;
+                let id = self.start(node, Value::Dict);
+                let pairs = self.mapping(node)?;
+                self.objects[id.0] = Object::Dict(pairs);
+                Value::Dict(id)
             }
-            "tag:yaml.org,2002:pairs" if self.hooks.read_unread_types => {
-                self.start_fill(node, Object::List(Vec::new()), Fill::Pairs)?
-            }
-            "tag:yaml.org,2002:set" if self.hooks.read_unread_types => {
-                self.start_fill(node, Object::Set(Vec::new()), Fill::Set)?
-            }
-            // No Sylvia value holds these YAML 1.1 types: refused, never guessed at.
-            "tag:yaml.org,2002:timestamp"
-            | "tag:yaml.org,2002:binary"
-            | "tag:yaml.org,2002:set"
-            | "tag:yaml.org,2002:omap"
-            | "tag:yaml.org,2002:pairs" => {
-                let kind = match tag.rsplit(':').next() {
-                    Some("timestamp") => "a date or time (timestamp)",
-                    Some("binary") => "binary data",
-                    Some("set") => "a set",
-                    Some("omap") => "an ordered map (omap)",
+            "timestamp" | "binary" | "set" | "omap" | "pairs" if !self.options.unread_types => {
+                let what = match name {
+                    "timestamp" => "a date or time (timestamp)",
+                    "binary" => "binary data",
+                    "set" => "a set",
+                    "omap" => "an ordered map (omap)",
                     _ => "a list of pairs",
                 };
-                return Err(constructor_error(
-                    None,
-                    None,
-                    format!("Sylvia does not read {kind} from YAML; quote the value to keep it as text"),
-                    self.node(node).start_mark.clone(),
-                ));
+                return Err(YamlError::Value(format!(
+                    "Sylvia does not read {what} from YAML (at {}); quote the value to keep it as text",
+                    self.at(node)
+                )));
             }
-            "tag:yaml.org,2002:seq" => self.start_fill(node, Object::List(Vec::new()), Fill::Seq)?,
-            "tag:yaml.org,2002:map" => self.start_fill(node, Object::Dict(Vec::new()), Fill::Map)?,
-            other => {
-                return Err(constructor_error(
-                    None,
-                    None,
-                    format!("could not determine a constructor for the tag {}", repr(other)),
-                    self.node(node).start_mark.clone(),
-                ))
+            "timestamp" => self.timestamp(node)?,
+            "binary" => self.binary(node)?,
+            "set" => {
+                self.require_mapping(node)?;
+                let id = self.start(node, Value::Set);
+                let keys = self.mapping(node)?.into_iter().map(|(key, _)| key).collect();
+                self.objects[id.0] = Object::Set(keys);
+                Value::Set(id)
             }
+            "omap" | "pairs" => {
+                let NodeKind::Sequence(items) = &self.graph.node(node).kind else {
+                    return Err(self.wrong_kind(node, "a sequence of one-entry mappings"));
+                };
+                let id = self.start(node, Value::List);
+                let mut entries = Vec::new();
+                for item in items {
+                    match &self.graph.node(*item).kind {
+                        NodeKind::Mapping(pairs) if pairs.len() == 1 => {
+                            let (key, value) = pairs[0];
+                            entries.push(Value::Tuple(vec![self.value(key)?, self.value(value)?]));
+                        }
+                        _ => {
+                            let tag = short_tag(&tag);
+                            return Err(value_error(
+                                format!("each item of {tag} must be a mapping with one entry"),
+                                self.at(*item),
+                            ));
+                        }
+                    }
+                }
+                self.objects[id.0] = Object::List(entries);
+                Value::List(id)
+            }
+            _ => return Err(value_error(format!("unknown tag {}", short_tag(&tag)), self.at(node))),
         };
-        self.constructed.insert(node, data.clone());
-        self.recursive.remove(&node);
-        if deep {
-            self.deep = old_deep;
-        }
-        Ok(data)
-    }
-
-    /// The first step of a generator constructor: create the empty container, then fill it now
-    /// (deep) or later.
-    fn start_fill(
-        &mut self,
-        node: NodeId,
-        empty: Object,
-        fill: fn(NodeId, ObjectId) -> Fill,
-    ) -> ConstructResult<Value> {
-        let id = ObjectId(self.objects.len());
-        let value = match &empty {
-            Object::Set(_) => Value::Set(id),
-            Object::Dict(_) => Value::Dict(id),
-            _ => Value::List(id),
-        };
-        self.objects.push(empty);
-        let task = fill(node, id);
-        if self.deep {
-            // Filled before the container is recorded as built, so an alias back to it is still a
-            // recursive node.
-            self.run_fill(task)?;
-        } else {
-            self.pending.push(task);
-        }
+        self.built.insert(node, value.clone());
         Ok(value)
     }
 
-    fn run_fill(&mut self, fill: Fill) -> ConstructResult<()> {
-        match fill {
-            Fill::Seq(node, id) => {
-                let items = self.construct_sequence(node, false)?;
-                self.objects[id.0] = Object::List(items);
-            }
-            Fill::Map(node, id) => {
-                let pairs = self.construct_mapping(node, false)?;
-                self.objects[id.0] = Object::Dict(pairs);
-            }
-            Fill::Set(node, id) => {
-                let pairs = self.construct_mapping(node, false)?;
-                self.objects[id.0] = Object::Set(pairs.into_iter().map(|(key, _)| key).collect());
-            }
-            Fill::Omap(node, id) | Fill::Pairs(node, id) => {
-                let context = if matches!(fill, Fill::Omap(..)) {
-                    "while constructing an ordered map"
-                } else {
-                    "while constructing pairs"
-                };
-                let start = self.node(node).start_mark.clone();
-                let NodeKind::Sequence(items) = self.node(node).kind.clone() else {
-                    return Err(constructor_error(
-                        Some(context),
-                        Some(start.clone()),
-                        format!("expected a sequence, but found {}", self.node(node).id()),
-                        start,
-                    ));
-                };
-                let mut entries = Vec::new();
-                for item in items {
-                    let item_node = self.node(item);
-                    let NodeKind::Mapping(pairs) = item_node.kind.clone() else {
-                        return Err(constructor_error(
-                            Some(context),
-                            Some(start),
-                            format!("expected a mapping of length 1, but found {}", item_node.id()),
-                            item_node.start_mark.clone(),
-                        ));
-                    };
-                    if pairs.len() != 1 {
-                        return Err(constructor_error(
-                            Some(context),
-                            Some(start),
-                            format!("expected a single mapping item, but found {} items", pairs.len()),
-                            item_node.start_mark.clone(),
-                        ));
-                    }
-                    let key = self.construct_object(pairs[0].0, false)?;
-                    let value = self.construct_object(pairs[0].1, false)?;
-                    entries.push(Value::Tuple(vec![key, value]));
-                    // Keep the partial list visible to aliases.
-                    self.objects[id.0] = Object::List(entries.clone());
-                }
-                self.objects[id.0] = Object::List(entries);
-            }
-        }
-        Ok(())
+    /// Record an empty container for `node` before it is filled.
+    fn start(&mut self, node: NodeId, value: fn(ObjectId) -> Value) -> ObjectId {
+        let id = ObjectId(self.objects.len());
+        self.objects.push(Object::Empty);
+        self.built.insert(node, value(id));
+        id
     }
 
-    /// A scalar's text, or a mapping's `=` value.
-    pub fn construct_scalar(&mut self, node: NodeId) -> ConstructResult<String> {
-        if let NodeKind::Mapping(pairs) = self.node(node).kind.clone() {
-            for (key, value) in pairs {
-                if self.node(key).tag == "tag:yaml.org,2002:value" {
-                    return self.construct_scalar(value);
+    fn require_mapping(&self, node: NodeId) -> Result<(), YamlError> {
+        match self.graph.node(node).kind {
+            NodeKind::Mapping(_) => Ok(()),
+            _ => Err(self.wrong_kind(node, "a mapping")),
+        }
+    }
+
+    /// A key's value: a `=` key is the text `=`.
+    fn key(&mut self, node: NodeId) -> Result<Value, YamlError> {
+        if self.graph.node(node).tag == "tag:yaml.org,2002:value" {
+            let text = Value::Str(self.scalar(node)?);
+            self.built.insert(node, text.clone());
+            return Ok(text);
+        }
+        self.value(node)
+    }
+
+    /// A scalar's text; a mapping with a `=` key stands for that key's value.
+    fn scalar(&self, node: NodeId) -> Result<String, YamlError> {
+        match &self.graph.node(node).kind {
+            NodeKind::Scalar(text) => Ok(text.clone()),
+            NodeKind::Mapping(pairs) => {
+                match pairs.iter().find(|(key, _)| self.graph.node(*key).tag == "tag:yaml.org,2002:value") {
+                    Some((_, value)) => self.scalar(*value),
+                    None => Err(self.wrong_kind(node, "a scalar")),
                 }
             }
-        }
-        match &self.node(node).kind {
-            NodeKind::Scalar(value) => Ok(value.clone()),
-            _ => Err(constructor_error(
-                None,
-                None,
-                format!("expected a scalar node, but found {}", self.node(node).id()),
-                self.node(node).start_mark.clone(),
-            )),
+            NodeKind::Sequence(_) => Err(self.wrong_kind(node, "a scalar")),
         }
     }
 
-    pub fn construct_sequence(&mut self, node: NodeId, deep: bool) -> ConstructResult<Vec<Value>> {
-        let NodeKind::Sequence(items) = self.node(node).kind.clone() else {
-            return Err(constructor_error(
-                None,
-                None,
-                format!("expected a sequence node, but found {}", self.node(node).id()),
-                self.node(node).start_mark.clone(),
-            ));
-        };
-        items.into_iter().map(|item| self.construct_object(item, deep)).collect()
-    }
-
-    /// A mapping's pairs, through the hook when one is set.
-    pub fn construct_mapping(&mut self, node: NodeId, deep: bool) -> ConstructResult<Vec<(Value, Value)>> {
-        match self.hooks.construct_mapping {
-            Some(hook) => hook(self, node, deep),
-            None => self.base_construct_mapping(node, deep),
-        }
-    }
-
-    /// A mapping's pairs: flatten merges, then build the pairs.
-    pub fn base_construct_mapping(
-        &mut self,
-        node: NodeId,
-        deep: bool,
-    ) -> ConstructResult<Vec<(Value, Value)>> {
-        if matches!(self.node(node).kind, NodeKind::Mapping(_)) {
-            self.flatten_mapping(node)?;
-        }
-        let NodeKind::Mapping(pairs) = self.node(node).kind.clone() else {
-            return Err(constructor_error(
-                None,
-                None,
-                format!("expected a mapping node, but found {}", self.node(node).id()),
-                self.node(node).start_mark.clone(),
-            ));
-        };
-        let mut mapping: Vec<(Value, Value)> = Vec::new();
+    /// A mapping's pairs under the caller's [`Keys`].
+    fn mapping(&mut self, node: NodeId) -> Result<Vec<(Value, Value)>, YamlError> {
+        let pairs = self.flatten(node)?;
+        let mut out: Vec<(Value, Value)> = Vec::new();
         for (key_node, value_node) in pairs {
-            let key = self.construct_object(key_node, deep)?;
+            let key = self.key(key_node)?;
+            let value = self.value(value_node)?;
+            if self.options.keys == Keys::UniqueText {
+                let Value::Str(text) = &key else { return Err(self.key_refused(key_node, None)) };
+                if out.iter().any(|(seen, _)| seen == &key) {
+                    return Err(self.key_refused(key_node, Some(text)));
+                }
+                out.push((key, value));
+                continue;
+            }
             if !key.hashable() {
-                return Err(constructor_error(
-                    Some("while constructing a mapping"),
-                    Some(self.node(node).start_mark.clone()),
-                    "found unhashable key".into(),
-                    self.node(key_node).start_mark.clone(),
-                ));
+                return Err(value_error("a sequence or mapping can't be a key", self.at(key_node)));
             }
-            let value = self.construct_object(value_node, deep)?;
-            match mapping.iter_mut().find(|(existing, _)| key_eq(existing, &key)) {
+            match out.iter_mut().find(|(seen, _)| key_eq(seen, &key)) {
                 Some(slot) => slot.1 = value,
-                None => mapping.push((key, value)),
+                None => out.push((key, value)),
             }
-        }
-        Ok(mapping)
-    }
-
-    /// Every pair in order, duplicates kept.
-    pub fn construct_pairs(&mut self, node: NodeId, deep: bool) -> ConstructResult<Vec<(Value, Value)>> {
-        let NodeKind::Mapping(pairs) = self.node(node).kind.clone() else {
-            return Err(constructor_error(
-                None,
-                None,
-                format!("expected a mapping node, but found {}", self.node(node).id()),
-                self.node(node).start_mark.clone(),
-            ));
-        };
-        let mut out = Vec::new();
-        for (key_node, value_node) in pairs {
-            let key = self.construct_object(key_node, deep)?;
-            let value = self.construct_object(value_node, deep)?;
-            out.push((key, value));
         }
         Ok(out)
     }
 
-    /// Move merges in front of the mapping's own keys, through the hook when one is set.
-    pub fn flatten_mapping(&mut self, node: NodeId) -> ConstructResult<()> {
-        match self.hooks.flatten_mapping {
-            Some(hook) => hook(self, node),
-            None => self.base_flatten_mapping(node),
-        }
+    /// A key the caller's [`Keys`] refuse: a repeated text (`Some`) or one that is not text.
+    fn key_refused(&self, node: NodeId, repeated: Option<&str>) -> YamlError {
+        let at = self.at(node);
+        let what = match repeated {
+            Some(text) => format!("the key `{text}` at {at} is repeated"),
+            None => format!("the key at {at} is not text"),
+        };
+        YamlError::Value(format!("{what}; every key here must be unique text"))
     }
 
-    /// Move `<<` merges in front of the mapping's own keys.
-    pub fn base_flatten_mapping(&mut self, node: NodeId) -> ConstructResult<()> {
-        // A hook can pass any node; a scalar or sequence gets the error text the YAML vectors pin.
-        match &self.node(node).kind {
-            NodeKind::Scalar(text) if !text.is_empty() => {
-                return Err(YamlError::python(
-                    "ValueError",
-                    "not enough values to unpack (expected 2, got 1)",
-                ));
-            }
-            NodeKind::Sequence(items) if !items.is_empty() => {
-                let class = match self.node(items[0]).kind {
-                    NodeKind::Scalar(_) => "ScalarNode",
-                    NodeKind::Sequence(_) => "SequenceNode",
-                    NodeKind::Mapping(_) => "MappingNode",
+    /// A mapping's pairs with each `<<` replaced by the pairs it merges, in front of the
+    /// mapping's own (so its own keys win). A list of merges gives priority to the earlier ones.
+    fn flatten(&mut self, node: NodeId) -> Result<Vec<(NodeId, NodeId)>, YamlError> {
+        if let Some(pairs) = self.flattened.get(&node) {
+            return Ok(pairs.clone());
+        }
+        let NodeKind::Mapping(written) = &self.graph.node(node).kind else {
+            unreachable!("only mappings are flattened")
+        };
+        let written = written.clone();
+        let is_merge = |graph: &NodeGraph, key: NodeId| graph.node(key).tag == "tag:yaml.org,2002:merge";
+        if !self.flattening.insert(node) {
+            // A mapping that merges itself: the merge adds nothing.
+            return Ok(written.into_iter().filter(|(key, _)| !is_merge(self.graph, *key)).collect());
+        }
+        if self.options.keys == Keys::UniqueWrittenText {
+            let mut seen: Vec<String> = Vec::new();
+            for (key_node, _) in &written {
+                // A `=` key is not text here: 0.4.1 refused it.
+                let key = match self.graph.node(*key_node).tag.as_str() {
+                    "tag:yaml.org,2002:merge" => Value::Str("<<".into()),
+                    "tag:yaml.org,2002:value" => return Err(self.key_refused(*key_node, None)),
+                    _ => self.value(*key_node)?,
                 };
-                return Err(YamlError::python(
-                    "TypeError",
-                    format!("cannot unpack non-iterable {class} object"),
-                ));
-            }
-            NodeKind::Scalar(_) | NodeKind::Sequence(_) => return Ok(()),
-            NodeKind::Mapping(_) => {}
-        }
-        let mut merge: Vec<(NodeId, NodeId)> = Vec::new();
-        let mut index = 0;
-        while let NodeKind::Mapping(pairs) = &self.node(node).kind {
-            if index >= pairs.len() {
-                break;
-            }
-            let (key_node, value_node) = pairs[index];
-            let key_tag = self.node(key_node).tag.clone();
-            if key_tag == "tag:yaml.org,2002:merge" {
-                if let NodeKind::Mapping(pairs) = &mut self.graph.node_mut(node).kind {
-                    pairs.remove(index);
+                match key {
+                    Value::Str(text) if seen.contains(&text) => {
+                        return Err(self.key_refused(*key_node, Some(&text)));
+                    }
+                    Value::Str(text) => seen.push(text),
+                    _ => return Err(self.key_refused(*key_node, None)),
                 }
-                match self.node(value_node).kind.clone() {
-                    NodeKind::Mapping(_) => {
-                        self.flatten_mapping(value_node)?;
-                        if let NodeKind::Mapping(pairs) = &self.node(value_node).kind {
-                            merge.extend(pairs.iter().copied());
+            }
+        }
+        let (mut merged, mut own) = (Vec::new(), Vec::new());
+        for (key, value) in written {
+            if !is_merge(self.graph, key) {
+                own.push((key, value));
+                continue;
+            }
+            match &self.graph.node(value).kind {
+                NodeKind::Mapping(_) => merged.extend(self.flatten(value)?),
+                NodeKind::Sequence(sources) => {
+                    let mut lists = Vec::new();
+                    for source in sources.clone() {
+                        if !matches!(self.graph.node(source).kind, NodeKind::Mapping(_)) {
+                            return Err(value_error(
+                                format!("`<<` merges mappings, not {}", self.kind_name(source)),
+                                self.at(source),
+                            ));
                         }
+                        lists.push(self.flatten(source)?);
                     }
-                    NodeKind::Sequence(subnodes) => {
-                        let mut submerge = Vec::new();
-                        for subnode in subnodes {
-                            if !matches!(self.node(subnode).kind, NodeKind::Mapping(_)) {
-                                return Err(constructor_error(
-                                    Some("while constructing a mapping"),
-                                    Some(self.node(node).start_mark.clone()),
-                                    format!(
-                                        "expected a mapping for merging, but found {}",
-                                        self.node(subnode).id()
-                                    ),
-                                    self.node(subnode).start_mark.clone(),
-                                ));
-                            }
-                            self.flatten_mapping(subnode)?;
-                            if let NodeKind::Mapping(pairs) = &self.node(subnode).kind {
-                                submerge.push(pairs.clone());
-                            }
-                        }
-                        submerge.reverse();
-                        for pairs in submerge {
-                            merge.extend(pairs);
-                        }
-                    }
-                    NodeKind::Scalar(_) => {
-                        return Err(constructor_error(
-                            Some("while constructing a mapping"),
-                            Some(self.node(node).start_mark.clone()),
-                            format!(
-                                "expected a mapping or list of mappings for merging, but found {}",
-                                self.node(value_node).id()
-                            ),
-                            self.node(value_node).start_mark.clone(),
-                        ))
-                    }
+                    merged.extend(lists.into_iter().rev().flatten());
                 }
-            } else if key_tag == "tag:yaml.org,2002:value" {
-                self.graph.node_mut(key_node).tag = STR_TAG.to_owned();
-                index += 1;
-            } else {
-                index += 1;
+                NodeKind::Scalar(_) => {
+                    return Err(value_error(
+                        "`<<` merges a mapping or a list of mappings, not a scalar",
+                        self.at(value),
+                    ))
+                }
             }
         }
-        if !merge.is_empty() {
-            if let NodeKind::Mapping(pairs) = &mut self.graph.node_mut(node).kind {
-                merge.append(pairs);
-                *pairs = merge;
-            }
-        }
-        Ok(())
+        merged.extend(own);
+        self.flattening.remove(&node);
+        self.flattened.insert(node, merged.clone());
+        Ok(merged)
     }
 
-    fn construct_yaml_bool(&mut self, node: NodeId) -> ConstructResult<Value> {
-        let value = self.construct_scalar(node)?;
-        match value.to_lowercase().as_str() {
+    fn boolean(&self, node: NodeId) -> Result<Value, YamlError> {
+        let text = self.scalar(node)?;
+        match text.to_lowercase().as_str() {
             "yes" | "true" | "on" => Ok(Value::Bool(true)),
             "no" | "false" | "off" => Ok(Value::Bool(false)),
-            other => Err(YamlError::python("KeyError", repr(other))),
+            _ => Err(value_error(format!("`{text}` is not a boolean"), self.at(node))),
         }
     }
 
-    fn construct_yaml_int(&mut self, node: NodeId) -> ConstructResult<Value> {
-        let text = self.construct_scalar(node)?.replace('_', "");
-        let index_error = || YamlError::python("IndexError", "string index out of range");
-        let mut chars = text.chars();
-        let first = chars.next().ok_or_else(index_error)?;
-        let negative = first == '-';
-        let value: String = if first == '+' || first == '-' { chars.collect() } else { text.clone() };
-        if value == "0" {
-            return Ok(Value::Int(0));
+    /// An integer as YAML 1.1 writes one: decimal, `0b`, `0x`, a leading-`0` octal or base 60
+    /// (`1:30`), with `_` between digits.
+    fn integer(&self, node: NodeId) -> Result<Value, YamlError> {
+        static INT: OnceLock<Regex> = OnceLock::new();
+        let text = self.scalar(node)?;
+        if !INT.get_or_init(|| whole(INT_PATTERN)).is_match(&text) {
+            return Err(value_error(format!("`{text}` is not an integer"), self.at(node)));
         }
-        let leading = value.chars().next().ok_or_else(index_error)?;
-        // Magnitudes are computed in i128 so that i64::MIN fits; the result must fit i64.
-        let magnitude: i128 = if let Some(rest) = value.strip_prefix("0b") {
-            int_with_base(rest, 2)?
-        } else if let Some(rest) = value.strip_prefix("0x") {
-            int_with_base(rest, 16)?
-        } else if leading == '0' {
-            int_with_base(&value, 8)?
-        } else if value.contains(':') {
-            let mut digits = Vec::new();
-            for part in value.split(':') {
-                digits.push(int_with_base(part, 10)?);
-            }
-            digits.reverse();
-            let (mut base, mut total) = (1i128, 0i128);
-            for (place, digit) in digits.into_iter().enumerate() {
-                if place > 0 {
-                    base = base.checked_mul(60).ok_or_else(int_refusal)?;
-                }
-                total = digit
-                    .checked_mul(base)
-                    .and_then(|term| total.checked_add(term))
-                    .ok_or_else(int_refusal)?;
+        let digits = text.trim_end_matches('\n').replace('_', "");
+        let (negative, digits) = match digits.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, digits.strip_prefix('+').unwrap_or(&digits)),
+        };
+        let range = || YamlError::Value(INT_RANGE_MESSAGE.into());
+        let radix = |digits: &str, base: u32| i128::from_str_radix(digits, base).map_err(|_| range());
+        let magnitude = if let Some(rest) = digits.strip_prefix("0b") {
+            radix(rest, 2)?
+        } else if let Some(rest) = digits.strip_prefix("0x") {
+            radix(rest, 16)?
+        } else if digits.contains(':') {
+            let mut total: i128 = 0;
+            for part in digits.split(':') {
+                total = total
+                    .checked_mul(60)
+                    .and_then(|t| t.checked_add(radix(part, 10).ok()?))
+                    .ok_or_else(range)?;
             }
             total
+        } else if digits.len() > 1 && digits.starts_with('0') {
+            radix(digits, 8)?
         } else {
-            int_with_base(&value, 10)?
+            radix(digits, 10)?
         };
-        let signed = if negative { magnitude.checked_neg().ok_or_else(int_refusal)? } else { magnitude };
-        i64::try_from(signed).map(Value::Int).map_err(|_| int_refusal())
+        let signed = if negative { -magnitude } else { magnitude };
+        i64::try_from(signed).map(Value::Int).map_err(|_| range())
     }
 
-    fn construct_yaml_float(&mut self, node: NodeId) -> ConstructResult<Value> {
-        let text = self.construct_scalar(node)?.replace('_', "").to_lowercase();
-        let mut chars = text.chars();
-        let first =
-            chars.next().ok_or_else(|| YamlError::python("IndexError", "string index out of range"))?;
-        let sign = if first == '-' { -1.0 } else { 1.0 };
-        let value: String = if first == '+' || first == '-' { chars.collect() } else { text.clone() };
-        if value == ".inf" {
-            return Ok(Value::Float(sign * f64::INFINITY));
+    /// A float as YAML 1.1 writes one (`1.5`, `1.0e+5`, `.inf`, `.nan`, base 60 `1:30.5`), in any
+    /// letter case; an explicit `!!float` may also be written as a decimal integer.
+    fn float(&self, node: NodeId) -> Result<Value, YamlError> {
+        static FLOAT: OnceLock<(Regex, Regex)> = OnceLock::new();
+        let (float, decimal) =
+            FLOAT.get_or_init(|| (whole(IMPLICIT_FLOAT), whole(r"[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])*")));
+        let written = self.scalar(node)?;
+        let text = written.to_lowercase();
+        if !float.is_match(&text) && !decimal.is_match(&text) {
+            return Err(value_error(format!("`{written}` is not a number"), self.at(node)));
         }
-        if value == ".nan" {
+        let text = text.trim_end_matches('\n').replace('_', "");
+        let (sign, value) = match text.strip_prefix('-') {
+            Some(rest) => (-1.0, rest),
+            None => (1.0, text.strip_prefix('+').unwrap_or(&text)),
+        };
+        match value {
+            ".inf" => return Ok(Value::Float(sign * f64::INFINITY)),
             // One shared NaN, so `.nan` keys are equal.
-            return Ok(Value::Float(SHARED_NAN));
+            ".nan" => return Ok(Value::Float(SHARED_NAN)),
+            _ => {}
         }
-        let float = |part: &str| {
-            text::parse_float(part).map_err(|error| YamlError::python("ValueError", error.to_string()))
+        let parse = |part: &str| {
+            part.parse::<f64>()
+                .map_err(|_| value_error(format!("`{written}` is not a number"), self.at(node)))
         };
-        if value.contains(':') {
-            let mut digits = Vec::new();
-            for part in value.split(':') {
-                digits.push(float(part)?);
-            }
-            digits.reverse();
-            // The base stays exact while it fits, converted to a float for each product.
-            let (mut exact, mut base, mut total) = (Some(1u128), 1.0f64, 0.0f64);
-            for digit in digits {
-                total += digit * base;
-                exact = exact.and_then(|b| b.checked_mul(60));
-                base = exact.map_or(base * 60.0, |b| b as f64);
-            }
-            return Ok(Value::Float(fresh_float(sign * total)));
+        if !value.contains(':') {
+            return Ok(Value::Float(fresh_float(sign * parse(value)?)));
         }
-        Ok(Value::Float(fresh_float(sign * float(&value)?)))
+        // Base 60: the place value stays exact while it fits, converted to a float per product.
+        let (mut exact, mut base, mut total) = (Some(1u128), 1.0f64, 0.0f64);
+        for part in value.split(':').rev() {
+            total += parse(part)? * base;
+            exact = exact.and_then(|b| b.checked_mul(60));
+            base = exact.map_or(base * 60.0, |b| b as f64);
+        }
+        Ok(Value::Float(fresh_float(sign * total)))
     }
 
-    fn construct_yaml_binary(&mut self, node: NodeId) -> ConstructResult<Value> {
-        let text = self.construct_scalar(node)?;
-        let mark = self.node(node).start_mark.clone();
-        let chars: Vec<char> = text.chars().collect();
-        if let Some(start) = chars.iter().position(|c| !c.is_ascii()) {
-            // The message covers the whole run of non-ASCII characters.
-            let end = chars[start..].iter().position(char::is_ascii).map_or(chars.len(), |n| start + n);
-            let what = if end - start == 1 {
-                let code = u32::from(chars[start]);
-                let escaped = match code {
-                    0..=0xFF => format!("\\x{code:02x}"),
-                    0x100..=0xFFFF => format!("\\u{code:04x}"),
-                    _ => format!("\\U{code:08x}"),
-                };
-                format!("character '{escaped}' in position {start}")
-            } else {
-                format!("characters in position {start}-{}", end - 1)
-            };
-            return Err(constructor_error(
-                None,
-                None,
-                format!("failed to convert base64 data into ascii: 'ascii' codec can't encode {what}: ordinal not in range(128)"),
-                mark,
-            ));
+    fn binary(&self, node: NodeId) -> Result<Value, YamlError> {
+        let text = self.scalar(node)?;
+        let not_base64 =
+            |why: String| value_error(format!("!!binary needs base64 text: {why}"), self.at(node));
+        if let Some(c) = text.chars().find(|c| !c.is_ascii()) {
+            return Err(not_base64(format!("`{c}` is not a base64 character")));
         }
-        crate::b64::a2b_base64(text.as_bytes(), false).map(Value::Bytes).map_err(|reason| {
-            constructor_error(None, None, format!("failed to decode base64 data: {reason}"), mark)
-        })
+        crate::b64::a2b_base64(text.as_bytes(), false).map(Value::Bytes).map_err(not_base64)
     }
 
-    fn construct_yaml_timestamp(&mut self, node: NodeId) -> ConstructResult<Value> {
-        self.construct_scalar(node)?;
-        // A non-scalar and a scalar that is no timestamp get the error texts the YAML vectors pin.
-        let NodeKind::Scalar(text) = self.node(node).kind.clone() else {
-            return Err(YamlError::python("TypeError", "expected string or bytes-like object, got 'list'"));
+    /// A date (`2001-12-14`) or a date and time, naive or with a UTC offset.
+    fn timestamp(&self, node: NodeId) -> Result<Value, YamlError> {
+        static PATTERN: OnceLock<Regex> = OnceLock::new();
+        let text = self.scalar(node)?;
+        let pattern = PATTERN.get_or_init(|| {
+            Regex::new(
+                r"^(?P<year>[0-9]{4})-(?P<month>[0-9]{1,2})-(?P<day>[0-9]{1,2})(?:(?:[Tt]|[ \t]+)(?P<hour>[0-9]{1,2}):(?P<minute>[0-9]{2}):(?P<second>[0-9]{2})(?:\.(?P<fraction>[0-9]*))?(?:[ \t]*(?P<tz>Z|(?P<tz_sign>[-+])(?P<tz_hour>[0-9]{1,2})(?::(?P<tz_minute>[0-9]{2}))?))?)?\n?\z",
+            )
+            .expect("static pattern")
+        });
+        let invalid =
+            |why: &str| value_error(format!("`{text}` is not a valid date or time: {why}"), self.at(node));
+        let Some(fields) = pattern.captures(&text) else {
+            return Err(invalid("write it as 2001-12-14 or 2001-12-14 21:59:43"));
         };
-        let Some(captures) = timestamp_regexp().captures(&text) else {
-            return Err(YamlError::python(
-                "AttributeError",
-                "'NoneType' object has no attribute 'groupdict'",
-            ));
+        let number = |name: &str| fields.name(name).map_or(0, |m| m.as_str().parse::<i64>().unwrap_or(0));
+        let (year, month, day) = (number("year"), number("month"), number("day"));
+        let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+        let days = match month {
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            4 | 6 | 9 | 11 => 30,
+            2 if leap => 29,
+            2 => 28,
+            _ => return Err(invalid("the month must be 1 to 12")),
         };
-        let number = |name: &str| captures.name(name).map(|m| m.as_str().parse::<i64>().unwrap_or(0));
-        let year = number("year").unwrap_or(0);
-        let month = number("month").unwrap_or(0);
-        let day = number("day").unwrap_or(0);
-        let Some(hour) = captures.name("hour").filter(|m| !m.as_str().is_empty()) else {
-            return Ok(Value::Date(check_date(year, month, day)?));
+        if year == 0 {
+            return Err(invalid("the year must be 1 to 9999"));
+        }
+        if !(1..=days).contains(&day) {
+            return Err(invalid("that month has no such day"));
+        }
+        let date = Date { year: year as i32, month: month as u32, day: day as u32 };
+        if fields.name("hour").is_none() {
+            return Ok(Value::Date(date));
+        }
+        let (hour, minute, second) = (number("hour"), number("minute"), number("second"));
+        if hour > 23 || minute > 59 || second > 59 {
+            return Err(invalid("the time must be 00:00:00 to 23:59:59"));
+        }
+        let microsecond = fields.name("fraction").map_or(0, |m| {
+            let digits: String = m.as_str().chars().chain(std::iter::repeat('0')).take(6).collect();
+            digits.parse::<u32>().unwrap_or(0)
+        });
+        let offset_seconds = match fields.name("tz_sign") {
+            Some(sign) => {
+                let offset = number("tz_hour") * 3600 + number("tz_minute") * 60;
+                if offset >= 86_400 {
+                    return Err(invalid("the UTC offset must be under 24 hours"));
+                }
+                Some(if sign.as_str() == "-" { -offset } else { offset } as i32)
+            }
+            None => fields.name("tz").map(|_| 0),
         };
-        let hour: i64 = hour.as_str().parse().unwrap_or(0);
-        let minute = number("minute").unwrap_or(0);
-        let second = number("second").unwrap_or(0);
-        let mut microsecond = 0;
-        if let Some(fraction) = captures.name("fraction").map(|m| m.as_str()).filter(|f| !f.is_empty()) {
-            let mut digits: String = fraction.chars().take(6).collect();
-            while digits.chars().count() < 6 {
-                digits.push('0');
-            }
-            microsecond = digits.parse::<u32>().unwrap_or(0);
-        }
-        let mut offset_seconds = None;
-        if let Some(sign) = captures.name("tz_sign") {
-            let tz_hour = number("tz_hour").unwrap_or(0);
-            let tz_minute = number("tz_minute").unwrap_or(0);
-            let mut delta = tz_hour * 3600 + tz_minute * 60;
-            if sign.as_str() == "-" {
-                delta = -delta;
-            }
-            if delta.abs() >= 86_400 {
-                return Err(YamlError::python(
-                    "ValueError",
-                    format!(
-                        "offset must be a timedelta strictly between -timedelta(hours=24) and timedelta(hours=24), not {}.",
-                        timedelta_repr(delta)
-                    ),
-                ));
-            }
-            offset_seconds = Some(delta as i32);
-        } else if captures.name("tz").is_some() {
-            offset_seconds = Some(0);
-        }
-        // The date is checked, then the time; the timezone was built before either.
-        let date = check_date(year, month, day)?;
-        if !(0..=23).contains(&hour) {
-            return Err(YamlError::python("ValueError", "hour must be in 0..23"));
-        }
-        if !(0..=59).contains(&minute) {
-            return Err(YamlError::python("ValueError", "minute must be in 0..59"));
-        }
-        if !(0..=59).contains(&second) {
-            return Err(YamlError::python("ValueError", "second must be in 0..59"));
-        }
         Ok(Value::DateTime(DateTime {
             date,
             hour: hour as u32,
@@ -684,127 +473,4 @@ impl<'g> Constructor<'g> {
             offset_seconds,
         }))
     }
-}
-
-/// An offset as an error message writes it: `datetime.timedelta(days=-1, seconds=82800)`.
-fn timedelta_repr(seconds: i64) -> String {
-    let days = seconds.div_euclid(86_400);
-    let rest = seconds.rem_euclid(86_400);
-    match (days, rest) {
-        (0, 0) => "datetime.timedelta(0)".into(),
-        (0, rest) => format!("datetime.timedelta(seconds={rest})"),
-        (days, 0) => format!("datetime.timedelta(days={days})"),
-        (days, rest) => format!("datetime.timedelta(days={days}, seconds={rest})"),
-    }
-}
-
-fn check_date(year: i64, month: i64, day: i64) -> ConstructResult<Date> {
-    if !(1..=9999).contains(&year) {
-        return Err(YamlError::python("ValueError", format!("year {year} is out of range")));
-    }
-    if !(1..=12).contains(&month) {
-        return Err(YamlError::python("ValueError", "month must be in 1..12"));
-    }
-    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
-    let days = match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        _ if leap => 29,
-        _ => 28,
-    };
-    if !(1..=days).contains(&day) {
-        return Err(YamlError::python("ValueError", "day is out of range for month"));
-    }
-    Ok(Date { year: year as i32, month: month as u32, day: day as u32 })
-}
-
-fn timestamp_regexp() -> &'static Regex {
-    static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| {
-        Regex::new(
-            r"^(?P<year>[0-9][0-9][0-9][0-9])-(?P<month>[0-9][0-9]?)-(?P<day>[0-9][0-9]?)(?:(?:[Tt]|[ \t]+)(?P<hour>[0-9][0-9]?):(?P<minute>[0-9][0-9]):(?P<second>[0-9][0-9])(?:\.(?P<fraction>[0-9]*))?(?:[ \t]*(?P<tz>Z|(?P<tz_sign>[-+])(?P<tz_hour>[0-9][0-9]?)(?::(?P<tz_minute>[0-9][0-9]))?))?)?\n?\z",
-        )
-        .expect("static pattern")
-    })
-}
-
-fn int_refusal() -> YamlError {
-    YamlError::python("ValueError", text::INT_RANGE_MESSAGE)
-}
-
-/// An integer in `base`: other scripts' decimal digits and whitespace become ASCII first, then
-/// surrounding whitespace, one sign, the base's own prefix (`0b`, `0o`, `0x`, with one underscore
-/// after it), and single underscores between digits. A result beyond the signed 64-bit range is
-/// refused (`docs/rust-port/differences.md` D13), with room for `i64::MIN`.
-fn int_with_base(text: &str, base: u32) -> ConstructResult<i128> {
-    if base == 10 {
-        return match text::parse_int(text) {
-            Ok(value) => Ok(i128::from(value)),
-            // 2^63 itself, which only fits once the caller negates it.
-            Err(IntParseError::OutOfRange { negative: false })
-                if text.starts_with(|c: char| c.is_ascii_digit()) =>
-            {
-                match text::parse_int(&format!("-{text}")) {
-                    Ok(value) => Ok(-i128::from(value)),
-                    Err(_) => Err(int_refusal()),
-                }
-            }
-            Err(IntParseError::OutOfRange { .. }) => Err(int_refusal()),
-            Err(IntParseError::Invalid(error)) => Err(YamlError::python("ValueError", error.to_string())),
-        };
-    }
-    let invalid = || {
-        YamlError::python(
-            "ValueError",
-            format!("invalid literal for int() with base {base}: {}", text::repr_200(text)),
-        )
-    };
-    let ascii: String = text
-        .chars()
-        .map(|c| {
-            if c.is_ascii() {
-                c
-            } else if text::is_space(c) {
-                ' '
-            } else if let Some(value) = text::decimal(c) {
-                char::from_digit(value, 10).unwrap_or('?')
-            } else {
-                '?'
-            }
-        })
-        .collect();
-    let trimmed = ascii.trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\x0b' | '\x0c' | '\r'));
-    let (negative, rest) = match trimmed.strip_prefix('-') {
-        Some(rest) => (true, rest),
-        None => (false, trimmed.strip_prefix('+').unwrap_or(trimmed)),
-    };
-    let prefix = match base {
-        2 => ["0b", "0B"],
-        8 => ["0o", "0O"],
-        _ => ["0x", "0X"],
-    };
-    let digits = match prefix.iter().find_map(|p| rest.strip_prefix(p)) {
-        Some(digits) => digits.strip_prefix('_').unwrap_or(digits),
-        None => rest,
-    };
-    if digits.is_empty() || digits.starts_with('_') || digits.ends_with('_') || digits.contains("__") {
-        return Err(invalid());
-    }
-    let mut value: i128 = 0;
-    for character in digits.chars().filter(|c| *c != '_') {
-        let digit = character.to_digit(base).ok_or_else(invalid)?;
-        value = value
-            .checked_mul(i128::from(base))
-            .and_then(|v| v.checked_add(i128::from(digit)))
-            .ok_or_else(int_refusal)?;
-    }
-    Ok(if negative { -value } else { value })
-}
-
-/// Construct a composed document with the given hooks.
-pub fn construct(composed: &mut super::compose::Composed, hooks: Hooks) -> ConstructResult<Loaded> {
-    let Some(root) = composed.root else { return Ok(Loaded::default()) };
-    let mut constructor = Constructor::new(&mut composed.graph, hooks);
-    let root_value = constructor.construct_document(root)?;
-    Ok(Loaded { root: root_value, objects: constructor.into_objects() })
 }

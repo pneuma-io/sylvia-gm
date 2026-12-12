@@ -7,14 +7,11 @@ use serde_json::{json, Value as J};
 use std::collections::HashMap;
 use sylvia_base::json::float_repr;
 use sylvia_base::yaml::{
-    self, Date, DateTime, Hooks, Loaded, Loader, Mark, NodeId, NodeKind, Object, ObjectId, Value, YamlError,
+    self, Date, DateTime, Keys, Loaded, NodeKind, Object, ObjectId, Options, Value, YamlError,
 };
 
 fn vectors() -> J {
     serde_json::from_str(include_str!("vectors/yaml_vectors.json")).expect("vector file is valid JSON")
-}
-fn mark(mark: &Mark) -> J {
-    json!([mark.line, mark.column, mark.index])
 }
 fn python_float(value: f64) -> String {
     if value.is_nan() {
@@ -77,21 +74,6 @@ fn value_record(loaded: &Loaded, value: &Value, ids: &mut HashMap<ObjectId, usiz
 /// `json.dumps(record)` with its default separators, the sort key the generator used for sets.
 fn python_json_dumps(record: &J) -> String {
     sylvia_base::json::dumps(record, sylvia_base::json::Dump::DEFAULT)
-}
-fn error_record(error: &YamlError) -> J {
-    let mut record = json!({
-        "class": error.class_name(),
-        "text": error.to_string(),
-        "context": null, "problem": null, "note": null, "context_mark": null, "problem_mark": null,
-    });
-    if let Some(marked) = error.marked() {
-        record["context"] = json!(marked.context);
-        record["problem"] = json!(marked.problem);
-        record["note"] = json!(marked.note);
-        record["context_mark"] = marked.context_mark.as_ref().map_or(J::Null, mark);
-        record["problem_mark"] = marked.problem_mark.as_ref().map_or(J::Null, mark);
-    }
-    record
 }
 fn holds_wide_int(record: &J) -> bool {
     match record {
@@ -213,69 +195,31 @@ fn value_record_root(loaded: &Loaded) -> J {
         None => json!(["none"]),
     }
 }
-/// `_UniqueRuntimeLoader.flatten_mapping` (CSafeLoader): every authored key is unique text.
-fn unique_keys_flatten(constructor: &mut yaml::Constructor, node: NodeId) -> Result<(), YamlError> {
-    if !constructor.flagged.contains(&node) {
-        let NodeKind::Mapping(pairs) = constructor.graph.node(node).kind.clone() else {
-            unreachable!("called on mappings")
-        };
-        let mut seen: Vec<String> = Vec::new();
-        for (key_node, _) in pairs {
-            let key = if constructor.graph.node(key_node).tag == "tag:yaml.org,2002:merge" {
-                Value::Str("<<".into())
-            } else {
-                constructor.construct_object(key_node, false)?
-            };
-            match key {
-                Value::Str(text) if !seen.contains(&text) => seen.push(text),
-                _ => return Err(python_error("ValueError", "Runtime fields must be unique text keys")),
+/// A way of loading a text.
+type LoadFn = dyn Fn(&str) -> Result<Loaded, YamlError>;
+
+/// The generator's bounded loader: more than 12 distinct nodes is refused before construction.
+fn node_count_load(text: &str) -> Result<Loaded, YamlError> {
+    let document = yaml::parse(text)?;
+    if let Some(root) = document.root {
+        let (mut stack, mut seen) = (vec![root], std::collections::HashSet::new());
+        while let Some(current) = stack.pop() {
+            if !seen.insert(current) {
+                continue;
+            }
+            match &document.graph.node(current).kind {
+                NodeKind::Scalar(_) => {}
+                NodeKind::Sequence(items) => stack.extend(items.iter().copied()),
+                NodeKind::Mapping(pairs) => stack.extend(pairs.iter().flat_map(|(k, v)| [*k, *v])),
             }
         }
-        constructor.flagged.insert(node);
-    }
-    constructor.base_flatten_mapping(node)
-}
-/// `_SourceLoader.construct_mapping` (SafeLoader): unique text field names, from the pairs.
-fn text_keys_mapping(
-    constructor: &mut yaml::Constructor,
-    node: NodeId,
-    deep: bool,
-) -> Result<Vec<(Value, Value)>, YamlError> {
-    constructor.flatten_mapping(node)?;
-    let mut result: Vec<(Value, Value)> = Vec::new();
-    for (key, value) in constructor.construct_pairs(node, deep)? {
-        let duplicate = result.iter().any(|(existing, _)| yaml::key_eq(existing, &key));
-        if !matches!(key, Value::Str(_)) || duplicate {
-            return Err(python_error("ValueError", "Ruleset source requires unique text field names"));
-        }
-        result.push((key, value));
-    }
-    Ok(result)
-}
-/// A bounded `construct_document`: count the distinct nodes before constructing.
-fn node_count_document(
-    constructor: &mut yaml::Constructor,
-    root: NodeId,
-) -> Result<Option<Value>, YamlError> {
-    let (mut stack, mut seen) = (vec![root], std::collections::HashSet::new());
-    while let Some(current) = stack.pop() {
-        if !seen.insert(current) {
-            continue;
-        }
-        match &constructor.graph.node(current).kind {
-            NodeKind::Scalar(_) => {}
-            NodeKind::Sequence(items) => stack.extend(items.iter().copied()),
-            NodeKind::Mapping(pairs) => stack.extend(pairs.iter().flat_map(|(k, v)| [*k, *v])),
+        if seen.len() > 12 {
+            return Err(YamlError::Value("too many nodes".into()));
         }
     }
-    if seen.len() > 12 {
-        return Err(python_error("ValueError", "too many nodes"));
-    }
-    constructor.base_construct_document(root)
+    document.construct(Options::default())
 }
-fn python_error(class: &'static str, message: &str) -> YamlError {
-    YamlError::Python { class, message: message.to_owned() }
-}
+
 /// Whether a value record holds one of the types Sylvia does not read from YAML.
 fn holds_refused_type(record: &J) -> bool {
     match record {
@@ -284,15 +228,6 @@ fn holds_refused_type(record: &J) -> bool {
                 || items.iter().any(holds_refused_type)
         }
         _ => false,
-    }
-}
-
-/// An error record without its marks: class, then problem and context, or the text.
-fn error_gist(record: &J) -> J {
-    if record["problem"].is_null() {
-        json!([record["class"], record["text"]])
-    } else {
-        json!([record["class"], record["context"], record["problem"]])
     }
 }
 
@@ -347,8 +282,8 @@ fn files_0_4_1_wrote_load_back_and_round_trip() {
             continue;
         }
         if holds_refused_type(&dump["value"]) {
-            let error = yaml::load(text, Loader::Pure, Hooks::default()).expect_err(text);
-            assert_eq!(error.class_name(), "ConstructorError", "{text:?}");
+            let error = yaml::load(text, Options::default()).expect_err(text);
+            assert!(matches!(error, YamlError::Value(_)), "{text:?}");
             assert!(error.to_string().contains("quote the value to keep it as text"), "{error}");
             refused += 1;
         }
@@ -364,47 +299,36 @@ fn files_0_4_1_wrote_load_back_and_round_trip() {
     assert_eq!(differently, listed, "the texts that read back differently from the value written");
 }
 
-/// The overrides of Sylvia's bounded loaders give 0.4.1's values and refusals. Marks and their
-/// wording are libyaml's now, so a YAML error compares by class, context and problem.
+/// The key rules of Sylvia's bounded loaders give 0.4.1's values and refusals. A refusal's
+/// wording is Sylvia's now (differences.md D47), so only whether a text was refused compares.
 #[test]
-fn loader_hooks_keep_their_outcomes() {
+fn loader_key_rules_keep_their_outcomes() {
     let vectors = vectors();
     let cases = vectors["hooks"].as_array().unwrap();
     assert!(cases.len() >= 20);
-    let loaders: [(&str, Loader, Hooks); 3] = [
-        ("unique_keys", Loader::C, Hooks { flatten_mapping: Some(unique_keys_flatten), ..Hooks::default() }),
-        ("text_keys", Loader::Pure, Hooks { construct_mapping: Some(text_keys_mapping), ..Hooks::default() }),
-        (
-            "node_count",
-            Loader::Pure,
-            Hooks { construct_document: Some(node_count_document), ..Hooks::default() },
-        ),
+    let with = |keys| move |text: &str| yaml::load(text, Options { keys, unread_types: false });
+    let loaders: [(&str, &LoadFn); 3] = [
+        ("unique_keys", &with(Keys::UniqueWrittenText)),
+        ("text_keys", &with(Keys::UniqueText)),
+        ("node_count", &node_count_load),
     ];
     for case in cases {
         let text = case["text"].as_str().unwrap();
-        for (name, loader, hooks) in &loaders {
+        for (name, load) in &loaders {
             let expected = &case[*name];
             let refused_tag = ["!!timestamp", "!!binary", "!!set", "!!omap", "!!pairs"]
                 .iter()
                 .any(|tag| text.contains(tag));
-            if refused_tag || expected.get("value").is_some_and(holds_refused_type) {
-                let error = yaml::load(text, *loader, *hooks).expect_err(text);
-                assert_eq!(error.class_name(), "ConstructorError", "{name} {text:?}");
-                continue;
-            }
-            match yaml::load(text, *loader, *hooks) {
+            let refused_value = expected.get("value").is_some_and(holds_refused_type);
+            match load(text) {
                 Ok(loaded) => {
+                    assert!(!refused_tag && !refused_value, "{name} {text:?}: a type Sylvia does not read");
                     assert_eq!(json!({"value": value_record_root(&loaded)}), *expected, "{name} {text:?}")
                 }
-                // A refused type is refused before the override looks at the mapping, so a text
-                // 0.4.1 refused for a repeated key in a set is now refused for the set.
-                Err(error) if error.to_string().contains("quote the value to keep it as text") => {
-                    assert!(expected.get("error").is_some(), "{name} {text:?}: 0.4.1 refused it too");
-                }
-                Err(error) => {
-                    let actual = error_gist(&error_record(&error));
-                    assert_eq!(actual, error_gist(&expected["error"]), "{name} {text:?}");
-                }
+                Err(error) => assert!(
+                    refused_tag || refused_value || expected.get("error").is_some(),
+                    "{name} {text:?}: refused ({error}) where 0.4.1 read {expected}"
+                ),
             }
         }
     }
@@ -422,11 +346,11 @@ fn a_date_reached_twice_is_written_in_full() {
     assert_eq!(yaml::safe_dump(&loaded).unwrap(), "a: 2026-01-01\nb: 2026-01-01\n");
 }
 
-/// Marks name the stream they were read from.
+/// A file's messages name the file.
 #[test]
-fn marks_name_their_stream() {
-    let error = yaml::load_named("a: [1\n", "<byte string>", Loader::C, Hooks::default()).unwrap_err();
-    assert!(error.to_string().contains("in \"<byte string>\", line 1"), "{error}");
+fn messages_name_their_file() {
+    let error = yaml::safe_load_stream("a: [1\n", "config.yaml").unwrap_err();
+    assert!(error.to_string().contains("config.yaml, line 2, column 1"), "{error}");
 }
 
 /// Callers wrap these in their own errors and move graphs and values between tasks.
@@ -434,26 +358,22 @@ fn marks_name_their_stream() {
 fn errors_graphs_and_values_are_send_and_sync() {
     fn send_sync<T: Send + Sync>() {}
     send_sync::<YamlError>();
-    send_sync::<yaml::Composed>();
+    send_sync::<yaml::Document>();
     send_sync::<Loaded>();
 }
 
 /// differences.md rows 3 and 5: a lone surrogate escape and integers beyond the signed 64-bit
-/// range are refused, through both loaders.
+/// range are refused.
 #[test]
 fn lone_surrogates_and_wide_integers_are_refused() {
-    for loader in [Loader::Pure, Loader::C] {
-        // libyaml's scanner refuses the escape itself.
-        let surrogate = yaml::load(r#"a: "\uD800""#, loader, Hooks::default()).unwrap_err();
-        assert_eq!(surrogate.class_name(), "ScannerError", "{surrogate}");
-        assert!(surrogate.to_string().contains("found invalid Unicode character escape code"), "{surrogate}");
-        for text in
-            ["a: 9223372036854775808\n", "a: -9223372036854775809\n", "a: !!int 99999999999999999999\n"]
-        {
-            let wide = yaml::load(text, loader, Hooks::default()).unwrap_err();
-            assert_eq!(wide.to_string(), sylvia_base::text::INT_RANGE_MESSAGE, "{text:?}");
-        }
-        let edge = yaml::load("a: -9223372036854775808\n", loader, Hooks::default()).unwrap();
-        assert_eq!(edge.to_json().unwrap(), json!({"a": i64::MIN}));
+    // libyaml's scanner refuses the escape itself.
+    let surrogate = yaml::load(r#"a: "\uD800""#, Options::default()).unwrap_err();
+    assert!(matches!(surrogate, YamlError::Syntax(_)), "{surrogate}");
+    assert!(surrogate.to_string().contains("found invalid Unicode character escape code"), "{surrogate}");
+    for text in ["a: 9223372036854775808\n", "a: -9223372036854775809\n", "a: !!int 99999999999999999999\n"] {
+        let wide = yaml::load(text, Options::default()).unwrap_err();
+        assert_eq!(wide.to_string(), sylvia_base::text::INT_RANGE_MESSAGE, "{text:?}");
     }
+    let edge = yaml::load("a: -9223372036854775808\n", Options::default()).unwrap();
+    assert_eq!(edge.to_json().unwrap(), json!({"a": i64::MIN}));
 }

@@ -34,6 +34,7 @@ pub use loader::{
     default_config_path, load_config, provider_credentials, ProviderDef, Secret, SylviaGMConfig,
 };
 pub use sylvia_base::yaml::Data;
+use sylvia_base::yaml::YamlError;
 
 use std::sync::{Condvar, Mutex};
 use std::thread::ThreadId;
@@ -78,7 +79,7 @@ pub enum ConfigFailure {
     NotAnObject(String),
     /// What reading or writing YAML raised.
     #[error("{0}")]
-    Yaml(sylvia_base::yaml::YamlError),
+    Yaml(YamlError),
 }
 
 impl ConfigFailure {
@@ -105,26 +106,24 @@ impl ConfigFailure {
             Self::SelfContaining(_) => "RecursionError",
             Self::WrongType(_) => "TypeError",
             Self::NotAnObject(_) => "AttributeError",
-            Self::Yaml(error) => error.class_name(),
+            Self::Yaml(YamlError::Syntax(_)) => "YAMLError",
+            Self::Yaml(YamlError::Value(_)) => "ValueError",
+            Self::Yaml(YamlError::Dump(_)) => "EmitterError",
         }
     }
 
-    /// Whether the owner answers it as a rejection: a `ConfigError`, or a refused value
-    /// (`ValueError` and its subclasses), YAML's included.
+    /// Whether the owner answers it as a rejection: a `ConfigError`, a refused value, or YAML
+    /// that could not be read.
     fn rejected(&self) -> bool {
         match self {
             Self::Config(_)
             | Self::Invalid(_)
             | Self::NotUtf8File(_)
             | Self::NotUtf8Environment(_)
-            | Self::NotJson(_) => true,
-            Self::Yaml(error) => {
-                matches!(
-                    error.class_name(),
-                    "ValueError" | "UnicodeError" | "UnicodeDecodeError" | "JSONDecodeError"
-                )
-            }
-            Self::InvalidUrl(_)
+            | Self::NotJson(_)
+            | Self::Yaml(YamlError::Syntax(_) | YamlError::Value(_)) => true,
+            Self::Yaml(YamlError::Dump(_))
+            | Self::InvalidUrl(_)
             | Self::Missing(_)
             | Self::Unreadable(_)
             | Self::SelfContaining(_)
