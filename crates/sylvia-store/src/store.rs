@@ -1,9 +1,9 @@
-//! `SQLiteAuthorityStore`: opening and migrating the one live authority, and its lifecycle.
+//! Opening and migrating the one live authority, and its lifecycle.
 //!
-//! The struct and its operation connections are in [`crate::authority_store`]. Python opens a
-//! fresh connection for every operation and closes it afterwards; this port does the same, on the
-//! store thread ([`crate::handle::StoreHandle`]), so connection settings, transactions and
-//! checkpoints behave as they do in Python.
+//! The struct and its operation connections are in [`crate::authority_store`]. Every operation
+//! opens a fresh connection and closes it afterwards, on the store thread
+//! ([`crate::handle::StoreHandle`]), so connection settings, transactions and checkpoints never
+//! carry over between operations.
 
 use crate::authority_store::resolve;
 pub use crate::authority_store::{AuthorityStore, CommitFault, Faults, StageFault};
@@ -30,12 +30,12 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::path::{Path, PathBuf};
 use sylvia_base::CodedError;
 
-/// Run before migrations, under the ownership lock (Python's `before_migration`).
+/// Run before migrations, under the ownership lock.
 pub type BeforeMigration = Box<dyn FnOnce() -> Result<(), CodedError> + Send>;
 
 impl AuthorityStore {
-    /// `_open_for_application_owner`: take the owner lock, run `before_migration`, then the
-    /// startup migration chain. Only the application owner calls this.
+    /// Take the owner lock, run `before_migration`, then the startup migration chain. Only the
+    /// application owner calls this.
     pub fn open_for_application_owner(
         database_path: &Path,
         before_migration: Option<BeforeMigration>,
@@ -69,8 +69,7 @@ impl AuthorityStore {
         Ok(store)
     }
 
-    /// `prepare_new_campaign_storage`: finish a fresh profile's migrations before bundled
-    /// packages make verified backups expensive.
+    /// Finish a fresh profile's migrations before bundled packages make verified backups expensive.
     pub fn prepare_new_campaign_storage(&mut self) -> StoreResult<()> {
         if !self.created_new_database {
             return Ok(());
@@ -88,14 +87,14 @@ impl AuthorityStore {
         Ok(())
     }
 
-    /// `campaign_schema_is_active`: whether the current (schema 12) proof governs writes.
+    /// Whether the current (schema 12) proof governs writes.
     pub fn campaign_schema_is_active(&self) -> StoreResult<bool> {
         let connection = self.connect()?;
         Ok(user_version(&connection)? == CAMPAIGN_SCHEMA_VERSION)
     }
 
-    /// `_migrate`: the startup chain. Old campaign schemas (5 to 11) advance to 12 here; a
-    /// fresh database stops at schema 3, and schema 3 or 4 advance lazily.
+    /// The startup chain. Old campaign schemas (5 to 11) advance to 12 here; a fresh database stops
+    /// at schema 3, and schema 3 or 4 advance lazily.
     fn migrate(&mut self) -> StoreResult<()> {
         let exists = self.database_path.exists();
         if exists && std::fs::metadata(&self.database_path)?.len() == 0 {
@@ -213,7 +212,6 @@ impl AuthorityStore {
             version = 3;
         }
         verify_exact_schema_identity(connection, Some(version))?;
-        // sqlite_packages.clear_stale_read_leases
         connection.execute("DELETE FROM package_read_leases", [])?;
         crate::stored::verify_stored_authority(connection)?;
         crate::packages::verify_package_authority(connection)?;
@@ -234,8 +232,8 @@ impl AuthorityStore {
         }
     }
 
-    /// One `_upgrade_*_schema` step from `from` to `to`: verify, apply in one transaction,
-    /// record the migration, verify the result, commit.
+    /// One upgrade step from `from` to `to`: verify, apply in one transaction, record the
+    /// migration, verify the result, commit.
     fn upgrade_step(
         &self,
         connection: &Connection,
@@ -252,7 +250,6 @@ impl AuthorityStore {
         Ok(())
     }
 
-    /// `_upgrade_predecessor_campaign_schema`.
     fn upgrade_predecessor_campaign_schema(&self, connection: &Connection) -> StoreResult<()> {
         let live = schema_identity_of(connection)?;
         if &live == Known::Campaign.identity() {
@@ -317,7 +314,6 @@ impl AuthorityStore {
         Ok(())
     }
 
-    /// `_upgrade_w12_recovery_extension`.
     fn upgrade_w12_recovery_extension(&self, connection: &Connection) -> StoreResult<()> {
         let live = schema_identity_of(connection)?;
         if &live == Known::W12Campaign.identity() || &live == Known::PurgeCampaign.identity() {
@@ -350,7 +346,6 @@ impl AuthorityStore {
         Ok(())
     }
 
-    /// `_upgrade_state_ownership_schema`.
     fn upgrade_state_ownership_schema(&self, connection: &Connection) -> StoreResult<()> {
         self.upgrade_step(
             connection,
@@ -360,13 +355,13 @@ impl AuthorityStore {
         )
     }
 
-    /// `_ensure_session_schema`: additive migration 4 when the session surface is first used.
+    /// Additive migration 4 when the session surface is first used.
     pub fn ensure_session_schema(&self) -> StoreResult<()> {
         let connection = self.connect()?;
         let result = (|| -> StoreResult<()> {
             connection.execute_batch("BEGIN IMMEDIATE;")?;
             let version = user_version(&connection)?;
-            // Python's list: 5, 7, 8 and 9 are absent, so those versions are refused below.
+            // 5, 7, 8 and 9 are absent, so those versions are refused below.
             if matches!(
                 version,
                 SESSION_SCHEMA_VERSION
@@ -391,7 +386,7 @@ impl AuthorityStore {
         result
     }
 
-    /// `_ensure_campaign_schema`: advance to schema 12 inside the caller's transaction.
+    /// Advance to schema 12 inside the caller's transaction.
     pub fn ensure_campaign_schema(&self, connection: &Connection) -> StoreResult<()> {
         let mut version = verify_exact_schema_identity(connection, None)?;
         if version == CAMPAIGN_SCHEMA_VERSION {
@@ -466,7 +461,6 @@ impl AuthorityStore {
         }
     }
 
-    /// `_pre_migration_source_path`.
     pub fn pre_migration_source_path(&self, version: i64) -> PathBuf {
         let stem = self.database_path.file_stem().unwrap_or_default().to_string_lossy();
         self.database_path
@@ -476,7 +470,7 @@ impl AuthorityStore {
             .join(format!("{stem}.pre-migration-v{version}.sqlite3"))
     }
 
-    /// `_preserve_pre_migration_source`: one backup before material schema DDL.
+    /// One backup before material schema DDL.
     fn preserve_pre_migration_source(&self, version: i64) -> StoreResult<()> {
         let target = self.pre_migration_source_path(version);
         if let Some(parent) = target.parent() {
@@ -485,15 +479,15 @@ impl AuthorityStore {
         self.backup_database(&target)
     }
 
-    /// `backup_database`: durably publish one coherent online copy in the supported local
-    /// envelope (Windows fixed disks, or Linux ext4, xfs, btrfs or overlay). The caller must manage the
-    /// target directory exclusively for the whole call. Fails with `backup_<phase>_<reason>`.
+    /// Durably publish one coherent online copy in the supported local envelope (Windows fixed
+    /// disks, or Linux ext4, xfs, btrfs or overlay). The caller must manage the target directory
+    /// exclusively for the whole call. Fails with `backup_<phase>_<reason>`.
     pub fn backup_database(&self, target: &Path) -> StoreResult<()> {
         crate::backup::Backup::new(&self.database_path).run(target).map_err(StoreError::Backup)
     }
 }
 
-/// `_apply_reasoning_migration` in the caller's transaction.
+/// The reasoning migration (schema 11), in the caller's transaction.
 fn apply_reasoning_step(connection: &Connection) -> StoreResult<()> {
     verify_exact_schema_identity(connection, Some(PRE_REASONING_SCHEMA_VERSION))?;
     apply_reasoning_migration(connection)?;
@@ -502,7 +496,7 @@ fn apply_reasoning_step(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
-/// `_apply_effort_migration` in the caller's transaction.
+/// The effort migration (schema 12), in the caller's transaction.
 fn apply_effort_step(connection: &Connection) -> StoreResult<()> {
     verify_exact_schema_identity(connection, Some(PRE_EFFORT_SCHEMA_VERSION))?;
     apply_effort_migration(connection)?;
@@ -511,7 +505,6 @@ fn apply_effort_step(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
-/// `if connection.in_transaction: connection.rollback()`.
 fn rollback_if_open(connection: &Connection) {
     if !connection.is_autocommit() {
         let _ = connection.execute_batch("ROLLBACK");

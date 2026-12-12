@@ -1,5 +1,5 @@
-//! Package reads for library sources through the store handle, against Python's
-//! `AuthorityOwner` (`tests/vectors/package_reads`, written by `generate_package_read_runs.py`):
+//! Package reads for library sources through the store handle, against recorded reads
+//! (`tests/vectors/package_reads`):
 //! `package_file_paths`, `package_text_file`, `package_record` and `package_label` on the
 //! installed Riichi closure and a synthetic package with a file that is not UTF-8, with their
 //! count and byte bounds and missing paths and packages.
@@ -52,7 +52,7 @@ async fn run(handle: &StoreHandle, op: &Json) -> StoreResult<Json> {
     }
 }
 
-/// The same read through the synchronous `AuthorityStore` methods lane 1's library sources call.
+/// The same read through the synchronous `AuthorityStore` methods the library sources call.
 fn run_sync(store: &AuthorityStore, op: &Json) -> StoreResult<Json> {
     let text = |key: &str| op[key].as_str().unwrap().to_owned();
     let (package_id, version, sha256) = (text("package_id"), text("version"), text("sha256"));

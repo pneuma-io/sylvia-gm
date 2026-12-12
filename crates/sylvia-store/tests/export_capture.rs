@@ -1,8 +1,7 @@
-//! Portable export capture against Python (`tests/vectors/export_capture`, written by
-//! `generate_export_capture_runs.py`): each case opens a Python-made profile, captures one
-//! campaign (with the export fault seam raising at the named stages) and must match Python's
-//! capture, its authority and private members, its manifest bytes, or Python's failure with its
-//! supplemental codes.
+//! Portable export capture against recorded runs (`tests/vectors/export_capture`): each case
+//! opens a recorded profile, captures one campaign (with the export fault seam raising at the
+//! named stages) and must match the recorded capture, its authority and private members, its
+//! manifest bytes, or the recorded failure with its supplemental codes.
 
 mod common;
 
@@ -133,11 +132,10 @@ fn captures_match_python() {
     assert!(failures.is_empty(), "{} cases differ:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// `test_campaign_export_recovers_both_preferences_without_replaying_history` and
-/// `test_portable_export_keeps_attempts_that_failed_before_canonical_output`, on the `lifecycle`
-/// base Python made with those tests' helpers: each campaign exports through the Rust writer and
-/// recovers into a new profile, and the session reads back exactly, with both preferences, before
-/// and after a reopen. (`captures_match_python` compares the captures themselves with Python.)
+/// On the recorded `lifecycle` base, each campaign exports through the writer and
+/// recovers into a new profile without replaying history, keeping attempts that failed before
+/// canonical output, and the session reads back exactly, with both preferences, before and after
+/// a reopen. (`captures_match_python` compares the captures with the recorded ones.)
 #[test]
 fn lifecycle_campaigns_export_and_recover_with_their_sessions() {
     let folder = common::work_folder("export-capture-lifecycle-round-trip");

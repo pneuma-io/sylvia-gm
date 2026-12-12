@@ -1,18 +1,11 @@
-//! Confirming a NEW CAMPAIGN and completing its construction, in the store
-//! (`SQLiteAuthorityStore.confirm_new_campaign`, `complete_campaign_construction` and
-//! `campaign_confirmation`), and the owner's prepared-start fence
-//! (`AuthorityOwner._ready_campaign_lock` and `_rejected_ready_campaign_operations`, with
-//! `ready_campaign_start_work`, `_assert_campaign_creation_not_rejected`,
-//! `reject_uncreated_ready_campaign` and `campaign_confirmation`).
+//! Confirming a NEW CAMPAIGN and completing its construction, in the store, and the owner's
+//! prepared-start fence (identities refused without creating a campaign).
 //!
 //! The application halves are `sylvia_app::authority::campaign_creation`. Beginning construction
 //! is `guided_start`, which the guided Interview shares.
-//!
-//! Python's `_before_construction_commit` is a fault-injection hook that does nothing outside its
-//! tests, so nothing runs in its place.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{StoreError, StoreResult};
+use crate::error::{authority, rejected, StoreError, StoreResult};
 use crate::guided_start::{
     campaign_operation_hit_on, construction_basis, initial_owner, insert_campaign_lock,
     insert_campaign_operation, participant_adaptation_admitted_on, NewOperation,
@@ -38,22 +31,13 @@ use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::session::{SessionRecord, SessionStatus};
 use tokio::sync::OwnedMutexGuard;
 
-fn coded(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
-
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
-}
-
-/// The fence held, as `with self._operation(), self._ready_campaign_lock:` holds it.
+/// The operation fence and the ready-campaign lock, held together.
 pub struct ReadyStartWork {
     rejected: OwnedMutexGuard<BTreeSet<String>>,
     _operation: OperationGuard,
 }
 
 impl ReadyStartWork {
-    /// `_assert_campaign_creation_not_rejected(operation_id)`.
     pub fn assert_not_rejected(&self, operation_id: &str) -> StoreResult<()> {
         if self.rejected.contains(operation_id) {
             return Err(rejected(
@@ -75,26 +59,25 @@ impl StoreHandle {
         Ok(ReadyStartWork { rejected, _operation: operation })
     }
 
-    /// `AuthorityOwner.ready_campaign_start_work(operation_id)`: the fence held, refusing an
-    /// identity already rejected. The start's work runs while the returned value is held; hand it
-    /// to `confirm_new_campaign`, which would otherwise take the fence again (Python's lock is
-    /// reentrant).
+    /// The fence held, refusing an identity already rejected. The start's work runs while the
+    /// returned value is held; hand it to `confirm_new_campaign`, which would otherwise take the
+    /// fence again and wait on itself.
     pub async fn ready_campaign_start_work(&self, operation_id: &str) -> StoreResult<ReadyStartWork> {
         let held = self.hold_ready_campaigns().await?;
         held.assert_not_rejected(operation_id)?;
         Ok(held)
     }
 
-    /// `AuthorityOwner.reject_uncreated_ready_campaign`: fence a rejected identity before
-    /// reporting its absence, unless it already confirmed a campaign.
+    /// Fence a rejected identity before reporting its absence, unless it already confirmed a
+    /// campaign.
     pub async fn reject_uncreated_ready_campaign(&self, operation_id: &str) -> StoreResult<bool> {
         let mut held = self.hold_ready_campaigns().await?;
         self.reject_uncreated_ready_campaign_held(&mut held, operation_id).await
     }
 
     /// `reject_uncreated_ready_campaign` inside a prepared start that already holds the fence
-    /// (`with owner.ready_campaign_start_work(id):`; Python's lock is reentrant): the operation
-    /// guard and the confirmation check, then the identity fenced in the held set.
+    /// ([`Self::ready_campaign_start_work`]): the operation guard and the confirmation check, then
+    /// the identity fenced in the held set.
     pub async fn reject_uncreated_ready_campaign_held(
         &self,
         held: &mut ReadyStartWork,
@@ -108,8 +91,7 @@ impl StoreHandle {
         Ok(true)
     }
 
-    /// `AuthorityOwner.campaign_confirmation`: the identity check (a `ValueError` Python does not
-    /// catch), then the store's read.
+    /// The identity check (an invalid identity is a fault), then the store's read.
     pub async fn campaign_confirmation(
         &self,
         operation_id: &str,
@@ -145,8 +127,7 @@ pub struct CompleteConstruction<'a> {
 }
 
 impl AuthorityStore {
-    /// `campaign_confirmation`: the saved confirmation, on a read-only connection; none before
-    /// the campaign schema exists.
+    /// The saved confirmation, on a read-only connection; none before the campaign schema exists.
     pub fn campaign_confirmation(&self, operation_id: &str) -> StoreResult<Option<CampaignConfirmation>> {
         let connection = self.connect_read_only()?;
         let version = crate::verify::verify_exact_schema_identity(&connection, None)?;
@@ -161,12 +142,12 @@ impl AuthorityStore {
         let Some(values) = rows.into_iter().next() else { return Ok(None) };
         match operation_result(&Named { columns: &columns, values })? {
             OperationResult::Confirmation(confirmation) => Ok(Some(confirmation)),
-            _ => Err(coded("IdempotencyConflict", "Campaign operation is not a confirmation")),
+            _ => Err(authority("IdempotencyConflict", "Campaign operation is not a confirmation")),
         }
     }
 
-    /// `confirm_new_campaign`: create the campaign, its initial basis, its construction authority
-    /// and its receipt in one transaction.
+    /// Create the campaign, its initial basis, its construction authority and its receipt in one
+    /// transaction.
     pub fn confirm_new_campaign(
         &self,
         confirm: &ConfirmNewCampaign<'_>,
@@ -180,7 +161,7 @@ impl AuthorityStore {
                 confirm.payload_sha256,
             )? {
                 Some(OperationResult::Confirmation(replay)) => return Ok(replay),
-                Some(_) => return Err(coded("IdempotencyConflict", "Campaign operation result kind does not match")),
+                Some(_) => return Err(authority("IdempotencyConflict", "Campaign operation result kind does not match")),
                 None => {}
             }
             let campaign_id = confirm.campaign.campaign_id.as_str();
@@ -313,8 +294,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `complete_campaign_construction`: commit the lane-neutral canonical representation on the
-    /// begun exact basis.
+    /// Commit the lane-neutral canonical representation on the begun exact basis.
     pub fn complete_campaign_construction(
         &self,
         complete: &CompleteConstruction<'_>,
@@ -328,7 +308,7 @@ impl AuthorityStore {
                 complete.payload_sha256,
             )? {
                 Some(OperationResult::Completed(replay)) => return Ok(replay),
-                Some(_) => return Err(coded("IdempotencyConflict", "Campaign operation result kind does not match")),
+                Some(_) => return Err(authority("IdempotencyConflict", "Campaign operation result kind does not match")),
                 None => {}
             }
             let rows = construction_basis(connection, complete.campaign_id)?;
@@ -343,10 +323,10 @@ impl AuthorityStore {
                 return Err(rejected("Campaign lifecycle blocks construction", "command_rejected"));
             }
             if campaign.text("writer")? != WriterRole::Builder.as_str() {
-                return Err(coded("WrongWriter", "Builder is not the authoritative campaign writer"));
+                return Err(authority("WrongWriter", "Builder is not the authoritative campaign writer"));
             }
             if campaign.int("revision")? != complete.expected_revision {
-                return Err(coded("StaleRevision", "Campaign construction expected revision is stale"));
+                return Err(authority("StaleRevision", "Campaign construction expected revision is stale"));
             }
             let begin_revision = construction.int("begin_revision")?;
             let authority_lock_id = construction.text("authority_lock_id")?;
@@ -393,7 +373,7 @@ impl AuthorityStore {
                 params![resulting_revision, complete.campaign_id, begin_revision, authority_lock_id],
             )?;
             if updated != 1 {
-                return Err(coded("StaleRevision", "Campaign construction revision fence rejected admission"));
+                return Err(authority("StaleRevision", "Campaign construction revision fence rejected admission"));
             }
             connection.execute(
                 "UPDATE campaign_constructions SET canonical_plan_json = ?, completion_operation_id = ?, \

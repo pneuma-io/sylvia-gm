@@ -1,11 +1,10 @@
-//! A standalone Builder chat's owner lane (`builder-chat:<id>`) re-entered as Python's `RLock`
-//! re-enters it (`lanes.rs`, case 4). `builder_session_work` holds the lane across a Builder
-//! turn, and every `_session_campaign_work` user inside it takes the same lane again: the
+//! A standalone Builder chat's owner lane (`builder-chat:<id>`) re-entered like a
+//! reentrant lock (`lanes.rs`, case 4). `builder_session_work` holds the lane across a Builder
+//! turn, and every `session_campaign_work` user inside it takes the same lane again: the
 //! message appends of `run_builder`, `persist_builder_turn`, `run_compaction` and
 //! `handle_ingest_builder_sources`, and the others (reasoning, canonical references). On the
 //! holding task they run at once; another task still waits for the lane until the holder lets
 //! it go, and a re-entered lane released inside the turn does not release the holder's.
-//! The first case is lane 1's B3b repro.
 
 mod common;
 
@@ -57,7 +56,7 @@ async fn close(handle: StoreHandle, thread: sylvia_store::handle::StoreThread) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_append_inside_builder_session_work_runs_at_once() {
-    // Lane 1's B3b repro: `run_builder` appends its input inside the held work.
+    // `run_builder` appends its input inside the held work.
     let (handle, thread) = chat("builder-reentry-append").await;
     let held = handle.builder_session_work("chat").await.unwrap();
     let appended = tokio::time::timeout(
@@ -94,7 +93,7 @@ async fn every_session_campaign_work_user_re_enters_on_the_holding_task() {
         .unwrap()
         .unwrap();
     tokio::time::timeout(PROMPT, handle.session_campaign_work("chat")).await.unwrap().unwrap();
-    // `builder_session_work` itself nests (Python's `with self._lane(...)` is the same `RLock`).
+    // `builder_session_work` itself nests.
     let nested = tokio::time::timeout(PROMPT, handle.builder_session_work("chat")).await.unwrap().unwrap();
     drop(nested);
     // Another chat's lane is a different lane: not held, taken and released as usual.

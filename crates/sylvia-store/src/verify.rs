@@ -1,4 +1,4 @@
-//! `SQLiteAuthorityStore._verify_exact_schema_identity`: the schema, migration rows, extension
+//! Exact schema identity: the schema, migration rows, extension
 //! rows and ownership triggers must be exactly one supported state of the stored version.
 
 use crate::error::{schema_identity, StoreResult};
@@ -14,7 +14,6 @@ use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::BTreeSet;
 
-/// `_REQUIRED_TABLES`.
 const REQUIRED_TABLES: [&str; 33] = [
     "schema_migrations",
     "packages",
@@ -50,10 +49,8 @@ const REQUIRED_TABLES: [&str; 33] = [
     "package_read_leases",
     "package_recovery_roots",
 ];
-/// `_SESSION_TABLES`.
 const SESSION_TABLES: [&str; 4] =
     ["agent_sessions", "agent_session_messages", "campaign_plans", "builder_dm_handoffs"];
-/// `_CAMPAIGN_TABLES`.
 const CAMPAIGN_TABLES: [&str; 8] = [
     "package_participant_artifacts",
     "participant_adaptations",
@@ -64,17 +61,12 @@ const CAMPAIGN_TABLES: [&str; 8] = [
     "campaign_lifecycle_state",
     "campaign_lifecycle_transitions",
 ];
-/// `_STATE_OWNERSHIP_TABLES`.
 const STATE_OWNERSHIP_TABLES: [&str; 1] = ["campaign_state_namespace_owners"];
-/// `_MECHANICS_CHOICE_TABLES`.
 const MECHANICS_CHOICE_TABLES: [&str; 3] =
     ["pending_mechanics_actions", "pending_mechanics_action_aliases", "mechanics_choice_resolutions"];
-/// `_BUILDER_CHAT_TABLES`.
 const BUILDER_CHAT_TABLES: [&str; 2] = ["standalone_builder_chats", "standalone_builder_chat_messages"];
-/// `_CONTINUITY_TABLES`.
 const CONTINUITY_TABLES: [&str; 1] = ["campaign_continuity_records"];
 
-/// `int(connection.execute("PRAGMA user_version").fetchone()[0])`.
 pub(crate) fn user_version(connection: &Connection) -> StoreResult<i64> {
     Ok(connection.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))?)
 }
@@ -87,7 +79,6 @@ fn has_purge_extension(connection: &Connection) -> StoreResult<bool> {
 
 type MigrationRows = Vec<(i64, String, String)>;
 
-/// `tuple((int(row[0]), str(row[1]), str(row[2])) for row in schema_migrations)`.
 fn migration_rows(connection: &Connection) -> StoreResult<MigrationRows> {
     let rows = all_rows(
         connection,
@@ -107,12 +98,11 @@ fn owned(version: i64) -> (i64, String, String) {
     (version, name.to_owned(), sha256.to_owned())
 }
 
-/// Which Python check runs: they test the same identity with their own messages and order.
+/// Which check runs: they test the same identity with their own messages and order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Flavor {
-    /// `_verify_exact_schema_identity`.
     Authority,
-    /// The identity half of `_verify_backup_authority`.
+    /// The identity half of a backup's verification.
     Backup,
 }
 
@@ -157,8 +147,8 @@ pub(crate) fn verify_exact_schema_identity(
     check_identity(connection, version, Flavor::Authority)
 }
 
-/// The schema, trigger, migration and extension checks of `_verify_backup_authority`, on a
-/// backup copy opened read-only. Returns its version.
+/// The schema, trigger, migration and extension checks of a backup copy opened read-only.
+/// Returns its version.
 pub(crate) fn verify_backup_identity(connection: &Connection) -> StoreResult<i64> {
     check_identity(connection, None, Flavor::Backup)
 }
@@ -283,7 +273,7 @@ fn check_identity(connection: &Connection, version: Option<i64>, flavor: Flavor)
         expected_migrations.push(owned(4));
     }
     if version >= PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION {
-        // Python builds the set of supported histories: migration 5 with either digest, then
+        // The supported histories: migration 5 with either digest, then
         // each later migration the version includes.
         let current_5 = owned(5);
         let predecessor_5 = (5, MIGRATION_5_NAME.to_owned(), PREDECESSOR_MIGRATION_5_SHA256.to_owned());

@@ -6,8 +6,9 @@ use super::mode::AgentMode;
 use super::tools::handlers::{builder_workspace_tools, Workspace};
 use super::tools::registry::execute_tool;
 use super::tools::{ToolRegistry, ToolSpec, ToolsetName};
-use super::{type_error, value_error};
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
+use crate::refusals::{type_error, value_error};
+use crate::tool_reply::Reply;
 use futures_util::StreamExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -90,8 +91,8 @@ impl From<ProviderError> for TurnError {
 /// as the tool's error has always reported it.
 fn plain_in(value: Option<&Json>, names: &[&str]) -> Result<bool, CodedError> {
     match value {
-        Some(Json::Array(_)) => Err(type_error("unhashable type: 'list'".into())),
-        Some(Json::Object(_)) => Err(type_error("unhashable type: 'dict'".into())),
+        Some(Json::Array(_)) => Err(type_error("unhashable type: 'list'")),
+        Some(Json::Object(_)) => Err(type_error("unhashable type: 'dict'")),
         Some(value) => Ok(names.iter().any(|name| value == &Json::from(*name))),
         None => Ok(false),
     }
@@ -636,10 +637,7 @@ impl AgentRunner {
                 ("web_search", _) => format!("'{kind}' object does not support item assignment"),
                 _ => format!("'{kind}' object has no attribute 'get'"),
             };
-            let mut failure = JsonMap::new();
-            failure.insert("success".into(), Json::Bool(false));
-            failure.insert("error".into(), Json::from(format!("Tool execution error: {error}")));
-            return failure;
+            return Reply::error(format!("Tool execution error: {error}")).into_map();
         };
         execute_registered(&self.registry, name, params).await
     }
@@ -674,15 +672,15 @@ impl AgentRunner {
             Some(index) => self.pending_widget.remove(index).1,
             None => Json::from(format!("call_{}", sylvia_domain::json_read::python_text(widget_id))),
         };
-        let mut content = JsonMap::new();
-        content.insert("success".into(), Json::Bool(true));
-        content.insert("status".into(), Json::from("answered"));
-        content.insert("widget_id".into(), widget_id.clone());
-        content.insert("answer".into(), answer.clone());
+        let content = Reply::done(vec![
+            ("status", Json::from("answered")),
+            ("widget_id", widget_id.clone()),
+            ("answer", answer.clone()),
+        ]);
         let mut real = JsonMap::new();
         real.insert("role".into(), Json::from("tool"));
         real.insert("tool_call_id".into(), tool_call_id.clone());
-        real.insert("content".into(), Json::from(json::dumps(&Json::Object(content), Dump::DEFAULT)));
+        real.insert("content".into(), Json::from(json::dumps(&Json::from(content), Dump::DEFAULT)));
         let mut history = self.lock();
         let found = history.iter().rposition(|message| {
             message.get("role") == Some(&Json::from("tool"))

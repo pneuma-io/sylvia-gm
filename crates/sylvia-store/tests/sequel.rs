@@ -1,7 +1,7 @@
-//! `sqlite_sequel.verify_sequel` against Python (`tests/vectors/sequel`, written by
-//! `generate_sequel_vectors.py`): a reviewed sequel Plan built as `campaign_sequels.append`
-//! builds it, and one-field changes of it. Where Python raises `ValueError`, Rust must give the
-//! same text; where it raises anything else, Rust must refuse too; where it accepts, Rust must.
+//! `verify_sequel` against recorded verdicts (`tests/vectors/sequel`): a reviewed sequel Plan as
+//! appending a sequel builds it, and one-field changes of it. Where 0.4.1 refused a value, the
+//! store must give the same text; where it refused otherwise, the store must refuse too; where it
+//! accepted, the store must.
 
 mod common;
 

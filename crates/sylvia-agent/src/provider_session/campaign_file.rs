@@ -6,6 +6,7 @@
 use super::request::contains_serialized_tool_call;
 use super::tools::CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT;
 use crate::argument_contracts::python_text;
+use crate::refusals::value_error;
 use serde_json::Value as Json;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::text::repr;
@@ -17,10 +18,6 @@ use sylvia_domain::authority::{
 
 pub const CAMPAIGN_FILE_ASSESSMENT_ARGUMENTS: [&str; 2] = ["state_change", "state_change_summary"];
 const SPEAKER_NAME_MAX_LENGTH: usize = 80;
-
-fn value_error(message: impl Into<String>) -> CodedError {
-    CodedError::rejected(message).with_error_type("ValueError")
-}
 
 fn provider_only(name: &str) -> bool {
     name == CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT

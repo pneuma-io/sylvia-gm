@@ -1,17 +1,15 @@
-//! Permanently purging one tombstoned campaign in the store: `SQLiteAuthorityStore.
-//! preflight_campaign_purge`, `commit_campaign_purge` (every campaign-local row deleted, one
-//! content-free receipt kept, unrooted package blobs reclaimed, then every verifier) with
-//! `_verify_campaign_purge_cleanup`, and `_ensure_purge_schema`. The application half
-//! (`AuthorityOwner.purge_campaign`) is `sylvia_app::authority::lifecycle`; the Builder sources'
-//! filesystem half is [`crate::builder_sources`].
+//! Permanently purging one tombstoned campaign in the store: the preflight, then the commit
+//! (every campaign-local row deleted, one content-free receipt kept, unrooted package blobs
+//! reclaimed, the cleanup checked, then every verifier). The application half is
+//! `sylvia_app::authority::lifecycle`; the Builder sources' filesystem half is
+//! [`crate::builder_sources`].
 //!
-//! The commit seams are the lifecycle ones, as in Python: `_before_lifecycle_commit` and
-//! `_after_lifecycle_commit`.
+//! The commit seams are the lifecycle ones.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{authority_coded, schema_identity, StoreError, StoreResult};
+use crate::error::{authority_coded, rejected, schema_identity, StoreError, StoreResult};
 use crate::guided_start::{campaign_operation_hit_on, insert_campaign_operation, NewOperation};
-use crate::rows::{named_rows, stored_text, text_is, value_int};
+use crate::rows::{exists, named_rows, stored_text, text_is, value_int};
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION, PURGE_EXTENSION_NAME};
 use crate::stored_construction::OperationResult;
 use rusqlite::Connection;
@@ -32,7 +30,7 @@ pub struct PurgeCommand<'a> {
 /// `CampaignPurgeResult`'s receipt code when a committed purge cannot be resolved.
 pub const PURGE_OUTCOME_UNCERTAIN: &str = "campaign_purge_commit_outcome_uncertain";
 
-/// Every campaign-local table the cleanup check reads, in Python's order.
+/// Every campaign-local table the cleanup check reads, in check order.
 const CAMPAIGN_TABLES: [&str; 23] = [
     "actions",
     "agent_sessions",
@@ -59,7 +57,7 @@ const CAMPAIGN_TABLES: [&str; 23] = [
     "turns",
 ];
 
-/// The tables deleted by campaign before the operations, in Python's order.
+/// The tables deleted by campaign before the operations, children before parents.
 const DELETED_TABLES: [&str; 10] = [
     "campaign_continuity_records",
     "narration_interruptions",
@@ -72,14 +70,6 @@ const DELETED_TABLES: [&str; 10] = [
     "campaign_constructions",
     "actions",
 ];
-
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
-}
-
-fn exists(connection: &Connection, query: &str, values: &[&dyn rusqlite::ToSql]) -> StoreResult<bool> {
-    Ok(!named_rows(connection, query, values)?.1.is_empty())
-}
 
 /// The basis both the preflight and the commit check: the campaign exists at the expected
 /// revision, is tombstoned, the confirmation and payload are exact, and no surviving
@@ -133,7 +123,6 @@ fn check_purge_basis(connection: &Connection, command: &PurgeCommand<'_>) -> Sto
     Ok(())
 }
 
-/// `_verify_campaign_purge_cleanup`.
 fn verify_campaign_purge_cleanup(connection: &Connection, campaign_id: &str) -> StoreResult<()> {
     for table in CAMPAIGN_TABLES {
         if exists(
@@ -167,7 +156,7 @@ fn verify_campaign_purge_cleanup(connection: &Connection, campaign_id: &str) -> 
     Ok(())
 }
 
-/// A purge receipt among the receipts `_campaign_operation_hit` can return.
+/// A purge receipt among the stored operation receipts.
 fn purge_hit(hit: Option<OperationResult>) -> StoreResult<Option<CampaignPurgeResult>> {
     match hit {
         None => Ok(None),
@@ -180,7 +169,7 @@ fn purge_hit(hit: Option<OperationResult>) -> StoreResult<Option<CampaignPurgeRe
 }
 
 impl AuthorityStore {
-    /// `_ensure_purge_schema`: install the purge extension inside the caller's transaction.
+    /// Install the purge extension inside the caller's transaction.
     pub(crate) fn ensure_purge_schema(&self, connection: &Connection) -> StoreResult<()> {
         let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         if version != CAMPAIGN_SCHEMA_VERSION {
@@ -201,15 +190,14 @@ impl AuthorityStore {
         Ok(())
     }
 
-    /// `preflight_campaign_purge`: the exact purge basis, read without a write transaction.
+    /// The exact purge basis, read without a write transaction.
     pub fn preflight_campaign_purge(&self, command: &PurgeCommand<'_>) -> StoreResult<()> {
         let connection = self.connect()?;
         check_purge_basis(&connection, command)
     }
 
-    /// `commit_campaign_purge`: delete one tombstoned campaign and keep one content-free receipt,
-    /// atomically. A purge that may have committed is resolved from its receipt, or refused as
-    /// uncertain.
+    /// Delete one tombstoned campaign and keep one content-free receipt, atomically. A purge that
+    /// may have committed is resolved from its receipt, or refused as uncertain.
     pub fn commit_campaign_purge(&self, command: &PurgeCommand<'_>) -> StoreResult<CampaignPurgeResult> {
         let connection = self.connect()?;
         let mut commit_started = false;
@@ -267,7 +255,7 @@ impl AuthorityStore {
         connection.execute("DELETE FROM campaigns WHERE campaign_id = ?", [campaign_id])?;
         connection
             .execute("DELETE FROM participant_adaptations WHERE source_campaign_id = ?", [campaign_id])?;
-        // Python's integers do not overflow; SQLite's binding refuses one past 64 bits.
+        // A revision past 64 bits cannot be stored.
         let resulting_revision = command
             .expected_revision
             .checked_add(1)

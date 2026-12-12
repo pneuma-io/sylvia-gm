@@ -1,14 +1,12 @@
-//! Publishing one portable campaign archive: `SQLiteAuthorityStore.export_campaign` with
-//! `_validate_export_target_lexical`, `_validate_export_envelope`, `_write_export_member`,
-//! `_write_export_blob` and `_validate_export_claim`.
+//! Publishing one portable campaign archive.
 //!
-//! The sequence and every failure code are Python's:
+//! The sequence, whose failure codes the vectors pin:
 //! 1. refuse an unsupported target name, capture the campaign ([`crate::export`]) and validate
 //!    the target's envelope;
 //! 2. claim a private temporary file beside the target under a write guard, as a backup does;
-//! 3. stream the archive into it (`ZipFile(path, "w", ZIP_STORED, allowZip64=True)`): the
-//!    authority member, every package blob (read chunk by chunk under a package read lease,
-//!    through a spool), the private provider member, then the manifest;
+//! 3. stream the archive into it (stored, not compressed, ZIP64 when needed): the authority member,
+//!    every package blob (read chunk by chunk under a package read lease, through a spool), the
+//!    private provider member, then the manifest;
 //! 4. take the content seal, close the write guard, flush, validate the archive as a recovery
 //!    would ([`crate::archive_validation`]) and hash it;
 //! 5. revalidate the claim and the envelope, then atomically replace the target.
@@ -17,13 +15,13 @@
 //! `portable_export_cleanup_incomplete`. A publication whose durability is uncertain is not
 //! cleaned up: the renamed archive is then the only artifact.
 //!
-//! The fault seam `_export_failure_stage(stage)` is [`crate::authority_store::Faults::export_stage`], called
-//! at every stage Python names. The caller must exclusively manage the target directory for the
-//! whole call; the guard and the seal are defence in depth, as in Python.
+//! The fault seam [`crate::authority_store::Faults::export_stage`] is called at every stage. The
+//! caller must exclusively manage the target directory for the whole call; the guard and the seal
+//! are defence in depth.
 //!
-//! The blob spool is Python's `SpooledTemporaryFile(max_size=4 * 64 KiB)`, rolled over to a file
-//! in the system temporary folder after the first chunk: a file deleted when closed (Windows) or
-//! unlinked as soon as it is made (elsewhere), as `tempfile.TemporaryFile` makes it.
+//! The blob spool holds up to 4 × 64 KiB in memory, then rolls over to a file in the system
+//! temporary folder: a file deleted when closed (Windows) or unlinked as soon as it is made
+//! (elsewhere).
 
 use crate::authority_store::AuthorityStore;
 use crate::backup::{
@@ -48,14 +46,13 @@ use sylvia_domain::authority::CampaignExportResult;
 use sylvia_domain::package_archive::zipfile::ZIP_STORED;
 use sylvia_domain::package_archive::zipfile_write::{StreamedMemberWriter, StreamingZipWriter, ZipMember};
 
-/// `STREAM_CHUNK_BYTES`.
 const STREAM_CHUNK_BYTES: usize = 65_536;
 
-/// Why an export failed: Python's `_ExportFailure`, or what escapes `export_campaign` before its
-/// claim: the `_BackupFailure` of a refused ancestor, or an `OSError` while the envelope is read.
+/// Why an export failed: an export failure, or what escapes before the claim: the backup failure of
+/// a refused ancestor, or an I/O error while the envelope is read.
 #[derive(Debug)]
 pub enum ExportError {
-    /// `_ExportFailure`, with its cleanup diagnostics.
+    /// An export failure, with its cleanup diagnostics.
     Failure(ExportFailure),
     /// Anything else, as the owner reports it.
     Store(StoreError),
@@ -76,8 +73,7 @@ impl From<ExportError> for StoreError {
     }
 }
 
-/// `_as_export_failure(error)`: a `CommandRejected` keeps its code; anything else is
-/// `portable_export_publication_failed`.
+/// A refusal keeps its code; anything else is `portable_export_publication_failed`.
 fn as_failure(error: StoreError) -> ExportFailure {
     match error.rejection() {
         Some(coded)
@@ -96,12 +92,11 @@ fn publication_failed() -> ExportFailure {
     ExportFailure::new("portable_export_publication_failed")
 }
 
-/// A `_BackupFailure` raised inside the export: a `CommandRejected`, so its code is kept.
+/// A backup failure inside the export is a refusal, so its code is kept.
 fn from_backup(failure: BackupFailure) -> ExportFailure {
     ExportFailure::new(failure.code())
 }
 
-/// `campaign_archive.fixed_zip_info(name)`.
 fn fixed_zip_info(name: &str) -> ZipMember {
     ZipMember {
         filename: name.to_owned(),
@@ -121,7 +116,7 @@ fn member_record(name: &str, byte_count: i64, sha256: &str) -> JsonMap {
     record
 }
 
-/// `_validate_export_target_lexical`: no SQLite and no filesystem.
+/// No SQLite and no filesystem.
 fn validate_target_lexical(target: &Path) -> Result<(), ExportFailure> {
     if safe_file::lexical_export_target_supported(target) {
         Ok(())
@@ -155,9 +150,9 @@ impl From<ExportFailure> for Unwind {
 type Step<T> = Result<T, ExportFailure>;
 
 impl AuthorityStore {
-    /// `export_campaign(campaign_id, target, include_thinking=...)`: publish one deterministic,
-    /// self-contained campaign archive at `target`. The caller exclusively manages the target's
-    /// directory for this call, including the private temporary name used inside it.
+    /// Publish one deterministic, self-contained campaign archive at `target`. The caller
+    /// exclusively manages the target's directory for this call, including the private temporary
+    /// name used inside it.
     pub fn export_campaign(
         &self,
         campaign_id: &str,
@@ -192,7 +187,7 @@ impl AuthorityStore {
         .into())
     }
 
-    /// Everything from the first stage on, inside Python's `try`.
+    /// Everything from the first stage on, whose failures the caller cleans up.
     fn export_claimed(
         &self,
         backup: &Backup<'_>,
@@ -252,8 +247,8 @@ impl AuthorityStore {
         }
     }
 
-    /// `_validate_export_envelope(target, expected=..., temporary=...)`. Before the claim its
-    /// `_BackupFailure` and `OSError` escape as they are; after it they become export failures.
+    /// Before the claim a backup failure or I/O error escapes as it is; after it they become export
+    /// failures.
     fn validate_export_envelope(
         &self,
         backup: &Backup<'_>,
@@ -340,8 +335,8 @@ impl AuthorityStore {
             .map_err(|_| publication_failed())?;
         let mut archive = StreamingZipWriter::new(file).map_err(|_| publication_failed())?;
         if let Err(failure) = self.write_members(&mut archive, capture) {
-            // Python closes the archive (`with suppress(BaseException)`); the temporary is then
-            // removed with everything else the export owns.
+            // Close the archive, ignoring failure; the temporary is then removed with everything
+            // else the export owns.
             if let Ok(file) = archive.finish() {
                 safe_file::close_handle(file);
             }
@@ -382,8 +377,8 @@ impl AuthorityStore {
         self.write_export_member(archive, "manifest.json", &encoded)
     }
 
-    /// `checked_archive_ledger(...)` over what was written. A sum past 64 bits is past every
-    /// limit, so it is the limit's refusal, as Python's exact arithmetic gives.
+    /// The archive limits over what was written. A sum past 64 bits is past every limit, so it is
+    /// that limit's refusal.
     fn check_ledger(
         &self,
         capture: &ExportCapture,
@@ -421,7 +416,6 @@ impl AuthorityStore {
         .map_err(as_failure)
     }
 
-    /// `_write_export_member(archive, name, BytesIO(data), len(data))`.
     fn write_export_member(
         &self,
         archive: &mut StreamingZipWriter<File>,
@@ -442,9 +436,9 @@ impl AuthorityStore {
         self.run_export_stage("zip_member_close")
     }
 
-    /// `_write_export_blob(archive, blob_sha256)`: the blob's chunks verified into a spool under a
-    /// package read lease, then written as `blobs/<sha256>`. The spool's and the lease's own
-    /// failures are added after whatever failed first.
+    /// The blob's chunks verified into a spool under a package read lease, then written as
+    /// `blobs/<sha256>`. The spool's and the lease's own failures are added after whatever failed
+    /// first.
     fn write_export_blob(&self, archive: &mut StreamingZipWriter<File>, blob_sha256: &str) -> Step<i64> {
         let lease_id = format!("export-{}", uuid4_hex().map_err(|_| publication_failed())?);
         let mut lease_acquired = false;
@@ -567,7 +561,6 @@ impl AuthorityStore {
             let (bytes, chunks) = metadata.ok_or_else(corrupt)?;
             let declared_bytes = value_int(&bytes).ok_or_else(publication_failed)?;
             let declared_chunks = value_int(&chunks).ok_or_else(publication_failed)?;
-            // Python's exact floor division.
             let chunk = STREAM_CHUNK_BYTES as i128;
             if (i128::from(declared_bytes) + chunk - 1).div_euclid(chunk) != i128::from(declared_chunks) {
                 return Err(corrupt());
@@ -628,7 +621,7 @@ impl AuthorityStore {
             Value::Integer(count) => (vec![0; count as usize], count),
             _ => return Err(publication_failed()),
         };
-        // Python's `or` chain: each check only once the ones before it passed.
+        // Each check only once the ones before it passed.
         if value_int(&order).ok_or_else(publication_failed)? != ordinal
             || value_int(&byte_count).ok_or_else(publication_failed)? != length
             || length > STREAM_CHUNK_BYTES as i64
@@ -653,7 +646,7 @@ impl AuthorityStore {
     }
 }
 
-/// `_validate_export_claim`: the claimed temporary proven through a new identity handle.
+/// The claimed temporary proven through a new identity handle.
 fn validate_export_claim(backup: &Backup<'_>, claimed: &Claimed, envelope: &Envelope) -> Result<(), ()> {
     let handle = safe_file::open_identity_handle(&claimed.path).map_err(|_| ())?;
     let outcome = backup.validate_claimed(claimed, &handle, envelope).map_err(|_| ());
@@ -698,7 +691,6 @@ fn read_some(source: &mut File, buffer: &mut [u8]) -> Step<usize> {
     Ok(filled)
 }
 
-/// `uuid4().hex`.
 fn uuid4_hex() -> Result<String, getrandom::Error> {
     let mut bytes = [0u8; 16];
     getrandom::getrandom(&mut bytes)?;
@@ -707,7 +699,7 @@ fn uuid4_hex() -> Result<String, getrandom::Error> {
     Ok(hex::encode(bytes))
 }
 
-/// `_new_package_read_spool()`: in memory until [`Spool::rollover`], then a temporary file.
+/// In memory until [`Spool::rollover`], then a temporary file.
 struct Spool {
     memory: Vec<u8>,
     file: Option<File>,
@@ -729,7 +721,7 @@ impl Spool {
         Ok(())
     }
 
-    /// `rollover()`: the bytes so far moved into a new temporary file.
+    /// The bytes so far moved into a new temporary file.
     fn rollover(&mut self) -> std::io::Result<()> {
         if self.file.is_some() {
             return Ok(());
@@ -748,7 +740,6 @@ impl Spool {
         Ok(())
     }
 
-    /// `read(n)`.
     fn read(&mut self, count: usize) -> std::io::Result<Vec<u8>> {
         match &mut self.file {
             Some(file) => {
@@ -773,14 +764,14 @@ impl Spool {
         }
     }
 
-    /// `close()`: whether the temporary file closed.
+    /// Whether the temporary file closed.
     fn close(self) -> bool {
         self.file.is_none_or(safe_file::close_handle)
     }
 }
 
-/// `tempfile.TemporaryFile()`: `tmp` and eight characters of `_RandomNameSequence` in the
-/// system temporary folder, made exclusively and never left behind.
+/// `tmp` and eight random characters in the system temporary folder, made exclusively and never
+/// left behind.
 pub(crate) fn temporary_file() -> std::io::Result<File> {
     const CHARACTERS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789_";
     let folder = std::env::temp_dir();

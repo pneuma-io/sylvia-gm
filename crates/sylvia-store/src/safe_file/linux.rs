@@ -1,4 +1,4 @@
-//! `_LinuxFiles`: descriptor-based primitives for local Linux filesystems.
+//! Descriptor-based primitives for local Linux filesystems.
 //!
 //! Linux has no mandatory share modes, so handles are descriptors that pin and re-prove
 //! `(st_dev, st_ino)`. Every open refuses to follow a link at the final component, cleanup
@@ -36,7 +36,7 @@ pub(super) fn lexical_export_target_supported(path: &Path) -> bool {
     !path.as_os_str().as_bytes().contains(&0)
 }
 
-/// `posixpath.abspath`: join with the working directory, then `normpath`.
+/// Join with the working directory, then `normpath`.
 pub(super) fn abspath(path: &Path) -> PathBuf {
     let bytes = path.as_os_str().as_bytes();
     let joined: Vec<u8> = if bytes.starts_with(b"/") {
@@ -91,7 +91,7 @@ fn normpath(path: &[u8]) -> Vec<u8> {
     }
 }
 
-/// `os.path.realpath` (non-strict): resolve the longest existing prefix, append the rest.
+/// Resolve the longest existing prefix, append the rest.
 fn realpath(path: &Path) -> std::io::Result<PathBuf> {
     let mut existing = path.to_path_buf();
     let mut rest = Vec::new();
@@ -130,9 +130,9 @@ pub(super) fn volume_filesystem_type(path: &Path) -> Option<String> {
 /// be read, `Some(None)` when no mount holds it.
 fn folder_filesystem_type(path: &Path) -> Option<Option<String>> {
     let bytes = std::fs::read(MOUNTINFO).ok()?;
-    // Python reads it as UTF-8 with surrogateescape; mountinfo octal-escapes the bytes that
-    // matter (space, tab, newline, backslash), so a lossy decode only differs for mount
-    // points that are not valid UTF-8, which never match a valid UTF-8 path either way.
+    // Mountinfo octal-escapes the bytes that matter (space, tab, newline, backslash), so a lossy
+    // decode only changes mount points that are not valid UTF-8, which never match a valid UTF-8
+    // path either way.
     let mountinfo = String::from_utf8_lossy(&bytes);
     let absolute = abspath(path);
     let parent = absolute.parent().map_or_else(|| absolute.clone(), Path::to_path_buf);
@@ -272,7 +272,7 @@ pub(super) fn publish_replace(source: &Path, target: &Path, parent_identity: Ide
     Publication::Published
 }
 
-/// Unit tests' patch of Python's `_LinuxFiles._sync_directory`, on this thread: every pinned
+/// Unit-test override of the directory sync, on this thread: every pinned
 /// directory publication syncs is recorded, and the sync can be made to fail.
 #[cfg(test)]
 pub(crate) mod sync_fault {

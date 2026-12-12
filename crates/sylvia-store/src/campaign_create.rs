@@ -1,14 +1,10 @@
-//! `SQLiteAuthorityStore.create_campaign`: one new campaign with its exact lock, participants,
-//! starting state and first TURN, in one immediate transaction. The application half
-//! (`AuthorityOwner.create_campaign` and `_create_campaign`) is
-//! `sylvia_app::authority::campaign_creation::create_campaign`.
+//! One new campaign with its exact lock, participants, starting state and first TURN, in one
+//! immediate transaction. The application half is
+//! `sylvia_app::authority::campaign_creation::create_campaign`, which refuses a campaign session
+//! or handoff id before the store is reached.
 //!
-//! Python's store also takes a campaign session and a handoff id, which must come together and
-//! are then refused (`existing_campaign_handoff_only`); its owner refuses both before the store
-//! is reached, so the Rust store takes neither.
-//!
-//! The rows follow the database's schema: at the current campaign schema (`user_version` 12,
-//! Python's `has_f5`) participants carry their exact proof, an unvalidated one is quarantined,
+//! The rows follow the database's schema: at the current campaign schema (`user_version` 12)
+//! participants carry their exact proof, an unvalidated one is quarantined,
 //! and the lifecycle state and namespace owners are written; an older database gets the older
 //! rows. A lock with a content-declarations package advances the schema first.
 
@@ -37,8 +33,7 @@ pub struct CreateCampaign<'a> {
 }
 
 impl AuthorityStore {
-    /// `package_lock_requires_state_ownership`: whether the lock holds a package with content
-    /// declarations (format 3).
+    /// Whether the lock holds a package with content declarations (format 3).
     pub fn package_lock_requires_state_ownership(&self, package_lock: &PackageLock) -> StoreResult<bool> {
         let connection = self.connect_read_only()?;
         for entry in package_lock.entries() {
@@ -54,8 +49,7 @@ impl AuthorityStore {
         Ok(false)
     }
 
-    /// `SQLiteAuthorityStore.create_campaign(campaign, package_lock, turn_id, participants,
-    /// initial_state)`.
+    /// Creates a campaign with its package lock, first turn, participants and initial state.
     pub fn create_campaign(&self, create: &CreateCampaign<'_>) -> StoreResult<()> {
         let legacy_participants_are_admitted =
             self.legacy_participants_are_admitted(create.package_lock, create.participants)?;

@@ -1,10 +1,9 @@
-//! `sqlite_campaign.verify_f5_campaign_authority`: every published manifest's participant
+//! The campaign authority verifier: every published manifest's participant
 //! declarations, every participant adaptation's provenance, and every participant's exact proof or
 //! quarantine evidence.
 //!
-//! Python runs it at startup on a campaign-schema database (before the continuity verifier), on
-//! a backup copy from schema 5, and before committing a guided binding or a guided start. With its
-//! helpers `_published_manifests`, `artifact_from_adaptation_row` and `adaptation_payload_sha256`.
+//! It runs at startup on a campaign-schema database (before the continuity verifier), on a backup
+//! copy from schema 5, and before committing a guided binding or a guided start.
 
 use crate::campaigns::parse_mapping;
 use crate::error::{value_error, StoreResult};
@@ -22,7 +21,7 @@ use sylvia_domain::authority::{
 use sylvia_domain::package_library::{canonical_json_bytes, manifest_from_record, PackageManifest};
 use sylvia_domain::schema_admission::validate_json_value;
 
-/// `_published_manifests`: every published manifest, parsed before any is checked.
+/// Every published manifest, parsed before any is checked.
 fn published_manifests(connection: &Connection) -> StoreResult<Vec<PackageManifest>> {
     let rows = named_rows(
         connection,
@@ -39,7 +38,7 @@ fn published_manifests(connection: &Connection) -> StoreResult<Vec<PackageManife
         .collect()
 }
 
-/// `adaptation_payload_sha256`: the SHA-256 of one complete semantic adaptation request.
+/// The SHA-256 of one complete semantic adaptation request.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn adaptation_payload_sha256(
     source_campaign_id: &str,
@@ -69,7 +68,7 @@ pub(crate) fn adaptation_payload_sha256(
     sha256_hex(canonical_json_bytes(&Json::Object(payload)))
 }
 
-/// `artifact_from_adaptation_row`: the exact destination artifact a durable adaptation records.
+/// The exact destination artifact a durable adaptation records.
 pub(crate) fn artifact_from_adaptation_row(row: &Named<'_>) -> StoreResult<ParticipantArtifact> {
     Ok(Participant::new(ParticipantFields {
         participant_id: row.text("participant_id")?,
@@ -111,7 +110,6 @@ fn declaration(
         .transpose()
 }
 
-/// `verify_f5_campaign_authority`.
 pub fn verify_f5_campaign_authority(connection: &Connection) -> StoreResult<()> {
     for manifest in published_manifests(connection)? {
         let expected: Vec<Vec<Value>> = manifest
@@ -200,7 +198,6 @@ fn verify_adaptations(connection: &Connection) -> StoreResult<HashMap<String, Pa
         }
         let source = Named { columns: &source_columns, values: source_rows.swap_remove(0) };
         let source_data = parse_mapping(&source.text("data_json")?)?;
-        // Python also hashes the source data here, for a tuple member it never compares.
         let source_identity = (
             source.text("kind")?,
             source.text("package_id")?,
@@ -237,7 +234,7 @@ fn verify_adaptations(connection: &Connection) -> StoreResult<HashMap<String, Pa
             artifact.package_sha256(),
             artifact.kind(),
         )?;
-        // Python's `or` chain, in order: the history is read only when the identities match.
+        // In order: the history is read only when the identities match.
         let invalid = source_identity != recorded_source_identity
             || !participant_data_history(connection, &source_campaign_id, &participant_id, source_data)?
                 .iter()
@@ -359,7 +356,8 @@ fn verify_participants(
             let Some(adaptation) = adaptations.get(adaptation_id) else {
                 return Err(value_error("Participant adaptation provenance does not match"));
             };
-            // Python builds every pair before comparing, so the history is always read here.
+            // The history is always read here, before any pair is compared, so a damaged history
+            // fails the same way whatever else differs.
             let history = participant_data_history(
                 connection,
                 &identity.0,

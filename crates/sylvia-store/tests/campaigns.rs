@@ -1,5 +1,4 @@
-//! `campaign_index` against Python's records for the same database
-//! (`tests/vectors/campaigns`, written by `generate_campaign_index.py`).
+//! `campaign_index` against the records kept for the same database (`tests/vectors/campaigns`).
 
 mod common;
 
@@ -138,7 +137,7 @@ fn campaign_index_entries_match_the_python_owner() {
     let want = expected["campaign_index_entries"].as_array().unwrap();
     assert_eq!(entries.len(), want.len(), "entry count");
     for (got, want) in entries.iter().map(entry_json).zip(want) {
-        // Every key, in Python's declaration order.
+        // Every key, in the recorded order.
         let got_keys: Vec<&String> = got.as_object().unwrap().keys().collect();
         let want_keys: Vec<&String> = want.as_object().unwrap().keys().collect();
         assert_eq!(got_keys, want_keys, "field order");
