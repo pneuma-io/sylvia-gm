@@ -330,7 +330,7 @@ mod native {
     }
 
     /// `_windows_dialog(state)`.
-    pub fn dialog(state: Arc<Shared>) -> CodedResult<()> {
+    pub(crate) fn dialog(state: Arc<Shared>) -> CodedResult<()> {
         let text = DialogText {
             title: "Sylvia GM application update",
             instruction: "Updating Sylvia GM",

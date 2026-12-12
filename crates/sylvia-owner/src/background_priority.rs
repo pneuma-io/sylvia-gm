@@ -16,7 +16,7 @@ pub fn lower_current_thread() -> bool {
 mod imp {
     use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_IDLE};
 
-    pub fn lower_current_thread() -> bool {
+    pub(crate) fn lower_current_thread() -> bool {
         // SAFETY: GetCurrentThread returns a pseudo-handle for this thread, valid for the call.
         unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_IDLE) != 0 }
     }
@@ -27,14 +27,14 @@ mod imp {
     /// The lowest priority a nice value gives.
     const IDLE_NICE: i32 = 19;
 
-    pub fn lower_current_thread() -> bool {
+    pub(crate) fn lower_current_thread() -> bool {
         rustix::process::setpriority_process(None, IDLE_NICE).is_ok()
     }
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
 mod imp {
-    pub fn lower_current_thread() -> bool {
+    pub(crate) fn lower_current_thread() -> bool {
         false
     }
 }

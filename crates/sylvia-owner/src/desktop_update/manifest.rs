@@ -785,7 +785,7 @@ fn float_tokens_as_half(text: &str) -> String {
                     index += 1;
                 }
                 let token = &text[begin..index];
-                if token.contains(['.', 'e', 'E']) && serde_json::from_str::<f64>(token).is_ok_or_overflow() {
+                if token.contains(['.', 'e', 'E']) && is_float_literal(token) {
                     out.push_str(&text[start..begin]);
                     out.push_str("0.5");
                     start = index;
@@ -799,17 +799,11 @@ fn float_tokens_as_half(text: &str) -> String {
 }
 
 /// A float literal JSON allows: it parses, or fails only because it is beyond the double range
-/// (Python reads that as infinity).
-trait FloatLiteral {
-    fn is_ok_or_overflow(&self) -> bool;
-}
-
-impl FloatLiteral for Result<f64, serde_json::Error> {
-    fn is_ok_or_overflow(&self) -> bool {
-        match self {
-            Ok(_) => true,
-            Err(error) => error.to_string().starts_with("number out of range"),
-        }
+/// (read as infinity).
+fn is_float_literal(token: &str) -> bool {
+    match serde_json::from_str::<f64>(token) {
+        Ok(_) => true,
+        Err(error) => error.to_string().starts_with("number out of range"),
     }
 }
 

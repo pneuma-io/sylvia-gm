@@ -39,7 +39,7 @@ fn wide_text(text: &str) -> Vec<u16> {
 /// `GetProcessId` and `GetProcessTimes` on a handle value from the helper's receipt, which is
 /// only a number until it matches: `(pid, creation time)`, or `None`. Neither call takes
 /// ownership or changes the handle, so an unrelated or stale value is harmless.
-pub fn process_identity(handle: u64) -> Option<(u64, u64)> {
+pub(crate) fn process_identity(handle: u64) -> Option<(u64, u64)> {
     let raw = usize::try_from(handle).ok()? as HANDLE;
     // SAFETY: `GetProcessId` only reads the handle; an invalid value makes it return 0.
     let pid = unsafe { GetProcessId(raw) };
@@ -59,7 +59,7 @@ pub fn process_identity(handle: u64) -> Option<(u64, u64)> {
 
 /// Take ownership of a receipt's handle once [`process_identity`] matched it, so dropping the
 /// result closes it exactly once, and keep it out of the helper's children.
-pub fn adopt_process(handle: u64) -> std::io::Result<OwnedHandle> {
+pub(crate) fn adopt_process(handle: u64) -> std::io::Result<OwnedHandle> {
     let raw = usize::try_from(handle).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?
         as RawHandle;
     // SAFETY: the desktop duplicated this handle into this process for the helper alone, and
@@ -71,7 +71,7 @@ pub fn adopt_process(handle: u64) -> std::io::Result<OwnedHandle> {
 }
 
 /// `SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0)`.
-pub fn keep_from_children(handle: RawHandle) -> std::io::Result<()> {
+pub(crate) fn keep_from_children(handle: RawHandle) -> std::io::Result<()> {
     // SAFETY: the call changes only the inheritance flag of a handle this process holds.
     if unsafe { SetHandleInformation(handle as HANDLE, HANDLE_FLAG_INHERIT, 0) } == 0 {
         return Err(std::io::Error::last_os_error());
@@ -91,7 +91,7 @@ fn inherited(handle: RawHandle) -> bool {
 
 /// `WaitForSingleObject(handle, 0)`: `Some(true)` once the process exited, `Some(false)`
 /// while it runs, `None` when the wait failed (`WAIT_FAILED` or any other answer).
-pub fn process_exited(handle: &OwnedHandle) -> Option<bool> {
+pub(crate) fn process_exited(handle: &OwnedHandle) -> Option<bool> {
     // SAFETY: the handle is open and owned; a zero timeout only polls it.
     let result = unsafe { WaitForSingleObject(handle.as_raw_handle() as HANDLE, 0) };
     match result {
@@ -103,7 +103,7 @@ pub fn process_exited(handle: &OwnedHandle) -> Option<bool> {
 }
 
 /// `TaskDialogIndirect`, declared exactly as windows-sys declares it.
-pub type TaskDialogIndirect = unsafe extern "system" fn(
+pub(crate) type TaskDialogIndirect = unsafe extern "system" fn(
     ptaskconfig: *const TASKDIALOGCONFIG,
     pnbutton: *mut i32,
     pnradiobutton: *mut i32,
@@ -113,7 +113,7 @@ pub type TaskDialogIndirect = unsafe extern "system" fn(
 /// `ctypes.WinDLL("comctl32").TaskDialogIndirect`: common controls from the system folder
 /// (version 6 when this executable's manifest asks for it), never freed. `None` when this
 /// common-controls version has no task dialog.
-pub fn task_dialog_indirect() -> Option<TaskDialogIndirect> {
+pub(crate) fn task_dialog_indirect() -> Option<TaskDialogIndirect> {
     let library = wide_text("comctl32.dll");
     // SAFETY: `library` is NUL-terminated UTF-16; the library stays loaded for the process,
     // as Python's does, so the function pointer below never dangles.
@@ -130,7 +130,7 @@ pub fn task_dialog_indirect() -> Option<TaskDialogIndirect> {
 }
 
 /// `SendMessageW(hwnd, message, wparam, lparam)` to the helper's own task dialog.
-pub fn send_message(window: isize, message: u32, wparam: usize, lparam: isize) -> isize {
+pub(crate) fn send_message(window: isize, message: u32, wparam: usize, lparam: isize) -> isize {
     // SAFETY: `window` is the task dialog this thread created (captured from its own
     // `TDN_CREATED` notification and dropped at `TDN_DESTROYED`); every message sent this way
     // is a task-dialog message whose `lparam` is a plain number.
@@ -138,7 +138,7 @@ pub fn send_message(window: isize, message: u32, wparam: usize, lparam: isize) -
 }
 
 /// `SendMessageW(hwnd, TDM_SET_ELEMENT_TEXT, element, text)` with `text` as a wide string.
-pub fn send_text(window: isize, message: u32, wparam: usize, text: &str) -> isize {
+pub(crate) fn send_text(window: isize, message: u32, wparam: usize, text: &str) -> isize {
     let wide = wide_text(text);
     // SAFETY: as `send_message`; `wide` is NUL-terminated and outlives the synchronous call,
     // which copies the text.
@@ -146,7 +146,7 @@ pub fn send_text(window: isize, message: u32, wparam: usize, text: &str) -> isiz
 }
 
 /// The texts and settings of the helper's one task dialog.
-pub struct DialogText<'a> {
+pub(crate) struct DialogText<'a> {
     pub title: &'a str,
     pub instruction: &'a str,
     pub content: &'a str,
@@ -206,7 +206,10 @@ fn quiet_panics() {
 /// `TaskDialogIndirect(config, &chosen, None, None)` with one button and the callback timer:
 /// returns when the dialog closes. `Err` when this process has no task dialog or the dialog
 /// could not open (a negative HRESULT).
-pub fn task_dialog(text: &DialogText<'_>, notify: &mut dyn FnMut(isize, u32) -> i32) -> Result<(), ()> {
+pub(crate) fn task_dialog(
+    text: &DialogText<'_>,
+    notify: &mut dyn FnMut(isize, u32) -> i32,
+) -> Result<(), ()> {
     use windows_sys::Win32::UI::Controls::TASKDIALOG_BUTTON;
     let dialog = task_dialog_indirect().ok_or(())?;
     let (title, instruction, content, button_text) =
@@ -240,7 +243,7 @@ pub fn task_dialog(text: &DialogText<'_>, notify: &mut dyn FnMut(isize, u32) -> 
 }
 
 /// The sizes of `TASKDIALOGCONFIG` and `TASKDIALOG_BUTTON` (one-byte packing in `commctrl.h`).
-pub fn dialog_structure_sizes() -> (usize, usize) {
+pub(crate) fn dialog_structure_sizes() -> (usize, usize) {
     (
         std::mem::size_of::<TASKDIALOGCONFIG>(),
         std::mem::size_of::<windows_sys::Win32::UI::Controls::TASKDIALOG_BUTTON>(),
@@ -286,7 +289,7 @@ fn dirname_wide(wide: &[u16]) -> Option<Vec<u16>> {
 /// `nt._getdiskusage(path)[1]`, as `shutil.disk_usage(path).free` reads it (CPython 3.12.11,
 /// `os__getdiskusage_impl`): the total free bytes of the path's volume, retried once with the
 /// path's parent when Windows says the path is not a folder.
-pub fn disk_free(path: &Path) -> std::io::Result<u64> {
+pub(crate) fn disk_free(path: &Path) -> std::io::Result<u64> {
     let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
     wide.push(0);
     match total_free_bytes(&wide) {
