@@ -1,27 +1,26 @@
-//! The account runtimes' child processes, as `provider/_claude_runtime.py` and
-//! `provider/_codex_rpc.py` start and talk to them. Lane 5.
+//! The account runtimes' child processes: how Claude Code and the Codex App Server are started
+//! and talked to, and the path lookups both runtimes share.
 //!
 //! - **Starting.** Only the environment the caller builds reaches the child; its standard error
 //!   is discarded, and on Windows it gets no console window (`CREATE_NO_WINDOW`). A Claude Code
-//!   child on Linux dies with the owner ([`Spawn::dies_with_owner`], `_dies_with_owner`).
-//! - **Text-mode pipes.** Python opens both pipes in text mode with UTF-8. A frame written is
-//!   `json.dumps(message, ensure_ascii=True, allow_nan=False) + "\n"`, and text mode writes that
-//!   `"\n"` as the platform's line separator (`"\r\n"` on Windows). Reading translates `"\r\n"`
-//!   and `"\r"` to `"\n"` ([`TextLines`]). As Python's `TextIOWrapper` does, each read from the
-//!   pipe (up to 8 KiB) is decoded as a whole, so a byte that is not UTF-8 fails the lines read
-//!   with it as well.
-//! - **Stopping.** `Popen.terminate()` (`SIGTERM`, or `TerminateProcess` on Windows), a wait of
-//!   up to 3 seconds, then `kill()` and another wait ([`stop`]).
-//! - **Captured runs.** `subprocess.run(..., capture_output=True, text=True, errors="replace",
-//!   timeout=...)` ([`run_captured`]): the child inherits the owner's standard input, as Python's
-//!   does, and is killed when the timeout passes.
+//!   child on Linux dies with the owner ([`Spawn::dies_with_owner`]).
+//! - **Text-mode pipes.** Both pipes carry UTF-8 text. A frame written is ASCII-escaped JSON and
+//!   a newline, written as the platform's line separator (`"\r\n"` on Windows). Reading
+//!   translates `"\r\n"` and `"\r"` to `"\n"` ([`TextLines`]). Each read from the pipe (up to
+//!   8 KiB) is decoded as a whole, so a byte that is not UTF-8 fails the lines read with it
+//!   as well.
+//! - **Stopping.** `SIGTERM` (or `TerminateProcess` on Windows), a wait of up to 3 seconds,
+//!   then a kill and another wait ([`stop`]).
+//! - **Captured runs.** Output captured and decoded with replacement ([`run_captured`]): the
+//!   child inherits the owner's standard input and is killed when the timeout passes.
 
 #[cfg(target_os = "linux")]
 mod linux;
 
-use std::ffi::OsString;
+use std::collections::BTreeSet;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, BufRead, BufReader, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 use sylvia_base::Json;
@@ -33,16 +32,16 @@ pub struct Spawn<'a> {
     pub workspace: &'a Path,
     /// The child's whole environment.
     pub environment: &'a [(OsString, OsString)],
-    /// `_dies_with_owner()`: on Linux, the child is killed when the owner process dies.
+    /// On Linux, the child is killed when the owner process dies.
     pub dies_with_owner: bool,
 }
 
-/// `process_options()`: no console window for the child on Windows.
+/// No console window for the child on Windows.
 pub fn hide_console(command: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        /// `subprocess.CREATE_NO_WINDOW`.
+        /// `CREATE_NO_WINDOW`.
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
@@ -50,7 +49,8 @@ pub fn hide_console(command: &mut Command) {
     let _ = command;
 }
 
-/// `subprocess.Popen(..., stdin=PIPE, stdout=PIPE, stderr=DEVNULL, env=..., cwd=...)`.
+/// Start a child with piped input and output, standard error discarded, in `workspace` with only
+/// the given environment.
 pub fn spawn(spawn: &Spawn) -> io::Result<Child> {
     let mut command = Command::new(spawn.program);
     command
@@ -70,19 +70,17 @@ pub fn spawn(spawn: &Spawn) -> io::Result<Child> {
     command.spawn()
 }
 
-/// The line separator text mode writes for `"\n"` (`os.linesep`).
+/// The line separator text mode writes for `"\n"`.
 pub const LINE_SEPARATOR: &str = if cfg!(windows) { "\r\n" } else { "\n" };
 
-/// One protocol frame as text mode writes it: `json.dumps(message, ensure_ascii=True,
-/// allow_nan=False) + "\n"`, with the `"\n"` translated. (A JSON value here holds no `NaN`.)
+/// One protocol frame as text mode writes it: ASCII-escaped JSON and a translated newline.
 pub fn frame(message: &Json) -> Vec<u8> {
     let mut text = sylvia_base::json::dumps(message, sylvia_base::json::Dump::DEFAULT);
     text.push_str(LINE_SEPARATOR);
     text.into_bytes()
 }
 
-/// A text-mode reader (`io.TextIOWrapper(pipe, encoding="utf-8", errors="strict")`): each read
-/// decoded as strict UTF-8, with Python's universal newlines.
+/// A text-mode reader: each read decoded as strict UTF-8, with universal newlines.
 pub struct TextLines<R> {
     reader: BufReader<R>,
     /// Bytes of a character split across reads.
@@ -97,9 +95,9 @@ pub struct TextLines<R> {
 /// Why a line could not be read.
 #[derive(Debug)]
 pub enum LineError {
-    /// `OSError`.
+    /// The read failed.
     Io(io::Error),
-    /// `UnicodeDecodeError`.
+    /// The bytes were not UTF-8.
     Decode,
 }
 
@@ -114,7 +112,7 @@ impl<R: Read> TextLines<R> {
         }
     }
 
-    /// `IncrementalNewlineDecoder(translate=True)` over one decoded piece.
+    /// Newline translation over one decoded piece.
     fn translate(&mut self, mut piece: String, last: bool) {
         if std::mem::take(&mut self.pending_cr) {
             piece.insert(0, '\r');
@@ -156,7 +154,7 @@ impl<R: Read> TextLines<R> {
         Ok(true)
     }
 
-    /// `readline(limit)`: the next line ending in `"\n"` (translated), or the text left at the
+    /// The next line ending in `"\n"` (translated), or the text left at the
     /// end of the stream without one; `None` at the end. With a `limit`, at most that many
     /// characters.
     pub fn read_line(&mut self, limit: Option<usize>) -> Result<Option<String>, LineError> {
@@ -177,7 +175,7 @@ impl<R: Read> TextLines<R> {
     }
 }
 
-/// When a child has exited, without waiting (`Popen.poll()`).
+/// Whether a child has exited, without waiting.
 pub fn exited(child: &mut Child) -> bool {
     !matches!(child.try_wait(), Ok(None))
 }
@@ -193,7 +191,7 @@ fn wait_for(child: &mut Child, limit: Duration) -> Option<ExitStatus> {
     }
 }
 
-/// `Popen.terminate()`: `SIGTERM`, or `TerminateProcess` on Windows.
+/// `SIGTERM`, or `TerminateProcess` on Windows.
 pub fn terminate(child: &mut Child) {
     #[cfg(target_os = "linux")]
     {
@@ -207,7 +205,7 @@ pub fn terminate(child: &mut Child) {
     }
 }
 
-/// `close()`'s stop: `terminate()`, `wait(timeout=3)`, then `kill()` and `wait(timeout=3)`.
+/// Terminate, wait up to 3 seconds, then kill and wait up to 3 seconds more.
 pub fn stop(child: &mut Child) {
     if exited(child) {
         return;
@@ -222,27 +220,26 @@ pub fn stop(child: &mut Child) {
 /// What a captured run gave.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Captured {
-    /// `returncode`; `None` for a child ended by a signal (a negative code in Python).
+    /// The exit code; `None` for a child ended by a signal.
     pub code: Option<i32>,
     /// Standard output decoded as UTF-8 with replacement, newlines translated.
     pub stdout: String,
 }
 
-/// How a captured run failed: `OSError` or `subprocess.TimeoutExpired`.
+/// How a captured run failed: it could not start or read, or it timed out.
 #[derive(Debug)]
 pub enum RunError {
     Start(io::Error),
     Timeout,
 }
 
-/// Text mode's reading of a whole output: decoded with `errors="replace"`, `"\r\n"` and `"\r"`
+/// Text mode's reading of a whole output: decoded with replacement, `"\r\n"` and `"\r"`
 /// translated to `"\n"`.
 pub fn decode_output(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace("\r\n", "\n").replace('\r', "\n")
 }
 
-/// `subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
-/// errors="replace", timeout=..., env=..., **process_options())`.
+/// Run a command to completion with its output captured, killing it when `timeout` passes.
 pub fn run_captured(
     program: &OsString,
     arguments: &[OsString],
@@ -280,8 +277,7 @@ pub fn run_captured(
     Ok(Captured { code: status.code(), stdout: decode_output(&output) })
 }
 
-/// The process's environment as Python's `os.environ` holds it: on Windows the names are
-/// upper-cased (`os.environ` stores them so).
+/// The process's environment; on Windows the names are upper-cased.
 pub fn process_environment() -> Vec<(OsString, OsString)> {
     std::env::vars_os()
         .map(|(name, value)| {
@@ -294,7 +290,7 @@ pub fn process_environment() -> Vec<(OsString, OsString)> {
         .collect()
 }
 
-/// A Python dict assignment on an environment: the same name keeps its place.
+/// Set a variable; an existing name keeps its place.
 pub fn set_variable(environment: &mut Vec<(OsString, OsString)>, name: &str, value: impl Into<OsString>) {
     let value = value.into();
     match environment.iter_mut().find(|(existing, _)| existing == name) {
@@ -303,13 +299,112 @@ pub fn set_variable(environment: &mut Vec<(OsString, OsString)>, name: &str, val
     }
 }
 
-/// `{k: v for k, v in source.items() if k.lower() in allowed}`.
+/// The variables whose lower-cased names are in `allowed`.
 pub fn allowed_variables(source: &[(OsString, OsString)], allowed: &[&str]) -> Vec<(OsString, OsString)> {
     source
         .iter()
         .filter(|(name, _)| name.to_str().is_some_and(|name| allowed.contains(&name.to_lowercase().as_str())))
         .cloned()
         .collect()
+}
+
+/// Finds a bare command name on `PATH` (and `PATHEXT` on Windows) as given.
+pub fn which(command: &str, path: Option<&OsStr>, pathext: Option<&str>) -> Option<PathBuf> {
+    let path = match path {
+        Some(path) => path.to_owned(),
+        // The platform's default search path.
+        None if cfg!(windows) => OsString::from(".;C:\\bin"),
+        None => OsString::from("/bin:/usr/bin"),
+    };
+    if path.is_empty() {
+        return None;
+    }
+    // Every entry as written, empty ones and quotes included (`split_paths` would strip quotes
+    // on Windows).
+    let mut directories: Vec<PathBuf> = split_on_pathsep(&path);
+    if cfg!(windows) && std::env::var_os("NoDefaultCurrentDirectoryInExePath").is_none() {
+        // `NeedCurrentDirectoryForExePath`: the current folder comes first.
+        directories.insert(0, PathBuf::from("."));
+    }
+    let files: Vec<String> = if cfg!(windows) {
+        let source =
+            pathext.filter(|text| !text.is_empty()).unwrap_or(".COM;.EXE;.BAT;.CMD;.VBS;.JS;.WS;.MSC");
+        let extensions: Vec<String> = source
+            .split(';')
+            .filter(|ext| !ext.is_empty())
+            .map(|ext| ext.trim_end_matches('.').to_owned())
+            .collect();
+        let mut files: Vec<String> = extensions.iter().map(|ext| format!("{command}{ext}")).collect();
+        let upper = command.to_uppercase();
+        if extensions.iter().any(|ext| upper.ends_with(&ext.to_uppercase())) {
+            files.insert(0, command.to_owned());
+        }
+        files
+    } else {
+        vec![command.to_owned()]
+    };
+    let mut seen = BTreeSet::new();
+    for directory in directories {
+        let normal = if cfg!(windows) {
+            directory.to_string_lossy().to_lowercase().replace('/', "\\")
+        } else {
+            directory.to_string_lossy().into_owned()
+        };
+        if !seen.insert(normal) {
+            continue;
+        }
+        for file in &files {
+            let name = directory.join(file);
+            if executable_file(&name) {
+                return Some(name);
+            }
+        }
+    }
+    None
+}
+
+fn split_on_pathsep(path: &OsStr) -> Vec<PathBuf> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        path.as_bytes()
+            .split(|byte| *byte == b':')
+            .map(|entry| PathBuf::from(OsStr::from_bytes(entry)))
+            .collect()
+    }
+    #[cfg(not(unix))]
+    {
+        path.to_string_lossy().split(';').map(PathBuf::from).collect()
+    }
+}
+
+/// It exists, may be executed, and is not a folder.
+fn executable_file(path: &Path) -> bool {
+    let Ok(metadata) = std::fs::metadata(path) else { return false };
+    // On Windows anything that exists may be executed.
+    #[cfg(target_os = "linux")]
+    let allowed = rustix::fs::access(path, rustix::fs::Access::EXISTS | rustix::fs::Access::EXEC_OK).is_ok();
+    #[cfg(not(target_os = "linux"))]
+    let allowed = true;
+    allowed && !metadata.is_dir()
+}
+
+/// The absolute path, with links resolved where the path exists, and on Windows without the
+/// `\\?\` prefix `canonicalize` adds.
+pub fn resolve_path(path: &Path) -> PathBuf {
+    let resolved = std::fs::canonicalize(path)
+        .or_else(|_| std::path::absolute(path))
+        .unwrap_or_else(|_| path.to_owned());
+    if cfg!(windows) {
+        let text = resolved.to_string_lossy();
+        if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+            return PathBuf::from(format!(r"\\{rest}"));
+        }
+        if let Some(rest) = text.strip_prefix(r"\\?\") {
+            return PathBuf::from(rest);
+        }
+    }
+    resolved
 }
 
 #[cfg(test)]
@@ -342,7 +437,7 @@ mod tests {
             vec![Ok("\u{e9}t".into()), Ok("\u{e9}\n".into())]
         );
         assert_eq!(lines(b"\xff\n", None), vec![Err("Decode".into())]);
-        // The bad byte fails the whole read it arrived in, as Python's wrapper does.
+        // The bad byte fails the whole read it arrived in.
         assert_eq!(lines(b"ok\n\xff\n", None), vec![Err("Decode".into())]);
     }
 

@@ -162,10 +162,10 @@ fn release_previous_model_threads(
     let wire = vec![previous.wire_model_id().to_owned()];
     match previous.transport.as_str() {
         "codex_app_server" => {
-            sylvia_provider::chatgpt::release_kept_threads(&wire);
+            sylvia_provider::chatgpt::thread::release_kept_threads(&wire);
         }
         "claude_code" => {
-            sylvia_provider::claude_kept::release_kept_processes(None, Some(&wire));
+            sylvia_provider::claude::process::release_kept_processes(None, Some(&wire));
         }
         _ => {}
     }
