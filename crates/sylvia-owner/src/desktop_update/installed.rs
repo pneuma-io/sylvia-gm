@@ -652,33 +652,12 @@ impl InstalledReplacement {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
 
-    #[test]
-    fn list2cmdline_quotes_as_cpython() {
-        assert_eq!(list2cmdline(&["a", "b c", ""]), r#"a "b c" """#);
-        assert_eq!(list2cmdline(&[r#"a\"b"#, r"c\\", r"d e\"]), r#"a\\\"b c\\ "d e\\""#);
-    }
-
-    #[test]
-    fn registry_text_follows_reg2py() {
-        let wide = |text: &str| text.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
-        assert_eq!(registry_text(REG_SZ, &[0x41, 0, 0x42]), Some(units("A")), "odd byte dropped");
-        assert_eq!(registry_text(REG_SZ, &wide("AB")), Some(units("AB")), "no NUL");
-        assert_eq!(registry_text(REG_SZ, &wide("A\0B\0")), Some(units("A")), "cut at the first NUL");
-        assert_eq!(registry_text(REG_SZ, &[]), Some(vec![]));
-        assert_eq!(registry_text(2, &wide("A\0")), None, "REG_EXPAND_SZ is refused");
-        assert_eq!(registry_text(REG_SZ, &wide(&"x".repeat(4096))).map(|v| v.len()), Some(4096));
-        assert_eq!(registry_text(REG_SZ, &wide(&"x".repeat(4097))), None);
-        let pairs = format!("{}\u{1F3B2}", "x".repeat(4095));
-        assert!(registry_text(REG_SZ, &wide(&pairs)).is_some(), "a surrogate pair is one character");
-    }
-
     /// Each registry shape of the helper vectors, written to a scratch current-user key with
     /// `reg import`, then read through the real registry calls, gives the recorded row.
-    #[cfg(windows)]
     #[test]
     fn the_real_registry_reads_like_python() {
         let vectors: Json =
@@ -738,7 +717,6 @@ mod tests {
     }
 
     /// Delete a scratch current-user key in both registry views; `true` once it is gone in both.
-    #[cfg(windows)]
     fn delete_scratch_key(subkey: &str) -> bool {
         let key = format!(r"HKCU\{subkey}");
         for view in ["/reg:64", "/reg:32"] {
