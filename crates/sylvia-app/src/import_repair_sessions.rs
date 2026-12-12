@@ -11,6 +11,7 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
+use sylvia_domain::session::ContentKind;
 
 use sylvia_domain::session::{BuilderChatRecord, SessionMessageKind};
 use sylvia_domain::{DomainError, DomainResult};
@@ -253,7 +254,7 @@ pub async fn start_import_repair_chat(
             .find(|chat| chat.session().fields().session_id == wanted)
     };
     let mut evidence = JsonMap::new();
-    evidence.insert("kind".into(), "import_repair_context".into());
+    evidence.insert("kind".into(), ContentKind::ImportRepairContext.as_str().into());
     evidence.insert("repair_id".into(), repair_id.into());
     evidence.insert("source_sha256".into(), receipt_field(&record, "source_sha256")?.clone());
     evidence.insert("import_kind".into(), receipt_field(&record, "kind")?.clone());
