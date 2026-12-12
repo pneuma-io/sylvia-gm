@@ -4,28 +4,18 @@
 //! Python copies values through `json.loads(canonical_json_bytes(...))`, which also sorts every
 //! object's keys; the port copies the same way, so key order matches.
 
+use crate::common::{canonical, rejected};
 use std::collections::BTreeMap;
-use sylvia_base::{json, Json, JsonMap};
+use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::StateValue;
 use sylvia_domain::campaign_plan::ValidatedCampaignPlan;
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::holds;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{is_set, member, optional_member, python_text};
-use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::value_ops::py_type_name;
 
 type World = BTreeMap<(String, String), Json>;
-
-fn rejected(message: &str) -> DomainError {
-    DomainError::command_rejected(message)
-}
-
-/// `json.loads(canonical_json_bytes(value))`.
-fn canonical_copy(value: &Json) -> Json {
-    json::loads(std::str::from_utf8(&canonical_json_bytes(value)).expect("UTF-8"))
-        .expect("canonical JSON reads back")
-}
 
 /// `_bind_placement(value, participant_id, name)`: substitute only explicit participant references.
 fn bind_placement(value: &Json, participant_id: &str, name: &Json) -> Json {
@@ -71,7 +61,7 @@ fn place_party(
         ));
     };
     let mut entities: JsonMap =
-        party_entities.iter().map(|(id, entity)| (id.clone(), canonical_copy(entity))).collect();
+        party_entities.iter().map(|(id, entity)| (id.clone(), canonical(entity))).collect();
     let slots = match initial_state.get("party_placements") {
         None | Some(Json::Null) => return Ok(entities),
         Some(Json::Array(slots)) => slots,
@@ -128,7 +118,7 @@ pub fn materialize_starting_world(
     let mut world = World::new();
     for item in initial_state.get("mechanics").and_then(Json::as_array).into_iter().flatten() {
         let key = (python_text(&item["namespace"]), python_text(&item["key"]));
-        world.insert(key, canonical_copy(&item["value"]));
+        world.insert(key, canonical(&item["value"]));
     }
     // `party_names or {}`.
     let empty = Json::Object(JsonMap::new());
@@ -153,7 +143,7 @@ pub fn materialize_starting_world(
         if location.keys().any(|key| party_entities.contains_key(key)) {
             return Err(rejected("The Plan's world and selected party have conflicting identities"));
         }
-        if let Json::Object(copied) = canonical_copy(&Json::Object(party_entities)) {
+        if let Json::Object(copied) = canonical(&Json::Object(party_entities)) {
             for (key, value) in copied {
                 location.insert(key, value);
             }

@@ -2,131 +2,1261 @@
   {
     "text": "a: yes\nb: No\nc: on\nd: OFF\ne: y\nf: true\ng: True\nh: FALSE\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"bool\",true]],[[\"str\",\"b\"],[\"bool\",false]],[[\"str\",\"c\"],[\"bool\",true]],[[\"str\",\"d\"],[\"bool\",false]],[[\"str\",\"e\"],[\"str\",\"y\"]],[[\"str\",\"f\"],[\"bool\",true]],[[\"str\",\"g\"],[\"bool\",true]],[[\"str\",\"h\"],[\"bool\",false]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"bool\",true]],[[\"str\",\"b\"],[\"bool\",false]],[[\"str\",\"c\"],[\"bool\",true]],[[\"str\",\"d\"],[\"bool\",false]],[[\"str\",\"e\"],[\"str\",\"y\"]],[[\"str\",\"f\"],[\"bool\",true]],[[\"str\",\"g\"],[\"bool\",true]],[[\"str\",\"h\"],[\"bool\",false]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"bool\",true]],[[\"str\",\"b\"],[\"bool\",false]],[[\"str\",\"c\"],[\"bool\",true]],[[\"str\",\"d\"],[\"bool\",false]],[[\"str\",\"e\"],[\"str\",\"y\"]],[[\"str\",\"f\"],[\"bool\",true]],[[\"str\",\"g\"],[\"bool\",true]],[[\"str\",\"h\"],[\"bool\",false]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"bool\",true]],[[\"str\",\"b\"],[\"bool\",false]],[[\"str\",\"c\"],[\"bool\",true]],[[\"str\",\"d\"],[\"bool\",false]],[[\"str\",\"e\"],[\"str\",\"y\"]],[[\"str\",\"f\"],[\"bool\",true]],[[\"str\",\"g\"],[\"bool\",true]],[[\"str\",\"h\"],[\"bool\",false]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"bool\",true]],[[\"str\",\"b\"],[\"bool\",false]],[[\"str\",\"c\"],[\"bool\",true]],[[\"str\",\"d\"],[\"bool\",false]],[[\"str\",\"e\"],[\"str\",\"y\"]],[[\"str\",\"f\"],[\"bool\",true]],[[\"str\",\"g\"],[\"bool\",true]],[[\"str\",\"h\"],[\"bool\",false]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"bool\",true]],[[\"str\",\"b\"],[\"bool\",false]],[[\"str\",\"c\"],[\"bool\",true]],[[\"str\",\"d\"],[\"bool\",false]],[[\"str\",\"e\"],[\"str\",\"y\"]],[[\"str\",\"f\"],[\"bool\",true]],[[\"str\",\"g\"],[\"bool\",true]],[[\"str\",\"h\"],[\"bool\",false]]]]",
+    "dump": "a: true\nb: false\nc: true\nd: false\ne: y\nf: true\ng: true\nh: false\n"
   },
   {
     "text": "a: ~\nb: null\nc:\nd: Null\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]],[[\"str\",\"b\"],[\"none\",null]],[[\"str\",\"c\"],[\"none\",null]],[[\"str\",\"d\"],[\"none\",null]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]],[[\"str\",\"b\"],[\"none\",null]],[[\"str\",\"c\"],[\"none\",null]],[[\"str\",\"d\"],[\"none\",null]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]],[[\"str\",\"b\"],[\"none\",null]],[[\"str\",\"c\"],[\"none\",null]],[[\"str\",\"d\"],[\"none\",null]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]],[[\"str\",\"b\"],[\"none\",null]],[[\"str\",\"c\"],[\"none\",null]],[[\"str\",\"d\"],[\"none\",null]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]],[[\"str\",\"b\"],[\"none\",null]],[[\"str\",\"c\"],[\"none\",null]],[[\"str\",\"d\"],[\"none\",null]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]],[[\"str\",\"b\"],[\"none\",null]],[[\"str\",\"c\"],[\"none\",null]],[[\"str\",\"d\"],[\"none\",null]]]]",
+    "dump": "a: null\nb: null\nc: null\nd: null\n"
   },
   {
     "text": "a: 1_000\nb: 0x1F\nc: 017\nd: 0b101\ne: 1:30\nf: +12\ng: -0\nh: 0o17\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1000]],[[\"str\",\"b\"],[\"int\",31]],[[\"str\",\"c\"],[\"int\",15]],[[\"str\",\"d\"],[\"int\",5]],[[\"str\",\"e\"],[\"int\",90]],[[\"str\",\"f\"],[\"int\",12]],[[\"str\",\"g\"],[\"int\",0]],[[\"str\",\"h\"],[\"str\",\"0o17\"]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1000]],[[\"str\",\"b\"],[\"int\",31]],[[\"str\",\"c\"],[\"int\",15]],[[\"str\",\"d\"],[\"int\",5]],[[\"str\",\"e\"],[\"int\",90]],[[\"str\",\"f\"],[\"int\",12]],[[\"str\",\"g\"],[\"int\",0]],[[\"str\",\"h\"],[\"str\",\"0o17\"]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1000]],[[\"str\",\"b\"],[\"int\",31]],[[\"str\",\"c\"],[\"int\",15]],[[\"str\",\"d\"],[\"int\",5]],[[\"str\",\"e\"],[\"int\",90]],[[\"str\",\"f\"],[\"int\",12]],[[\"str\",\"g\"],[\"int\",0]],[[\"str\",\"h\"],[\"str\",\"0o17\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1000]],[[\"str\",\"b\"],[\"int\",31]],[[\"str\",\"c\"],[\"int\",15]],[[\"str\",\"d\"],[\"int\",5]],[[\"str\",\"e\"],[\"int\",90]],[[\"str\",\"f\"],[\"int\",12]],[[\"str\",\"g\"],[\"int\",0]],[[\"str\",\"h\"],[\"str\",\"0o17\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1000]],[[\"str\",\"b\"],[\"int\",31]],[[\"str\",\"c\"],[\"int\",15]],[[\"str\",\"d\"],[\"int\",5]],[[\"str\",\"e\"],[\"int\",90]],[[\"str\",\"f\"],[\"int\",12]],[[\"str\",\"g\"],[\"int\",0]],[[\"str\",\"h\"],[\"str\",\"0o17\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1000]],[[\"str\",\"b\"],[\"int\",31]],[[\"str\",\"c\"],[\"int\",15]],[[\"str\",\"d\"],[\"int\",5]],[[\"str\",\"e\"],[\"int\",90]],[[\"str\",\"f\"],[\"int\",12]],[[\"str\",\"g\"],[\"int\",0]],[[\"str\",\"h\"],[\"str\",\"0o17\"]]]]",
+    "dump": "a: 1000\nb: 31\nc: 15\nd: 5\ne: 90\nf: 12\ng: 0\nh: 0o17\n"
   },
   {
     "text": "a: 1e5\nb: 1.0e+5\nc: .inf\nd: -.Inf\ne: .nan\nf: 1_000.5\ng: 1:30.5\nh: 6.8523015e+5\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"1e5\"]],[[\"str\",\"b\"],[\"float\",\"100000.0\"]],[[\"str\",\"c\"],[\"float\",\"Infinity\"]],[[\"str\",\"d\"],[\"float\",\"-Infinity\"]],[[\"str\",\"e\"],[\"float\",\"NaN\"]],[[\"str\",\"f\"],[\"float\",\"1000.5\"]],[[\"str\",\"g\"],[\"float\",\"90.5\"]],[[\"str\",\"h\"],[\"float\",\"685230.15\"]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"1e5\"]],[[\"str\",\"b\"],[\"float\",\"100000.0\"]],[[\"str\",\"c\"],[\"float\",\"Infinity\"]],[[\"str\",\"d\"],[\"float\",\"-Infinity\"]],[[\"str\",\"e\"],[\"float\",\"NaN\"]],[[\"str\",\"f\"],[\"float\",\"1000.5\"]],[[\"str\",\"g\"],[\"float\",\"90.5\"]],[[\"str\",\"h\"],[\"float\",\"685230.15\"]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"1e5\"]],[[\"str\",\"b\"],[\"float\",\"100000.0\"]],[[\"str\",\"c\"],[\"float\",\"Infinity\"]],[[\"str\",\"d\"],[\"float\",\"-Infinity\"]],[[\"str\",\"e\"],[\"float\",\"NaN\"]],[[\"str\",\"f\"],[\"float\",\"1000.5\"]],[[\"str\",\"g\"],[\"float\",\"90.5\"]],[[\"str\",\"h\"],[\"float\",\"685230.15\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"1e5\"]],[[\"str\",\"b\"],[\"float\",\"100000.0\"]],[[\"str\",\"c\"],[\"float\",\"Infinity\"]],[[\"str\",\"d\"],[\"float\",\"-Infinity\"]],[[\"str\",\"e\"],[\"float\",\"NaN\"]],[[\"str\",\"f\"],[\"float\",\"1000.5\"]],[[\"str\",\"g\"],[\"float\",\"90.5\"]],[[\"str\",\"h\"],[\"float\",\"685230.15\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"1e5\"]],[[\"str\",\"b\"],[\"float\",\"100000.0\"]],[[\"str\",\"c\"],[\"float\",\"Infinity\"]],[[\"str\",\"d\"],[\"float\",\"-Infinity\"]],[[\"str\",\"e\"],[\"float\",\"NaN\"]],[[\"str\",\"f\"],[\"float\",\"1000.5\"]],[[\"str\",\"g\"],[\"float\",\"90.5\"]],[[\"str\",\"h\"],[\"float\",\"685230.15\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"1e5\"]],[[\"str\",\"b\"],[\"float\",\"100000.0\"]],[[\"str\",\"c\"],[\"float\",\"Infinity\"]],[[\"str\",\"d\"],[\"float\",\"-Infinity\"]],[[\"str\",\"e\"],[\"float\",\"NaN\"]],[[\"str\",\"f\"],[\"float\",\"1000.5\"]],[[\"str\",\"g\"],[\"float\",\"90.5\"]],[[\"str\",\"h\"],[\"float\",\"685230.15\"]]]]",
+    "dump": "a: 1e5\nb: 100000.0\nc: .inf\nd: -.inf\ne: .nan\nf: 1000.5\ng: 90.5\nh: 685230.15\n"
   },
   {
     "text": "a: 2001-12-14\n",
     "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
-    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"date\",\"2001-12-14\"]]]]",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a: 2001-12-14\n"
   },
   {
     "text": "a: 2001-12-14t21:59:43.10-05:00\n",
     "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
-    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"datetime\",\"2001-12-14T21:59:43.100000-05:00\"]]]]",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a: 2001-12-14 21:59:43.100000-05:00\n"
   },
   {
     "text": "a: '2001-12-14'\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"2001-12-14\"]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"2001-12-14\"]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"2001-12-14\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"2001-12-14\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"2001-12-14\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"2001-12-14\"]]]]",
+    "dump": "a: '2001-12-14'\n"
   },
   {
     "text": "a: !!timestamp 2001-12-14\n",
     "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
-    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"date\",\"2001-12-14\"]]]]",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a: 2001-12-14\n"
   },
   {
     "text": "a: !!binary aGVsbG8=\n",
     "pure": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
-    "c": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
+    "c": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"bytes\",\"68656c6c6f\"]]]]",
+    "runtime": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a: !!binary |\n  aGVsbG8=\n"
   },
   {
     "text": "a: !!set {x, y}\n",
     "pure": "ConstructorError: Sylvia does not read a set from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
-    "c": "ConstructorError: Sylvia does not read a set from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
+    "c": "ConstructorError: Sylvia does not read a set from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"set\",[[\"str\",\"x\"],[\"str\",\"y\"]]]]]]",
+    "runtime": "ConstructorError: Sylvia does not read a set from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a set from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a: !!set\n  x: null\n  y: null\n"
   },
   {
     "text": "a: !!omap [x: 1, y: 2]\n",
     "pure": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
-    "c": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
+    "c": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"tuple\",[[\"str\",\"x\"],[\"int\",1]]],[\"tuple\",[[\"str\",\"y\"],[\"int\",2]]]]]]]]",
+    "runtime": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a:\n- - x\n  - 1\n- - y\n  - 2\n"
   },
   {
     "text": "a: !!pairs [x: 1, x: 2]\n",
     "pure": "ConstructorError: Sylvia does not read a list of pairs from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
-    "c": "ConstructorError: Sylvia does not read a list of pairs from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
+    "c": "ConstructorError: Sylvia does not read a list of pairs from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"tuple\",[[\"str\",\"x\"],[\"int\",1]]],[\"tuple\",[[\"str\",\"x\"],[\"int\",2]]]]]]]]",
+    "runtime": "ConstructorError: Sylvia does not read a list of pairs from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a list of pairs from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a:\n- - x\n  - 1\n- - x\n  - 2\n"
   },
   {
     "text": "a: !!str 12\nb: !!int '12'\nc: !!float 1\nd: !!bool 'yes'\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"12\"]],[[\"str\",\"b\"],[\"int\",12]],[[\"str\",\"c\"],[\"float\",\"1.0\"]],[[\"str\",\"d\"],[\"bool\",true]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"12\"]],[[\"str\",\"b\"],[\"int\",12]],[[\"str\",\"c\"],[\"float\",\"1.0\"]],[[\"str\",\"d\"],[\"bool\",true]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"12\"]],[[\"str\",\"b\"],[\"int\",12]],[[\"str\",\"c\"],[\"float\",\"1.0\"]],[[\"str\",\"d\"],[\"bool\",true]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"12\"]],[[\"str\",\"b\"],[\"int\",12]],[[\"str\",\"c\"],[\"float\",\"1.0\"]],[[\"str\",\"d\"],[\"bool\",true]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"12\"]],[[\"str\",\"b\"],[\"int\",12]],[[\"str\",\"c\"],[\"float\",\"1.0\"]],[[\"str\",\"d\"],[\"bool\",true]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"12\"]],[[\"str\",\"b\"],[\"int\",12]],[[\"str\",\"c\"],[\"float\",\"1.0\"]],[[\"str\",\"d\"],[\"bool\",true]]]]",
+    "dump": "a: '12'\nb: 12\nc: 1.0\nd: true\n"
   },
   {
     "text": "a: !custom x\n",
     "pure": "ConstructorError: could not determine a constructor for the tag '!custom'\n  in \"<unicode string>\", line 1, column 4",
-    "c": "ConstructorError: could not determine a constructor for the tag '!custom'\n  in \"<unicode string>\", line 1, column 4"
+    "c": "ConstructorError: could not determine a constructor for the tag '!custom'\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: could not determine a constructor for the tag '!custom'\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ConstructorError: could not determine a constructor for the tag '!custom'\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: could not determine a constructor for the tag '!custom'\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
   },
   {
     "text": "base: &b {x: 1, y: 1}\nd:\n  <<: *b\n  y: 2\n",
     "pure": "[\"dict\",[[[\"str\",\"base\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",1]]]]],[[\"str\",\"d\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]]]]]]]",
-    "c": "[\"dict\",[[[\"str\",\"base\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",1]]]]],[[\"str\",\"d\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]]]]]]]"
+    "c": "[\"dict\",[[[\"str\",\"base\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",1]]]]],[[\"str\",\"d\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"base\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",1]]]]],[[\"str\",\"d\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]]]]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"base\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",1]]]]],[[\"str\",\"d\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]]]]]]]",
+    "source": "ValueError: Ruleset source requires unique text field names",
+    "dump": "base:\n  x: 1\n  y: 1\nd:\n  x: 1\n  y: 2\n"
   },
   {
     "text": "a: 1\na: 2\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",2]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",2]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",2]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",2]]]]",
+    "runtime": "ValueError: Runtime fields must be unique text keys",
+    "source": "ValueError: Ruleset source requires unique text field names",
+    "dump": "a: 2\n"
   },
   {
     "text": "a: 1\n---\nb: 2\n",
     "pure": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1",
-    "c": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1"
+    "c": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1",
+    "safe": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1",
+    "runtime": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1",
+    "source": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1",
+    "dump": "not read"
   },
   {
     "text": "a: &x [1, 2]\nb: *x\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]],[[\"str\",\"b\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]],[[\"str\",\"b\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]],[[\"str\",\"b\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]],[[\"str\",\"b\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]],[[\"str\",\"b\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]],[[\"str\",\"b\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "dump": "a: &id001\n- 1\n- 2\nb: *id001\n"
   },
   {
     "text": "a: *missing\n",
     "pure": "ComposerError: found undefined alias 'missing'\n  in \"<unicode string>\", line 1, column 4",
-    "c": "ComposerError: found undefined alias\n  in \"<unicode string>\", line 1, column 4"
+    "c": "ComposerError: found undefined alias\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ComposerError: found undefined alias 'missing'\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ComposerError: found undefined alias\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ComposerError: found undefined alias 'missing'\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
   },
   {
     "text": "a: 1\t\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "dump": "a: 1\n"
   },
   {
     "text": "a: 'x \n   y'\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"x \\ny\"]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"x \\ny\"]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"x \\ny\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"x \\ny\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"x \\ny\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"x \\ny\"]]]]",
+    "dump": "a: 'x \n  y'\n"
   },
   {
     "text": "a: \"\\u2028\"\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\" \"]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\" \"]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\" \"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\" \"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\" \"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\" \"]]]]",
+    "dump": "a: '   '\n"
   },
   {
     "text": "? [1, 2]\n: x\n",
     "pure": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 1\nfound unhashable key\n  in \"<unicode string>\", line 1, column 3",
-    "c": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 1\nfound unhashable key\n  in \"<unicode string>\", line 1, column 3"
+    "c": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 1\nfound unhashable key\n  in \"<unicode string>\", line 1, column 3",
+    "safe": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 1\nfound unhashable key\n  in \"<unicode string>\", line 1, column 3",
+    "runtime": "ValueError: Runtime fields must be unique text keys",
+    "source": "ValueError: Ruleset source requires unique text field names",
+    "dump": "not read"
   },
   {
     "text": "a: [1, 2\n",
     "pure": "ParserError: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 4\ndid not find expected ',' or ']'\n  in \"<unicode string>\", line 2, column 1",
-    "c": "ParserError: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 4\ndid not find expected ',' or ']'\n  in \"<unicode string>\", line 2, column 1"
+    "c": "ParserError: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 4\ndid not find expected ',' or ']'\n  in \"<unicode string>\", line 2, column 1",
+    "safe": "ParserError: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 4\ndid not find expected ',' or ']'\n  in \"<unicode string>\", line 2, column 1",
+    "runtime": "ParserError: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 4\ndid not find expected ',' or ']'\n  in \"<unicode string>\", line 2, column 1",
+    "source": "ParserError: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 4\ndid not find expected ',' or ']'\n  in \"<unicode string>\", line 2, column 1",
+    "dump": "not read"
   },
   {
     "text": "﻿a: 1\n",
     "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]"
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "dump": "a: 1\n"
   },
   {
     "text": "",
     "pure": "empty",
-    "c": "empty"
+    "c": "empty",
+    "safe": "empty",
+    "runtime": "empty",
+    "source": "empty",
+    "dump": "null\n...\n"
+  },
+  {
+    "text": "a: yEs\nb: Y\nc: n\nd: NO\ne: oN\nf: ofF\ng: TRUE\nh: tRUE\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"yEs\"]],[[\"str\",\"b\"],[\"str\",\"Y\"]],[[\"str\",\"c\"],[\"str\",\"n\"]],[[\"str\",\"d\"],[\"bool\",false]],[[\"str\",\"e\"],[\"str\",\"oN\"]],[[\"str\",\"f\"],[\"str\",\"ofF\"]],[[\"str\",\"g\"],[\"bool\",true]],[[\"str\",\"h\"],[\"str\",\"tRUE\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"yEs\"]],[[\"str\",\"b\"],[\"str\",\"Y\"]],[[\"str\",\"c\"],[\"str\",\"n\"]],[[\"str\",\"d\"],[\"bool\",false]],[[\"str\",\"e\"],[\"str\",\"oN\"]],[[\"str\",\"f\"],[\"str\",\"ofF\"]],[[\"str\",\"g\"],[\"bool\",true]],[[\"str\",\"h\"],[\"str\",\"tRUE\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"yEs\"]],[[\"str\",\"b\"],[\"str\",\"Y\"]],[[\"str\",\"c\"],[\"str\",\"n\"]],[[\"str\",\"d\"],[\"bool\",false]],[[\"str\",\"e\"],[\"str\",\"oN\"]],[[\"str\",\"f\"],[\"str\",\"ofF\"]],[[\"str\",\"g\"],[\"bool\",true]],[[\"str\",\"h\"],[\"str\",\"tRUE\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"yEs\"]],[[\"str\",\"b\"],[\"str\",\"Y\"]],[[\"str\",\"c\"],[\"str\",\"n\"]],[[\"str\",\"d\"],[\"bool\",false]],[[\"str\",\"e\"],[\"str\",\"oN\"]],[[\"str\",\"f\"],[\"str\",\"ofF\"]],[[\"str\",\"g\"],[\"bool\",true]],[[\"str\",\"h\"],[\"str\",\"tRUE\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"yEs\"]],[[\"str\",\"b\"],[\"str\",\"Y\"]],[[\"str\",\"c\"],[\"str\",\"n\"]],[[\"str\",\"d\"],[\"bool\",false]],[[\"str\",\"e\"],[\"str\",\"oN\"]],[[\"str\",\"f\"],[\"str\",\"ofF\"]],[[\"str\",\"g\"],[\"bool\",true]],[[\"str\",\"h\"],[\"str\",\"tRUE\"]]]]",
+    "dump": "a: yEs\nb: Y\nc: n\nd: false\ne: oN\nf: ofF\ng: true\nh: tRUE\n"
+  },
+  {
+    "text": "a: NULL\nb: nULL\nc: '~'\nd: \"null\"\ne: Nil\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]],[[\"str\",\"b\"],[\"str\",\"nULL\"]],[[\"str\",\"c\"],[\"str\",\"~\"]],[[\"str\",\"d\"],[\"str\",\"null\"]],[[\"str\",\"e\"],[\"str\",\"Nil\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]],[[\"str\",\"b\"],[\"str\",\"nULL\"]],[[\"str\",\"c\"],[\"str\",\"~\"]],[[\"str\",\"d\"],[\"str\",\"null\"]],[[\"str\",\"e\"],[\"str\",\"Nil\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]],[[\"str\",\"b\"],[\"str\",\"nULL\"]],[[\"str\",\"c\"],[\"str\",\"~\"]],[[\"str\",\"d\"],[\"str\",\"null\"]],[[\"str\",\"e\"],[\"str\",\"Nil\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]],[[\"str\",\"b\"],[\"str\",\"nULL\"]],[[\"str\",\"c\"],[\"str\",\"~\"]],[[\"str\",\"d\"],[\"str\",\"null\"]],[[\"str\",\"e\"],[\"str\",\"Nil\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]],[[\"str\",\"b\"],[\"str\",\"nULL\"]],[[\"str\",\"c\"],[\"str\",\"~\"]],[[\"str\",\"d\"],[\"str\",\"null\"]],[[\"str\",\"e\"],[\"str\",\"Nil\"]]]]",
+    "dump": "a: null\nb: nULL\nc: '~'\nd: 'null'\ne: Nil\n"
+  },
+  {
+    "text": "a: 0\nb: -0\nc: +0\nd: 00\ne: 08\nf: 0_\ng: 1__0\nh: _1\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",0]],[[\"str\",\"b\"],[\"int\",0]],[[\"str\",\"c\"],[\"int\",0]],[[\"str\",\"d\"],[\"int\",0]],[[\"str\",\"e\"],[\"str\",\"08\"]],[[\"str\",\"f\"],[\"int\",0]],[[\"str\",\"g\"],[\"int\",10]],[[\"str\",\"h\"],[\"str\",\"_1\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",0]],[[\"str\",\"b\"],[\"int\",0]],[[\"str\",\"c\"],[\"int\",0]],[[\"str\",\"d\"],[\"int\",0]],[[\"str\",\"e\"],[\"str\",\"08\"]],[[\"str\",\"f\"],[\"int\",0]],[[\"str\",\"g\"],[\"int\",10]],[[\"str\",\"h\"],[\"str\",\"_1\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",0]],[[\"str\",\"b\"],[\"int\",0]],[[\"str\",\"c\"],[\"int\",0]],[[\"str\",\"d\"],[\"int\",0]],[[\"str\",\"e\"],[\"str\",\"08\"]],[[\"str\",\"f\"],[\"int\",0]],[[\"str\",\"g\"],[\"int\",10]],[[\"str\",\"h\"],[\"str\",\"_1\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",0]],[[\"str\",\"b\"],[\"int\",0]],[[\"str\",\"c\"],[\"int\",0]],[[\"str\",\"d\"],[\"int\",0]],[[\"str\",\"e\"],[\"str\",\"08\"]],[[\"str\",\"f\"],[\"int\",0]],[[\"str\",\"g\"],[\"int\",10]],[[\"str\",\"h\"],[\"str\",\"_1\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",0]],[[\"str\",\"b\"],[\"int\",0]],[[\"str\",\"c\"],[\"int\",0]],[[\"str\",\"d\"],[\"int\",0]],[[\"str\",\"e\"],[\"str\",\"08\"]],[[\"str\",\"f\"],[\"int\",0]],[[\"str\",\"g\"],[\"int\",10]],[[\"str\",\"h\"],[\"str\",\"_1\"]]]]",
+    "dump": "a: 0\nb: 0\nc: 0\nd: 0\ne: 08\nf: 0\ng: 10\nh: _1\n"
+  },
+  {
+    "text": "a: 0x_1F\nb: +0x1f\nc: -0b11\nd: 0b\ne: 0x\nf: 0b2\ng: 0xG\nh: 0o7\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",31]],[[\"str\",\"b\"],[\"int\",31]],[[\"str\",\"c\"],[\"int\",-3]],[[\"str\",\"d\"],[\"str\",\"0b\"]],[[\"str\",\"e\"],[\"str\",\"0x\"]],[[\"str\",\"f\"],[\"str\",\"0b2\"]],[[\"str\",\"g\"],[\"str\",\"0xG\"]],[[\"str\",\"h\"],[\"str\",\"0o7\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",31]],[[\"str\",\"b\"],[\"int\",31]],[[\"str\",\"c\"],[\"int\",-3]],[[\"str\",\"d\"],[\"str\",\"0b\"]],[[\"str\",\"e\"],[\"str\",\"0x\"]],[[\"str\",\"f\"],[\"str\",\"0b2\"]],[[\"str\",\"g\"],[\"str\",\"0xG\"]],[[\"str\",\"h\"],[\"str\",\"0o7\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",31]],[[\"str\",\"b\"],[\"int\",31]],[[\"str\",\"c\"],[\"int\",-3]],[[\"str\",\"d\"],[\"str\",\"0b\"]],[[\"str\",\"e\"],[\"str\",\"0x\"]],[[\"str\",\"f\"],[\"str\",\"0b2\"]],[[\"str\",\"g\"],[\"str\",\"0xG\"]],[[\"str\",\"h\"],[\"str\",\"0o7\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",31]],[[\"str\",\"b\"],[\"int\",31]],[[\"str\",\"c\"],[\"int\",-3]],[[\"str\",\"d\"],[\"str\",\"0b\"]],[[\"str\",\"e\"],[\"str\",\"0x\"]],[[\"str\",\"f\"],[\"str\",\"0b2\"]],[[\"str\",\"g\"],[\"str\",\"0xG\"]],[[\"str\",\"h\"],[\"str\",\"0o7\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",31]],[[\"str\",\"b\"],[\"int\",31]],[[\"str\",\"c\"],[\"int\",-3]],[[\"str\",\"d\"],[\"str\",\"0b\"]],[[\"str\",\"e\"],[\"str\",\"0x\"]],[[\"str\",\"f\"],[\"str\",\"0b2\"]],[[\"str\",\"g\"],[\"str\",\"0xG\"]],[[\"str\",\"h\"],[\"str\",\"0o7\"]]]]",
+    "dump": "a: 31\nb: 31\nc: -3\nd: 0b\ne: 0x\nf: 0b2\ng: 0xG\nh: 0o7\n"
+  },
+  {
+    "text": "a: 190:20:30\nb: -1:30\nc: 1:60\nd: 1:5:7\ne: 1_0:00\nf: 0:30\ng: +1:0\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",685230]],[[\"str\",\"b\"],[\"int\",-90]],[[\"str\",\"c\"],[\"str\",\"1:60\"]],[[\"str\",\"d\"],[\"int\",3907]],[[\"str\",\"e\"],[\"int\",600]],[[\"str\",\"f\"],[\"str\",\"0:30\"]],[[\"str\",\"g\"],[\"int\",60]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",685230]],[[\"str\",\"b\"],[\"int\",-90]],[[\"str\",\"c\"],[\"str\",\"1:60\"]],[[\"str\",\"d\"],[\"int\",3907]],[[\"str\",\"e\"],[\"int\",600]],[[\"str\",\"f\"],[\"str\",\"0:30\"]],[[\"str\",\"g\"],[\"int\",60]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",685230]],[[\"str\",\"b\"],[\"int\",-90]],[[\"str\",\"c\"],[\"str\",\"1:60\"]],[[\"str\",\"d\"],[\"int\",3907]],[[\"str\",\"e\"],[\"int\",600]],[[\"str\",\"f\"],[\"str\",\"0:30\"]],[[\"str\",\"g\"],[\"int\",60]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",685230]],[[\"str\",\"b\"],[\"int\",-90]],[[\"str\",\"c\"],[\"str\",\"1:60\"]],[[\"str\",\"d\"],[\"int\",3907]],[[\"str\",\"e\"],[\"int\",600]],[[\"str\",\"f\"],[\"str\",\"0:30\"]],[[\"str\",\"g\"],[\"int\",60]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",685230]],[[\"str\",\"b\"],[\"int\",-90]],[[\"str\",\"c\"],[\"str\",\"1:60\"]],[[\"str\",\"d\"],[\"int\",3907]],[[\"str\",\"e\"],[\"int\",600]],[[\"str\",\"f\"],[\"str\",\"0:30\"]],[[\"str\",\"g\"],[\"int\",60]]]]",
+    "dump": "a: 685230\nb: -90\nc: 1:60\nd: 3907\ne: 600\nf: 0:30\ng: 60\n"
+  },
+  {
+    "text": "a: 9223372036854775807\nb: -9223372036854775808\nc: 0x7FFFFFFFFFFFFFFF\nd: -0x8000000000000000\ne: 0777777777777777777777\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",9223372036854775807]],[[\"str\",\"b\"],[\"int\",-9223372036854775808]],[[\"str\",\"c\"],[\"int\",9223372036854775807]],[[\"str\",\"d\"],[\"int\",-9223372036854775808]],[[\"str\",\"e\"],[\"int\",9223372036854775807]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",9223372036854775807]],[[\"str\",\"b\"],[\"int\",-9223372036854775808]],[[\"str\",\"c\"],[\"int\",9223372036854775807]],[[\"str\",\"d\"],[\"int\",-9223372036854775808]],[[\"str\",\"e\"],[\"int\",9223372036854775807]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",9223372036854775807]],[[\"str\",\"b\"],[\"int\",-9223372036854775808]],[[\"str\",\"c\"],[\"int\",9223372036854775807]],[[\"str\",\"d\"],[\"int\",-9223372036854775808]],[[\"str\",\"e\"],[\"int\",9223372036854775807]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",9223372036854775807]],[[\"str\",\"b\"],[\"int\",-9223372036854775808]],[[\"str\",\"c\"],[\"int\",9223372036854775807]],[[\"str\",\"d\"],[\"int\",-9223372036854775808]],[[\"str\",\"e\"],[\"int\",9223372036854775807]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",9223372036854775807]],[[\"str\",\"b\"],[\"int\",-9223372036854775808]],[[\"str\",\"c\"],[\"int\",9223372036854775807]],[[\"str\",\"d\"],[\"int\",-9223372036854775808]],[[\"str\",\"e\"],[\"int\",9223372036854775807]]]]",
+    "dump": "a: 9223372036854775807\nb: -9223372036854775808\nc: 9223372036854775807\nd: -9223372036854775808\ne: 9223372036854775807\n"
+  },
+  {
+    "text": "a: 0x8000000000000000\n",
+    "pure": "ValueError: integer result exceeds the supported 64-bit range",
+    "c": "ValueError: integer result exceeds the supported 64-bit range",
+    "safe": "ValueError: integer result exceeds the supported 64-bit range",
+    "runtime": "ValueError: integer result exceeds the supported 64-bit range",
+    "source": "ValueError: integer result exceeds the supported 64-bit range",
+    "dump": "not read"
+  },
+  {
+    "text": "a: 0b10000000000000000000000000000000000000000000000000000000000000000\n",
+    "pure": "ValueError: integer result exceeds the supported 64-bit range",
+    "c": "ValueError: integer result exceeds the supported 64-bit range",
+    "safe": "ValueError: integer result exceeds the supported 64-bit range",
+    "runtime": "ValueError: integer result exceeds the supported 64-bit range",
+    "source": "ValueError: integer result exceeds the supported 64-bit range",
+    "dump": "not read"
+  },
+  {
+    "text": "a: 1:0:0:0:0:0:0:0:0:0:0:0\n",
+    "pure": "ValueError: integer result exceeds the supported 64-bit range",
+    "c": "ValueError: integer result exceeds the supported 64-bit range",
+    "safe": "ValueError: integer result exceeds the supported 64-bit range",
+    "runtime": "ValueError: integer result exceeds the supported 64-bit range",
+    "source": "ValueError: integer result exceeds the supported 64-bit range",
+    "dump": "not read"
+  },
+  {
+    "text": "a: 1.\nb: .5\nc: -.5\nd: +1.5\ne: 1.5e-3\nf: 1.5E+3\ng: 1.0e5\nh: 1.e+5\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"1.0\"]],[[\"str\",\"b\"],[\"float\",\"0.5\"]],[[\"str\",\"c\"],[\"str\",\"-.5\"]],[[\"str\",\"d\"],[\"float\",\"1.5\"]],[[\"str\",\"e\"],[\"float\",\"0.0015\"]],[[\"str\",\"f\"],[\"float\",\"1500.0\"]],[[\"str\",\"g\"],[\"str\",\"1.0e5\"]],[[\"str\",\"h\"],[\"float\",\"100000.0\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"1.0\"]],[[\"str\",\"b\"],[\"float\",\"0.5\"]],[[\"str\",\"c\"],[\"str\",\"-.5\"]],[[\"str\",\"d\"],[\"float\",\"1.5\"]],[[\"str\",\"e\"],[\"float\",\"0.0015\"]],[[\"str\",\"f\"],[\"float\",\"1500.0\"]],[[\"str\",\"g\"],[\"str\",\"1.0e5\"]],[[\"str\",\"h\"],[\"float\",\"100000.0\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"1.0\"]],[[\"str\",\"b\"],[\"float\",\"0.5\"]],[[\"str\",\"c\"],[\"str\",\"-.5\"]],[[\"str\",\"d\"],[\"float\",\"1.5\"]],[[\"str\",\"e\"],[\"float\",\"0.0015\"]],[[\"str\",\"f\"],[\"float\",\"1500.0\"]],[[\"str\",\"g\"],[\"str\",\"1.0e5\"]],[[\"str\",\"h\"],[\"float\",\"100000.0\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"1.0\"]],[[\"str\",\"b\"],[\"float\",\"0.5\"]],[[\"str\",\"c\"],[\"str\",\"-.5\"]],[[\"str\",\"d\"],[\"float\",\"1.5\"]],[[\"str\",\"e\"],[\"float\",\"0.0015\"]],[[\"str\",\"f\"],[\"float\",\"1500.0\"]],[[\"str\",\"g\"],[\"str\",\"1.0e5\"]],[[\"str\",\"h\"],[\"float\",\"100000.0\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"1.0\"]],[[\"str\",\"b\"],[\"float\",\"0.5\"]],[[\"str\",\"c\"],[\"str\",\"-.5\"]],[[\"str\",\"d\"],[\"float\",\"1.5\"]],[[\"str\",\"e\"],[\"float\",\"0.0015\"]],[[\"str\",\"f\"],[\"float\",\"1500.0\"]],[[\"str\",\"g\"],[\"str\",\"1.0e5\"]],[[\"str\",\"h\"],[\"float\",\"100000.0\"]]]]",
+    "dump": "a: 1.0\nb: 0.5\nc: -.5\nd: 1.5\ne: 0.0015\nf: 1500.0\ng: 1.0e5\nh: 100000.0\n"
+  },
+  {
+    "text": "a: .Inf\nb: +.inf\nc: -.INF\nd: .NAN\ne: .NaN\nf: .nan\ng: -.nan\nh: .infinity\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"Infinity\"]],[[\"str\",\"b\"],[\"float\",\"Infinity\"]],[[\"str\",\"c\"],[\"float\",\"-Infinity\"]],[[\"str\",\"d\"],[\"float\",\"NaN\"]],[[\"str\",\"e\"],[\"float\",\"NaN\"]],[[\"str\",\"f\"],[\"float\",\"NaN\"]],[[\"str\",\"g\"],[\"str\",\"-.nan\"]],[[\"str\",\"h\"],[\"str\",\".infinity\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"Infinity\"]],[[\"str\",\"b\"],[\"float\",\"Infinity\"]],[[\"str\",\"c\"],[\"float\",\"-Infinity\"]],[[\"str\",\"d\"],[\"float\",\"NaN\"]],[[\"str\",\"e\"],[\"float\",\"NaN\"]],[[\"str\",\"f\"],[\"float\",\"NaN\"]],[[\"str\",\"g\"],[\"str\",\"-.nan\"]],[[\"str\",\"h\"],[\"str\",\".infinity\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"Infinity\"]],[[\"str\",\"b\"],[\"float\",\"Infinity\"]],[[\"str\",\"c\"],[\"float\",\"-Infinity\"]],[[\"str\",\"d\"],[\"float\",\"NaN\"]],[[\"str\",\"e\"],[\"float\",\"NaN\"]],[[\"str\",\"f\"],[\"float\",\"NaN\"]],[[\"str\",\"g\"],[\"str\",\"-.nan\"]],[[\"str\",\"h\"],[\"str\",\".infinity\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"Infinity\"]],[[\"str\",\"b\"],[\"float\",\"Infinity\"]],[[\"str\",\"c\"],[\"float\",\"-Infinity\"]],[[\"str\",\"d\"],[\"float\",\"NaN\"]],[[\"str\",\"e\"],[\"float\",\"NaN\"]],[[\"str\",\"f\"],[\"float\",\"NaN\"]],[[\"str\",\"g\"],[\"str\",\"-.nan\"]],[[\"str\",\"h\"],[\"str\",\".infinity\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"Infinity\"]],[[\"str\",\"b\"],[\"float\",\"Infinity\"]],[[\"str\",\"c\"],[\"float\",\"-Infinity\"]],[[\"str\",\"d\"],[\"float\",\"NaN\"]],[[\"str\",\"e\"],[\"float\",\"NaN\"]],[[\"str\",\"f\"],[\"float\",\"NaN\"]],[[\"str\",\"g\"],[\"str\",\"-.nan\"]],[[\"str\",\"h\"],[\"str\",\".infinity\"]]]]",
+    "dump": "a: .inf\nb: .inf\nc: -.inf\nd: .nan\ne: .nan\nf: .nan\ng: -.nan\nh: .infinity\n"
+  },
+  {
+    "text": "a: 1_2.3_4\nb: 0.1\nc: 1:30.5\nd: -1:30.25\ne: 1e-5\nf: 2.5e+400\ng: 1.7976931348623157e+308\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"12.34\"]],[[\"str\",\"b\"],[\"float\",\"0.1\"]],[[\"str\",\"c\"],[\"float\",\"90.5\"]],[[\"str\",\"d\"],[\"float\",\"-90.25\"]],[[\"str\",\"e\"],[\"str\",\"1e-5\"]],[[\"str\",\"f\"],[\"float\",\"Infinity\"]],[[\"str\",\"g\"],[\"float\",\"1.7976931348623157e+308\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"12.34\"]],[[\"str\",\"b\"],[\"float\",\"0.1\"]],[[\"str\",\"c\"],[\"float\",\"90.5\"]],[[\"str\",\"d\"],[\"float\",\"-90.25\"]],[[\"str\",\"e\"],[\"str\",\"1e-5\"]],[[\"str\",\"f\"],[\"float\",\"Infinity\"]],[[\"str\",\"g\"],[\"float\",\"1.7976931348623157e+308\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"12.34\"]],[[\"str\",\"b\"],[\"float\",\"0.1\"]],[[\"str\",\"c\"],[\"float\",\"90.5\"]],[[\"str\",\"d\"],[\"float\",\"-90.25\"]],[[\"str\",\"e\"],[\"str\",\"1e-5\"]],[[\"str\",\"f\"],[\"float\",\"Infinity\"]],[[\"str\",\"g\"],[\"float\",\"1.7976931348623157e+308\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"12.34\"]],[[\"str\",\"b\"],[\"float\",\"0.1\"]],[[\"str\",\"c\"],[\"float\",\"90.5\"]],[[\"str\",\"d\"],[\"float\",\"-90.25\"]],[[\"str\",\"e\"],[\"str\",\"1e-5\"]],[[\"str\",\"f\"],[\"float\",\"Infinity\"]],[[\"str\",\"g\"],[\"float\",\"1.7976931348623157e+308\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"12.34\"]],[[\"str\",\"b\"],[\"float\",\"0.1\"]],[[\"str\",\"c\"],[\"float\",\"90.5\"]],[[\"str\",\"d\"],[\"float\",\"-90.25\"]],[[\"str\",\"e\"],[\"str\",\"1e-5\"]],[[\"str\",\"f\"],[\"float\",\"Infinity\"]],[[\"str\",\"g\"],[\"float\",\"1.7976931348623157e+308\"]]]]",
+    "dump": "a: 12.34\nb: 0.1\nc: 90.5\nd: -90.25\ne: 1e-5\nf: .inf\ng: 1.7976931348623157e+308\n"
+  },
+  {
+    "text": "a: 0.1000000000000000055511151231257827\nb: 123456789012345678901234567890.5\nc: 1:0:0:0:0:0:0:0:0:0:0:0:0.5\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"0.1\"]],[[\"str\",\"b\"],[\"float\",\"1.2345678901234568e+29\"]],[[\"str\",\"c\"],[\"float\",\"2.176782336e+21\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"0.1\"]],[[\"str\",\"b\"],[\"float\",\"1.2345678901234568e+29\"]],[[\"str\",\"c\"],[\"float\",\"2.176782336e+21\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"0.1\"]],[[\"str\",\"b\"],[\"float\",\"1.2345678901234568e+29\"]],[[\"str\",\"c\"],[\"float\",\"2.176782336e+21\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"0.1\"]],[[\"str\",\"b\"],[\"float\",\"1.2345678901234568e+29\"]],[[\"str\",\"c\"],[\"float\",\"2.176782336e+21\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"0.1\"]],[[\"str\",\"b\"],[\"float\",\"1.2345678901234568e+29\"]],[[\"str\",\"c\"],[\"float\",\"2.176782336e+21\"]]]]",
+    "dump": "a: 0.1\nb: 1.2345678901234568e+29\nc: 2.176782336e+21\n"
+  },
+  {
+    "text": "? .nan\n: a\n? .nan\n: b\n? .NaN\n: c\n",
+    "pure": "[\"dict\",[[[\"float\",\"NaN\"],[\"str\",\"c\"]]]]",
+    "c": "[\"dict\",[[[\"float\",\"NaN\"],[\"str\",\"c\"]]]]",
+    "safe": "[\"dict\",[[[\"float\",\"NaN\"],[\"str\",\"c\"]]]]",
+    "runtime": "ValueError: Runtime fields must be unique text keys",
+    "source": "ValueError: Ruleset source requires unique text field names",
+    "dump": ".nan: c\n"
+  },
+  {
+    "text": "a: 2001-12-14t21:59:43.10-05:00\nb: 2001-12-14 21:59:43.10 -5\nc: 2001-12-15T02:59:43.1Z\nd: 2002-12-14\ne: 2001-12-14 21:59:43.123456789\nf: 2001-1-1 1:00:00\ng: 2000-02-29\n",
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"datetime\",\"2001-12-14T21:59:43.100000-05:00\"]],[[\"str\",\"b\"],[\"datetime\",\"2001-12-14T21:59:43.100000-05:00\"]],[[\"str\",\"c\"],[\"datetime\",\"2001-12-15T02:59:43.100000+00:00\"]],[[\"str\",\"d\"],[\"date\",\"2002-12-14\"]],[[\"str\",\"e\"],[\"datetime\",\"2001-12-14T21:59:43.123456\"]],[[\"str\",\"f\"],[\"datetime\",\"2001-01-01T01:00:00\"]],[[\"str\",\"g\"],[\"date\",\"2000-02-29\"]]]]",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a: 2001-12-14 21:59:43.100000-05:00\nb: 2001-12-14 21:59:43.100000-05:00\nc: 2001-12-15 02:59:43.100000+00:00\nd: 2002-12-14\ne: 2001-12-14 21:59:43.123456\nf: 2001-01-01 01:00:00\ng: 2000-02-29\n"
+  },
+  {
+    "text": "? 2001-12-14 21:59:43+01:00\n: a\n? 2001-12-14 20:59:43Z\n: b\n? 2001-12-14 20:59:43\n: c\n",
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 3",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 3",
+    "safe": "[\"dict\",[[[\"datetime\",\"2001-12-14T21:59:43+01:00\"],[\"str\",\"b\"]],[[\"datetime\",\"2001-12-14T20:59:43\"],[\"str\",\"c\"]]]]",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 3",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 3",
+    "dump": "2001-12-14 21:59:43+01:00: b\n2001-12-14 20:59:43: c\n"
+  },
+  {
+    "text": "a: !!timestamp x\n",
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "AttributeError: 'NoneType' object has no attribute 'groupdict'",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!timestamp [1]\n",
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: expected a scalar node, but found sequence\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: 2001-13-01\n",
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ValueError: month must be in 1..12",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: 2001-02-29\n",
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ValueError: day is out of range for month",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: 0000-01-01\n",
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ValueError: year 0 is out of range",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: 2001-12-14 25:00:00\n",
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ValueError: hour must be in 0..23",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: 2001-12-14 21:61:00\n",
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ValueError: minute must be in 0..59",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: 2001-12-14 21:59:43 +24\n",
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ValueError: offset must be a timedelta strictly between -timedelta(hours=24) and timedelta(hours=24), not datetime.timedelta(days=1).",
+    "runtime": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!int '0x1F'\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",31]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",31]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",31]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",31]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",31]]]]",
+    "dump": "a: 31\n"
+  },
+  {
+    "text": "a: !!int ' 12 '\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "dump": "a: 12\n"
+  },
+  {
+    "text": "a: !!int '١٢'\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "dump": "a: 12\n"
+  },
+  {
+    "text": "a: !!int 1.5\n",
+    "pure": "ValueError: invalid literal for int() with base 10: '1.5'",
+    "c": "ValueError: invalid literal for int() with base 10: '1.5'",
+    "safe": "ValueError: invalid literal for int() with base 10: '1.5'",
+    "runtime": "ValueError: invalid literal for int() with base 10: '1.5'",
+    "source": "ValueError: invalid literal for int() with base 10: '1.5'",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!int ''\n",
+    "pure": "IndexError: string index out of range",
+    "c": "IndexError: string index out of range",
+    "safe": "IndexError: string index out of range",
+    "runtime": "IndexError: string index out of range",
+    "source": "IndexError: string index out of range",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!int x\n",
+    "pure": "ValueError: invalid literal for int() with base 10: 'x'",
+    "c": "ValueError: invalid literal for int() with base 10: 'x'",
+    "safe": "ValueError: invalid literal for int() with base 10: 'x'",
+    "runtime": "ValueError: invalid literal for int() with base 10: 'x'",
+    "source": "ValueError: invalid literal for int() with base 10: 'x'",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!float '1e5'\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"100000.0\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"100000.0\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"100000.0\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"100000.0\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"100000.0\"]]]]",
+    "dump": "a: 100000.0\n"
+  },
+  {
+    "text": "a: !!float ' 1.5 '\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"1.5\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"1.5\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"1.5\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"1.5\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"1.5\"]]]]",
+    "dump": "a: 1.5\n"
+  },
+  {
+    "text": "a: !!float 'inf'\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"Infinity\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"Infinity\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"Infinity\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"Infinity\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"float\",\"Infinity\"]]]]",
+    "dump": "a: .inf\n"
+  },
+  {
+    "text": "a: !!float ''\n",
+    "pure": "IndexError: string index out of range",
+    "c": "IndexError: string index out of range",
+    "safe": "IndexError: string index out of range",
+    "runtime": "IndexError: string index out of range",
+    "source": "IndexError: string index out of range",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!float x\n",
+    "pure": "ValueError: could not convert string to float: 'x'",
+    "c": "ValueError: could not convert string to float: 'x'",
+    "safe": "ValueError: could not convert string to float: 'x'",
+    "runtime": "ValueError: could not convert string to float: 'x'",
+    "source": "ValueError: could not convert string to float: 'x'",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!bool 'ON'\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"bool\",true]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"bool\",true]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"bool\",true]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"bool\",true]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"bool\",true]]]]",
+    "dump": "a: true\n"
+  },
+  {
+    "text": "a: !!bool x\n",
+    "pure": "KeyError: 'x'",
+    "c": "KeyError: 'x'",
+    "safe": "KeyError: 'x'",
+    "runtime": "KeyError: 'x'",
+    "source": "KeyError: 'x'",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!null 'hello'\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "dump": "a: null\n"
+  },
+  {
+    "text": "a: !!str null\nb: !!str 1.5\nc: !!str\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"null\"]],[[\"str\",\"b\"],[\"str\",\"1.5\"]],[[\"str\",\"c\"],[\"str\",\"\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"null\"]],[[\"str\",\"b\"],[\"str\",\"1.5\"]],[[\"str\",\"c\"],[\"str\",\"\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"null\"]],[[\"str\",\"b\"],[\"str\",\"1.5\"]],[[\"str\",\"c\"],[\"str\",\"\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"null\"]],[[\"str\",\"b\"],[\"str\",\"1.5\"]],[[\"str\",\"c\"],[\"str\",\"\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"null\"]],[[\"str\",\"b\"],[\"str\",\"1.5\"]],[[\"str\",\"c\"],[\"str\",\"\"]]]]",
+    "dump": "a: 'null'\nb: '1.5'\nc: ''\n"
+  },
+  {
+    "text": "a: !!str [1]\n",
+    "pure": "ConstructorError: expected a scalar node, but found sequence\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: expected a scalar node, but found sequence\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: expected a scalar node, but found sequence\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ConstructorError: expected a scalar node, but found sequence\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: expected a scalar node, but found sequence\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!seq x\n",
+    "pure": "ConstructorError: expected a sequence node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: expected a sequence node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: expected a sequence node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ConstructorError: expected a sequence node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: expected a sequence node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!map x\n",
+    "pure": "ConstructorError: expected a mapping node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: expected a mapping node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: expected a mapping node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ConstructorError: expected a mapping node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ValueError: not enough values to unpack (expected 2, got 1)",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!map [x]\n",
+    "pure": "ConstructorError: expected a mapping node, but found sequence\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: expected a mapping node, but found sequence\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: expected a mapping node, but found sequence\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ConstructorError: expected a mapping node, but found sequence\n  in \"<unicode string>\", line 1, column 4",
+    "source": "TypeError: cannot unpack non-iterable ScalarNode object",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!map ''\n",
+    "pure": "ConstructorError: expected a mapping node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: expected a mapping node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: expected a mapping node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ConstructorError: expected a mapping node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: expected a mapping node, but found scalar\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !<tag:yaml.org,2002:str> 1\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"1\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"1\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"1\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"1\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"1\"]]]]",
+    "dump": "a: '1'\n"
+  },
+  {
+    "text": "%TAG !e! tag:yaml.org,2002:\n---\na: !e!int '7'\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",7]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",7]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",7]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",7]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",7]]]]",
+    "dump": "a: 7\n"
+  },
+  {
+    "text": "a: ! 12\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",12]]]]",
+    "dump": "a: 12\n"
+  },
+  {
+    "text": "a: !!python/tuple [1]\n",
+    "pure": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:python/tuple'\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:python/tuple'\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:python/tuple'\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:python/tuple'\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:python/tuple'\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!merge x\n",
+    "pure": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:merge'\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:merge'\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:merge'\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:merge'\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:merge'\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!int {=: 5}\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",5]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",5]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",5]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",5]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",5]]]]",
+    "dump": "a: 5\n"
+  },
+  {
+    "text": "=: 1\n",
+    "pure": "[\"dict\",[[[\"str\",\"=\"],[\"int\",1]]]]",
+    "c": "[\"dict\",[[[\"str\",\"=\"],[\"int\",1]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"=\"],[\"int\",1]]]]",
+    "runtime": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:value'\n  in \"<unicode string>\", line 1, column 1",
+    "source": "[\"dict\",[[[\"str\",\"=\"],[\"int\",1]]]]",
+    "dump": "'=': 1\n"
+  },
+  {
+    "text": "a: {=: 1, b: 2}\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"=\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",2]]]]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"=\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",2]]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"=\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",2]]]]]]]",
+    "runtime": "ConstructorError: could not determine a constructor for the tag 'tag:yaml.org,2002:value'\n  in \"<unicode string>\", line 1, column 5",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"=\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",2]]]]]]]",
+    "dump": "a:\n  '=': 1\n  b: 2\n"
+  },
+  {
+    "text": "a: &a {x: 1}\nb: &b {x: 2, y: 2}\nc:\n  <<: [*a, *b]\n  z: 3\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",2]],[[\"str\",\"y\"],[\"int\",2]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"z\"],[\"int\",3]]]]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",2]],[[\"str\",\"y\"],[\"int\",2]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"z\"],[\"int\",3]]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",2]],[[\"str\",\"y\"],[\"int\",2]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"z\"],[\"int\",3]]]]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",2]],[[\"str\",\"y\"],[\"int\",2]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"z\"],[\"int\",3]]]]]]]",
+    "source": "ValueError: Ruleset source requires unique text field names",
+    "dump": "a:\n  x: 1\nb:\n  x: 2\n  y: 2\nc:\n  x: 1\n  y: 2\n  z: 3\n"
+  },
+  {
+    "text": "a: &a {x: 1}\nc:\n  z: 3\n  <<: *a\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"z\"],[\"int\",3]]]]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"z\"],[\"int\",3]]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"z\"],[\"int\",3]]]]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"z\"],[\"int\",3]]]]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"z\"],[\"int\",3]]]]]]]",
+    "dump": "a:\n  x: 1\nc:\n  x: 1\n  z: 3\n"
+  },
+  {
+    "text": "a: &a {x: 1}\nc: {<<: *a, x: 5}\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",5]]]]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",5]]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",5]]]]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",5]]]]]]]",
+    "source": "ValueError: Ruleset source requires unique text field names",
+    "dump": "a:\n  x: 1\nc:\n  x: 5\n"
+  },
+  {
+    "text": "a: &a {x: 1, <<: {y: 2}}\nb: {<<: *a}\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"x\"],[\"int\",1]]]]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"x\"],[\"int\",1]]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"x\"],[\"int\",1]]]]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"x\"],[\"int\",1]]]]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"x\"],[\"int\",1]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"y\"],[\"int\",2]],[[\"str\",\"x\"],[\"int\",1]]]]]]]",
+    "dump": "a:\n  y: 2\n  x: 1\nb:\n  y: 2\n  x: 1\n"
+  },
+  {
+    "text": "a: {<<: {x: 1}, <<: {y: 2}}\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]]]]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]]]]]]]",
+    "runtime": "ValueError: Runtime fields must be unique text keys",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"int\",1]],[[\"str\",\"y\"],[\"int\",2]]]]]]]",
+    "dump": "a:\n  x: 1\n  y: 2\n"
+  },
+  {
+    "text": "a: &a {x: [1]}\nb: {<<: *a}\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"x\"],[\"list\",[[\"int\",1]]]]]]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"x\"],[\"list\",[[\"int\",1]]]]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"x\"],[\"list\",[[\"int\",1]]]]]]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"x\"],[\"list\",[[\"int\",1]]]]]]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"x\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"x\"],[\"list\",[[\"int\",1]]]]]]]]]",
+    "dump": "a:\n  x: &id001\n  - 1\nb:\n  x: *id001\n"
+  },
+  {
+    "text": "&a {<<: *a}\n",
+    "pure": "[\"dict\",[]]",
+    "c": "[\"dict\",[]]",
+    "safe": "[\"dict\",[]]",
+    "runtime": "[\"dict\",[]]",
+    "source": "[\"dict\",[]]",
+    "dump": "{}\n"
+  },
+  {
+    "text": "a: {<<: 1}\n",
+    "pure": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 4\nexpected a mapping or list of mappings for merging, but found scalar\n  in \"<unicode string>\", line 1, column 9",
+    "c": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 4\nexpected a mapping or list of mappings for merging, but found scalar\n  in \"<unicode string>\", line 1, column 9",
+    "safe": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 4\nexpected a mapping or list of mappings for merging, but found scalar\n  in \"<unicode string>\", line 1, column 9",
+    "runtime": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 4\nexpected a mapping or list of mappings for merging, but found scalar\n  in \"<unicode string>\", line 1, column 9",
+    "source": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 4\nexpected a mapping or list of mappings for merging, but found scalar\n  in \"<unicode string>\", line 1, column 9",
+    "dump": "not read"
+  },
+  {
+    "text": "a: {<<: [1]}\n",
+    "pure": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 4\nexpected a mapping for merging, but found scalar\n  in \"<unicode string>\", line 1, column 10",
+    "c": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 4\nexpected a mapping for merging, but found scalar\n  in \"<unicode string>\", line 1, column 10",
+    "safe": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 4\nexpected a mapping for merging, but found scalar\n  in \"<unicode string>\", line 1, column 10",
+    "runtime": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 4\nexpected a mapping for merging, but found scalar\n  in \"<unicode string>\", line 1, column 10",
+    "source": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 4\nexpected a mapping for merging, but found scalar\n  in \"<unicode string>\", line 1, column 10",
+    "dump": "not read"
+  },
+  {
+    "text": "a: &a [1]\nb: {<<: *a}\n",
+    "pure": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 2, column 4\nexpected a mapping for merging, but found scalar\n  in \"<unicode string>\", line 1, column 8",
+    "c": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 2, column 4\nexpected a mapping for merging, but found scalar\n  in \"<unicode string>\", line 1, column 8",
+    "safe": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 2, column 4\nexpected a mapping for merging, but found scalar\n  in \"<unicode string>\", line 1, column 8",
+    "runtime": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 2, column 4\nexpected a mapping for merging, but found scalar\n  in \"<unicode string>\", line 1, column 8",
+    "source": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 2, column 4\nexpected a mapping for merging, but found scalar\n  in \"<unicode string>\", line 1, column 8",
+    "dump": "not read"
+  },
+  {
+    "text": "1: a\n'1': b\n",
+    "pure": "[\"dict\",[[[\"int\",1],[\"str\",\"a\"]],[[\"str\",\"1\"],[\"str\",\"b\"]]]]",
+    "c": "[\"dict\",[[[\"int\",1],[\"str\",\"a\"]],[[\"str\",\"1\"],[\"str\",\"b\"]]]]",
+    "safe": "[\"dict\",[[[\"int\",1],[\"str\",\"a\"]],[[\"str\",\"1\"],[\"str\",\"b\"]]]]",
+    "runtime": "ValueError: Runtime fields must be unique text keys",
+    "source": "ValueError: Ruleset source requires unique text field names",
+    "dump": "1: a\n'1': b\n"
+  },
+  {
+    "text": "true: a\n1: b\n1.0: c\n",
+    "pure": "[\"dict\",[[[\"bool\",true],[\"str\",\"c\"]]]]",
+    "c": "[\"dict\",[[[\"bool\",true],[\"str\",\"c\"]]]]",
+    "safe": "[\"dict\",[[[\"bool\",true],[\"str\",\"c\"]]]]",
+    "runtime": "ValueError: Runtime fields must be unique text keys",
+    "source": "ValueError: Ruleset source requires unique text field names",
+    "dump": "true: c\n"
+  },
+  {
+    "text": "null: a\n~: b\n",
+    "pure": "[\"dict\",[[[\"none\",null],[\"str\",\"b\"]]]]",
+    "c": "[\"dict\",[[[\"none\",null],[\"str\",\"b\"]]]]",
+    "safe": "[\"dict\",[[[\"none\",null],[\"str\",\"b\"]]]]",
+    "runtime": "ValueError: Runtime fields must be unique text keys",
+    "source": "ValueError: Ruleset source requires unique text field names",
+    "dump": "null: b\n"
+  },
+  {
+    "text": "? {a: 1}\n: x\n",
+    "pure": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 1\nfound unhashable key\n  in \"<unicode string>\", line 1, column 3",
+    "c": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 1\nfound unhashable key\n  in \"<unicode string>\", line 1, column 3",
+    "safe": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 1\nfound unhashable key\n  in \"<unicode string>\", line 1, column 3",
+    "runtime": "ValueError: Runtime fields must be unique text keys",
+    "source": "ValueError: Ruleset source requires unique text field names",
+    "dump": "not read"
+  },
+  {
+    "text": "? a\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "dump": "a: null\n"
+  },
+  {
+    "text": "? \n: \n",
+    "pure": "[\"dict\",[[[\"none\",null],[\"none\",null]]]]",
+    "c": "[\"dict\",[[[\"none\",null],[\"none\",null]]]]",
+    "safe": "[\"dict\",[[[\"none\",null],[\"none\",null]]]]",
+    "runtime": "ValueError: Runtime fields must be unique text keys",
+    "source": "ValueError: Ruleset source requires unique text field names",
+    "dump": "null: null\n"
+  },
+  {
+    "text": "a: 1\nA: 2\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"A\"],[\"int\",2]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"A\"],[\"int\",2]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"A\"],[\"int\",2]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"A\"],[\"int\",2]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"A\"],[\"int\",2]]]]",
+    "dump": "a: 1\nA: 2\n"
+  },
+  {
+    "text": "a: &x {k: [1]}\nb: *x\nc: *x\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"b\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]],[[\"str\",\"c\"],[\"dict\",[[[\"str\",\"k\"],[\"list\",[[\"int\",1]]]]]]]]]",
+    "dump": "a: &id001\n  k:\n  - 1\nb: *id001\nc: *id001\n"
+  },
+  {
+    "text": "a: &x 1\nb: *x\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",1]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",1]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",1]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",1]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",1]]]]",
+    "dump": "a: 1\nb: 1\n"
+  },
+  {
+    "text": "a: &x 1\nb: &x 2\nc: *x\n",
+    "pure": "ComposerError: found duplicate anchor 'x'; first occurrence\n  in \"<unicode string>\", line 1, column 4\nsecond occurrence\n  in \"<unicode string>\", line 2, column 4",
+    "c": "ComposerError: found duplicate anchor; first occurrence\n  in \"<unicode string>\", line 1, column 4\nsecond occurrence\n  in \"<unicode string>\", line 2, column 4",
+    "safe": "ComposerError: found duplicate anchor 'x'; first occurrence\n  in \"<unicode string>\", line 1, column 4\nsecond occurrence\n  in \"<unicode string>\", line 2, column 4",
+    "runtime": "ComposerError: found duplicate anchor; first occurrence\n  in \"<unicode string>\", line 1, column 4\nsecond occurrence\n  in \"<unicode string>\", line 2, column 4",
+    "source": "ComposerError: found duplicate anchor 'x'; first occurrence\n  in \"<unicode string>\", line 1, column 4\nsecond occurrence\n  in \"<unicode string>\", line 2, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "&a [*a]\n",
+    "pure": "recursive",
+    "c": "recursive",
+    "safe": "recursive",
+    "runtime": "recursive",
+    "source": "recursive",
+    "dump": "&id001\n- *id001\n"
+  },
+  {
+    "text": "a: &a {b: *a}\n",
+    "pure": "recursive",
+    "c": "recursive",
+    "safe": "recursive",
+    "runtime": "recursive",
+    "source": "recursive",
+    "dump": "a: &id001\n  b: *id001\n"
+  },
+  {
+    "text": "a: *x\nb: &x 1\n",
+    "pure": "ComposerError: found undefined alias 'x'\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ComposerError: found undefined alias\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ComposerError: found undefined alias 'x'\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ComposerError: found undefined alias\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ComposerError: found undefined alias 'x'\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: &anchor\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"none\",null]]]]",
+    "dump": "a: null\n"
+  },
+  {
+    "text": "a: |\n  line1\n  line2\n\nb: >\n  folded\n  text\n\n  para\nc: |-\n  strip\nd: |+\n  keep\n\ne: x\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"line1\\nline2\\n\"]],[[\"str\",\"b\"],[\"str\",\"folded text\\npara\\n\"]],[[\"str\",\"c\"],[\"str\",\"strip\"]],[[\"str\",\"d\"],[\"str\",\"keep\\n\\n\"]],[[\"str\",\"e\"],[\"str\",\"x\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"line1\\nline2\\n\"]],[[\"str\",\"b\"],[\"str\",\"folded text\\npara\\n\"]],[[\"str\",\"c\"],[\"str\",\"strip\"]],[[\"str\",\"d\"],[\"str\",\"keep\\n\\n\"]],[[\"str\",\"e\"],[\"str\",\"x\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"line1\\nline2\\n\"]],[[\"str\",\"b\"],[\"str\",\"folded text\\npara\\n\"]],[[\"str\",\"c\"],[\"str\",\"strip\"]],[[\"str\",\"d\"],[\"str\",\"keep\\n\\n\"]],[[\"str\",\"e\"],[\"str\",\"x\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"line1\\nline2\\n\"]],[[\"str\",\"b\"],[\"str\",\"folded text\\npara\\n\"]],[[\"str\",\"c\"],[\"str\",\"strip\"]],[[\"str\",\"d\"],[\"str\",\"keep\\n\\n\"]],[[\"str\",\"e\"],[\"str\",\"x\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"line1\\nline2\\n\"]],[[\"str\",\"b\"],[\"str\",\"folded text\\npara\\n\"]],[[\"str\",\"c\"],[\"str\",\"strip\"]],[[\"str\",\"d\"],[\"str\",\"keep\\n\\n\"]],[[\"str\",\"e\"],[\"str\",\"x\"]]]]",
+    "dump": "a: 'line1\n\n  line2\n\n  '\nb: 'folded text\n\n  para\n\n  '\nc: strip\nd: 'keep\n\n\n  '\ne: x\n"
+  },
+  {
+    "text": "a: 'it''s'\nb: \"tab\\tnew\\nline\"\nc: \"\\x41\\u00e9\\U0001F3B2\"\nd: \"\\N\\_\\L\\P\"\ne: plain # comment\nf: a#b\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"it's\"]],[[\"str\",\"b\"],[\"str\",\"tab\\tnew\\nline\"]],[[\"str\",\"c\"],[\"str\",\"Aé🎲\"]],[[\"str\",\"d\"],[\"str\",\"   \"]],[[\"str\",\"e\"],[\"str\",\"plain\"]],[[\"str\",\"f\"],[\"str\",\"a#b\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"it's\"]],[[\"str\",\"b\"],[\"str\",\"tab\\tnew\\nline\"]],[[\"str\",\"c\"],[\"str\",\"Aé🎲\"]],[[\"str\",\"d\"],[\"str\",\"   \"]],[[\"str\",\"e\"],[\"str\",\"plain\"]],[[\"str\",\"f\"],[\"str\",\"a#b\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"it's\"]],[[\"str\",\"b\"],[\"str\",\"tab\\tnew\\nline\"]],[[\"str\",\"c\"],[\"str\",\"Aé🎲\"]],[[\"str\",\"d\"],[\"str\",\"   \"]],[[\"str\",\"e\"],[\"str\",\"plain\"]],[[\"str\",\"f\"],[\"str\",\"a#b\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"it's\"]],[[\"str\",\"b\"],[\"str\",\"tab\\tnew\\nline\"]],[[\"str\",\"c\"],[\"str\",\"Aé🎲\"]],[[\"str\",\"d\"],[\"str\",\"   \"]],[[\"str\",\"e\"],[\"str\",\"plain\"]],[[\"str\",\"f\"],[\"str\",\"a#b\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"it's\"]],[[\"str\",\"b\"],[\"str\",\"tab\\tnew\\nline\"]],[[\"str\",\"c\"],[\"str\",\"Aé🎲\"]],[[\"str\",\"d\"],[\"str\",\"   \"]],[[\"str\",\"e\"],[\"str\",\"plain\"]],[[\"str\",\"f\"],[\"str\",\"a#b\"]]]]",
+    "dump": "a: it's\nb: \"tab\\tnew\\nline\"\nc: Aé🎲\nd: '       '\ne: plain\nf: a#b\n"
+  },
+  {
+    "text": "a: multi\n  line\n  plain\nb: 'x\n\n  y'\nc: \"\\/\"\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"multi line plain\"]],[[\"str\",\"b\"],[\"str\",\"x\\ny\"]],[[\"str\",\"c\"],[\"str\",\"/\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"multi line plain\"]],[[\"str\",\"b\"],[\"str\",\"x\\ny\"]],[[\"str\",\"c\"],[\"str\",\"/\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"multi line plain\"]],[[\"str\",\"b\"],[\"str\",\"x\\ny\"]],[[\"str\",\"c\"],[\"str\",\"/\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"multi line plain\"]],[[\"str\",\"b\"],[\"str\",\"x\\ny\"]],[[\"str\",\"c\"],[\"str\",\"/\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"multi line plain\"]],[[\"str\",\"b\"],[\"str\",\"x\\ny\"]],[[\"str\",\"c\"],[\"str\",\"/\"]]]]",
+    "dump": "a: multi line plain\nb: 'x\n\n  y'\nc: /\n"
+  },
+  {
+    "text": "- a\n- - b\n  - c\n- {d: e}\n",
+    "pure": "[\"list\",[[\"str\",\"a\"],[\"list\",[[\"str\",\"b\"],[\"str\",\"c\"]]],[\"dict\",[[[\"str\",\"d\"],[\"str\",\"e\"]]]]]]",
+    "c": "[\"list\",[[\"str\",\"a\"],[\"list\",[[\"str\",\"b\"],[\"str\",\"c\"]]],[\"dict\",[[[\"str\",\"d\"],[\"str\",\"e\"]]]]]]",
+    "safe": "[\"list\",[[\"str\",\"a\"],[\"list\",[[\"str\",\"b\"],[\"str\",\"c\"]]],[\"dict\",[[[\"str\",\"d\"],[\"str\",\"e\"]]]]]]",
+    "runtime": "[\"list\",[[\"str\",\"a\"],[\"list\",[[\"str\",\"b\"],[\"str\",\"c\"]]],[\"dict\",[[[\"str\",\"d\"],[\"str\",\"e\"]]]]]]",
+    "source": "[\"list\",[[\"str\",\"a\"],[\"list\",[[\"str\",\"b\"],[\"str\",\"c\"]]],[\"dict\",[[[\"str\",\"d\"],[\"str\",\"e\"]]]]]]",
+    "dump": "- a\n- - b\n  - c\n- d: e\n"
+  },
+  {
+    "text": "a:\n- 1\n- 2\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "dump": "a:\n- 1\n- 2\n"
+  },
+  {
+    "text": "[a, b, {c: d}, [e], {f}]\n",
+    "pure": "[\"list\",[[\"str\",\"a\"],[\"str\",\"b\"],[\"dict\",[[[\"str\",\"c\"],[\"str\",\"d\"]]]],[\"list\",[[\"str\",\"e\"]]],[\"dict\",[[[\"str\",\"f\"],[\"none\",null]]]]]]",
+    "c": "[\"list\",[[\"str\",\"a\"],[\"str\",\"b\"],[\"dict\",[[[\"str\",\"c\"],[\"str\",\"d\"]]]],[\"list\",[[\"str\",\"e\"]]],[\"dict\",[[[\"str\",\"f\"],[\"none\",null]]]]]]",
+    "safe": "[\"list\",[[\"str\",\"a\"],[\"str\",\"b\"],[\"dict\",[[[\"str\",\"c\"],[\"str\",\"d\"]]]],[\"list\",[[\"str\",\"e\"]]],[\"dict\",[[[\"str\",\"f\"],[\"none\",null]]]]]]",
+    "runtime": "[\"list\",[[\"str\",\"a\"],[\"str\",\"b\"],[\"dict\",[[[\"str\",\"c\"],[\"str\",\"d\"]]]],[\"list\",[[\"str\",\"e\"]]],[\"dict\",[[[\"str\",\"f\"],[\"none\",null]]]]]]",
+    "source": "[\"list\",[[\"str\",\"a\"],[\"str\",\"b\"],[\"dict\",[[[\"str\",\"c\"],[\"str\",\"d\"]]]],[\"list\",[[\"str\",\"e\"]]],[\"dict\",[[[\"str\",\"f\"],[\"none\",null]]]]]]",
+    "dump": "- a\n- b\n- c: d\n- - e\n- f: null\n"
+  },
+  {
+    "text": "a: b\n",
+    "pure": "ScannerError: while scanning a simple key\n  in \"<unicode string>\", line 2, column 1\ncould not find expected ':'\n  in \"<unicode string>\", line 3, column 1",
+    "c": "ScannerError: while scanning a simple key\n  in \"<unicode string>\", line 2, column 1\ncould not find expected ':'\n  in \"<unicode string>\", line 3, column 1",
+    "safe": "ScannerError: while scanning a simple key\n  in \"<unicode string>\", line 2, column 1\ncould not find expected ':'\n  in \"<unicode string>\", line 3, column 1",
+    "runtime": "ScannerError: while scanning a simple key\n  in \"<unicode string>\", line 2, column 1\ncould not find expected ':'\n  in \"<unicode string>\", line 3, column 1",
+    "source": "ScannerError: while scanning a simple key\n  in \"<unicode string>\", line 2, column 1\ncould not find expected ':'\n  in \"<unicode string>\", line 3, column 1",
+    "dump": "not read"
+  },
+  {
+    "text": "a: x y\n",
+    "pure": "ScannerError: while scanning a simple key\n  in \"<unicode string>\", line 2, column 1\ncould not find expected ':'\n  in \"<unicode string>\", line 3, column 1",
+    "c": "ScannerError: while scanning a simple key\n  in \"<unicode string>\", line 2, column 1\ncould not find expected ':'\n  in \"<unicode string>\", line 3, column 1",
+    "safe": "ScannerError: while scanning a simple key\n  in \"<unicode string>\", line 2, column 1\ncould not find expected ':'\n  in \"<unicode string>\", line 3, column 1",
+    "runtime": "ScannerError: while scanning a simple key\n  in \"<unicode string>\", line 2, column 1\ncould not find expected ':'\n  in \"<unicode string>\", line 3, column 1",
+    "source": "ScannerError: while scanning a simple key\n  in \"<unicode string>\", line 2, column 1\ncould not find expected ':'\n  in \"<unicode string>\", line 3, column 1",
+    "dump": "not read"
+  },
+  {
+    "text": "a: ﻿e\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"﻿e\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"﻿e\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"﻿e\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"﻿e\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"﻿e\"]]]]",
+    "dump": "a: \"\\uFEFFe\"\n"
+  },
+  {
+    "text": "a:\tb\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"b\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"b\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"b\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"b\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"b\"]]]]",
+    "dump": "a: b\n"
+  },
+  {
+    "text": "\ta: 1\n",
+    "pure": "ScannerError: while scanning for the next token\nfound character that cannot start any token\n  in \"<unicode string>\", line 1, column 1",
+    "c": "ScannerError: while scanning for the next token\nfound character that cannot start any token\n  in \"<unicode string>\", line 1, column 1",
+    "safe": "ScannerError: while scanning for the next token\nfound character that cannot start any token\n  in \"<unicode string>\", line 1, column 1",
+    "runtime": "ScannerError: while scanning for the next token\nfound character that cannot start any token\n  in \"<unicode string>\", line 1, column 1",
+    "source": "ScannerError: while scanning for the next token\nfound character that cannot start any token\n  in \"<unicode string>\", line 1, column 1",
+    "dump": "not read"
+  },
+  {
+    "text": "a: [1,\t2]\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"int\",1],[\"int\",2]]]]]]",
+    "dump": "a:\n- 1\n- 2\n"
+  },
+  {
+    "text": "a: b\n...\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"b\"]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"b\"]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"b\"]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"b\"]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"str\",\"b\"]]]]",
+    "dump": "a: b\n"
+  },
+  {
+    "text": "--- |\n  root block\n",
+    "pure": "[\"str\",\"root block\\n\"]",
+    "c": "[\"str\",\"root block\\n\"]",
+    "safe": "[\"str\",\"root block\\n\"]",
+    "runtime": "[\"str\",\"root block\\n\"]",
+    "source": "[\"str\",\"root block\\n\"]",
+    "dump": "'root block\n\n  '\n"
+  },
+  {
+    "text": "%YAML 1.1\n---\na: 1\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "dump": "a: 1\n"
+  },
+  {
+    "text": "%YAML 1.2\n---\na: 1\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
+    "dump": "a: 1\n"
+  },
+  {
+    "text": "%YAML 2.0\n---\na: 1\n",
+    "pure": "ParserError: found incompatible YAML document\n  in \"<unicode string>\", line 1, column 1",
+    "c": "ParserError: found incompatible YAML document\n  in \"<unicode string>\", line 1, column 1",
+    "safe": "ParserError: found incompatible YAML document\n  in \"<unicode string>\", line 1, column 1",
+    "runtime": "ParserError: found incompatible YAML document\n  in \"<unicode string>\", line 1, column 1",
+    "source": "ParserError: found incompatible YAML document\n  in \"<unicode string>\", line 1, column 1",
+    "dump": "not read"
+  },
+  {
+    "text": "%FOO bar\n---\na: 1\n",
+    "pure": "ScannerError: while scanning a directive\n  in \"<unicode string>\", line 1, column 1\nfound unknown directive name\n  in \"<unicode string>\", line 1, column 5",
+    "c": "ScannerError: while scanning a directive\n  in \"<unicode string>\", line 1, column 1\nfound unknown directive name\n  in \"<unicode string>\", line 1, column 5",
+    "safe": "ScannerError: while scanning a directive\n  in \"<unicode string>\", line 1, column 1\nfound unknown directive name\n  in \"<unicode string>\", line 1, column 5",
+    "runtime": "ScannerError: while scanning a directive\n  in \"<unicode string>\", line 1, column 1\nfound unknown directive name\n  in \"<unicode string>\", line 1, column 5",
+    "source": "ScannerError: while scanning a directive\n  in \"<unicode string>\", line 1, column 1\nfound unknown directive name\n  in \"<unicode string>\", line 1, column 5",
+    "dump": "not read"
+  },
+  {
+    "text": "a: 1\n--- \n",
+    "pure": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1",
+    "c": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1",
+    "safe": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1",
+    "runtime": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1",
+    "source": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1",
+    "dump": "not read"
+  },
+  {
+    "text": "---\n...\n",
+    "pure": "[\"none\",null]",
+    "c": "[\"none\",null]",
+    "safe": "[\"none\",null]",
+    "runtime": "[\"none\",null]",
+    "source": "[\"none\",null]",
+    "dump": "null\n...\n"
+  },
+  {
+    "text": "# only a comment\n",
+    "pure": "empty",
+    "c": "empty",
+    "safe": "empty",
+    "runtime": "empty",
+    "source": "empty",
+    "dump": "null\n...\n"
+  },
+  {
+    "text": "a: 1\r\nb: 2\r\n",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",2]]]]",
+    "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",2]]]]",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",2]]]]",
+    "runtime": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",2]]]]",
+    "source": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]],[[\"str\",\"b\"],[\"int\",2]]]]",
+    "dump": "a: 1\nb: 2\n"
+  },
+  {
+    "text": "a: \u0007\n",
+    "pure": "ReaderError: unacceptable character #x0007: control characters are not allowed\n  in \"<unicode string>\", position 3",
+    "c": "ReaderError: unacceptable character #x0007: control characters are not allowed\n  in \"<unicode string>\", position 3",
+    "safe": "ReaderError: unacceptable character #x0007: control characters are not allowed\n  in \"<unicode string>\", position 3",
+    "runtime": "ReaderError: unacceptable character #x0007: control characters are not allowed\n  in \"<unicode string>\", position 3",
+    "source": "ReaderError: unacceptable character #x0007: control characters are not allowed\n  in \"<unicode string>\", position 3",
+    "dump": "not read"
+  },
+  {
+    "text": "a: @b\n",
+    "pure": "ScannerError: while scanning for the next token\nfound character that cannot start any token\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ScannerError: while scanning for the next token\nfound character that cannot start any token\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ScannerError: while scanning for the next token\nfound character that cannot start any token\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ScannerError: while scanning for the next token\nfound character that cannot start any token\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ScannerError: while scanning for the next token\nfound character that cannot start any token\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: b: c\n",
+    "pure": "ScannerError: mapping values are not allowed in this context\n  in \"<unicode string>\", line 1, column 5",
+    "c": "ScannerError: mapping values are not allowed in this context\n  in \"<unicode string>\", line 1, column 5",
+    "safe": "ScannerError: mapping values are not allowed in this context\n  in \"<unicode string>\", line 1, column 5",
+    "runtime": "ScannerError: mapping values are not allowed in this context\n  in \"<unicode string>\", line 1, column 5",
+    "source": "ScannerError: mapping values are not allowed in this context\n  in \"<unicode string>\", line 1, column 5",
+    "dump": "not read"
+  },
+  {
+    "text": "a: 'unterminated\n",
+    "pure": "ScannerError: while scanning a quoted scalar\n  in \"<unicode string>\", line 1, column 4\nfound unexpected end of stream\n  in \"<unicode string>\", line 2, column 1",
+    "c": "ScannerError: while scanning a quoted scalar\n  in \"<unicode string>\", line 1, column 4\nfound unexpected end of stream\n  in \"<unicode string>\", line 2, column 1",
+    "safe": "ScannerError: while scanning a quoted scalar\n  in \"<unicode string>\", line 1, column 4\nfound unexpected end of stream\n  in \"<unicode string>\", line 2, column 1",
+    "runtime": "ScannerError: while scanning a quoted scalar\n  in \"<unicode string>\", line 1, column 4\nfound unexpected end of stream\n  in \"<unicode string>\", line 2, column 1",
+    "source": "ScannerError: while scanning a quoted scalar\n  in \"<unicode string>\", line 1, column 4\nfound unexpected end of stream\n  in \"<unicode string>\", line 2, column 1",
+    "dump": "not read"
+  },
+  {
+    "text": "{a: 1\n",
+    "pure": "ParserError: while parsing a flow mapping\n  in \"<unicode string>\", line 1, column 1\ndid not find expected ',' or '}'\n  in \"<unicode string>\", line 2, column 1",
+    "c": "ParserError: while parsing a flow mapping\n  in \"<unicode string>\", line 1, column 1\ndid not find expected ',' or '}'\n  in \"<unicode string>\", line 2, column 1",
+    "safe": "ParserError: while parsing a flow mapping\n  in \"<unicode string>\", line 1, column 1\ndid not find expected ',' or '}'\n  in \"<unicode string>\", line 2, column 1",
+    "runtime": "ParserError: while parsing a flow mapping\n  in \"<unicode string>\", line 1, column 1\ndid not find expected ',' or '}'\n  in \"<unicode string>\", line 2, column 1",
+    "source": "ParserError: while parsing a flow mapping\n  in \"<unicode string>\", line 1, column 1\ndid not find expected ',' or '}'\n  in \"<unicode string>\", line 2, column 1",
+    "dump": "not read"
+  },
+  {
+    "text": "- a\nb: c\n",
+    "pure": "ParserError: while parsing a block collection\n  in \"<unicode string>\", line 1, column 1\ndid not find expected '-' indicator\n  in \"<unicode string>\", line 2, column 1",
+    "c": "ParserError: while parsing a block collection\n  in \"<unicode string>\", line 1, column 1\ndid not find expected '-' indicator\n  in \"<unicode string>\", line 2, column 1",
+    "safe": "ParserError: while parsing a block collection\n  in \"<unicode string>\", line 1, column 1\ndid not find expected '-' indicator\n  in \"<unicode string>\", line 2, column 1",
+    "runtime": "ParserError: while parsing a block collection\n  in \"<unicode string>\", line 1, column 1\ndid not find expected '-' indicator\n  in \"<unicode string>\", line 2, column 1",
+    "source": "ParserError: while parsing a block collection\n  in \"<unicode string>\", line 1, column 1\ndid not find expected '-' indicator\n  in \"<unicode string>\", line 2, column 1",
+    "dump": "not read"
+  },
+  {
+    "text": "a: \"\\q\"\n",
+    "pure": "ScannerError: while parsing a quoted scalar\n  in \"<unicode string>\", line 1, column 4\nfound unknown escape character\n  in \"<unicode string>\", line 1, column 5",
+    "c": "ScannerError: while parsing a quoted scalar\n  in \"<unicode string>\", line 1, column 4\nfound unknown escape character\n  in \"<unicode string>\", line 1, column 5",
+    "safe": "ScannerError: while parsing a quoted scalar\n  in \"<unicode string>\", line 1, column 4\nfound unknown escape character\n  in \"<unicode string>\", line 1, column 5",
+    "runtime": "ScannerError: while parsing a quoted scalar\n  in \"<unicode string>\", line 1, column 4\nfound unknown escape character\n  in \"<unicode string>\", line 1, column 5",
+    "source": "ScannerError: while parsing a quoted scalar\n  in \"<unicode string>\", line 1, column 4\nfound unknown escape character\n  in \"<unicode string>\", line 1, column 5",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!binary |\n  aGVs\n  bG8=\n",
+    "pure": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"bytes\",\"68656c6c6f\"]]]]",
+    "runtime": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a: !!binary |\n  aGVsbG8=\n"
+  },
+  {
+    "text": "a: !!binary 'é'\n",
+    "pure": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: failed to convert base64 data into ascii: 'ascii' codec can't encode character '\\xe9' in position 0: ordinal not in range(128)\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!binary '%%%'\n",
+    "pure": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"bytes\",\"\"]]]]",
+    "runtime": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a: !!binary \"\"\n"
+  },
+  {
+    "text": "a: !!set {x, y, x}\n",
+    "pure": "ConstructorError: Sylvia does not read a set from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a set from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"set\",[[\"str\",\"x\"],[\"str\",\"y\"]]]]]]",
+    "runtime": "ConstructorError: Sylvia does not read a set from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a set from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a: !!set\n  x: null\n  y: null\n"
+  },
+  {
+    "text": "a: !!omap [x, y]\n",
+    "pure": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: while constructing an ordered map\n  in \"<unicode string>\", line 1, column 4\nexpected a mapping of length 1, but found scalar\n  in \"<unicode string>\", line 1, column 12",
+    "runtime": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!omap {x: 1}\n",
+    "pure": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: while constructing an ordered map\nexpected a sequence, but found mapping\n  in \"<unicode string>\", line 1, column 4",
+    "runtime": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: !!omap [{x: 1, y: 2}]\n",
+    "pure": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "ConstructorError: while constructing an ordered map\n  in \"<unicode string>\", line 1, column 4\nexpected a single mapping item, but found 2 items\n  in \"<unicode string>\", line 1, column 12",
+    "runtime": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "not read"
+  },
+  {
+    "text": "a: &p !!pairs [x: 1]\nb: *p\n",
+    "pure": "ConstructorError: Sylvia does not read a list of pairs from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a list of pairs from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "safe": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"tuple\",[[\"str\",\"x\"],[\"int\",1]]]]]],[[\"str\",\"b\"],[\"list\",[[\"tuple\",[[\"str\",\"x\"],[\"int\",1]]]]]]]]",
+    "runtime": "ConstructorError: Sylvia does not read a list of pairs from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "source": "ConstructorError: Sylvia does not read a list of pairs from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "dump": "a: &id001\n- - x\n  - 1\nb: *id001\n"
+  },
+  {
+    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: 1\n",
+    "pure": "ScannerError: mapping values are not allowed in this context\n  in \"<unicode string>\", line 1, column 1101",
+    "c": "ScannerError: mapping values are not allowed in this context\n  in \"<unicode string>\", line 1, column 1101",
+    "safe": "ScannerError: mapping values are not allowed in this context\n  in \"<unicode string>\", line 1, column 1101",
+    "runtime": "ScannerError: mapping values are not allowed in this context\n  in \"<unicode string>\", line 1, column 1101",
+    "source": "ScannerError: mapping values are not allowed in this context\n  in \"<unicode string>\", line 1, column 1101",
+    "dump": "not read"
   }
 ]

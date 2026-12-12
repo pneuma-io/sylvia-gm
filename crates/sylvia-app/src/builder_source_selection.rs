@@ -8,6 +8,7 @@ use crate::builder_references::{
 };
 use crate::bundled_packages::BundledPackages;
 use crate::campaign_library_selection::SelectionOwner;
+use crate::common::rejected;
 use crate::package_snapshots::ruleset_copy;
 use std::path::{Path, PathBuf};
 use sylvia_base::{Json, JsonMap};
@@ -19,10 +20,6 @@ use sylvia_domain::package_library::{CandidateStatus, PackageCandidate};
 use sylvia_domain::json_read::{list_items, member};
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_domain::DomainError;
-
-fn rejected(message: &str) -> DomainError {
-    DomainError::command_rejected_with(message, "command_rejected", Vec::new())
-}
 
 /// `catalog()`: the content catalog this turn advertised.
 pub type Catalog<'a, E> = Box<dyn Fn() -> Result<Vec<JsonMap>, E> + 'a>;
@@ -73,7 +70,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
             matches!(candidate.status(), CandidateStatus::Validated | CandidateStatus::Activated)
         });
         if !usable {
-            return Err(rejected(refusal).into());
+            return Err(rejected(refusal));
         }
         Ok(())
     }
@@ -88,7 +85,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
     /// `select(ruleset_id)`: an advertised Ruleset, never replacing an existing binding.
     pub fn select(&mut self, ruleset_id: &str) -> Result<JsonMap, O::Error> {
         if !self.selectable {
-            return Err(rejected("This Builder keeps its original content selection").into());
+            return Err(rejected("This Builder keeps its original content selection"));
         }
         let catalog = (self.catalog)()?;
         let wanted = Json::from(ruleset_id);
@@ -105,7 +102,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
             }
         }
         if !advertised {
-            return Err(rejected("Choose a Ruleset returned by discover_campaign_content").into());
+            return Err(rejected("Choose a Ruleset returned by discover_campaign_content"));
         }
         let choices = ContentChoices { ruleset_id: wanted, ..ContentChoices::default() };
         let references =
@@ -114,7 +111,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         if self.references.as_ref().is_some_and(|current| {
             !same_value(&Json::Object(current.clone()), &Json::Object(references.clone()))
         }) {
-            return Err(rejected("This Builder already selected a different source snapshot").into());
+            return Err(rejected("This Builder already selected a different source snapshot"));
         }
         let answer = Self::answer(&references);
         self.references = Some(references);
@@ -134,7 +131,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         setting_id: &str,
     ) -> Result<JsonMap, O::Error> {
         if !self.selectable {
-            return Err(rejected("This Builder keeps its original content selection").into());
+            return Err(rejected("This Builder keeps its original content selection"));
         }
         let catalog = (self.catalog)()?;
         let candidate = candidate_id.map_or(Json::Null, Json::from);
@@ -154,7 +151,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
             }
         }
         let Some(ruleset) = ruleset else {
-            return Err(rejected("Choose an exact Setting returned by discover_campaign_content").into());
+            return Err(rejected("Choose an exact Setting returned by discover_campaign_content"));
         };
         let ruleset_id = match ruleset.get("selection_id") {
             Some(selection) => selection.clone(),
@@ -178,7 +175,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
                 previous.iter().any(|item| item.get("prefix").is_some_and(|prefix| prefix == "setting"));
             if had_setting {
                 if !same_value(&Json::Object(current.clone()), &Json::Object(references.clone())) {
-                    return Err(rejected("This Builder already selected a different Setting snapshot").into());
+                    return Err(rejected("This Builder already selected a different Setting snapshot"));
                 }
             } else {
                 // A Ruleset may come from an older Setting closure. Retain its exact mechanics,
@@ -198,9 +195,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
                     if required_ids.iter().any(|required| same_value(required, id))
                         && !incoming.iter().any(|candidate| same_value(candidate, item))
                     {
-                        return Err(
-                            rejected("This Builder already selected a different source snapshot").into()
-                        );
+                        return Err(rejected("This Builder already selected a different source snapshot"));
                     }
                 }
             }
