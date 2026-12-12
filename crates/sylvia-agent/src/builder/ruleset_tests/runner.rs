@@ -94,9 +94,6 @@ impl From<StoreError> for ScenarioError {
             StoreError::Backup(failure) => failure.to_coded().into(),
             StoreError::Sqlite(_) => Self::raised("DatabaseError"),
             StoreError::Other(_) => Self::raised("Exception"),
-            StoreError::NotPorted(what) => {
-                CodedError::new("rust_port_pending", format!("not yet ported: {what}")).into()
-            }
         }
     }
 }

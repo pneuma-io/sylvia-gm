@@ -975,7 +975,7 @@ impl From<StoreError> for Check {
                 Some("CommandRejected" | "ValueError" | "TypeError") | None => Check::Invalid,
                 _ => Check::Escape(error),
             },
-            StoreError::Backup(_) | StoreError::NotPorted(_) => Check::Escape(error),
+            StoreError::Backup(_) => Check::Escape(error),
         }
     }
 }

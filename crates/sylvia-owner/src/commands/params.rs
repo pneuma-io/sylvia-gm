@@ -207,11 +207,8 @@ pub(crate) fn refused(code: &str, message: impl Into<String>) -> CodedError {
 }
 
 /// A store failure as a handler's error: a store rejection keeps its code, message and kind;
-/// a store path that answers `NotPorted` is `rust_port_pending`; anything else is internal.
+/// anything else is internal.
 pub(crate) fn store_error(error: sylvia_store::StoreError) -> CodedError {
-    if let sylvia_store::StoreError::NotPorted(what) = &error {
-        return CodedError::new("rust_port_pending", format!("not yet ported: {what}"));
-    }
     error.rejection().unwrap_or_else(|| CodedError::new("internal_error", error.to_string()))
 }
 

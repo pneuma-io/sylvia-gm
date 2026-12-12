@@ -34,9 +34,6 @@ pub enum StoreError {
     /// A refused backup, with its phase, reason and cleanup codes.
     #[error("Database backup failed")]
     Backup(BackupFailure),
-    /// A case with no implementation: refused as an internal error rather than handled differently.
-    #[error("not yet ported: {0}")]
-    NotPorted(&'static str),
 }
 
 impl From<CodedError> for StoreError {
@@ -84,7 +81,7 @@ impl StoreError {
         match self {
             Self::Coded(error) => Some(error.clone()),
             Self::Backup(failure) => Some(failure.to_coded()),
-            Self::Sqlite(_) | Self::Other(_) | Self::NotPorted(_) => None,
+            Self::Sqlite(_) | Self::Other(_) => None,
         }
     }
 
@@ -102,7 +99,6 @@ impl StoreError {
             Self::Sqlite(_) => {
                 authority_coded("SchemaIdentityError", "Authority schema identity could not be verified")
             }
-            Self::NotPorted(what) => CodedError::new("not_ported", format!("not yet ported: {what}")),
             Self::Coded(_) | Self::Other(_) | Self::Backup(_) => {
                 authority_coded("SchemaIdentityError", "Authority stored integrity could not be verified")
             }
