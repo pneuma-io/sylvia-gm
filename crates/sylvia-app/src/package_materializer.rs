@@ -1,6 +1,7 @@
 //! `builder/_package_materializer.py`: deterministically materialize one guarded Builder
 //! Ruleset draft, export the admitted archive, and name its install.
 
+use crate::common::rejected_with;
 use crate::package_materialization::{
     materialize_package_archive, MaterializedPackageArchive, NormalizedPackageDraft, Payloads,
 };
@@ -51,10 +52,6 @@ const FORMAT_3_DRAFT_KEYS: [&str; 14] = [
     "participant_artifacts",
     "content_declarations",
 ];
-
-fn rejected(message: &str, code: &str) -> DomainError {
-    DomainError::command_rejected_with(message, code, Vec::new())
-}
 
 fn is_command_rejected(error: &DomainError) -> bool {
     error.python_class() == "CommandRejected"
@@ -139,16 +136,18 @@ fn descriptor_value(path: &Path) -> Result<JsonMap, ()> {
 
 /// `_read_descriptor(path)`.
 fn read_descriptor(path: &Path) -> DomainResult<JsonMap> {
-    descriptor_value(path)
-        .map_err(|()| rejected("Builder ruleset descriptor is invalid", "builder_descriptor_invalid"))
+    descriptor_value(path).map_err(|()| {
+        rejected_with::<DomainError>("Builder ruleset descriptor is invalid", "builder_descriptor_invalid")
+    })
 }
 
 // ── Links ──────────────────────────────────────────────────────────────────────────────────
 
 /// `_is_reparse_point(path)`: a symbolic link, or a Windows reparse point such as a junction.
 fn is_reparse_point(path: &Path) -> DomainResult<bool> {
-    let metadata = std::fs::symlink_metadata(path)
-        .map_err(|_| rejected("Builder ruleset payload is unavailable", "builder_payload_invalid"))?;
+    let metadata = std::fs::symlink_metadata(path).map_err(|_| {
+        rejected_with::<DomainError>("Builder ruleset payload is unavailable", "builder_payload_invalid")
+    })?;
     Ok(metadata.file_type().is_symlink() || reparse_attribute(&metadata))
 }
 
@@ -168,19 +167,22 @@ pub(crate) fn reject_reparse_chain(root: &Path, path: &Path) -> DomainResult<()>
     let mut current = path.to_path_buf();
     loop {
         if is_reparse_point(&current)? {
-            return Err(rejected("Builder ruleset payload cannot contain links", "builder_payload_invalid"));
+            return Err(rejected_with(
+                "Builder ruleset payload cannot contain links",
+                "builder_payload_invalid",
+            ));
         }
         if current == root {
             return Ok(());
         }
         if !current.starts_with(root) || current.as_os_str().len() <= root.as_os_str().len() {
-            return Err(rejected(
+            return Err(rejected_with(
                 "Builder ruleset payload escaped its draft directory",
                 "builder_payload_invalid",
             ));
         }
         let Some(parent) = current.parent() else {
-            return Err(rejected(
+            return Err(rejected_with(
                 "Builder ruleset payload escaped its draft directory",
                 "builder_payload_invalid",
             ));
@@ -262,7 +264,9 @@ fn payloads_from(files_root: &Path) -> Result<Payloads, Option<DomainError>> {
 /// `_read_payloads(files_root)`.
 pub(crate) fn read_payloads(files_root: &Path) -> DomainResult<Payloads> {
     payloads_from(files_root).map_err(|error| {
-        error.unwrap_or_else(|| rejected("Builder ruleset payload is invalid", "builder_payload_invalid"))
+        error.unwrap_or_else(|| {
+            rejected_with::<DomainError>("Builder ruleset payload is invalid", "builder_payload_invalid")
+        })
     })
 }
 
@@ -271,7 +275,7 @@ pub(crate) fn read_payloads(files_root: &Path) -> DomainResult<Payloads> {
 fn reject_derived_participant_hashes(record: &JsonMap) -> DomainResult<()> {
     let Some(Json::Array(artifacts)) = record.get("participant_artifacts") else { return Ok(()) };
     if artifacts.iter().any(|raw| raw.as_object().is_some_and(|raw| raw.contains_key("schema_sha256"))) {
-        return Err(rejected(
+        return Err(rejected_with(
             "Builder participant artifact declaration is invalid",
             "builder_descriptor_invalid",
         ));
@@ -292,7 +296,10 @@ fn materialize_draft(
         let source =
             std::fs::read(compact_source_path).map_err(|error| os_error(&error, compact_source_path))?;
         if source.len() > DESCRIPTOR_BYTE_LIMIT {
-            return Err(rejected("Builder Ruleset source is too large", "builder_ruleset_source_invalid"));
+            return Err(rejected_with(
+                "Builder Ruleset source is too large",
+                "builder_ruleset_source_invalid",
+            ));
         }
         let compiled = compile_ruleset_source(&source)?;
         return materialize_package_archive(&[compiled.draft]);
@@ -305,14 +312,14 @@ fn materialize_draft(
         parse_ruleset_tests(tests)?;
     }
     if !payloads.iter().any(|(path, _)| path == "runtime/ruleset.yaml") {
-        return Err(rejected("Builder ruleset runtime is missing", "builder_payload_invalid"));
+        return Err(rejected_with("Builder ruleset runtime is missing", "builder_payload_invalid"));
     }
     let declared = record
         .get("content_declarations")
         .and_then(Json::as_str)
         .is_some_and(|declarations| payloads.iter().any(|(path, _)| path == declarations));
     if !declared {
-        return Err(rejected("Builder content declarations are missing", "builder_payload_invalid"));
+        return Err(rejected_with("Builder content declarations are missing", "builder_payload_invalid"));
     }
     reject_derived_participant_hashes(&record)?;
     record.insert("content_kind".into(), Json::from("ruleset"));
@@ -352,7 +359,7 @@ pub fn materialize_ruleset_draft(workspace: &Path) -> DomainResult<MaterializedP
             ))
         }
         Err(error) if is_os_error(&error) => {
-            Err(rejected("Builder ruleset draft is unavailable", "builder_package_unavailable"))
+            Err(rejected_with("Builder ruleset draft is unavailable", "builder_package_unavailable"))
         }
         Err(error) => Err(error),
     }
@@ -435,9 +442,10 @@ pub fn export_ruleset_candidate(
 ) -> DomainResult<String> {
     let workspace = resolve(workspace);
     match export_candidate(&workspace, materialized) {
-        Err(error) if !is_command_rejected(&error) && is_os_error(&error) => {
-            Err(rejected("Builder ruleset artifact could not be persisted", "builder_artifact_unavailable"))
-        }
+        Err(error) if !is_command_rejected(&error) && is_os_error(&error) => Err(rejected_with(
+            "Builder ruleset artifact could not be persisted",
+            "builder_artifact_unavailable",
+        )),
         other => other,
     }
 }

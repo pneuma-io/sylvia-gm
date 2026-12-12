@@ -12,8 +12,9 @@
 //! domain values, so only the identity and session checks can fail at that point.
 
 use super::common::{
-    campaign_work, coded, operation_payload, package_lock_payload, rejected, validate_campaign_inputs,
+    campaign_work, coded, operation_payload, package_lock_payload, validate_campaign_inputs,
 };
+use crate::common::rejected_with;
 use sylvia_base::Json;
 use sylvia_domain::authority::{
     canonical_payload_is_safe, owned_payload, validate_authority_identity, CampaignConfirmation,
@@ -120,8 +121,12 @@ pub async fn confirm_new_campaign(
     };
     let fence = held.or(taken.as_ref()).expect("one of the two is present");
     fence.assert_not_rejected(request.operation_id)?;
-    let builder = checked_identities(request)
-        .map_err(|()| rejected("Campaign confirmation authority is invalid", "invalid_authority_identity"))?;
+    let builder = checked_identities(request).map_err(|()| {
+        rejected_with::<sylvia_domain::DomainError>(
+            "Campaign confirmation authority is invalid",
+            "invalid_authority_identity",
+        )
+    })?;
     let mut values = vec![
         ("display_name", Json::from(request.display_name)),
         ("package_lock", package_lock_payload(request.package_lock)),
@@ -210,7 +215,7 @@ pub async fn complete_campaign_construction(
     canonical_plan: &Json,
 ) -> StoreResult<CampaignConstructionCompleted> {
     let _operation = store.operation()?;
-    let invalid = || rejected("Campaign construction plan is invalid", "construction_plan_invalid");
+    let invalid = || rejected_with("Campaign construction plan is invalid", "construction_plan_invalid");
     if validate_authority_identity(operation_id, "Campaign operation identity", false).is_err()
         || validate_authority_identity(campaign_id, "Campaign identity", false).is_err()
         || expected_revision < 0
@@ -219,7 +224,7 @@ pub async fn complete_campaign_construction(
     }
     let captured = owned_payload(canonical_plan).map_err(|_| invalid())?;
     if !canonical_payload_is_safe(&Json::Object(captured.clone())) {
-        return Err(rejected(
+        return Err(rejected_with(
             "Campaign construction plan contains a reserved canonical channel",
             "unsafe_canonical_payload",
         ));
@@ -330,16 +335,19 @@ pub(crate) async fn create_campaign_in_operation(
         Ok(())
     })();
     if identities_valid.is_err() {
-        return Err(rejected("Campaign authority identity is invalid", "invalid_authority_identity"));
+        return Err(rejected_with("Campaign authority identity is invalid", "invalid_authority_identity"));
     }
     if command.source_handoff_id.is_some() || command.session_id.is_some() {
-        return Err(rejected(
+        return Err(rejected_with(
             "Campaign handoff requires an existing campaign.",
             "existing_campaign_handoff_only",
         ));
     }
     if !sylvia_domain::authority::lifecycle_writer_is_legal(command.lifecycle, command.writer) {
-        return Err(rejected("Campaign lifecycle and writer are incompatible", "invalid_lifecycle_writer"));
+        return Err(rejected_with(
+            "Campaign lifecycle and writer are incompatible",
+            "invalid_lifecycle_writer",
+        ));
     }
     let campaign = CampaignRecord {
         campaign_id: match &command.campaign_id {

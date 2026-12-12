@@ -9,6 +9,7 @@ use crate::bundled_packages::BundledPackages;
 use crate::campaign_plan_sources::{
     is_no_ruleset_plan, validate_no_ruleset_campaign_plan, validate_no_ruleset_campaign_plan_with_world,
 };
+use crate::common::canonical;
 use crate::plan_snapshot::{validate_plan_snapshot, PLAN_SNAPSHOT_BYTE_LIMIT, PLAN_SNAPSHOT_FILENAME};
 use crate::reusable_library_deletion::{
     delete_exact_library_entry, validate_owned_files, validated_library_entry,
@@ -82,11 +83,6 @@ pub struct ReusableCampaignPlan {
     pub world: Option<JsonMap>,
 }
 
-fn canonical_value(value: &Json) -> Json {
-    let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    json::loads(&text).expect("canonical JSON reads back")
-}
-
 impl ReusableCampaignPlan {
     /// `catalog_payload()`.
     pub fn catalog_payload(&self) -> JsonMap {
@@ -100,7 +96,7 @@ impl ReusableCampaignPlan {
         payload.insert("reusable".into(), Json::Bool(true));
         payload.insert("ruleset".into(), bindings["ruleset"].clone());
         payload.insert("campaign_setting".into(), bindings["campaign_setting"].clone());
-        payload.insert("starting_party".into(), canonical_value(&self.plan.payload["starting_party"]));
+        payload.insert("starting_party".into(), canonical(&self.plan.payload["starting_party"]));
         // The Interview resolves questions from the selected saved content on demand.
         payload.insert("interview_contribution".into(), Json::Null);
         if let Some(setup_id) = &self.setup_id {
@@ -225,7 +221,7 @@ const GUIDANCE_PREFIXES: [&str; 5] = [
 /// `_generalized_rift_payload(payload, title=..., plan_id=...)`: remove the known current-party
 /// and Interview overlays from one Rift-derived Plan.
 fn generalized_rift_payload(payload: &JsonMap, title: &str, plan_id: &str) -> DomainResult<JsonMap> {
-    let Json::Object(mut value) = canonical_value(&Json::Object(payload.clone())) else {
+    let Json::Object(mut value) = canonical(&Json::Object(payload.clone())) else {
         return Err(DomainError::value("Campaign Plan payload is invalid"));
     };
     value.insert("id".into(), Json::from(plan_id));
