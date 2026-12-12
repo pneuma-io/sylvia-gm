@@ -14,7 +14,7 @@ const MAX_ARCHIVE_BYTES: u64 = 256 * 1024 * 1024;
 const ARCHIVE_SUFFIXES: [&str; 4] = [".zip", ".sylvia-gm-package", ".sylvia-gm-plan", ".sylvia-gm-campaign"];
 
 /// The list's names, lower case, each once: it must live outside the release source.
-pub fn load_names(path: &Path, root: &Path) -> Result<Vec<String>> {
+pub(crate) fn load_names(path: &Path, root: &Path) -> Result<Vec<String>> {
     let resolved = std::fs::canonicalize(path).map_err(|e| error(format!("{}: {e}", path.display())))?;
     let source = std::fs::canonicalize(root).map_err(|e| error(format!("{}: {e}", root.display())))?;
     if resolved.starts_with(&source) {
@@ -93,7 +93,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 }
 
 /// Scans the files at `paths` (relative to `root`), opening archives they hold.
-pub fn scan_paths(root: &Path, paths: &[String], names: &[String]) -> Result<Value> {
+pub(crate) fn scan_paths(root: &Path, paths: &[String], names: &[String]) -> Result<Value> {
     if names.is_empty() {
         fail!("Exact identity qualification requires explicit literal names");
     }
@@ -122,7 +122,7 @@ pub fn scan_paths(root: &Path, paths: &[String], names: &[String]) -> Result<Val
 }
 
 /// Every tracked and untracked (not ignored) file of the checkout.
-pub fn check_source(root: &Path, name_file: &Path) -> Result<Value> {
+pub(crate) fn check_source(root: &Path, name_file: &Path) -> Result<Value> {
     let names = load_names(name_file, root)?;
     let mut paths: Vec<String> = Vec::new();
     for listing in [
@@ -141,7 +141,7 @@ pub fn check_source(root: &Path, name_file: &Path) -> Result<Value> {
     Ok(result)
 }
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let mut source = root.to_path_buf();
     let mut name_file = None;
     let mut iter = arguments.iter();

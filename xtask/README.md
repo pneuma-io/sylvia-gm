@@ -93,6 +93,8 @@ on a copy (`--dictation-model` on Windows adds the two dictation checks). Withou
 | `cycles [--list]` | No new import cycle of more than three files | (new, #633) |
 | `ratchet [--update \| --show MEASURE AREA]` | The counts in `xtask/ratchet.txt` may only fall; every harness limit is in `docs/architecture/harness-limits.md`; no difference row id repeats | (new, #789) |
 | `owner-features` | The shipped owner enables no test-only features or crates | the `cargo tree` checks in `check.sh` |
+| `deps` | The dependencies between workspace crates are the ones `xtask/crate-deps.txt` allows | (new) |
+| `affected [BASE]` | The `check.sh` parts a change since BASE (default `origin/main`) needs, from the crates it touches and those built on them | (new) |
 | `audit` | The RustSec advisories for both lockfiles, a report that never fails on a finding (below) | (new) |
 
 The release library (`layout.rs`) and its tests replace `release_lib.py` and

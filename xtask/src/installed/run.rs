@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 const DATA_FOLDER: &str = ".local/share/com.pneuma-io.sylvia-gm";
 const KEY_FILE: &str = ".local/state/sylvia-gm/credential-key";
 const WINDOW_TITLE: &str = "Sylvia GM";
-// A held owner lock is the one start failure that blames another copy (#602).
+// A held owner lock is the one start failure that blames another copy.
 const DATA_UNAVAILABLE_TITLE: &str = "Sylvia GM - data folder in use";
 const OWNER_CLOSE_FAILED_TITLE: &str = "Sylvia GM - owner close failed";
 const NARRATION_MARK: &str = "The stand-in narrator answers.";
@@ -302,7 +302,7 @@ fn mode(path: &Path) -> String {
     std::fs::metadata(path).map(|m| format!("0o{:o}", m.permissions().mode() & 0o777)).unwrap_or_default()
 }
 
-/// Files under root that contain needle; used to show no saved file holds the key.
+/// The files under `root` that contain `needle`, to show no saved file holds the key.
 fn files_containing(root: &Path, needle: &[u8]) -> Vec<PathBuf> {
     util::files_under(root)
         .unwrap_or_default()
@@ -1549,7 +1549,7 @@ fn list_windows(env: &BTreeMap<String, String>) -> Vec<(String, String)> {
         .collect()
 }
 
-pub fn main(mut options: Options) -> i32 {
+pub(super) fn main(mut options: Options) -> i32 {
     options.appimage = util::absolute(&options.appimage);
     options.output = util::absolute(&options.output);
     let output = options.output.clone();
