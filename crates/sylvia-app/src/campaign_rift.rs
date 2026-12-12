@@ -10,6 +10,7 @@
 
 use crate::bundled_packages::BundledPackages;
 use crate::campaign_starting_world::materialize_starting_world;
+use crate::common::{rejected, rejected_with};
 use crate::initial_character_state::verify_initial_character_state;
 use crate::reusable_participants::ReusableParticipant;
 use crate::setting_character_requirements::validate_setting_character_data;
@@ -37,14 +38,6 @@ pub struct RiftSelection {
     pub canonical_input: JsonMap,
     pub campaign_plan: JsonMap,
     pub campaign_plan_markdown: String,
-}
-
-fn rejected(message: &str) -> DomainError {
-    DomainError::command_rejected(message)
-}
-
-fn rejected_with(message: &str, code: &str) -> DomainError {
-    DomainError::command_rejected_with(message, code, Vec::new())
 }
 
 fn runtime_error(message: &str) -> DomainError {
@@ -270,7 +263,7 @@ fn selected_record<'a>(collection: &'a [Json], identity: &str, label: &str) -> D
             return Ok(item);
         }
     }
-    Err(rejected(&format!("The Rift {label} selection is unavailable")))
+    Err(rejected(format!("The Rift {label} selection is unavailable")))
 }
 
 /// `_character_file_record(source)`: an exact Character File source, kept out of the setup
@@ -314,7 +307,7 @@ fn require_authored_reusable_profile(source: &Json) -> DomainResult<()> {
         None => "This character".to_owned(),
     };
     Err(rejected_with(
-        &format!(
+        format!(
             "{name}'s Character File needs an authored profile before it can join a new campaign. \
              Complete the Character File or choose someone else."
         ),
@@ -338,7 +331,7 @@ fn record_for_plan_reference<'a>(
                     && reference.get("path").is_some_and(|value| same_value(value, &json!(path)))
             })
         })
-        .ok_or_else(|| rejected(&format!("The Campaign Plan's fixed {label} is unavailable")))
+        .ok_or_else(|| rejected::<DomainError>(&format!("The Campaign Plan's fixed {label} is unavailable")))
 }
 
 /// `_validated_party_selection(...)`: the Plan policy inside the Ruleset's admitted Rift party
@@ -362,7 +355,7 @@ fn validated_party_selection<'a>(
         let fixed = policy
             .fixed_player_character
             .as_ref()
-            .ok_or_else(|| rejected("The Campaign Plan fixed player character is invalid"))?;
+            .ok_or_else(|| rejected::<DomainError>("The Campaign Plan fixed player character is invalid"))?;
         let archetype =
             record_for_plan_reference(archetypes, &fixed.character_id, &fixed.path, "player character")?;
         if !same_value(&json!(archetype_id), member(archetype, "id")?) {
@@ -471,8 +464,8 @@ fn participant(
     Ok((participant, Json::Object(state)))
 }
 
-/// `dict.update(other)` with Python's failures for a value that is not a mapping. A pair with a
-/// key that is not text cannot be held in a JSON object and is not yet ported.
+/// `dict.update(other)` with Python's failures for a value that is not a mapping. A JSON object
+/// holds only text keys, so a pair with any other key is refused.
 fn dict_update(target: &mut JsonMap, other: &Json) -> DomainResult<()> {
     if let Json::Object(map) = other {
         for (key, value) in map {
@@ -498,8 +491,8 @@ fn dict_update(target: &mut JsonMap, other: &Json) -> DomainResult<()> {
         scalar(&pair[0])?;
         let Json::String(key) = &pair[0] else {
             return Err(DomainError::command_rejected_with(
-                "A non-text Rift encounter key is not yet ported",
-                "rust_port_pending",
+                "Rift encounter keys must be text",
+                "command_rejected",
                 Vec::new(),
             ));
         };
@@ -714,4 +707,22 @@ pub fn materialize_rift_selection(
     };
     validate_rift_party_handoff(&selection, &Json::Object(policy.as_payload()))?;
     Ok(selection)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_encounter_pair_with_a_number_key_is_refused() {
+        let error = dict_update(&mut JsonMap::new(), &json!([[1, {"hp": 3}]])).unwrap_err();
+        let coded = error.rejection().unwrap();
+        assert_eq!(
+            (coded.code.as_str(), coded.message.as_str()),
+            ("command_rejected", "Rift encounter keys must be text")
+        );
+        let mut entities = JsonMap::new();
+        dict_update(&mut entities, &json!([["wolf", {"hp": 3}]])).unwrap();
+        assert_eq!(Json::Object(entities), json!({"wolf": {"hp": 3}}));
+    }
 }

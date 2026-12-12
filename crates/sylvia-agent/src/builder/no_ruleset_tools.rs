@@ -6,6 +6,7 @@
 //! ([`sylvia_domain::no_ruleset_world`]); the proposal is `campaign-setup-proposal.json`.
 
 use super::tools::spec::{ToolHandler, ToolSpec, ToolsetName};
+use crate::tool_reply::Reply;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,10 +26,6 @@ pub const PROPOSAL_FORMAT: &str = "sylvia-gm-one-prompt-proposal";
 pub const MAX_BATCH: usize = 50;
 /// The most alternative Player Characters a proposal offers.
 pub const MAX_ALTERNATIVES: usize = 3;
-
-fn failure(message: &str) -> Json {
-    json!({"success": false, "error": message})
-}
 
 fn closure() -> Result<String, String> {
     sylvia_app::authority::guided::no_ruleset_closure_sha256().map_err(|error| error.to_string())
@@ -78,16 +75,16 @@ fn upsert(items: &mut Vec<Json>, added: &[Json]) {
 fn check(workspace: &Path) -> Json {
     let files = match read(workspace) {
         Ok(Some(files)) => files,
-        Ok(None) => return failure("Write campaign-plan.json and campaign-plan.md first"),
-        Err(message) => return failure(&message),
+        Ok(None) => return Json::from(Reply::error("Write campaign-plan.json and campaign-plan.md first")),
+        Err(message) => return Json::from(Reply::error(&message)),
     };
     let closure = match closure() {
         Ok(closure) => closure,
-        Err(message) => return failure(&message),
+        Err(message) => return Json::from(Reply::error(&message)),
     };
     match check_no_ruleset_workspace(&files, &closure) {
         Ok(found) => Json::Object(found.payload()),
-        Err(error) => failure(error.message()),
+        Err(error) => Json::from(Reply::error(error.message())),
     }
 }
 
@@ -103,20 +100,22 @@ fn add_records(workspace: &Path, params: &JsonMap) -> Json {
                 added += items.len();
                 batch.push((key, items.clone()));
             }
-            Some(_) => return failure(&format!("{key} must be a list")),
+            Some(_) => return Json::from(Reply::error(format!("{key} must be a list"))),
         }
     }
     if added == 0 {
-        return failure("Give sources, entities or facts to add");
+        return Json::from(Reply::error("Give sources, entities or facts to add"));
     }
     if added > MAX_BATCH {
-        return failure(&format!("Add at most {MAX_BATCH} records per call; split the rest into more calls"));
+        return Json::from(Reply::error(format!(
+            "Add at most {MAX_BATCH} records per call; split the rest into more calls"
+        )));
     }
     let path = workspace.join(WORLD_FILE);
     let mut world = match std::fs::read(&path) {
         Ok(bytes) => match sylvia_domain::no_ruleset_world::parse_world(&bytes) {
             Ok(world) => world,
-            Err(error) => return failure(error.message()),
+            Err(error) => return Json::from(Reply::error(error.message())),
         },
         Err(_) => empty_world(),
     };
@@ -126,37 +125,39 @@ fn add_records(workspace: &Path, params: &JsonMap) -> Json {
     let plan = match read(workspace) {
         Ok(Some(files)) => files.plan,
         Ok(None) => JsonMap::new(),
-        Err(message) => return failure(&message),
+        Err(message) => return Json::from(Reply::error(&message)),
     };
     let ids = match validate_world(&world, &plan) {
         Ok(ids) => ids,
-        Err(error) => return failure(&format!("Nothing was added. {}", error.message())),
+        Err(error) => return Json::from(Reply::error(format!("Nothing was added. {}", error.message()))),
     };
     if let Err(message) = write_json(&path, &Json::Object(world.clone())) {
-        return failure(&message);
+        return Json::from(Reply::error(&message));
     }
-    json!({
-        "success": true,
-        "added_or_replaced": added,
-        "world_entities": ids.entities.len(),
-        "world_notes": ids.facts.len(),
-        "sources": world.get("sources").and_then(Json::as_array).map_or(0, Vec::len),
-    })
+    Reply::done(vec![
+        ("added_or_replaced", json!(added)),
+        ("world_entities", json!(ids.entities.len())),
+        ("world_notes", json!(ids.facts.len())),
+        ("sources", json!(world.get("sources").and_then(Json::as_array).map_or(0, Vec::len))),
+    ])
+    .into()
 }
 
 fn remove_records(workspace: &Path, params: &JsonMap) -> Json {
     let Some(Json::Array(ids)) = params.get("ids") else {
-        return failure("ids must be a list of record ids");
+        return Json::from(Reply::error("ids must be a list of record ids"));
     };
     let ids: Vec<&str> = ids.iter().filter_map(Json::as_str).collect();
     if ids.is_empty() || ids.len() > 200 {
-        return failure("Give 1 to 200 ids to remove");
+        return Json::from(Reply::error("Give 1 to 200 ids to remove"));
     }
     let path = workspace.join(WORLD_FILE);
-    let Ok(bytes) = std::fs::read(&path) else { return failure("There is no world file yet") };
+    let Ok(bytes) = std::fs::read(&path) else {
+        return Json::from(Reply::error("There is no world file yet"));
+    };
     let mut world = match sylvia_domain::no_ruleset_world::parse_world(&bytes) {
         Ok(world) => world,
-        Err(error) => return failure(error.message()),
+        Err(error) => return Json::from(Reply::error(error.message())),
     };
     let mut removed = 0;
     for key in ["sources", "entities", "facts"] {
@@ -166,17 +167,23 @@ fn remove_records(workspace: &Path, params: &JsonMap) -> Json {
         removed += before - items.len();
     }
     if let Err(message) = write_json(&path, &Json::Object(world)) {
-        return failure(&message);
+        return Json::from(Reply::error(&message));
     }
-    json!({"success": true, "removed": removed, "note": "Run check_no_ruleset_plan: notes about a removed record must go too."})
+    Reply::done(vec![
+        ("removed", json!(removed)),
+        ("note", json!("Run check_no_ruleset_plan: notes about a removed record must go too.")),
+    ])
+    .into()
 }
 
 fn read_records(workspace: &Path, params: &JsonMap) -> Json {
     let path = workspace.join(WORLD_FILE);
-    let Ok(bytes) = std::fs::read(&path) else { return json!({"success": true, "total": 0, "records": []}) };
+    let Ok(bytes) = std::fs::read(&path) else {
+        return Reply::done(vec![("total", json!(0)), ("records", json!([]))]).into();
+    };
     let world = match sylvia_domain::no_ruleset_world::parse_world(&bytes) {
         Ok(world) => world,
-        Err(error) => return failure(error.message()),
+        Err(error) => return Json::from(Reply::error(error.message())),
     };
     let wanted: Option<Vec<&str>> =
         params.get("ids").and_then(Json::as_array).map(|ids| ids.iter().filter_map(Json::as_str).collect());
@@ -222,7 +229,8 @@ fn read_records(workspace: &Path, params: &JsonMap) -> Json {
         })
         .collect();
     let next = (offset + records.len() < total).then_some(offset + records.len());
-    json!({"success": true, "total": total, "next_offset": next, "records": records})
+    Reply::done(vec![("total", json!(total)), ("next_offset", json!(next)), ("records", json!(records))])
+        .into()
 }
 
 // ---- propose_campaign_setup ----
@@ -319,7 +327,7 @@ fn propose(workspace: &Path, params: &JsonMap) -> Json {
         );
         Ok(Json::Object(answer))
     })();
-    proposal.unwrap_or_else(|message| failure(&message))
+    proposal.unwrap_or_else(|message| Json::from(Reply::error(&message)))
 }
 
 // ---- definitions ----

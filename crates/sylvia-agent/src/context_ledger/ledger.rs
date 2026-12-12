@@ -26,6 +26,7 @@ use super::{
     STATE_LABEL, TOOL_CHANGE_CLASS, TOOL_CHANGE_LABEL, TRANSITION_LABEL, UPDATE_LABEL, WITHDRAWN_LABELS,
 };
 use crate::fixed_tool_projection::argument_choices_record;
+use crate::json_map::object;
 use crate::tool_loader::{
     callable_record as loader_callable_record, choices_record as loader_choices_record, defined_in_result,
     definitions_record as loader_definitions_record, project_conversation, tool_name, MechanicNames,
@@ -51,6 +52,14 @@ pub struct WireFrame {
     pub prefix_sha256: String,
     /// Every tool sent up to and including this request.
     pub tool_list: Vec<JsonMap>,
+}
+
+impl WireFrame {
+    /// How many wire messages come before the journal's entries: the system prefix and the
+    /// host records sent ahead of the conversation.
+    pub fn prefix_len(&self) -> usize {
+        self.wire.len() - self.state.entries.len()
+    }
 }
 
 /// The wire journal of one session.
@@ -116,10 +125,6 @@ fn entry_text<'a>(entry: &'a JsonMap, key: &str) -> Option<&'a str> {
 
 fn entry_message(entry: &JsonMap) -> &JsonMap {
     entry.get("m").and_then(Json::as_object).expect("a journal entry's message")
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
 impl ContextLedger {
@@ -1047,6 +1052,21 @@ mod tests {
 
     fn role(message: &JsonMap) -> &str {
         message["role"].as_str().unwrap()
+    }
+
+    #[test]
+    fn a_frames_prefix_is_the_wire_before_its_entries() {
+        let message = |text: &str| object(vec![("role", json!("user")), ("content", json!(text))]);
+        let mut state = JournalState::fresh("epoch-1", json!(1));
+        state.entries = vec![message("a"), message("b")];
+        let frame = WireFrame {
+            wire: ["system", "host", "notes", "a", "b"].map(message).to_vec(),
+            state,
+            record: None,
+            prefix_sha256: String::new(),
+            tool_list: Vec::new(),
+        };
+        assert_eq!(frame.prefix_len(), 3);
     }
 
     #[test]

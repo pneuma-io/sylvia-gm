@@ -8,6 +8,7 @@
 //! string hash; here they are summed in sorted term order. Only an exact tie between two scores
 //! could ever tell the orders apart.
 
+use crate::common::rejected_with;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use sylvia_base::text::{casefold, casefold_char, is_alnum};
 use sylvia_base::{Json, JsonMap};
@@ -147,10 +148,6 @@ pub struct KnowledgeReference {
     pub body: String,
 }
 
-fn rejected(message: &str, code: &str) -> DomainError {
-    DomainError::command_rejected_with(message, code, Vec::new())
-}
-
 /// `bounded_search_page(metadata, matches, offset=..., limit=..., maximum_bytes=...)`: exact
 /// references a page at a time, never dropping one that exceeds the remaining bytes.
 pub fn bounded_search_page(
@@ -161,7 +158,7 @@ pub fn bounded_search_page(
     maximum_bytes: i64,
 ) -> DomainResult<JsonMap> {
     if offset < 0 || offset as u64 > matches.len() as u64 {
-        return Err(rejected(
+        return Err(rejected_with(
             "Campaign knowledge parameter 'offset' is outside the current results",
             "campaign_knowledge_offset_invalid",
         ));
@@ -182,7 +179,7 @@ pub fn bounded_search_page(
     let fits =
         |value: &JsonMap| canonical_json_bytes(&Json::Object(value.clone())).len() as i64 <= maximum_bytes;
     if !fits(&payload(&selected)) {
-        return Err(rejected(
+        return Err(rejected_with(
             "Campaign knowledge search metadata exceeds the reply byte bound",
             "campaign_knowledge_metadata_too_large",
         ));
@@ -198,7 +195,7 @@ pub fn bounded_search_page(
         }
         selected.pop();
         if selected.is_empty() {
-            return Err(rejected(
+            return Err(rejected_with(
                 "An exact campaign knowledge reference exceeds the reply byte bound",
                 "campaign_knowledge_result_too_large",
             ));

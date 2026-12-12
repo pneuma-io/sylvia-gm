@@ -23,7 +23,8 @@ use sylvia_domain::authority::{
 use sylvia_domain::session::{SessionContext, SessionRecord};
 use sylvia_provider::BoxFuture;
 
-/// `SessionInputKind`.
+/// What started a session run: the player, a campaign or Builder start, or a response to the
+/// campaign's pending player actions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SessionInputKind {
     #[default]
@@ -181,7 +182,7 @@ impl SessionProviderInput {
     }
 }
 
-/// `SessionRunResult`.
+/// What a session run produced: the canonical events, mechanics receipts and any interruption.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SessionRunResult {
     pub canonical: Vec<CanonicalEvent>,
@@ -189,7 +190,7 @@ pub struct SessionRunResult {
     pub interruption: Option<NarrationInterruption>,
 }
 
-/// `SessionStopResult`.
+/// A stopped session: its interruption and how many cancellations took effect.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SessionStopResult {
     pub interruption: NarrationInterruption,
