@@ -1,5 +1,4 @@
-//! `agent/_tool_loader.py`: Sylvia's own tool loader, one generic mechanic tool and compact
-//! appended definitions.
+//! Sylvia's own tool loader, one generic mechanic tool and compact appended definitions.
 //!
 //! On a route whose provider cannot add tools mid-conversation (`SYLVIA_GM_TOOL_LIST=deferred`
 //! outside the native and provider deferral routes), the declared list holds the application's
@@ -14,9 +13,10 @@
 //!   form the model used ([`project_conversation`]).
 //!
 //! Mechanics are shown by a short name, the operation part of the provider alias
-//! (`tool_<digest>_<operation>`), unless two catalog mechanics share it. The long texts are
-//! data (`tool_loader_texts.json`, exported by `generate_tool_loader_texts.py`).
+//! (`tool_<digest>_<operation>`), unless two catalog mechanics share it. The long texts are data
+//! (`tool_loader_texts.json`).
 
+use crate::argument_contracts::ARGUMENTS_TOOL_NAME as READER_NAME;
 use crate::fixed_tool_projection::{argument_choices_record, loader_text};
 use regex::Regex;
 use serde_json::Value as Json;
@@ -27,28 +27,18 @@ use sylvia_base::{text, CodedResult, JsonMap};
 use sylvia_domain::error::DomainResult;
 use sylvia_domain::json_read::{has_items, is_true, python_text};
 
-/// `MECHANIC_TOOL_NAME`.
 pub const MECHANIC_TOOL_NAME: &str = "call_mechanic";
-/// `DEFINITIONS_LABEL`.
 pub const DEFINITIONS_LABEL: &str = "SYLVIA_GM_TOOL_DEFINITIONS";
-/// `CALLABLE_LABEL`.
 pub const CALLABLE_LABEL: &str = "SYLVIA_GM_CALLABLE_TOOLS";
-/// `CHOICES_LABEL`.
 pub const CHOICES_LABEL: &str = "SYLVIA_GM_ARGUMENT_CHOICES";
-/// `READER_NAME`: the host-local reader of a listed mechanic's arguments.
-pub const READER_NAME: &str = "read_tool_arguments";
-/// `CONTRACT_SCHEMA_KEY`: the schema key of an argument contract.
-pub const CONTRACT_SCHEMA_KEY: &str = "x-sylvia-gm-argument-contracts";
-/// `INLINE_LIMIT`: a compact definition longer than this (characters) is listed by name and
-/// summary only, and read on demand.
+/// A compact definition longer than this (characters) is listed by name and summary only, and
+/// read on demand.
 pub const INLINE_LIMIT: usize = 700;
-/// `SUMMARY_LIMIT`: a listed mechanic's summary is its description cut to this.
+/// A listed mechanic's summary is its description cut to this.
 pub const SUMMARY_LIMIT: usize = 240;
-/// `LISTED_NOTE`.
 pub const LISTED_NOTE: &str = "(read its arguments first)";
-/// `DEFINED_KEY`: the field that marks a tool result as having given a mechanic's definition.
+/// The field that marks a tool result as having given a mechanic's definition.
 pub const DEFINED_KEY: &str = "mechanic_definition";
-/// `UNREAD_CODE`.
 pub const UNREAD_CODE: &str = "mechanic_arguments_unread";
 const CONSTRAINTS: [(&str, &str); 10] = [
     ("minimum", ">="),
@@ -63,17 +53,17 @@ const CONSTRAINTS: [(&str, &str); 10] = [
     ("default", "default"),
 ];
 
-/// `MECHANIC_TOOL`: the one generic mechanic tool.
+/// The one generic mechanic tool.
 pub fn mechanic_tool() -> JsonMap {
     loader_text("mechanic_tool").as_object().expect("an exported tool").clone()
 }
 
-/// `READER_TOOL`: the argument reader.
+/// The argument reader.
 pub fn reader_tool() -> JsonMap {
     loader_text("reader_tool").as_object().expect("an exported tool").clone()
 }
 
-/// `_function(tool)`: an OpenAI-shaped tool's function, else the tool itself.
+/// An OpenAI-shaped tool's function, else the tool itself.
 pub fn function_of(tool: &JsonMap) -> &JsonMap {
     match tool.get("function") {
         Some(Json::Object(function)) => function,
@@ -81,34 +71,34 @@ pub fn function_of(tool: &JsonMap) -> &JsonMap {
     }
 }
 
-/// `tool_name(tool)`: the function's name; a name that is not text is none.
+/// The function's name; a name that is not text is none.
 pub fn tool_name(tool: &JsonMap) -> String {
     name_text(function_of(tool).get("name"))
 }
 
-/// A name or description that is text; anything else reads as empty (#628, VA1).
+/// A name or description that is text; anything else reads as empty.
 fn name_text(value: Option<&Json>) -> String {
     value.and_then(Json::as_str).unwrap_or_default().to_owned()
 }
 
-/// `_literal(value)`: `json.dumps(value, ensure_ascii=False)`.
+/// JSON with spaces after separators, not ASCII-escaped.
 fn literal(value: &Json) -> String {
     json::dumps(value, Dump::DEFAULT.ascii(false))
 }
 
-/// `_words(text)`: the text with its whitespace runs collapsed; a value that is not text is none.
+/// The text with its whitespace runs collapsed; a value that is not text is none.
 fn words(text: Option<&Json>) -> String {
     let text = name_text(text);
     text.split(text::is_space).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
-/// `_compact_json(value)`: `json.dumps(value, ensure_ascii=False, separators=(",", ":"))`.
+/// Compact JSON, not ASCII-escaped.
 fn compact_json(value: &Json) -> String {
     json::dumps(value, Dump::WIRE.ascii(false))
 }
 
-/// `json.loads(text)`: `Ok(None)` where Python's decoder refuses the text (its `ValueError`),
-/// an error where only the Rust decoder's declared JSON limits refuse it.
+/// `Ok(None)` for text that isn't JSON; an error only where the decoder's declared limits refuse
+/// it.
 fn loads(text: &str) -> CodedResult<Option<Json>> {
     match json::loads(text) {
         Ok(value) => Ok(Some(value)),
@@ -119,19 +109,18 @@ fn loads(text: &str) -> CodedResult<Option<Json>> {
 
 // ── short names ────────────────────────────────────────────────────────────────────────────
 
-/// `_ALIAS`: `^tool_[0-9a-f]{12}_(.+)$`, where Python's `$` also matches before a final newline.
+/// A provider alias, `tool_<12 hex digits>_<operation>`, with an optional final newline.
 fn alias_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| Regex::new(r"^tool_[0-9a-f]{12}_(.+)\n?\z").expect("the alias pattern"))
 }
 
-/// `_operation(alias)`: the operation part of a provider alias, else the alias.
+/// The operation part of a provider alias, else the alias.
 fn operation(alias: &str) -> String {
     alias_pattern().captures(alias).map_or_else(|| alias.to_owned(), |found| found[1].to_owned())
 }
 
-/// `MechanicNames`: short display names for a fixed catalog's mechanics, and back to provider
-/// aliases.
+/// Short display names for a fixed catalog's mechanics, and back to provider aliases.
 #[derive(Debug, Clone)]
 pub struct MechanicNames {
     reserved: HashSet<String>,
@@ -140,7 +129,6 @@ pub struct MechanicNames {
 }
 
 impl MechanicNames {
-    /// `MechanicNames(catalog, reserved)`.
     pub fn new<'a>(
         catalog: impl IntoIterator<Item = &'a str>,
         reserved: impl IntoIterator<Item = &'a str>,
@@ -168,8 +156,7 @@ impl MechanicNames {
         Self { reserved, catalog_short, taken }
     }
 
-    /// `short(alias)`: the name the model sees; a tool outside the catalog keeps a unique short
-    /// form.
+    /// The name the model sees; a tool outside the catalog keeps a unique short form.
     pub fn short(&self, alias: &str) -> String {
         if let Some(known) = self.catalog_short.get(alias) {
             return known.clone();
@@ -185,7 +172,7 @@ impl MechanicNames {
         }
     }
 
-    /// `alias(name, offered)`: the offered provider alias a model's name means, else the name.
+    /// The offered provider alias a model's name means, else the name.
     pub fn alias(&self, name: &str, offered: &[&str]) -> String {
         if offered.contains(&name) {
             return name.to_owned();
@@ -200,13 +187,13 @@ impl MechanicNames {
 
 // ── compact definitions ────────────────────────────────────────────────────────────────────
 
-/// `_note(schema)`: constraints a type expression cannot show, as a short trailing comment.
+/// Constraints a type expression cannot show, as a short trailing comment.
 fn note(schema: &JsonMap) -> String {
     let mut parts: Vec<String> = CONSTRAINTS
         .iter()
         .filter_map(|(key, label)| {
             let value = schema.get(*key)?;
-            // The text the model reads for a bound: Python's notation, as always (VA2).
+            // Bounds keep the notation definitions have always shown (`True`, `1.0`).
             let shown =
                 if ["pattern", "default"].contains(key) { literal(value) } else { python_text(value) };
             Some(format!("{label} {shown}"))
@@ -233,7 +220,7 @@ fn note(schema: &JsonMap) -> String {
     parts.join("; ")
 }
 
-/// `_Renderer`: a schema's shape in a TypeScript-like form, `$ref`s resolved through its `$defs`.
+/// A schema's shape in a TypeScript-like form, `$ref`s resolved through its `$defs`.
 struct Renderer<'a> {
     defs: Option<&'a JsonMap>,
 }
@@ -243,8 +230,8 @@ impl<'a> Renderer<'a> {
         Self { defs: root.get("$defs").and_then(Json::as_object) }
     }
 
-    /// `resolve(schema)`: a `$ref` replaced by its definition (the referring schema's other
-    /// keys win), until a missing or repeated name; anything but a mapping is `{}`.
+    /// A `$ref` replaced by its definition (the referring schema's other keys win), until a
+    /// missing or repeated name; anything but a mapping is `{}`.
     fn resolve(&self, schema: &Json) -> JsonMap {
         let mut seen: HashSet<String> = HashSet::new();
         let mut current = schema.clone();
@@ -356,12 +343,12 @@ impl<'a> Renderer<'a> {
     }
 }
 
-/// `compact_arguments(schema)`: an object schema's argument shape.
+/// An object schema's argument shape.
 pub fn compact_arguments(schema: &JsonMap) -> DomainResult<String> {
     Renderer::new(schema).object(schema, 0)
 }
 
-/// `compact_definition(tool, name)`: one mechanic, its name, description and argument shape.
+/// One mechanic, its name, description and argument shape.
 pub fn compact_definition(tool: &JsonMap, name: Option<&str>) -> DomainResult<String> {
     let function = function_of(tool);
     let default = {
@@ -388,7 +375,7 @@ pub fn compact_definition(tool: &JsonMap, name: Option<&str>) -> DomainResult<St
     Ok(text)
 }
 
-/// `_summary(tool)`: a listed mechanic's description, cut at a word before the limit.
+/// A listed mechanic's description, cut at a word before the limit.
 fn summary(tool: &JsonMap) -> String {
     let description = words(function_of(tool).get("description"));
     if description.chars().count() <= SUMMARY_LIMIT {
@@ -399,8 +386,8 @@ fn summary(tool: &JsonMap) -> String {
     format!("{} …", cut.trim_end_matches([',', ';', ':']))
 }
 
-/// `definitions_record(tools, names)`: the appended definitions of mechanics first offered at
-/// this step, and which of them are defined in full (the rest are listed, read on demand).
+/// The appended definitions of mechanics first offered at this step, and which of them are
+/// defined in full (the rest are listed, read on demand).
 pub fn definitions_record(tools: &[JsonMap], names: &MechanicNames) -> DomainResult<(String, Vec<String>)> {
     let mut full = Vec::new();
     let mut listed = Vec::new();
@@ -420,8 +407,7 @@ pub fn definitions_record(tools: &[JsonMap], names: &MechanicNames) -> DomainRes
     Ok((format!("{preamble}{}", full.join("\n\n")), defined))
 }
 
-/// `read_result(tool, short)`: `read_tool_arguments` for a listed mechanic, its definition.
-/// Nothing runs.
+/// `read_tool_arguments` for a listed mechanic, its definition. Nothing runs.
 pub fn read_result(tool: &JsonMap, short: &str) -> DomainResult<JsonMap> {
     let mut result = JsonMap::new();
     result.insert("status".into(), "ok".into());
@@ -435,8 +421,8 @@ pub fn read_result(tool: &JsonMap, short: &str) -> DomainResult<JsonMap> {
     Ok(result)
 }
 
-/// `unread_refusal(tool, short)`: a call to a listed mechanic before its arguments were read,
-/// refused with them, so the model can correct it in one round.
+/// A call to a listed mechanic before its arguments were read, refused with them, so the model
+/// can correct it in one round.
 pub fn unread_refusal(tool: &JsonMap, short: &str) -> DomainResult<JsonMap> {
     let mut refusal = JsonMap::new();
     refusal.insert("status".into(), "rejected".into());
@@ -455,7 +441,7 @@ pub fn unread_refusal(tool: &JsonMap, short: &str) -> DomainResult<JsonMap> {
     Ok(refusal)
 }
 
-/// `defined_in_result(message)`: the short name a tool result gave the definition of.
+/// The short name a tool result gave the definition of.
 pub fn defined_in_result(message: &JsonMap) -> CodedResult<Option<String>> {
     let Some(Json::String(content)) = message.get("content") else {
         return Ok(None);
@@ -475,9 +461,8 @@ fn callable_head() -> String {
     format!("{CALLABLE_LABEL} (application control, not player speech; the latest record with this label applies): ")
 }
 
-/// `callable_record(declared, offered, names, reading=...)`: the mechanics (and which declared
-/// tools) the engine accepts at this step. With `reading`, an offered mechanic is still to be
-/// read, so the reader can be called.
+/// The mechanics (and which declared tools) the engine accepts at this step. With `reading`, an
+/// offered mechanic is still to be read, so the reader can be called.
 pub fn callable_record(
     declared: &[JsonMap],
     offered: Option<&[JsonMap]>,
@@ -522,8 +507,7 @@ fn renamed(tool: &JsonMap, names: &MechanicNames) -> Json {
     Json::Object(wrapped)
 }
 
-/// `choices_record(fixed, offered, names)`: the current argument choices, keyed by the names
-/// the model sees.
+/// The current argument choices, keyed by the names the model sees.
 pub fn choices_record(
     fixed: &[JsonMap],
     offered: Option<&[JsonMap]>,
@@ -539,9 +523,9 @@ pub fn choices_record(
 
 // ── the call itself ────────────────────────────────────────────────────────────────────────
 
-/// `unwrap_mechanic_call(arguments)`: the mechanic name and its arguments (JSON) inside a
-/// `call_mechanic` call. Arguments given as a JSON string are accepted; a missing arguments
-/// field is an empty object; anything else is `None`.
+/// The mechanic name and its arguments (JSON) inside a `call_mechanic` call. Arguments given as a
+/// JSON string are accepted; a missing arguments field is an empty object; anything else is
+/// `None`.
 pub fn unwrap_mechanic_call(arguments: &str) -> CodedResult<Option<(String, String)>> {
     let text = if arguments.is_empty() { "{}" } else { arguments };
     let Some(Json::Object(value)) = loads(text)? else {
@@ -562,8 +546,8 @@ pub fn unwrap_mechanic_call(arguments: &str) -> CodedResult<Option<(String, Stri
     }
 }
 
-/// `text_call(text, callable_names)`: a whole reply that is one JSON call written as text,
-/// `(name, arguments JSON)`, when its name is callable; anything else stays prose.
+/// A whole reply that is one JSON call written as text, `(name, arguments JSON)`, when its name
+/// is callable; anything else stays prose.
 pub fn text_call(text: &str, callable_names: &[&str]) -> CodedResult<Option<(String, String)>> {
     let mut body = text::strip(text).to_owned();
     if body.starts_with("```") {
@@ -596,8 +580,8 @@ pub fn text_call(text: &str, callable_names: &[&str]) -> CodedResult<Option<(Str
     Ok(Some((name, compact_json(&arguments))))
 }
 
-/// `wrap_mechanic_arguments(name, arguments)`: the `call_mechanic` arguments for a canonical
-/// mechanic call, byte-stable. Arguments that are not JSON stay their text.
+/// The `call_mechanic` arguments for a canonical mechanic call, byte-stable. Arguments that are
+/// not JSON stay their text.
 pub fn wrap_mechanic_arguments(name: &str, arguments: &str) -> CodedResult<String> {
     let inner = loads(if arguments.is_empty() { "{}" } else { arguments })?
         .unwrap_or_else(|| Json::String(arguments.to_owned()));
@@ -607,10 +591,9 @@ pub fn wrap_mechanic_arguments(name: &str, arguments: &str) -> CodedResult<Strin
     Ok(compact_json(&Json::Object(call)))
 }
 
-/// `project_conversation(message, declared, names)`: a canonical conversation message as the
-/// model sent and sees it on a loader route. An assistant call to a mechanic (any name not
-/// declared) becomes a `call_mechanic` call with the mechanic's short name; its result is named
-/// after `call_mechanic` too.
+/// A canonical conversation message as the model sent and sees it on a loader route. An assistant
+/// call to a mechanic (any name not declared) becomes a `call_mechanic` call with the mechanic's
+/// short name; its result is named after `call_mechanic` too.
 pub fn project_conversation(
     message: &JsonMap,
     declared: &HashSet<String>,

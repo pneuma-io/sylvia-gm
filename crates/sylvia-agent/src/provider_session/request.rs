@@ -616,7 +616,7 @@ impl ProviderSessionAdapter {
             // the ledger sets for its request (the ChatGPT request, Claude Code's native route)
             // reach exactly that request.
             tokio::spawn(sylvia_provider::context_mode::with_ledger_request_scope(
-                sylvia_provider::claude_native::with_native_route(
+                sylvia_provider::claude::transcript::with_native_route(
                     None,
                     with_retry_notice(notice, async move {
                         // A request is marked only by its own ledger build, never by a copied one.
