@@ -252,10 +252,9 @@ impl ProviderSessionAdapter {
             }
         };
         let context_id = self.gm_request_context_id(input).await?;
-        // Claude Messages: on models where every account binds thinking to the system prompt
-        // and tool set, a change moves the journal's thinking floor before it is replayed.
-        // Claude Code names its model by an alias, so its replayed thinking (#220) is always
-        // held to the floor.
+        // Claude Messages: on models where every account binds thinking to the system prompt and
+        // tool set, a change moves the journal's thinking floor before it is replayed. Claude
+        // Code names its model by an alias, so its replayed thinking is always held to the floor.
         let thinking_enforced = transport.as_deref() == Some("claude_code")
             || (transport.as_deref() == Some("anthropic_messages")
                 && sylvia_provider::anthropic::binds_thinking_for_every_account(

@@ -305,7 +305,7 @@ impl ProviderSessionAdapter {
         let participants = &snapshot.state.participants;
         let party_roles =
             persisted_selected_party_roles(self.reads.as_ref(), campaign_id, participants).await?;
-        // A No Ruleset campaign's party is its records (#571); the reads above keep their order.
+        // A No Ruleset campaign's party is its records; the reads above keep their order.
         if participants.is_empty() && snapshot.state.package_lock.entries().is_empty() {
             return Ok(no_ruleset_party_payloads(&snapshot.continuity.facts));
         }
@@ -389,8 +389,8 @@ impl ProviderSessionAdapter {
     }
 }
 
-/// The roster of a No Ruleset campaign (#571): its player-known `player_character` and
-/// `companion` records, the Player Character first. Each names its Campaign State record for
+/// The roster of a No Ruleset campaign: its player-known `player_character` and `companion`
+/// records, the Player Character first. Each names its Campaign State record for
 /// `read_campaign_reference`. A campaign with no such records has an empty roster, as before.
 fn no_ruleset_party_payloads(records: &[JsonMap]) -> Vec<JsonMap> {
     let mut party: Vec<(u8, String, JsonMap)> = Vec::new();
@@ -1114,8 +1114,8 @@ mod tests {
         value.as_object().cloned().expect("an object")
     }
 
-    /// The No Ruleset roster (#571): player-known party records only, the Player Character
-    /// first, with the record identity in place of a participant identity.
+    /// The No Ruleset roster: player-known party records only, the Player Character first, with
+    /// the record identity in place of a participant identity.
     #[test]
     fn a_no_ruleset_roster_comes_from_party_records() {
         let records = vec![

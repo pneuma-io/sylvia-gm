@@ -48,24 +48,13 @@ use sylvia_domain::package_library::ParticipantArtifactDeclaration;
 use sylvia_domain::session::{SessionContext, SessionMessageKind, SessionStatus, BUILDER_SKILLS};
 use sylvia_provider::Provider;
 
-/// A tool's exact definition with a stand-in handler that answers `rust_port_pending`.
-fn pending_tool(definition: &Json) -> CodedResult<ToolSpec> {
-    let name = definition["function"]["name"].as_str().unwrap_or_default().to_owned();
-    let handler: ToolHandler = Arc::new(move |_params: &JsonMap| {
-        Ok(serde_json::json!({
-            "success": false, "error_code": "rust_port_pending", "error": format!("not yet ported: {name}"),
-        }))
-    });
-    ToolSpec::from_openai_schema(definition, handler, &[ToolsetName::BUILDER_TOOLS])
-}
-
-/// An exported tool with a stand-in handler, for tests that need only its definition.
+/// An exported tool's exact definition with a handler that refuses every call, for tests that
+/// need only the definition.
 pub fn exported_tool(name: &str) -> CodedResult<ToolSpec> {
-    pending(name)
-}
-
-fn pending(name: &str) -> CodedResult<ToolSpec> {
-    pending_tool(definition(name))
+    let refusal = format!("{name} is offered by definition only");
+    let handler: ToolHandler =
+        Arc::new(move |_params: &JsonMap| Ok(serde_json::json!({"success": false, "error": refusal})));
+    ToolSpec::from_openai_schema(definition(name), handler, &[ToolsetName::BUILDER_TOOLS])
 }
 
 /// A tracked skill's full instructions, only after Builder selects one by name.

@@ -9,7 +9,7 @@ use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::ActionCommand;
 use sylvia_domain::error::MechanicsDetails;
 
-/// `ProviderEventKind`.
+/// What a [`ProviderEvent`] is, without its payload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProviderEventKind {
     PrivateReasoning,
@@ -48,12 +48,12 @@ impl ProviderActionFeedback {
         Self::default()
     }
 
-    /// `rejection`.
+    /// The rejection waiting for the turn, if any.
     pub fn rejection(&self) -> Option<JsonMap> {
         self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
-    /// `rejection = payload`.
+    /// Sets or clears the rejection.
     pub fn set_rejection(&self, rejection: Option<JsonMap>) {
         *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = rejection;
     }
@@ -116,7 +116,7 @@ pub fn mechanics_rejection_feedback(code: &str, reason: &str, details: &Mechanic
     feedback
 }
 
-/// `ProviderEvent`.
+/// One event a provider turn streams to the session loop.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ProviderEvent {
     PrivateReasoning {

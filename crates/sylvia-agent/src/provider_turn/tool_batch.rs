@@ -129,7 +129,7 @@ pub async fn prepare_tool_batch(
         set_assembly(state, keys[position], position, assembly)?;
     }
     // On the loader, the calls as the model sent them: the in-turn exchange carries these with
-    // the provider's native output, which a Responses or Gemini route checks against them (#117).
+    // the provider's native output, which a Responses or Gemini route checks against them.
     let mut sent_calls = None;
     // `unwrap_loader_calls(...)`: on the loader, a `call_mechanic` call as the mechanic it names.
     if let Some(names) = loader_mechanic_names(adapter, input) {

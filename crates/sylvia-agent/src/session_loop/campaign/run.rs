@@ -483,7 +483,7 @@ impl CampaignSessionLoop {
         Ok(())
     }
 
-    /// `canonical_replay(campaign_id, acknowledged_sequence=...).canonical`.
+    /// The campaign's canonical events after `initial_high_water`.
     pub(super) async fn canonical_since(
         &self,
         campaign_id: &str,
