@@ -523,7 +523,8 @@ struct Recovery<'a> {
 
 impl<'a> Recovery<'a> {
     fn new(id: &'a str, staged: &'a StagedCampaignArchive) -> StoreResult<Self> {
-        let mut payload: JsonMap = object([
+        let manifest = |key| member(&staged.manifest, key).cloned();
+        let payload: Json = object([
             ("operation_id", id.into()),
             ("operation_kind", "recover_campaign".into()),
             ("campaign_id", staged.campaign_id.as_str().into()),
@@ -534,15 +535,11 @@ impl<'a> Recovery<'a> {
             ("format_version", FORMAT_VERSION.into()),
             ("product_id", PRODUCT_ID.into()),
             ("product_generation", PRODUCT_GENERATION.into()),
+            ("source_authority_schema_version", manifest("source_authority_schema_version")?),
+            ("source_authority_schema_identity_sha256", manifest("source_authority_schema_identity_sha256")?),
+            ("migration_provenance", manifest("migration_provenance")?),
         ]);
-        for key in [
-            "source_authority_schema_version",
-            "source_authority_schema_identity_sha256",
-            "migration_provenance",
-        ] {
-            payload.insert(key.into(), member(&staged.manifest, key)?.clone());
-        }
-        let payload_json = String::from_utf8(canonical_json_bytes(&Json::Object(payload)))
+        let payload_json = String::from_utf8(canonical_json_bytes(&payload))
             .map_err(|error| StoreError::Other(error.to_string()))?;
         let payload_sha256 = sha256_hex(payload_json.as_bytes());
         Ok(Self { id, staged, payload_json, payload_sha256 })
