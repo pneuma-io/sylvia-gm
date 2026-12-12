@@ -198,7 +198,7 @@ fn caught(error: &StoreError) -> bool {
         StoreError::Coded(coded) => {
             matches!(coded.error_type, Some("ValueError" | "TypeError" | "KeyError" | "JSONDecodeError"))
         }
-        StoreError::Backup(_) | StoreError::NotPorted(_) => false,
+        StoreError::Backup(_) => false,
     }
 }
 

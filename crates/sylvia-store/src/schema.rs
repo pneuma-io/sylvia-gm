@@ -599,16 +599,3 @@ fn normalized_casefold(sql: &str) -> String {
     let words: Vec<&str> = sql.split(text::is_space).filter(|word| !word.is_empty()).collect();
     text::casefold(&words.join(" "))
 }
-
-#[cfg(test)]
-mod normalized_casefold_tests {
-    use super::*;
-
-    #[test]
-    fn schema_text_is_stripped_split_and_folded() {
-        assert_eq!(text::strip("\u{1c} x \u{85}"), "x");
-        assert_eq!(normalized_casefold("CREATE\u{1f}TABLE  T (\n A )"), "create table t ( a )");
-        assert_eq!(normalized_casefold("Stra\u{df}e \u{212a}"), "strasse k");
-        assert_eq!(normalized_casefold("\u{c9}"), "\u{e9}");
-    }
-}

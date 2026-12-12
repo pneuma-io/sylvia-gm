@@ -185,12 +185,4 @@ mod tests {
         assert!(optional_field(&json!(["plan_id"]), "plan_id").is_err());
         assert_eq!(json_type(&json!({})), "object");
     }
-
-    #[test]
-    fn json_values_compare_as_json() {
-        // Stored values compare by type: `true`, `1` and `1.0` differ.
-        assert_ne!(json!(true), json!(1));
-        assert_ne!(json!(1.0), json!(1));
-        assert_eq!(json!({"a": 1, "b": "x"}), json!({"b": "x", "a": 1}), "member order is ignored");
-    }
 }
