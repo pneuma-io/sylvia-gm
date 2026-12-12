@@ -23,6 +23,7 @@
 
 use super::actions::ActionError;
 use super::narration::{CancelHandle, NarrationAttempt, NarrationState};
+use crate::common::rejected;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     response_blocks_text, validate_authority_identity, validate_response_blocks, CanonicalEvent,
@@ -35,10 +36,6 @@ use sylvia_store::interruptions::{new_interruption_id, NarrationSegment};
 use sylvia_store::StoreHandle;
 
 type Key = (String, String);
-
-fn rejected(message: &str) -> ActionError {
-    DomainError::command_rejected(message).into()
-}
 
 fn conflict(message: &str) -> ActionError {
     DomainError::authority("IdempotencyConflict", message).into()

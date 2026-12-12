@@ -19,10 +19,6 @@ pub enum ExecError {
     /// Any other error: its class (`ValueError`, `KeyError`, `PackageRuntimeError`, ...) and
     /// message.
     Python { class: &'static str, message: String },
-    /// Code the port has not reached yet, named. It passes through every handler and catch-all,
-    /// as `Suspended` does, so "not ported yet" never becomes a gameplay failure. The owner
-    /// answers `rust_port_pending`.
-    PortPending(String),
 }
 
 impl ExecError {
@@ -51,10 +47,9 @@ impl ExecError {
         Self::Python { class: "ValueError", message: message.into() }
     }
 
-    /// Whether this leaves every execution layer untouched (a suspended choice or code not yet
-    /// ported).
+    /// Whether this leaves every execution layer untouched: a suspended choice.
     pub fn passes_through(&self) -> bool {
-        matches!(self, Self::Suspended(_) | Self::PortPending(_))
+        matches!(self, Self::Suspended(_))
     }
 
     /// The error's class name.
@@ -64,7 +59,6 @@ impl ExecError {
             Self::Suspended(_) => "MechanicsChoiceSuspended",
             Self::Effect { .. } => "EffectExecutionError",
             Self::Expression { class, .. } | Self::Python { class, .. } => class,
-            Self::PortPending(_) => "RustPortPending",
         }
     }
 
@@ -75,7 +69,6 @@ impl ExecError {
             Self::Suspended(_) => "Package mechanic is awaiting an authorized choice".into(),
             Self::Effect { effect_type, message } => format!("Effect '{effect_type}' failed: {message}"),
             Self::Expression { message, .. } | Self::Python { message, .. } => message.clone(),
-            Self::PortPending(message) => message.clone(),
         }
     }
 
@@ -83,9 +76,7 @@ impl ExecError {
     /// becomes an effect error carrying the original message.
     pub fn in_effect(self, effect_type: &str) -> Self {
         match self {
-            Self::PreCondition { .. } | Self::Suspended(_) | Self::Effect { .. } | Self::PortPending(_) => {
-                self
-            }
+            Self::PreCondition { .. } | Self::Suspended(_) | Self::Effect { .. } => self,
             other => Self::effect(effect_type, other.message()),
         }
     }
