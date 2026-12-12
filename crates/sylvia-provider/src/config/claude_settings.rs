@@ -1,10 +1,7 @@
-//! `config/claude_settings.py`: owner-only setup for Sylvia's own copy of Claude Code and its
-//! account-owned sign-in. Lane 5.
+//! Owner-only setup for Sylvia's own copy of Claude Code and its account-owned sign-in.
 //!
-//! [`claude_settings_action`] is the owner's `claude_connection` command. Python's `main()`, the
-//! module's command line for headless setup (SylviaBench runs it with the Python owner), is not
-//! part of the Rust owner. The `atexit` hook that cancels each account's download and sign-in
-//! is the owner's call to [`cancel_all`] at shutdown.
+//! [`claude_settings_action`] is the owner's `claude_connection` command; the owner calls
+//! [`cancel_all`] at shutdown to cancel each account's download and sign-in.
 
 use super::provider_settings::ConfigSources;
 use super::provider_writes::{save_provider_settings, SaveProvider};
@@ -19,9 +16,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use sylvia_base::{Json, JsonMap};
 
-/// `_ACTIONS`.
+/// The actions `claude_connection` takes.
 pub const ACTIONS: [&str; 6] = ["status", "install", "login", "cancel", "logout", "add_model"];
-/// `_SETUP_NEEDED`.
+/// The reply when Sylvia's copy of Claude Code is not installed.
 pub const SETUP_NEEDED: &str =
     "Sylvia uses its own copy of Claude Code. Install it to continue; any Claude Code you already have is left alone.";
 
@@ -32,7 +29,7 @@ pub enum ClaudeSettingsError {
     Connection(String),
     /// The configuration write failed.
     Config(ConfigFailure),
-    /// Another exception Python lets escape.
+    /// Any other failure, reported as an internal error.
     Internal(String),
 }
 
@@ -156,7 +153,7 @@ pub fn cancel_all() {
     }
 }
 
-/// `re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._\[\]-]{0,127}", model_id)`.
+/// A Claude model id: `[a-zA-Z0-9][a-zA-Z0-9._\[\]-]{0,127}`.
 fn official_model_id(text: &str) -> bool {
     let bytes = text.as_bytes();
     text.is_ascii()

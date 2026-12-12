@@ -1,8 +1,6 @@
-//! `config/provider_settings.py`, the read-only part (C2): the safe projections the desktop
-//! Models surface reads, without credentials or header values.
-//!
-//! The writes (`save_provider_settings` and the `set_*` operations) come with C4, and
-//! discovery and validation with the HTTP client.
+//! The safe projections the desktop Models page reads, without credentials or header values.
+//! The writes are in [`super::provider_writes`], discovery and validation in
+//! [`super::discovery`] and [`super::validation`].
 
 use super::data::from_json;
 use super::env::Environment;
@@ -18,8 +16,8 @@ use crate::model_facts::{documented_model_defaults, documented_model_ids, Catalo
 use crate::routes::model_protocol;
 use std::path::Path;
 
-/// What every operation here reads besides the settings file: the shipped defaults
-/// (`_DEFAULT_CONFIG_PATH`), the platform's credential protection, and `os.environ`.
+/// What every operation here reads besides the settings file: the shipped defaults, the
+/// platform's credential protection, and the process environment.
 #[derive(Clone, Copy)]
 pub struct ConfigSources<'a> {
     pub default_config: &'a Path,
@@ -48,7 +46,7 @@ pub(super) fn mapping_get<'a>(mapping: Option<&'a Data>, key: &str) -> Option<&'
     mapping.filter(|value| value.as_dict().is_some()).and_then(|value| value.get_str(key))
 }
 
-/// `_PROFILE_ID.fullmatch(value)`: `[a-z][a-z0-9_]{0,63}`.
+/// A connection id: `[a-z][a-z0-9_]{0,63}`.
 pub(super) fn is_profile_id(value: &str) -> bool {
     let mut chars = value.chars();
     matches!(chars.next(), Some('a'..='z'))
@@ -56,7 +54,7 @@ pub(super) fn is_profile_id(value: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
-/// `_NATIVE_SETTING.fullmatch(value)`: `[a-z][a-z0-9_-]{0,31}`.
+/// A native option name: `[a-z][a-z0-9_-]{0,31}`.
 fn is_native_setting(value: &str) -> bool {
     let mut chars = value.chars();
     matches!(chars.next(), Some('a'..='z'))
@@ -64,7 +62,7 @@ fn is_native_setting(value: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
 }
 
-/// `_native_setting(value)`: a saved native option name, or `None`.
+/// A saved native option name, or `None`.
 pub(super) fn native_setting(value: Option<&Data>) -> Data {
     match value {
         Some(Data::Str(name)) if is_native_setting(name) => text(name),
@@ -72,7 +70,8 @@ pub(super) fn native_setting(value: Option<&Data>) -> Data {
     }
 }
 
-/// `_provider_preset_id(provider_id, raw)`.
+/// A connection's preset: the one it declares if shipped, else the one named like it, else
+/// `custom`.
 pub(super) fn provider_preset_id(provider_id: &str, raw: Option<&Data>) -> &'static str {
     if let Some(Data::Str(declared)) = mapping_get(raw, "preset_id") {
         if let Some(found) = preset(declared) {
@@ -82,12 +81,12 @@ pub(super) fn provider_preset_id(provider_id: &str, raw: Option<&Data>) -> &'sta
     preset(provider_id).map_or("custom", |found| found.id)
 }
 
-/// `_canonical_model_id(provider_id, upstream_model_id)`.
+/// A saved model's id: `<connection id with - for _>/<the service's model id>`.
 pub fn canonical_model_id(provider_id: &str, upstream_model_id: &str) -> String {
     format!("{}/{upstream_model_id}", provider_id.replace('_', "-"))
 }
 
-/// `_configured_model_exists(document, provider_id, canonical_model_id)`.
+/// Whether the settings document saves this model under this connection.
 pub(super) fn configured_model_exists(document: &Data, provider_id: &str, canonical: &str) -> bool {
     let provider = mapping_get(document.get_str("providers"), provider_id);
     let Some(Data::List(models)) = mapping_get(provider, "models") else { return false };
@@ -126,7 +125,7 @@ pub fn require_configured_model(
     Ok(dict(vec![("provider_id", text(provider_id)), ("model_id", text(model_id))]))
 }
 
-/// `_model_integer(value, field, minimum, maximum)`.
+/// A model figure: an integer within `minimum..=maximum`.
 pub(super) fn model_integer(
     value: &Data,
     field: &str,
@@ -142,7 +141,7 @@ pub(super) fn model_integer(
     Ok(*number)
 }
 
-/// `_optional_model_integer(value, field)`: `None` for a missing or empty value.
+/// A model figure, `None` for a missing or empty value.
 fn optional_model_integer(value: Option<&Data>, field: &str) -> Result<Option<i64>, ConfigFailure> {
     match value {
         None | Some(Data::None) => Ok(None),
@@ -151,7 +150,7 @@ fn optional_model_integer(value: Option<&Data>, field: &str) -> Result<Option<i6
     }
 }
 
-/// `_capacity_source(value, fallback=...)`.
+/// A known capacity source name, else `fallback`.
 pub(super) fn capacity_source<'a>(value: Option<&'a Data>, fallback: &'a str) -> &'a str {
     match value {
         Some(Data::Str(name)) if CONTEXT_CAPACITY_SOURCES.contains(&name.as_str()) => name,
@@ -159,7 +158,7 @@ pub(super) fn capacity_source<'a>(value: Option<&'a Data>, fallback: &'a str) ->
     }
 }
 
-/// `_capacity_timestamp(value)`: one owner-recorded timestamp, never invented.
+/// One owner-recorded timestamp, never invented.
 pub(super) fn capacity_timestamp(value: Option<&Data>) -> Option<&str> {
     match value {
         Some(Data::Str(stamp)) if !stamp.is_empty() => Some(stamp),
@@ -167,8 +166,7 @@ pub(super) fn capacity_timestamp(value: Option<&Data>) -> Option<&str> {
     }
 }
 
-/// `_capacity_from_model_row(row, declared_fallback=..., declared_fallback_source=...)`: the
-/// capacity facts of a saved model, an old single value kept as legacy-unverified.
+/// The capacity facts of a saved model, an old single value kept as legacy-unverified.
 pub(crate) fn capacity_from_model_row(
     row: &Data,
     declared_fallback: Option<i64>,
@@ -226,7 +224,7 @@ fn row_get(row: &Data, key: &str, default: Data) -> Data {
     row.get_str(key).cloned().unwrap_or(default)
 }
 
-/// `_project_configured_model(provider_id, row, default_transport=...)`: one saved model with
+/// One saved model with
 /// its resolved capacity and no secrets.
 fn project_configured_model(
     provider_id: &str,
@@ -270,7 +268,7 @@ fn project_configured_model(
     Ok(dict(pairs))
 }
 
-/// `_chat_defaults(document)`: the saved new-chat effort and speed; `None` where unset.
+/// The saved new-chat effort and speed; `None` where unset.
 pub(super) fn chat_defaults(document: &Data) -> Data {
     let raw = document.get_str("chat_defaults").filter(|value| value.as_dict().is_some());
     dict(vec![
@@ -279,7 +277,7 @@ pub(super) fn chat_defaults(document: &Data) -> Data {
     ])
 }
 
-/// `datetime.now(UTC).isoformat()`.
+/// The time now in UTC, as `2026-01-02T03:04:05.123456+00:00` (no fraction when it is zero).
 pub fn now_isoformat() -> String {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     let seconds = now.as_secs() as i64;
@@ -317,7 +315,7 @@ fn defaults_get_int(defaults: Option<&Catalog>, pick: fn(&Catalog) -> Option<i64
     defaults.and_then(pick)
 }
 
-/// `_discovery_model(row, preset_id=...)`: a service's model facts, without inferring account
+/// A service's model facts, without inferring account
 /// access from a model's identity; `None` for a row that is not a usable chat model.
 pub fn discovery_model(row: &Data, preset_id: &str, now: &dyn Fn() -> String) -> Option<Data> {
     let mode = preset(preset_id).map_or("", |found| found.mode);
