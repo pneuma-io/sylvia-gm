@@ -135,8 +135,7 @@ impl RuntimeHooks for Hooks {
 
 fn failure(error: ResolverError) -> J {
     let (class, code, message) = match error {
-        ResolverError::Config(ConfigFailure::Config(message)) => ("ConfigError", None, message),
-        ResolverError::Config(ConfigFailure::Python { class, message }) => (class, None, message),
+        ResolverError::Config(failure) => (failure.class_name(), None, failure.to_string()),
         ResolverError::Url(error) => ("ValueError", None, error.0),
         ResolverError::Coded(error) => {
             let class = error.error_type.unwrap_or("CommandRejected");

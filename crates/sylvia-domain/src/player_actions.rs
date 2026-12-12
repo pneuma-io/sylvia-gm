@@ -1,10 +1,10 @@
-//! `application/player_actions.py`, the owner's marker for a direct player action.
+//! The owner's marker for a direct player action.
 //!
 //! [`player_control_origin`] identifies the declared UI control a player used (a panel action, a
 //! saved result-card button or a mechanics choice), and [`valid_player_action_consequence`]
 //! recognises the marker that may survive a failed, fully rolled-back mechanic. The stored
 //! authority verifier uses the second to refuse a damaged profile. Both are pure JSON rules over
-//! domain types, so they live here, below the store; the rest of `player_actions.py` lands in
+//! domain types, so they live here, below the store; the rest of the player actions are in
 //! `sylvia-app`.
 
 use crate::authority::{owned_payload, validate_authority_identity, validate_authority_identity_value};
@@ -15,10 +15,9 @@ use sylvia_base::{Json, JsonMap};
 /// `PLAYER_ACTION_ORIGIN`: the consequence kind of a player action's owner marker.
 pub const PLAYER_ACTION_ORIGIN: &str = "sylvia_player_action";
 
-/// `type(value) is int` for the values these checks then bound: a JSON integer within `i64`,
-/// never a float or a boolean. A wider integer (Python's unbounded `int`) is outside every
-/// bound used here and never equals an `i64` revision, so treating it as "not an int" refuses
-/// exactly what Python refuses.
+/// The value as an integer within `i64`, never a float or a boolean. A wider integer is
+/// outside every bound used here and never equals an `i64` revision, so treating it as "not an
+/// integer" refuses exactly what 0.4.1 refused.
 fn exact_int(value: &Json) -> Option<i64> {
     value.as_i64()
 }
@@ -28,10 +27,8 @@ fn keys_are(object: &JsonMap, keys: &[&str]) -> bool {
     object.len() == keys.len() && keys.iter().all(|key| object.contains_key(*key))
 }
 
-/// `player_control_origin(source, expected_revision=..., selection=..., session_id=...)`.
-///
-/// Identify a declared UI control; the caller cannot supply replacement tool arguments. A
-/// malformed identity fails as Python's `ValueError`, every other refusal as `CommandRejected`.
+/// Identifies a declared UI control; the caller cannot supply replacement tool arguments. A
+/// malformed identity fails as a `ValueError`, every other refusal as `CommandRejected`.
 pub fn player_control_origin(
     source: &Json,
     expected_revision: i64,

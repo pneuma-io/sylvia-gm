@@ -1,9 +1,9 @@
 //! JSON Schema Draft 2020-12 validation with the errors `jsonschema` 4.26 produces.
 //!
-//! Four Python callers use `jsonschema`: content validation (`validate_content_shape`, with
-//! Sylvia's strict type checker), tool argument contracts (the GM model reads
-//! `error.message`), campaign state validation (messages go into error text) and runtime
-//! parameter declarations (verdicts only). This one engine serves all four:
+//! Four callers use it: content validation (`validate_content_shape`, with Sylvia's strict type
+//! checker), tool argument contracts (the GM model reads `error.message`), campaign state
+//! validation (messages go into error text) and runtime parameter declarations (verdicts
+//! only). This one engine serves all four:
 //!
 //! - keywords run in the schema object's key order, as `iter_errors` does;
 //! - each keyword yields its errors the way `jsonschema/_keywords.py` does, with the same
@@ -15,12 +15,12 @@
 //! The keywords implemented are those the shipped content definitions, the admitted
 //! authoring subset, the shipped packages' tool schemas and the state schema use. A schema
 //! with another Draft 2020-12 validation keyword is refused when it is compiled, never
-//! silently ignored. `format` does nothing, as in Python without a format checker.
+//! silently ignored. `format` does nothing, as in `jsonschema` without a format checker.
 //!
 //! One declared difference (docs/rust-port/differences.md): for a schema-valued
-//! `additionalProperties`, Python visits the extra members in `set` order, which depends on
-//! hash randomisation, so its error order varies between runs. This engine visits them in the
-//! instance's member order, one of the orders Python can produce.
+//! `additionalProperties`, `jsonschema` visits the extra members in hash order, which varies
+//! between runs. This engine visits them in the instance's member order, one of the orders
+//! `jsonschema` can produce.
 
 use super::pattern::ContentPattern;
 use crate::error::{DomainError, DomainResult};
@@ -30,12 +30,12 @@ use std::collections::{HashMap, VecDeque};
 use sylvia_base::text::{self, repr, repr_json};
 use sylvia_base::{Json, JsonMap};
 
-/// Which `jsonschema` type checker the Python caller uses.
+/// Which `jsonschema` type checker the caller uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TypeChecker {
     /// `Draft202012Validator`'s own: `1.0` is an `integer`.
     Draft202012,
-    /// `content_validation._ContentValidator`'s: `integer` is exactly a Python `int`.
+    /// Content validation's own: an `integer` is a JSON integer, never `1.0`.
     Content,
 }
 
@@ -82,15 +82,11 @@ enum Detail<'a> {
 pub struct SchemaError<'a> {
     /// `error.validator`: the keyword, or `None` for a `false` schema.
     pub keyword: Option<&'a str>,
-    /// `error.validator_value`.
     pub validator_value: Cow<'a, Json>,
-    /// `error.instance`.
     pub instance: Cow<'a, Json>,
     /// `error.schema`: the schema object (or boolean) holding the keyword.
     pub schema: &'a Json,
-    /// `error.relative_path`.
     pub path: VecDeque<PathPart>,
-    /// `error.relative_schema_path`.
     pub schema_path: VecDeque<SchemaPart>,
     /// `error.context`: the branch errors of `anyOf` / `oneOf`.
     pub context: Vec<SchemaError<'a>>,
@@ -102,7 +98,7 @@ fn bound_text(value: &Json) -> String {
     repr_json(value)
 }
 
-/// Python `value == number` for a JSON number bound (`1.0 == 1`).
+/// Whether a JSON number bound equals `number` (`1.0` equals `1`).
 fn equals_number(value: &Json, number: u64) -> bool {
     value.as_f64() == Some(number as f64)
 }
@@ -289,7 +285,6 @@ impl<'a> Validator<'a> {
         out
     }
 
-    /// `is_valid(instance)`.
     pub fn is_valid(&self, instance: &'a Json) -> bool {
         self.valid_under(Cow::Borrowed(instance), self.root, self.root)
     }
@@ -343,9 +338,8 @@ impl<'a> Validator<'a> {
         }
     }
 
-    /// `descend(instance, schema, path=..., schema_path=...)`: the new errors gain `path` and
-    /// `schema_path` in front, except an error from a `false` schema, which Python's
-    /// `descend` yields and returns before adding them.
+    /// The errors of `instance` against `schema`, with `path` and `schema_path` put in front,
+    /// except an error from a `false` schema, which `jsonschema` yields before adding them.
     #[allow(clippy::too_many_arguments)]
     fn descend_at(
         &self,
@@ -649,7 +643,7 @@ impl<'a> Validator<'a> {
                 let mut all_errors = Vec::new();
                 let mut first_valid = None;
                 for (index, subschema) in branches.iter().enumerate() {
-                    // Python lists each branch's errors in full for the context.
+                    // `jsonschema` lists each branch's errors in full for the context.
                     let start = all_errors.len();
                     let part = Some(SchemaPart::Index(index));
                     self.descend_at(
@@ -797,22 +791,22 @@ fn as_number(count: usize) -> serde_json::Number {
     serde_json::Number::from(count as u64)
 }
 
-/// Python `count > bound` with an integer count and a JSON number bound.
+/// `count > bound` for an integer count and a JSON number bound.
 fn number_gt(count: usize, bound: &Json) -> bool {
     bound.as_number().is_some_and(|bound| compare_numbers(&as_number(count), bound) == Ordering::Greater)
 }
 
-/// Python `count < bound`.
+/// `count < bound` for an integer count and a JSON number bound.
 fn number_lt(count: usize, bound: &Json) -> bool {
     bound.as_number().is_some_and(|bound| compare_numbers(&as_number(count), bound) == Ordering::Less)
 }
 
-/// Python `len(instance) < bound` (a `min*` keyword fails).
+/// Whether a `min*` keyword fails: `bound` is above `length`.
 fn number_gt_len(bound: &Json, length: usize) -> bool {
     number_lt(length, bound)
 }
 
-/// Python `len(instance) > bound` (a `max*` keyword fails).
+/// Whether a `max*` keyword fails: `bound` is below `length`.
 fn number_lt_len(bound: &Json, length: usize) -> bool {
     number_gt(length, bound)
 }
@@ -834,7 +828,7 @@ pub fn equal(one: &Json, two: &Json) -> bool {
     }
 }
 
-/// Python's exact comparison of two numbers, either of which may be an `int` or a `float`.
+/// The exact order of two numbers, either of which may be an integer or a float.
 fn compare_numbers(a: &serde_json::Number, b: &serde_json::Number) -> Ordering {
     fn int(n: &serde_json::Number) -> Option<i128> {
         n.as_i64().map(i128::from).or_else(|| n.as_u64().map(i128::from))

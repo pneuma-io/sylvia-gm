@@ -14,7 +14,6 @@ use super::effects::validate_effects;
 
 // ── Tools ──────────────────────────────────────────────────────────────────────
 
-/// `_validate_tools(tools)`.
 pub(super) fn validate_tools(tools: &[(Data, Data)]) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     for (tool_name, tool_def) in tools {
@@ -88,7 +87,6 @@ pub(super) fn validate_tools(tools: &[(Data, Data)]) -> EngineResult<Errors> {
     Ok(errors)
 }
 
-/// `_validate_model_tool_availability(value, tool_names)`.
 pub(super) fn validate_model_tool_availability(value: &Data, tool_names: &[Data]) -> Errors {
     let Data::Dict(pairs) = value else {
         return vec!["'model_tool_availability' section must be a mapping".into()];
@@ -141,7 +139,6 @@ pub(super) fn validate_model_tool_availability(value: &Data, tool_names: &[Data]
     errors
 }
 
-/// `_validate_campaign_preparation(value)`.
 fn validate_campaign_preparation(value: Option<&Data>) -> Errors {
     let Some(value) = value.filter(|v| !matches!(v, Data::None)) else { return Vec::new() };
     let fields = ["queue_field", "intent", "actor_parameter", "prompt"];
@@ -174,7 +171,6 @@ fn is_state_reference(reference: &Data) -> Option<bool> {
     Some(nonblank(reference.get_str("namespace")) && nonblank(reference.get_str("key")))
 }
 
-/// `_validate_model_decision_boundary(value)`.
 pub(super) fn validate_model_decision_boundary(value: &Data) -> EngineResult<Errors> {
     if matches!(value, Data::None) {
         return Ok(Vec::new());
@@ -304,7 +300,6 @@ pub(super) fn validate_model_decision_boundary(value: &Data) -> EngineResult<Err
     Ok(errors)
 }
 
-/// `_validate_model_decision_scope(value)`.
 pub(super) fn validate_model_decision_scope(value: &Data) -> Errors {
     if matches!(value, Data::None) {
         return Vec::new();
@@ -345,8 +340,8 @@ pub(super) fn validate_model_decision_scope(value: &Data) -> Errors {
     errors
 }
 
-/// `validate_parameter_declarations(data)`: every pooled descriptor through the tool-parameter
-/// checks, a `TypeError` or `ValueError` there becoming one "is invalid" message.
+/// Every pooled descriptor through the tool-parameter checks, a `TypeError` or `ValueError`
+/// there becoming one "is invalid" message.
 pub fn validate_parameter_declarations(data: &[(Data, Data)]) -> EngineResult<Errors> {
     let empty = Data::Dict(Vec::new());
     let pool = data
@@ -372,7 +367,6 @@ pub fn validate_parameter_declarations(data: &[(Data, Data)]) -> EngineResult<Er
     Ok(errors)
 }
 
-/// `_validate_tool_params(tool_name, params)`.
 fn validate_tool_params(tool_name: &str, params: &[Data]) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     for (i, param) in params.iter().enumerate() {
@@ -481,7 +475,6 @@ fn validate_tool_params(tool_name: &str, params: &[Data]) -> EngineResult<Errors
     Ok(errors)
 }
 
-/// `_validate_pre_conditions(tool_name, pre_conds)`.
 fn validate_pre_conditions(tool_name: &str, pre_conditions: &[Data]) -> Errors {
     let mut errors = Errors::new();
     for (i, pre_condition) in pre_conditions.iter().enumerate() {

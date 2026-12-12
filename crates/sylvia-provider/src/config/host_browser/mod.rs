@@ -100,7 +100,7 @@ fn open_with_xdg(url: &str, environment: &[(Vec<u8>, Vec<u8>)]) -> Result<Option
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
     if url.contains('\0') {
-        return Err(ConfigFailure::python("ValueError", "embedded null byte"));
+        return Err(ConfigFailure::Invalid("embedded null byte".into()));
     }
     let mut command = Command::new("xdg-open");
     command

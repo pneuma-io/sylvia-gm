@@ -1,5 +1,5 @@
-//! `application/shot_effects.py`: one resolved shot projected into a bounded, player-visible
-//! presentation cue, or suppressed.
+//! One resolved shot projected into a bounded, player-visible presentation cue, or
+//! suppressed.
 //!
 //! The bridge's `record_shot_effect` calls it and marks the presentation unavailable when it
 //! answers `None` or raises one of the exceptions it catches (`TypeError`, `ValueError`,
@@ -37,7 +37,7 @@ fn number_of(value: f64) -> Json {
     Json::from(serde_json::Number::from_f64(value).expect("a finite number"))
 }
 
-/// `_number(value, minimum, maximum)`: a finite number (not a bool) in range, as given.
+/// A finite number (not a bool) in range, as given.
 fn number(value: Option<&Json>, minimum: f64, maximum: f64) -> Option<Json> {
     match value {
         Some(Json::Number(n)) => {
@@ -48,7 +48,7 @@ fn number(value: Option<&Json>, minimum: f64, maximum: f64) -> Option<Json> {
     }
 }
 
-/// `_point(value)`: three finite numbers.
+/// Three finite numbers.
 fn point(value: Option<&Json>) -> Option<Vec<Json>> {
     let Some(Json::Array(items)) = value else { return None };
     if items.len() != 3
@@ -59,7 +59,6 @@ fn point(value: Option<&Json>) -> Option<Vec<Json>> {
     Some(items.clone())
 }
 
-/// `_inside(point, bounds)`.
 fn inside(point: &[f64], bounds: &JsonMap) -> bool {
     let (lower, upper) = (bounds["min"].as_array().unwrap(), bounds["max"].as_array().unwrap());
     (0..3).all(|i| float(&lower[i]) <= point[i] && point[i] <= float(&upper[i]))
@@ -69,7 +68,6 @@ fn floats(point: &[Json]) -> Vec<f64> {
     point.iter().map(float).collect()
 }
 
-/// `_sound(value)`.
 fn sound(value: &Json) -> Option<JsonMap> {
     let Json::Object(map) = value else { return None };
     if map.len() != SOUND_FIELDS.len() || !SOUND_FIELDS.iter().all(|key| map.contains_key(*key)) {
@@ -92,7 +90,7 @@ fn sound(value: &Json) -> Option<JsonMap> {
     Some(result)
 }
 
-/// `_color(value)`: `#` and six hex digits, upper-cased.
+/// `#` and six hex digits, upper-cased.
 fn color(value: &Json) -> Option<Json> {
     match value {
         Json::String(text)
@@ -106,7 +104,7 @@ fn color(value: &Json) -> Option<Json> {
     }
 }
 
-/// `_DEFAULT_STYLE`, freshly built.
+/// The default style, freshly built.
 fn default_style() -> JsonMap {
     let mut cues = JsonMap::new();
     for kind in CUE_KINDS {
@@ -125,7 +123,7 @@ fn default_style() -> JsonMap {
     style
 }
 
-/// `_style(value)`; `None` (absent) is the default style.
+/// The style; `None` (absent) is the default style.
 fn style(value: Option<&Json>) -> Option<JsonMap> {
     let Some(value) = value else { return Some(default_style()) };
     let Json::Object(map) = value else { return None };
@@ -173,7 +171,7 @@ fn style(value: Option<&Json>) -> Option<JsonMap> {
     Some(result)
 }
 
-/// Python's `min(a, b)` and `max(a, b)`: the first unless the second is strictly beyond it.
+/// The smaller and larger of two numbers: the first unless the second is strictly beyond it.
 fn min2(a: f64, b: f64) -> f64 {
     if b < a {
         b
@@ -192,7 +190,7 @@ fn max2(a: f64, b: f64) -> f64 {
 
 type BoxBounds = ([f64; 3], [f64; 3]);
 
-/// A geometry volume's box, or Python's `KeyError` for a volume that is not one.
+/// A geometry volume's box, or a `KeyError` for a volume that is not one.
 fn volume_box(volume: &Json) -> Option<BoxBounds> {
     let (Some(Json::Array(lower)), Some(Json::Array(upper))) = (volume.get("min"), volume.get("max")) else {
         return None;
@@ -203,7 +201,6 @@ fn volume_box(volume: &Json) -> Option<BoxBounds> {
     ))
 }
 
-/// `_segment_box_entry(origin, destination, volume)`.
 fn segment_box_entry(origin: &[f64; 3], destination: &[f64], volume: &BoxBounds) -> Option<f64> {
     let (lower, upper) = volume;
     let (mut entry, mut exit) = (0.0_f64, 1.0_f64);
@@ -226,7 +223,7 @@ fn segment_box_entry(origin: &[f64; 3], destination: &[f64], volume: &BoxBounds)
     (0.0..=1.0).contains(&entry).then_some(entry)
 }
 
-/// `_entity_box(entity)`: the conservative box that keeps a tracer out of a visible bystander.
+/// The conservative box that keeps a tracer out of a visible bystander.
 fn entity_box(entity: &Json) -> BoxBounds {
     let position = floats(entity["position"].as_array().unwrap());
     let footprint = &entity["footprint"];
@@ -244,8 +241,8 @@ fn entity_box(entity: &Json) -> BoxBounds {
     )
 }
 
-/// `_miss_destination(...)`: a near-miss endpoint beside the target, faded before the first
-/// visible obstacle, or `None`. `Err` is Python's `KeyError` for a non-box geometry volume.
+/// A near-miss endpoint beside the target, faded before the first visible obstacle, or
+/// `None`. `Err` is a `KeyError` for a non-box geometry volume.
 #[allow(clippy::too_many_arguments)]
 fn miss_destination(
     origin: &[f64],
@@ -337,8 +334,7 @@ fn ids(rows: &Json) -> HashSet<String> {
     rows.as_array().unwrap().iter().filter_map(|row| row["id"].as_str().map(str::to_owned)).collect()
 }
 
-/// `project_shot_effect(request, scene=...)`: a safe cue for one already-resolved shot, or
-/// `None` to suppress an invalid cue.
+/// A safe cue for one already-resolved shot, or `None` to suppress an invalid cue.
 pub fn project_shot_effect(request: &JsonMap, scene: &Json) -> Option<JsonMap> {
     if request.keys().any(|key| !REQUEST_FIELDS.contains(&key.as_str())) {
         return None;

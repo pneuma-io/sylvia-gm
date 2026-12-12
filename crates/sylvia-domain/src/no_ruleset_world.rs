@@ -1,4 +1,4 @@
-//! A No Ruleset campaign's world file (#722, `docs/design/one-prompt-campaigns.md` section 4):
+//! A No Ruleset campaign's world file (`docs/design/one-prompt-campaigns.md` section 4):
 //! `campaign-world.json` beside a No Ruleset Plan, holding the wider cast and setting Builder
 //! researched (people, creatures, places, groups, items), notes about them and the sources they
 //! came from. The Plan keeps its core cast and its own limits; the world file holds the rest and
