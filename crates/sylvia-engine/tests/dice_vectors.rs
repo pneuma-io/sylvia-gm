@@ -66,7 +66,7 @@ fn run(dice: &mut Dice, call: &Value) -> Value {
     match call["fn"].as_str().unwrap() {
         "roll" => dict_outcome(dice.roll(i("sides"), i("count"), i("modifier")).map(|r| r.to_dict())),
         "die" => dict_outcome(dice.die(die(i("sides")), i("modifier")).map(|r| r.to_dict())),
-        "ndn" => dict_outcome(dice.ndn(i("n"), i("sides"), i("modifier")).map(|r| r.to_dict())),
+        "ndn" => dict_outcome(dice.roll(i("sides"), i("n"), i("modifier")).map(|r| r.to_dict())),
         "advantage" => dict_outcome(dice.advantage(i("modifier")).map(|r| r.to_dict())),
         "disadvantage" => dict_outcome(dice.disadvantage(i("modifier")).map(|r| r.to_dict())),
         "check" => dict_outcome(
@@ -338,18 +338,17 @@ fn integer_edges_match_python_or_refuse() {
 
 #[test]
 fn lower_matches_python() {
-    use sylvia_engine::dice_expr::lower;
     let cases = &vectors()["lower"];
     let mut failures = Vec::new();
     for pair in cases["chars"].as_array().unwrap() {
         let c = char::from_u32(u32::try_from(int(&pair[0])).unwrap()).unwrap();
-        let actual = lower(&c.to_string());
+        let actual = c.to_string().to_lowercase();
         if actual != pair[1].as_str().unwrap() {
             failures.push(format!("U+{:04X}: python {:?}, rust {actual:?}", u32::from(c), pair[1]));
         }
     }
     for pair in cases["texts"].as_array().unwrap() {
-        let actual = lower(pair[0].as_str().unwrap());
+        let actual = pair[0].as_str().unwrap().to_lowercase();
         if actual != pair[1].as_str().unwrap() {
             failures.push(format!("{:?}: python {:?}, rust {actual:?}", pair[0], pair[1]));
         }

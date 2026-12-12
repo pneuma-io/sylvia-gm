@@ -1,35 +1,21 @@
-//! The network [`HttpTransport`]: reqwest configured the way the OpenAI SDK configures httpx.
-//!
-//! | httpx (as the SDK builds it) | here |
-//! | --- | --- |
-//! | HTTP/1.1 (no `h2` installed) | `http1_only` |
-//! | `trust_env=True` proxies | [`crate::proxy::ProxyMap`], reqwest's own proxy lookup off |
-//! | `SSL_CERT_FILE`, else `SSL_CERT_DIR`, else certifi | that file, that folder's certificates, else this machine's trust (`crate::tls`: the operating system's verifier on Windows and macOS, the system store on Linux; #673) |
-//! | connect 15 s, read 120 s (each read) | `connect_timeout`, `read_timeout` from [`TimeoutConfig`] |
-//! | keep-alive expiry 5 s, 100 idle connections | `pool_idle_timeout(5 s)`, `pool_max_idle_per_host(100)` |
-//! | `follow_redirects=True`, at most 20 (Sylvia's own discovery clients: none) | `redirect::Policy::limited(20)` (or `none`) |
-//! | a cookie jar per client | `cookie_store(true)` |
-//! | header values decoded as ASCII, else UTF-8, else Latin-1 (one choice for all headers) | [`decode_headers`] |
-//!
-//! Not reproduced: httpx's write timeout (30 s per write) and pool timeout (5 s waiting for a
-//! connection); reqwest has neither. A request body is sent in one piece, and the pool has no
-//! wait limit. Headers go out in httpx's order ([`wire_headers`]), less the client defaults
-//! differences row 8 covers, with names in lowercase (differences row 40, header name case).
+//! The network [`HttpTransport`] over reqwest: HTTP/1.1, the system's proxies ([`crate::proxy`]),
+//! `SSL_CERT_FILE`/`SSL_CERT_DIR` or this machine's trust ([`crate::tls`]), the provider's connect
+//! and read timeouts, a 5 s keep-alive, up to 20 redirects (none for discovery clients) and a
+//! cookie jar per client. A request body is sent in one piece and the pool has no wait limit.
 
 use crate::http::{BodyStream, HttpRequest, HttpResponse, HttpTransport, TransportError};
 use crate::provider::BoxFuture;
-use crate::proxy::{ProxyError, ProxyMap, ProxySource};
+use crate::proxy::{Proxies, ProxyError, ProxySettings};
 use crate::types::TimeoutConfig;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::Duration;
 
-/// Where trusted certificates come from: `SSL_CERT_FILE` or `SSL_CERT_DIR` when set (as httpx's
-/// `create_ssl_context(trust_env=True)` reads them), else this machine's trust.
+/// Where trusted certificates come from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrustSource {
-    /// This machine's trust (`crate::tls::Roots::System`): the operating system's verifier on
-    /// Windows and macOS, the system store on Linux. Python used certifi's bundle here (#673).
+    /// This machine's trust: the operating system's verifier on Windows and macOS, the system
+    /// store on Linux.
     System,
     /// `SSL_CERT_FILE`: a PEM bundle, read when the client is built.
     File(PathBuf),
@@ -51,48 +37,54 @@ impl TrustSource {
     }
 }
 
+/// Why a client could not be built.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ClientError {
+    #[error(transparent)]
+    Proxy(#[from] ProxyError),
+    /// The certificate file is unreadable or holds no certificate, or reqwest refused the setup.
+    #[error("{0}")]
+    Setup(String),
+}
+
 /// What the client is built from.
 #[derive(Debug, Clone)]
 pub struct ClientSettings {
     pub timeouts: TimeoutConfig,
-    pub proxies: ProxySource,
+    pub proxies: ProxySettings,
     pub trust: TrustSource,
-    /// httpx's `follow_redirects`: the SDK's client follows up to 20; Sylvia's own discovery
-    /// clients (`httpx.Client(follow_redirects=False)`) follow none.
+    /// Follow up to 20 redirects; discovery clients follow none.
     pub follow_redirects: bool,
 }
 
 impl ClientSettings {
-    /// The process's environment, as the SDK reads it when it builds its client.
+    /// The process's proxies and trust.
     pub fn from_system(timeouts: TimeoutConfig) -> Self {
         Self {
             timeouts,
-            proxies: ProxySource::from_system(),
+            proxies: ProxySettings::system(),
             trust: TrustSource::from_environment(),
             follow_redirects: true,
         }
     }
 
-    /// A plain `httpx.Client(timeout=seconds, follow_redirects=False)` with the process
-    /// environment: one timeout for every phase, no redirects.
+    /// One timeout for every phase, no redirects.
     pub fn plain(seconds: f64) -> Self {
         let timeouts = TimeoutConfig { connect: seconds, read: seconds, write: seconds, pool: seconds };
         Self { follow_redirects: false, ..Self::from_system(timeouts) }
     }
 }
 
-/// The roots `trust` names. A file must hold a certificate (Python raises from
-/// `ssl.load_verify_locations`: not a `ValueError`, so an internal error). A folder's readable
-/// certificates are all trusted, and a missing or empty folder fails only at the handshake, as
-/// OpenSSL's lookup by hash name does.
-pub(crate) fn trust_roots(trust: &TrustSource) -> Result<crate::tls::Roots, ProxyError> {
+/// The roots `trust` names. A file must hold a certificate; a folder's readable certificates are
+/// all trusted, and a missing or empty folder fails only at the handshake.
+pub(crate) fn trust_roots(trust: &TrustSource) -> Result<crate::tls::Roots, ClientError> {
     match trust {
         TrustSource::System => Ok(crate::tls::Roots::System),
         TrustSource::File(path) => {
-            let bytes = std::fs::read(path).map_err(|error| ProxyError::Internal(error.to_string()))?;
+            let bytes = std::fs::read(path).map_err(|error| ClientError::Setup(error.to_string()))?;
             let found = crate::tls::pem_certificates(&bytes);
             if found.is_empty() {
-                return Err(ProxyError::Internal("[X509] no certificate or crl found".into()));
+                return Err(ClientError::Setup("[X509] no certificate or crl found".into()));
             }
             Ok(crate::tls::Roots::Only(found))
         }
@@ -110,23 +102,14 @@ pub(crate) fn trust_roots(trust: &TrustSource) -> Result<crate::tls::Roots, Prox
     }
 }
 
-fn build_client(settings: &ClientSettings) -> Result<reqwest::Client, ProxyError> {
-    let proxies = Arc::new(ProxyMap::from_source(&settings.proxies)?);
-    let lookup = Arc::clone(&proxies);
-    let proxy = reqwest::Proxy::custom(move |url| {
-        let target = lookup.proxy_for(url)?;
-        let mut proxy_url = reqwest::Url::parse(&target.url).ok()?;
-        if let Some((user, password)) = &target.auth {
-            proxy_url.set_username(user).ok()?;
-            proxy_url.set_password(Some(password)).ok()?;
-        }
-        Some(proxy_url)
-    });
+fn build_client(settings: &ClientSettings) -> Result<reqwest::Client, ClientError> {
+    let proxies = Proxies::new(&settings.proxies)?;
     let seconds = |value: f64| Duration::from_secs_f64(value.max(0.0));
-    let mut builder = reqwest::Client::builder()
+    let tls = crate::tls::client_config(trust_roots(&settings.trust)?).map_err(ClientError::Setup)?;
+    reqwest::Client::builder()
         .http1_only()
         .no_proxy()
-        .proxy(proxy)
+        .proxy(proxies.reqwest())
         .connect_timeout(seconds(settings.timeouts.connect))
         .read_timeout(seconds(settings.timeouts.read))
         .pool_idle_timeout(Duration::from_secs(5))
@@ -136,14 +119,14 @@ fn build_client(settings: &ClientSettings) -> Result<reqwest::Client, ProxyError
         } else {
             reqwest::redirect::Policy::none()
         })
-        .cookie_store(true);
-    let tls = crate::tls::client_config(trust_roots(&settings.trust)?).map_err(ProxyError::Internal)?;
-    builder = builder.use_preconfigured_tls(tls);
-    builder.build().map_err(|error| ProxyError::Internal(error.to_string()))
+        .cookie_store(true)
+        .use_preconfigured_tls(tls)
+        .build()
+        .map_err(|error| ClientError::Setup(error.to_string()))
 }
 
-/// httpx's `Headers.encoding`: ASCII if every name and value is ASCII, else UTF-8 if every one
-/// is valid UTF-8, else Latin-1, then every header decoded with that one choice.
+/// Response headers as text: all as UTF-8 when every name and value is UTF-8, else all as
+/// Latin-1.
 pub fn decode_headers(raw: &[(Vec<u8>, Vec<u8>)]) -> Vec<(String, String)> {
     let all = |check: fn(&[u8]) -> bool| raw.iter().all(|(name, value)| check(name) && check(value));
     let latin1 = |bytes: &[u8]| bytes.iter().map(|byte| char::from(*byte)).collect::<String>();
@@ -168,10 +151,9 @@ fn transport_error(error: &reqwest::Error) -> TransportError {
     }
 }
 
-/// Whether a connect failure found no route: the name did not resolve (hyper-util 0.1.21's
-/// "dns error", under reqwest 0.12.28: recheck it when either moves), or the network or host is
-/// unreachable or down. OpenCode retries the same failures for an hour (`model-retry.ts`); a
-/// refused connection is not one of them.
+/// Whether a connect failure found no route: the name did not resolve (hyper-util's "dns error"
+/// text), or the network or host is unreachable or down. OpenCode retries the same failures for
+/// an hour (`model-retry.ts`); a refused connection is not one of them.
 fn unreachable(error: &reqwest::Error) -> bool {
     use std::io::ErrorKind;
     let mut source: Option<&(dyn std::error::Error + 'static)> = Some(error);
@@ -208,17 +190,9 @@ impl BodyStream for NetworkBody {
     }
 }
 
-/// The request's headers in the order httpx writes them, less the client defaults Sylvia does
-/// not send (differences row 8).
-///
-/// httpx merges a client's default headers with a request's by dropping each default the
-/// request names and appending the request's own, in order (`Headers.update`). It then puts
-/// `Host` first unless the request gives one, with `Content-Length: 0` after it for a body-less
-/// `POST`, `PUT` or `PATCH`, and appends the body's `Content-Length` (`setdefault`). Of its
-/// defaults, `Accept: */*` is sent here; `Accept-Encoding`, `Connection` and its `User-Agent`
-/// are not. A caller that encodes JSON as `json=` does puts `Content-Length` and `Content-Type`
-/// in its own headers, in that order; a `Content-Length` the request gives stays where it is.
-/// Header names still go out lowercase (differences row 40, header name case).
+/// The request's headers in the order they go out: `Host` (unless given), `Content-Length: 0` for
+/// a body-less `POST`, `PUT` or `PATCH`, `Accept: */*` (unless given), the request's own, then
+/// the body's `Content-Length` (unless given). The recorded sessions pin this order.
 pub fn wire_headers(request: &HttpRequest) -> Vec<(String, String)> {
     let names = |wanted: &str| request.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case(wanted));
     let mut headers = Vec::with_capacity(request.headers.len() + 3);
@@ -244,8 +218,8 @@ pub fn wire_headers(request: &HttpRequest) -> Vec<(String, String)> {
     headers
 }
 
-/// The headers httpx's `json=` encoding adds (`setdefault`): `Content-Length`, then
-/// `Content-Type: application/json`, each unless the request already names it.
+/// A JSON body's `Content-Length`, then `Content-Type: application/json`, each unless the request
+/// already names it.
 pub fn json_content_headers(headers: &mut Vec<(String, String)>, length: usize) {
     for (name, value) in
         [("Content-Length", length.to_string()), ("Content-Type", "application/json".to_owned())]
@@ -263,8 +237,7 @@ pub struct NetworkTransport {
 }
 
 impl NetworkTransport {
-    /// Build the client now, as the SDK builds httpx's when the provider is created.
-    pub fn new(settings: ClientSettings) -> Result<Self, ProxyError> {
+    pub fn new(settings: ClientSettings) -> Result<Self, ClientError> {
         let client = build_client(&settings)?;
         Ok(Self { settings, client: Mutex::new(client) })
     }
@@ -310,10 +283,10 @@ impl HttpTransport for NetworkTransport {
 
     fn recycle(&self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
-            // Python builds a whole new SDK client: new pool, new cookie jar, proxies read again.
-            // If that fails here the old client stays (Python would raise from the recycle).
+            // A new pool and cookie jar, with the proxies and trust read again; the old client
+            // stays if the new one can't be built.
             let fresh = ClientSettings {
-                proxies: ProxySource::from_system(),
+                proxies: ProxySettings::system(),
                 trust: TrustSource::from_environment(),
                 ..self.settings.clone()
             };
@@ -324,24 +297,23 @@ impl HttpTransport for NetworkTransport {
     }
 }
 
-/// An `httpx.HTTPError` from [`httpx_get`]: its class name (`type(error).__name__`) and the
-/// client's own text.
+/// A request failure from [`httpx_get`]: its class (`ConnectError`, `ReadTimeout`, ...; the
+/// Builder's web search names it to the model) and the client's own text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpxError {
     pub class: &'static str,
     pub message: String,
 }
 
-/// Why [`httpx_get`] failed: an `httpx.HTTPError`, or an exception of another class raised while
-/// the client is built from the environment (a proxy setting or certificate file it cannot use),
-/// which a caller catching `httpx.HTTPError` lets through.
+/// Why [`httpx_get`] failed: the request, or building the client (a proxy setting or certificate
+/// file it cannot use).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HttpxFailure {
     Http(HttpxError),
     Client(String),
 }
 
-/// A response [`httpx_get`] read whole, as `httpx.get` returns it.
+/// A response [`httpx_get`] read whole.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpxResponse {
     pub status: u16,
@@ -350,8 +322,7 @@ pub struct HttpxResponse {
 }
 
 impl HttpxResponse {
-    /// `response.text`: the body decoded by the `Content-Type` charset, else UTF-8, with
-    /// replacement.
+    /// The body decoded by the `Content-Type` charset, else UTF-8, with replacement.
     pub fn text(&self) -> String {
         let content_type = self
             .headers
@@ -361,7 +332,7 @@ impl HttpxResponse {
         crate::httpx_text::TextDecoder::for_content_type(content_type).decode(&self.body, true)
     }
 
-    /// `response.raise_for_status()`: any final status outside 2xx raises `HTTPStatusError`.
+    /// `HTTPStatusError` for any final status outside 2xx.
     pub fn raise_for_status(&self) -> Result<(), HttpxError> {
         if (200..300).contains(&self.status) {
             return Ok(());
@@ -370,19 +341,18 @@ impl HttpxResponse {
     }
 }
 
-/// `urllib.parse.quote_plus(text, safe="")`: httpx's encoding of a query value.
+/// A query value percent-encoded, with spaces as `+`.
 fn quote_plus(text: &str) -> String {
     text.split(' ').map(crate::httpx_text::quote).collect::<Vec<_>>().join("+")
 }
 
-/// httpx's exception class for a request or body failure.
+/// The class of a request or body failure.
 fn httpx_class(error: &reqwest::Error) -> &'static str {
     let mut texts = Vec::new();
     let mut incomplete = false;
     let mut source: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(error);
     while let Some(cause) = source {
-        // The peer closed before the response, or before its declared body length (h11's
-        // incomplete-message protocol errors).
+        // The peer closed before the response, or before its declared body length.
         if cause.downcast_ref::<hyper::Error>().is_some_and(hyper::Error::is_incomplete_message)
             || cause
                 .downcast_ref::<std::io::Error>()
@@ -396,8 +366,7 @@ fn httpx_class(error: &reqwest::Error) -> &'static str {
     if error.is_redirect() {
         "TooManyRedirects"
     } else if texts.iter().any(|text| text.contains("unsuccessful tunnel")) {
-        // The configured proxy refused the tunnel (httpx's CONNECT with a non-2xx answer). The text
-        // is hyper-util 0.1.21's tunnel error under reqwest 0.12.28: recheck it when either moves.
+        // The proxy refused the tunnel (hyper-util's tunnel error text).
         "ProxyError"
     } else if error.is_timeout() {
         if error.is_connect() {
@@ -408,23 +377,21 @@ fn httpx_class(error: &reqwest::Error) -> &'static str {
     } else if error.is_connect() {
         "ConnectError"
     } else if incomplete {
-        // A connection closed before or during the response (h11's protocol errors).
         "RemoteProtocolError"
     } else {
         "ReadError"
     }
 }
 
-/// `httpx.get(url, params=query, headers=headers, timeout=..., follow_redirects=...)` on a new
-/// client from `settings` (the module function builds one per call), the body read whole. A
-/// status outside 2xx is not an error here; the caller raises it (`raise_for_status`).
+/// `GET url?query` on a new client from `settings`, the body read whole. A status outside 2xx is
+/// not an error here (see [`HttpxResponse::raise_for_status`]).
 pub async fn httpx_get(
     settings: &ClientSettings,
     url: &str,
     query: &[(&str, &str)],
     headers: &[(String, String)],
 ) -> Result<HttpxResponse, HttpxFailure> {
-    let client = build_client(settings).map_err(|error| HttpxFailure::Client(format!("{error:?}")))?;
+    let client = build_client(settings).map_err(|error| HttpxFailure::Client(error.to_string()))?;
     let mut target = url.to_owned();
     if !query.is_empty() {
         let encoded: Vec<String> =

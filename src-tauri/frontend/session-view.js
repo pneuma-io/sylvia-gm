@@ -40,6 +40,17 @@
   ]);
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
   // ---- End of imports ----
+  /**
+   * @typedef {{ id: string, campaignId: string, sessionId: string | null, history: string, snapshot: string,
+   *   panels: string, refreshHistory?: () => void, [part: string]: unknown }} CampaignOpening
+   * @typedef {{ session_id: string, role?: string }} ViewSession
+   * @typedef {{ campaign_id: string, session_id?: string, writer?: string, display_name?: string,
+   *   availability?: string, sessions?: ViewSession[] }} ViewIndexEntry
+   * @typedef {{ latest: boolean, top: number, width: number, height: number, sameBox: () => boolean }} ChronologyFollow
+   * @typedef {{ value: string, label: string }} QuestionOption
+   * @typedef {{ id: string, question: string, type: string, options: QuestionOption[], awaiting: boolean, key: string,
+   *   toolCallId?: string, index: number, answer?: { label: string } }} BuilderQuestion
+   */
 
   function selectedCampaignOpening() {
     const opening = state.campaignOpening;
@@ -61,6 +72,7 @@
     const opening = selectedCampaignOpening();
     return Boolean(opening && ['history', 'snapshot', 'panels'].some((part) => opening[part] !== 'ready'));
   }
+  /** @param {CampaignOpening | null} opening @param {string} part @param {string} result */
   function updateCampaignOpening(opening, part, result) {
     if (!opening || selectedCampaignOpening() !== opening) return;
     opening[part] = result;
@@ -80,6 +92,7 @@
     refreshSessionInputAdmission();
   }
   // ---- Open a campaign session and render its authoritative projection ----
+  /** @param {string} campaignId @param {string | null} [sessionId] */
   async function openCampaign(campaignId, sessionId = null, { restoreOnly = false } = {}) {
     state.displayHistory = null;
     const retryDisplay = campaignDisplayPending();
@@ -92,12 +105,16 @@
     showSessionView();
     setWebResearchPermission(false);
     state.activeCampaignId = campaignId;
-    const indexEntry = state.campaigns.find((campaign) => campaign.campaign_id === campaignId);
+    const indexEntry = state.campaigns.find(
+      (/** @type {ViewIndexEntry} */ campaign) => campaign.campaign_id === campaignId,
+    );
     const sessions = indexEntry && Array.isArray(indexEntry.sessions) ? indexEntry.sessions : [];
     const selectedSession =
-      sessions.find((session) => session.session_id === sessionId) ||
-      sessions.find((session) => session.session_id === state.activeSessionId) ||
-      sessions.find((session) => indexEntry && session.session_id === indexEntry.session_id) ||
+      sessions.find((/** @type {ViewSession} */ session) => session.session_id === sessionId) ||
+      sessions.find((/** @type {ViewSession} */ session) => session.session_id === state.activeSessionId) ||
+      sessions.find(
+        (/** @type {ViewSession} */ session) => indexEntry && session.session_id === indexEntry.session_id,
+      ) ||
       null;
     state.activeSessionId = selectedSession ? selectedSession.session_id : indexEntry && indexEntry.session_id;
     state.activeSessionRole = selectedSession ? selectedSession.role : indexEntry && indexEntry.writer;
@@ -112,6 +129,7 @@
     }
     const openingSelection =
       previousView !== 'session' || previousCampaignId !== campaignId || previousSessionId !== state.activeSessionId;
+    /** @type {CampaignOpening | null} */
     const opening =
       openingSelection || retryDisplay
         ? {
@@ -224,6 +242,7 @@
       }
     }
   }
+  /** @param {Record<string, any> | null} indexEntry @param {any} snapshot */
   function updateLifecycleControls(indexEntry, snapshot) {
     const lifecycle = snapshot && ((snapshot.lifecycle && snapshot.lifecycle.value) || snapshot.lifecycle);
     const selected = Boolean(snapshot);
@@ -283,6 +302,7 @@
     state.panelProjectionKey = null;
     renderRulesetPanelProjection(null);
   }
+  /** @param {Record<string, any> | null | undefined} context */
   function renderSessionModelState(context) {
     const modelState = context && context.model_state;
     state.sessionReasoning = {
@@ -295,13 +315,15 @@
     const current = modelState && modelState.current;
     if (!current) return;
     const index = state.modelChoices.findIndex(
-      (choice) => choice.provider_id === current.provider_id && choice.model_id === current.model_id,
+      (/** @type {{ provider_id: string, model_id: string }} */ choice) =>
+        choice.provider_id === current.provider_id && choice.model_id === current.model_id,
     );
     $('chat-model-choice').value = index >= 0 ? String(index) : '';
     renderChatModelPicker();
     updateModelSwitchButtons();
   }
   // Keep the focused summary, animation and opted-in Thinking nodes across timer updates.
+  /** @param {Element} current @param {Element} next */
   function syncActivityRow(current, next) {
     const summary = current.querySelector('summary');
     const nextSummary = next.querySelector('summary');
@@ -317,7 +339,7 @@
         newText &&
         oldText.getAttribute('aria-live') !== newText.getAttribute('aria-live')
       ) {
-        oldText.setAttribute('aria-live', newText.getAttribute('aria-live'));
+        oldText.setAttribute('aria-live', /** @type {string} */ (newText.getAttribute('aria-live')));
       }
       if (oldText && newText && oldText.textContent !== newText.textContent) {
         oldText.textContent = newText.textContent;
@@ -338,6 +360,7 @@
     const trail = current.querySelector('.agent-activity-trail');
     const nextTrail = next.querySelector('.agent-activity-trail');
     if (!trail || !nextTrail) return true;
+    /** @type {Map<string | undefined, Element>} */
     const retained = new Map(Array.from(trail.children).map((child) => [child.dataset.activityEntry, child]));
     const desired = Array.from(nextTrail.children);
     desired.forEach((child, index) => {
@@ -357,26 +380,29 @@
       existing ||= child;
       if (trail.children[index] !== existing) trail.insertBefore(existing, trail.children[index] || null);
     });
-    while (trail.children.length > desired.length) trail.lastElementChild.remove();
+    while (trail.children.length > desired.length) /** @type {Element} */ (trail.lastElementChild).remove();
     return true;
   }
   // Whether the player is following the newest Story reply. Geometry alone can't tell after a
   // layout change: a narrower Story rewraps taller under the same scrollTop, and a folded or hidden
   // Story loses its scroll position. So the player's intent is kept from their own scrolling in the
   // same box, carried through box changes, and the newest reply is pinned again when the box changes.
+  /** @type {WeakMap<Element, ChronologyFollow>} */
   const chronologyFollowState = new WeakMap();
+  /** @param {Element} container */
   function chronologyAtLatest(container) {
     return container.scrollHeight - container.scrollTop - container.clientHeight <= 48;
   }
+  /** @param {Element} container */
   function chronologyFollow(container) {
-    let follow = chronologyFollowState.get(container);
+    let follow = /** @type {ChronologyFollow} */ (chronologyFollowState.get(container));
     if (follow) return follow;
-    follow = {
+    follow = /** @type {ChronologyFollow} */ ({
       latest: chronologyAtLatest(container),
       top: container.scrollTop,
       width: container.clientWidth,
       height: container.clientHeight,
-    };
+    });
     chronologyFollowState.set(container, follow);
     // Measured in the box the player scrolled in. A scroll caused by the box changing is the layout's.
     // Without a resize observer the box can't be tracked, so geometry decides as it always did.
@@ -410,6 +436,7 @@
   // Update only chronology cards whose authoritative projection changed.
   // Keeping stable card elements prevents streaming polls from replaying every
   // entrance animation or resetting the player's expanded cards and scroll.
+  /** @param {any} container @param {string} html @param {() => void} wireControls */
   function updateChronology(container, html, wireControls) {
     if (container.dataset.chronologyHtml === html || container.innerHTML === html) return false;
 
@@ -454,11 +481,11 @@
     while (container.children.length > nextCards.length) {
       container.lastElementChild.remove();
     }
-    container.querySelectorAll('[data-chronology-key]').forEach((card) => {
+    container.querySelectorAll('[data-chronology-key]').forEach((/** @type {Element} */ card) => {
       if (expandedKeys.has(card.dataset.chronologyKey)) card.classList.add('expanded');
     });
     container.dataset.chronologyHtml = html;
-    container.querySelectorAll('details[data-disclosure-key]').forEach((element) => {
+    container.querySelectorAll('details[data-disclosure-key]').forEach((/** @type {HTMLDetailsElement} */ element) => {
       element.open = openDisclosures.has(element.dataset.disclosureKey);
     });
     wireControls();
@@ -471,9 +498,11 @@
     }
     return true;
   }
+  /** @param {unknown} key */
   function chronologyKeyAttribute(key) {
     return ` data-chronology-key="${escapeHtml(String(key))}"`;
   }
+  /** @param {any} element @param {(event: Event) => void} handler */
   function replaceClickHandler(element, handler) {
     if (element.sylviaClickHandler) {
       element.removeEventListener('click', element.sylviaClickHandler);
@@ -481,6 +510,7 @@
     element.sylviaClickHandler = handler;
     element.addEventListener('click', handler);
   }
+  /** @param {unknown} name */
   function readableToolName(name) {
     return String(name || 'ruleset')
       .replace(/^tool_\d+_/, '')
@@ -488,8 +518,9 @@
       .replace(/\b\w/g, (letter) => letter.toUpperCase());
   }
   // Show bounded validator guidance, never submitted values, source text or tool arguments.
+  /** @param {Record<string, any>} result */
   function participantRejectionDetail(result) {
-    const text = (value) => (typeof value === 'string' ? value.trim().slice(0, 500) : '');
+    const text = (/** @type {unknown} */ value) => (typeof value === 'string' ? value.trim().slice(0, 500) : '');
     const diagnostics = Array.isArray(result.validation_errors) ? result.validation_errors : [];
     const issues = Array.isArray(result.validation_issues) ? result.validation_issues : [];
     const lines = [...diagnostics, ...issues]
@@ -512,6 +543,7 @@
     );
   }
   // Read only the bounded display fields from a saved ask_question result.
+  /** @param {any} content @param {unknown} messageKey @param {number} messageIndex @returns {BuilderQuestion | null} */
   function builderQuestionFromEvidence(content, messageKey, messageIndex) {
     if (String((content && content.tool_name) || '') !== 'ask_question') return null;
     const result = content && content.result;
@@ -529,26 +561,29 @@
       !data.question.trim()
     )
       return null;
+    /** @type {QuestionOption[]} */
     let options = [];
-    const normalizedOptions = (rawOptions) =>
-      rawOptions
-        .map((option) => {
-          if (typeof option === 'string' && option.length) {
-            return { value: option, label: option };
-          }
-          if (
-            !option ||
-            typeof option !== 'object' ||
-            typeof option.value !== 'string' ||
-            !option.value.length ||
-            typeof option.label !== 'string' ||
-            !option.label.length
-          ) {
-            return null;
-          }
-          return { value: option.value, label: option.label };
-        })
-        .filter(Boolean);
+    const normalizedOptions = (/** @type {any[]} */ rawOptions) =>
+      /** @type {QuestionOption[]} */ (
+        rawOptions
+          .map((option) => {
+            if (typeof option === 'string' && option.length) {
+              return { value: option, label: option };
+            }
+            if (
+              !option ||
+              typeof option !== 'object' ||
+              typeof option.value !== 'string' ||
+              !option.value.length ||
+              typeof option.label !== 'string' ||
+              !option.label.length
+            ) {
+              return null;
+            }
+            return { value: option.value, label: option.label };
+          })
+          .filter(Boolean)
+      );
     if (type === 'select' || type === 'cascade') {
       if (!Array.isArray(data.options)) return null;
       options = normalizedOptions(data.options);
@@ -574,9 +609,14 @@
       index: messageIndex,
     };
   }
+  /** @param {string | undefined} sessionId @param {string | undefined} questionKey */
   function builderQuestionDraft(sessionId, questionKey) {
     return state.builderQuestionDrafts.get(sessionId)?.get(questionKey) || {};
   }
+  /**
+   * @param {BuilderQuestion} question @param {string} key
+   * @param {{ groupId: string, active: boolean, busy: boolean }} state
+   */
   function builderQuestionCardMarkup(question, key, { groupId, active, busy }) {
     if (question.answer) {
       return (
@@ -630,6 +670,7 @@
       `${controls}</div>${note}</fieldset>`
     );
   }
+  /** @param {string} sessionId @param {string} groupId @param {boolean} busy */
   function builderQuestionFormMarkup(sessionId, groupId, busy) {
     return (
       `<form id="${escapeHtml(groupId)}" class="builder-question-submit"` +
@@ -638,6 +679,7 @@
       `Submit answers</button></form>`
     );
   }
+  /** @param {string | undefined} sessionId @param {any} control */
   function rememberBuilderQuestionControl(sessionId, control) {
     if (!sessionId || !control || !control.dataset.builderQuestionKey) return;
     let sessionDraft = state.builderQuestionDrafts.get(sessionId);
@@ -653,18 +695,21 @@
     sessionDraft.set(key, draft);
     state.desktopDrafts?.changed();
   }
+  /** @param {string | undefined} sessionId @param {any} control */
   function restoreBuilderQuestionControl(sessionId, control) {
     const draft = builderQuestionDraft(sessionId, control.dataset.builderQuestionKey);
     const type = control.dataset.builderQuestionType;
     const value = type === 'custom' ? draft.custom : type === 'text' ? draft.text : draft.selection;
     if (typeof value === 'string' && control.value !== value) control.value = value;
   }
+  /** @param {{ question: string, answer: string }[]} answers */
   function builderQuestionAnswerMessage(answers) {
     return (
       'Here are my answers:\n\n' +
       answers.map((answer, index) => `${index + 1}. ${answer.question}\nAnswer: ${answer.answer}`).join('\n\n')
     );
   }
+  /** @param {any} control */
   function selectedBuilderQuestionAnswer(control) {
     const value = String(control.value || '');
     if (!value) return '';
@@ -676,9 +721,10 @@
     return duplicateLabels > 1 && value && value !== label ? `${label} (${value})` : label;
   }
   // Keep genuine form input linked to the saved questions in this exact Builder session.
+  /** @param {any} container */
   function wireBuilderQuestionForms(container) {
     const controls = Array.from(container.querySelectorAll('[data-builder-question-control]'));
-    container.querySelectorAll('[data-builder-question-form]').forEach((form) => {
+    container.querySelectorAll('[data-builder-question-form]').forEach((/** @type {any} */ form) => {
       const sessionId = form.dataset.builderQuestionSession;
       const formControls = controls.filter((control) => control.getAttribute('form') === form.id);
       formControls.forEach((control) => {
@@ -692,7 +738,7 @@
         control.addEventListener('input', handler);
         control.addEventListener('change', handler);
       });
-      const submitHandler = (event) => {
+      const submitHandler = (/** @type {Event} */ event) => {
         event.preventDefault();
         const activity = selectedActivity();
         const submitButton = form.querySelector('button[type="submit"]');
@@ -760,6 +806,7 @@
       form.addEventListener('submit', submitHandler);
     });
   }
+  /** @param {any} content @param {string} key */
   function builderQuestionFallbackMarkup(content, key) {
     const result = content && content.result && typeof content.result === 'object' ? content.result : {};
     const complete = result.status === 'completed' || result.widget?.type === 'complete';

@@ -2,9 +2,9 @@
 //!
 //! One scripted session is run against an owner executable. Everything observable is recorded:
 //! every reply on the command protocol, every request sent to the model (through a stand-in
-//! service), the database afterwards and the files left in the data folder. A recording from
-//! the frozen Python owner is the reference; the Rust owner must produce the same recording
-//! apart from the differences a session declares (times, run-specific identifiers).
+//! service), the database afterwards and the files left in the data folder. The owner under test
+//! must produce the same recording as the reference apart from the differences a session
+//! declares (times, run-specific identifiers).
 //!
 //! ```text
 //! sylvia-compare record --session FILE --out FOLDER --owner PROGRAM [--arg A]... [--env K=V]...
@@ -18,11 +18,12 @@
 //! reference; it exits 1 when they differ. See `docs/rust-port/comparison-tool.md`.
 //!
 //! `--owner-version` is the product version the owner under test reports. `record` takes the
-//! Python reference's (`diff::REFERENCE_VERSION`); `check`, `browse` and `diff` default to this
-//! build's, the Rust owner's. A session names it as `${owner_version}`, and `check` maps it back to
-//! the reference's version under the keys that carry it (`diff::map_product_version`). `record`
-//! given another version (a re-recording from the Rust owner) maps it back the same way before
-//! it writes the recording.
+//! recordings' (`diff::REFERENCE_VERSION`); `check`, `browse` and `diff` default to this build's.
+//! A session names it as `${owner_version}`, and `check` maps it back to the reference's version
+//! under the keys that carry it (`diff::map_product_version`). `record` given another version (a
+//! re-recording) maps it back the same way before it writes the recording.
+
+#![warn(unreachable_pub)]
 
 mod owner;
 mod scripted_owner;
@@ -151,7 +152,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             report(&session.name, &reference, &candidate, &rules, options.limit, &options.owner.version)
         }
         "browse" => {
-            // A browser session against the Rust host: every `run` step must exit 0.
+            // A browser session against the host: every `run` step must exit 0.
             require_owner(&options)?;
             let work = options.work.clone().unwrap_or_else(|| {
                 std::env::temp_dir().join(format!("sylvia-browse-{}-{}", session.name, std::process::id()))
@@ -313,8 +314,7 @@ fn write_recording(path: &Path, recording: &Json) -> Result<(), String> {
     std::fs::write(path, text).map_err(|error| format!("could not write {}: {error}", path.display()))
 }
 
-/// A `scripted_owner` session has no Python reference: Python's WebUI host always starts its own
-/// owner. It runs with `browse` against the Rust host only.
+/// A `scripted_owner` session has no recording; it runs with `browse` only.
 fn refuse_scripted_owner(session: &session::Session) -> Result<(), String> {
     if session.scripted_owner.is_some() {
         return Err(format!(

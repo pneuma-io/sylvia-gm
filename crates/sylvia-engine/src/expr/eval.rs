@@ -1,17 +1,16 @@
-//! `runtime/_condition_evaluator.py`: the sandboxed evaluator, and the sandboxed functions of
-//! `runtime/_expression_parser.py`.
+//! The expression evaluator and its functions.
 //!
 //! An evaluation reads the execution context (tool parameters, context variables, entity
 //! snapshots, combat state, ruleset config and definitions) and gives a value or an error. The
-//! error is the `ExpressionError` the evaluator raises itself, or a Python built-in exception
-//! that escapes it (a `TypeError` from `[1] - [2]`, the budget's `RuntimeError`), because callers
-//! such as `_resolve_value` catch only the former.
+//! error is either an [`ExpressionError`] or an engine error that escapes the evaluator (a
+//! `TypeError` from `[1] - [2]`, the budget's `RuntimeError`), because callers that resolve
+//! values catch only the former.
 
 use super::collections as coll;
 use super::compare::{py_order, Order};
 use super::error::ExpressionError;
 use super::ops::{self, PowError};
-use super::parser::{function_whitelist, parse_expression, BinaryOp, Literal, Node, UnaryOp};
+use super::parser::{parse_expression, BinaryOp, Function, Literal, Node, UnaryOp};
 use super::text_cache::TextCache;
 use super::value::{numeric, py_eq, Dict, Method, Numeric, Value};
 use crate::error::{int_range_error, EngineError, ErrorKind};
@@ -23,19 +22,16 @@ use std::sync::Arc;
 #[path = "attribute_table.rs"]
 mod attributes;
 
-/// What an evaluation can raise.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum EvalError {
-    /// `ExpressionError` or `FieldNotFoundError`.
     #[error("{0}")]
     Expression(ExpressionError),
-    /// A Python built-in exception that escapes the evaluator.
+    /// An engine error that escapes the evaluator.
     #[error("{0}")]
     Py(EngineError),
 }
 
 impl EvalError {
-    /// `type(error).__name__`.
     pub fn class_name(&self) -> &'static str {
         match self {
             Self::Expression(error) => error.class_name(),
@@ -43,7 +39,6 @@ impl EvalError {
         }
     }
 
-    /// `str(error)`.
     pub fn message(&self) -> &str {
         match self {
             Self::Expression(error) => &error.message,
@@ -70,21 +65,15 @@ fn expression_error(message: impl Into<String>) -> EvalError {
     EvalError::Expression(ExpressionError::new(message))
 }
 
-/// `ExecutionBudget` from `runtime/_types.py`: one operation and call-depth bound for a whole
-/// package action. Counters are cells so the evaluator can consume through a shared reference.
+/// One operation and call-depth bound for a whole package action. Counters are cells so the
+/// evaluator can consume through a shared reference.
 #[derive(Debug, Clone)]
 pub struct ExecutionBudget {
-    /// `max_operations`.
     pub max_operations: u64,
-    /// `max_call_depth`.
     pub max_call_depth: u64,
-    /// `operations`.
     pub operations: Cell<u64>,
-    /// `call_depth`.
     pub call_depth: Cell<u64>,
-    /// `private_random_sampled`.
     pub private_random_sampled: Cell<bool>,
-    /// `preflight_only`.
     pub preflight_only: bool,
 }
 
@@ -102,7 +91,6 @@ impl Default for ExecutionBudget {
 }
 
 impl ExecutionBudget {
-    /// `consume_operation()`.
     pub fn consume_operation(&self) -> Result<(), EngineError> {
         self.operations.set(self.operations.get() + 1);
         if self.operations.get() > self.max_operations {
@@ -114,7 +102,7 @@ impl ExecutionBudget {
         Ok(())
     }
 
-    /// `enter_call()`: one level deeper, refused past `max_call_depth`.
+    /// One level deeper, refused past `max_call_depth`.
     pub fn enter_call(&self) -> Result<(), EngineError> {
         self.call_depth.set(self.call_depth.get() + 1);
         if self.call_depth.get() > self.max_call_depth {
@@ -124,7 +112,6 @@ impl ExecutionBudget {
         Ok(())
     }
 
-    /// `leave_call()`.
     pub fn leave_call(&self) -> Result<(), EngineError> {
         if self.call_depth.get() < 1 {
             return Err(EngineError::of(ErrorKind::RuntimeError, "Package runtime call depth underflow"));
@@ -134,52 +121,45 @@ impl ExecutionBudget {
     }
 }
 
-/// The parts of `ExecutionContext` an expression reads.
+/// What an expression reads from its execution context.
 #[derive(Debug, Clone, Copy)]
 pub struct EvalContext<'a> {
-    /// `ctx.params`.
     pub params: &'a Dict,
-    /// `ctx.vars`.
     pub vars: &'a Dict,
-    /// `ctx.entities`.
     pub entities: &'a Dict,
-    /// `ctx.combat_state` (a dict).
+    /// A dict.
     pub combat_state: &'a Value,
-    /// `ctx.ruleset_config` (a dict).
+    /// A dict.
     pub ruleset_config: &'a Value,
-    /// `ctx.definitions` (a dict).
+    /// A dict.
     pub definitions: &'a Value,
-    /// `ctx.budget`.
     pub budget: Option<&'a ExecutionBudget>,
-    /// Whether the dicts under the parameters are `initial_character_state._RequiredInputs`,
-    /// whose `.get` raises `FieldNotFoundError` for a missing key. Only `_calculate` sets it.
+    /// The dicts under the parameters are a creation calculation's required inputs, where a
+    /// missing key is a `FieldNotFoundError` instead of `None`.
     pub required_inputs: bool,
 }
 
-/// `_evaluation_expression(expression)`: Python's `lru_cache(maxsize=1024)` of successful parses.
-/// An evaluation only reads its tree, so every caller can share one.
+/// Successful parses, kept by expression text. An evaluation only reads its tree, so every
+/// caller can share one.
 static EVALUATION_EXPRESSIONS: TextCache<Arc<Node>> = TextCache::new(1024);
 
-/// `evaluate_expression(expr, context)`: the cached parse (`_evaluation_expression`), then
-/// evaluate. A parse error is not kept, so it is raised again on every call, as in Python.
+/// Parse (cached) and evaluate. A parse error is not kept, so it is raised again on every call.
 pub fn evaluate_expression(expr: &str, ctx: &EvalContext<'_>) -> EvalResult<Value> {
     let node = EVALUATION_EXPRESSIONS.get_or_try(expr, |text| parse_expression(text).map(Arc::new))?;
     evaluate(&node, ctx)
 }
 
-/// `evaluate_condition(expr, context)`.
 pub fn evaluate_condition(expr: &str, ctx: &EvalContext<'_>) -> EvalResult<bool> {
     Ok(evaluate_expression(expr, ctx)?.truthy())
 }
 
-/// `evaluate(node, context)`.
 pub fn evaluate(node: &Node, ctx: &EvalContext<'_>) -> EvalResult<Value> {
     match node {
         Node::Literal(literal) => literal_value(literal),
         Node::Field(segments) => field_access(segments, ctx),
         Node::Unary(op, operand) => unary(*op, operand, ctx),
         Node::Binary(op, left, right) => binary(*op, left, right, ctx),
-        Node::Call(name, args) => call(name, args, ctx),
+        Node::Call(function, args) => call(*function, args, ctx),
     }
 }
 
@@ -193,7 +173,7 @@ fn literal_value(literal: &Literal) -> EvalResult<Value> {
     })
 }
 
-/// `_resolve_root(name, ctx)`.
+/// The value a field path's first name stands for.
 pub fn resolve_root(name: &str, ctx: &EvalContext<'_>) -> Value {
     if let Some(param) = ctx.params.get(name) {
         if let Some(value) = ctx.vars.get(name) {
@@ -225,11 +205,9 @@ pub fn resolve_root(name: &str, ctx: &EvalContext<'_>) -> Value {
     }
 }
 
-/// `_traverse_field(value, field)` where a dict is `_RequiredInputs` when `required_inputs`:
-/// a missing key raises instead of giving `None`. A present key holding null still gives `None`.
-/// The one dict a creation calculation builds fresh, a `merge(...)` result, is plain in Python
-/// and so returns `None` for its own missing keys: differences row 41 (merge results in
-/// creation calculations).
+/// [`traverse`], except that with `required_inputs` a missing key of a dict is an error. A
+/// present key holding null still gives `None`. A `merge(...)` result is a plain dict and so
+/// gives `None` for its own missing keys.
 pub(crate) fn traverse_required(value: &Value, field: &str, required_inputs: bool) -> EvalResult<Value> {
     if let (true, Value::Dict(map)) = (required_inputs, value) {
         if !map.contains_key(field) {
@@ -241,12 +219,12 @@ pub(crate) fn traverse_required(value: &Value, field: &str, required_inputs: boo
     Ok(traverse(value, field))
 }
 
-/// `_traverse_field(value, field)`.
+/// One field of a value, `None` when it has none.
 pub(crate) fn traverse(value: &Value, field: &str) -> Value {
     match value {
         Value::None => Value::None,
         Value::Dict(map) => map.get(field).cloned().unwrap_or(Value::None),
-        // `int(field)` of an identifier always fails, so a list or tuple gives None.
+        // A list's or tuple's field is never an index.
         Value::List(_) | Value::Tuple(_) => Value::None,
         Value::Object(object) => {
             if let Some((_, field_value)) = object.fields.iter().find(|(name, _)| *name == field) {
@@ -254,7 +232,7 @@ pub(crate) fn traverse(value: &Value, field: &str) -> Value {
             } else if object.methods.contains(&field) {
                 Value::Method(Arc::new(Method { owner: value.clone(), name: field.to_owned() }))
             } else {
-                // Dunder attributes are not modelled (`differences.md`).
+                // Dunder attributes are not modelled.
                 Value::None
             }
         }
@@ -273,7 +251,7 @@ pub(crate) fn traverse(value: &Value, field: &str) -> Value {
     }
 }
 
-/// `x.real`, `x.imag`, `x.numerator`, `x.denominator` of an `int`, `bool` or `float`.
+/// `x.real`, `x.imag`, `x.numerator` and `x.denominator` of a number.
 fn scalar_attribute(value: &Value, name: &str) -> Value {
     match (value, name) {
         (Value::Float(float), "real") => Value::Float(*float),
@@ -285,7 +263,6 @@ fn scalar_attribute(value: &Value, name: &str) -> Value {
     }
 }
 
-/// `_eval_field_access(node, ctx)`.
 fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>) -> EvalResult<Value> {
     let path = || segments.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join(".");
     let mut value = Value::None;
@@ -349,9 +326,8 @@ fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>)
 }
 
 /// The position an index names in a sequence of `len` items (negative from the end), or
-/// `None` when it is out of range (`IndexError`, which the caller turns into
-/// `FieldNotFoundError`). A float index is truncated with `int()` first; a float beyond `i64`
-/// cannot index anything, as in Python.
+/// `None` when it is out of range. A float index is truncated first; a float beyond `i64`
+/// can't index anything.
 fn sequence_index(idx: &Value, len: usize, message: &str, with_repr: bool) -> EvalResult<Option<usize>> {
     let int = match idx {
         Value::Float(float) => match ops::float_to_int(*float) {
@@ -390,7 +366,7 @@ fn unary(op: UnaryOp, operand: &Node, ctx: &EvalContext<'_>) -> EvalResult<Value
     }
 }
 
-/// `_check_numeric_op(op, left, right)`.
+/// Arithmetic refuses booleans, strings and null.
 fn check_numeric(symbol: &str, left: &Value, right: &Value) -> EvalResult<()> {
     let either = |test: fn(&Value) -> bool| test(left) || test(right);
     if either(|v| matches!(v, Value::Bool(_))) {
@@ -483,7 +459,7 @@ fn binary(op: BinaryOp, left: &Node, right: &Node, ctx: &EvalContext<'_>) -> Eva
     }
 }
 
-/// `float(value)` for the comparison operators: numbers only.
+/// A number as a float, for comparisons.
 #[allow(clippy::cast_precision_loss)]
 fn as_float(value: &Value) -> Option<f64> {
     match numeric(value)? {
@@ -492,7 +468,6 @@ fn as_float(value: &Value) -> Option<f64> {
     }
 }
 
-/// `_eval_comparison(op, left, right)`.
 fn comparison(op: BinaryOp, left: &Value, right: &Value) -> EvalResult<bool> {
     let symbol = op.symbol();
     match (left, right) {
@@ -545,7 +520,7 @@ fn comparison(op: BinaryOp, left: &Value, right: &Value) -> EvalResult<bool> {
     })
 }
 
-/// The `TypeError` Python raises when hashing a value for a dict lookup, if any.
+/// The `TypeError` hashing a value for a dict lookup raises, if any.
 fn unhashable(value: &Value) -> Option<EngineError> {
     match value {
         Value::List(_) | Value::Dict(_) => {
@@ -571,7 +546,6 @@ fn in_collection(left: &Value, collection: &Value) -> EvalResult<Option<bool>> {
     })
 }
 
-/// `_eval_membership(left, right)`.
 fn membership(left: &Value, right: &Value) -> EvalResult<bool> {
     if matches!(right, Value::None) {
         return Ok(false);
@@ -584,7 +558,6 @@ fn membership(left: &Value, right: &Value) -> EvalResult<bool> {
     })
 }
 
-/// `_eval_contains(left, right)`.
 fn contains(left: &Value, right: &Value) -> EvalResult<bool> {
     if matches!(left, Value::None) {
         return Ok(false);
@@ -600,38 +573,40 @@ fn contains(left: &Value, right: &Value) -> EvalResult<bool> {
     })
 }
 
-/// The Python signature of a sandboxed function, for its arity `TypeError`s.
+/// A function's parameters, for its arity `TypeError`s, whose wording 0.4.1 set.
 struct Signature {
-    /// The name Python reports (`_collection_length` for `len`).
+    /// The function name the message reports (`_collection_length` for `len`).
     reported: &'static str,
     parameters: &'static [&'static str],
-    /// Whether the evaluator passes `consume=` as a keyword argument.
+    /// Whether the call also passes the budget as a keyword argument.
     keyword_only: bool,
 }
 
-fn signature(name: &str) -> Option<Signature> {
-    let (reported, parameters, keyword_only): (&'static str, &'static [&'static str], bool) = match name {
-        "len" => ("_collection_length", &["value"], false),
-        "merge" => ("_merge_objects", &["original", "changes"], false),
-        "indices" => ("indices", &["stop"], false),
-        "portion" => ("portion", &["value", "start", "stop"], false),
-        "joined" => ("joined", &["first", "second"], false),
-        "replaced" => ("replaced", &["value", "index", "item"], false),
-        "without" => ("without", &["value", "removed"], false),
-        "occurrences" => ("occurrences", &["value", "item"], false),
-        "text" => ("text", &["value"], false),
-        "total" => ("total", &["value"], false),
-        "one" => ("one", &["value"], false),
-        "ordered" => ("ordered", &["value"], false),
-        "partitions" => ("partitions", &["items", "patterns", "sizes"], true),
-        "completions" => ("completions", &["items", "patterns", "sizes", "universe"], true),
-        _ => return None,
+fn signature(function: Function) -> Signature {
+    use Function as F;
+    let (reported, parameters, keyword_only): (&'static str, &'static [&'static str], bool) = match function {
+        F::Len => ("_collection_length", &["value"], false),
+        F::Merge => ("_merge_objects", &["original", "changes"], false),
+        F::Indices => ("indices", &["stop"], false),
+        F::Portion => ("portion", &["value", "start", "stop"], false),
+        F::Joined => ("joined", &["first", "second"], false),
+        F::Replaced => ("replaced", &["value", "index", "item"], false),
+        F::Without => ("without", &["value", "removed"], false),
+        F::Occurrences => ("occurrences", &["value", "item"], false),
+        F::Text => ("text", &["value"], false),
+        F::Total => ("total", &["value"], false),
+        F::One => ("one", &["value"], false),
+        F::Ordered => ("ordered", &["value"], false),
+        F::Partitions => ("partitions", &["items", "patterns", "sizes"], true),
+        F::Completions => ("completions", &["items", "patterns", "sizes", "universe"], true),
+        F::Max | F::Min | F::Abs | F::Floor | F::Ceil => {
+            unreachable!("numeric functions check their own arity")
+        }
     };
-    Some(Signature { reported, parameters, keyword_only })
+    Signature { reported, parameters, keyword_only }
 }
 
-/// CPython's `TypeError` for calling a Python function with the wrong number of positional
-/// arguments.
+/// The `TypeError` for a call with the wrong number of arguments.
 fn arity_error(signature: &Signature, given: usize) -> Option<EngineError> {
     let expected = signature.parameters.len();
     let plural = |n: usize| if n == 1 { "" } else { "s" };
@@ -650,7 +625,7 @@ fn arity_error(signature: &Signature, given: usize) -> Option<EngineError> {
     if given < expected {
         let missing: Vec<String> =
             signature.parameters[given..].iter().map(|name| format!("'{name}'")).collect();
-        // CPython: "'a'", "'a' and 'b'", "'a', 'b', and 'c'".
+        // "'a'", "'a' and 'b'", "'a', 'b', and 'c'".
         let names = match missing.as_slice() {
             [only] => only.clone(),
             [first, second] => format!("{first} and {second}"),
@@ -667,16 +642,10 @@ fn arity_error(signature: &Signature, given: usize) -> Option<EngineError> {
     None
 }
 
-/// `_eval_function(node, ctx)`.
-fn call(name: &str, args: &[Node], ctx: &EvalContext<'_>) -> EvalResult<Value> {
-    if !function_whitelist().contains(&name) {
-        return Err(expression_error(format!(
-            "Function '{name}' is not available. Available: {}.",
-            function_whitelist().join(", ")
-        )));
-    }
+fn call(function: Function, args: &[Node], ctx: &EvalContext<'_>) -> EvalResult<Value> {
+    let name = function.name();
     let values = args.iter().map(|arg| evaluate(arg, ctx)).collect::<EvalResult<Vec<_>>>()?;
-    if matches!(name, "max" | "min" | "abs" | "floor" | "ceil") {
+    if matches!(function, Function::Max | Function::Min | Function::Abs | Function::Floor | Function::Ceil) {
         for (index, value) in values.iter().enumerate() {
             let position = index + 1;
             match value {
@@ -697,21 +666,22 @@ fn call(name: &str, args: &[Node], ctx: &EvalContext<'_>) -> EvalResult<Value> {
             }
         }
     }
-    match apply(name, &values, ctx.budget) {
+    match apply(function, &values, ctx.budget) {
         Ok(value) => Ok(value),
-        // The budget's RuntimeError passes through, as in Python. So does the 64-bit refusal,
-        // which is not Python behaviour and so is not dressed as a Python call error.
+        // The budget's RuntimeError passes through, and so does the 64-bit refusal, which is
+        // Sylvia's own and so is not dressed as a call error.
         Err(error) if error.kind == ErrorKind::RuntimeError => Err(error.into()),
         Err(error) if error.message == sylvia_base::text::INT_RANGE_MESSAGE => Err(error.into()),
         Err(error) => Err(expression_error(format!("Error calling {name}(): {}", error.message))),
     }
 }
 
-fn apply(name: &str, args: &[Value], budget: Option<&ExecutionBudget>) -> Result<Value, EngineError> {
-    match name {
-        "max" => extreme(args, Order::Gt, "max"),
-        "min" => extreme(args, Order::Lt, "min"),
-        "abs" => {
+fn apply(function: Function, args: &[Value], budget: Option<&ExecutionBudget>) -> Result<Value, EngineError> {
+    use Function as F;
+    match function {
+        F::Max => extreme(args, Order::Gt, "max"),
+        F::Min => extreme(args, Order::Lt, "min"),
+        F::Abs => {
             let [value] = args else {
                 return Err(EngineError::type_error(format!(
                     "abs() takes exactly one argument ({} given)",
@@ -727,17 +697,18 @@ fn apply(name: &str, args: &[Value], budget: Option<&ExecutionBudget>) -> Result
                 ))),
             }
         }
-        "floor" | "ceil" => {
+        F::Floor | F::Ceil => {
             let [value] = args else {
                 return Err(EngineError::type_error(format!(
-                    "math.{name}() takes exactly one argument ({} given)",
+                    "math.{}() takes exactly one argument ({} given)",
+                    function.name(),
                     args.len()
                 )));
             };
             match value {
                 Value::Int(int) => Ok(Value::Int(*int)),
                 Value::Float(float) => {
-                    let rounded = if name == "floor" { float.floor() } else { float.ceil() };
+                    let rounded = if function == F::Floor { float.floor() } else { float.ceil() };
                     ops::float_to_int(rounded).map(Value::Int)
                 }
                 other => {
@@ -746,37 +717,36 @@ fn apply(name: &str, args: &[Value], budget: Option<&ExecutionBudget>) -> Result
             }
         }
         _ => {
-            let signature = signature(name).expect("a whitelisted function");
-            if let Some(error) = arity_error(&signature, args.len()) {
+            if let Some(error) = arity_error(&signature(function), args.len()) {
                 return Err(error);
             }
-            match (name, args) {
-                ("len", [value]) => match value {
+            match (function, args) {
+                (F::Len, [value]) => match value {
                     Value::List(items) | Value::Tuple(items) => Ok(Value::Int(len(items.len()))),
                     Value::Dict(map) => Ok(Value::Int(len(map.len()))),
                     Value::Str(text) => Ok(Value::Int(len(text.chars().count()))),
                     _ => Err(EngineError::type_error("len() requires an array, object or string")),
                 },
-                ("merge", [Value::Dict(original), Value::Dict(changes)]) => {
+                (F::Merge, [Value::Dict(original), Value::Dict(changes)]) => {
                     let mut merged = (**original).clone();
                     for (key, value) in changes.iter() {
                         merged.insert(key.clone(), value.clone());
                     }
                     Ok(Value::dict(merged))
                 }
-                ("merge", _) => Err(EngineError::value("merge requires two objects")),
-                ("indices", [stop]) => coll::indices(stop),
-                ("portion", [value, start, stop]) => coll::portion(value, start, stop),
-                ("joined", [first, second]) => coll::joined(first, second),
-                ("replaced", [value, index, item]) => coll::replaced(value, index, item),
-                ("without", [value, removed]) => coll::without(value, removed),
-                ("occurrences", [value, item]) => coll::occurrences(value, item),
-                ("text", [value]) => coll::text(value),
-                ("total", [value]) => coll::total(value),
-                ("one", [value]) => Ok(coll::one(value)),
-                ("ordered", [value]) => coll::ordered(value),
-                ("partitions", [items, patterns, sizes]) => coll::partitions(items, patterns, sizes, budget),
-                ("completions", [items, patterns, sizes, universe]) => {
+                (F::Merge, _) => Err(EngineError::value("merge requires two objects")),
+                (F::Indices, [stop]) => coll::indices(stop),
+                (F::Portion, [value, start, stop]) => coll::portion(value, start, stop),
+                (F::Joined, [first, second]) => coll::joined(first, second),
+                (F::Replaced, [value, index, item]) => coll::replaced(value, index, item),
+                (F::Without, [value, removed]) => coll::without(value, removed),
+                (F::Occurrences, [value, item]) => coll::occurrences(value, item),
+                (F::Text, [value]) => coll::text(value),
+                (F::Total, [value]) => coll::total(value),
+                (F::One, [value]) => Ok(coll::one(value)),
+                (F::Ordered, [value]) => coll::ordered(value),
+                (F::Partitions, [items, patterns, sizes]) => coll::partitions(items, patterns, sizes, budget),
+                (F::Completions, [items, patterns, sizes, universe]) => {
                     coll::completions(items, patterns, sizes, universe, budget)
                 }
                 _ => unreachable!("arity checked"),
@@ -789,8 +759,8 @@ fn len(count: usize) -> i64 {
     i64::try_from(count).expect("length fits in i64")
 }
 
-/// `max(*args)` / `min(*args)`: one argument is iterated, several are compared; the first of
-/// equal extremes wins.
+/// `max(...)` / `min(...)`: one argument is iterated, several are compared; the first of equal
+/// extremes wins.
 fn extreme(args: &[Value], order: Order, name: &str) -> Result<Value, EngineError> {
     let items: Vec<Value> = match args {
         [] => {
@@ -842,7 +812,7 @@ mod tests {
 
     #[test]
     fn nan_membership_compares_by_value() {
-        // Python's `in` would find the very same NaN object by identity (differences.md).
+        // `in` doesn't find a NaN by identity: it compares by value, and a NaN equals nothing.
         let mut vars = Dict::new();
         vars.insert("_nan".into(), Value::Float(f64::NAN));
         vars.insert("_l".into(), Value::list(vec![Value::Float(f64::NAN)]));

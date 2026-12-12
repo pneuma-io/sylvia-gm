@@ -1,6 +1,6 @@
 [package]
 name = "sylvia-engine"
-description = "Lane 2: ruleset interpreter, expressions, effects, procedures, dice, spatial engine, state bridge"
+description = "Ruleset interpreter, expressions, effects, procedures, dice, spatial engine, state bridge"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -28,6 +28,9 @@ num-traits.workspace = true
 hex.workspace = true
 # The recorded spatial runs are kept gzipped (`tests/spatial_runs.rs`).
 flate2.workspace = true
+# Property tests of rewritten dice-expression, expression and spatial code: it never panics,
+# round-trips, and matches the code it replaced on generated input.
+proptest = "1"
 
 [features]
 # Vector tooling only: `exec::handlers::with_identity_shuffle_for_vectors`, which leaves `shuffle` in

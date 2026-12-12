@@ -18,7 +18,7 @@ mod tests {
         let cases: [(&str, &str, usize, Option<usize>); 10] = [
             ("The Kelvin \u{212a} is cold", "kelvin k", 0, Some(4)),
             ("\u{17f}top sTop", "STOP", 0, Some(0)),
-            // Dotless and dotted i fold apart (Unicode simple folding; 0.4.1 matched them).
+            // Dotless and dotted i fold apart (Unicode simple folding).
             ("dotless \u{131} I i", "I", 8, Some(10)),
             ("\u{b5} micro \u{3bc}", "\u{39c}", 0, Some(0)),
             ("\u{1c5} \u{1c6} \u{1c4}", "\u{1c6}", 0, Some(0)),

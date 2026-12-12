@@ -1,21 +1,32 @@
 // @ts-check
-(function (root, factory) {
+(function (/** @type {any} */ root, /** @type {(root: any) => any} */ factory) {
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.SylviaShotPlayback = api;
-})(typeof window !== 'undefined' ? window : globalThis, function (root) {
+})(typeof window !== 'undefined' ? window : globalThis, function (/** @type {any} */ root) {
   'use strict';
+  /**
+   * @typedef {{ waveform: string, frequency: number, end_frequency: number, duration_ms: number, volume: number }} Sound
+   * @typedef {{ color: string, sound: Sound | null }} CueStyle
+   * @typedef {{ map_id: string, origin: number[], destination: number[], delay_ms: number, miss: boolean,
+   *   contacts: { point: number[], cue: string }[], style: { color: string, width: number, travel_ms: number,
+   *   impact_ms: number, fire_sound: Sound | null, cues: Record<string, CueStyle> } }} Cue
+   * @typedef {{ id: string, start_ms: number, cue: Cue }} ActiveCue
+   * @typedef {{ visual: string, volume: number, muted: boolean }} Preferences
+   */
 
   const STORAGE_KEY = 'sylvia-gm-shot-effects-v1';
   const CONTACT_KINDS = new Set(['character', 'cover', 'stop', 'penetration']);
   const WAVEFORMS = new Set(['noise', 'sine', 'triangle']);
 
+  /** @param {unknown} value @param {number} minimum @param {number} maximum */
   function finite(value, minimum, maximum) {
     if (value === null || value === undefined || typeof value === 'boolean' || value === '') return null;
     const number = Number(value);
     return Number.isFinite(number) && number >= minimum && number <= maximum ? number : null;
   }
 
+  /** @param {unknown} value @returns {number[] | null} */
   function point(value) {
     if (!Array.isArray(value) || value.length !== 3) return null;
     if (value.some((item) => typeof item !== 'number')) return null;
@@ -23,10 +34,12 @@
     return result.every(Number.isFinite) ? result : null;
   }
 
+  /** @param {unknown} value */
   function color(value) {
     return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : null;
   }
 
+  /** @param {any} value @returns {Sound | null | undefined} */
   function sound(value) {
     if (value === null) return null;
     if (!value || typeof value !== 'object' || !WAVEFORMS.has(value.waveform)) return undefined;
@@ -37,9 +50,10 @@
       duration_ms: finite(value.duration_ms, 10, 500),
       volume: finite(value.volume, 0, 1),
     };
-    return Object.values(result).some((item) => item === null) ? undefined : result;
+    return Object.values(result).some((item) => item === null) ? undefined : /** @type {Sound} */ (result);
   }
 
+  /** @param {any} value @returns {Cue | null} */
   function cue(value) {
     if (!value || typeof value !== 'object' || typeof value.map_id !== 'string' || !value.map_id) return null;
     const origin = point(value.origin);
@@ -49,6 +63,7 @@
     if (!origin || !destination || delay === null || !style || typeof style !== 'object') return null;
     const fireSound = sound(style.fire_sound);
     if (fireSound === undefined) return null;
+    /** @type {Record<string, CueStyle>} */
     const styles = {};
     if (!style.cues || typeof style.cues !== 'object') return null;
     for (const kind of CONTACT_KINDS) {
@@ -87,9 +102,10 @@
       result.style.travel_ms === null ||
       result.style.impact_ms === null
       ? null
-      : result;
+      : /** @type {Cue} */ (result);
   }
 
+  /** @param {any} storage @returns {Preferences} */
   function defaultPreferences(storage) {
     const reduced =
       root && typeof root.matchMedia === 'function' && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -109,6 +125,7 @@
     };
   }
 
+  /** @param {unknown} value */
   function copy(value) {
     return JSON.parse(JSON.stringify(value));
   }
@@ -118,15 +135,21 @@
    *   cancel?: (id: any) => void, audio?: any }} [options]
    */
   function create({ storage, now = Date.now, schedule = setTimeout, cancel = clearTimeout, audio } = {}) {
+    /** @type {string | null} */
     let scope = null;
     let revision = 0;
+    /** @type {ActiveCue[]} */
     let active = [];
     let preferences = defaultPreferences(storage);
     let child = false;
     let unlocked = false;
+    /** @type {any} */
     let context = null;
+    /** @type {Set<string>} */
     const actions = new Set();
+    /** @type {Set<any>} */
     const timers = new Set();
+    /** @type {Set<{ stop(): void }>} */
     const sounds = new Set();
 
     function stopSounds() {
@@ -151,6 +174,7 @@
       active = active.filter((item) => at < item.start_ms + item.cue.style.travel_ms + item.cue.style.impact_ms);
     }
 
+    /** @param {Sound} spec @param {number} volume @param {number} [delay] @param {number | null} [audioAnchor] */
     function synthesize(spec, volume, delay = 0, audioAnchor = null) {
       if (audio && typeof audio.play === 'function') return audio.play(spec, volume) || null;
       const AudioContext = root && (root.AudioContext || root.webkitAudioContext);
@@ -197,6 +221,7 @@
       };
     }
 
+    /** @param {Sound | null} spec @param {number} [delay] @param {number | null} [audioAnchor] */
     function play(spec, delay = 0, audioAnchor = null) {
       if (child || !unlocked || preferences.muted || preferences.volume === 0 || !spec) return;
       let handle;
@@ -215,6 +240,7 @@
     }
 
     // Native starts use the audio clock so map redraws cannot bunch overdue timer callbacks.
+    /** @param {Sound | null} spec @param {number} delay @param {number | null} [audioAnchor] */
     function queueSound(spec, delay, audioAnchor = null) {
       if (!spec || child) return;
       if (!audio && audioAnchor !== null) {
@@ -231,6 +257,10 @@
       timers.add(timer);
     }
 
+    /**
+     * @param {string} id @param {Cue} value @param {number} start @param {boolean} withAudio
+     * @param {number | null} [audioAnchor] @param {number | null} [audioDelay]
+     */
     function addCue(id, value, start, withAudio, audioAnchor = null, audioDelay = null) {
       active.push({ id, start_ms: start, cue: value });
       const remaining = start - now();
@@ -256,6 +286,7 @@
       scheduleExpiry(value, start);
     }
 
+    /** @param {Cue} value @param {number} start */
     function scheduleExpiry(value, start) {
       const lifetime = Math.max(0, start + value.style.travel_ms + value.style.impact_ms - now());
       const timer = schedule(() => {
@@ -265,6 +296,7 @@
       timers.add(timer);
     }
 
+    /** @param {unknown} nextScope @param {number} baseline */
     function enter(nextScope, baseline) {
       if (typeof nextScope !== 'string' || !nextScope || !Number.isSafeInteger(baseline) || baseline < 0) return false;
       if (scope === nextScope) {
@@ -286,6 +318,7 @@
       revision = 0;
     }
 
+    /** @param {unknown} recordScope @param {number} recordRevision @param {any} records */
     function ingest(recordScope, recordRevision, records) {
       if (
         recordScope !== scope ||
@@ -310,7 +343,7 @@
         actions.add(record.action_id);
         revision = record.revision;
         if (!Array.isArray(record.shots)) continue;
-        record.shots.forEach((raw, index) => {
+        record.shots.forEach((/** @type {unknown} */ raw, /** @type {number} */ index) => {
           const value = cue(raw);
           if (value)
             addCue(`${record.action_id}:${index}`, value, received + value.delay_ms, true, audioAnchor, value.delay_ms);
@@ -325,6 +358,7 @@
       return { scope, revision, active: copy(active), preferences: copy(preferences) };
     }
 
+    /** @param {any} packet */
     function receive(packet) {
       if (
         !packet ||
@@ -349,7 +383,7 @@
         volume: finite(incomingPreferences.volume, 0, 1) ?? 0.5,
         muted: incomingPreferences.muted === true,
       };
-      packet.active.forEach((item) => {
+      packet.active.forEach((/** @type {any} */ item) => {
         const value = cue(item && item.cue);
         const start = finite(item && item.start_ms, 0, Number.MAX_SAFE_INTEGER);
         if (
@@ -364,6 +398,7 @@
       return true;
     }
 
+    /** @param {any} patch */
     function configure(patch) {
       if (!patch || typeof patch !== 'object') return copy(preferences);
       const next = { ...preferences };
@@ -383,6 +418,7 @@
       return copy(preferences);
     }
 
+    /** @param {(point: number[]) => unknown} projectPoint @param {number[]} value @returns {[number, number] | null} */
     function project(projectPoint, value) {
       let result;
       try {
@@ -396,19 +432,23 @@
       return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
     }
 
+    /** @param {number} value */
     function number(value) {
       return Number(value.toFixed(3));
     }
     // Deterministic per-cue variation (spark angles) so a redrawn frame keeps the same pixels.
+    /** @param {unknown} text */
     function seeded(text) {
       let state = 0;
       for (const character of String(text)) state = (state * 31 + character.charCodeAt(0)) >>> 0;
       return () => (state = (state * 1664525 + 1013904223) >>> 0) / 4294967296;
     }
+    /** @param {number[]} location @param {number} radius @param {string} stroke @param {number} width @param {number} opacity */
     function circle(location, radius, stroke, width, opacity, extra = '') {
       return `<circle cx="${number(location[0])}" cy="${number(location[1])}" r="${number(radius)}" fill="none" stroke="${stroke}" stroke-width="${number(width)}" opacity="${number(opacity)}"${extra}/>`;
     }
 
+    /** @param {string} kind @param {number[]} location @param {CueStyle} style @param {number} width @param {number} opacity */
     function marker(kind, location, style, width, opacity) {
       const radius = width * 2;
       if (kind === 'character') return circle(location, radius, style.color, width, opacity, ' data-cue="character"');
@@ -427,6 +467,7 @@
       return `<path d="M ${number(location[0] - radius)} ${number(location[1] - radius)} L ${number(location[0] + radius)} ${number(location[1] + radius)} M ${number(location[0] + radius)} ${number(location[1] - radius)} L ${number(location[0] - radius)} ${number(location[1] + radius)}" fill="none" stroke="${style.color}" stroke-width="${number(width)}" opacity="${number(opacity)}" data-cue="penetration"/>`;
     }
 
+    /** @param {unknown} mapId @param {any} projectPoint */
     function frame(mapId, projectPoint, at = now()) {
       if (
         preferences.visual === 'off' ||
@@ -436,13 +477,15 @@
       )
         return '';
       prune(at);
+      /** @type {string[]} */
       const markup = [];
       active
         .filter((item) => item.cue.map_id === mapId && at >= item.start_ms)
         .forEach((item) => {
           const value = item.cue;
           const route = [value.origin, ...value.contacts.map((contact) => contact.point), value.destination];
-          const screen = route.map((location) => project(projectPoint, location));
+          // Every point projects, or the cue is skipped just below.
+          const screen = /** @type {[number, number][]} */ (route.map((location) => project(projectPoint, location)));
           if (screen.some((location) => !location)) return;
           const lengths = route
             .slice(1)
@@ -473,7 +516,7 @@
             .slice(1)
             .map((location, index) => Math.hypot(location[0] - screen[index][0], location[1] - screen[index][1]));
           const screenTotal = screenLengths.reduce((sum, length) => sum + length, 0) || 1;
-          const pointAt = (distance) => {
+          const pointAt = (/** @type {number} */ distance) => {
             let left = Math.max(0, Math.min(total, distance));
             for (let index = 0; index < lengths.length; index += 1) {
               if (left <= lengths[index] || index === lengths.length - 1) {
