@@ -4,6 +4,7 @@
 use crate::spatial_preview::project_spatial_preview;
 use crate::tactical_grid::{project_coordinate_map, project_tactical_grid, StatePaths, TacticalGridError};
 use sylvia_base::{Json, JsonMap};
+use sylvia_domain::package_library::Renderer;
 use sylvia_engine::spatial::{SpatialEngine, SpatialError};
 
 /// `surface[key]`, a `KeyError` when it is missing.
@@ -35,7 +36,7 @@ pub fn segment_preview(
     }
     // Without an actor reference every body's occupied space is unavailable, whatever the widths'
     // source, and the presentation never shows it, so the coordinate map needs no state paths.
-    let projected = if item(surface, "renderer")? == "coordinate_map" {
+    let projected = if Renderer::named(Some(item(surface, "renderer")?)) == Some(Renderer::CoordinateMap) {
         project_coordinate_map(data, None, &StatePaths::none())?
     } else {
         project_tactical_grid(data)?

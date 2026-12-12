@@ -13,6 +13,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, ActionStatus, LifecycleState, PackageRole, WriterRole};
 use sylvia_domain::json_read::is_set;
 use sylvia_domain::json_read::same_value;
+use sylvia_domain::package_library::Renderer;
 use sylvia_domain::panel_layout::{parse_panel_layout, PANEL_LAYOUT_BYTE_LIMIT, PANEL_LAYOUT_PATH};
 use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
 use sylvia_domain::DomainError;
@@ -95,14 +96,14 @@ fn project_surface_data(
             continue;
         }
         let source = source.unwrap_or(Json::Null);
-        let renderer = surface.get("renderer").and_then(Json::as_str).map(str::to_owned);
+        let renderer = Renderer::named(surface.get("renderer"));
         let (mut data, state_paths) = crate::tactical_grid::resolve_surface_source_with_state_paths(
             &source,
             &state.state,
             &state.participants,
         )?;
         let mut spec = surface;
-        if renderer.as_deref() == Some("piece_table") {
+        if renderer == Some(Renderer::PieceTable) {
             let declared = decision_scope_declaration(store, state)?;
             let viewers = crate::decision_scope::player_viewer_ids(state, declared.as_ref());
             let mut action_ids = std::collections::BTreeSet::new();
@@ -124,15 +125,15 @@ fn project_surface_data(
             }
             spec.shift_remove("source");
         }
-        if let Some(kind @ ("tactical_grid" | "coordinate_map")) = renderer.as_deref() {
-            if kind == "coordinate_map" {
+        if let Some(kind) = renderer.filter(|renderer| renderer.is_map()) {
+            if kind == Renderer::CoordinateMap {
                 if let Json::Object(map) = &data {
                     if map.get("enabled").is_some_and(|enabled| enabled != &Json::Bool(true)) {
                         continue;
                     }
                 }
             }
-            let result = if kind == "coordinate_map" {
+            let result = if kind == Renderer::CoordinateMap {
                 crate::tactical_grid::coordinate_actor_reference(spec.get("actions").unwrap_or(&Json::Null))
                     .and_then(|actor| {
                         crate::tactical_grid::project_coordinate_map(&data, actor.as_deref(), &state_paths)
@@ -164,7 +165,7 @@ fn project_surface_data(
     let visible = crate::network_graph::visible_physical_entity_ids(&as_json)?;
     let mut safe: Vec<Json> = Vec::new();
     for mut surface in projected {
-        if surface.get("renderer").and_then(Json::as_str) == Some("network_graph") {
+        if Renderer::named(surface.get("renderer")) == Some(Renderer::NetworkGraph) {
             match crate::network_graph::project_network_graph(
                 surface.get("data").unwrap_or(&Json::Null),
                 &visible,
@@ -358,7 +359,7 @@ fn panels_on(
     let mut specialised = false;
     for surface in &linked_surfaces {
         // `renderer == "inventory" or (binding is not None and surface["id"] == ...)`.
-        let bound = surface.get("renderer").and_then(Json::as_str) == Some("inventory")
+        let bound = Renderer::named(surface.get("renderer")) == Some(Renderer::Inventory)
             || match &binding {
                 Some(binding) => {
                     same_value(&surface_id(surface)?, binding.get("surface_id").unwrap_or(&Json::Null))
