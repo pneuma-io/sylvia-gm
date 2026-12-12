@@ -1,5 +1,5 @@
-//! `provider/_model_facts.py`: documented model facts keyed by service and exact model
-//! identity. The tables are generated from the Python reference (`generate_tables.py`).
+//! Documented model facts keyed by service and exact model identity, listed in
+//! `model_facts_table.rs`.
 
 #[rustfmt::skip]
 #[path = "model_facts_table.rs"]
