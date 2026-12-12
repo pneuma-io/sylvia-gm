@@ -1,6 +1,6 @@
-//! `str.splitlines()`: Python's line boundaries, wider than Rust's `lines()`.
+//! Splitting text into lines at every Unicode line boundary, wider than Rust's `lines()`.
 
-/// Whether `c` ends a line for `str.splitlines()`. `\r\n` is one boundary.
+/// Whether `c` ends a line. `\r\n` is one boundary.
 fn is_boundary(c: char) -> bool {
     matches!(
         c,
@@ -8,7 +8,7 @@ fn is_boundary(c: char) -> bool {
     )
 }
 
-/// `text.splitlines()` (without `keepends`): no empty last line after a final boundary.
+/// The lines without their boundaries; no empty last line after a final boundary.
 pub fn splitlines(text: &str) -> Vec<&str> {
     let mut lines = Vec::new();
     let mut start = 0;
@@ -30,8 +30,7 @@ pub fn splitlines(text: &str) -> Vec<&str> {
     lines
 }
 
-/// `text.splitlines(keepends=True)`: each line with its boundary; the pieces join back to
-/// `text`.
+/// Each line with its boundary; the pieces join back to `text`.
 pub fn splitlines_keepends(text: &str) -> Vec<&str> {
     let mut lines = Vec::new();
     let mut start = 0;

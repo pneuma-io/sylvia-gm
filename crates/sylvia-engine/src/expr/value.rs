@@ -1,11 +1,11 @@
-//! The Python values an expression reads and produces.
+//! The values an expression reads and produces.
 //!
 //! The evaluator works on what the runtime puts in its context: JSON-shaped state and
-//! definitions (all dict keys are strings in every shipped package), tuples (`RollResult.results`),
-//! the dice result dataclasses, and the attributes `getattr` finds on `str`, `int`, `float` and
-//! `bool` (`x.real`, `x.upper`). Containers are reference-counted, so passing a large definitions
-//! table around does not copy it. Integers are `i64`; anything beyond is refused
-//! (`differences.md` row 5).
+//! definitions (every dict key is a string), tuples (roll results), the dice result objects, and
+//! the attributes found on text and numbers (`x.real`, `x.upper`). Type names, `repr` text and
+//! truthiness follow Python's, because Ruleset authors and the model read them in messages.
+//! Containers are reference-counted, so passing a large definitions table around does not copy
+//! it. Integers are `i64`; anything beyond is refused.
 
 use crate::dice::{CheckResult, HungerPoolResult, PoolResult, RollResult};
 use indexmap::IndexMap;
@@ -14,56 +14,43 @@ use sylvia_base::json::float_repr;
 use sylvia_base::text::repr as str_repr;
 use sylvia_base::Json;
 
-/// A Python `dict` with string keys, in insertion order.
+/// String keys in insertion order.
 pub type Dict = IndexMap<String, Value>;
 
-/// One Python value.
+/// One expression value.
 #[derive(Debug, Clone)]
 pub enum Value {
-    /// `None`.
     None,
-    /// `bool`.
     Bool(bool),
-    /// `int` within `i64`.
     Int(i64),
-    /// `float`.
     Float(f64),
-    /// `str`.
     Str(Arc<str>),
-    /// `list`.
     List(Arc<Vec<Value>>),
-    /// `tuple`.
     Tuple(Arc<Vec<Value>>),
-    /// `dict`.
     Dict(Arc<Dict>),
-    /// A dataclass instance (the dice results).
+    /// A dice result object.
     Object(Arc<Object>),
-    /// A bound method found by attribute access. Python can only compare, test and print it.
+    /// A bound method found by attribute access. It can only be compared, tested and printed.
     Method(Arc<Method>),
 }
 
-/// A frozen dataclass instance: its class name and fields in declaration order.
+/// A read-only result object: its class name and fields in declaration order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Object {
-    /// `type(value).__name__`.
     pub class: &'static str,
-    /// `(name, value)` for each dataclass field.
     pub fields: Vec<(&'static str, Value)>,
-    /// The class's public methods (`to_dict`).
     pub methods: &'static [&'static str],
 }
 
 /// A bound method: `<owner>.<name>`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Method {
-    /// The value the method is bound to.
     pub owner: Value,
-    /// The method's name.
     pub name: String,
 }
 
 impl PartialEq for Value {
-    /// Structural equality for tests. Python's `==` is [`py_eq`].
+    /// Structural equality for tests; the language's `==` is [`py_eq`].
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::None, Self::None) => true,
@@ -83,27 +70,22 @@ impl PartialEq for Value {
 }
 
 impl Value {
-    /// A `str`.
     pub fn str(text: impl Into<Arc<str>>) -> Self {
         Self::Str(text.into())
     }
 
-    /// A `list`.
     pub fn list(items: Vec<Value>) -> Self {
         Self::List(Arc::new(items))
     }
 
-    /// A `tuple`.
     pub fn tuple(items: Vec<Value>) -> Self {
         Self::Tuple(Arc::new(items))
     }
 
-    /// A `dict`.
     pub fn dict(map: Dict) -> Self {
         Self::Dict(Arc::new(map))
     }
 
-    /// `type(value).__name__`.
     pub fn type_name(&self) -> &'static str {
         match self {
             Self::None => "NoneType",
@@ -122,7 +104,7 @@ impl Value {
         }
     }
 
-    /// The items of a `list` or `tuple`.
+    /// The items of a list or tuple.
     pub fn sequence(&self) -> Option<&[Value]> {
         match self {
             Self::List(items) | Self::Tuple(items) => Some(items),
@@ -130,12 +112,11 @@ impl Value {
         }
     }
 
-    /// Whether the value is `int` or `float` (not `bool`).
+    /// An int or float (not a bool).
     pub fn is_number(&self) -> bool {
         matches!(self, Self::Int(_) | Self::Float(_))
     }
 
-    /// `repr(value)`.
     pub fn repr(&self) -> String {
         let mut out = String::new();
         self.write_repr(&mut out);
@@ -194,8 +175,7 @@ impl Value {
                     method.owner.write_repr(out);
                     out.push('>');
                 }
-                // CPython prints the object's address here, which no two runs share
-                // (`differences.md`).
+                // Python prints the object's address here, which no two runs share.
                 owner => out.push_str(&format!(
                     "<built-in method {} of {} object>",
                     method.name,
@@ -205,7 +185,7 @@ impl Value {
         }
     }
 
-    /// `str(value)`: the text itself for a `str`, otherwise `repr`.
+    /// The text itself for a string, otherwise `repr`.
     pub fn to_str(&self) -> String {
         match self {
             Self::Str(text) => text.to_string(),
@@ -213,7 +193,7 @@ impl Value {
         }
     }
 
-    /// `bool(value)` as `_to_bool` decides it.
+    /// Empty containers, zero, empty text and null are false.
     pub fn truthy(&self) -> bool {
         match self {
             Self::None => false,
@@ -227,7 +207,7 @@ impl Value {
         }
     }
 
-    /// The value of a JSON document as `json.loads` gives it to Python.
+    /// A JSON document as a value.
     pub fn from_json(json: &Json) -> Self {
         match json {
             Json::Null => Self::None,
@@ -254,7 +234,7 @@ fn write_items(out: &mut String, items: &[Value]) {
     }
 }
 
-/// `repr(float)`, including `inf`, `-inf` and `nan`.
+/// A float's `repr`, including `inf`, `-inf` and `nan`.
 pub fn float_text(value: f64) -> String {
     if value.is_nan() {
         "nan".to_owned()
@@ -340,12 +320,11 @@ impl From<&HungerPoolResult> for Value {
     }
 }
 
-/// Python's `==`.
+/// The language's `==`.
 ///
-/// `int`, `float` and `bool` compare by numeric value (`1 == 1.0 == True`); a `list` never
-/// equals a `tuple`; dicts compare by keys and values regardless of order; dataclasses compare
-/// field by field within one class. Python's `in` also matches the very same object first,
-/// which only differs for a NaN.
+/// Ints, floats and bools compare by numeric value (`1 == 1.0 == true`); a list never equals a
+/// tuple; dicts compare by keys and values regardless of order; result objects compare field by
+/// field within one class. A NaN never equals itself, even inside `in`.
 pub fn py_eq(left: &Value, right: &Value) -> bool {
     use Value as V;
     match (left, right) {
@@ -369,16 +348,14 @@ pub fn py_eq(left: &Value, right: &Value) -> bool {
     }
 }
 
-/// An `int` (or `bool`) or `float`, for arithmetic and comparison.
+/// An int (or bool) or float, for arithmetic and comparison.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Numeric {
-    /// `int` / `bool`.
     Int(i64),
-    /// `float`.
     Float(f64),
 }
 
-/// The number a value stands for: `bool` counts as `int`.
+/// The number a value stands for: a bool counts as an int.
 pub fn numeric(value: &Value) -> Option<Numeric> {
     match value {
         Value::Bool(flag) => Some(Numeric::Int(i64::from(*flag))),
@@ -388,13 +365,13 @@ pub fn numeric(value: &Value) -> Option<Numeric> {
     }
 }
 
-/// Exact `==` between an int and a float, as Python compares them.
+/// Exact `==` between an int and a float.
 fn numeric_eq(a: Numeric, b: Numeric) -> bool {
     numeric_cmp(a, b) == Some(std::cmp::Ordering::Equal)
 }
 
-/// Exact ordering between numbers, as Python compares `int` with `float` (no rounding of the
-/// integer); `None` when a NaN is involved.
+/// Exact ordering between numbers, with no rounding of an int compared with a float; `None`
+/// when a NaN is involved.
 pub fn numeric_cmp(a: Numeric, b: Numeric) -> Option<std::cmp::Ordering> {
     use std::cmp::Ordering;
     match (a, b) {

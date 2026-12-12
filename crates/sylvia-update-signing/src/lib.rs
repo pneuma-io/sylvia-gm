@@ -1,7 +1,7 @@
-//! In-app update signing (#615): the release signing key's file, the trust list a build pins,
-//! and signed update manifests. Maintainer tooling only: `cargo xtask` uses it to make the key and
-//! sign a release, and the owner's tests use it to sign test releases. Nothing here ships, and
-//! the shipped owner never depends on it (check.sh refuses a shipped graph that does).
+//! In-app update signing: the release signing key's file, the trust list a build pins, and
+//! signed update manifests. Maintainer tooling only: `cargo xtask` uses it to make the key and
+//! sign a release, and the owner's tests use it to sign test releases. Nothing here ships
+//! (`cargo xtask owner-features`).
 //!
 //! - **Signature:** Ed25519 over the canonical JSON (`sylvia_base::json::canonical_bytes`) of a
 //!   manifest's `signed` object, base64 in the envelope `{"key_id", "signature", "signed"}`. That
@@ -13,6 +13,8 @@
 //!   version 1 form, the seed alone: OpenSSL 3.0 (Ubuntu 24.04) refuses the version 2 form that
 //!   also carries the public key. An unencrypted key file is refused.
 //! - **Trust list:** `crates/sylvia-owner/trusted-update-keys.json`, the keys a build accepts.
+
+#![warn(unreachable_pub)]
 
 use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
 use pkcs8::pkcs5::{pbes2, scrypt};
@@ -98,12 +100,10 @@ impl ReleaseKey {
         Self { key: SigningKey::from_bytes(&seed) }
     }
 
-    /// The 32-byte public key.
     pub fn public_key(&self) -> [u8; 32] {
         self.key.verifying_key().to_bytes()
     }
 
-    /// The derived key id.
     pub fn key_id(&self) -> String {
         key_id(&self.public_key())
     }

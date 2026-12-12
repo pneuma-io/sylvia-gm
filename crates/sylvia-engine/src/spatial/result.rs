@@ -1,10 +1,10 @@
-//! `spatial/_interface.py`: result admission (`admit_spatial_result` and the intersection and
-//! reference shapes it checks).
+//! Result admission, with the intersection and reference shapes it checks.
 
+use super::kind::{ObjectKind, QueryKind};
 use super::query::{grid_cell_counts, scene_bounds};
 use super::scene::{
     array, boolean, capture_payload, cell, choice, coordinate, float, floats, identity, integer, metadata,
-    number, object, reject, Admit, CROSS_MAP, MAX_ENTITIES, MAX_GEOMETRY, MAX_TOTAL_CELLS,
+    number, object, object_kind, reject, Admit, CROSS_MAP, MAX_ENTITIES, MAX_GEOMETRY, MAX_TOTAL_CELLS,
 };
 use super::{AdmittedSpatialScene, SpatialError, SPATIAL_ALGORITHM_VERSION};
 use serde_json::json;
@@ -14,41 +14,38 @@ use sylvia_base::{Json, JsonMap};
 const RESULT_INVALID: &str = "spatial_result_invalid";
 const PROVENANCE: [&str; 5] = ["kind", "map_id", "snapshot_id", "geometry_revision", "algorithm_version"];
 
-/// `_RESULT_KEYS[kind]` beyond the provenance keys.
-fn result_keys(kind: &str) -> Option<&'static [&'static str]> {
-    Some(match kind {
-        "circle_route" => &["found", "points", "distance", "truncated", "tests"],
-        "circle_overlap" => &["hit", "entry", "exit", "starts_inside", "ends_inside"],
-        "body_proximity" => &["hit", "entry", "exit", "minimum_distance"],
-        "sweep" => &["supported", "clear", "distance", "blockers", "reason"],
-        "placement" => &["supported", "found", "position", "distance", "reason", "examined"],
-        "ray" => &["cells", "intersections", "truncated"],
-        "exposure" => &["samples", "visible_samples", "exposure", "occluders"],
-        "path" => &["found", "cells", "cost", "expanded", "truncated"],
-        "crossed_zones" => &["crossings", "truncated"],
-        "area" => &["results", "truncated"],
-        _ => return None,
-    })
+/// A result's keys beyond the provenance keys.
+const fn result_keys(kind: QueryKind) -> &'static [&'static str] {
+    match kind {
+        QueryKind::CircleRoute => &["found", "points", "distance", "truncated", "tests"],
+        QueryKind::CircleOverlap => &["hit", "entry", "exit", "starts_inside", "ends_inside"],
+        QueryKind::BodyProximity => &["hit", "entry", "exit", "minimum_distance"],
+        QueryKind::Sweep => &["supported", "clear", "distance", "blockers", "reason"],
+        QueryKind::Placement => &["supported", "found", "position", "distance", "reason", "examined"],
+        QueryKind::Ray => &["cells", "intersections", "truncated"],
+        QueryKind::Exposure => &["samples", "visible_samples", "exposure", "occluders"],
+        QueryKind::Path => &["found", "cells", "cost", "expanded", "truncated"],
+        QueryKind::CrossedZones => &["crossings", "truncated"],
+        QueryKind::Area => &["results", "truncated"],
+    }
 }
 
-/// `AdmittedSpatialResult`: one closed canonical result bound to an immutable scene identity.
+/// One closed canonical result bound to an immutable scene identity.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AdmittedSpatialResult {
     payload: JsonMap,
-    /// `kind`.
-    pub kind: String,
-    /// `snapshot_id`.
+    pub kind: QueryKind,
     pub snapshot_id: String,
 }
 
 impl AdmittedSpatialResult {
-    /// `as_payload()`: the canonical result.
+    /// The canonical result.
     pub fn as_payload(&self) -> JsonMap {
         self.payload.clone()
     }
 }
 
-/// `value != integer` under Python's numeric equality (`True == 1`, `3.0 == 3`).
+/// `value != integer` under numeric equality, where `true == 1` and `3.0 == 3`.
 fn differs_from(value: &Json, integer: i64) -> bool {
     match value {
         Json::Bool(flag) => i64::from(*flag) != integer,
@@ -73,11 +70,11 @@ struct SceneIds {
 }
 
 impl SceneIds {
-    fn of(&self, kind: &str) -> &HashSet<String> {
+    fn of(&self, kind: ObjectKind) -> &HashSet<String> {
         match kind {
-            "geometry" => &self.geometry,
-            "entity" => &self.entity,
-            _ => &self.zone,
+            ObjectKind::Geometry => &self.geometry,
+            ObjectKind::Entity => &self.entity,
+            ObjectKind::Zone => &self.zone,
         }
     }
 }
@@ -91,13 +88,17 @@ fn ids(scene: &JsonMap, collection: &str) -> HashSet<String> {
         .collect()
 }
 
-/// `_result_intersection(value, scene_ids=..., path=...)`.
 fn intersection(value: &Json, scene_ids: &SceneIds, path: &str) -> Admit<Json> {
     let code = RESULT_INVALID;
     let item = object(value, &["kind", "id", "distance", "t", "point", "normal", "metadata"], code, path)?;
-    let kind = choice(&item["kind"], &["geometry", "entity"], code, &format!("{path}.kind"))?;
+    let kind = object_kind(
+        &item["kind"],
+        &[ObjectKind::Geometry, ObjectKind::Entity],
+        code,
+        &format!("{path}.kind"),
+    )?;
     let id = identity(&item["id"], code, &format!("{path}.id"))?;
-    if !scene_ids.of(&kind).contains(&id) {
+    if !scene_ids.of(kind).contains(&id) {
         return reject("Intersection identity is unknown", code, format!("{path}.id"));
     }
     let distance = number(&item["distance"], Some(0.0), code, &format!("{path}.distance"))?;
@@ -113,13 +114,12 @@ fn intersection(value: &Json, scene_ids: &SceneIds, path: &str) -> Admit<Json> {
     )
 }
 
-/// `_result_reference(value, scene_ids=..., allowed=..., path=...)`.
-fn reference(value: &Json, scene_ids: &SceneIds, allowed: &[&str], path: &str) -> Admit<Json> {
+fn reference(value: &Json, scene_ids: &SceneIds, allowed: &[ObjectKind], path: &str) -> Admit<Json> {
     let code = RESULT_INVALID;
     let item = object(value, &["kind", "id", "metadata"], code, path)?;
-    let kind = choice(&item["kind"], allowed, code, &format!("{path}.kind"))?;
+    let kind = object_kind(&item["kind"], allowed, code, &format!("{path}.kind"))?;
     let id = identity(&item["id"], code, &format!("{path}.id"))?;
-    if !scene_ids.of(&kind).contains(&id) {
+    if !scene_ids.of(kind).contains(&id) {
         return reject("Spatial result identity is unknown", code, format!("{path}.id"));
     }
     let meta = metadata(&item["metadata"], code, &format!("{path}.metadata"))?;
@@ -134,7 +134,7 @@ fn sort_references(items: &mut [Json]) {
     items.sort_by_key(|item| (text(item, "kind"), text(item, "id")));
 }
 
-/// `admit_spatial_result(scene, value)`: a result's closed shape and snapshot provenance.
+/// Checks a result's closed shape and snapshot provenance.
 pub fn admit_spatial_result(
     scene: &AdmittedSpatialScene,
     value: &Json,
@@ -145,15 +145,10 @@ pub fn admit_spatial_result(
 fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialResult> {
     let code = RESULT_INVALID;
     let payload = capture_payload(value, code)?;
-    let Some((kind, keys)) = payload
-        .get("kind")
-        .and_then(Json::as_str)
-        .and_then(|kind| result_keys(kind).map(|keys| (kind, keys)))
-    else {
+    let Some(kind) = payload.get("kind").and_then(Json::as_str).and_then(QueryKind::parse) else {
         return reject("Spatial result kind is invalid", code, "$.kind");
     };
-    let kind = kind.to_owned();
-    let expected: Vec<&str> = PROVENANCE.iter().chain(keys).copied().collect();
+    let expected: Vec<&str> = PROVENANCE.iter().chain(result_keys(kind)).copied().collect();
     let root = Json::Object(payload.clone());
     let item = object(&root, &expected, code, "$")?;
     if item["map_id"].as_str() != Some(scene.map_id.as_str()) {
@@ -177,7 +172,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
         zone: ids(admitted, "zones"),
     };
     let mut normalized = JsonMap::new();
-    normalized.insert("kind".into(), json!(kind));
+    normalized.insert("kind".into(), json!(kind.as_str()));
     normalized.insert("map_id".into(), json!(scene.map_id));
     normalized.insert("snapshot_id".into(), json!(scene.snapshot_id));
     normalized.insert("geometry_revision".into(), json!(scene.geometry_revision));
@@ -196,8 +191,8 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
         }
         Ok(cells)
     };
-    match kind.as_str() {
-        "ray" => {
+    match kind {
+        QueryKind::Ray => {
             let cells = cells_of(
                 &item["cells"],
                 (axis_cells[0] + axis_cells[1] + 2) as usize,
@@ -219,7 +214,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             put("intersections", Json::Array(hits));
             put("truncated", json!(truncated));
         }
-        "exposure" => {
+        QueryKind::Exposure => {
             let input = array(&item["samples"], 1, 81, code, "$.samples")?;
             let mut samples = Vec::new();
             for (index, raw) in input.iter().enumerate() {
@@ -254,7 +249,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
                 occluders.push(reference(
                     raw,
                     &scene_ids,
-                    &["geometry", "entity"],
+                    &[ObjectKind::Geometry, ObjectKind::Entity],
                     &format!("$.occluders[{index}]"),
                 )?);
             }
@@ -264,7 +259,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             put("exposure", exposure);
             put("occluders", Json::Array(occluders));
         }
-        "circle_route" => {
+        QueryKind::CircleRoute => {
             let found = boolean(&item["found"], code, "$.found")?;
             let (minimum, maximum) = if found { (2, 258) } else { (0, 0) };
             let mut points = Vec::new();
@@ -288,7 +283,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             put("truncated", json!(truncated));
             put("tests", json!(tests));
         }
-        "body_proximity" | "circle_overlap" => {
+        QueryKind::BodyProximity | QueryKind::CircleOverlap => {
             let hit = boolean(&item["hit"], code, "$.hit")?;
             let mut interval = Vec::new();
             for name in ["entry", "exit"] {
@@ -309,7 +304,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             put("hit", json!(hit));
             put("entry", interval[0].clone());
             put("exit", interval[1].clone());
-            if kind == "body_proximity" {
+            if kind == QueryKind::BodyProximity {
                 put(
                     "minimum_distance",
                     number(&item["minimum_distance"], Some(0.0), code, "$.minimum_distance")?,
@@ -324,7 +319,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
                 }
             }
         }
-        "sweep" => {
+        QueryKind::Sweep => {
             let supported = boolean(&item["supported"], code, "$.supported")?;
             let clear = boolean(&item["clear"], code, "$.clear")?;
             let reason = choice(
@@ -340,10 +335,14 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             {
                 let path = format!("$.blockers[{index}]");
                 let blocker = object(raw, &["kind", "id"], code, &path)?;
-                let blocker_kind =
-                    choice(&blocker["kind"], &["geometry", "entity"], code, &format!("{path}.kind"))?;
+                let blocker_kind = object_kind(
+                    &blocker["kind"],
+                    &[ObjectKind::Geometry, ObjectKind::Entity],
+                    code,
+                    &format!("{path}.kind"),
+                )?;
                 let blocker_id = identity(&blocker["id"], code, &format!("{path}.id"))?;
-                if !scene_ids.of(&blocker_kind).contains(&blocker_id) {
+                if !scene_ids.of(blocker_kind).contains(&blocker_id) {
                     return reject("Sweep blocker is unknown", code, format!("{path}.id"));
                 }
                 blockers.push((blocker_kind, blocker_id));
@@ -368,7 +367,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             );
             put("distance", distance);
         }
-        "placement" => {
+        QueryKind::Placement => {
             let supported = boolean(&item["supported"], code, "$.supported")?;
             let found = boolean(&item["found"], code, "$.found")?;
             let reason = choice(
@@ -406,7 +405,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             put("reason", json!(reason));
             put("examined", json!(examined));
         }
-        "path" => {
+        QueryKind::Path => {
             let cells =
                 cells_of(&item["cells"], MAX_TOTAL_CELLS as usize, "Path cell is outside map bounds")?;
             let found = boolean(&item["found"], code, "$.found")?;
@@ -426,7 +425,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             put("expanded", json!(expanded));
             put("truncated", json!(truncated));
         }
-        "crossed_zones" => {
+        QueryKind::CrossedZones => {
             let input = array(&item["crossings"], 0, 4096, code, "$.crossings")?;
             let mut crossings = Vec::new();
             for (index, raw) in input.iter().enumerate() {
@@ -465,16 +464,11 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             put("crossings", Json::Array(crossings));
             put("truncated", json!(truncated));
         }
-        _ => {
+        QueryKind::Area => {
             let input = array(&item["results"], 0, 4096, code, "$.results")?;
             let mut results = Vec::new();
             for (index, raw) in input.iter().enumerate() {
-                results.push(reference(
-                    raw,
-                    &scene_ids,
-                    &["geometry", "entity", "zone"],
-                    &format!("$.results[{index}]"),
-                )?);
+                results.push(reference(raw, &scene_ids, &ObjectKind::ALL, &format!("$.results[{index}]"))?);
             }
             sort_references(&mut results);
             let truncated = boolean(&item["truncated"], code, "$.truncated")?;

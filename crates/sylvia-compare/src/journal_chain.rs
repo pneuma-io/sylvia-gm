@@ -103,7 +103,7 @@ mod tests {
     fn the_hash_is_the_ledgers() {
         assert_eq!(genesis(&json!(1), "epoch-1", &json!(0)), GENESIS);
         assert_eq!(chain(GENESIS, &entries()), AFTER_TWO);
-        // A recorded Rust journal's first head (ledger-fixed-turn).
+        // A recorded journal's first head (ledger-fixed-turn).
         assert_eq!(
             genesis(&json!(1), "35ca11a4c37fd53518367940", &json!(0)),
             "d428311b82b4a16da8eeb79de985e650f5bf7761f954841612cbd34433e5d9db"

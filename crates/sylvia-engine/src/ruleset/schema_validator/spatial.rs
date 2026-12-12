@@ -6,7 +6,6 @@ use sylvia_base::yaml::Data;
 
 use super::common::*;
 
-/// `_validate_spatial_mutation_effect(...)`.
 pub(super) fn validate_spatial_mutation_effect(
     tool_name: &str,
     effect: &Data,
@@ -122,7 +121,6 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
     })
 }
 
-/// `_validate_spatial_include(errors, label, value, allowed)`.
 fn spatial_include(errors: &mut Errors, label: &str, value: Option<&Data>, allowed: &[&str]) {
     if template(value) {
         return;
@@ -145,7 +143,6 @@ fn spatial_include(errors: &mut Errors, label: &str, value: Option<&Data>, allow
     }
 }
 
-/// `_validate_spatial_limit(errors, label, value, field, minimum, maximum)`.
 fn spatial_limit(
     errors: &mut Errors,
     label: &str,
@@ -166,7 +163,6 @@ fn text_nonempty(value: Option<&Data>) -> bool {
     text(value).is_some_and(|t| !t.is_empty())
 }
 
-/// `_validate_spatial_query_effect(...)`.
 #[allow(clippy::too_many_lines)]
 pub(super) fn validate_spatial_query_effect(
     tool_name: &str,

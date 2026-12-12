@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  /** @typedef {Record<string, any>} AuditRecord one Full Audit record as the host reports it */
+  /** @typedef {JsonRecord} AuditRecord one Full Audit record as the host reports it */
   const tauriInvoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
   const invoke = tauriInvoke && window.SylviaHost.using(tauriInvoke);
   const listen = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
