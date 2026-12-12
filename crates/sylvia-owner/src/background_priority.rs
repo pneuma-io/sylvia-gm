@@ -1,5 +1,5 @@
 //! Run the calling thread at idle priority, for background work that must leave the CPU to the
-//! player (#575's runtime warm-up). Only the calling thread changes: on Windows through
+//! player (the runtime warm-up). Only the calling thread changes: on Windows through
 //! `SetThreadPriority`, and on Linux through `setpriority(PRIO_PROCESS, 0)`, which there sets
 //! the calling thread's nice value (the nice value is per thread on Linux). Elsewhere it does
 //! nothing. A failure leaves the thread at its normal priority: the work still runs, only less

@@ -1,18 +1,17 @@
-//! The desktop update's direct Windows calls, where Python itself calls the operating system
-//! (rule 9 of `docs/rust-port/README.md`, approved for this module). Each call is wrapped in a
-//! small safe function with its own `SAFETY:` comment and a Windows test.
+//! The desktop update's direct Windows calls (rule 9 of `docs/rust-port/README.md`, approved
+//! for this module). Each call is wrapped in a small safe function with its own `SAFETY:`
+//! comment and a Windows test.
 //!
-//! The calls (the registry reads `installed.py` makes are `sylvia_base::winreg`'s):
-//! - `GetDiskFreeSpaceExW` for `shutil.disk_usage(path).free`;
-//! - `GetProcessId`, `GetProcessTimes` and `WaitForSingleObject` for `processes.py`, on the
-//!   process handles the desktop duplicated into the helper;
+//! The calls (registry reads are `sylvia_base::winreg`'s):
+//! - `GetDiskFreeSpaceExW` for a volume's free space;
+//! - `GetProcessId`, `GetProcessTimes` and `WaitForSingleObject` on the process handles the
+//!   desktop duplicated into the helper;
 //! - `SetHandleInformation`, which keeps those handles and the helper's standard handles out
-//!   of the helper's own children (Python's `Popen` passes a child only its own standard
-//!   handles; Rust's `Command` lets a child inherit every inheritable handle);
-//! - `LoadLibraryExW`, `GetProcAddress` and `SendMessageW` for the task dialog of
-//!   `progress.py`. `TaskDialogIndirect` exists only in common controls 6, so it is found at
-//!   run time, as Python's `ctypes` finds it: an import would stop the executable starting at
-//!   all without a common-controls 6 manifest.
+//!   of the helper's own children (Rust's `Command` lets a child inherit every inheritable
+//!   handle);
+//! - `LoadLibraryExW`, `GetProcAddress` and `SendMessageW` for the progress task dialog.
+//!   `TaskDialogIndirect` exists only in common controls 6, so it is found at run time: an
+//!   import would stop the executable starting at all without a common-controls 6 manifest.
 #![allow(unsafe_code)]
 
 use std::os::windows::ffi::OsStrExt;
@@ -70,7 +69,6 @@ pub(crate) fn adopt_process(handle: u64) -> std::io::Result<OwnedHandle> {
     Ok(owned)
 }
 
-/// `SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0)`.
 pub(crate) fn keep_from_children(handle: RawHandle) -> std::io::Result<()> {
     // SAFETY: the call changes only the inheritance flag of a handle this process holds.
     if unsafe { SetHandleInformation(handle as HANDLE, HANDLE_FLAG_INHERIT, 0) } == 0 {
@@ -115,8 +113,8 @@ pub(crate) type TaskDialogIndirect = unsafe extern "system" fn(
 /// common-controls version has no task dialog.
 pub(crate) fn task_dialog_indirect() -> Option<TaskDialogIndirect> {
     let library = wide_text("comctl32.dll");
-    // SAFETY: `library` is NUL-terminated UTF-16; the library stays loaded for the process,
-    // as Python's does, so the function pointer below never dangles.
+    // SAFETY: `library` is NUL-terminated UTF-16; the library stays loaded for the process, so
+    // the function pointer below never dangles.
     let module =
         unsafe { LoadLibraryExW(library.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
     if module.is_null() {
@@ -252,11 +250,11 @@ pub(crate) fn dialog_structure_sizes() -> (usize, usize) {
 
 /// `ERROR_DIRECTORY`: "The directory name is invalid", what a file path gives.
 const ERROR_DIRECTORY: i32 = 267;
-/// `MAX_PATH`, the bound `_dirnameW` measures with `wcsnlen_s`.
+/// The bound the parent-folder cut measures with `wcsnlen_s`.
 const MAX_PATH: usize = 260;
 
-/// One `GetDiskFreeSpaceExW(path, &_, &total, &free)` call: the third out-parameter,
-/// `lpTotalNumberOfFreeBytes`, is what Python returns as `free`.
+/// One `GetDiskFreeSpaceExW(path, &_, &total, &free)` call; the free space is the third
+/// out-parameter, `lpTotalNumberOfFreeBytes`.
 fn total_free_bytes(wide: &[u16]) -> std::io::Result<u64> {
     debug_assert_eq!(wide.last(), Some(&0), "the path is NUL-terminated");
     let (mut caller, mut total, mut free) = (0u64, 0u64, 0u64);
@@ -270,8 +268,8 @@ fn total_free_bytes(wide: &[u16]) -> std::io::Result<u64> {
     Ok(free)
 }
 
-/// `_dirnameW(path)`: cut the path at its last `\` or `/` (searching from the end, never
-/// position 0); `None` when the path is `MAX_PATH` units or longer.
+/// Cuts the path at its last `\` or `/` (searching from the end, never position 0); `None` when
+/// the path is `MAX_PATH` units or longer.
 fn dirname_wide(wide: &[u16]) -> Option<Vec<u16>> {
     let length = wide.iter().take(MAX_PATH).take_while(|unit| **unit != 0).count();
     if length == MAX_PATH {
@@ -286,9 +284,8 @@ fn dirname_wide(wide: &[u16]) -> Option<Vec<u16>> {
     Some(result)
 }
 
-/// `nt._getdiskusage(path)[1]`, as `shutil.disk_usage(path).free` reads it (CPython 3.12.11,
-/// `os__getdiskusage_impl`): the total free bytes of the path's volume, retried once with the
-/// path's parent when Windows says the path is not a folder.
+/// The total free bytes of the path's volume, retried once with the path's parent when Windows
+/// says the path is not a folder.
 pub(crate) fn disk_free(path: &Path) -> std::io::Result<u64> {
     let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
     wide.push(0);

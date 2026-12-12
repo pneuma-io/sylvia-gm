@@ -698,11 +698,10 @@ pub(crate) async fn handle_inspect_provider_thinking(
 mod tests {
     use super::*;
 
-    /// `tests/vectors/admin_full_audit_vectors.json`, from `generate_admin_full_audit_vectors.py`:
-    /// the export document Python writes for two traces (nested values, Unicode, escapes, empty
-    /// containers, a float) and one diagnostic, the document with nothing captured, and the live
-    /// view's byte count for each record. The `admin-commands` session covers the commands
-    /// themselves, with nothing captured.
+    /// `tests/vectors/admin_full_audit_vectors.json`: the recorded export document for two
+    /// traces (nested values, Unicode, escapes, empty containers, a float) and one diagnostic,
+    /// the document with nothing captured, and the live view's byte count for each record. The
+    /// `admin-commands` session covers the commands themselves, with nothing captured.
     #[test]
     fn audit_export_and_record_size_match_python() {
         let path = crate::util::source_root()
@@ -730,7 +729,7 @@ mod tests {
         }
     }
 
-    /// `audit_export_save_error`: each errno and Windows code Python names, and the fallback.
+    /// Each errno and Windows code the export save names, and the fallback.
     #[test]
     fn audit_export_save_errors_follow_python() {
         let message = |raw: i32| audit_export_save_error(&std::io::Error::from_raw_os_error(raw));

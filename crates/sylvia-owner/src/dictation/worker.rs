@@ -1,15 +1,9 @@
-//! `sylvia_gm/local_dictation_process.py`: the bounded speech-worker line protocol. Only an
-//! explicit Start opens an input stream.
+//! The bounded speech-worker line protocol. Only an explicit Start opens an input stream.
 //!
-//! Input is read as Python's `sys.stdin` reads it after `reconfigure(encoding="utf-8",
-//! errors="strict")`: on Windows with universal newlines (`\r\n` and a lone `\r` end a line and
-//! read as `\n`), elsewhere split at `\n` only. Replies are written as `sys.stdout` writes them:
-//! `\n` becomes `\r\n` on Windows.
-//!
-//! One timing differs from Python and cannot be observed by the desktop: Python decodes stdin a
-//! pipe read at a time, so an invalid UTF-8 byte fails the `readline` of the first line in the
-//! same read. Here it fails the `readline` of its own line. The desktop writes one request and
-//! waits for its reply, so each read holds one line and the two agree.
+//! Input is strict UTF-8: on Windows with universal newlines (`\r\n` and a lone `\r` end a line
+//! and read as `\n`), elsewhere split at `\n` only. Replies end `\r\n` on Windows, `\n`
+//! elsewhere. An invalid UTF-8 byte fails the read of its own line; the desktop writes one
+//! request and waits for its reply, so each read holds one line.
 
 use super::{
     input_devices, model_ready, prepare_model, transcribe, Device, Failure, ModelSpec, Outcome, Raised,
@@ -27,7 +21,7 @@ pub trait LineSource {
     fn readline(&mut self, limit: usize) -> Result<String, Raised>;
 }
 
-/// Python's text stdin over a byte reader.
+/// Text input over a byte reader, with the newline rules above.
 pub struct TextInput<R> {
     reader: R,
     universal: bool,
@@ -114,7 +108,7 @@ impl<R: BufRead> LineSource for TextInput<R> {
     }
 }
 
-/// Python's text stdout: one JSON line per reply, flushed.
+/// One JSON line per reply, flushed.
 pub struct Replies<W> {
     output: W,
     newline: &'static str,
@@ -131,7 +125,6 @@ impl<W: Write> Replies<W> {
         Self { output, newline }
     }
 
-    /// `reply(value)`.
     pub fn reply(&mut self, value: &Json) -> std::io::Result<()> {
         let mut line = json::dumps(value, Dump::WIRE);
         line.push_str(self.newline);
@@ -153,8 +146,8 @@ pub struct Worker<'a> {
     pub spec: &'a ModelSpec,
 }
 
-/// One `capabilities` device: Python's `{"id", "label"}`, and `previous` (the identity hashes a
-/// saved PortAudio-era id of it may carry, difference row 38) when the audio library gives any.
+/// One `capabilities` device: `{"id", "label"}`, and `previous` (the identity hashes a saved
+/// PortAudio-era id of it may carry) when the audio library gives any.
 fn device_json(device: &Device) -> Json {
     let mut value = json!({"id": device.id, "label": device.label});
     if !device.previous.is_empty() {
@@ -163,7 +156,6 @@ fn device_json(device: &Device) -> Json {
     value
 }
 
-/// `capabilities(directory)`.
 pub fn capabilities(worker: &Worker<'_>, runtime: &mut dyn Runtime) -> Outcome<Json> {
     let languages = runtime.languages();
     let devices: Vec<Device> = match (runtime.sound(), languages) {

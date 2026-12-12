@@ -1,10 +1,10 @@
-//! `application/desktop_update/startup.py`: an update restart is authorized before migration,
-//! from update-owned bytes only. No owner acquisition, SQL migration, apply or launch here.
+//! An update restart is authorized before migration, from update-owned bytes only. No owner
+//! acquisition, SQL migration, apply or launch here.
 //!
-//! All of it is ported: the launch-envelope reading (`owner_startup_context`), the ordinary
-//! start (refused when a retained update was interrupted mid-apply), and an update or
-//! recovery restart, authorized against its retained preparation and restart intent and
-//! later confirmed (`AuthorizedStartup.confirm`).
+//! The launch envelope is read (`owner_startup_context`); an ordinary start is refused when a
+//! retained update was interrupted mid-apply; an update or recovery restart is authorized
+//! against its retained preparation and restart intent and later confirmed
+//! (`AuthorizedStartup.confirm`).
 
 use super::checkpoint::STORAGE_COMPATIBILITY;
 use super::launch::Installation;
@@ -18,7 +18,7 @@ use super::update_error;
 use std::path::{Path, PathBuf};
 use sylvia_base::{CodedResult, Json, JsonMap};
 
-/// `_UNSAFE_ORDINARY_START`: phases in which saved data must not be opened normally.
+/// Phases in which saved data must not be opened normally.
 pub const UNSAFE_ORDINARY_START: [&str; 7] = [
     phase::CLOSING,
     phase::APPLYING,
@@ -45,7 +45,6 @@ pub struct AuthorizedStartup {
 }
 
 impl AuthorizedStartup {
-    /// `_context()`.
     fn context(&self) -> RestartContext<'_> {
         RestartContext {
             nonce: &self.nonce,
@@ -90,7 +89,6 @@ impl AuthorizedStartup {
     }
 }
 
-/// `authorize_startup(data, installation, request, running=, desktop_version=, ...)`.
 pub fn authorize_startup(
     data: &Path,
     installation: Option<&Installation>,

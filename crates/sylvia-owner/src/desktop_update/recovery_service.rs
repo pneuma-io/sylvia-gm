@@ -1,8 +1,8 @@
-//! `application/desktop_update/recovery_service.py`: the recovery-only private pipe. It opens
-//! no authority, runs no migration, reads no campaign and admits no provider work.
+//! The recovery-only private pipe. It opens no authority, runs no migration, reads no campaign
+//! and admits no provider work.
 //!
-//! As in 0.4.1, packaged recovery stays switched off (`_RECOVERY_QUALIFIED = False`): the state
-//! is offered, a handoff is refused.
+//! Packaged recovery stays switched off ([`RECOVERY_QUALIFIED`]): the state is offered, a
+//! handoff is refused.
 
 use super::checkpoint::RESTORE_CONFIRMATION;
 use super::launch::Installation;
@@ -15,11 +15,9 @@ use std::path::Path;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
-/// `_RECOVERY_QUALIFIED`: separate from public trust; enabled only after actual packaged
-/// recovery qualification.
+/// Separate from public trust; enabled only after actual packaged recovery qualification.
 pub const RECOVERY_QUALIFIED: bool = false;
 
-/// `_CHOICES`.
 fn choice_text(choice: &str) -> Option<&'static str> {
     match choice {
         "keep" => Some(KEEP_DATA),
@@ -28,7 +26,6 @@ fn choice_text(choice: &str) -> Option<&'static str> {
     }
 }
 
-/// `RecoveryService`.
 #[derive(Debug, Clone)]
 pub struct RecoveryService {
     pub installation: Installation,
@@ -38,7 +35,7 @@ pub struct RecoveryService {
 }
 
 impl RecoveryService {
-    /// `_prepared()`: the selected attempt of the retained update, for this app pair.
+    /// The selected attempt of the retained update, for this app pair.
     fn prepared(&self) -> CodedResult<PreparedUpdate> {
         let native = &self.installation;
         native.check(&native.target, &native.distribution)?;
@@ -177,8 +174,8 @@ pub enum RecoveryLine {
     Broken,
 }
 
-/// `_read(stream)`: one request of at most 64 KiB, newline-terminated, a JSON object. `None`
-/// at the end of input; an error ends the recovery owner, as Python's exception does.
+/// One request of at most 64 KiB, newline-terminated, a JSON object. `None` at the end of
+/// input; an error ends the recovery owner.
 pub fn read_request(line: RecoveryLine) -> CodedResult<Option<JsonMap>> {
     let raw = match line {
         RecoveryLine::End => return Ok(None),
@@ -197,7 +194,7 @@ pub fn read_request(line: RecoveryLine) -> CodedResult<Option<JsonMap>> {
     }
 }
 
-/// `_write(stream, row)`: compact JSON, ASCII-only, one line.
+/// Compact JSON, ASCII-only, one line.
 pub fn encode_line(row: &Json) -> String {
     let mut line = json::dumps(row, Dump::WIRE);
     line.push('\n');
@@ -210,9 +207,9 @@ pub struct RecoveryLaunch {
     pub ready: Json,
 }
 
-/// `run_recovery(launch, ...)`, up to the ready message: the same native launch challenge
+/// The recovery launch, up to the ready message: the same native launch challenge
 /// authenticates a server that cannot open player data. An error ends the owner without a
-/// reply, as Python's raised exception does.
+/// reply.
 pub fn recovery_launch(launch: &JsonMap) -> CodedResult<RecoveryLaunch> {
     let incomplete = || update_error("invalid_update_request", "The native recovery launch is incomplete.");
     let (Some(Json::String(raw_database)), Some(Json::String(secret))) =

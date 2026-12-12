@@ -72,7 +72,6 @@ pub fn write_message(output: &mut impl Write, payload: &Json) -> std::io::Result
     output.flush()
 }
 
-/// `{"id": ..., "ok": true, "result": ...}`.
 pub fn ok_reply(id: &str, result: Json) -> Json {
     let mut reply = JsonMap::new();
     reply.insert("id".into(), Json::String(id.to_owned()));

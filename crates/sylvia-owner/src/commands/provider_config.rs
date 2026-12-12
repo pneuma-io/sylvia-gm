@@ -43,8 +43,8 @@ pub(crate) fn config_path(ctx: &DispatchContext) -> PathBuf {
     ctx.storage_root.join("config.yaml")
 }
 
-/// `_chat_start.explicit_effort(model, role, value)`: a chosen effort checked against this model;
-/// the value a chat stores (`None` for the mode default).
+/// A chosen effort checked against this model; the value a chat stores (`None` for the mode
+/// default).
 pub fn explicit_effort(model: Option<&ModelInfo>, role: &str, value: &Json) -> CodedResult<Option<String>> {
     let Json::String(value) = value else {
         return Err(CodedError::rejected("Reasoning effort must be a named setting"));
@@ -53,8 +53,8 @@ pub fn explicit_effort(model: Option<&ModelInfo>, role: &str, value: &Json) -> C
     Ok((value != "mode_default").then(|| value.clone()))
 }
 
-/// `_chat_start.explicit_speed(model, value)`: a chosen speed checked against this model; the
-/// value a chat stores (`None` for standard speed).
+/// A chosen speed checked against this model; the value a chat stores (`None` for standard
+/// speed).
 pub fn explicit_speed(model: Option<&ModelInfo>, value: &Json) -> CodedResult<Option<String>> {
     let Json::String(value) = value else {
         return Err(CodedError::rejected("Speed must be a named setting"));
@@ -75,8 +75,8 @@ fn value_error(message: impl Into<String>) -> CodedError {
     CodedError::rejected(message).with_error_type("ValueError")
 }
 
-/// `_session_reasoning.catalog_model_info(provider_id, model_id, choices)`: one configured model's
-/// effort and speed capabilities from its `model_choices` row, or `None` if it is not listed.
+/// One configured model's effort and speed capabilities from its `model_choices` row, or `None`
+/// if it is not listed.
 pub fn catalog_model_info(
     provider_id: &str,
     model_id: &str,

@@ -1,5 +1,5 @@
-//! `application/desktop_update/discovery.py`: select one eligible official release. Only its
-//! signed manifest carries update authority; the release index only points at it.
+//! Selects one eligible official release. Only its signed manifest carries update authority;
+//! the release index only points at it.
 
 use super::manifest::{
     bounded_json, parse_current_recovery_manifest, parse_manifest, release_url, Context, Manifest, Version,
@@ -29,7 +29,6 @@ pub fn retain_current_manifest(
     parse_current_recovery_manifest(&metadata_bytes(transport, &url, cancel)?, context)
 }
 
-/// `type(value) is bool`.
 fn boolean(release: &JsonMap, key: &str) -> Option<bool> {
     release.get(key).and_then(Json::as_bool)
 }

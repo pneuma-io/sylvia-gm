@@ -439,9 +439,8 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn package_exports_answer_and_publish_as_pythons_handler_does() {
-        // Lane 3's Python run of `handle_export_package_candidate` (`generate_package_command_runs.py`)
-        // on the package-install profile, through the owner's dispatch: each reply, and the exports
-        // folder after each run.
+        // The recorded package-export runs on the package-install profile, through the owner's
+        // dispatch: each reply, and the exports folder after each run.
         let record: Json = serde_json::from_str(
             &std::fs::read_to_string(workspace(
                 "crates/sylvia-app/tests/vectors/package_export/package_command_runs.json",
@@ -511,7 +510,7 @@ mod tests {
                     serde_json::json!({ "ok": value })
                 }
                 Err(crate::dispatch_types::Failure::Rejected(error)) => {
-                    // A protocol refusal carries the owner's own code; Python's has none.
+                    // A protocol refusal carries the owner's own code; the recording has none.
                     let code = if error.error_type == Some("OwnerProtocolError") {
                         Json::Null
                     } else {
@@ -596,8 +595,8 @@ mod tests {
         )
     }
 
-    /// Python's `{"error": type(error).__name__, "code": getattr(error, "code", None), ...}` for
-    /// an error a library function raises: a `ValueError` carries no code.
+    /// The recorded shape of an error a library function raises: `{"error": class, "code":
+    /// code or null, ...}`; a `ValueError` carries no code.
     fn domain_failure(error: &sylvia_domain::DomainError) -> Json {
         let code =
             if error.is_value_error() { Json::Null } else { error.code().map_or(Json::Null, Json::from) };
@@ -606,9 +605,9 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn plan_bundles_and_repair_offers_answer_as_pythons_handler_does() {
-        // `generate_plan_bundle_runs.py`: Python's `handle_install_package_file` on an empty
-        // owner for each selected file (Plans, damaged Plans, packages, repair offers), then
-        // `export_plan_bundle` and `inspect_repair_source`.
+        // The recorded Plan-bundle runs: installing each selected file on an empty owner (Plans,
+        // damaged Plans, packages, repair offers), then `export_plan_bundle` and
+        // `inspect_repair_source`.
         let vectors = workspace("crates/sylvia-app/tests/vectors/plan_bundle");
         let record: Json =
             serde_json::from_str(&std::fs::read_to_string(vectors.join("runs.json")).unwrap()).unwrap();

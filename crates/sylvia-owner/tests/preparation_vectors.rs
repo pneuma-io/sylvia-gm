@@ -1,6 +1,5 @@
 //! Update preparation, portable replacement, the restart handshake and portable extraction
-//! against scenarios recorded from the Python snapshot by
-//! `vectors/generate_preparation_vectors.py`, on the same file trees.
+//! against recorded scenarios (`tests/vectors/preparation_vectors.json`) on the same file trees.
 
 mod support;
 

@@ -1,4 +1,4 @@
-//! The loopback WebUI host: `interfaces/webui.py`.
+//! The loopback WebUI host.
 //!
 //! The browser receives projections, never an owner credential or filesystem API. The host
 //! starts its own owner process over the same private pipes the desktop uses ([`owner`]) and
@@ -18,15 +18,11 @@ use sylvia_base::{text, Json, JsonMap};
 
 /// `MAX_BYTES`: the largest command request or owner reply line.
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
-/// `MAX_UPLOAD_BYTES`.
 pub const MAX_UPLOAD_BYTES: usize = 48 * 1024 * 1024;
-/// `MAX_UPLOAD_PARAMS_BYTES`.
 pub const MAX_UPLOAD_PARAMS_BYTES: usize = 16 * 1024;
 /// `COOKIE`: the local cookie name, followed by `_<port>`.
 pub const COOKIE: &str = "sylvia_webui";
-/// `REMOTE_COOKIE`.
 pub const REMOTE_COOKIE: &str = "__Host-sylvia_webui";
-/// `REMOTE_SESSION_SECONDS`.
 pub const REMOTE_SESSION_SECONDS: u64 = 12 * 60 * 60;
 /// `OWNER_EXIT_TIMEOUT`, in seconds.
 pub const OWNER_EXIT_TIMEOUT: u64 = 15;
@@ -55,7 +51,7 @@ pub fn is_webui_command(method: &str) -> bool {
     crate::method::Method::parse(method).is_some_and(crate::method::Method::webui)
 }
 
-/// The code [`WebUIError::unhandled`] carries; no Python error uses it.
+/// The code [`WebUIError::unhandled`] carries; no owner error uses it.
 const UNHANDLED_CODE: &str = "__unhandled__";
 
 /// `WebUIError(message, code)`: a safe error for the browser or the launch terminal.
@@ -63,12 +59,10 @@ const UNHANDLED_CODE: &str = "__unhandled__";
 pub struct WebUIError {
     /// The browser-facing code.
     pub code: String,
-    /// `str(error)`.
     pub message: String,
 }
 
 impl WebUIError {
-    /// `WebUIError(message, code)`.
     pub fn new(message: impl Into<String>, code: &str) -> Self {
         Self { code: code.to_owned(), message: message.into() }
     }
@@ -78,9 +72,8 @@ impl WebUIError {
         Self::new(message, "webui_unavailable")
     }
 
-    /// An exception Python's handler lets escape, which aiohttp answers with a bare 500. It
-    /// travels as an error so a stored command receipt replays it, and never reaches the
-    /// browser as JSON.
+    /// A failure the handler does not answer, which becomes a bare 500. It travels as an error so
+    /// a stored command receipt replays it, and never reaches the browser as JSON.
     pub fn unhandled() -> Self {
         Self::new("500 Internal Server Error", UNHANDLED_CODE)
     }
@@ -106,7 +99,6 @@ fn pattern(cell: &'static OnceLock<Regex>, text: &str) -> &'static Regex {
 pub struct RemoteAccess {
     /// The exact origin, for example `https://node.tailnet.ts.net`.
     pub origin: String,
-    /// `sha256(key).digest()`.
     pub key_digest: [u8; 32],
 }
 
@@ -117,7 +109,6 @@ impl std::fmt::Debug for RemoteAccess {
 }
 
 impl RemoteAccess {
-    /// `RemoteAccess.from_file(origin, key_file)`.
     pub fn from_file(origin: &str, key_file: &Path) -> Result<Self, WebUIError> {
         static ORIGIN: OnceLock<Regex> = OnceLock::new();
         let origin_pattern = pattern(
@@ -174,7 +165,7 @@ fn read_prefix(path: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
     Ok(raw)
 }
 
-/// `_host_platform()`: the system this owner runs on, named as the desktop shell names it.
+/// The system this owner runs on, named as the desktop shell names it.
 pub fn host_platform() -> &'static str {
     if cfg!(windows) {
         "windows"
@@ -234,7 +225,6 @@ pub fn is_identity(text: &str) -> bool {
         && text.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
 }
 
-/// `secrets.token_urlsafe(nbytes)`.
 pub fn token_urlsafe(nbytes: usize) -> String {
     let mut bytes = vec![0u8; nbytes];
     getrandom::getrandom(&mut bytes).expect("the operating system's random source is available");
@@ -253,7 +243,6 @@ pub fn token_urlsafe(nbytes: usize) -> String {
     out
 }
 
-/// `secrets.token_hex(nbytes)`.
 pub fn token_hex(nbytes: usize) -> String {
     let mut bytes = vec![0u8; nbytes];
     getrandom::getrandom(&mut bytes).expect("the operating system's random source is available");
@@ -353,7 +342,7 @@ mod tests {
             "Remote HTTPS port is invalid."
         );
         assert!(RemoteAccess::from_file("https://Node.tail1.ts.net", &key).is_err());
-        // A host name of 253 characters is kept and one of 254 refused, with Python's message.
+        // A host name of 253 characters is kept and one of 254 refused.
         let host = |last: usize| {
             format!("https://{}.{}.ts.net", vec!["a".repeat(63); 3].join("."), "b".repeat(last))
         };

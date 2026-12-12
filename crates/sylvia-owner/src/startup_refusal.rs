@@ -1,7 +1,7 @@
-//! A start-up that failed because the data folder is on a drive the store won't keep data on
-//! (#658): a removable drive, a network drive, memory-only storage (tmpfs), or another kind of
-//! filesystem. The owner then replies `startup_refused` with the kind, so the desktop can say
-//! which and what to do, and its diagnostics record the kind instead of `internal_error`.
+//! A start-up that failed because the data folder is on a drive the store won't keep data on: a
+//! removable drive, a network drive, memory-only storage (tmpfs), or another kind of filesystem.
+//! The owner then replies `startup_refused` with the kind, so the desktop can say which and what
+//! to do, and its diagnostics record the kind instead of `internal_error`.
 //!
 //! The store refuses such a folder at the first start's pre-migration backup
 //! (`safe_file::volume_admission`); a start that failed there is told apart from any other

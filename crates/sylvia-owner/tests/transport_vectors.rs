@@ -1,16 +1,15 @@
 //! The downloads' HTTPS client (`sylvia_provider::download`, behind the desktop updater's
-//! `HttpsTransport` and dictation's model download) against the scenarios recorded from Python's
-//! `urllib` by `vectors/generate_urllib_vectors.py` (CPython 3.12.11, OpenSSL 3.0).
+//! `HttpsTransport` and dictation's model download) against scenarios recorded from CPython's
+//! `urllib` (`tests/vectors/urllib_vectors.json`; CPython 3.12.11, OpenSSL 3.0).
 //!
-//! Every scenario is replayed against a local CONNECT
-//! proxy and TLS server that follow the same script as the generator's: the real
-//! `HttpsTransport` (through `metadata_bytes`) and the real `prepare_model` (through
-//! `ModelDownload`) are the clients. Their outcomes must be Python's, except the rows in
-//! [`CHANGED`]; and each connection they make must be the one Python made: the same `CONNECT`
-//! target with the same proxy credentials, then the same request line (or, for plain HTTP, the
-//! same request line to the proxy). Header lines are reqwest's, so only the updater's own headers
-//! are compared. The test certificate authority and server certificates are made here from fixed,
-//! public, test-only seeds; nothing is committed.
+//! Every scenario is replayed against a local CONNECT proxy and TLS server that follow the
+//! recorded script: the real `HttpsTransport` (through `metadata_bytes`) and the real
+//! `prepare_model` (through `ModelDownload`) are the clients. Their outcomes must be the
+//! recorded ones, except the rows in [`CHANGED`]; and each connection they make must be the
+//! recorded one: the same `CONNECT` target with the same proxy credentials, then the same
+//! request line (or, for plain HTTP, the same request line to the proxy). Header lines are
+//! reqwest's, so only the updater's own headers are compared. The test certificate authority and
+//! server certificates are made here from fixed, public, test-only seeds; nothing is committed.
 
 use serde_json::{json, Value as J};
 use sha2::{Digest, Sha256};
@@ -28,10 +27,10 @@ use sylvia_provider::download::{system_verifier, SystemVerifier, Trust};
 use sylvia_provider::proxy::{Proxies, ProxySettings};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-/// Scenarios whose outcome deliberately differs from Python's, with the outcome and how many
-/// connections are made. A redirect location is used only exactly as received: Python quoted a
-/// space or non-ASCII character in it and followed it, and answered a `javascript:` location with
-/// the redirect's own status.
+/// Scenarios whose outcome deliberately differs from the recorded one, with the outcome and how
+/// many connections are made. A redirect location is used only exactly as received: `urllib`
+/// quoted a space or non-ASCII character in it and followed it, and answered a `javascript:`
+/// location with the redirect's own status.
 const CHANGED: [(&str, &str, usize); 3] = [
     ("redirect with a space", "unsafe_redirect", 1),
     ("redirect with non-ASCII", "unsafe_redirect", 1),
@@ -338,7 +337,7 @@ fn every_scenario_ends_and_connects_as_pythons_urllib_did() {
         std::thread::sleep(std::time::Duration::from_millis(100));
         let mut expected = scenario["expect"].clone();
         let mut python_seen: Vec<J> = expected["seen"].as_array().unwrap().clone();
-        // differences.md row U1 (#638): the release index asks for GitHub's JSON media type.
+        // The release index asks for GitHub's JSON media type.
         if scenario["url"] == OFFICIAL_RELEASES {
             for entry in &mut python_seen {
                 if let Some(J::String(request)) = entry.get_mut("request") {
@@ -349,7 +348,8 @@ fn every_scenario_ends_and_connects_as_pythons_urllib_did() {
         }
         let map = expected.as_object_mut().unwrap();
         map.remove("seen");
-        // Python's transport let a malformed response escape; the controller reports update_failed.
+        // The recorded transport let a malformed response escape; the controller reports
+        // update_failed.
         if updater && map.remove("escaped").is_some() {
             map.insert("error".into(), J::String("update_failed".into()));
         }
@@ -450,7 +450,7 @@ fn the_registry_proxy_and_its_override_list_route_requests() {
 }
 
 /// The real release service, through this machine's trust and proxies: the release index
-/// answers with JSON (#638), and a small asset arrives through GitHub's redirect to
+/// answers with JSON, and a small asset arrives through GitHub's redirect to
 /// `release-assets.githubusercontent.com`, with its signed query, which must pass the exact-form
 /// redirect rule. Opt in: `cargo test -p sylvia-owner --test transport_vectors -- --ignored`.
 #[test]

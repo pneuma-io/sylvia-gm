@@ -1652,8 +1652,8 @@ mod no_ruleset_plan_tests {
         write_no_ruleset_plan(&root, "draft", &NoRulesetPlan::Builder(Box::new(made)), "# Open story\n")
             .unwrap();
         assert_eq!(std::fs::read_to_string(folder.join("campaign-plan.md")).unwrap(), edited);
-        // A world file the chat writes beside its Plan is copied with it, and removed
-        // again when the chat no longer has one.
+        // A world file the chat writes beside its Plan is copied with it, and removed again
+        // when the chat has none.
         std::fs::write(chat.join(WORLD_FILE), world("A lamplighter who knows every quay.")).unwrap();
         let made = read_builder_plan("session-chat".into(), &chat).unwrap();
         let (ids, digest) = made.world.clone().expect("the world file is read");

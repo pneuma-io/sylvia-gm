@@ -44,8 +44,7 @@ pub(crate) fn provider_adapter(
 }
 
 /// Fixed identities for the comparison sessions. Never in a shipped build: check.sh refuses a
-/// shipped dependency graph that enables the feature. The comparison fixture
-/// `crates/sylvia-compare/fixtures/fixed-ids/owner.py` draws the same sequence.
+/// shipped dependency graph that enables the feature.
 #[cfg(feature = "fixed-ids")]
 pub(crate) mod fixed_ids {
     use sha2::{Digest, Sha256};

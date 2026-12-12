@@ -1,10 +1,10 @@
 //! The owner's campaign creation catalog and the launch's legacy Builder chat migration against
-//! the frozen Python, on lane 5's legacy Builder bases (`sylvia-store/tests/vectors/legacy_builder`).
+//! recorded vectors, on the legacy Builder bases (`sylvia-store/tests/vectors/legacy_builder`).
 //!
-//! The catalog cases are `vectors/generate_creation_catalog_vectors.py`'s (each base as is and
-//! with junk in each saved library, with and without participants). The launch cases are lane
-//! 1's (`sylvia-app/tests/vectors/builder_migration_vectors.json`): the catalog Python built on
-//! each base, then the migration's result and the storage tree it left.
+//! The catalog cases cover each base as is and with junk in each saved library, with and without
+//! participants. The launch cases (`sylvia-app/tests/vectors/builder_migration_vectors.json`)
+//! hold the catalog expected on each base, then the migration's result and the storage tree it
+//! left.
 
 use flate2::read::GzDecoder;
 use serde_json::{json, Value};
@@ -20,8 +20,8 @@ fn repository() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
 }
 
-/// The content 0.4.1 shipped (`tests/fixtures/shipped-0.4.1`), which Python's vectors were
-/// recorded on; the live tree moves on with each package bump.
+/// The content 0.4.1 shipped (`tests/fixtures/shipped-0.4.1`), which the vectors were recorded
+/// on; the live tree moves on with each package bump.
 fn shipped_0_4_1() -> PathBuf {
     repository().join("tests/fixtures/shipped-0.4.1")
 }
@@ -211,7 +211,7 @@ fn launch_migration_matches_python() {
                     && case.get("mutation").is_none_or(Value::is_null)
             })
             .unwrap_or_else(|| panic!("lane 1's {label} case"));
-        // The catalog the launch builds is the one Python built on this base.
+        // The catalog the launch builds is the one recorded for this base.
         let root = sylvia_provider::codex_rpc::python_resolve(&{
             let root = work.join(base);
             std::fs::create_dir_all(&root).unwrap();
@@ -221,7 +221,7 @@ fn launch_migration_matches_python() {
         let store =
             AuthorityStore::open_for_application_owner(&root.join("authority.sqlite3"), None).unwrap();
         let catalog = campaign_creation_catalog(&root, &store, &bundled, true).unwrap();
-        // Lane 1 stored these catalogs with sorted keys; the key order itself is checked by the
+        // These catalogs were stored with sorted keys; the key order itself is checked by the
         // catalog cases above.
         let sorted = |value: &Json| json::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT });
         assert_eq!(sorted(&rows(catalog)), sorted(&vectors["catalogs"][&label]), "catalog {base}");
