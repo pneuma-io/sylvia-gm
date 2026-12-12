@@ -12,6 +12,7 @@ use crate::bundled_packages::BundledPackages;
 use crate::campaign_library_selection::{
     materialize_library_party, resolve_campaign_plan_selection, CampaignLibrarySelection, SelectionOwner,
 };
+use crate::common::rejected_with;
 use crate::compatible_character_copy::authored_character_state;
 use crate::decision_scope::project_campaign_preparation_scope;
 use crate::package_materializer::{reject_reparse_chain, resolve};
@@ -44,10 +45,6 @@ const INVENTORY_BYTE_LIMIT: usize = 1024 * 1024;
 
 /// The members of one inventory row (`set(row) != {...}`).
 const ROW_KEYS: [&str; 4] = ["bindings", "id", "party", "plan_content_sha256"];
-
-fn command_rejected(message: &str, code: &str) -> DomainError {
-    DomainError::command_rejected_with(message, code, Vec::new())
-}
 
 /// The exceptions `resolve_ready_campaign` catches, by Python's class.
 enum Caught {
@@ -284,11 +281,11 @@ pub fn resolve_ready_campaign<'a, O: SelectionOwner<Error = DomainError>>(
 ) -> DomainResult<(CampaignLibrarySelection<'a, O>, Vec<ReusableParticipant>)> {
     resolve_party(owner, bundled, storage_root, template_id, expected_content_sha256).map_err(|error| {
         match caught(&error) {
-            Caught::Os => command_rejected(
+            Caught::Os => rejected_with(
                 "Prepared campaign content could not be read. Retry resumes the same start.",
                 "ready_campaign_unavailable",
             ),
-            Caught::Content => command_rejected(
+            Caught::Content => rejected_with(
                 "The prepared campaign is unavailable or incompatible. Refresh its preview or use custom setup.",
                 "ready_campaign_invalid",
             ),
@@ -410,7 +407,7 @@ fn validate_prepared_state<O: SelectionOwner<Error = DomainError>>(
             .collect(),
     };
     if project_campaign_preparation_scope(&preview, &declared)?.is_some() {
-        return Err(command_rejected(
+        return Err(rejected_with(
             "The prepared party still requires character preparation",
             "ready_campaign_preparation_pending",
         ));
@@ -447,7 +444,7 @@ fn check_plan_copy_path(storage_root: &Path, target: &Path) -> DomainResult<()> 
     })();
     checked.map_err(|error| match caught(&error) {
         Caught::Other if !is_command_rejected(&error) => error,
-        _ => command_rejected(
+        _ => rejected_with(
             "The campaign is saved, but its Plan copy directory is unavailable or contains links",
             "ready_campaign_copy_invalid",
         ),
@@ -627,12 +624,11 @@ pub async fn start_ready_campaign(
                 // An earlier reply may have been lost after creation; never attest absence.
                 return Err(error);
             }
-            Err(command_rejected(
+            Err(rejected_with(
                 "The prepared template is unavailable or changed; no campaign was created. \
                  Review the refreshed choices or use custom setup.",
                 "ready_campaign_not_created",
-            )
-            .into())
+            ))
         }
         other => other,
     }

@@ -12,6 +12,7 @@
 //! details, a `RulesetPreconditionRejected` its safe reason), and what the store raises as
 //! [`ActionError::Store`], whose coded refusals carry Python's class.
 
+use crate::common::rejected_with;
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::authority::{
     canonical_payload_is_safe, mechanic_outcome_is_safe, validate_authority_identity, ActionCommand,
@@ -23,9 +24,6 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::DomainError;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
-
-/// The owner's answer to `rust_port_pending`.
-pub(super) const PORT_PENDING: &str = "rust_port_pending";
 
 /// What `execute_action` answers: `ActionReceipt | AwaitingChoiceReceipt`.
 #[derive(Debug, Clone, PartialEq)]
@@ -63,9 +61,6 @@ impl ActionError {
             Self::Domain(error) => error.rejection().unwrap_or_else(|| {
                 CodedError::new("internal_error", error.message()).with_error_type(error.python_class())
             }),
-            Self::Store(StoreError::NotPorted(what)) => {
-                CodedError::new(PORT_PENDING, format!("not yet ported: {what}"))
-            }
             Self::Store(error) => {
                 error.rejection().unwrap_or_else(|| CodedError::new("internal_error", error.to_string()))
             }
@@ -73,7 +68,7 @@ impl ActionError {
     }
 }
 
-fn rejected(error_type: &'static str, code: &str, message: &str) -> DomainError {
+fn refused<E: From<DomainError>>(error_type: &'static str, code: &str, message: &str) -> E {
     DomainError::Rejected {
         error_type,
         code: code.to_owned(),
@@ -81,19 +76,14 @@ fn rejected(error_type: &'static str, code: &str, message: &str) -> DomainError 
         diagnostics: Vec::new(),
         mechanics: None,
     }
-}
-
-fn command_rejected(message: &str, code: &str) -> DomainError {
-    rejected("CommandRejected", code, message)
+    .into()
 }
 
 /// `_locked_package(package_id, package_lock)`.
 fn locked_package(package_id: &str, lock: &PackageLock) -> Result<PackageLockEntry, DomainError> {
-    lock.entries()
-        .iter()
-        .find(|entry| entry.package_id() == package_id)
-        .cloned()
-        .ok_or_else(|| command_rejected("Package tool is inactive or unavailable", "tool_unavailable"))
+    lock.entries().iter().find(|entry| entry.package_id() == package_id).cloned().ok_or_else(|| {
+        rejected_with::<DomainError>("Package tool is inactive or unavailable", "tool_unavailable")
+    })
 }
 
 /// `_semantic_hash(command, parameters, package_version=..., package_sha256=...)`.
@@ -120,16 +110,16 @@ fn admit(
     turn_status: TurnStatus,
 ) -> Result<(), DomainError> {
     if campaign.lifecycle != LifecycleState::Active {
-        return Err(command_rejected("Campaign lifecycle blocks mutation", "lifecycle_inactive"));
+        return Err(rejected_with("Campaign lifecycle blocks mutation", "lifecycle_inactive"));
     }
     if campaign.writer != command.writer {
-        return Err(rejected("WrongWriter", "wrong_writer", "Command writer is not authoritative"));
+        return Err(refused("WrongWriter", "wrong_writer", "Command writer is not authoritative"));
     }
     if campaign.revision != command.expected_revision {
-        return Err(rejected("StaleRevision", "stale_revision", "Expected campaign revision is stale"));
+        return Err(refused("StaleRevision", "stale_revision", "Expected campaign revision is stale"));
     }
     if turn_status != TurnStatus::Open {
-        return Err(command_rejected("TURN does not admit actions", "command_rejected"));
+        return Err(rejected_with("TURN does not admit actions", "command_rejected"));
     }
     Ok(())
 }
@@ -264,7 +254,9 @@ pub(crate) async fn execute_action_in_work(
         (&command.package_id, "Package identity"),
         (&command.tool_name, "Tool name"),
     ];
-    let invalid = || command_rejected("Command authority identity is invalid", "invalid_authority_identity");
+    let invalid = || {
+        rejected_with::<DomainError>("Command authority identity is invalid", "invalid_authority_identity")
+    };
     for (value, label) in identities {
         validate_authority_identity(value, label, false).map_err(|_| invalid())?;
     }
@@ -274,20 +266,18 @@ pub(crate) async fn execute_action_in_work(
     }
     let parameters = command.parameters.clone();
     if !canonical_payload_is_safe(&Json::Object(parameters.clone())) {
-        return Err(command_rejected(
+        return Err(rejected_with(
             "Tool parameters contain a reserved canonical channel",
             "unsafe_canonical_payload",
-        )
-        .into());
+        ));
     }
     let _lane = owner_lane(store, &command.campaign_id).await;
     if command.owner_id != owner_id {
-        return Err(rejected(
+        return Err(refused(
             "WrongOwner",
             "wrong_owner",
             "Command owner does not hold this application authority",
-        )
-        .into());
+        ));
     }
     let owned = command.clone();
     let basis = {
@@ -348,9 +338,7 @@ pub(crate) async fn execute_action_in_work(
     };
     match replay {
         Some(Ok(execution)) => return Ok(execution),
-        Some(Err(message)) => {
-            return Err(rejected("IdempotencyConflict", "idempotency_conflict", message).into())
-        }
+        Some(Err(message)) => return Err(refused("IdempotencyConflict", "idempotency_conflict", message)),
         None => {}
     }
     // A campaign whose Ruleset queues starting choices admits only their event first.
@@ -367,11 +355,10 @@ pub(crate) async fn execute_action_in_work(
             // A Campaign File review that changes nothing is not play.
             let unchanged_review = options.campaign_file_update && options.campaign_file_commands.is_empty();
             if !normal_event && !unchanged_review {
-                return Err(command_rejected(
+                return Err(rejected_with(
                     "Complete the queued starting character choices before play.",
                     "campaign_preparation_pending",
-                )
-                .into());
+                ));
             }
         }
     }
@@ -447,7 +434,7 @@ fn admitted_tool(
     package: &PackageLockEntry,
     basis: &sylvia_store::action_execution::ActionBasis,
 ) -> Result<super::content_reads::CatalogTool, ExecuteFailure> {
-    let unavailable = || command_rejected("Package tool is inactive or unavailable", "tool_unavailable");
+    let unavailable = || rejected_with("Package tool is inactive or unavailable", "tool_unavailable");
     let declaration = store.declared_package_tool(
         package.package_id(),
         package.version(),
@@ -458,7 +445,7 @@ fn admitted_tool(
         Some(declaration) => super::content_reads::package_tool(store, package, declaration)?,
         None => None,
     };
-    let (Some(tool), Some(declaration)) = (tool, declaration) else { return Err(unavailable().into()) };
+    let (Some(tool), Some(declaration)) = (tool, declaration) else { return Err(unavailable()) };
     let capabilities: Vec<String> = package.capabilities().to_vec();
     if !capabilities.contains(&tool.capability)
         || !crate::package_library::declaration_admitted(
@@ -469,7 +456,7 @@ fn admitted_tool(
             &capabilities,
         )
     {
-        return Err(unavailable().into());
+        return Err(unavailable());
     }
     Ok(tool)
 }
@@ -718,9 +705,6 @@ fn run_mechanic(
     let outcome = match tool.execute.execute(context) {
         Ok(outcome) => outcome,
         Err(MechanicFailure::Rejected(error)) => return Err(error.into()),
-        Err(MechanicFailure::PortPending(what)) => {
-            return Err(ExecuteFailure::Store(StoreError::Coded(CodedError::new(PORT_PENDING, what))))
-        }
         Err(MechanicFailure::Failed { message, cause, .. }) => {
             if let Some(refusal) = input_refusal(&message, cause.as_deref(), command) {
                 return Err(refusal.into());
@@ -743,7 +727,6 @@ fn run_mechanic(
     ) {
         Ok(true) => Ok((outcome, ActionStatus::Committed)),
         Ok(false) => defect("Mechanic outcome violates state ownership".into(), None),
-        Err(StoreError::NotPorted(what)) => Err(ExecuteFailure::Store(StoreError::NotPorted(what))),
         // `except Exception`: a store failure here is a defect too, with its text.
         Err(error) => defect(error.to_string(), None),
     }
@@ -777,9 +760,9 @@ pub async fn resolve_mechanics_choice(
         Work::Campaign(super::common::campaign_work(store, &command.campaign_id).await?)
     };
     let invalid =
-        || command_rejected("Mechanics choice authority identity is invalid", "invalid_authority_identity");
+        || rejected_with("Mechanics choice authority identity is invalid", "invalid_authority_identity");
     if !(0..64).contains(&command.choice_sequence) {
-        return Err(invalid().into());
+        return Err(invalid());
     }
     let identities = [
         (&command.campaign_id, "Campaign identity"),
@@ -797,12 +780,11 @@ pub async fn resolve_mechanics_choice(
     }
     let _lane = owner_lane(store, &command.campaign_id).await;
     if command.owner_id != owner_id {
-        return Err(rejected(
+        return Err(refused(
             "WrongOwner",
             "wrong_owner",
             "Command owner does not hold this application authority",
-        )
-        .into());
+        ));
     }
     let owned = command.clone();
     let replay = store
@@ -830,11 +812,10 @@ pub async fn resolve_mechanics_choice(
     let campaign_id = command.campaign_id.clone();
     let pending = store.call(move |store| store.pending_mechanics_action(&campaign_id)).await?;
     let Some(pending) = pending.filter(|pending| pending.action_id == command.action_id) else {
-        return Err(command_rejected(
+        return Err(rejected_with(
             "Mechanics choice reservation is unavailable",
             "mechanics_choice_unavailable",
-        )
-        .into());
+        ));
     };
     if pending.basis_revision != command.expected_revision
         || pending.prior_answers.len() as i64 != command.choice_sequence
@@ -842,12 +823,11 @@ pub async fn resolve_mechanics_choice(
         || !pending.choice.options.iter().any(|option| option.option_id == command.option_id)
         || pending.initiating_session_id != command.session_id
     {
-        return Err(rejected(
+        return Err(refused(
             "IdempotencyConflict",
             "idempotency_conflict",
             "Mechanics choice resolution does not match its reservation",
-        )
-        .into());
+        ));
     }
     let basis = {
         let (campaign_id, turn_id) = (pending.campaign_id.clone(), pending.turn_id.clone());
@@ -859,7 +839,7 @@ pub async fn resolve_mechanics_choice(
         || basis.campaign.revision != pending.basis_revision
         || basis.campaign.writer != pending.writer
     {
-        return Err(rejected("StaleRevision", "stale_revision", "Mechanics choice basis has drifted").into());
+        return Err(refused("StaleRevision", "stale_revision", "Mechanics choice basis has drifted"));
     }
     let synthetic = ActionCommand {
         campaign_id: pending.campaign_id.clone(),
@@ -940,16 +920,13 @@ fn resolve_on(
         choice_resolution: Some(resolution.clone()),
     };
     let failed = || {
-        ExecuteFailure::Domain(command_rejected(
+        ExecuteFailure::Domain(rejected_with(
             "Mechanics choice resolution failed without consuming its reservation",
             "mechanics_choice_resolution_failed",
         ))
     };
     let outcome = match tool.execute.execute(&context) {
         Ok(outcome) => outcome,
-        Err(crate::package_mechanic::MechanicFailure::PortPending(what)) => {
-            return Err(ExecuteFailure::Store(StoreError::Coded(CodedError::new(PORT_PENDING, what))))
-        }
         Err(_) => return Err(failed()),
     };
     if owned_outcome(&outcome).is_err() || !mechanic_outcome_is_safe(&outcome) {
@@ -963,7 +940,6 @@ fn resolve_on(
         &outcome,
     ) {
         Ok(true) => {}
-        Err(StoreError::NotPorted(what)) => return Err(ExecuteFailure::Store(StoreError::NotPorted(what))),
         Ok(false) | Err(_) => return Err(failed()),
     }
     if let Some(next) = &outcome.choice {

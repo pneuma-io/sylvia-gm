@@ -1,6 +1,7 @@
 //! `builder/_package_record_edits.py`: apply explicit package-record replacements to an owned
 //! package snapshot.
 
+use crate::common::rejected;
 use crate::package_materialization::NormalizedPackageDraft;
 use crate::package_materializer::{bounded_json_shape, reject_reparse_chain, resolve};
 use std::io::Read;
@@ -15,10 +16,6 @@ use sylvia_domain::json_read::scalar;
 const RECORD_DIRECTORY: &str = "package-records";
 const RECORD_BYTE_LIMIT: usize = 2 * 1024 * 1024;
 const DERIVED_RECORD_KEYS: [&str; 2] = ["files", "content_sha256"];
-
-fn rejected(message: impl Into<String>) -> DomainError {
-    DomainError::command_rejected(message)
-}
 
 fn is_command_rejected(error: &DomainError) -> bool {
     error.python_class() == "CommandRejected"
@@ -91,8 +88,9 @@ fn record_value(workspace: &Path, path: &Path) -> Result<JsonMap, Option<DomainE
 /// `_read_record(workspace, path)`: one bounded regular JSON record, links refused.
 fn read_record(workspace: &Path, path: &Path) -> DomainResult<JsonMap> {
     reject_reparse_chain(workspace, path)?;
-    record_value(workspace, path)
-        .map_err(|error| error.unwrap_or_else(|| rejected("Builder package record is invalid")))
+    record_value(workspace, path).map_err(|error| {
+        error.unwrap_or_else(|| rejected::<DomainError>("Builder package record is invalid"))
+    })
 }
 
 fn has_exactly(keys: &[&String], expected: &[&String]) -> bool {

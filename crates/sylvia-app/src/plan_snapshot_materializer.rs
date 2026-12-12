@@ -6,6 +6,7 @@
 use crate::builder_references::{DomainOwner, OwnerError};
 use crate::campaign_library_selection::{read_required_plan_characters, SelectionOwner};
 use crate::campaign_plan_sources::CampaignPlanToolAuthority;
+use crate::common::rejected;
 use crate::package_library::validate_admitted_package_runtimes;
 use crate::package_materialization::{materialize_package_archive, NormalizedPackageDraft, Payloads};
 use crate::package_materializer::{read_payloads, reject_reparse_chain, reparse_attribute, resolve};
@@ -43,10 +44,6 @@ pub struct MaterializedPlanSnapshotDraft {
     pub archive: Vec<u8>,
     pub plan: ValidatedCampaignPlan,
     pub closure_sha256: String,
-}
-
-fn rejected(message: impl Into<String>) -> DomainError {
-    DomainError::command_rejected(message)
 }
 
 fn is_command_rejected(error: &DomainError) -> bool {
@@ -119,7 +116,7 @@ fn read_plan(workspace: &Path) -> DomainResult<(Json, String)> {
         "Campaign Plan readable rendering",
         CAMPAIGN_PLAN_BYTE_LIMIT,
     )?;
-    let invalid = || rejected("Campaign Plan draft is invalid");
+    let invalid = || rejected::<DomainError>("Campaign Plan draft is invalid");
     let payload = strict_json(&structured).ok_or_else(invalid)?;
     let markdown = utf8_decode(&readable).map_err(|_| invalid())?;
     Ok((payload, markdown))
@@ -162,7 +159,7 @@ fn optional_payloads(workspace: &Path, path: &Path) -> DomainResult<Payloads> {
     reject_reparse_chain(workspace, path)?;
     if path.is_dir() {
         let mut entries = std::fs::read_dir(path)
-            .map_err(|_| rejected("Campaign Plan inherited-file edits are unavailable"))?;
+            .map_err(|_| rejected::<DomainError>("Campaign Plan inherited-file edits are unavailable"))?;
         match entries.next() {
             None => return Ok(Vec::new()),
             Some(Err(_)) => return Err(rejected("Campaign Plan inherited-file edits are unavailable")),
@@ -254,7 +251,7 @@ fn apply_plan_file_edits(
 /// `_rebind_plan_to_snapshot(snapshot, payload)`: only the derived bindings replaced, after the
 /// raw draft selected its original authority.
 fn rebind_plan_to_snapshot(snapshot: &[u8], payload: &Json) -> DomainResult<Json> {
-    let invalid = || rejected("Campaign Plan bindings are invalid");
+    let invalid = || rejected::<DomainError>("Campaign Plan bindings are invalid");
     let mut rebound = payload.as_object().ok_or_else(invalid)?.clone();
     let bindings = rebound.get_mut("bindings").and_then(Json::as_object_mut).ok_or_else(invalid)?;
     let admitted = admit_package_archive(snapshot)?;
@@ -288,7 +285,7 @@ pub fn materialize_plan_snapshot_draft<O: SelectionOwner, A: crate::library_sour
     require_original_bindings(&payload, expected_authority)?;
     let candidate = owner.package_candidate(candidate_id)?;
     if candidate.closure_sha256() != expected_authority.closure_sha256 {
-        return Err(rejected("Plan launch closure no longer matches its authority").into());
+        return Err(rejected("Plan launch closure no longer matches its authority"));
     }
     let root = workspace.join(DRAFT_DIRECTORY);
     let setting_changes = optional_payloads(&workspace, &root.join("setting-files"))?;
