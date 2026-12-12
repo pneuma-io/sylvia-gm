@@ -167,10 +167,7 @@ fn settings_writes_match_python() {
                     json!({"op": step["op"], "value": value})
                 }
                 Err(error) => {
-                    let class = match &error {
-                        ConfigFailure::Config(_) => "ConfigError",
-                        ConfigFailure::Python { class, .. } => class,
-                    };
+                    let class = error.class_name();
                     json!({"op": step["op"], "error": {"class": class, "message": error.to_string()}})
                 }
             };

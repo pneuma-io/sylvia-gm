@@ -24,7 +24,7 @@
   // ---- End of imports ----
 
   /** A saved tool result as the owner projects it; each reader checks the fields it uses. */
-  /** @typedef {Record<string, any>} ToolContent */
+  /** @typedef {JsonRecord} ToolContent */
   /**
    * How an application result shows in the chronology.
    * @typedef {object} ResultPresentation
@@ -621,7 +621,7 @@
       return null;
     return typeof label === 'string' && label.trim() && label.length <= 80 ? label : null;
   }
-  /** @param {Record<string, any> | null | undefined} equation */
+  /** @param {JsonRecord | null | undefined} equation */
   function resultEquationMarkup(equation) {
     if (!equation) return '';
     const { die_sides: sides, roll, modifier, total } = equation;
@@ -660,7 +660,7 @@
   }
   /**
    * Validate a saved Ruleset card and render it, or return null when it does not validate.
-   * @param {Record<string, any> | null | undefined} card  unvalidated until the checks below
+   * @param {JsonRecord | null | undefined} card  unvalidated until the checks below
    * @param {string} key
    * @param {string | null} [sourceActionId]
    * @param {unknown[] | null} [actionAvailability]
@@ -680,7 +680,7 @@
       typeof value === 'string' ||
       typeof value === 'boolean' ||
       (typeof value === 'number' && Number.isFinite(value));
-    const equationValid = (/** @type {Record<string, any> | null | undefined} */ equation) =>
+    const equationValid = (/** @type {JsonRecord | null | undefined} */ equation) =>
       equation &&
       Number.isInteger(equation.die_sides) &&
       equation.die_sides >= 2 &&
@@ -735,7 +735,7 @@
       return null;
     const valueText = (/** @type {unknown} */ value) =>
       value === null ? '—' : String(typeof value === 'number' ? presentNumber(value) : value);
-    const equationRowKey = (/** @type {Record<string, any>} */ row) =>
+    const equationRowKey = (/** @type {JsonRecord} */ row) =>
       JSON.stringify([
         row.label,
         row.value,
@@ -754,7 +754,7 @@
         promotedEquations.set(identity, (promotedEquations.get(identity) || 0) + 1);
       });
     const rowsMarkup = (
-      /** @type {Record<string, any>[]} */ rows,
+      /** @type {JsonRecord[]} */ rows,
       /** @type {Map<string, number> | null} */ textOnlyEquations = null,
     ) =>
       rows

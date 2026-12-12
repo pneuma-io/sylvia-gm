@@ -115,9 +115,26 @@
   const { respondToPlayerAction, submitInput } = lateBound('SylviaPlayLoop', ['respondToPlayerAction', 'submitInput']);
   const { applySidebarWidth } = lateBound('SylviaShell', ['applySidebarWidth']);
   // ---- End of imports ----
+  /**
+   * An element of the rendered panels: a section, details, select, input or button the markup below writes, with the
+   * data attributes it sets. The elements found from it are panel elements too.
+   * @typedef {{ dataset: Record<string, string>, open: boolean, checked: boolean,
+   *   querySelector(selectors: string): PanelElement | null,
+   *   querySelectorAll(selectors: string): NodeListOf<PanelElement>,
+   *   closest(selectors: string): PanelElement | null } & HTMLElement} PanelElement
+   * @typedef {{ campaignId: string, sessionId: string, rulesetId: string | null }} RenderScope
+   * @typedef {{ summary?: boolean, attribute?: string, value?: string | null }} MapToolFocus
+   * @typedef {{ attribute: string, value: string | null }} AttributeFocus
+   * A panel action button on screen, with its declared action and its check key.
+   * @typedef {{ button: PanelElement, surface: JsonRecord, action: JsonRecord, actor: string, piece: string, key: string }} ActionButton
+   * @typedef {{ label?: string, value?: string, match?: string }} AskField
+   */
 
+  /** @type {any} */
   let panelHost = null;
+  /** @type {number | null} */
   let shotFrame = null;
+  /** @type {RenderScope | null} */
   let panelRenderContext = null;
   const ACTION_QUEUE_PANEL_ID = 'sylvia.action-queue';
   const queueProjectionSources = new WeakMap();
@@ -129,10 +146,11 @@
         render: (projection = state.panelProjection) => renderRulesetPanelProjection(projection),
         dispatch: dispatchPanelWindowRequest,
         selection: applyPanelSelection,
-        visible: (surface) => !['encounter', 'inventory'].includes(surface.renderer) || Boolean(panelContent(surface)),
+        visible: (/** @type {JsonRecord} */ surface) =>
+          !['encounter', 'inventory'].includes(surface.renderer) || Boolean(panelContent(surface)),
         busy: () => selectedSessionIsWorking() || campaignDisplayPending(),
         // A rejected panel request arrives as the host's error; show only the owner's words.
-        status: (text) => {
+        status: (/** @type {unknown} */ text) => {
           setInlineStatus(ownerErrorText(text), 'panels');
         },
       });
@@ -156,10 +174,10 @@
       const effects = gamePanels().effects;
       document.querySelectorAll?.('[data-shot-overlay]').forEach((overlay) => {
         const surfaceId = overlay.closest('[data-panel-id]')?.dataset.panelId;
-        const surface = state.panelProjection?.surfaces.find((item) => item.id === surfaceId);
+        const surface = state.panelProjection?.surfaces.find((/** @type {JsonRecord} */ item) => item.id === surfaceId);
         const dimensions = surface && tacticalDimensions(surface.data);
         overlay.innerHTML = dimensions
-          ? effects.frame(surface.data.map.id, (point) => tacticalWorldPoint(point, dimensions))
+          ? effects.frame(surface.data.map.id, (/** @type {unknown} */ point) => tacticalWorldPoint(point, dimensions))
           : '';
       });
       if (effects.snapshot().active.length && window.requestAnimationFrame) {
@@ -190,6 +208,10 @@
       `<button type="button" class="btn btn-secondary btn-sm" data-shot-skip>Skip current effects</button></details>`
     );
   }
+  /**
+   * @param {JsonRecord | null | undefined} projection
+   * @returns {RenderScope | null}
+   */
   function panelRenderScope(projection) {
     return projection?.campaign_id && state.activeSessionId
       ? {
@@ -200,6 +222,7 @@
       : null;
   }
   // Owner replies can redraw a detached inspection control after its local event has finished.
+  /** @param {PanelElement} container */
   function captureCharacterFocus(container) {
     const active = document.activeElement;
     if (!active || !container.contains(active)) return null;
@@ -211,33 +234,46 @@
       'data-inventory-character',
       'data-tactical-cell',
     ].find((name) => active.hasAttribute(name));
-    if (attribute) return { surfaceId, selector: `[${attribute}="${CSS.escape(active.getAttribute(attribute))}"]` };
+    if (attribute)
+      return {
+        surfaceId,
+        selector: `[${attribute}="${CSS.escape(/** @type {string} */ (active.getAttribute(attribute)))}"]`,
+      };
     const details = active.parentElement;
     if (active.tagName === 'SUMMARY' && details?.hasAttribute('data-character-expansion')) {
       return {
         surfaceId,
-        selector: `[data-character-expansion="${CSS.escape(details.dataset.characterExpansion)}"] > summary`,
+        selector: `[data-character-expansion="${CSS.escape(/** @type {string} */ (details.dataset.characterExpansion))}"] > summary`,
       };
     }
     return null;
   }
   // Keep transient Effects UI state when the same panel DOM is replaced.
+  /** @param {PanelElement} container */
   function captureShotControls(container) {
     if (!panelRenderContext) return null;
     const active = document.activeElement;
-    const controls = Array.from(container.querySelectorAll('.shot-controls'))
-      .map((details) => {
-        const panelId = details.closest('[data-panel-id]')?.dataset.panelId;
-        if (!panelId) return null;
-        const focused = details.contains(active)
-          ? ['visual', 'volume', 'muted', 'skip'].find((name) => active?.hasAttribute?.(`data-shot-${name}`)) || null
-          : null;
-        return details.open || focused ? { panelId, open: details.open, focused } : null;
-      })
-      .filter(Boolean);
+    // The filter drops panels with nothing to keep.
+    const controls = /** @type {{ panelId: string, open: boolean, focused: string | null }[]} */ (
+      Array.from(container.querySelectorAll('.shot-controls'))
+        .map((details) => {
+          const panelId = details.closest('[data-panel-id]')?.dataset.panelId;
+          if (!panelId) return null;
+          const focused = details.contains(active)
+            ? ['visual', 'volume', 'muted', 'skip'].find((name) => active?.hasAttribute?.(`data-shot-${name}`)) || null
+            : null;
+          return details.open || focused ? { panelId, open: details.open, focused } : null;
+        })
+        .filter(Boolean)
+    );
     return controls.length ? { scope: { ...panelRenderContext }, controls } : null;
   }
   // Restore disclosure and keyboard focus only inside the same session and panel.
+  /**
+   * @param {PanelElement} container
+   * @param {ReturnType<typeof captureShotControls>} saved
+   * @param {RenderScope | null} nextScope
+   */
   function restoreShotControls(container, saved, nextScope) {
     if (
       !saved ||
@@ -253,32 +289,44 @@
       if (!details) return;
       if (entry.open || entry.focused) details.open = true;
       if (entry.focused) {
-        panel.querySelector(`[data-shot-${entry.focused}]`)?.focus({ preventScroll: true });
+        /** @type {PanelElement} */ (panel)
+          .querySelector(`[data-shot-${entry.focused}]`)
+          ?.focus({ preventScroll: true });
       }
     });
   }
   // Map tools are local interaction state, scoped like the Effects disclosure above.
+  /** @param {PanelElement} container */
   function captureMapTools(container) {
     if (!panelRenderContext) return null;
     const active = document.activeElement;
     const attributes = ['data-coordinate-axis', 'data-tactical-actor', 'data-tactical-target', 'data-network-entity'];
-    const controls = Array.from(container.querySelectorAll('.map-detail-controls'))
-      .map((details) => {
-        const panelId = details.closest('[data-panel-id]')?.dataset.panelId;
-        if (!panelId) return null;
-        let focused = null;
-        if (details.contains(active)) {
-          if (active === details.querySelector('summary')) focused = { summary: true };
-          else {
-            const attribute = attributes.find((name) => active?.hasAttribute?.(name));
-            if (attribute) focused = { attribute, value: active.getAttribute(attribute) };
+    // The filter drops panels with nothing to keep.
+    const controls = /** @type {{ panelId: string, open: boolean, focused: MapToolFocus | null }[]} */ (
+      Array.from(container.querySelectorAll('.map-detail-controls'))
+        .map((details) => {
+          const panelId = details.closest('[data-panel-id]')?.dataset.panelId;
+          if (!panelId) return null;
+          /** @type {MapToolFocus | null} */
+          let focused = null;
+          if (details.contains(active)) {
+            if (active === details.querySelector('summary')) focused = { summary: true };
+            else {
+              const attribute = attributes.find((name) => active?.hasAttribute?.(name));
+              if (attribute) focused = { attribute, value: /** @type {Element} */ (active).getAttribute(attribute) };
+            }
           }
-        }
-        return details.open || focused ? { panelId, open: details.open, focused } : null;
-      })
-      .filter(Boolean);
+          return details.open || focused ? { panelId, open: details.open, focused } : null;
+        })
+        .filter(Boolean)
+    );
     return controls.length ? { scope: { ...panelRenderContext }, controls } : null;
   }
+  /**
+   * @param {PanelElement} container
+   * @param {ReturnType<typeof captureMapTools>} saved
+   * @param {RenderScope | null} nextScope
+   */
   function restoreMapTools(container, saved, nextScope) {
     if (
       !saved ||
@@ -297,13 +345,16 @@
         const field = entry.focused.summary
           ? details.querySelector('summary')
           : Array.from(details.querySelectorAll('[' + entry.focused.attribute + ']')).find(
-              (item) => item.getAttribute(entry.focused.attribute) === entry.focused.value,
+              (item) =>
+                item.getAttribute(/** @type {AttributeFocus} */ (entry.focused).attribute) ===
+                /** @type {AttributeFocus} */ (entry.focused).value,
             );
         field?.focus({ preventScroll: true });
       }
     });
   }
   // Extra windows submit the same declared panel commands through the currently selected main session.
+  /** @param {string} method @param {JsonRecord} args @param {JsonRecord} scope */
   async function dispatchPanelWindowRequest(method, args, scope) {
     const current = () =>
       scope.current() &&
@@ -408,7 +459,7 @@
     }
     const sources =
       method === 'player_action_availability'
-        ? args.requests?.map((request) => request.source)
+        ? args.requests?.map((/** @type {JsonRecord} */ request) => request.source)
         : [{ kind: 'panel', surface_id: args.surface_id }];
     if (
       !Array.isArray(sources) ||
@@ -424,8 +475,8 @@
     }
     if (method === 'queue_panel_action') {
       const action = state.panelProjection?.surfaces
-        .find((surface) => surface.id === args.surface_id)
-        ?.actions?.find((action) => action.id === args.panel_action_id);
+        .find((/** @type {JsonRecord} */ surface) => surface.id === args.surface_id)
+        ?.actions?.find((/** @type {JsonRecord} */ action) => action.id === args.panel_action_id);
       if (!action || action.available === false) throw new Error('This declared panel action is unavailable.');
       return appendQueuedAction(
         {
@@ -439,16 +490,17 @@
     return state.bridge[method](args);
   }
   function panelWindowBridge() {
-    const request = (method, args) => gamePanels().request(method, args);
+    const request = (/** @type {string} */ method, /** @type {JsonRecord} */ args) =>
+      gamePanels().request(method, args);
     return {
       snapshot: () => request('snapshot', {}),
       campaign_panels: () => request('campaign_panels', {}),
-      player_action_availability: (command) => request('player_action_availability', command),
-      preview_panel_action: (command) => request('preview_panel_action', command),
-      queue_panel_action: (command) => request('queue_panel_action', command),
-      queue_weapon_reload: (command) => request('queue_weapon_reload', command),
-      queue_sequence_operation: (command) => request('queue_sequence_operation', command),
-      panel_action_receipt: (command) => request('panel_action_receipt', command),
+      player_action_availability: (/** @type {JsonRecord} */ command) => request('player_action_availability', command),
+      preview_panel_action: (/** @type {JsonRecord} */ command) => request('preview_panel_action', command),
+      queue_panel_action: (/** @type {JsonRecord} */ command) => request('queue_panel_action', command),
+      queue_weapon_reload: (/** @type {JsonRecord} */ command) => request('queue_weapon_reload', command),
+      queue_sequence_operation: (/** @type {JsonRecord} */ command) => request('queue_sequence_operation', command),
+      panel_action_receipt: (/** @type {JsonRecord} */ command) => request('panel_action_receipt', command),
     };
   }
   // Inspection uses only admitted player-visible records and never grants action control.
@@ -486,12 +538,16 @@
       const prior = inspection
         ? null
         : state.panelProjection?.surfaces
-            .filter((surface) => ['unit_list', 'inventory'].includes(surface.renderer))
-            .map((surface) => state.tacticalSelections[surface.id]?.actor)
+            .filter((/** @type {JsonRecord} */ surface) => ['unit_list', 'inventory'].includes(surface.renderer))
+            .map((/** @type {JsonRecord} */ surface) => state.tacticalSelections[surface.id]?.actor)
             .find(Boolean) ||
           state.panelProjection?.surfaces
-            .filter((surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
-            .map((surface) => tacticalActorId(surface, state.tacticalSelections[surface.id]?.actor))
+            .filter((/** @type {JsonRecord} */ surface) =>
+              ['tactical_grid', 'coordinate_map'].includes(surface.renderer),
+            )
+            .map((/** @type {JsonRecord} */ surface) =>
+              tacticalActorId(surface, state.tacticalSelections[surface.id]?.actor),
+            )
             .find(Boolean);
       const focused = state.panelProjection?.player_control?.focused_actor_id;
       inspection = state.characterInspection = {
@@ -506,9 +562,12 @@
       inspection.unavailableId = inspection.id;
       inspection.id = null;
     }
-    inspection.expanded = (inspection.expanded || []).filter((id) => choices.some((item) => item.id === id));
+    inspection.expanded = (inspection.expanded || []).filter((/** @type {string} */ id) =>
+      choices.some((item) => item.id === id),
+    );
     return inspection;
   }
+  /** @param {string | null} characterId */
   function inspectCharacter(characterId) {
     if (characterId !== null && !inspectableCharacters().some((item) => item.id === characterId)) return;
     const inspection = characterInspection();
@@ -517,7 +576,9 @@
   }
   // Party is the shared picker; Rulesets without a roster retain an accessible common picker.
   function characterPickerMarkup() {
-    const party = state.panelProjection?.surfaces.find((surface) => surface.renderer === 'party');
+    const party = state.panelProjection?.surfaces.find(
+      (/** @type {JsonRecord} */ surface) => surface.renderer === 'party',
+    );
     if (party) return '';
     const inspection = characterInspection();
     return (
@@ -533,8 +594,9 @@
     );
   }
   // Acting-character/target choices and inspection are distinct presentation requests.
+  /** @param {string | undefined} surfaceId @param {JsonRecord} patch */
   function applyPanelSelection(surfaceId, patch) {
-    const surface = state.panelProjection?.surfaces.find((item) => item.id === surfaceId);
+    const surface = state.panelProjection?.surfaces.find((/** @type {JsonRecord} */ item) => item.id === surfaceId);
     if (!surface || !patch || typeof patch !== 'object') return;
     if ('character' in patch) {
       inspectCharacter(patch.character);
@@ -543,12 +605,12 @@
     if (
       patch.expansion &&
       surface.renderer === 'party' &&
-      (surface.data?.participants?.some((member) => member.id === patch.expansion.id) ||
+      (surface.data?.participants?.some((/** @type {JsonRecord} */ member) => member.id === patch.expansion.id) ||
         (surface.data?.entities?.[patch.expansion.id] && playerControlsActor(patch.expansion.id))) &&
       typeof patch.expansion.open === 'boolean'
     ) {
       const inspection = characterInspection();
-      inspection.expanded = inspection.expanded.filter((id) => id !== patch.expansion.id);
+      inspection.expanded = inspection.expanded.filter((/** @type {string} */ id) => id !== patch.expansion.id);
       if (patch.expansion.open) inspection.expanded.push(patch.expansion.id);
       return;
     }
@@ -573,21 +635,24 @@
       ? tacticalActorId(surface, patch.actor)
       : patch.actor;
     if ('actor' in patch && (patch.actor === null || playerControlsActor(actorRef))) synchronizePanelActor(actorRef);
-    const maps = state.panelProjection.surfaces.filter((item) =>
+    const maps = state.panelProjection.surfaces.filter((/** @type {JsonRecord} */ item) =>
       ['tactical_grid', 'coordinate_map'].includes(item.renderer),
     );
-    maps.forEach((map) => {
+    maps.forEach((/** @type {JsonRecord} */ map) => {
+      /** @type {JsonRecord} */
       const shared = {};
       for (const key of ['actor', 'target']) {
         if (!(key in patch)) continue;
         let value = patch[key];
         if (key === 'actor' && value !== null) {
-          value = map.data.entities.find((item) => tacticalActorId(map, item.id) === actorRef)?.id;
+          value = map.data.entities.find(
+            (/** @type {JsonRecord} */ item) => tacticalActorId(map, item.id) === actorRef,
+          )?.id;
         }
         if (
           value === null ||
           (typeof value === 'string' &&
-            map.data.entities.some((item) => item.id === value) &&
+            map.data.entities.some((/** @type {JsonRecord} */ item) => item.id === value) &&
             (key !== 'actor' || tacticalControlsActor(map, value)))
         )
           shared[key] = value;
@@ -600,7 +665,10 @@
           ['zone', map.data.zones],
           ['device', map.data.entities],
         ]) {
-          if (key in patch && (patch[key] === null || records?.some((item) => item.id === patch[key]))) {
+          if (
+            key in patch &&
+            (patch[key] === null || records?.some((/** @type {JsonRecord} */ item) => item.id === patch[key]))
+          ) {
             shared[key] = patch[key];
           }
         }
@@ -609,13 +677,16 @@
     });
   }
   // Share valid actor identities across views without moving a camera or writing campaign state.
+  /** @param {string | null} actorId */
   function synchronizePanelActor(actorId) {
     inspectCharacter(actorId);
     for (const panel of state.panelProjection?.surfaces || []) {
       if (panel.renderer === 'network_graph' && (actorId === null || networkControlsActor(actorId))) {
         networkSelection(panel).actor = actorId;
       } else if (['tactical_grid', 'coordinate_map'].includes(panel.renderer)) {
-        const body = panel.data?.entities?.find((item) => tacticalActorId(panel, item.id) === actorId);
+        const body = panel.data?.entities?.find(
+          (/** @type {JsonRecord} */ item) => tacticalActorId(panel, item.id) === actorId,
+        );
         if (actorId === null || body) tacticalSelection(panel).actor = body?.id || null;
       }
     }
@@ -630,6 +701,7 @@
       return {};
     }
   }
+  /** @param {JsonRecord} patch */
   function savePanelLayout(patch) {
     if (panelHost?.snapshot()) {
       if (patch.sidebar_width != null) void panelHost.changed({ type: 'sidebar-width', width: patch.sidebar_width });
@@ -642,14 +714,15 @@
     localStorage.setItem(PANEL_LAYOUT_KEY, JSON.stringify(next));
   }
   // Resolve a panel's saved height within its declared package bounds.
+  /** @param {JsonRecord} surface */
   function panelSize(surface) {
     const minimum = Number.isInteger(surface.minimum_size) ? surface.minimum_size : 96;
     const declared = Number.isInteger(surface.default_size) ? surface.default_size : 180;
     const rosterCount = new Set([
-      ...(surface.data?.participants || []).map((item) => item.id),
+      ...(surface.data?.participants || []).map((/** @type {JsonRecord} */ item) => item.id),
       ...(state.panelProjection?.player_control?.actors || [])
-        .filter((item) => surface.data?.entities?.[item.id])
-        .map((item) => item.id),
+        .filter((/** @type {JsonRecord} */ item) => surface.data?.entities?.[item.id])
+        .map((/** @type {JsonRecord} */ item) => item.id),
     ]).size;
     const preferred = ['tactical_grid', 'coordinate_map'].includes(surface.renderer)
       ? Math.max(declared, 520)
@@ -662,6 +735,7 @@
     const saved = savedSizes && Number(savedSizes[surface.id]);
     return Math.max(minimum, Math.min(2000, Number.isFinite(saved) ? saved : preferred));
   }
+  /** @param {JsonRecord} entity */
   function hpPanelMarkup(entity) {
     const hp = Number.isFinite(entity && entity.hp) ? entity.hp : null;
     const maxHp = Number.isFinite(entity && entity.max_hp) ? entity.max_hp : null;
@@ -674,6 +748,7 @@
       `style="width:${percent.toFixed(1)}%"></div></div></div>`
     );
   }
+  /** @param {JsonRecord} entity */
   function conditionPanelMarkup(entity) {
     const conditions = entity && Array.isArray(entity.conditions) ? entity.conditions : [];
     if (!conditions.length) return '';
@@ -681,6 +756,7 @@
       .map((condition) => `<span class="panel-condition">${escapeHtml(condition)}</span>`)
       .join('')}</div>`;
   }
+  /** @param {JsonRecord} action */
   function actionBindsActor(action) {
     return Boolean(
       action &&
@@ -690,19 +766,24 @@
     );
   }
   // The owner projects the Ruleset's current control scope; absent declarations retain legacy use.
+  /** @param {string | null} actorId */
   function playerControlsActor(actorId) {
     const scope = state.panelProjection && state.panelProjection.player_control;
     return (
       !scope ||
-      (scope.available === true && Array.isArray(scope.actors) && scope.actors.some((actor) => actor.id === actorId))
+      (scope.available === true &&
+        Array.isArray(scope.actors) &&
+        scope.actors.some((/** @type {JsonRecord} */ actor) => actor.id === actorId))
     );
   }
   // Keep body IDs in map intent; use the owner's declared reference for character controls.
+  /** @param {JsonRecord} surface @param {string | null | undefined} bodyId */
   function tacticalActorId(surface, bodyId) {
-    const body = surface.data?.entities?.find((item) => item.id === bodyId);
+    const body = surface.data?.entities?.find((/** @type {JsonRecord} */ item) => item.id === bodyId);
     if (!body) return null;
     return surface.data.actor_reference ? body.actor_ref : body.id;
   }
+  /** @param {JsonRecord} surface @param {string | null | undefined} bodyId */
   function tacticalControlsActor(surface, bodyId) {
     const actorId = tacticalActorId(surface, bodyId);
     return Boolean(actorId) && playerControlsActor(actorId);
@@ -760,6 +841,10 @@
       if (selectedActivityMatches(activity)) await renderRulesetPanels(command.campaign_id, true);
     }
   }
+  /**
+   * @param {JsonRecord} surface @param {JsonRecord} action
+   * @param {string | null} [partyActorId] @param {string | null} [pieceId]
+   */
   function panelActionAvailable(surface, action, partyActorId = null, pieceId = null) {
     if (
       !state.activeSessionId ||
@@ -810,10 +895,13 @@
     );
   }
   // A delayed preview retains its captured binding only while its original context is valid.
+  /** @param {JsonRecord} command @param {number} projectionRevision */
   function panelActionStillCurrent(command, projectionRevision) {
     if (command.campaign_id !== state.activeCampaignId || command.session_id !== state.activeSessionId) return false;
-    const surface = state.panelProjection?.surfaces.find((item) => item.id === command.surface_id);
-    const action = surface?.actions?.find((item) => item.id === command.panel_action_id);
+    const surface = state.panelProjection?.surfaces.find(
+      (/** @type {JsonRecord} */ item) => item.id === command.surface_id,
+    );
+    const action = surface?.actions?.find((/** @type {JsonRecord} */ item) => item.id === command.panel_action_id);
     if (!action || action.available === false) return false;
     if (state.panelProjection.revision !== projectionRevision) return false;
     if (surface.renderer === 'piece_table' && Object.values(action.bindings || {}).includes('piece')) {
@@ -821,19 +909,28 @@
     }
     if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) {
       if (command.selection?.map_revision !== surface.data.map_revision) return false;
-      if (command.selection?.target && !surface.data.entities?.some((item) => item.id === command.selection.target))
+      if (
+        command.selection?.target &&
+        !surface.data.entities?.some((/** @type {JsonRecord} */ item) => item.id === command.selection.target)
+      )
         return false;
       return (
         !actionBindsActor(action) ||
         (tacticalControlsActor(surface, command.selection?.actor) &&
-          surface.data.entities?.some((item) => item.id === command.selection?.actor))
+          surface.data.entities?.some((/** @type {JsonRecord} */ item) => item.id === command.selection?.actor))
       );
     }
     if (surface.renderer === 'network_graph') {
       if (command.selection?.graph_revision !== surface.data.graph_revision) return false;
-      if (command.selection?.node && !surface.data.nodes?.some((item) => item.id === command.selection.node))
+      if (
+        command.selection?.node &&
+        !surface.data.nodes?.some((/** @type {JsonRecord} */ item) => item.id === command.selection.node)
+      )
         return false;
-      if (command.selection?.link && !surface.data.links?.some((item) => item.id === command.selection.link))
+      if (
+        command.selection?.link &&
+        !surface.data.links?.some((/** @type {JsonRecord} */ item) => item.id === command.selection.link)
+      )
         return false;
       return !actionBindsActor(action) || networkControlsActor(command.selection?.actor);
     }
@@ -841,9 +938,14 @@
     const actor = command.selection?.actor;
     return (
       playerControlsActor(actor) &&
-      (surface.data?.participants?.some((item) => item.id === actor) || Boolean(surface.data?.entities?.[actor]))
+      (surface.data?.participants?.some((/** @type {JsonRecord} */ item) => item.id === actor) ||
+        Boolean(surface.data?.entities?.[actor]))
     );
   }
+  /**
+   * @param {JsonRecord} surface @param {JsonRecord} action
+   * @param {string | null} [partyActorId] @param {string | null} [pieceId]
+   */
   function panelActionSelection(surface, action, partyActorId = null, pieceId = null) {
     if (surface.renderer === 'piece_table') return window.SylviaPieceTable.selection(surface.data, action, pieceId);
     if (['party', 'unit_list'].includes(surface.renderer) && partyActorId) return { actor: partyActorId };
@@ -853,6 +955,10 @@
       return inventoryEquipmentSelection(surface, action, partyActorId);
     return null;
   }
+  /**
+   * @param {JsonRecord} surface @param {JsonRecord} action
+   * @param {string | null} [partyActorId] @param {string | null} [pieceId]
+   */
   function panelActionCheckKey(surface, action, partyActorId = null, pieceId = null) {
     return JSON.stringify([
       state.activeCampaignId,
@@ -863,27 +969,33 @@
       panelActionSelection(surface, action, partyActorId, pieceId),
     ]);
   }
+  /** @param {JsonRecord | null} projection @param {PanelElement} container */
   async function refreshPanelActionChecks(projection, container) {
     if (!projection || !state.bridge?.player_action_availability || selectedSessionIsWorking()) return;
     const sessionId = state.activeSessionId;
+    // Buttons without a checked or previewed action drop out.
     const currentButtons = () =>
-      Array.from(container.querySelectorAll('[data-panel-action-id]'))
-        .map((button) => {
-          const surface = projection.surfaces.find(
-            (item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
-          );
-          const action = surface?.actions?.find((item) => item.id === button.dataset.panelActionId);
-          if (!action || (!action.checks_required && !action.map_preview_enabled)) return null;
-          return {
-            button,
-            surface,
-            action,
-            actor: button.dataset.panelActorId,
-            piece: button.dataset.panelPieceId,
-            key: panelActionCheckKey(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId),
-          };
-        })
-        .filter(Boolean);
+      /** @type {ActionButton[]} */ (
+        Array.from(container.querySelectorAll('[data-panel-action-id]'))
+          .map((button) => {
+            const surface = projection.surfaces.find(
+              (/** @type {JsonRecord} */ item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
+            );
+            const action = surface?.actions?.find(
+              (/** @type {JsonRecord} */ item) => item.id === button.dataset.panelActionId,
+            );
+            if (!action || (!action.checks_required && !action.map_preview_enabled)) return null;
+            return {
+              button,
+              surface,
+              action,
+              actor: button.dataset.panelActorId,
+              piece: button.dataset.panelPieceId,
+              key: panelActionCheckKey(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId),
+            };
+          })
+          .filter(Boolean)
+      );
     const apply = () =>
       currentButtons().forEach(({ button, surface, action, actor, piece, key }) => {
         const reason = state.panelActionChecks.get(key)?.reason || '';
@@ -896,7 +1008,8 @@
           button.dataset.priceBaseLabel = baseLabel;
           const check = state.panelActionChecks.get(key);
           const prices = (check?.preview?.summary || []).filter(
-            (row) => row.label === 'AP cost' && typeof row.value === 'number' && Number.isFinite(row.value),
+            (/** @type {JsonRecord} */ row) =>
+              row.label === 'AP cost' && typeof row.value === 'number' && Number.isFinite(row.value),
           );
           button.textContent =
             check?.available === true && prices.length === 1
@@ -909,6 +1022,7 @@
       apply();
       return;
     }
+    /** @type {Map<string, JsonRecord>} */
     const pendingEntries = new Map();
     pending.forEach(({ key }) => {
       const entry = { available: false, pending: true, reason: 'Checking action availability…' };
@@ -971,20 +1085,21 @@
     }
     apply();
     projection.surfaces
-      .filter((surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
-      .forEach((surface) => {
+      .filter((/** @type {JsonRecord} */ surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
+      .forEach((/** @type {JsonRecord} */ surface) => {
         const panel = container.querySelector(`[data-panel-id="${CSS.escape(surface.id)}"]`);
         if (panel) updateTacticalPreviewDisplay(panel, surface);
       });
     projection.surfaces
-      .filter((surface) => surface.renderer === 'network_graph')
-      .forEach((surface) => {
+      .filter((/** @type {JsonRecord} */ surface) => surface.renderer === 'network_graph')
+      .forEach((/** @type {JsonRecord} */ surface) => {
         const panel = container.querySelector(`[data-panel-id="${CSS.escape(surface.id)}"]`);
         const preview = panel?.querySelector('[data-network-access-preview]');
         if (preview) preview.innerHTML = networkAccessPreview(surface);
       });
   }
   // Humanize identifier-only fallbacks; authored labels and ordinary names stay verbatim.
+  /** @param {unknown} value */
   function panelPlayerReason(value) {
     const reason = String(value || '');
     if (reason.startsWith('Required Ruleset decision:')) {
@@ -993,6 +1108,7 @@
     return reason.replace(/\bactor\b/gi, (word) => (word[0] === 'A' ? 'Character' : 'character'));
   }
   // Display an upper-case engine value such as SEMI_AUTO as words; authored names keep their text.
+  /** @param {unknown} value */
   function displayIdentifier(value) {
     const text = String(value ?? '');
     return /^[A-Z0-9]+(?:[_-][A-Z0-9]+)*$/.test(text)
@@ -1002,6 +1118,7 @@
           .replace(/\b\w/g, (letter) => letter.toUpperCase())
       : panelIdentifierLabel(text);
   }
+  /** @param {unknown} value */
   function panelIdentifierLabel(value) {
     const text = String(value ?? '');
     return /^[a-z0-9]+(?:[_-][a-z0-9]+)+$/.test(text)
@@ -1009,9 +1126,10 @@
       : text;
   }
   // Present only the selected actor's saved values; selection never runs mechanics.
+  /** @param {JsonRecord} surface @param {JsonRecord} selection */
   function selectedMapActorMarkup(surface, selection) {
     const actorId = tacticalActorId(surface, selection.actor);
-    const body = surface.data.entities.find((item) => item.id === selection.actor);
+    const body = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
     if (!body)
       return (
         '<div class="map-turn-strip panel-empty"><span>Choose an acting character on the map. Inspect characters in Party.</span>' +
@@ -1019,11 +1137,12 @@
         '<!--map-turn-end--></div>'
       );
     const source = state.panelProjection?.surfaces.find(
-      (item) => ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
+      (/** @type {JsonRecord} */ item) =>
+        ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
     );
     const entity = source?.data.entities[actorId] || {};
     const actingName =
-      source?.data.participants?.find((member) => member.id === actorId)?.data?.name ||
+      source?.data.participants?.find((/** @type {JsonRecord} */ member) => member.id === actorId)?.data?.name ||
       body.display?.label ||
       entity.name ||
       actorId;
@@ -1037,11 +1156,13 @@
     );
   }
   // Labels reflect admitted actions and the selected saved loadout, never prototype mechanics.
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
   function mapActionLabel(surface, action) {
     const selection = tacticalSelection(surface);
     const actorId = tacticalActorId(surface, selection.actor);
     const entity = state.panelProjection?.surfaces.find(
-      (item) => ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
+      (/** @type {JsonRecord} */ item) =>
+        ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
     )?.data.entities[actorId];
     if (['fire', 'burst', 'full-auto'].includes(action.id) && entity?.weapon?.id) {
       return `${action.label || action.id} · ${panelIdentifierLabel(entity.weapon.id)}`;
@@ -1062,26 +1183,27 @@
     const hidden = gamePanels().snapshot?.()?.hidden || [];
     const rows = (state.panelProjection?.surfaces || [])
       .filter(
-        (surface) =>
+        (/** @type {JsonRecord} */ surface) =>
           surface.renderer === 'key_value' &&
           hidden.includes(surface.id) &&
           surface.data &&
           typeof surface.data === 'object' &&
           !Array.isArray(surface.data),
       )
-      .flatMap((surface) => Object.entries(surface.data))
-      .filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value))
+      .flatMap((/** @type {JsonRecord} */ surface) => Object.entries(surface.data))
+      .filter((/** @type {[string, unknown]} */ [, value]) => ['string', 'number', 'boolean'].includes(typeof value))
       .slice(0, 6);
     return rows.length
       ? `<div class="map-status-chips" role="group" aria-label="Status">${rows
           .map(
-            ([label, value]) =>
+            (/** @type {[string, unknown]} */ [label, value]) =>
               `<span class="panel-tag"><small>${escapeHtml(label)}</small> ${escapeHtml(panelIdentifierLabel(String(value).toLowerCase()))}</span>`,
           )
           .join('')}</div>`
       : '';
   }
   // Group a declared map action by what it binds; this is ruleset-neutral presentation only.
+  /** @param {JsonRecord} action */
   function mapActionGroup(action) {
     const bindings = action.bindings || {};
     const keys = Object.keys(bindings),
@@ -1092,18 +1214,19 @@
     if (values.includes('target') || values.includes('aim_point')) return 'target';
     return 'self';
   }
+  /** @param {JsonRecord} surface */
   function mapActionPalette(surface) {
     const selected = tacticalPreviewState(surface, state.tacticalViews[surface.id] || {});
     const chosen = tacticalCastChoice(surface);
-    const single = (action) =>
+    const single = (/** @type {JsonRecord} */ action) =>
       `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +
       `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" title="${escapeHtml(mapActionLabel(surface, action))}">` +
       `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(action.id === 'end-turn' ? 'End turn' : action.label || action.id)}</span>` +
       `<span class="visually-hidden">${escapeHtml(mapActionLabel(surface, action))}</span></button>`;
     // A cast template is one button per spell the selected actor can cast, with that spell's first slot.
-    const perSpell = (action) =>
+    const perSpell = (/** @type {JsonRecord} */ action) =>
       tacticalCastChoices(surface, tacticalSelection(surface).actor)
-        .map((choice) => {
+        .map((/** @type {JsonRecord} */ choice) => {
           const active = action.id === selected.action?.id && chosen?.spell === choice.spell;
           return (
             `<button type="button" class="map-action-choice${active ? ' active' : ''}" data-tactical-action="${escapeHtml(action.id)}" ` +
@@ -1113,7 +1236,7 @@
           );
         })
         .join('');
-    const button = (action) => (castTemplate(action) ? perSpell(action) : single(action));
+    const button = (/** @type {JsonRecord} */ action) => (castTemplate(action) ? perSpell(action) : single(action));
     const groups = [
       ['self', 'Self'],
       ['move', 'Move'],
@@ -1125,7 +1248,7 @@
         id,
         label,
         selected.actions.filter(
-          (action) =>
+          (/** @type {JsonRecord} */ action) =>
             mapActionGroup(action) === id &&
             (!castTemplate(action) || tacticalCastChoices(surface, tacticalSelection(surface).actor).length),
         ),
@@ -1146,15 +1269,18 @@
     );
   }
   // The projected record for a map body's actor (party/character surfaces), or {}.
+  /** @param {string} actorId */
   function projectedActorEntity(actorId) {
     return (
       state.panelProjection?.surfaces.find(
-        (item) => ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
+        (/** @type {JsonRecord} */ item) =>
+          ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
       )?.data.entities[actorId] || {}
     );
   }
   // Token dressing from projected values only: an AP ring when AP and its maximum are projected, and a facing mark
   // from the body's projected facing vector.
+  /** @param {JsonRecord} surface @param {JsonRecord} item */
   function mapTokenDecorations(surface, item) {
     if (!surface) return '';
     const entity = projectedActorEntity(tacticalActorId(surface, item.id));
@@ -1164,7 +1290,8 @@
         arcs = Array.from({ length: entity.max_ap }, (_, index) => {
           const a0 = -Math.PI / 2 + index * ((Math.PI * 2) / entity.max_ap) + 0.1,
             a1 = a0 + (Math.PI * 2) / entity.max_ap - 0.2;
-          const point = (angle) => `${(Math.cos(angle) * r).toFixed(2)} ${(Math.sin(angle) * r).toFixed(2)}`;
+          const point = (/** @type {number} */ angle) =>
+            `${(Math.cos(angle) * r).toFixed(2)} ${(Math.sin(angle) * r).toFixed(2)}`;
           return `<path class="${index < entity.ap ? 'on' : ''}" d="M${point(a0)} A${r} ${r} 0 0 1 ${point(a1)}"/>`;
         }).join('');
       parts.push(`<svg class="map-token-ap" viewBox="-25 -25 50 50" aria-hidden="true">${arcs}</svg>`);
@@ -1176,19 +1303,26 @@
     return parts.join('');
   }
   // A key for what this map draws: the tones of its bodies and the kinds of its geometry.
+  /** @param {JsonRecord} data @param {boolean} continuous */
   function mapLegendMarkup(data, continuous) {
-    const tones = new Set((data.entities || []).map((item) => entityTone(item.id, item.display)));
-    const kinds = new Set(
-      (data.geometry || []).filter((item) => item.active).map((item) => String(item.display?.kind || '').toLowerCase()),
+    const tones = new Set(
+      (data.entities || []).map((/** @type {JsonRecord} */ item) => entityTone(item.id, item.display)),
     );
-    const items = [
-      tones.has('ally') && ['ally', continuous ? 'Party' : 'Squad'],
-      tones.has('hostile') && ['hostile', 'Hostile'],
-      tones.has('device') && ['device', 'Device'],
-      kinds.has('cover') && ['cover', 'Cover'],
-      kinds.has('wall') && ['wall', 'Wall'],
-      kinds.has('door') && ['door', 'Door'],
-    ].filter(Boolean);
+    const kinds = new Set(
+      (data.geometry || [])
+        .filter((/** @type {JsonRecord} */ item) => item.active)
+        .map((/** @type {JsonRecord} */ item) => String(item.display?.kind || '').toLowerCase()),
+    );
+    const items = /** @type {string[][]} */ (
+      [
+        tones.has('ally') && ['ally', continuous ? 'Party' : 'Squad'],
+        tones.has('hostile') && ['hostile', 'Hostile'],
+        tones.has('device') && ['device', 'Device'],
+        kinds.has('cover') && ['cover', 'Cover'],
+        kinds.has('wall') && ['wall', 'Wall'],
+        kinds.has('door') && ['door', 'Door'],
+      ].filter(Boolean)
+    );
     return items.length
       ? `<span class="map-legend" aria-hidden="true">${items
           .map(([kind, label]) => `<span class="map-legend-item" data-legend="${kind}">${label}</span>`)
@@ -1199,14 +1333,19 @@
   function mapTurnLabelMarkup() {
     const projection = state.panelProjection;
     const status = (projection?.surfaces || [])
-      .filter((item) => item.renderer === 'key_value' && item.data && typeof item.data === 'object')
-      .reduce((all, item) => Object.assign(all, item.data), {});
-    const combat = projection?.surfaces.find((item) => item.renderer === 'encounter')?.data?.combat;
+      .filter(
+        (/** @type {JsonRecord} */ item) => item.renderer === 'key_value' && item.data && typeof item.data === 'object',
+      )
+      .reduce((/** @type {JsonRecord} */ all, /** @type {JsonRecord} */ item) => Object.assign(all, item.data), {});
+    const combat = projection?.surfaces.find((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')?.data
+      ?.combat;
     const side = typeof status['Active side'] === 'string' ? status['Active side'] : '';
-    const encounter = projection?.surfaces.find((item) => item.renderer === 'encounter')?.data;
+    const encounter = projection?.surfaces.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data;
     const currentId = combat?.encounter_active ? combat.current_actor || combat.active_actor : null;
     const currentName = currentId
-      ? encounter?.participants?.find((item) => item.id === currentId)?.data?.name ||
+      ? encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === currentId)?.data?.name ||
         encounter?.entities?.[currentId]?.name ||
         null
       : null;
@@ -1228,6 +1367,7 @@
   // Hide calculation residue in presentation; authoritative values stay untouched. Near-integers show
   // as whole numbers, short exact fractions (up to three decimals, such as 2.125 or 1/8) as they are,
   // and longer values at most two decimals (a diagonal 7.95649… ft move reads 7.96).
+  /** @param {number} value */
   function presentNumber(value) {
     if (!Number.isFinite(value)) return value;
     if (Math.abs(value - Math.round(value)) < 1e-9) return Math.round(value);
@@ -1237,14 +1377,18 @@
   // A remaining budget never reads as more than is left: as presentNumber, except that longer
   // values floor to two decimals (4.9964 ft left reads 4.99, not 5). The small guard keeps a value
   // whose cents land a hair under a whole cent from being knocked down one.
+  /** @param {number} value */
   function presentBudget(value) {
     if (!Number.isFinite(value)) return value;
     if (Math.abs(value - Math.round(value)) < 1e-9) return Math.round(value);
     if (Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6) return Math.round(value * 1000) / 1000;
     return Math.floor(value * 100 + 1e-9) / 100;
   }
+  /** @param {JsonRecord} entity @param {string | null} actorId */
   function actionReadinessMarkup(entity, actorId) {
-    const combat = state.panelProjection?.surfaces.find((item) => item.renderer === 'encounter')?.data?.combat;
+    const combat = state.panelProjection?.surfaces.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data?.combat;
     if (!combat?.encounter_active) return '';
     const active = combat.turn_active && combat.active_actor === actorId;
     const fields = [
@@ -1267,6 +1411,7 @@
       .join(' ')}</span>`;
   }
   // The active weapon set as "Set: main / off", or a plain note when no set or no held item is selected.
+  /** @param {JsonRecord | undefined} sets */
   function weaponSetMarkup(sets) {
     if (!sets || typeof sets !== 'object') return '';
     const active = sets.active_set;
@@ -1276,6 +1421,7 @@
     if (!active || !held.length) return '<div class="weapon-set-line panel-unit-meta">No weapon set in hand</div>';
     return `<div class="weapon-set-line"><span>${escapeHtml(panelIdentifierLabel(active))}</span> ${escapeHtml(held.join(' / '))}</div>`;
   }
+  /** @param {JsonRecord} entity */
   function weaponReadinessMarkup(entity) {
     const weapon = entity.weapon;
     if (!weapon || typeof weapon !== 'object') return '';
@@ -1287,6 +1433,7 @@
     ].filter(Boolean);
     return fields.length ? `<span class="panel-unit-meta">${fields.map(escapeHtml).join(' · ')}</span>` : '';
   }
+  /** @param {string | undefined} name */
   function actorInitials(name) {
     return String(name || '?')
       .trim()
@@ -1296,16 +1443,20 @@
       .join('')
       .toUpperCase();
   }
+  /** @param {string | null} actorId */
   function mapBodyForActor(actorId) {
     for (const surface of state.panelProjection?.surfaces || []) {
       if (!['tactical_grid', 'coordinate_map'].includes(surface.renderer) || !Array.isArray(surface.data?.entities))
         continue;
-      const body = surface.data.entities.find((item) => tacticalActorId(surface, item.id) === actorId);
+      const body = surface.data.entities.find(
+        (/** @type {JsonRecord} */ item) => tacticalActorId(surface, item.id) === actorId,
+      );
       if (body) return body;
     }
     return null;
   }
   // Presentation tone from the projected side/kind or player control only; unknown stays neutral.
+  /** @param {string} id */
   function entityTone(id, display = mapBodyForActor(id)?.display) {
     const kind = String(display?.kind || '').toLowerCase();
     const side = String(display?.side || '').toLowerCase();
@@ -1313,11 +1464,12 @@
     if (/hostile|enem|oppos/.test(side)) return 'hostile';
     if (
       /^all|party|friend|player/.test(side) ||
-      state.panelProjection?.player_control?.actors?.some((actor) => actor.id === id)
+      state.panelProjection?.player_control?.actors?.some((/** @type {JsonRecord} */ actor) => actor.id === id)
     )
       return 'ally';
     return 'neutral';
   }
+  /** @param {string} id @param {string | undefined} name */
   function actorTokenMarkup(id, name) {
     const display = mapBodyForActor(id)?.display;
     return (
@@ -1327,6 +1479,7 @@
   }
   // ---- Game panel suite: shared presentation pieces. Every value comes from the
   // projection; an absent maximum shows the number alone and never becomes a guessed bar. ----
+  /** @type {Record<string, string>} */
   const SUITE_ICON = {
     stand:
       '<svg viewBox="0 0 20 20"><circle cx="10" cy="3.5" r="2.2"/><path d="M10 6v7M10 13l-3 5M10 13l3 5M6 9h8"/></svg>',
@@ -1369,6 +1522,7 @@
     gear: '<svg viewBox="0 0 20 20"><path d="M4 7h12v10H4zM7 7V4h6v3M4 11h12"/></svg>',
   };
   // A declared action's icon, from its declared intent/params/id (never from mechanics).
+  /** @param {JsonRecord} action */
   function suiteActionIcon(action) {
     const id = String(action?.id || ''),
       intent = String(action?.intent || ''),
@@ -1401,9 +1555,11 @@
     if (/fire$|^fire/.test(id)) return 'fire';
     return '';
   }
+  /** @param {string} name */
   function suiteIcon(name) {
     return SUITE_ICON[name] ? `<span class="suite-ico" aria-hidden="true">${SUITE_ICON[name]}</span>` : '';
   }
+  /** @param {number} value @param {number} maximum */
   function suitePips(value, maximum, extra = '') {
     if (!Number.isInteger(value) || !Number.isInteger(maximum) || maximum < 1 || maximum > 12) return '';
     return (
@@ -1412,6 +1568,7 @@
       '</span>'
     );
   }
+  /** @param {number} value @param {number} maximum @param {string} tone @param {string} label */
   function suiteBar(value, maximum, tone, label) {
     if (!Number.isFinite(value) || !Number.isFinite(maximum) || maximum <= 0) return '';
     const segments = Math.max(1, Math.min(Math.round(maximum), 14));
@@ -1424,6 +1581,7 @@
     );
   }
   // HP/RES/AP row: a bar or pips when a maximum is projected, otherwise the bare value.
+  /** @param {string} label @param {JsonRecord} entity @param {string} field @param {string} tone */
   function suiteStatRow(label, entity, field, tone) {
     const value = entity?.[field];
     if (!Number.isFinite(value)) return '';
@@ -1435,6 +1593,7 @@
     );
   }
   // A weapon line for roster cards: chamber light, label and rounds as projected.
+  /** @param {JsonRecord} weapon */
   function suiteWeaponLine(weapon) {
     if (!weapon || typeof weapon !== 'object') return '';
     const chamber = typeof weapon.chamber === 'string' ? weapon.chamber.toLowerCase() : '';
@@ -1452,6 +1611,7 @@
       `${Number.isFinite(rounds) ? ` · ${escapeHtml(rounds)}${Number.isFinite(capacity) ? `/${escapeHtml(capacity)}` : ''}` : ''} ${warn}</span>`
     );
   }
+  /** @param {string} id @param {string | undefined} name @param {JsonRecord} entity @param {number} size */
   function suiteMedal(id, name, entity, size) {
     const fraction =
       Number.isFinite(entity?.hp) && Number.isFinite(entity?.max_hp) && entity.max_hp > 0
@@ -1467,6 +1627,7 @@
     );
   }
   // Pips only when the projection supplies a current value and a small declared maximum.
+  /** @param {number} value @param {number} maximum */
   function resourcePipsMarkup(value, maximum) {
     if (!Number.isInteger(value) || !Number.isInteger(maximum) || maximum < 1 || maximum > 12) return '';
     return `<span class="resource-pips" aria-hidden="true">${Array.from(
@@ -1476,7 +1637,7 @@
   }
   // The acting character chosen on the first map; a local presentation choice, not game state.
   function mapActingActorId() {
-    const surface = state.panelProjection?.surfaces?.find((item) =>
+    const surface = state.panelProjection?.surfaces?.find((/** @type {JsonRecord} */ item) =>
       ['tactical_grid', 'coordinate_map'].includes(item.renderer),
     );
     const actor = surface ? state.tacticalSelections?.[surface.id]?.actor : null;
@@ -1486,6 +1647,7 @@
   // A side-profile drawing of the ready weapon, built only from projected fields: the feed and mechanism pick the
   // silhouette, and the chamber and magazine/tube count draw the state. It shows authority; it never animates
   // manipulations the owner did not commit.
+  /** @param {JsonRecord} weapon */
   function weaponRigMarkup(weapon) {
     if (!weapon || typeof weapon !== 'object' || !weapon.feed) return '';
     const kind = weapon.feed === 'TUBE' ? 'pump' : weapon.mechanism === 'SELF_LOADING' ? 'rifle' : 'bolt';
@@ -1498,6 +1660,7 @@
       Number.isInteger(capacityValue) && capacityValue > 0 ? capacityValue : Math.max(rounds || 0, ...spares, 1);
     const slots = Math.min(capacity, 30);
     const filled = rounds === null ? 0 : Math.round((Math.min(rounds, capacity) / capacity) * slots);
+    /** @param {number} x @param {number} y @param {number} w @param {number} h @param {boolean} [vertical] */
     const strip = (x, y, w, h, vertical) =>
       Array.from({ length: slots }, (_, index) => {
         const on = index < filled;
@@ -1508,7 +1671,7 @@
         const step = (w - 2) / slots;
         return `<rect x="${(x + 1 + index * step + 0.4).toFixed(2)}" y="${y + 1}" width="${Math.max(0.6, step - 0.8).toFixed(2)}" height="${h - 2}" rx="0.6" class="${on ? 'rig-brass' : 'rig-slot'}"/>`;
       }).join('');
-    const chamber = (x, y) =>
+    const chamber = (/** @type {number} */ x, /** @type {number} */ y) =>
       weapon.chamber === 'LIVE'
         ? `<g data-rig-chamber="live"><rect x="${x}" y="${y}" width="16" height="6" rx="2" class="rig-brass"/><rect x="${x + 13}" y="${y + 0.5}" width="5" height="5" rx="2.4" class="rig-tip"/></g>`
         : weapon.chamber === 'SPENT'
@@ -1554,6 +1717,7 @@
   }
   // The active Ruleset's PanelSystem look (architecture contract §10.5.1): neutral when none is declared, and
   // neutral styles when the looks table is not loaded (the neutral styles share the tactical markup).
+  /** @type {Record<string, string>} */
   const NEUTRAL_WIDGETS = {
     party: 'roster',
     unit_list: 'sheet',
@@ -1561,6 +1725,7 @@
     coordinate_map: 'plain',
     tactical_grid: 'plain',
   };
+  /** @type {{ key: string | null, look: unknown } | null} */
   let resolvedPanelLook = null;
   function panelLook() {
     const rulesetId = state.panelProjection?.ruleset_id || null;
@@ -1570,12 +1735,14 @@
     return resolvedPanelLook.look;
   }
   // The PanelWidget style (and its declared fields) a renderer draws with under the active look.
+  /** @param {string} renderer */
   function panelWidget(renderer) {
     const look = panelLook();
     return look
       ? globalThis.SylviaPanelLooks.widget(look, renderer)
       : { style: NEUTRAL_WIDGETS[renderer] || 'plain', fields: {} };
   }
+  /** @param {JsonRecord} surface */
   function panelContent(surface) {
     if (surface.renderer === 'piece_table') {
       return window.SylviaPieceTable.render(surface.data, surface.actions);
@@ -1603,6 +1770,10 @@
   // boxes. Resolves true/false, or the entered text (null when cancelled). `match` keeps the confirm
   // button disabled until the exact text is typed.
   let askInAppCount = 0;
+  /**
+   * @param {{ title?: string, message?: string, confirmLabel?: string, cancelLabel?: string, danger?: boolean,
+   *   field?: AskField | null }} [options]
+   */
   function askInApp({
     title = '',
     message = '',
@@ -1634,12 +1805,14 @@
       `<button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" value="confirm">${escapeHtml(confirmLabel)}` +
       '</button></form>';
     const input = field ? dialog.querySelector('input') : null;
-    const confirm = dialog.querySelector('button[value="confirm"]');
+    const confirm = /** @type {HTMLButtonElement} */ (dialog.querySelector('button[value="confirm"]'));
     if (input) {
-      input.value = field.value || '';
-      if (!field.label) input.setAttribute('aria-label', field.match ? `Type ${field.match}` : message);
+      // There is an input only when a field was asked for.
+      const asked = /** @type {AskField} */ (field);
+      input.value = asked.value || '';
+      if (!asked.label) input.setAttribute('aria-label', asked.match ? `Type ${asked.match}` : message);
       const check = () => {
-        confirm.disabled = field.match ? input.value !== field.match : !input.value.trim();
+        confirm.disabled = asked.match ? input.value !== asked.match : !input.value.trim();
       };
       input.addEventListener('input', check);
       input.addEventListener('keydown', (event) => {
@@ -1670,6 +1843,7 @@
     });
   }
   // Show the Ruleset's proposal before authorizing the exact prepared request.
+  /** @param {JsonRecord} proposal */
   function confirmPlayerAction(proposal) {
     if (!proposal.confirmation_required) return Promise.resolve(true);
     const dialog = document.createElement('dialog');
@@ -1703,6 +1877,7 @@
       dialog.showModal();
     });
   }
+  /** @param {JsonRecord} surface */
   function panelMarkup(surface, includeHeader = true) {
     if (surface.loading)
       return (
@@ -1723,7 +1898,8 @@
       : '';
     const hidden = gamePanels().snapshot?.()?.hidden || [];
     const mapShown = (state.panelProjection?.surfaces || []).some(
-      (item) => ['tactical_grid', 'coordinate_map'].includes(item.renderer) && !hidden.includes(item.id),
+      (/** @type {JsonRecord} */ item) =>
+        ['tactical_grid', 'coordinate_map'].includes(item.renderer) && !hidden.includes(item.id),
     );
     const footerActions = Array.isArray(surface.actions)
       ? surface.actions.filter(
@@ -1744,12 +1920,18 @@
     const shownActions = mapSurface ? footerActions.filter((action) => !actionBindsActor(action)) : footerActions;
     const contextual = mapSurface
       ? (state.panelProjection?.surfaces || [])
-          .filter((item) => item.id !== surface.id && ['party', 'unit_list', 'encounter'].includes(item.renderer))
-          .flatMap((owner) =>
+          .filter(
+            (/** @type {JsonRecord} */ item) =>
+              item.id !== surface.id && ['party', 'unit_list', 'encounter'].includes(item.renderer),
+          )
+          .flatMap((/** @type {JsonRecord} */ owner) =>
             (owner.actions || [])
-              .filter((action) => !actionBindsActor(action) && /end.*turn/i.test(action.label || action.id))
+              .filter(
+                (/** @type {JsonRecord} */ action) =>
+                  !actionBindsActor(action) && /end.*turn/i.test(action.label || action.id),
+              )
               .map(
-                (action) =>
+                (/** @type {JsonRecord} */ action) =>
                   `<span data-panel-id="${escapeHtml(owner.id)}"><button type="button" class="btn btn-secondary ruleset-panel-action map-end-turn" ` +
                   `data-panel-action-id="${escapeHtml(action.id)}" ${panelActionAvailable(owner, action) ? '' : 'disabled'}>` +
                   `${escapeHtml(action.label || action.id)}</button></span>`,
@@ -1775,8 +1957,9 @@
           `<small>${escapeHtml(
             tacticalSelection(surface).target
               ? 'Target: ' +
-                  (surface.data.entities.find((entity) => entity.id === tacticalSelection(surface).target)?.display
-                    ?.label || tacticalSelection(surface).target)
+                  (surface.data.entities.find(
+                    (/** @type {JsonRecord} */ entity) => entity.id === tacticalSelection(surface).target,
+                  )?.display?.label || tacticalSelection(surface).target)
               : tacticalSelectionGuidance(surface, selectedAction) || 'Review the preview before committing.',
           )}</small></span>` +
           `<button type="button" class="btn btn-primary ruleset-panel-action" data-panel-action-id="${escapeHtml(selectedAction.id)}" ` +
@@ -1812,7 +1995,9 @@
   }
   // Scroll positions a panel redraw would lose: every scrolled element around the panels (the panel column) and each
   // panel's content, by panel id.
+  /** @param {PanelElement} container */
   function capturePanelScroll(container) {
+    /** @type {{ node: HTMLElement, top: number, left: number }[]} */
     const around = [];
     for (let node = container.parentElement; node; node = node.parentElement) {
       if (node.scrollTop || node.scrollLeft) around.push({ node, top: node.scrollTop, left: node.scrollLeft });
@@ -1820,13 +2005,14 @@
     const panels = new Map(
       /** @type {[string, { top: number, left: number }][]} */ (
         Array.from(container.querySelectorAll('[data-panel-id] .ruleset-panel-content'), (content) => [
-          content.closest('[data-panel-id]').dataset.panelId,
+          /** @type {PanelElement} */ (content.closest('[data-panel-id]')).dataset.panelId,
           { top: content.scrollTop, left: content.scrollLeft },
-        ]).filter(([, place]) => place.top || place.left)
-      ),
+        ])
+      ).filter(([, place]) => place.top || place.left),
     );
     return { around, panels };
   }
+  /** @param {PanelElement} container @param {ReturnType<typeof capturePanelScroll>} saved */
   function restorePanelScroll(container, saved) {
     for (const [panelId, place] of saved.panels) {
       const content = container.querySelector(`[data-panel-id="${CSS.escape(panelId)}"] .ruleset-panel-content`);
@@ -1836,11 +2022,12 @@
       if (node.isConnected) Object.assign(node, { scrollTop: top, scrollLeft: left });
     }
   }
+  /** @param {JsonRecord | null} projection */
   function renderRulesetPanelProjection(projection) {
     projection = queueProjection(projection);
     if (window.__sylviaPanelContext && state.activeSessionId) ensureSessionActivity();
     const host = $('ruleset-panel-host');
-    const container = $('ruleset-panels');
+    const container = /** @type {PanelElement} */ ($('ruleset-panels'));
     const savedShotControls = captureShotControls(container);
     const savedMapTools = captureMapTools(container);
     const savedPreviewHeights = captureTacticalPreviewHeights(container, projection);
@@ -1881,7 +2068,7 @@
     );
     const markup = gamePanels().markup(projection);
     applySidebarWidth();
-    const effectsNotice = projection?.shot_effects?.some((record) => record.unavailable)
+    const effectsNotice = projection?.shot_effects?.some((/** @type {JsonRecord} */ record) => record.unavailable)
       ? '<p class="shot-effects-notice" role="status">Some shot effects are unavailable. The action result is saved.</p>'
       : '';
     const pendingCommand = pendingPanelCommand();
@@ -1894,7 +2081,7 @@
             : '') +
           '</div>'
         : '';
-    const queueIssueKey = (issue) =>
+    const queueIssueKey = (/** @type {PanelElement} */ issue) =>
       JSON.stringify([
         issue.closest('.action-sequence')?.dataset.sequenceId,
         issue.closest('.sequence-step')?.querySelector('[data-sequence-step]')?.dataset.sequenceStep || null,
@@ -1911,7 +2098,7 @@
     disconnectTacticalObservers();
     container.innerHTML = recovery + markup + effectsNotice;
     for (const saved of savedCharacterGroups) {
-      const panel = container.querySelector(`[data-panel-id="${CSS.escape(saved.surfaceId)}"]`);
+      const panel = container.querySelector(`[data-panel-id="${CSS.escape(/** @type {string} */ (saved.surfaceId))}"]`);
       const details = panel?.querySelector(`[data-character-stat="${CSS.escape(saved.stat)}"]`);
       if (details) {
         details.open = saved.open;
@@ -1953,9 +2140,10 @@
         draft[select.dataset.equipmentSlot === 'main_hand' ? 'main_copy' : 'off_copy'] = serial;
         if (
           select.dataset.equipmentSlot === 'main_hand' &&
-          projection.surfaces
-            .find((item) => item.id === surfaceId)
-            ?.data?.equipment?.weapons?.find((weapon) => weapon.id === item)?.hands === 2
+          // Panel controls exist only when a projection drew them.
+          /** @type {JsonRecord} */ (projection).surfaces
+            .find((/** @type {JsonRecord} */ item) => item.id === surfaceId)
+            ?.data?.equipment?.weapons?.find((/** @type {JsonRecord} */ weapon) => weapon.id === item)?.hands === 2
         ) {
           draft.off_hand = item;
           draft.off_copy = serial;
@@ -2009,7 +2197,9 @@
     });
     container.querySelectorAll('[data-grimoire-cast]').forEach((button) => {
       button.addEventListener('click', () => {
-        const surface = projection?.surfaces.find((item) => item.id === button.dataset.grimoireMap);
+        const surface = projection?.surfaces.find(
+          (/** @type {JsonRecord} */ item) => item.id === button.dataset.grimoireMap,
+        );
         if (!surface) return;
         const view = (state.tacticalViews[surface.id] ||= {
           zoom: 1,
@@ -2078,12 +2268,15 @@
           return;
         const activity = selectedActivity();
         const campaignId = state.activeCampaignId;
-        const panel = button.closest('[data-panel-id]');
+        const panel = /** @type {PanelElement} */ (button.closest('[data-panel-id]'));
         const sessionId = state.activeSessionId;
-        const surface = projection.surfaces.find((entry) => entry.id === panel.dataset.panelId);
+        // Panel controls exist only when a projection drew them.
+        const surface = /** @type {JsonRecord} */ (projection).surfaces.find(
+          (/** @type {JsonRecord} */ entry) => entry.id === panel.dataset.panelId,
+        );
         const action =
           surface && Array.isArray(surface.actions)
-            ? surface.actions.find((entry) => entry.id === button.dataset.panelActionId)
+            ? surface.actions.find((/** @type {JsonRecord} */ entry) => entry.id === button.dataset.panelActionId)
             : null;
         if (!action || !panelActionAvailable(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId))
           return;
@@ -2093,7 +2286,7 @@
             panelActionSelection(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId),
           ),
         );
-        const projectionRevision = projection.revision;
+        const projectionRevision = /** @type {JsonRecord} */ (projection).revision;
         const pendingIntent = { campaignId, sessionId };
         state.panelIntentPending = pendingIntent;
         try {
@@ -2184,6 +2377,7 @@
     void refreshPanelActionChecks(projection, container);
     container.querySelectorAll('[data-panel-size-id]').forEach((content) => {
       if (window.__sylviaPanelContext) return;
+      /** @type {number | null} */
       let resizeStart = null;
       content.addEventListener('mousedown', (event) => {
         const rect = content.getBoundingClientRect();
@@ -2209,6 +2403,7 @@
     // Let replacement maps paint before the shared audio and visual timeline starts.
     if (!gamePanels().presentEffects(projection, animateShots)) animateShots();
   }
+  /** @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId] */
   async function renderRulesetPanels(campaignId, force = false, loadId = null) {
     const requestId = ++state.panelProjectionRequestId;
     if (!campaignId || !state.bridge || !state.bridge.campaign_panels) {
@@ -2247,9 +2442,9 @@
         sequence?.status,
         projection?.player_control,
         projection?.response_action,
-        projection?.surfaces.map((surface) => [
+        projection?.surfaces.map((/** @type {JsonRecord} */ surface) => [
           surface.id,
-          surface.actions?.map((action) => [action.id, action.available]),
+          surface.actions?.map((/** @type {JsonRecord} */ action) => [action.id, action.available]),
         ]),
       ]);
       if (!force && state.panelProjectionKey === key) return;

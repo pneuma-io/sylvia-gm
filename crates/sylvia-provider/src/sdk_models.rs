@@ -42,7 +42,7 @@ struct Field {
 
 /// One SDK's model table: every model's declared fields, and the named roots the transport
 /// starts from.
-pub struct Table {
+pub(crate) struct Table {
     models: std::collections::HashMap<String, Vec<Field>>,
     roots: std::collections::HashMap<String, Shape>,
     metadata: JsonMap,
@@ -78,7 +78,7 @@ fn shape(value: &Json) -> Shape {
 
 impl Table {
     /// A generated table: `{"models": {...}, "<root>": shape, ..., "<package>": "<version>"}`.
-    pub fn parse(text: &str) -> Self {
+    pub(crate) fn parse(text: &str) -> Self {
         let table: Json = serde_json::from_str(text).expect("the model table is JSON");
         let table = table.as_object().expect("the model table is an object");
         let models = table["models"]
@@ -113,7 +113,7 @@ impl Table {
     }
 
     /// A version the table records (`openai`, `anthropic`, `pydantic`, `python`).
-    pub fn version(&self, name: &str) -> &str {
+    pub(crate) fn version(&self, name: &str) -> &str {
         self.metadata.get(name).and_then(Json::as_str).unwrap_or_default()
     }
 

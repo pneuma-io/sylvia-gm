@@ -126,13 +126,7 @@ impl ResolverError {
     /// exception is `internal_error` with its class.
     pub fn into_coded(self) -> CodedError {
         match self {
-            Self::Config(failure) => failure.rejection().unwrap_or_else(|| {
-                let class = match &failure {
-                    ConfigFailure::Python { class, .. } => *class,
-                    ConfigFailure::Config(_) => "ConfigError",
-                };
-                CodedError::new("internal_error", failure.to_string()).with_error_type(class)
-            }),
+            Self::Config(failure) => failure.coded(),
             Self::Url(error) => CodedError::rejected(error.0).with_error_type("ValueError"),
             Self::Coded(error) => error,
         }

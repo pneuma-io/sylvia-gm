@@ -36,8 +36,8 @@
 #   sessions             the Rust owner against every recorded comparison session
 #   browser              the browser sessions (tests/*.cjs that drive the Rust host and owner)
 #   frontend             Prettier's check of the page files, ESLint's recommended rules
-#                        (tests/eslint.config.mjs), the type check of the page scripts, each
-#                        marked // @ts-check (src-tauri/frontend/jsconfig.json), and the
+#                        (tests/eslint.config.mjs), the strict type check of the page scripts,
+#                        each marked // @ts-check (src-tauri/frontend/jsconfig.json), and the
 #                        frontend tests (tests/frontend_*.cjs, node --test)
 #
 # Every part's failure fails the script, a session that differs from its recording included.
@@ -278,10 +278,9 @@ part_browser() {
 }
 
 # The frontend: the page files must match Prettier (.prettierrc.json), the page scripts must pass
-# ESLint's recommended rules and are type-checked from their JSDoc (any error fails; the scripts
-# that are clean under full strict mode are held there by frontend_strict_types), then the tests run the
-# shipped frontend in Node and in a headless browser, no owner. Three tests need a running host and
-# are skipped here; the browser sessions above run them.
+# ESLint's recommended rules and are type-checked from their JSDoc under TypeScript's strict mode
+# (any error fails), then the tests run the shipped frontend in Node and in a headless browser, no
+# owner. Three tests need a running host and are skipped here; the browser sessions above run them.
 part_frontend() {
   need_playwright || return 1
   if [ ! -f tests/node_modules/typescript/bin/tsc ]; then

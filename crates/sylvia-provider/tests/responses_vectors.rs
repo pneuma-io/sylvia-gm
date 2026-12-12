@@ -6,6 +6,7 @@
 //! `provider_vectors.rs`.
 
 mod py_literal;
+mod rechunk;
 
 use futures_util::StreamExt;
 use serde_json::Value;
@@ -479,42 +480,59 @@ async fn completions_through_the_provider_match_python() {
 async fn streams_through_the_provider_match_python() {
     let vectors = vectors();
     for scenario in vectors["streams"].as_array().unwrap() {
-        let name = scenario["name"].as_str().unwrap();
-        let pieces =
-            scenario["pieces"].as_array().unwrap().iter().map(|p| b64(p.as_str().unwrap())).collect();
-        let reply =
-            reply_for(scenario["status"].as_u64().unwrap() as u16, &scenario["response_headers"], pieces);
-        let run = provider_for(
-            "http://standin.test/v1",
-            reply,
-            RetryConfig { max_retries: 0, ..RetryConfig::default() },
-        );
-        let request = ProviderRequest {
-            messages: vectors["requests"][0]["messages"].as_array().unwrap().clone(),
-            tools: Some(tools(&vectors)),
-            stream: false,
-            timeout: 30.0,
-            options: scenario["kwargs"].as_object().unwrap().clone(),
-        };
-        let mut chunks = Vec::new();
-        let mut error = None;
-        let mut stream = run.provider.generate_stream(request);
-        while let Some(item) = stream.next().await {
-            match item {
-                Ok(chunk) => chunks.push(chunk),
-                Err(failure) => error = Some(failure),
-            }
-        }
-        drop(stream);
-        let expected = scenario["chunks"].as_array().unwrap();
-        assert_eq!(chunks.len(), expected.len(), "chunk count for {name}");
-        for (position, (ours, theirs)) in chunks.iter().zip(expected).enumerate() {
-            check_chunk(ours, theirs, &format!("{name} chunk {position}"));
-        }
-        check_error(error.as_ref(), &scenario["error"], name);
-        check_hooks(&run, scenario, name);
-        check_requests(&run, scenario, name);
+        let pieces = rechunk::recorded(scenario, b64);
+        check_stream(&vectors, scenario, pieces.clone()).await;
+        check_stream(&vectors, scenario, rechunk::bytewise(&pieces)).await;
     }
+}
+
+proptest::proptest! {
+    #[test]
+    fn streams_through_the_provider_match_python_at_any_cuts((scenario, cuts) in rechunk::scenario_and_cuts()) {
+        let vectors = vectors();
+        let scenarios = vectors["streams"].as_array().unwrap();
+        let scenario = &scenarios[scenario.index(scenarios.len())];
+        let pieces = rechunk::cut(&rechunk::recorded(scenario, b64), &cuts);
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().start_paused(true).build();
+        runtime.expect("a test runtime").block_on(check_stream(&vectors, scenario, pieces));
+    }
+}
+
+/// One stream scenario through the provider, its body cut into these pieces, against the
+/// recording.
+async fn check_stream(vectors: &Value, scenario: &Value, pieces: Vec<Vec<u8>>) {
+    let name = scenario["name"].as_str().unwrap();
+    let reply = reply_for(scenario["status"].as_u64().unwrap() as u16, &scenario["response_headers"], pieces);
+    let run = provider_for(
+        "http://standin.test/v1",
+        reply,
+        RetryConfig { max_retries: 0, ..RetryConfig::default() },
+    );
+    let request = ProviderRequest {
+        messages: vectors["requests"][0]["messages"].as_array().unwrap().clone(),
+        tools: Some(tools(vectors)),
+        stream: false,
+        timeout: 30.0,
+        options: scenario["kwargs"].as_object().unwrap().clone(),
+    };
+    let mut chunks = Vec::new();
+    let mut error = None;
+    let mut stream = run.provider.generate_stream(request);
+    while let Some(item) = stream.next().await {
+        match item {
+            Ok(chunk) => chunks.push(chunk),
+            Err(failure) => error = Some(failure),
+        }
+    }
+    drop(stream);
+    let expected = scenario["chunks"].as_array().unwrap();
+    assert_eq!(chunks.len(), expected.len(), "chunk count for {name}");
+    for (position, (ours, theirs)) in chunks.iter().zip(expected).enumerate() {
+        check_chunk(ours, theirs, &format!("{name} chunk {position}"));
+    }
+    check_error(error.as_ref(), &scenario["error"], name);
+    check_hooks(&run, scenario, name);
+    check_requests(&run, scenario, name);
 }
 
 #[test]

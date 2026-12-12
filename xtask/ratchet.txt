@@ -10,7 +10,7 @@ python-comments crates/sylvia-compare 0
 python-comments crates/sylvia-domain 358
 python-comments crates/sylvia-engine 87
 python-comments crates/sylvia-owner 767
-python-comments crates/sylvia-provider 842
+python-comments crates/sylvia-provider 837
 python-comments crates/sylvia-store 837
 python-comments xtask 22
 python-comments tests 12
@@ -39,7 +39,7 @@ name-only-docs crates/sylvia-compare 1
 name-only-docs crates/sylvia-domain 149
 name-only-docs crates/sylvia-engine 3
 name-only-docs crates/sylvia-owner 277
-name-only-docs crates/sylvia-provider 235
+name-only-docs crates/sylvia-provider 234
 name-only-docs crates/sylvia-store 345
 name-only-docs xtask 5
 
@@ -56,13 +56,13 @@ json-maps crates/sylvia-store 574
 json-maps xtask 5
 
 # error-class-names: Python exception class names given to errors (with_error_type) outside tests
-error-class-names crates/sylvia-agent 121
+error-class-names crates/sylvia-agent 120
 error-class-names crates/sylvia-app 3
 error-class-names crates/sylvia-base 4
 error-class-names crates/sylvia-domain 1
 error-class-names crates/sylvia-engine 1
-error-class-names crates/sylvia-owner 61
-error-class-names crates/sylvia-provider 3
+error-class-names crates/sylvia-owner 60
+error-class-names crates/sylvia-provider 2
 error-class-names crates/sylvia-store 10
 
 # lint-allows: #[allow(...)] instead of #[expect(..., reason = "...")]

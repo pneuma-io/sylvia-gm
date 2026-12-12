@@ -25,11 +25,14 @@
     'updateOnePromptStart',
   ]);
   // ---- End of imports ----
-
   // ---- Campaign construction: confirm stable identity, then bind Builder lane ----
   function selectedCampaignPlan() {
     const planId = $('construction-template').value;
-    return state.campaignCreationCatalog.find((item) => item.kind === 'campaign_plan' && item.id === planId) || null;
+    return (
+      state.campaignCreationCatalog.find(
+        (/** @type {JsonRecord} */ item) => item.kind === 'campaign_plan' && item.id === planId,
+      ) || null
+    );
   }
   function updateConstructionNameSuggestion(plan = selectedCampaignPlan()) {
     if (!state.constructionNameSuggested || !plan?.title) return;
@@ -42,10 +45,11 @@
     $('export-campaign-plan-btn').hidden =
       !plan?.content_sha256 || (plan.ruleset == null && plan.campaign_setting == null);
     const player = (state.campaignPartyOptions?.player_archetypes || []).find(
-      (item) => item.id === $('rift-archetype').value,
+      (/** @type {JsonRecord} */ item) => item.id === $('rift-archetype').value,
     );
     $('delete-reusable-player-btn').hidden = !(player?.reusable && player.content_sha256 && !player.builtin_starter);
   }
+  /** @param {JsonRecord} item */
   async function deleteReusableLibraryEntry(item) {
     if (!item?.reusable || !item.id || !item.content_sha256 || !state.bridge?.delete_reusable_library_entry) return;
     const typeLabel =
@@ -93,7 +97,7 @@
       const catalog = (await state.bridge.campaign_creation_catalog()) || [];
       state.campaignCreationCatalog = catalog;
       state.reusableCampaignPlans = catalog.filter(
-        (entry) => entry.kind === 'campaign_plan' && entry.reusable === true,
+        (/** @type {JsonRecord} */ entry) => entry.kind === 'campaign_plan' && entry.reusable === true,
       );
       if (!stillViewingSetup()) return;
       updateConstructionPlans();
@@ -151,7 +155,7 @@
   function selectedPartySourceIdentity() {
     const plan = selectedCampaignPlan();
     if (!plan?.id || !plan.content_sha256) return null;
-    const binding = (source) =>
+    const binding = (/** @type {JsonRecord | null | undefined} */ source) =>
       source && source.id && source.version && source.content_sha256
         ? { id: source.id, version: source.version, content_sha256: source.content_sha256 }
         : null;
@@ -162,14 +166,18 @@
       setting: binding(plan.campaign_setting),
     };
   }
+  /** @param {string} campaignId @param {string} sessionId */
   function pendingPartyStorageId(campaignId, sessionId) {
     return JSON.stringify([campaignId, sessionId]);
   }
   // Persistence may reorder JSON keys; compare the exact identity values, not serialization order.
+  /** @param {JsonRecord | null | undefined} left @param {JsonRecord | null | undefined} right */
   function partySourceIdentityMatches(left, right) {
     if (!left || !right) return false;
-    const bindingMatches = (a, b) =>
-      !a || !b ? a === b : a.id === b.id && a.version === b.version && a.content_sha256 === b.content_sha256;
+    const bindingMatches = (
+      /** @type {JsonRecord | null | undefined} */ a,
+      /** @type {JsonRecord | null | undefined} */ b,
+    ) => (!a || !b ? a === b : a.id === b.id && a.version === b.version && a.content_sha256 === b.content_sha256);
     return (
       left.plan_id === right.plan_id &&
       left.plan_sha256 === right.plan_sha256 &&
@@ -177,6 +185,7 @@
       bindingMatches(left.setting, right.setting)
     );
   }
+  /** @param {Storage} storage */
   function pendingPartySelections(storage) {
     try {
       const saved = JSON.parse(storage.getItem(PENDING_PARTY_SELECTION_KEY) || '{}');
@@ -187,6 +196,13 @@
       return {};
     }
   }
+  /**
+   * @param {Storage} storage
+   * @param {string} campaignId
+   * @param {string} sessionId
+   * @param {JsonRecord | null | undefined} source
+   * @param {JsonRecord | null | undefined} selection
+   */
   function savePendingPartySelection(storage, campaignId, sessionId, source, selection) {
     if (!storage || !campaignId || !sessionId || !source || !selection) return;
     const interviews = pendingPartySelections(storage);
@@ -203,11 +219,18 @@
       /* best-effort UI draft persistence */
     }
   }
+  /**
+   * @param {Storage} storage
+   * @param {string} campaignId
+   * @param {string} sessionId
+   * @param {JsonRecord | null | undefined} source
+   */
   function loadPendingPartySelection(storage, campaignId, sessionId, source) {
     if (!storage || !campaignId || !sessionId || !source) return null;
     const saved = pendingPartySelections(storage)[pendingPartyStorageId(campaignId, sessionId)];
     return saved && partySourceIdentityMatches(saved.source, source) ? saved.selection : null;
   }
+  /** @param {Storage} storage @param {string} campaignId @param {string} sessionId */
   function clearPendingPartySelection(storage, campaignId, sessionId) {
     if (!storage || !campaignId || !sessionId) return;
     const interviews = pendingPartySelections(storage);
@@ -255,13 +278,17 @@
     }
     const options = state.campaignPartyOptions || {};
     const policy = selectedStartingPartyPolicy();
-    const player = (options.player_archetypes || []).find((item) => item.id === $('rift-archetype').value);
+    const player = (options.player_archetypes || []).find(
+      (/** @type {JsonRecord} */ item) => item.id === $('rift-archetype').value,
+    );
     if (!player || player.campaign_ready === false) {
       return 'A campaign-ready Player Character is required';
     }
     const required = Array.isArray(policy.required_companions) ? policy.required_companions : [];
-    const missingRequired = required.some((reference) => {
-      const item = (options.companions || []).find((candidate) => referenceMatches(candidate.source_ref, reference));
+    const missingRequired = required.some((/** @type {JsonRecord} */ reference) => {
+      const item = (options.companions || []).find((/** @type {JsonRecord} */ candidate) =>
+        referenceMatches(candidate.source_ref, reference),
+      );
       return !item || item.campaign_ready === false;
     });
     if (missingRequired) return 'A required Companion is unavailable or incomplete';
@@ -304,6 +331,7 @@
     }
     updateCampaignPartyActionAvailability();
   }
+  /** @param {{ preserveSelection?: JsonRecord | null, savedTarget?: JsonRecord | null }} [options] */
   async function refreshCampaignPartyOptions({ preserveSelection = null, savedTarget = null } = {}) {
     if (state.constructionRestoreInProgress) return null;
     const key = campaignPartyRequestKey();
@@ -342,12 +370,15 @@
       }
       state.campaignPartyOptionsStatus = 'ready';
       const missingCompanions = (selection?.companion_ids || []).filter(
-        (id) => !(options.companions || []).some((item) => item.id === id && item.campaign_ready !== false),
+        (/** @type {string} */ id) =>
+          !(options.companions || []).some(
+            (/** @type {JsonRecord} */ item) => item.id === id && item.campaign_ready !== false,
+          ),
       );
       const missingPlayer =
         selection?.archetype_id &&
         !(options.player_archetypes || []).some(
-          (item) => item.id === selection.archetype_id && item.campaign_ready !== false,
+          (/** @type {JsonRecord} */ item) => item.id === selection.archetype_id && item.campaign_ready !== false,
         );
       const targetChanged = savedTarget && !partySourceIdentityMatches(savedTarget, selectedPartySourceIdentity());
       if (targetChanged || missingCompanions.length || missingPlayer) {
@@ -380,17 +411,19 @@
     const select = $('character-profile-select');
     if (!select) return;
     const previous = select.value;
-    const profiles = (state.campaignCreationCatalog || []).filter((item) => item.kind === 'character_profile');
+    const profiles = (state.campaignCreationCatalog || []).filter(
+      (/** @type {JsonRecord} */ item) => item.kind === 'character_profile',
+    );
     select.innerHTML =
       '<option value="">Choose a Universal character card</option>' +
       profiles
         .map(
-          (item) =>
+          (/** @type {JsonRecord} */ item) =>
             `<option value="${escapeHtml(item.id)}">` +
             `${escapeHtml(item.name)} · ${escapeHtml(item.id.slice(-8))} — Needs adaptation</option>`,
         )
         .join('');
-    select.value = profiles.some((item) => item.id === previous) ? previous : '';
+    select.value = profiles.some((/** @type {JsonRecord} */ item) => item.id === previous) ? previous : '';
     updateCharacterProfileControls();
     // A card made or imported while the No Ruleset party step is open appears in its lists.
     if (isNoRuleset()) renderNoRulesetPartyOptions();
@@ -402,8 +435,10 @@
     const button = $('adapt-character-profile-btn'),
       summary = $('character-profile-summary');
     if (!group || !select || !button || !summary) return;
-    const profiles = (state.campaignCreationCatalog || []).filter((item) => item.kind === 'character_profile');
-    const profile = profiles.find((item) => item.id === select.value);
+    const profiles = (state.campaignCreationCatalog || []).filter(
+      (/** @type {JsonRecord} */ item) => item.kind === 'character_profile',
+    );
+    const profile = profiles.find((/** @type {JsonRecord} */ item) => item.id === select.value);
     const maximum = Number(selectedStartingPartyPolicy().custom_companions?.maximum ?? 0);
     const allowed = campaignPartyOptionsReady() && maximum > selectedCustomCompanionInputs().length;
     const busy = state.builderLaunchPending.has(state.activeSessionId) || selectedSessionIsWorking();
@@ -421,7 +456,8 @@
     updateCharacterProfileControls();
     if ($('adapt-character-profile-btn').disabled) return;
     const profile = (state.campaignCreationCatalog || []).find(
-      (item) => item.kind === 'character_profile' && item.id === $('character-profile-select').value,
+      (/** @type {JsonRecord} */ item) =>
+        item.kind === 'character_profile' && item.id === $('character-profile-select').value,
     );
     if (profile) await startCreationSubflow('companion', `Adapt ${profile.name} as Companion`, null, profile);
   }
@@ -458,6 +494,7 @@
       }
     );
   }
+  /** @param {JsonRecord | null | undefined} left @param {JsonRecord | null | undefined} right */
   function referenceMatches(left, right) {
     return Boolean(left && right && left.id === right.id && left.path === right.path);
   }
@@ -494,7 +531,9 @@
     const playerPolicy = policy.player_character || { mode: 'compatible' };
     const archetypes = state.campaignPartyOptions.player_archetypes || [];
     if (playerPolicy.mode === 'fixed') {
-      const fixed = archetypes.find((item) => referenceMatches(item.source_ref, playerPolicy.character));
+      const fixed = archetypes.find((/** @type {JsonRecord} */ item) =>
+        referenceMatches(item.source_ref, playerPolicy.character),
+      );
       [...$('rift-archetype').options].forEach((option) => {
         option.hidden = option.value !== fixed?.id;
       });
@@ -507,7 +546,7 @@
       });
       $('rift-archetype').disabled = false;
       $('rift-create-player').hidden = false;
-      const current = archetypes.find((item) => item.id === $('rift-archetype').value);
+      const current = archetypes.find((/** @type {JsonRecord} */ item) => item.id === $('rift-archetype').value);
       if (!current || current.campaign_ready === false) {
         $('rift-archetype').value = '';
       }
@@ -518,8 +557,12 @@
     const maximum = Number(policy.custom_companions?.maximum ?? 0);
     const inputs = [...$('rift-companions').querySelectorAll('input[type="checkbox"]')];
     inputs.forEach((input) => {
-      const item = (state.campaignPartyOptions.companions || []).find((candidate) => candidate.id === input.value);
-      const isRequired = required.some((reference) => referenceMatches(item?.source_ref, reference));
+      const item = (state.campaignPartyOptions.companions || []).find(
+        (/** @type {JsonRecord} */ candidate) => candidate.id === input.value,
+      );
+      const isRequired = required.some((/** @type {JsonRecord} */ reference) =>
+        referenceMatches(item?.source_ref, reference),
+      );
       input.dataset.required = isRequired ? 'true' : 'false';
       // A built-in starter is offered in both roles: hide the companion form of the chosen Player Character.
       const starterTwin =
@@ -564,6 +607,7 @@
     enforceCompanionMaximum();
     updateCampaignPartyActionAvailability();
   }
+  /** @param {JsonRecord} entry @param {JsonRecord} binding */
   function exactBindingMatches(entry, binding) {
     return Boolean(
       entry &&
@@ -573,6 +617,7 @@
       entry.sha256 === binding.content_sha256,
     );
   }
+  /** @param {JsonRecord[]} catalog @param {string} rulesetSelection */
   function resolveCampaignCreationOptions(catalog, rulesetSelection, settingId = '') {
     const rulesetChoice =
       catalog.find(
@@ -588,7 +633,7 @@
         }
       : null;
     const settings = rulesetChoice?.compatible_settings || [];
-    const setting = settings.find((item) => item.id === settingId) || settings[0] || null;
+    const setting = settings.find((/** @type {JsonRecord} */ item) => item.id === settingId) || settings[0] || null;
     const ruleset = setting?.ruleset || sourceRuleset;
     const plans = catalog.filter(
       (item) =>
@@ -636,6 +681,10 @@
     return sameTitle.length > 1 && index > 0 ? `Saved copy ${index + 1}` : 'Saved';
   }
   // Browsing filters never write an Interview answer; only the existing Continue action does.
+  /**
+   * The Plan browser (campaign-plan-browser.js), created the first time it is shown.
+   * @type {any}
+   */
   let campaignPlanBrowser = null;
   function renderCampaignPlanBrowser() {
     const container = $('campaign-plan-browser');
@@ -646,7 +695,7 @@
       return;
     }
     if (!campaignPlanBrowser) {
-      campaignPlanBrowser = window.SylviaPlanBrowser.create(container, (planId) => {
+      campaignPlanBrowser = window.SylviaPlanBrowser.create(container, (/** @type {string} */ planId) => {
         $('construction-template').value = planId;
         updateConstructionMode();
       });
@@ -693,13 +742,13 @@
   function updateConstructionCompatibility() {
     const catalogSettings = new Map(
       state.campaignCreationCatalog
-        .filter((item) => item.kind === 'campaign_setting')
-        .map((item) => [`${item.id}|${item.version}`, item]),
+        .filter((/** @type {JsonRecord} */ item) => item.kind === 'campaign_setting')
+        .map((/** @type {JsonRecord} */ item) => [`${item.id}|${item.version}`, item]),
     );
     const settings = selectedCandidateSettingBindings();
     $('construction-setting').innerHTML = settings.length
       ? settings
-          .map((binding) => {
+          .map((/** @type {JsonRecord} */ binding) => {
             const item = catalogSettings.get(`${binding.id}|${binding.version}`);
             const label = item?.title || `${binding.id} ${binding.version}`;
             return `<option value="${escapeHtml(binding.id)}">${escapeHtml(label)}</option>`;
@@ -761,12 +810,13 @@
       .map((line) => `<div>${escapeHtml(line)}</div>`)
       .join('');
   }
+  /** @param {number} step */
   function showConstructionStep(step) {
     applyNoRulesetPartyMode();
     const sections = constructionSections();
     $('construction-panel')
       .querySelectorAll('[data-construction-step]')
-      .forEach((section) => {
+      .forEach((/** @type {HTMLElement} */ section) => {
         section.hidden = true;
       });
     state.constructionStep = Math.max(0, Math.min(step, sections.length - 1));
@@ -790,6 +840,7 @@
     );
     if (focusable) focusable.focus();
   }
+  /** @param {string} stepId */
   function showConstructionStepId(stepId) {
     const index = activeConstructionStepIds().indexOf(stepId);
     showConstructionStep(index >= 0 ? index : 0);
@@ -820,7 +871,7 @@
     if (stepId === 'name') {
       try {
         requireTextLength($('construction-name').value.trim(), 'Campaign name', 120);
-      } catch (error) {
+      } catch (/** @type {any} */ error) {
         setInlineStatus(error.message, 'construction');
         return false;
       }
@@ -858,7 +909,7 @@
       const contribution = state.constructionContributions[stepId];
       if (!contribution) return false;
       const answers = contributionAnswer(stepId).value.answers;
-      const missing = contribution.questions.some((question) => {
+      const missing = contribution.questions.some((/** @type {JsonRecord} */ question) => {
         const condition = question.condition;
         const active = !condition || answers[condition.question_id] === condition.equals;
         return active && question.required && !String(answers[question.id] ?? '').trim();
@@ -883,22 +934,28 @@
     'specific_requests',
     'review',
   ];
+  /** @param {string} stepId */
   function contributionAnswer(stepId) {
     const contribution = state.constructionContributions[stepId];
+    /** @type {Record<string, string>} */
     const answers = {};
+    /** @type {string[]} */
     const visible = [];
     if (!contribution) return { visible: '', value: { contribution_id: '', answers } };
-    contribution.questions.forEach((question) => {
+    contribution.questions.forEach((/** @type {JsonRecord} */ question) => {
       const input = document.querySelector(
         `[data-contribution-step-id="${CSS.escape(stepId)}"]` +
           `[data-contribution-question-id="${CSS.escape(question.id)}"]`,
       );
-      if (!input || input.closest('[data-contribution-question]').hidden) return;
+      // Every contribution input sits in its question's label.
+      if (!input || /** @type {Element} */ (input.closest('[data-contribution-question]')).hidden) return;
       const value = input.value.trim();
       if (!value) return;
       answers[question.id] = value;
       const label =
-        question.type === 'choice' ? question.options.find((option) => option.id === value)?.label || value : value;
+        question.type === 'choice'
+          ? question.options.find((/** @type {JsonRecord} */ option) => option.id === value)?.label || value
+          : value;
       visible.push(`${question.prompt} ${label}`);
     });
     return {
@@ -906,34 +963,39 @@
       value: { contribution_id: contribution.id, answers },
     };
   }
+  /** @param {string} stepId @param {{ visible: string, value: any }} captured */
   function contributionNeedsAdaptive(stepId, captured) {
     const contribution = state.constructionContributions[stepId];
     if (!contribution) return false;
     const answers = captured.value.answers;
-    return contribution.questions.some((question) => {
+    return contribution.questions.some((/** @type {JsonRecord} */ question) => {
       const condition = question.condition;
       const active = !condition || answers[condition.question_id] === condition.equals;
       return active && question.adaptive && Object.hasOwn(answers, question.id);
     });
   }
+  /** @param {string} stepId */
   function updateContributionConditions(stepId) {
     const contribution = state.constructionContributions[stepId];
     if (!contribution) return;
     const answers = contributionAnswer(stepId).value.answers;
-    const section = document.querySelector(`[data-step-id="${stepId}"]`);
-    contribution.questions.forEach((question) => {
-      const wrapper = section.querySelector(`[data-contribution-question="${question.id}"]`);
+    // A contribution step's section and its question labels are in the page once it has a contribution.
+    const section = /** @type {Element} */ (document.querySelector(`[data-step-id="${stepId}"]`));
+    contribution.questions.forEach((/** @type {JsonRecord} */ question) => {
+      const wrapper = /** @type {Element} */ (section.querySelector(`[data-contribution-question="${question.id}"]`));
       const condition = question.condition;
       wrapper.hidden = Boolean(condition) && answers[condition.question_id] !== condition.equals;
     });
   }
+  /** @param {string} stepId @param {JsonRecord} contribution */
   function renderContribution(stepId, contribution) {
     state.constructionContributions[stepId] = contribution;
-    const section = document.querySelector(`[data-step-id="${stepId}"]`);
-    section.querySelector('[data-contribution-title]').textContent = contribution.title;
-    const container = section.querySelector('[data-contribution-questions]');
+    // Each contribution step's section, with its title and question list, is in the page.
+    const section = /** @type {Element} */ (document.querySelector(`[data-step-id="${stepId}"]`));
+    /** @type {Element} */ (section.querySelector('[data-contribution-title]')).textContent = contribution.title;
+    const container = /** @type {Element} */ (section.querySelector('[data-contribution-questions]'));
     container.innerHTML = contribution.questions
-      .map((question) => {
+      .map((/** @type {JsonRecord} */ question) => {
         const required = question.required ? ' required' : '';
         const control =
           question.type === 'choice'
@@ -941,7 +1003,10 @@
               `data-contribution-question-id="${escapeHtml(question.id)}"${required}>` +
               `<option value="">Choose…</option>` +
               question.options
-                .map((option) => `<option value="${escapeHtml(option.id)}">${escapeHtml(option.label)}</option>`)
+                .map(
+                  (/** @type {JsonRecord} */ option) =>
+                    `<option value="${escapeHtml(option.id)}">${escapeHtml(option.label)}</option>`,
+                )
                 .join('') +
               '</select>'
             : `<textarea rows="3" maxlength="2000" autocomplete="off" ` +
@@ -959,6 +1024,7 @@
     });
     updateContributionConditions(stepId);
   }
+  /** @param {string} stepId */
   async function loadContribution(stepId) {
     if (!stepId.endsWith('_contribution') || !state.bridge?.guided_campaign_contribution || !state.activeSessionId)
       return null;
@@ -995,8 +1061,9 @@
         value: {
           setting_id: $('construction-setting').value || null,
           candidate_id:
-            selectedCandidateSettingBindings().find((item) => item.id === $('construction-setting').value)
-              ?.candidate_id || null,
+            selectedCandidateSettingBindings().find(
+              (/** @type {JsonRecord} */ item) => item.id === $('construction-setting').value,
+            )?.candidate_id || null,
         },
       };
     }
@@ -1004,7 +1071,7 @@
       const choice = $('construction-template').value;
       const visible = $('construction-template').selectedOptions[0]?.textContent || choice;
       // A saved No Ruleset Plan is named by `saved_plan_id`: `plan_id` names a Ruleset's Plan.
-      if (savedNoRulesetPlans().some((plan) => plan.id === choice)) {
+      if (savedNoRulesetPlans().some((/** @type {JsonRecord} */ plan) => plan.id === choice)) {
         return { visible, value: { plan_id: null, plan_mode: 'saved', saved_plan_id: choice } };
       }
       return { visible, value: { plan_id: null, plan_mode: NO_RULESET_PLAN_CHOICES[choice] || choice } };
@@ -1161,6 +1228,13 @@
       }
     }
   }
+  /**
+   * @param {string} purpose
+   * @param {string} visibleAnswer
+   * @param {string | null} [triggerMessageId]
+   * @param {JsonRecord | null} [profile]
+   * @param {JsonRecord | null} [character]
+   */
   async function startCreationSubflow(
     purpose,
     visibleAnswer,
@@ -1242,6 +1316,7 @@
       updateCharacterProfileControls();
     }
   }
+  /** @param {boolean} useResult */
   async function returnCreationSubflow(useResult) {
     const subflow = state.activeCreationSubflow;
     if (!subflow || !state.bridge || !state.bridge.return_guided_creation_subflow) return;
@@ -1324,7 +1399,7 @@
       const catalog = await state.bridge.campaign_creation_catalog();
       state.campaignCreationCatalog = catalog || [];
       state.reusableCampaignPlans = (catalog || []).filter(
-        (item) => item.kind === 'campaign_plan' && item.reusable === true,
+        (/** @type {JsonRecord} */ item) => item.kind === 'campaign_plan' && item.reusable === true,
       );
       // The saved copy is offered in the No Ruleset Plan step at once; the choice stays as it was.
       if (isNoRuleset()) renderNoRulesetPlanChoices();
@@ -1341,6 +1416,7 @@
     }
   }
   // Cursor movement preserves answers; saving a changed answer owns downstream invalidation.
+  /** @param {string} targetStep */
   async function navigateConstructionInterview(targetStep) {
     if (
       !state.bridge?.navigate_guided_campaign_draft ||
@@ -1384,16 +1460,24 @@
     }
   }
   // A Setting by its installed title, not its package ID; a pre-release version isn't shown.
+  /** @param {string} id @param {string} version */
   function settingDisplayLabel(id, version) {
-    const settings = (state.campaignCreationCatalog || []).filter((entry) => entry.kind === 'campaign_setting');
+    const settings = (state.campaignCreationCatalog || []).filter(
+      (/** @type {JsonRecord} */ entry) => entry.kind === 'campaign_setting',
+    );
     const item =
-      settings.find((entry) => entry.id === id && entry.version === version) ||
-      settings.find((entry) => entry.id === id);
+      settings.find((/** @type {JsonRecord} */ entry) => entry.id === id && entry.version === version) ||
+      settings.find((/** @type {JsonRecord} */ entry) => entry.id === id);
     const name = item?.title || id;
     return version.includes('-') ? name : `${name} ${version}`;
   }
+  /** @param {JsonRecord} item */
   function reusableCharacterTargetLabel(item) {
     if (item?.reusable !== true) return '';
+    /**
+     * @type {(label: string, value: JsonRecord | undefined,
+     *   format: (id: string, version: string) => string) => string}
+     */
     const binding = (label, value, format) =>
       value && typeof value.id === 'string' && typeof value.version === 'string' && value.id && value.version
         ? `${label}: ${format(value.id, value.version)}`
@@ -1405,6 +1489,11 @@
       .filter(Boolean)
       .join(' · ');
   }
+  /**
+   * @param {JsonRecord | null} template
+   * @param {JsonRecord | null} [selection]
+   * @param {string} [fallbackDescription]
+   */
   function renderCampaignPartyOptions(template, selection = null, fallbackDescription = '') {
     state.campaignPartyOptions = template;
     $('complete-required-characters-btn').hidden = ![
@@ -1415,7 +1504,7 @@
     $('rift-archetype').innerHTML =
       '<option value="">Choose a Player Character</option>' +
       (template?.player_archetypes || [])
-        .map((item) => {
+        .map((/** @type {JsonRecord} */ item) => {
           const profileRequired = item.campaign_ready === false;
           const status = profileRequired
             ? ` — ${escapeHtml(item.unavailable_reason || 'Complete Character File first')}`
@@ -1428,7 +1517,7 @@
         })
         .join('');
     $('rift-companions').innerHTML = (template?.companions || [])
-      .map((item, index) => {
+      .map((/** @type {JsonRecord} */ item, /** @type {number} */ index) => {
         const profileRequired = item.campaign_ready === false;
         const status = profileRequired
           ? ` · ${escapeHtml(item.unavailable_reason || 'Complete Character File first')}`
@@ -1455,7 +1544,7 @@
       .join('');
     $('rift-companions')
       .querySelectorAll('input[type="checkbox"]')
-      .forEach((input) => {
+      .forEach((/** @type {HTMLInputElement} */ input) => {
         input.addEventListener('change', () => {
           enforceCompanionMaximum();
           persistSelectedPendingParty();
@@ -1465,7 +1554,7 @@
     if (
       selection?.archetype_id &&
       (template?.player_archetypes || []).some(
-        (item) => item.id === selection.archetype_id && item.campaign_ready !== false,
+        (/** @type {JsonRecord} */ item) => item.id === selection.archetype_id && item.campaign_ready !== false,
       )
     ) {
       $('rift-archetype').value = selection.archetype_id;
@@ -1473,7 +1562,7 @@
     const companionIds = new Set(Array.isArray(selection?.companion_ids) ? selection.companion_ids : []);
     $('rift-companions')
       .querySelectorAll('input[type="checkbox"]')
-      .forEach((input) => {
+      .forEach((/** @type {HTMLInputElement} */ input) => {
         input.checked = companionIds.has(input.value) && input.dataset.profileRequired !== 'true';
       });
     applyStartingPartyPolicy();
@@ -1484,7 +1573,7 @@
     const panel = $('starter-character-preview');
     if (!panel) return;
     const item = (state.campaignPartyOptions?.player_archetypes || []).find(
-      (candidate) => candidate.id === $('rift-archetype').value && candidate.builtin_starter,
+      (/** @type {JsonRecord} */ candidate) => candidate.id === $('rift-archetype').value && candidate.builtin_starter,
     );
     const preview = item?.starter_preview;
     panel.hidden = !preview;
@@ -1497,8 +1586,8 @@
     $('starter-character-guidance').textContent = item.summary;
     $('starter-character-stats').textContent = `HP ${actor.max_hp} · AC ${actor.armor_class} · Speed ${actor.speed} ft`;
     $('starter-character-profile').textContent = preview.authored_profile;
-    const label = (value) => String(value).replaceAll('_', ' ');
-    const equipment = actor.inventory.map((item) => {
+    const label = (/** @type {unknown} */ value) => String(value).replaceAll('_', ' ');
+    const equipment = actor.inventory.map((/** @type {string} */ item) => {
       const quantity = actor.inventory_quantities?.[item] || 1;
       return `${label(item)}${quantity > 1 ? ` ×${quantity}` : ''}`;
     });
@@ -1521,14 +1610,17 @@
     $('rift-archetype').addEventListener('change', renderSelectedStarterCharacter);
     $('starter-edit-copy')?.addEventListener('click', () => {
       const item = (state.campaignPartyOptions?.player_archetypes || []).find(
-        (candidate) => candidate.id === $('rift-archetype').value && candidate.builtin_starter,
+        (/** @type {JsonRecord} */ candidate) =>
+          candidate.id === $('rift-archetype').value && candidate.builtin_starter,
       );
       if (item) void startCreationSubflow('player_character', `Edit a copy of ${item.name}`, null, null, item);
     });
   }
   function selectedRiftPlayerName() {
     const archetypeId = $('rift-archetype').value;
-    const selected = (state.campaignPartyOptions?.player_archetypes || []).find((item) => item.id === archetypeId);
+    const selected = (state.campaignPartyOptions?.player_archetypes || []).find(
+      (/** @type {JsonRecord} */ item) => item.id === archetypeId,
+    );
     return selected?.name || selected?.label || '';
   }
 
@@ -1536,16 +1628,20 @@
   // A No Ruleset campaign's party comes from character cards used as they are, or a typed
   // Player Character; the ruleset party controls (rift-*) stay hidden and untouched.
   const NO_RULESET_MAX_COMPANIONS = 5;
+  /** @type {Record<string, string>} */
   const NO_RULESET_PLAN_CHOICES = { 'open-story': 'open_story', 'builder-plan': 'builder' };
   function isNoRuleset() {
     return !$('construction-package').value;
   }
   function characterCards() {
-    return (state.campaignCreationCatalog || []).filter((item) => item.kind === 'character_profile');
+    return (state.campaignCreationCatalog || []).filter(
+      (/** @type {JsonRecord} */ item) => item.kind === 'character_profile',
+    );
   }
   // An imported card's summary is the importer's placeholder (sylvia-app's IMPORTED_SUMMARY), about
   // Ruleset adaptation; a No Ruleset party uses cards as they are, so it shows none.
   const IMPORTED_CARD_SUMMARY = 'Imported character source; explicit target adaptation required.';
+  /** @param {JsonRecord} card */
   function cardSummary(card) {
     return card.summary && card.summary !== IMPORTED_CARD_SUMMARY ? card.summary : '';
   }
@@ -1582,7 +1678,7 @@
   }
   function noRulesetPartyName(party = noRulesetPartySelection()) {
     if (party.player_character) return party.player_character.name;
-    return characterCards().find((card) => card.id === party.player_character_id)?.name || '';
+    return characterCards().find((/** @type {JsonRecord} */ card) => card.id === party.player_character_id)?.name || '';
   }
   /** Keep the typed fields, the Player Character's own card and the companion limit in step. */
   function updateNoRulesetParty() {
@@ -1606,14 +1702,22 @@
       ? ''
       : 'No character cards yet. Create one in Builder, or import a card ' + 'into your Library, and it appears here.';
   }
-  /** Fill the No Ruleset party step from the character cards, keeping `selection` when given. */
+  /**
+   * Fill the No Ruleset party step from the character cards, keeping `selection` when given.
+   * @param {JsonRecord | null} [selection]
+   */
   function renderNoRulesetPartyOptions(selection = null) {
     const party = selection || noRulesetPartySelection();
     const cards = characterCards();
     const wanted = party.player_character ? 'typed' : party.player_character_id || '';
     $('no-ruleset-player').innerHTML =
       '<option value="">Choose your Player Character…</option>' +
-      cards.map((card) => `<option value="${escapeHtml(card.id)}">${escapeHtml(card.name)}</option>`).join('') +
+      cards
+        .map(
+          (/** @type {JsonRecord} */ card) =>
+            `<option value="${escapeHtml(card.id)}">${escapeHtml(card.name)}</option>`,
+        )
+        .join('') +
       '<option value="typed">Describe a new character here…</option>';
     $('no-ruleset-player').value = [...$('no-ruleset-player').options].some((option) => option.value === wanted)
       ? wanted
@@ -1625,7 +1729,7 @@
     const chosen = new Set(Array.isArray(party.companion_ids) ? party.companion_ids : []);
     $('no-ruleset-companions').innerHTML = cards
       .map(
-        (card) =>
+        (/** @type {JsonRecord} */ card) =>
           `<label class="companion-choice">` +
           `<input type="checkbox" value="${escapeHtml(card.id)}"${chosen.has(card.id) ? ' checked' : ''}>` +
           `<strong>${escapeHtml(card.name)}</strong>` +
@@ -1643,7 +1747,9 @@
     if (isNoRuleset() && !$('no-ruleset-player').options.length) renderNoRulesetPartyOptions();
   }
   function savedNoRulesetPlans() {
-    return (state.reusableCampaignPlans || []).filter((plan) => plan.ruleset == null && plan.campaign_setting == null);
+    return (state.reusableCampaignPlans || []).filter(
+      (/** @type {JsonRecord} */ plan) => plan.ruleset == null && plan.campaign_setting == null,
+    );
   }
   /** The No Ruleset Plan step's choices: Open story, the Plan made in Builder, or make one. */
   function renderNoRulesetPlanChoices() {
@@ -1657,7 +1763,7 @@
       '<option value="builder-plan">The Campaign Plan made in Builder</option>' +
       saved
         .map(
-          (plan) =>
+          (/** @type {JsonRecord} */ plan) =>
             `<option value="${escapeHtml(plan.id)}">${escapeHtml(plan.title)}` +
             ` · ${escapeHtml(savedPlanCopyLabel(plan, saved))}</option>`,
         )
@@ -1666,7 +1772,7 @@
     // "Create New Campaign Plan" is the button below the list, as in a Ruleset Interview.
     // Keep only a No Ruleset choice; the ruleset path's "Create a new" default must not carry over,
     // or Continue would open a Builder chat the player didn't choose.
-    const kept = ['open-story', 'builder-plan', ...saved.map((plan) => plan.id)];
+    const kept = ['open-story', 'builder-plan', ...saved.map((/** @type {JsonRecord} */ plan) => plan.id)];
     select.value =
       kept.includes(previous) && [...select.options].some((option) => option.value === previous) ? previous : '';
   }
@@ -1686,6 +1792,7 @@
    * accepts a new answer to an answered step and asks for the Plan next. The form keeps the
    * restored name, boundaries and requests, so nothing typed is lost.
    */
+  /** @param {string} campaignId @param {string} sessionId */
   async function upgradeNoRulesetDraft(campaignId, sessionId) {
     const saved = state.constructionAnswers.ruleset?.value;
     if (!saved || saved.candidate_id || saved.setup === 'structured') return false;
@@ -1708,6 +1815,7 @@
     };
     return true;
   }
+  /** @param {string | null} [mode] A Campaign Plan id to open the Interview on. */
   async function showConstructionPanel(mode = null) {
     const generation = ++state.constructionPanelGeneration;
     const campaignId = state.activeCampaignId;
@@ -1742,13 +1850,17 @@
         if (!stillSelected()) return;
         state.campaignCreationCatalog = catalog;
         renderCharacterProfiles();
-        state.reusableCampaignPlans = catalog.filter((item) => item.kind === 'campaign_plan' && item.reusable === true);
-        const unavailable = catalog.filter((item) => item.kind === 'unavailable_content');
+        state.reusableCampaignPlans = catalog.filter(
+          (/** @type {JsonRecord} */ item) => item.kind === 'campaign_plan' && item.reusable === true,
+        );
+        const unavailable = catalog.filter((/** @type {JsonRecord} */ item) => item.kind === 'unavailable_content');
         $('construction-library-warnings').hidden = unavailable.length === 0;
         $('construction-library-warning-items').innerHTML = unavailable
-          .map((item) => {
+          .map((/** @type {JsonRecord} */ item) => {
             const details = (item.validation_errors || [])
-              .map((error) => [error.file, error.path, error.message].filter(Boolean).join(' · '))
+              .map((/** @type {JsonRecord} */ error) =>
+                [error.file, error.path, error.message].filter(Boolean).join(' · '),
+              )
               .join('; ');
             return (
               `<li>${escapeHtml(item.title)} (${escapeHtml(String(item.id).slice(-12))}): ` +
@@ -1768,15 +1880,17 @@
     }
     try {
       const select = $('construction-package');
-      const rulesets = state.campaignCreationCatalog.filter((item) => item.kind === 'ruleset' && item.selection_id);
+      const rulesets = state.campaignCreationCatalog.filter(
+        (/** @type {JsonRecord} */ item) => item.kind === 'ruleset' && item.selection_id,
+      );
       const requestedPlan = state.campaignCreationCatalog.find(
-        (item) => item.kind === 'campaign_plan' && item.id === mode,
+        (/** @type {JsonRecord} */ item) => item.kind === 'campaign_plan' && item.id === mode,
       );
       if (requestedPlan) updateConstructionNameSuggestion(requestedPlan);
       const requestedRuleset = rulesets.find(
-        (item) =>
+        (/** @type {JsonRecord} */ item) =>
           item.compatible_settings?.some(
-            (setting) =>
+            (/** @type {JsonRecord} */ setting) =>
               setting.ruleset?.id === requestedPlan?.ruleset?.id && setting.id === requestedPlan?.campaign_setting?.id,
           ) ||
           exactBindingMatches(
@@ -1789,7 +1903,7 @@
           ),
       );
       const requestedSetting = requestedRuleset?.compatible_settings?.find(
-        (item) =>
+        (/** @type {JsonRecord} */ item) =>
           (item.ruleset && item.id === requestedPlan?.campaign_setting?.id) ||
           exactBindingMatches(
             {
@@ -1804,7 +1918,7 @@
         '<option value="">No Ruleset — narrative play</option>' +
         rulesets
           .map(
-            (item) =>
+            (/** @type {JsonRecord} */ item) =>
               `<option value="${escapeHtml(item.selection_id)}">${escapeHtml(rulesetPackageName(item.id, item.title))}</option>`,
           )
           .join('');
@@ -1832,6 +1946,7 @@
       }
     }
   }
+  /** @param {string} stepId @param {JsonRecord} content */
   function restoreConstructionAnswer(stepId, content) {
     const value = (content && content.interview_value) || {};
     state.constructionAnswers[stepId] = {
@@ -1887,7 +2002,7 @@
       const selected = new Set(Array.isArray(value.companion_ids) ? value.companion_ids : []);
       $('rift-companions')
         .querySelectorAll('input[type="checkbox"]')
-        .forEach((input) => {
+        .forEach((/** @type {HTMLInputElement} */ input) => {
           input.checked = selected.has(input.value);
         });
       applyStartingPartyPolicy();
@@ -1902,6 +2017,7 @@
       $('construction-premise').disabled = Boolean(value.no_additional_requests);
     }
   }
+  /** @param {JsonRecord[]} messages */
   function latestCampaignInterviewState(messages) {
     const interviewStates = messages.filter(
       (message) =>
@@ -1915,9 +2031,10 @@
         return candidateRevision > selectedRevision ? candidate : selected;
       }
       return Number(candidate.sequence || 0) > Number(selected.sequence || 0) ? candidate : selected;
-    }, null);
+    }, /** @type {JsonRecord | null} */ (null));
     return latest ? latest.content : null;
   }
+  /** @param {string} campaignId @param {string} sessionId */
   async function resumeGuidedCampaignDraft(campaignId, sessionId) {
     if (!state.bridge || !state.bridge.session_context || !sessionId) return;
     setInlineStatus('Loading campaign Interview…', 'construction');
@@ -1937,7 +2054,7 @@
       await openCampaign(campaignId, interviewState.active_subflow.child_session_id);
       return;
     }
-    const byId = new Map(messages.map((message) => [message.message_id, message]));
+    const byId = new Map(messages.map((/** @type {JsonRecord} */ message) => [message.message_id, message]));
     state.constructionAnswers = {};
     state.campaignPartyRepair = null;
     const restoration = {};
@@ -1955,7 +2072,8 @@
       state.hasDerivedCampaignPlan =
         Array.isArray(interviewState.subflows) &&
         interviewState.subflows.some(
-          (subflow) => subflow && subflow.used && ['plan', 'campaign_customization'].includes(subflow.purpose),
+          (/** @type {JsonRecord} */ subflow) =>
+            subflow && subflow.used && ['plan', 'campaign_customization'].includes(subflow.purpose),
         );
       for (const stepId of constructionStepIds.filter((id) => id.endsWith('_contribution'))) {
         if ((interviewState.answers || {})[stepId] || interviewState.current_step === stepId) {

@@ -524,11 +524,16 @@ impl CampaignSessionLoop {
         };
         let Some(interruption) = interruption else { return error };
         self.state().last_interruption.insert(session_id.to_owned(), interruption.clone());
+        let terminal_id = format!("terminal-{retry_id}");
         if let Some(basis) = &progress.basis {
             let context = match owner.session_context(session_id).await {
                 Ok(context) => context,
                 Err(owner_error) => return failure(owner_error),
             };
+            // A repeat of a failed Retry keeps the first run's terminal, as an interrupted turn does.
+            if context.messages.iter().any(|message| message.message_id() == terminal_id) {
+                return self.failure_results(session_id, campaign_id, progress, error).await;
+            }
             let mut content = object(vec![
                 ("kind", json!("session_attempt_terminal")),
                 ("input_id", basis.content().get("input_id").cloned().unwrap_or(Json::Null)),
@@ -545,7 +550,6 @@ impl CampaignSessionLoop {
             if let Some(mistake) = mistake {
                 content.insert("mistake".into(), json!(mistake));
             }
-            let terminal_id = format!("terminal-{retry_id}");
             if let Err(owner_error) = owner
                 .append_agent_message(session_id, &terminal_id, SessionMessageKind::Evidence, &content)
                 .await
@@ -553,11 +557,23 @@ impl CampaignSessionLoop {
                 return failure(owner_error);
             }
         }
+        self.failure_results(session_id, campaign_id, progress, error).await
+    }
+
+    /// `retry_failed`'s committed results, then its error.
+    async fn failure_results(
+        &self,
+        session_id: &str,
+        campaign_id: &str,
+        progress: &RetryProgress,
+        error: SessionFailure,
+    ) -> SessionFailure {
         let canonical = match self.canonical_since(campaign_id, progress.initial_high_water).await {
             Ok(canonical) => canonical,
             Err(owner_error) => return owner_error,
         };
-        if let Err(owner_error) = owner.append_session_canonical_references(session_id, &canonical).await {
+        if let Err(owner_error) = self.owner.append_session_canonical_references(session_id, &canonical).await
+        {
             return owner_failure(owner_error);
         }
         error
