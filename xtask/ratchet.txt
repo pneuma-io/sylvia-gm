@@ -56,7 +56,7 @@ json-maps crates/sylvia-store 574
 json-maps xtask 5
 
 # error-class-names: Python exception class names given to errors (with_error_type) outside tests
-error-class-names crates/sylvia-agent 103
+error-class-names crates/sylvia-agent 101
 error-class-names crates/sylvia-app 3
 error-class-names crates/sylvia-base 4
 error-class-names crates/sylvia-domain 1

@@ -5,6 +5,7 @@
 use super::tagged::{Tagged, ACTIVE_RECORDS_KEY};
 use crate::campaign_memory::{self, RankReferences};
 use crate::context_ledger::Deferral;
+use crate::json_map::truthy;
 use crate::owner_port::{OpeningReads, TurnOwner};
 use crate::refusals::rejected;
 use crate::refusals::value_error;
@@ -423,8 +424,6 @@ fn no_ruleset_party_payloads(records: &[JsonMap]) -> Vec<JsonMap> {
     party.sort_by(|left, right| (left.0, &left.1).cmp(&(right.0, &right.1)));
     party.into_iter().map(|(_, _, facts)| facts).collect()
 }
-
-pub(crate) use crate::json_map::truthy;
 
 /// App-owned party roles joined to the live roster by exact participant identity. `None` when
 /// construction has no selected party (or the basis is refused).
