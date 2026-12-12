@@ -460,12 +460,18 @@ fn main() {
         println!("chatgpt_provider_vectors: test");
         return;
     }
+    // A case name runs only that case (`... --test chatgpt_provider_vectors -- extra-call`).
+    let only = arguments.iter().skip(1).find(|argument| !argument.starts_with('-'));
     let vectors = vectors();
     let now = vectors["now"].as_str().unwrap().to_owned();
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
     for case in vectors["cases"].as_array().unwrap() {
-        runtime.block_on(run_case(case, &now));
+        if only.is_none_or(|name| case["name"] == json!(name)) {
+            runtime.block_on(run_case(case, &now));
+        }
     }
-    runtime.block_on(prose_cases(&now));
+    if only.is_none() {
+        runtime.block_on(prose_cases(&now));
+    }
     println!("\ntest result: ok. ChatGPTProvider matches Python");
 }

@@ -1,78 +1,99 @@
-//! `interfaces/commands/packages.py`: the package commands.
+//! The package commands.
 
-use crate::commands::params::{required, required_artifact_id, resolve_strict, store_error};
+use crate::commands::params::{
+    params, protocol, refused, resolve_strict, store_error, ArtifactId, Later, Param,
+};
 use crate::dispatch_types::DispatchContext;
 use sylvia_app::import_repair_sessions::{caught_as, domain_caught_as, CaughtAs};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
-/// An exception Python's handler does not catch: the owner's internal-error reply, with its class.
+/// A file step's failure: the owner's internal-error reply.
 fn os_error(error: &std::io::Error) -> CodedError {
     CodedError::new("internal_error", error.to_string()).with_error_type("OSError")
 }
 
-/// `handle_package_candidates`: every installed candidate, newest first
-/// (`AuthorityOwner.package_candidates`).
-pub async fn handle_package_candidates(ctx: &DispatchContext, _params: &JsonMap) -> CodedResult<Json> {
+/// Every installed candidate, newest first.
+pub(crate) async fn handle_package_candidates(ctx: &DispatchContext) -> CodedResult<Json> {
     let _operation = super::operation(ctx)?;
     let candidates = ctx.store.call(|store| store.package_candidates()).await.map_err(store_error)?;
     Ok(Json::Array(candidates.iter().map(candidate_value).collect()))
 }
 
-/// `handle_inspect_package_candidate`: one candidate's static package facts.
-pub async fn handle_inspect_package_candidate(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let candidate_id = required(params, "candidate_id")?;
-    sylvia_app::authority::package_candidates::inspect_package_candidate(&ctx.store, &candidate_id)
+params! {
+    pub(crate) struct InspectPackageCandidate { candidate_id: String }
+}
+
+/// One candidate's static package facts.
+pub(crate) async fn handle_inspect_package_candidate(
+    ctx: &DispatchContext,
+    p: InspectPackageCandidate,
+) -> CodedResult<Json> {
+    sylvia_app::authority::package_candidates::inspect_package_candidate(&ctx.store, &p.candidate_id)
         .await
         .map(Json::Object)
         .map_err(store_error)
 }
 
-/// `handle_package_candidate_text`: one admitted text file of a candidate's package. The three
-/// texts are read in order before the owner is asked.
-pub async fn handle_package_candidate_text(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let candidate_id = required(params, "candidate_id")?;
-    let package_id = required(params, "package_id")?;
-    let path = required(params, "path")?;
+params! {
+    pub(crate) struct PackageCandidateText { candidate_id: String, package_id: String, path: String }
+}
+
+/// One admitted text file of a candidate's package.
+pub(crate) async fn handle_package_candidate_text(
+    ctx: &DispatchContext,
+    p: PackageCandidateText,
+) -> CodedResult<Json> {
     sylvia_app::authority::package_candidates::package_candidate_text(
         &ctx.store,
-        &candidate_id,
-        &package_id,
-        &path,
+        &p.candidate_id,
+        &p.package_id,
+        &p.path,
     )
     .await
     .map(Json::Object)
     .map_err(store_error)
 }
 
-/// `handle_compare_package_candidates`: two candidates' closures compared by package.
-pub async fn handle_compare_package_candidates(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let left = required(params, "left_candidate_id")?;
-    let right = required(params, "right_candidate_id")?;
-    sylvia_app::authority::package_candidates::compare_package_candidates(&ctx.store, &left, &right)
+params! {
+    pub(crate) struct ComparePackageCandidates { left_candidate_id: String, right_candidate_id: String }
+}
+
+/// Two candidates' closures compared by package.
+pub(crate) async fn handle_compare_package_candidates(
+    ctx: &DispatchContext,
+    p: ComparePackageCandidates,
+) -> CodedResult<Json> {
+    use sylvia_app::authority::package_candidates::compare_package_candidates;
+    compare_package_candidates(&ctx.store, &p.left_candidate_id, &p.right_candidate_id)
         .await
         .map(Json::Object)
         .map_err(store_error)
 }
 
-/// `handle_export_package_candidate`, for `export_package_candidate` and
-/// `export_package_candidate_file`: the candidate's exact installed closure written to
-/// `exports/<export_id>.sylvia-gm-package` under the storage root. As in Python, the target is
-/// opened (and truncated) before `candidate_id` is read, and a failed export leaves what was
-/// written. The file command also answers with the archive's resolved path.
-pub async fn handle_export_package_candidate(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let export_id = required_artifact_id(params, "export_id")?;
+params! {
+    pub(crate) struct ExportPackageCandidate { export_id: ArtifactId, candidate_id: Later<String> }
+}
+
+/// The candidate's exact installed closure written to `exports/<export_id>.sylvia-gm-package`
+/// under the storage root. The target is opened (and truncated) before `candidate_id` is read,
+/// and a failed export leaves what was written. The file command (`as_file`) also answers with
+/// the archive's resolved path.
+pub(crate) async fn handle_export_package_candidate(
+    ctx: &DispatchContext,
+    p: ExportPackageCandidate,
+    as_file: bool,
+) -> CodedResult<Json> {
     let exports = ctx.storage_root.join("exports");
-    let target = exports.join(format!("{export_id}.sylvia-gm-package"));
-    // `mkdir(parents=True, exist_ok=True)` and `target.open("wb")`: failures are `OSError`s.
+    let target = exports.join(format!("{}.sylvia-gm-package", p.export_id.0));
     std::fs::create_dir_all(&exports).map_err(|error| os_error(&error))?;
     let mut stream = std::fs::File::create(&target).map_err(|error| os_error(&error))?;
-    let candidate_id = required(params, "candidate_id")?;
+    let candidate_id = p.candidate_id.get()?;
     let result =
         sylvia_app::authority::portable::export_package_candidate(&ctx.store, &candidate_id, &mut stream)
             .await
             .map_err(store_error)?;
     drop(stream);
-    if ctx.method != "export_package_candidate_file" {
+    if !as_file {
         return Ok(Json::Object(result));
     }
     let resolved = resolve_strict(&target).map_err(|error| os_error(&error))?;
@@ -82,19 +103,14 @@ pub async fn handle_export_package_candidate(ctx: &DispatchContext, params: &Jso
     Ok(Json::Object(reply))
 }
 
-/// `_MAX_PACKAGE_BYTES` (`owner_process.py`): the desktop import limit for a package archive.
+/// The desktop import limit for a package archive.
 const MAX_PACKAGE_BYTES: u64 = 48 * 1024 * 1024;
 
-/// `plan_bundle.PLAN_BUNDLE_BYTE_LIMIT`: its members' limits plus 64 KiB.
+/// A Plan bundle's limit: its members' limits plus 64 KiB.
 const PLAN_BUNDLE_BYTE_LIMIT: u64 = sylvia_app::plan_bundle::PLAN_BUNDLE_BYTE_LIMIT as u64;
 
-/// `OwnerProtocolError(message)`.
-fn protocol(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("OwnerProtocolError")
-}
-
-/// `_json_value(PackageCandidate)`: the dataclass fields in declaration order, the lock as
-/// `{"entries": [...]}` with each entry's fields (`_json_value(PackageLock)`).
+/// A candidate's reply: its fields in declaration order, the lock as `{"entries": [...]}` with
+/// each entry's fields.
 fn candidate_value(candidate: &sylvia_domain::package_library::PackageCandidate) -> Json {
     let mut lock = JsonMap::new();
     lock.insert("entries".into(), sylvia_store::guided_start::package_lock_payload(candidate.package_lock()));
@@ -108,7 +124,7 @@ fn candidate_value(candidate: &sylvia_domain::package_library::PackageCandidate)
     Json::Object(value)
 }
 
-/// `ctx.bus.install_package(source, install_id=...)`: `AuthorityOwner.install_package_archive`.
+/// Install an archive's bytes under `install_id`.
 async fn install(
     ctx: &DispatchContext,
     archive: Vec<u8>,
@@ -122,20 +138,30 @@ async fn install(
         .await
 }
 
-/// `handle_install_package`: an archive sent as `archive_base64` (`b64decode(validate=True)`),
-/// within the desktop import limit, installed under `install_id`.
-pub async fn handle_install_package(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let archive_text = required(params, "archive_base64")?;
-    let archive = sylvia_base::b64::b64decode_validate(&archive_text)
-        .map_err(|_| protocol("archive_base64 is invalid"))?;
-    if archive.len() as u64 > MAX_PACKAGE_BYTES {
-        return Err(protocol("Package archive exceeds the desktop import limit"));
+/// A package archive sent as strict base64, within the desktop import limit.
+pub(crate) struct Archive(Vec<u8>);
+
+impl Param for Archive {
+    fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
+        let archive = sylvia_base::b64::b64decode_validate(&String::read(value, key)?)
+            .map_err(|_| protocol(&format!("{key} is invalid")))?;
+        if archive.len() as u64 > MAX_PACKAGE_BYTES {
+            return Err(protocol("Package archive exceeds the desktop import limit"));
+        }
+        Ok(Self(archive))
     }
-    let install_id = required(params, "install_id")?;
-    install(ctx, archive, install_id).await.map_err(store_error)
 }
 
-/// `Path(text).expanduser()`: a leading `~` alone or before a separator becomes the home
+params! {
+    pub(crate) struct InstallPackage { archive_base64: Archive, install_id: String }
+}
+
+/// An archive sent in the request, installed under `install_id`.
+pub(crate) async fn handle_install_package(ctx: &DispatchContext, p: InstallPackage) -> CodedResult<Json> {
+    install(ctx, p.archive_base64.0, p.install_id).await.map_err(store_error)
+}
+
+/// A leading `~` alone or before a separator becomes the home
 /// folder (`USERPROFILE` on Windows, `HOME` elsewhere); anything else is unchanged.
 fn expand_user(text: &str) -> std::path::PathBuf {
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
@@ -148,25 +174,24 @@ fn expand_user(text: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(text)
 }
 
-/// The message Python's handler gives a source it cannot read (`except OSError`).
+/// The reply to a source that cannot be read.
 const UNAVAILABLE: &str = "Selected package file is unavailable";
 
-/// The message Python's handler gives a source it cannot admit
-/// (`except (ValueError, zipfile.BadZipFile)`).
+/// The reply to a source that cannot be admitted: a bad value or a bad ZIP.
 const NOT_ADMITTED: &str = "Content archive could not be admitted. Check its format and content, \
                             then export a new copy using Store or Deflate ZIP compression.";
 
-/// A failed install or Plan import, as the handler's `except` clauses sort it.
+/// A failed install or Plan import, sorted by the replies it gets.
 enum Failed {
-    /// What the Plan import raised, in Python's class.
+    /// What the Plan import failed with.
     Domain(sylvia_domain::DomainError),
     /// What the package install raised.
     Store(sylvia_store::StoreError),
 }
 
 impl Failed {
-    /// The `except` clause that catches it. A store refusal carries Python's class; any other
-    /// store failure (`sqlite3.Error`, a fault) is caught by none of them.
+    /// How it is answered. A store refusal carries its error type; any other store failure (a
+    /// database error, a fault) keeps its own reply.
     fn caught_as(&self) -> CaughtAs {
         match self {
             Failed::Domain(error) => domain_caught_as(error),
@@ -178,12 +203,12 @@ impl Failed {
         }
     }
 
-    /// `except (AuthorityError, ValueError)`: the failures an import repair is offered for.
+    /// The failures an import repair is offered for: authority refusals and bad values.
     fn repairable(&self) -> bool {
         matches!(self.caught_as(), CaughtAs::Authority | CaughtAs::Value)
     }
 
-    /// `str(error)` and `error.diagnostics`, for the repair receipt.
+    /// The message and diagnostics, for the repair receipt.
     fn message_and_diagnostics(&self) -> (String, Vec<Json>) {
         match self {
             Failed::Domain(error) => (
@@ -197,9 +222,9 @@ impl Failed {
         }
     }
 
-    /// The outer handler's answer once no repair is offered: a `ValueError` or `BadZipFile` is
-    /// "could not be admitted", an `OSError` is "unavailable", and an `AuthorityError` or
-    /// anything else keeps its own reply.
+    /// The answer once no repair is offered: a bad value or ZIP is "could not be admitted", a
+    /// file error is "unavailable", and an authority refusal or anything else keeps its own
+    /// reply.
     fn reply(self) -> CodedError {
         let bad_zip = matches!(&self, Failed::Domain(error) if error.python_class() == "BadZipFile");
         match self.caught_as() {
@@ -215,8 +240,7 @@ impl Failed {
     }
 }
 
-/// `_install_plan_snapshot(owner, snapshot, expected_closure)` (`owner_process.py`): install a
-/// validated Plan's inherited bytes once across repeated imports.
+/// Install a validated Plan's inherited bytes once across repeated imports.
 fn install_plan_snapshot(
     store: &sylvia_store::AuthorityStore,
     snapshot: &[u8],
@@ -250,15 +274,20 @@ fn install_plan_snapshot(
     Ok(())
 }
 
-/// `handle_install_package_file`: the selected file, checked and size-bounded, then installed
-/// under `install_id`, or imported as a `.sylvia-gm-plan` bundle with its package snapshot. A
-/// refused install or import is offered as an import repair when its source is a safely
-/// readable archive (`import_repair_sessions.offer_import_repair`).
-pub async fn handle_install_package_file(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+params! {
+    pub(crate) struct InstallPackageFile { source_path: String, install_id: Later<String> }
+}
+
+/// The selected file, checked and size-bounded, then installed under `install_id`, or imported
+/// as a `.sylvia-gm-plan` bundle with its package snapshot. A refused install or import is
+/// offered as an import repair when its source is a safely readable archive.
+pub(crate) async fn handle_install_package_file(
+    ctx: &DispatchContext,
+    p: InstallPackageFile,
+) -> CodedResult<Json> {
     let unavailable = || CodedError::rejected(UNAVAILABLE);
-    let source =
-        sylvia_provider::runtime_process::resolve_path(&expand_user(&required(params, "source_path")?));
-    // `source.is_file()` is false for anything it cannot stat.
+    let source = sylvia_provider::runtime_process::resolve_path(&expand_user(&p.source_path));
+    // Anything that cannot be read as a file is unavailable.
     if !source.is_file() {
         return Err(unavailable());
     }
@@ -271,8 +300,8 @@ pub async fn handle_install_package_file(ctx: &DispatchContext, params: &JsonMap
     }
     let archive = std::fs::read(&source).map_err(|_| unavailable())?;
     let outcome = if is_plan {
-        // `import_plan_bundle(ctx.storage_root, stream, install_snapshot=...)`; the snapshot
-        // install reads and writes the store, so it holds the owner's operation guard.
+        // The snapshot install reads and writes the store, so it holds the owner's operation
+        // guard.
         let _operation = super::operation(ctx)?;
         let (storage_root, bundled) = (ctx.storage_root.clone(), std::sync::Arc::clone(&ctx.bundled));
         ctx.store
@@ -291,10 +320,8 @@ pub async fn handle_install_package_file(ctx: &DispatchContext, params: &JsonMap
             .map(|plan| Json::Object(plan.catalog_payload()))
             .map_err(Failed::Domain)
     } else {
-        // A missing `install_id` is an `OwnerProtocolError` (a `ValueError`) inside the
-        // install's `try`; the repair offer reads it again, and that second error reaches the
-        // outer `except ValueError`.
-        let Ok(install_id) = required(params, "install_id") else {
+        // A malformed `install_id` is a bad value: the install is not admitted.
+        let Ok(install_id) = p.install_id.get() else {
             return Err(CodedError::rejected(NOT_ADMITTED));
         };
         install(ctx, archive, install_id).await.map_err(Failed::Store)
@@ -306,8 +333,7 @@ pub async fn handle_install_package_file(ctx: &DispatchContext, params: &JsonMap
     if !failed.repairable() {
         return Err(failed.reply());
     }
-    // `offer_import_repair(ctx.storage_root, source, install_id=_required_text(...), error=...)`.
-    let Ok(install_id) = required(params, "install_id") else {
+    let Ok(install_id) = p.install_id.get() else {
         return Err(CodedError::rejected(NOT_ADMITTED));
     };
     let (message, diagnostics) = failed.message_and_diagnostics();
@@ -328,34 +354,45 @@ pub async fn handle_install_package_file(ctx: &DispatchContext, params: &JsonMap
     .map_err(|error| CodedError::new("internal_error", error.to_string()))?;
     match offer {
         Ok(Some(repair)) => Ok(Json::Object(repair)),
-        // No repair: Python re-raises the install's own failure.
+        // No repair: the install's own failure.
         Ok(None) => Err(failed.reply()),
-        // The offer itself failed: a `ValueError` or `BadZipFile` from it reaches the outer
-        // handler too.
+        // The offer itself failed, answered the same way.
         Err(error) => Err(Failed::Domain(error).reply()),
     }
 }
 
-/// `handle_confirm_character_card_import`, for `preview_character_card_file` and
-/// `confirm_character_card_import`: a desktop-selected card staged as a pending preview, or that
-/// exact preview imported. A `ValueError` or `OSError`, including a missing argument (an
-/// `OwnerProtocolError` is a `ValueError`, read inside the `try`), is `character_card_invalid`
-/// with its own text; anything else keeps its reply.
-pub async fn handle_confirm_character_card_import(
+params! {
+    pub(crate) struct PreviewCharacterCardFile { source_path: Later<String> }
+}
+
+params! {
+    pub(crate) struct ConfirmCharacterCardImport { source_sha256: Later<String> }
+}
+
+/// Which card command: staging a desktop-selected card as a pending preview, or importing that
+/// exact preview.
+pub(crate) enum CardImport {
+    Preview(PreviewCharacterCardFile),
+    Confirm(ConfirmCharacterCardImport),
+}
+
+/// A bad value or file error, a malformed argument included, is `character_card_invalid` with its
+/// own text; anything else keeps its reply.
+pub(crate) async fn handle_character_card_import(
     ctx: &DispatchContext,
-    params: &JsonMap,
+    command: CardImport,
 ) -> CodedResult<Json> {
-    let invalid = |message: String| {
-        CodedError::new("character_card_invalid", message).with_error_type("CommandRejected")
+    let invalid = |message: String| refused("character_card_invalid", message);
+    let (previewing, argument) = match command {
+        CardImport::Preview(p) => (true, p.source_path.get()),
+        CardImport::Confirm(p) => (false, p.source_sha256.get()),
     };
-    let previewing = ctx.method == "preview_character_card_file";
-    let argument = required(params, if previewing { "source_path" } else { "source_sha256" })
-        .map_err(|error| invalid(error.message))?;
+    let argument = argument.map_err(|error| invalid(error.message))?;
     let storage_root = ctx.storage_root.clone();
     let outcome = tokio::task::spawn_blocking(move || {
         use sylvia_app::character_card_import::{confirm_card_preview, stage_card_preview};
         if previewing {
-            // `Path(source_path)`, used as given.
+            // The path as given.
             stage_card_preview(&storage_root, std::path::Path::new(&argument))
         } else {
             confirm_card_preview(&storage_root, &argument)
@@ -402,9 +439,8 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn package_exports_answer_and_publish_as_pythons_handler_does() {
-        // Lane 3's Python run of `handle_export_package_candidate` (`generate_package_command_runs.py`)
-        // on the package-install profile, through the owner's dispatch: each reply, and the exports
-        // folder after each run.
+        // The recorded package-export runs on the package-install profile, through the owner's
+        // dispatch: each reply, and the exports folder after each run.
         let record: Json = serde_json::from_str(
             &std::fs::read_to_string(workspace(
                 "crates/sylvia-app/tests/vectors/package_export/package_command_runs.json",
@@ -438,33 +474,30 @@ mod tests {
             sylvia_store::AuthorityStore::open_for_application_owner(&path, None)
         })
         .unwrap();
-        let context = crate::dispatch_types::DispatchContext {
-            owner_id: "package-export-test".into(),
-            storage_root: folder.clone(),
-            handshake_verified: true,
-            method: String::new(),
-            gm_system_prompt: None,
-            leases: crate::leases::Leases::with_defaults(store.clone()),
+        let context = crate::dispatch_types::DispatchContext::new(
+            "package-export-test".into(),
+            folder.clone(),
             store,
-            providers: None,
-            session_loop: None,
-            campaign_loop: None,
-            bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+            std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
                 sylvia_app::bundled_packages::BundledSources::from_repository_root(
                     &crate::util::source_root(),
                 ),
             )),
-            record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-        };
+        );
         let root = resolve_strict(&folder).unwrap();
         let mut failures = Vec::new();
         for (index, run) in record["runs"].as_array().unwrap().iter().enumerate() {
             let method = run["op"].as_str().unwrap();
-            let mut asked = context.clone();
-            asked.method = method.to_owned();
+            let asked = context.clone();
             let params = run["params"].as_object().unwrap().clone();
             let want = &run["outcome"];
-            let got = match crate::dispatch::dispatch(&asked, method, &params).await {
+            let got = match crate::dispatch::dispatch(
+                &asked,
+                crate::method::Method::parse(method).expect("a known method"),
+                &params,
+            )
+            .await
+            {
                 Ok(mut value) => {
                     if let Some(path) = value.get("artifact_path").and_then(Json::as_str).map(str::to_owned) {
                         let relative = std::path::Path::new(&path).strip_prefix(&root).unwrap().to_path_buf();
@@ -477,7 +510,7 @@ mod tests {
                     serde_json::json!({ "ok": value })
                 }
                 Err(crate::dispatch_types::Failure::Rejected(error)) => {
-                    // A protocol refusal carries the owner's own code; Python's has none.
+                    // A protocol refusal carries the owner's own code; the recording has none.
                     let code = if error.error_type == Some("OwnerProtocolError") {
                         Json::Null
                     } else {
@@ -562,8 +595,8 @@ mod tests {
         )
     }
 
-    /// Python's `{"error": type(error).__name__, "code": getattr(error, "code", None), ...}` for
-    /// an error a library function raises: a `ValueError` carries no code.
+    /// The recorded shape of an error a library function raises: `{"error": class, "code":
+    /// code or null, ...}`; a `ValueError` carries no code.
     fn domain_failure(error: &sylvia_domain::DomainError) -> Json {
         let code =
             if error.is_value_error() { Json::Null } else { error.code().map_or(Json::Null, Json::from) };
@@ -572,9 +605,9 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn plan_bundles_and_repair_offers_answer_as_pythons_handler_does() {
-        // `generate_plan_bundle_runs.py`: Python's `handle_install_package_file` on an empty
-        // owner for each selected file (Plans, damaged Plans, packages, repair offers), then
-        // `export_plan_bundle` and `inspect_repair_source`.
+        // The recorded Plan-bundle runs: installing each selected file on an empty owner (Plans,
+        // damaged Plans, packages, repair offers), then `export_plan_bundle` and
+        // `inspect_repair_source`.
         let vectors = workspace("crates/sylvia-app/tests/vectors/plan_bundle");
         let record: Json =
             serde_json::from_str(&std::fs::read_to_string(vectors.join("runs.json")).unwrap()).unwrap();
@@ -612,20 +645,12 @@ mod tests {
         let bundled = std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
         ));
-        let context = crate::dispatch_types::DispatchContext {
-            owner_id: "plan-bundle-test".into(),
-            storage_root: storage.clone(),
-            handshake_verified: true,
-            method: "install_package_file".into(),
-            gm_system_prompt: None,
-            leases: crate::leases::Leases::with_defaults(store.clone()),
+        let context = crate::dispatch_types::DispatchContext::new(
+            "plan-bundle-test".into(),
+            storage.clone(),
             store,
-            providers: None,
-            session_loop: None,
-            campaign_loop: None,
-            bundled: std::sync::Arc::clone(&bundled),
-            record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-        };
+            std::sync::Arc::clone(&bundled),
+        );
         let mut failures = Vec::new();
         for (index, run) in record["runs"].as_array().unwrap().iter().enumerate() {
             let mut params = run["params"].as_object().unwrap().clone();
@@ -640,37 +665,39 @@ mod tests {
                     std::fs::write(&path, data).unwrap();
                 }
             }
-            let got = match crate::dispatch::dispatch(&context, "install_package_file", &params).await {
-                Ok(mut value) => {
-                    if value.get("status").and_then(Json::as_str) == Some("repairable") {
-                        // `sha256(canonical([install_id, source_sha256, str(source)]))`.
-                        let digest = sylvia_base::hash::sha256_hex(std::fs::read(&source).unwrap());
-                        let expected = sylvia_base::hash::sha256_hex(
-                            sylvia_domain::package_library::canonical_json_bytes(&serde_json::json!([
-                                params["install_id"],
-                                digest,
-                                source.to_string_lossy()
-                            ])),
-                        );
-                        assert_eq!(value["repair_id"], expected.as_str(), "#{index} repair identity");
-                        value["repair_id"] = "<repair>".into();
+            let got =
+                match crate::dispatch::dispatch(&context, crate::method::Method::InstallPackageFile, &params)
+                    .await
+                {
+                    Ok(mut value) => {
+                        if value.get("status").and_then(Json::as_str) == Some("repairable") {
+                            // `sha256(canonical([install_id, source_sha256, str(source)]))`.
+                            let digest = sylvia_base::hash::sha256_hex(std::fs::read(&source).unwrap());
+                            let expected =
+                                sylvia_base::hash::sha256_hex(
+                                    sylvia_domain::package_library::canonical_json_bytes(&serde_json::json!(
+                                        [params["install_id"], digest, source.to_string_lossy()]
+                                    )),
+                                );
+                            assert_eq!(value["repair_id"], expected.as_str(), "#{index} repair identity");
+                            value["repair_id"] = "<repair>".into();
+                        }
+                        serde_json::json!({ "ok": value })
                     }
-                    serde_json::json!({ "ok": value })
-                }
-                Err(crate::dispatch_types::Failure::Rejected(error)) => {
-                    let code = if error.error_type == Some("OwnerProtocolError") {
-                        Json::Null
-                    } else {
-                        Json::from(error.code)
-                    };
-                    serde_json::json!({
-                        "error": error.error_type.unwrap_or("CommandRejected"),
-                        "code": code,
-                        "message": error.message,
-                    })
-                }
-                Err(other) => serde_json::json!({ "other": format!("{other:?}") }),
-            };
+                    Err(crate::dispatch_types::Failure::Rejected(error)) => {
+                        let code = if error.error_type == Some("OwnerProtocolError") {
+                            Json::Null
+                        } else {
+                            Json::from(error.code)
+                        };
+                        serde_json::json!({
+                            "error": error.error_type.unwrap_or("CommandRejected"),
+                            "code": code,
+                            "message": error.message,
+                        })
+                    }
+                    Err(other) => serde_json::json!({ "other": format!("{other:?}") }),
+                };
             let label = format!("#{index} {name}");
             if let Some(difference) = sylvia_base::testing::json_difference(&got, &run["outcome"]) {
                 failures.push(format!("{label}: {difference}"));

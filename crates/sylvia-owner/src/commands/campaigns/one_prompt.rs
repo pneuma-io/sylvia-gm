@@ -1,11 +1,11 @@
-//! One-prompt No Ruleset campaigns (#722, `docs/design/one-prompt-campaigns.md`): the world file
-//! a No Ruleset Plan's handoff reads beside the Plan, what the build screen shows while the
+//! One-prompt No Ruleset campaigns (`docs/design/one-prompt-campaigns.md`): the world file a No
+//! Ruleset Plan's handoff reads beside the Plan, what the build screen shows while the
 //! Interview's Plan chat works, and saving the character cards the player keeps from Builder's
-//! proposal. Builder writes in the Plan chat's own workspace (#571's `no_ruleset_plan_chat`);
-//! the Start copies the Plan and world file into the Draft's.
+//! proposal. Builder writes in the Plan chat's own workspace; the Start copies the Plan and
+//! world file into the Draft's.
 
-use super::common::{domain_failure, rejected};
-use crate::commands::params::{required, store_error};
+use super::common::domain_failure;
+use crate::commands::params::{params, rejected, store_error, Param};
 use crate::dispatch_types::DispatchContext;
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -19,16 +19,15 @@ const WORLD_FILE: &str = sylvia_domain::no_ruleset_world::WORLD_FILE;
 const RESEARCH_NOTES: &str = "research/notes.md";
 
 /// The Interview's latest No Ruleset Plan chat, as its session id and workspace, for the
-/// campaign and Interview (`builder_session_id`) the params name; `None` before one is launched.
+/// campaign and Interview (`builder_session_id`); `None` before one is launched.
 async fn plan_chat(
     ctx: &DispatchContext,
-    params: &JsonMap,
+    campaign_id: String,
+    builder_session_id: &str,
 ) -> CodedResult<(String, Option<(String, PathBuf)>)> {
-    let campaign_id = required(params, "campaign_id")?;
-    let builder_session_id = required(params, "builder_session_id")?;
     let id = campaign_id.clone();
     ctx.store.call(move |store| store.snapshot(&id)).await.map_err(store_error)?;
-    let chat = super::guided::no_ruleset_plan_chat(ctx, &campaign_id, &builder_session_id).await?;
+    let chat = super::guided::no_ruleset_plan_chat(ctx, &campaign_id, builder_session_id).await?;
     Ok((campaign_id, chat))
 }
 
@@ -47,11 +46,18 @@ fn count(map: Option<&JsonMap>, key: &str) -> usize {
     map.and_then(|map| map.get(key)).and_then(Json::as_array).map_or(0, Vec::len)
 }
 
-/// `one_prompt_build_status(campaign_id, builder_session_id)`: the stage and counts of a
-/// one-prompt build, read from the files Builder writes in the Interview's Plan chat, so it reads
-/// the same whichever web tools Builder used. `not_started` before the chat is launched.
-pub async fn handle_one_prompt_build_status(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let (campaign_id, chat) = plan_chat(ctx, params).await?;
+params! {
+    pub(crate) struct OnePromptBuildStatus { campaign_id: String, builder_session_id: String }
+}
+
+/// The stage and counts of a one-prompt build, read from the files Builder writes in the
+/// Interview's Plan chat, so it reads the same whichever web tools Builder used. `not_started`
+/// before the chat is launched.
+pub(crate) async fn handle_one_prompt_build_status(
+    ctx: &DispatchContext,
+    p: OnePromptBuildStatus,
+) -> CodedResult<Json> {
+    let (campaign_id, chat) = plan_chat(ctx, p.campaign_id, &p.builder_session_id).await?;
     let Some((session_id, root)) = chat else {
         return Ok(json!({
             "campaign_id": campaign_id, "session_id": null, "one_prompt": false, "stage": "not_started",
@@ -133,26 +139,43 @@ fn chosen_card<'a>(proposal: &'a JsonMap, choice: &str) -> Option<&'a Json> {
     }
 }
 
-/// `adopt_proposed_characters(operation_id, campaign_id, builder_session_id, choices)`: save the
-/// cards the player kept
-/// from Builder's proposal as character cards, and answer their ids for the party step. Cards the
-/// player didn't keep are never saved. The same operation saves the same cards again.
-pub async fn handle_adopt_proposed_characters(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let operation_id = required(params, "operation_id")?;
-    let Some(Json::Array(choices)) = params.get("choices") else {
-        return Err(rejected("choices must be a list of proposal cards"));
-    };
-    if choices.is_empty() || choices.len() > 9 {
-        return Err(rejected("Choose 1 to 9 proposal cards"));
+/// One to nine proposal cards, as sent.
+pub(crate) struct Choices(Vec<Json>);
+
+impl Param for Choices {
+    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
+        let Some(Json::Array(choices)) = value else {
+            return Err(rejected("choices must be a list of proposal cards"));
+        };
+        if choices.is_empty() || choices.len() > 9 {
+            return Err(rejected("Choose 1 to 9 proposal cards"));
+        }
+        Ok(Self(choices.clone()))
     }
-    let (campaign_id, chat) = plan_chat(ctx, params).await?;
+}
+
+params! {
+    pub(crate) struct AdoptProposedCharacters {
+        operation_id: String, choices: Choices, campaign_id: String, builder_session_id: String,
+    }
+}
+
+/// Save the cards the player kept from Builder's proposal as character cards, and answer their
+/// ids for the party step. Cards the player didn't keep are never saved. The same operation
+/// saves the same cards again.
+pub(crate) async fn handle_adopt_proposed_characters(
+    ctx: &DispatchContext,
+    p: AdoptProposedCharacters,
+) -> CodedResult<Json> {
+    let (operation_id, choices) = (p.operation_id, p.choices.0);
+    let (campaign_id, chat) = plan_chat(ctx, p.campaign_id, &p.builder_session_id).await?;
     let proposal = chat.and_then(|(_, root)| read_json(&root.join(PROPOSAL_FILE), 8 * 1024 * 1024));
     let Some(proposal) = proposal else {
         return Err(rejected("Builder has not proposed a setup for this campaign"));
     };
     let mut adopted = Vec::new();
     let mut seen = Vec::new();
-    for choice in choices {
+    for choice in &choices {
         let Some(choice) = choice.as_str() else {
             return Err(rejected("Each choice names one proposal card"));
         };

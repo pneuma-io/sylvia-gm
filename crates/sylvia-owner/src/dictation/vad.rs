@@ -21,7 +21,6 @@ pub const VAD_MODEL: (&str, &str) =
 const WINDOW: usize = 512;
 /// `SileroVADModel.__call__`'s `context_size_samples`.
 const CONTEXT: usize = 64;
-/// `encoder_batch_size`.
 const BATCH: usize = 10_000;
 
 /// Why the VAD is unavailable or failed.
@@ -40,7 +39,6 @@ pub fn load_runtime(library: &Path) -> Result<Environment, VadError> {
 }
 
 impl Silero {
-    /// `SileroVADModel(model)`.
     pub fn new(environment: &Environment, model: &Path) -> Result<Self, VadError> {
         let error = |e: ort::Error| VadError(e.to_string());
         let session = Session::builder(environment)
@@ -106,16 +104,12 @@ impl Silero {
 /// `VadOptions` as the worker gives them (`min_silence_duration_ms=500`, the rest default).
 #[derive(Debug, Clone, Copy)]
 pub struct VadOptions {
-    /// `threshold`.
     pub threshold: f64,
-    /// `min_silence_duration_ms`.
     pub min_silence_duration_ms: f64,
-    /// `speech_pad_ms`.
     pub speech_pad_ms: f64,
 }
 
 impl VadOptions {
-    /// `VadOptions(min_silence_duration_ms=500)`.
     pub fn worker() -> Self {
         Self { threshold: 0.5, min_silence_duration_ms: 500.0, speech_pad_ms: 400.0 }
     }

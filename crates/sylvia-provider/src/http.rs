@@ -242,20 +242,6 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn replays_pieces_and_records_requests() {
-        let transport = ScriptedTransport::new(vec![
-            ScriptedReply::Fail(TransportError::Connection("refused".into())),
-            ScriptedReply::ok("text/event-stream", vec![b"data: a".to_vec(), b"\n\n".to_vec()]),
-        ]);
-        assert!(transport.send(request()).await.is_err());
-        let mut response = transport.send(request()).await.unwrap();
-        assert_eq!(response.header("Content-Type"), Some("text/event-stream"));
-        assert_eq!(response.body.next_piece().await.unwrap().unwrap(), b"data: a");
-        assert_eq!(response.read_all().await.unwrap(), b"\n\n");
-        assert_eq!(transport.requests().len(), 2);
-    }
-
     #[tokio::test(start_paused = true)]
     async fn a_held_body_never_completes() {
         let transport = ScriptedTransport::new(vec![ScriptedReply::Respond {

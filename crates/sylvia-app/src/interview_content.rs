@@ -10,6 +10,7 @@
 use crate::builder_references::{DomainOwner, OwnerError, ReferenceOwner};
 use crate::bundled_packages::BundledPackages;
 use crate::campaign_plan_sources::validate_retained_campaign_plan;
+use crate::common::rejected;
 use crate::reusable_plans::load_reusable_campaign_plan;
 use std::path::Path;
 use sylvia_base::hash::sha256_hex;
@@ -67,10 +68,6 @@ fn has_setting(candidate: &PackageCandidate, setting_id: &str) -> bool {
     campaign_setting_entries(candidate.package_lock()).iter().any(|entry| entry.package_id() == setting_id)
 }
 
-fn rejected(message: &str) -> DomainError {
-    DomainError::command_rejected(message)
-}
-
 /// `owner.install_package_archive(io.BytesIO(snapshot), install_id=f"interview-snapshot-...")`.
 fn install_snapshot<O: ReferenceOwner>(owner: &O, snapshot: &[u8]) -> Result<PackageCandidate, O::Error> {
     owner.install_package_archive(snapshot, &format!("interview-snapshot-{}", &sha256_hex(snapshot)[..24]))
@@ -92,12 +89,12 @@ pub fn resolve_interview_content<O: ReferenceOwner>(
     let plan_id = answer(selections, "plan", "plan_id")?.filter(|value| !value.is_null());
     let Some(ruleset_id) = ruleset_id else {
         if setting_id.is_some() || plan_id.is_some() {
-            return Err(rejected("Selected world content requires its Ruleset").into());
+            return Err(rejected("Selected world content requires its Ruleset"));
         }
         return Ok(InterviewContent { candidate: None, setting_id: None, plan_contribution: None });
     };
     let Some(ruleset_id) = ruleset_id.as_str().filter(|id| !id.is_empty()) else {
-        return Err(rejected("Selected Ruleset identity is invalid").into());
+        return Err(rejected("Selected Ruleset identity is invalid"));
     };
     let (selected, logical_ruleset) = match owner.package_candidate(ruleset_id) {
         Ok(candidate) => {
@@ -122,7 +119,7 @@ pub fn resolve_interview_content<O: ReferenceOwner>(
             Some(builtin) => (builtin.plan, builtin.package_snapshot, builtin.interview_contribution),
             None => {
                 let (Some(storage_root), Json::String(plan_id)) = (storage_root, plan_id) else {
-                    return Err(rejected("Selected Campaign Plan library is unavailable").into());
+                    return Err(rejected("Selected Campaign Plan library is unavailable"));
                 };
                 let domain_owner = DomainOwner(owner);
                 let validate = |payload: &Json, markdown: &str| {
@@ -138,7 +135,7 @@ pub fn resolve_interview_content<O: ReferenceOwner>(
         if !same_value(member(member(bindings, "ruleset")?, "id")?, &Json::from(logical_ruleset.as_str()))
             || !same_value(member(member(bindings, "campaign_setting")?, "id")?, &setting_value)
         {
-            return Err(rejected("The selected Plan belongs to different content").into());
+            return Err(rejected("The selected Plan belongs to different content"));
         }
         let expected = member(bindings, "package_closure_sha256")?;
         let mut candidate = owner
@@ -154,7 +151,7 @@ pub fn resolve_interview_content<O: ReferenceOwner>(
         let Some(candidate) =
             candidate.filter(|item| same_value(&Json::from(item.closure_sha256()), expected))
         else {
-            return Err(rejected("Selected Campaign Plan snapshot is unavailable").into());
+            return Err(rejected("Selected Campaign Plan snapshot is unavailable"));
         };
         return Ok(InterviewContent {
             candidate: Some(candidate),
@@ -171,7 +168,7 @@ pub fn resolve_interview_content<O: ReferenceOwner>(
         None => None,
         Some(setting_id) => {
             let Some(setting_id) = setting_id.as_str() else {
-                return Err(rejected("Selected Setting identity is invalid").into());
+                return Err(rejected("Selected Setting identity is invalid"));
             };
             if candidate.is_none() {
                 let rift = bundled.bundled_rift_authority()?;
@@ -191,7 +188,7 @@ pub fn resolve_interview_content<O: ReferenceOwner>(
                 }
             }
             if !candidate.as_ref().is_some_and(|candidate| has_setting(candidate, setting_id)) {
-                return Err(rejected("Selected Setting snapshot is unavailable; refresh its choices").into());
+                return Err(rejected("Selected Setting snapshot is unavailable; refresh its choices"));
             }
             Some(setting_id.to_owned())
         }
@@ -203,7 +200,7 @@ pub fn resolve_interview_content<O: ReferenceOwner>(
             .iter()
             .any(|entry| entry.role() == PackageRole::Primary && entry.package_id() == logical_ruleset);
         if !primary_matches {
-            return Err(rejected("The selected Setting belongs to another Ruleset").into());
+            return Err(rejected("The selected Setting belongs to another Ruleset"));
         }
     }
     Ok(InterviewContent { candidate, setting_id: setting, plan_contribution: None })

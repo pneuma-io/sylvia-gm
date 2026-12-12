@@ -6,6 +6,7 @@
 //! or, for `check_plan_draft`'s authority, the checked archive's Setting files.
 
 use crate::bundled_packages::BundledPackages;
+use crate::common::rejected;
 use crate::library_sources::LibraryOwner;
 use crate::plan_snapshot::validate_plan_snapshot;
 use crate::plan_state_admission::validate_starting_declarations;
@@ -207,10 +208,6 @@ pub fn read_installed_setting<O: LibraryOwner>(
     owner.package_text_file(&setting.package_id, &setting.version, &setting.content_sha256, path, TEXT_LIMIT)
 }
 
-fn rejected(message: &str) -> DomainError {
-    DomainError::command_rejected(message)
-}
-
 /// `campaign_plan_sources(owner, lock, setting_id=...)`: an exact retained package closure for
 /// campaign or independent Plan authoring; `None` without a primary package.
 pub fn campaign_plan_sources<'a, O: LibraryOwner>(
@@ -226,16 +223,14 @@ pub fn campaign_plan_sources<'a, O: LibraryOwner>(
         .filter(|setting| setting_id.is_none_or(|id| setting.package_id() == id))
         .collect();
     let [setting] = settings.as_slice() else {
-        return Err(
-            rejected("Campaign Plan construction requires exactly one Campaign Setting snapshot").into()
-        );
+        return Err(rejected("Campaign Plan construction requires exactly one Campaign Setting snapshot"));
     };
     let setting_paths: BTreeSet<String> = owner
         .package_file_paths(setting.package_id(), setting.version(), setting.sha256(), 512)?
         .into_iter()
         .collect();
     if setting_paths.is_empty() {
-        return Err(rejected("Campaign Setting package has no readable source files").into());
+        return Err(rejected("Campaign Setting package has no readable source files"));
     }
     let mut setting_knowledge_ids = BTreeSet::new();
     if setting_paths.contains(CAMPAIGN_SETTING_KNOWLEDGE_PATH) {

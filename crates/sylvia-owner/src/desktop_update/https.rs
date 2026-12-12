@@ -91,8 +91,8 @@ fn http_error(code: u16, headers: &[(String, String)]) -> CodedError {
 }
 
 /// The updater's request headers. The release index is GitHub's REST API, which answers
-/// `415 Unsupported Media Type` to `Accept: application/octet-stream` (#638), so it asks for
-/// GitHub's JSON media type; an asset download asks for the file's bytes.
+/// `415 Unsupported Media Type` to `Accept: application/octet-stream`, so it asks for GitHub's
+/// JSON media type; an asset download asks for the file's bytes.
 pub fn request_headers(url: &str) -> Vec<(String, String)> {
     let accept =
         if url == OFFICIAL_RELEASES { "application/vnd.github+json" } else { "application/octet-stream" };

@@ -1,9 +1,9 @@
-//! `application/desktop_update/processes.py`: wait on the process instances the desktop
-//! duplicated into the helper. Nothing is ever found by PID or name, and nothing is stopped.
+//! Waits on the process instances the desktop duplicated into the helper. Nothing is ever
+//! found by PID or name, and nothing is stopped.
 //!
 //! A receipt's handle is only a number until its process identity matches. It is then
 //! adopted (on Windows into an `OwnedHandle`, closed exactly once when dropped); an
-//! unverified value is never closed, as Python never closes one.
+//! unverified value is never closed.
 
 use super::update_error;
 use sylvia_base::{CodedResult, Json};
@@ -11,7 +11,6 @@ use sylvia_base::{CodedResult, Json};
 /// `WAIT_QUERY_ACCESS`: `SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION`.
 pub const WAIT_QUERY_ACCESS: u32 = 0x0010_1000;
 
-/// `ProcessReceipt`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessReceipt {
     pub role: String,
@@ -27,7 +26,6 @@ fn bounded_integer(value: &Json, limit: u128) -> Option<u64> {
 }
 
 impl ProcessReceipt {
-    /// `ProcessReceipt.parse(value)`.
     pub fn parse(value: &Json) -> CodedResult<Self> {
         let invalid = || update_error("invalid_process_receipt", "The owned process receipt is invalid.");
         let Json::Object(row) = value else {
@@ -59,7 +57,6 @@ pub trait ProcessHandles {
     fn identity(&self, handle: u64) -> CodedResult<(u64, u64)>;
     /// Take ownership of a handle whose identity matched.
     fn adopt(&self, handle: u64) -> CodedResult<Self::Owned>;
-    /// `exited(handle)`.
     fn exited(&self, handle: &Self::Owned) -> CodedResult<bool>;
 }
 
@@ -89,8 +86,8 @@ impl ProcessHandles for WindowsHandles {
     }
 
     fn adopt(&self, handle: u64) -> CodedResult<Self::Owned> {
-        // Clearing the inheritance flag is the only step that can fail; Python's child
-        // creation has no counterpart, so this reports Python's child-runtime failure.
+        // Clearing the inheritance flag is the only step that can fail; it is reported as the
+        // child runtime failure.
         super::windows::adopt_process(handle).map_err(|_| {
             update_error("child_runtime_unavailable", "The update child runtime could not be prepared.")
         })
@@ -161,7 +158,6 @@ impl<A: ProcessHandles> OwnedProcesses<A> {
         Ok(Self { api, owned, closed: false })
     }
 
-    /// `all_exited()`.
     pub fn all_exited(&self) -> CodedResult<bool> {
         if self.closed {
             return Err(update_error(
@@ -177,8 +173,7 @@ impl<A: ProcessHandles> OwnedProcesses<A> {
         Ok(true)
     }
 
-    /// `close()`: release every owned handle once. Dropping an `OwnedHandle` cannot report a
-    /// failure, so Python's `process_handle_close_failed` no longer occurs.
+    /// Releases every owned handle once. Dropping an `OwnedHandle` cannot report a failure.
     pub fn close(&mut self) {
         if self.closed {
             return;

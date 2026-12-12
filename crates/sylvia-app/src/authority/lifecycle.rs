@@ -12,7 +12,8 @@
 //! `AuthorityOwner.purge_campaign` and `campaign_purge_receipt_exists` are here too: a purge is
 //! the irreversible end of the same lifecycle, under the same lane and transition reservation.
 
-use super::common::{coded, operation_payload, rejected};
+use super::common::{coded, operation_payload};
+use crate::common::rejected_with;
 use sylvia_base::Json;
 use sylvia_domain::authority::{validate_authority_identity, CampaignLifecycleResult, CampaignPurgeResult};
 use sylvia_store::lifecycle::LifecycleCommit;
@@ -57,7 +58,7 @@ pub async fn purge_campaign(
         && validate_authority_identity(confirmation, "Campaign purge confirmation", false).is_ok()
         && expected_revision >= 0;
     if !identities_valid {
-        return Err(rejected("Campaign purge identity is invalid", "command_rejected"));
+        return Err(rejected_with("Campaign purge identity is invalid", "command_rejected"));
     }
     let (semantic_payload, payload_sha256) = operation_payload(
         operation_id,
@@ -68,7 +69,7 @@ pub async fn purge_campaign(
         return Ok(existing);
     }
     if confirmation != format!("permanently purge {campaign_id}") {
-        return Err(rejected("Campaign purge confirmation is not exact", "command_rejected"));
+        return Err(rejected_with("Campaign purge confirmation is not exact", "command_rejected"));
     }
     let _lane = store.lanes().owner.acquire(campaign_id).await;
     if let Some(existing) = purge_receipt(store, operation_id, &payload_sha256).await? {
@@ -76,7 +77,7 @@ pub async fn purge_campaign(
     }
     let owned = campaign_id.to_owned();
     if store.call(move |store| store.mechanics_choice_is_pending(&owned)).await? {
-        return Err(rejected("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
+        return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
     }
     let _transition = store.lanes().work.reserve_transition(campaign_id).await?;
     let mut external_prepared = false;
@@ -134,7 +135,7 @@ pub fn campaign_purge_receipt_exists(
     if validate_authority_identity(operation_id, "Campaign operation identity", false).is_err()
         || validate_authority_identity(campaign_id, "Campaign identity", false).is_err()
     {
-        return Err(rejected("Campaign purge identity is invalid", "command_rejected"));
+        return Err(rejected_with("Campaign purge identity is invalid", "command_rejected"));
     }
     let (_, payload_sha256) = operation_payload(
         operation_id,
@@ -274,7 +275,7 @@ async fn lifecycle_operation(
 ) -> StoreResult<CampaignLifecycleResult> {
     let owned = campaign_id.to_owned();
     if store.call(move |store| store.mechanics_choice_is_pending(&owned)).await? {
-        return Err(rejected("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
+        return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
     }
     let identities_valid = validate_authority_identity(operation_id, "Campaign operation identity", false)
         .is_ok()
@@ -286,7 +287,7 @@ async fn lifecycle_operation(
         })
         && expected_revision >= 0;
     if !identities_valid {
-        return Err(rejected("Campaign lifecycle identity is invalid", "command_rejected"));
+        return Err(rejected_with("Campaign lifecycle identity is invalid", "command_rejected"));
     }
     let mut values = vec![("campaign_id", Json::from(campaign_id))];
     if let Some(name) = display_name {

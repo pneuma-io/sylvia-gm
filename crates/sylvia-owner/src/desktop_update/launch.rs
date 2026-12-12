@@ -1,5 +1,5 @@
-//! `application/desktop_update/launch.py`: the immutable installation context the native
-//! parent supplies once, on its private owner pipe.
+//! The immutable installation context the native parent supplies once, on its private owner
+//! pipe.
 
 use super::manifest::{Version, APP_VERSION};
 use super::storage::{directory_identity, same_path, Identity};

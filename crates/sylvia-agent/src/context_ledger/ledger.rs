@@ -53,6 +53,14 @@ pub struct WireFrame {
     pub tool_list: Vec<JsonMap>,
 }
 
+impl WireFrame {
+    /// How many wire messages come before the journal's entries: the system prefix and the
+    /// host records sent ahead of the conversation.
+    pub fn prefix_len(&self) -> usize {
+        self.wire.len() - self.state.entries.len()
+    }
+}
+
 /// The wire journal of one session.
 #[derive(Clone)]
 pub struct ContextLedger {
@@ -1047,6 +1055,21 @@ mod tests {
 
     fn role(message: &JsonMap) -> &str {
         message["role"].as_str().unwrap()
+    }
+
+    #[test]
+    fn a_frames_prefix_is_the_wire_before_its_entries() {
+        let message = |text: &str| object(vec![("role", json!("user")), ("content", json!(text))]);
+        let mut state = JournalState::fresh("epoch-1", json!(1));
+        state.entries = vec![message("a"), message("b")];
+        let frame = WireFrame {
+            wire: ["system", "host", "notes", "a", "b"].map(message).to_vec(),
+            state,
+            record: None,
+            prefix_sha256: String::new(),
+            tool_list: Vec::new(),
+        };
+        assert_eq!(frame.prefix_len(), 3);
     }
 
     #[test]
