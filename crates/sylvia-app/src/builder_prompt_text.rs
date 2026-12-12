@@ -1,5 +1,5 @@
-//! Generated; do not edit. The Builder prompt is model-read, so its text is 0.4.1's, byte for
-//! byte.
+//! The Builder prompt's text. It is model-read, so `tests/builder_prompt_vectors.rs` holds it to
+//! 0.4.1's, byte for byte.
 
 pub(crate) const GREETING: &str = "Hi, I'm the Sylvia GM Builder! I'll be setting up your campaign for you. I'm going to ask you a few questions about the world, tone, characters, and rules — just answer each one and we'll have your adventure ready in no time.\n\nLet's get started!";
 pub(crate) const OPTIONS_HEADER: &str = "\n\n=== AVAILABLE OPTIONS (injected from filesystem) ===\nUse ONLY these options in your cascade questions:\nRulesets:\n";
