@@ -1,11 +1,8 @@
-//! `application/package_runtime.py`'s execution: `materialize_package_mechanic`, the mechanic
-//! closure it returns, and `_runtime_parameters` with `_bound_runtime_parameter`.
-//!
-//! The mechanic runs one admitted tool against an in-memory copy of the package's state roots
-//! (`sylvia_engine::exec::MemoryStateBridge`) and returns a `MechanicOutcome`; it never touches
-//! storage. `materialize_player_action_checker` and `materialize_player_action_previewer`
-//! check and preview a player's direct action on copied state, the previewer through the
-//! player-known scene boundary.
+//! Package mechanic execution: one admitted tool runs against an in-memory copy of the package's
+//! state roots (`sylvia_engine::exec::MemoryStateBridge`) and returns a `MechanicOutcome`; it
+//! never touches storage. [`materialize_player_action_checker`] and
+//! [`materialize_player_action_previewer`] check and preview a player's direct action on copied
+//! state, the previewer through the player-known scene boundary.
 
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
 use crate::player_actions::PlayerControls;
@@ -35,10 +32,10 @@ use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
 /// Why one mechanic execution produced no outcome.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MechanicFailure {
-    /// The Ruleset refusing, which the owner re-raises.
+    /// The Ruleset refusing, which the owner passes on.
     Rejected(DomainError),
-    /// Any other exception: its class, `str(error)` and `str(error.__cause__)`, which the owner
-    /// records in its `ruleset_execution_defect` audit.
+    /// Any other failure: its class, message and cause, which the owner records in its
+    /// `ruleset_execution_defect` audit.
     Failed { class: &'static str, message: String, cause: Option<String> },
 }
 
@@ -49,14 +46,13 @@ impl MechanicFailure {
 }
 
 impl From<ExecError> for MechanicFailure {
-    /// An exception leaving the mechanic as it was raised (no `__cause__`).
+    /// A failure leaving the mechanic as it was raised, with no cause.
     fn from(error: ExecError) -> Self {
         Self::Failed { class: error.class_name(), message: error.message(), cause: None }
     }
 }
 
-/// A Ruleset refusal, or the `ValueError` Python raises while constructing one whose reason is
-/// not model-safe.
+/// A Ruleset refusal, or a failure when its reason is not model-safe.
 fn rejected(reason: &str, reasons: &[String]) -> MechanicFailure {
     match DomainError::ruleset_precondition_rejected(reason, reasons) {
         Ok(error) => MechanicFailure::Rejected(error),
@@ -67,11 +63,8 @@ fn rejected(reason: &str, reasons: &[String]) -> MechanicFailure {
 }
 
 /// The tools, configuration, definitions and procedures a package mechanic executes with.
-///
-/// Python gives each mechanic a private deep copy of `ruleset_config` and `definitions` on its
-/// first execution and keeps it for later executions. Execution never writes them here (values
-/// are copy-on-write), so one host is shared by every mechanic of a runtime; the open ledger
-/// item on list aliases inside definitions covers the one way Python could write its copy.
+/// Execution never writes the configuration or definitions (values are copy-on-write), so one
+/// host is shared by every mechanic of a runtime.
 pub(crate) struct PackageHost {
     tools: HashMap<String, ExecTool>,
     ruleset_config: Value,
@@ -146,8 +139,8 @@ impl ToolHost for PackageHost {
     fn procedures(&self) -> &[ExecProcedure] {
         &self.procedures
     }
-    /// The package's `nested` executor: a declared tool's state-bound parameters are bound,
-    /// keeping the arguments the Ruleset passed explicitly.
+    /// Nested calls: a declared tool's state-bound parameters are bound, keeping the arguments the
+    /// Ruleset passed explicitly.
     fn nested_parameters(
         &self,
         tool: &str,
@@ -208,7 +201,7 @@ pub(crate) fn runtime_parameters(
 
 /// Bounded model-safe text saying a chosen ID has no saved game state.
 fn unknown_reference_reason(references: &[String]) -> String {
-    // `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`, fully matched.
+    // A match of `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`, whole.
     let safe = |reference: &str| {
         let mut chars = reference.chars();
         chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
@@ -252,9 +245,8 @@ struct Inner {
     guarantees: OnceLock<Option<Arc<ActionGuarantees>>>,
 }
 
-/// The mechanic `materialize_package_mechanic` returns: one exact package declaration compiled
-/// into a data-only closure. Cloning shares it; two mechanics are equal when they are the same
-/// materialization.
+/// One exact package declaration compiled into a data-only closure. Cloning shares it; two
+/// mechanics are equal when they are the same materialization.
 #[derive(Clone)]
 pub struct PackageMechanic(Arc<Inner>);
 
@@ -301,18 +293,16 @@ pub fn materialize_package_mechanic(
 }
 
 impl PackageMechanic {
-    /// The mechanic closure: run the tool once against `context`, with the host's action
-    /// guarantees when its runtime declares them (`crate::action_guarantees`).
+    /// Run the tool once against `context`, with the host's action guarantees when its runtime
+    /// declares them (`crate::action_guarantees`).
     pub fn execute(&self, context: &MechanicContext) -> Result<MechanicOutcome, MechanicFailure> {
         crate::action_guarantees::execute(self, context)
     }
 
-    /// The declared tool's name.
     pub(crate) fn tool_name(&self) -> &str {
         &self.0.tool_name
     }
 
-    /// The package's state namespace.
     pub(crate) fn namespace(&self) -> &str {
         &self.0.package_id
     }
@@ -542,7 +532,7 @@ impl PackageMechanic {
             safe_result.insert("result_card".into(), card.map_or(Json::Null, Json::Object));
         }
         let mut consequences = Vec::new();
-        // `for log in result.logs`.
+        // One entry per log.
         let logs: Vec<Value> = match &result.logs {
             Value::List(items) | Value::Tuple(items) => (**items).clone(),
             Value::Dict(map) => map.keys().map(|key| Value::str(key.as_str())).collect(),
@@ -586,8 +576,6 @@ impl PackageMechanic {
     }
 }
 
-// ── Player-action checks and previews ──────────────────────────────────────────────────────
-
 /// How a check or preview stopped: a Ruleset refusal, returned as its reason, or any other
 /// failure, which gives the generic reason (a check) or no preview.
 enum ControlError {
@@ -603,16 +591,14 @@ impl From<ExecError> for ControlError {
 
 type Control<T> = Result<T, ControlError>;
 
-/// Entity, participant and combat reads pass through the player-known scene boundary
-/// (`player_known_spatial_value`). Python projects the combat state afresh on every read; it is
-/// read here once, and every top-level call gets its own copy, so no write reaches it, as none
-/// reaches Python's fresh projection.
+/// Entity, participant and combat reads pass through the player-known scene boundary. The combat
+/// state is projected once, and every top-level call gets its own copy, so no write reaches it.
 struct PlayerViewBridge {
     inner: MemoryStateBridge,
     combat: Dict,
 }
 
-/// `player_known_spatial_value(value)` over an execution value.
+/// The player-known view of an execution value.
 fn player_known(value: &Value) -> Result<Value, ExecError> {
     Ok(match value {
         Value::Dict(map) => {
@@ -681,7 +667,7 @@ impl StateBridge for PlayerViewBridge {
     fn write_field(&mut self, entity_id: &str, field_path: &str, value: Value) -> Result<(), ExecError> {
         self.inner.write_field(entity_id, field_path, value)
     }
-    /// `modify_field` reads through the player view, as Python's `self.read_field` does.
+    /// `modify_field` reads through the player view.
     fn modify_field(&mut self, entity_id: &str, field_path: &str, delta: i64) -> Result<i64, ExecError> {
         let current = match self.read_field(entity_id, field_path)? {
             Value::None => Value::Int(0),
@@ -793,9 +779,9 @@ impl PlayerViewBridge {
         Ok(self.inner.spatial_mut().engine(scene_path, &scene)?.snapshot().as_payload())
     }
 
-    /// `_spatial_engine(scene_path)`'s read in the player view: the scene read through the
-    /// player-known boundary, then filtered to its player-known membership again, keeping the
-    /// mechanical metadata of the rows kept.
+    /// A scene read in the player view: the scene read through the player-known boundary, then
+    /// filtered to its player-known membership again, keeping the mechanical metadata of the rows
+    /// kept.
     fn player_scene(&self, scene_path: &str) -> Result<Json, ExecError> {
         let field = sylvia_engine::exec::spatial_bridge::scene_field(scene_path)?;
         let value = sylvia_engine::exec::spatial_bridge::scene_value(&self.read_field("state", field)?)?;
@@ -901,7 +887,6 @@ fn player_preflight(
         None => None,
     };
     for name in &policy.preflight {
-        // `runtime.tools[name]`.
         let target = host.tool(name).ok_or(ControlError::Other)?;
         let names: Vec<String> = target.parameters.iter().map(|parameter| parameter.name.to_str()).collect();
         let values: Dict = parameters
@@ -909,7 +894,7 @@ fn player_preflight(
             .filter(|(key, _)| names.contains(key))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect();
-        // `combat_state=bridge.combat_state`: the live dict, or the player view's fresh projection.
+        // The live combat state, or the player view's own projection.
         let combat = if player_view { Combat::own(bridge.combat().clone()) } else { Combat::Bridge };
         let result = execute_tool(
             name,
@@ -986,14 +971,13 @@ impl ControlInner {
     }
 }
 
-/// `materialize_player_action_checker(...)`'s closure: player prerequisites on copied state,
-/// without effects or raw context output. Cloning shares it; equality is identity.
+/// Player prerequisites on copied state, without effects or raw context output. Cloning shares
+/// it; equality is identity.
 #[derive(Clone)]
 pub struct PlayerActionChecker(Arc<ControlInner>);
 
-/// `materialize_player_action_previewer(...)`'s closure: the declared calculations with
-/// player-known geometry, without revealing hidden detours. Cloning shares it; equality is
-/// identity.
+/// The declared calculations with player-known geometry, without revealing hidden detours.
+/// Cloning shares it; equality is identity.
 #[derive(Clone)]
 pub struct PlayerActionPreviewer(Arc<ControlInner>);
 
@@ -1021,7 +1005,7 @@ impl PartialEq for PlayerActionPreviewer {
     }
 }
 
-/// Python reads the tool without checking the declaration, so an undeclared tool is its `KeyError`.
+/// The tool is read without checking the declaration, so an undeclared tool fails.
 pub fn materialize_player_action_checker(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1094,8 +1078,8 @@ impl PlayerActionChecker {
 }
 
 /// A preview's public value as card JSON. Preflight scalars may be non-finite floats, which
-/// JSON cannot hold and `_scalar` refuses; an empty object stands for them, which every card
-/// path refuses in the same way.
+/// JSON cannot hold; an empty object stands for them, which every card path refuses in the same
+/// way.
 fn card_value(value: &Value) -> Json {
     json_safe(value).unwrap_or_else(|_| Json::Object(JsonMap::new()))
 }
@@ -1152,7 +1136,7 @@ impl PlayerActionPreviewer {
                 let name = text(body, "field")?;
                 calculated.push((name.to_owned(), ctx.vars.get(name).cloned().unwrap_or(Value::None)));
             }
-            // The query results a map preview draws (`prepared.vars`).
+            // The query results a map preview draws.
             let mut results = JsonMap::new();
             for name in queries.keys() {
                 let value = ctx.vars.get(name).cloned().unwrap_or(Value::None);
@@ -1165,7 +1149,7 @@ impl PlayerActionPreviewer {
         let (preflight, selected_route) = player_preflight(&host, policy, &bound, &mut bridge, true)?;
         let mut map_preview = Json::Null;
         if let Some(path) = &policy.preflight_path {
-            // `project_preflight_path(route, scalars.get(cost), scene)`, its scene's engine first.
+            // The preflight path, projected through its scene's engine.
             let cost = preflight.get(text(path, "cost")?).cloned().unwrap_or(Value::None);
             let scene = bridge.scene_snapshot(text(path, "scene")?)?;
             let route = match &selected_route {

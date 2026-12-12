@@ -29,7 +29,7 @@ impl Key {
     }
 }
 
-/// `{name: binding}` in insertion order, as Python's dict keeps it.
+/// The bindings by name, in insertion order.
 type Bindings = Vec<(String, Key)>;
 
 /// Plan mechanics in the runtime surface state shape, with source paths.

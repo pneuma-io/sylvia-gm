@@ -1,6 +1,5 @@
-//! Compare sylvia-app::decision_scope and sylvia-app::actor_decisions with the frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_decision_scope_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia-app::decision_scope and sylvia-app::actor_decisions with 0.4.1's recorded
+//! answers.
 
 mod intended;
 

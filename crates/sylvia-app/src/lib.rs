@@ -1,26 +1,5 @@
-//! Application services above the store: the Rust home of `src/sylvia_gm/application` except
-//! `authority.py`.
-//!
-//! One module per service family, each with a named owning lane in
-//! `docs/rust-port/ownership.md`. Add a module only for a family you own.
-//!
-//! Lane 1 (formats and content):
-//! - [`bundled_packages`]: deterministic archives of the first-party bundled packages.
-//! - [`campaign_starting_world`]: a Plan's authored game state with the selected party placed.
-//! - [`network_graph`]: visible graph projection and dynamic-intent binding.
-//! - [`path_guardrail`]: Builder file paths kept inside one allowed root.
-//! - [`plan_state_admission`]: a Plan's package-owned starting state checked against its Ruleset.
-//! - [`package_materialization`]: drafts completed, archived with `zipfile`'s exact bytes, and pre-admitted.
-//! - [`ruleset_testing`]: saved Ruleset tests run in a bounded worker process.
-//! - [`setting_character_requirements`]: Setting-owned Character File information.
-//! - [`srd_lite_character_compatibility`]: the retained SRD Lite 0.2 character contract.
-//! - [`workspace_files`]: Builder file writes that refuse a stale version.
-//! - [`srd_lite_weapon_set_migration`]: the SRD Lite 0.2 to 0.3 saved weapon-set migration.
-//!
-//! Lane 2 (game engine):
-//! - [`package_runtime`]: `validate_package_runtime`, the runtime checks before package publication.
-//! - [`player_actions`]: the Ruleset's direct-control policy (`parse_player_controls`).
-//! - [`result_card_admission`]: authoring-time result-card and activity-label checks.
+//! Application services above the store, one module per service family. `authority` is the
+//! owner's application half.
 
 pub mod action_guarantees;
 pub mod action_sequences;

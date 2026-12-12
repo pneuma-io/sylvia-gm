@@ -1,7 +1,5 @@
-//! Compare sylvia_app::builder_references' capture functions with the frozen Python, over the
-//! generator's fake owner (real archives' candidates, recorded installs, archive-backed reads).
-//!
-//! Regenerate with `tests/vectors/generate_builder_reference_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia_app::builder_references' capture functions with 0.4.1's recorded answers, over
+//! the generator's fake owner (real archives' candidates, recorded installs, archive-backed reads).
 
 use serde_json::json;
 use std::cell::RefCell;

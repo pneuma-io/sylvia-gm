@@ -11,8 +11,8 @@ use sylvia_store::recovery::CampaignRecoveryResult;
 use sylvia_store::recovery_staging::stage_campaign_archive_blocking;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
-/// Both identities checked (a `ValueError`), then the store publishes one self-contained archive at
-/// `target`. The operation identity is checked but not recorded, as in Python.
+/// Both identities checked, then the store publishes one self-contained archive at `target`. The
+/// operation identity is checked but not recorded.
 pub async fn export_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -31,9 +31,9 @@ pub async fn export_campaign(
         .await
 }
 
-/// The identity checked (a `ValueError`), the source staged (`stage_campaign_archive`), the receipt
-/// looked up without the campaign's lane, then the store's recovery under the lane. The staged
-/// spools are deleted when this returns, as Python's context closes them.
+/// The identity checked, the source staged (`stage_campaign_archive`), the receipt looked up
+/// without the campaign's lane, then the store's recovery under the lane. The staged spools are
+/// deleted when this returns.
 pub async fn recover_campaign(
     store: &StoreHandle,
     recovery_id: &str,
@@ -52,11 +52,10 @@ pub async fn recover_campaign(
 }
 
 /// The exact installed closure written to `target` as a deterministic portable package archive,
-/// rebuilt from the admitted manifests and files through lane 1's `materialize_package_archive`. A
-/// closure that does not rebuild exactly is refused, so a different package never leaves under the
+/// rebuilt from the admitted manifests and files through `materialize_package_archive`. A closure
+/// that does not rebuild exactly is refused, so a different package never leaves under the
 /// candidate's name. The reads run on the store thread; the archive is built and written outside
-/// it, as Python builds it outside `_operation()`. A failed write is the target's uncaught
-/// `OSError`.
+/// the operation. A failed write is the target's unchecked file system error.
 pub async fn export_package_candidate(
     store: &StoreHandle,
     candidate_id: &str,
@@ -68,9 +67,9 @@ pub async fn export_package_candidate(
     write_export(candidate_id, &candidate, &drafts, target)
 }
 
-/// [`export_package_candidate`] for a caller already inside one store call (lane 1's selection
-/// owner, whose `retained_plan_snapshot` exports a candidate): the same reads and archive, on the
-/// store it is given.
+/// [`export_package_candidate`] for a caller already inside one store call (the selection owner,
+/// whose `retained_plan_snapshot` exports a candidate): the same reads and archive, on the store
+/// it is given.
 pub fn export_package_candidate_on(
     store: &AuthorityStore,
     candidate_id: &str,

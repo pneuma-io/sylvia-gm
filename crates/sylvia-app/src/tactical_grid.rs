@@ -3,8 +3,8 @@
 //!
 //! The action declarations come from the owner's admitted surfaces (`panel_declaration`), so
 //! their references are text and their binding sources declared selections. The surface data
-//! and the selection are Ruleset state and client input, and are read exactly as Python reads
-//! them.
+//! and the selection are Ruleset state and client input, and are read without trusting their
+//! shape.
 
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, Participant};
@@ -13,11 +13,9 @@ use sylvia_domain::json_read::same_value;
 /// The player-known scene lives with the spatial engine, which the bridge's shot presentation needs.
 pub use sylvia_engine::spatial::player_known::{player_known_spatial_scene, player_known_spatial_value};
 
-/// What `resolve_surface_source` reads from a participant.
+/// What source resolution reads from a participant.
 pub trait SurfaceParticipant {
-    /// `participant.kind`.
     fn kind(&self) -> Option<&str>;
-    /// `participant.participant_id`.
     fn participant_id(&self) -> Option<&str>;
     fn data(&self) -> Json;
 }
@@ -34,7 +32,7 @@ impl SurfaceParticipant for Participant {
     }
 }
 
-/// No participants, for callers that pass `participants=()`.
+/// No participants.
 pub enum NoParticipant {}
 
 impl SurfaceParticipant for NoParticipant {
@@ -59,12 +57,11 @@ fn sequence(value: Option<&Json>) -> Option<&Vec<Json>> {
 
 /// Where a resolved surface value holds the campaign's own state.
 ///
-/// Python's campaign state is frozen (`owned_payload`), and `resolve_surface_source` returns a
-/// `state` source's value as it is, while `literal`, `participants`, `keyed_values` and `object`
-/// build plain containers. A JSON value cannot record that, and one check reads it:
-/// `_project_occupied_space`'s `isinstance(widths, (list, tuple))`, which a frozen list fails.
-/// These are the key paths of every object or list a `state` source contributed, outermost
-/// only; an empty path is the whole value.
+/// A `state` source's value is the campaign's read-only state, while `literal`, `participants`,
+/// `keyed_values` and `object` build plain containers. One check tells them apart: a coordinate
+/// map's occupied space refuses widths that are a read-only list. These are the key paths of
+/// every object or list a `state` source contributed, outermost only; an empty path is the whole
+/// value.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StatePaths(Vec<Vec<String>>);
 
@@ -89,7 +86,7 @@ impl StatePaths {
         &self.0
     }
 
-    /// Whether the value at `path` lies inside a `state` source's value (Python holds it frozen).
+    /// Whether the value at `path` lies inside a `state` source's value.
     pub fn covers(&self, path: &[&str]) -> bool {
         self.0.iter().any(|prefix| prefix.len() <= path.len() && prefix.iter().zip(path).all(|(a, b)| a == b))
     }
@@ -108,8 +105,8 @@ impl StatePaths {
     }
 }
 
-/// Resolve one admitted player-surface query without reading private authorities. Python's `None`
-/// is `Json::Null`, both as `source` and as the answer.
+/// Resolve one admitted player-surface query without reading private authorities. No source and
+/// no answer are both `Json::Null`.
 pub fn resolve_surface_source<P: SurfaceParticipant>(
     source: &Json,
     state: &JsonMap,
@@ -118,11 +115,10 @@ pub fn resolve_surface_source<P: SurfaceParticipant>(
     Ok(resolve_surface_source_with_state_paths(source, state, participants)?.0)
 }
 
-/// `resolve_surface_source(...)`, with where the answer holds the campaign's frozen state.
+/// [`resolve_surface_source`], with where the answer holds the campaign's state.
 ///
-/// The owner's callers (`_project_player_surfaces`, `_resolve_panel_control` and
-/// `_player_action_preview`) pass these paths to `project_coordinate_map` with the value, so a
-/// coordinate map's occupied space reads its widths as Python does.
+/// The owner's callers pass these paths to [`project_coordinate_map`] with the value, so a
+/// coordinate map's occupied space reads its widths correctly.
 pub fn resolve_surface_source_with_state_paths<P: SurfaceParticipant>(
     source: &Json,
     state: &JsonMap,
@@ -228,8 +224,6 @@ fn state_value(state: &JsonMap, namespace: &str, key: &str) -> Json {
     current
 }
 
-// ── Projections and tactical action parameters ────────────────────────────────────────────
-
 use std::collections::HashSet;
 use sylvia_base::text::strip;
 use sylvia_domain::package_library::{CAST_CHOICE_SELECTIONS, TACTICAL_UI_DYNAMIC_SELECTIONS};
@@ -250,10 +244,10 @@ const MAX_PATH_POINTS: usize = 256;
 /// What the projections and the selection binding raise.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TacticalGridError {
-    /// `TacticalGridError(message)`, a safe rejection the owner reports as its own.
+    /// A safe rejection the owner reports as its own.
     Invalid(String),
-    /// An exception Python lets through: a `SpatialValidationError` from a segment preview's
-    /// ray, or a `TypeError` from an unhashable objective status.
+    /// An unchecked failure: a spatial validation error from a segment preview's ray, or an objective
+    /// status that is a list or object.
     Uncaught(SpatialError),
 }
 
@@ -288,7 +282,7 @@ impl From<SpatialError> for TacticalGridError {
     }
 }
 
-/// A `TypeError` Python raises outside the spatial engine.
+/// A type error outside the spatial engine.
 fn type_error(message: String) -> TacticalGridError {
     TacticalGridError::Uncaught(SpatialError::Uncaught { error_type: "TypeError", message })
 }
@@ -307,12 +301,12 @@ fn coordinate(value: Option<&Json>, dimensions: usize, integer: bool) -> Option<
     admitted.then_some(items)
 }
 
-/// `float(value)` of an admitted number.
+/// An admitted number as a float.
 fn float(value: &Json) -> f64 {
     value.as_f64().expect("an admitted number")
 }
 
-/// Not blank after `strip()`, within `_MAX_LABEL_BYTES`.
+/// Not blank after trimming, within the label byte limit.
 fn label_text(value: &str) -> bool {
     !strip(value).is_empty() && value.len() <= MAX_LABEL_BYTES
 }
@@ -339,8 +333,8 @@ fn project_objectives(value: Option<&Json>) -> Result<Vec<Json>, TacticalGridErr
         if identity.is_empty() || seen.contains(identity) || !label_text(label) {
             continue;
         }
-        // `status not in {...}` hashes the status. The owner's state is frozen, so the types are
-        // the frozen ones (differences row 50: a literal source is thawed).
+        // A list or object status is a type error. A `state` source's containers are read-only; a
+        // literal source's are plain.
         let status = &item["status"];
         match status {
             Json::Object(_) => return Err(type_error("unhashable type: 'FrozenJsonDict'".into())),
@@ -509,8 +503,8 @@ pub fn coordinate_actor_reference(actions: &Json) -> Result<Option<String>, Tact
 }
 
 /// The public active combat bodies, each with its Ruleset-selected mechanical actor reference and
-/// declared occupied space. `state_paths` says where `value` holds the campaign's frozen state, as
-/// `resolve_surface_source_with_state_paths` reports it; pass `StatePaths::none()` for a plain
+/// declared occupied space. `state_paths` says where `value` holds the campaign's state, as
+/// [`resolve_surface_source_with_state_paths`] reports it; pass `StatePaths::none()` for a plain
 /// value.
 pub fn project_coordinate_map(
     value: &Json,
@@ -578,10 +572,9 @@ pub fn project_coordinate_map(
     Ok(projected)
 }
 
-/// A package-declared category/diameter table, without inferring a body or category.
-/// `isinstance(widths, (list, tuple))` refuses a frozen list, so widths read from the campaign's
-/// state (`frozen_widths`) are always `unavailable`; SRD Lite's literal declaration is thawed, so
-/// its widths are read.
+/// A package-declared category/diameter table, without inferring a body or category. Widths read
+/// from the campaign's state (`frozen_widths`) are always `unavailable`, which identical answers
+/// require; SRD Lite's literal declaration is plain, so its widths are read.
 fn project_occupied_space(value: &Json, actor_ref: Option<&Json>, frozen_widths: bool) -> JsonMap {
     let mut unavailable = JsonMap::new();
     unavailable.insert("status".into(), Json::from("unavailable"));
@@ -640,8 +633,7 @@ fn map_bounds(map: &Json) -> ([f64; 3], [f64; 3], f64) {
     (read("min"), read("max"), float(&map["grid"]["cell_size"]))
 }
 
-/// `math.ceil((upper - lower) / cell_size)` per axis; admission keeps the grid within four
-/// million cells.
+/// The cell count per axis, rounded up; admission keeps the grid within four million cells.
 fn cell_counts(map: &Json) -> [i64; 2] {
     let (lower, upper, cell_size) = map_bounds(map);
     [0, 1].map(|index| ((upper[index] - lower[index]) / cell_size).ceil() as i64)
@@ -763,7 +755,7 @@ fn owner_path(
     let Some(Json::String(actor_id)) = actor_id else {
         return Err(TacticalGridError::invalid("Tactical path actor is invalid"));
     };
-    // `except (KeyError, TypeError, ValueError)`.
+    // Key, type and value errors become the refusal.
     let resolved = |error: SpatialError| match error {
         SpatialError::Validation(_) => {
             TacticalGridError::invalid("Tactical owner path could not be resolved")
@@ -807,7 +799,7 @@ fn owner_path(
 }
 
 /// Raw renderer intent bound to the action's parameters, with a derived path recomputed under owner
-/// authority. Python's `None` scene is `None` or `Some(Json::Null)`.
+/// authority. No scene is `None` or `Some(Json::Null)`.
 pub fn resolve_tactical_action_parameters(
     action: &JsonMap,
     selection: &Json,

@@ -38,7 +38,7 @@ pub struct PlanSources {
 
 type Additions = Vec<(String, Vec<u8>)>;
 
-/// The module's caches: `plan_sources` (8), `_catalogue` (1) and `_bundled_plan` (256).
+/// The module's caches: Plan sources (8), the catalogue (1) and bundled Plans (256).
 #[derive(Debug, Default)]
 pub struct PlanCaches {
     sources: Mutex<Vec<(Additions, PlanSources)>>,

@@ -1,22 +1,12 @@
 //! Durable player intentions around declared controls, whose native transactions stay
-//! authoritative.
+//! authoritative: the readers a GM response's context needs ([`response_results`],
+//! [`response_reservations`]), and reading, composing and executing a queue
+//! ([`action_sequence`], [`compose_action_sequence`], [`execute_action_sequence`],
+//! [`last_attempt_commit`]), generic over the owner operations [`SequenceOwner`].
 //!
-//! - **The readers a GM response's context needs** (`response_results`, `response_reservations`,
-//!   with `_bound_queues` and `_committed_ids`): ported by lane 3, reviewed by lane 2.
-//! - **Reading, composing and executing a queue** (`read` as [`action_sequence`],
-//!   [`compose_action_sequence`], [`execute_action_sequence`], [`last_attempt_commit`]): lane 2's,
-//!   generic over [`SequenceOwner`], the owner operations Python calls, which lane 3's authority
-//!   implements. Every status move, consent hash, projection, recovery, staleness and pause rule
-//!   is Python's.
-//!
-//! A saved queue is the content of an `action_sequence` evidence message, as Python's own
-//! sequence code wrote it. A field Python indexes that is missing is its `KeyError`, an internal
-//! failure here too.
-//!
-//! One divergence is left, reachable only through a hand-corrupted queue: Python's
-//! `latest[content["sequence_id"]]`, `bases = {...}` and `... in bases` raise `TypeError` for an
-//! unhashable value (a list or object as a sequence or basis identity); here those are compared
-//! by Python's `==` instead.
+//! A saved queue is the content of an `action_sequence` evidence message. A missing field is an
+//! internal failure. An unhashable value where an identity belongs (a list or object as a sequence
+//! or basis identity) is compared by value, which only a hand-corrupted queue can reach.
 
 use crate::player_actions::{player_action_origins, player_action_request_matches, validate_player_control};
 use std::collections::BTreeSet;
@@ -43,7 +33,7 @@ fn item<'a>(map: &'a JsonMap, key: &str) -> StoreResult<&'a Json> {
     map.get(key).ok_or_else(|| key_error(key))
 }
 
-/// Python's truthiness of a JSON value.
+/// Whether a JSON value is truthy: not null, false, zero or empty.
 fn truthy(value: Option<&Json>) -> bool {
     match value {
         None | Some(Json::Null) => false,
@@ -98,8 +88,7 @@ fn committed_ids(store: &AuthorityStore, queue: &JsonMap) -> StoreResult<Vec<Str
     committed_from_markers(queue, &markers)
 }
 
-/// The campaign and operation identities `_committed_ids` asks the store's markers for, in
-/// Python's order of evaluation.
+/// The campaign and operation identities to ask the store's markers for, in evaluation order.
 fn marker_request(queue: &JsonMap) -> StoreResult<(String, Vec<String>)> {
     let steps = queue_steps(queue)?;
     let operation_ids: Vec<String> = steps
@@ -122,7 +111,7 @@ fn queue_steps(queue: &JsonMap) -> StoreResult<Vec<&JsonMap>> {
         .collect()
 }
 
-/// `_committed_ids`' check of the markers the store answered for [`marker_request`].
+/// The committed steps, from the markers the store answered for [`marker_request`].
 fn committed_from_markers(queue: &JsonMap, markers: &[JsonMap]) -> StoreResult<Vec<String>> {
     let steps = queue_steps(queue)?;
     let (_, operation_ids) = marker_request(queue)?;
@@ -136,17 +125,17 @@ fn committed_from_markers(queue: &JsonMap, markers: &[JsonMap]) -> StoreResult<V
         let Some(execution) = step.get("execution").filter(|value| truthy(Some(value))) else {
             continue;
         };
-        // `origins` is a dict: of two committed markers for one action, the later one counts.
+        // Of two committed markers for one action, the later one counts.
         let Some((_, stored)) = origins.iter().rev().find(|(action_id, _)| action_id == operation_id) else {
             continue;
         };
-        // `envelope["source"]` on a truthy value that is not a mapping is Python's `TypeError`.
+        // A truthy source that is not a mapping is a type error.
         let Json::Object(envelope) = execution else {
             return Err(StoreError::Other("TypeError: the step's execution is not a mapping".into()));
         };
-        // Python's arguments, in its order, each as saved: the domain function validates the
-        // source and supplies the control fields; the origin's first three items are then the raw
-        // saved values (their keys already exist, so they keep their places).
+        // The saved arguments, in order: the domain function validates the source and supplies the
+        // control fields; the origin's first three items are then the raw saved values (their keys
+        // already exist, so they keep their places).
         let source = item(envelope, "source")?;
         let expected_revision = item(envelope, "expected_revision")?.clone();
         let selection = envelope.get("selection").cloned().filter(|value| truthy(Some(value)));
@@ -253,8 +242,8 @@ use sylvia_store::actions::IdempotencyHit;
 /// A result whose error is the owner's own ([`ActionError`]).
 pub type SequenceResult<T> = Result<T, ActionError>;
 
-/// `_resolve_panel_control(...)` / `_resolve_card_control(...)`: the bound tool, its parameters,
-/// its label and its declared actor parameter.
+/// A resolved panel or card control: the bound tool, its parameters, its label and its declared
+/// actor parameter.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedControl {
     pub tool: CatalogTool,
@@ -263,8 +252,7 @@ pub struct ResolvedControl {
     pub actor_parameter: Option<String>,
 }
 
-/// `_player_action_in_owned_work(**envelope, preview_only=...)`'s arguments. `selection` is
-/// the raw JSON a step saved (`Json::Null` for Python's `None`).
+/// A player action's arguments. `selection` is the raw JSON a step saved (`Json::Null` for none).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerActionRequest {
     pub campaign_id: String,
@@ -277,8 +265,7 @@ pub struct PlayerActionRequest {
     pub preview_only: bool,
 }
 
-/// What `_player_action_in_owned_work` answers: a receipt, a saved choice, or (with
-/// `preview_only`) the preview.
+/// What a player action answers: a receipt, a saved choice, or (with `preview_only`) the preview.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlayerActionAnswer {
     Receipt(ActionReceipt),
@@ -286,22 +273,20 @@ pub enum PlayerActionAnswer {
     Preview(JsonMap),
 }
 
-/// The owner operations `application/action_sequences.py` calls, with Python's names. Lane 3's
-/// authority implements it; the sequence functions below are generic over it.
+/// What every [`SequenceOwner`] operation answers: a boxed `Send` future.
+pub type SequenceFuture<'a, T> = Pin<Box<dyn Future<Output = SequenceResult<T>> + Send + 'a>>;
+
+/// The owner operations a sequence works through; the authority implements it.
 ///
 /// Every operation answers a boxed `Send` future ([`SequenceFuture`]), so the sequence functions
 /// can themselves be boxed as `Send` by any caller (a `TurnOwner` method, an owner command).
 /// Returning `impl Future + Send` per method made a generic caller prove `Send` through
 /// higher-ranked opaque types, which the compiler cannot do (rust-lang/rust#100013).
 ///
-/// The four guards hold across `body`, as Python's `with` blocks do: what runs inside the held
-/// region, and where an error leaves it, are Python's. `body` is the held region's future, made
-/// but not yet run: creating it does nothing, so it starts only once the guard is held. `with_lane` and `with_narration_lock` are
-/// reentrant on one task (Python's `RLock`s): `read` runs inside `_execute`'s held lane, and
-/// `bind_narration_action` takes the narration lock `_execute` already holds.
-/// What every [`SequenceOwner`] operation answers: a boxed `Send` future.
-pub type SequenceFuture<'a, T> = Pin<Box<dyn Future<Output = SequenceResult<T>> + Send + 'a>>;
-
+/// The four guards hold across `body`. `body` is the held region's future, made but not yet run:
+/// creating it does nothing, so it starts only once the guard is held. `with_lane` and
+/// `with_narration_lock` are reentrant on one task: a read runs inside an execution's held lane,
+/// and `bind_narration_action` takes the narration lock the execution already holds.
 pub trait SequenceOwner: Sync {
     fn with_operation<'a, R: Send + 'a>(&'a self, body: SequenceFuture<'a, R>) -> SequenceFuture<'a, R>;
 
@@ -343,7 +328,7 @@ pub trait SequenceOwner: Sync {
 
     fn current_open_turn<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, Option<String>>;
 
-    /// `owner._campaign_work_counts.get(campaign_id)`, `0` for `None`.
+    /// The campaign's running work count, `0` for none.
     fn campaign_work_count<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, usize>;
 
     fn campaign_session_contexts<'a>(
@@ -408,9 +393,8 @@ pub trait SequenceOwner: Sync {
 
     fn catalog<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, Vec<CatalogTool>>;
 
-    /// The `attempt_id`s of `owner._attempts.values()` for this campaign that are not terminal and
-    /// whose `turn_id` equals `turn_id` (`None` matches none), in `_attempts` order. Called only
-    /// inside [`SequenceOwner::with_narration_lock`].
+    /// The ids of this campaign's open narration attempts whose `turn_id` equals `turn_id` (`None`
+    /// matches none), in creation order. Called only inside [`SequenceOwner::with_narration_lock`].
     fn open_narration_attempts<'a>(
         &'a self,
         campaign_id: &'a str,
@@ -425,8 +409,6 @@ pub trait SequenceOwner: Sync {
     ) -> SequenceFuture<'a, ()>;
 }
 
-// ── Python's statuses and errors ───────────────────────────────────────────────────────────
-
 const READY: &str = "ready";
 const RUNNING: &str = "running";
 const PAUSED: &str = "paused";
@@ -436,7 +418,7 @@ const PENDING: &str = "pending";
 const EXECUTING: &str = "executing";
 const AWAITING_CHOICE: &str = "awaiting_choice";
 
-/// The classes Python's `except AuthorityError` catches.
+/// The error classes a sequence step treats as an authority refusal.
 const AUTHORITY_CLASSES: [&str; 13] = [
     "AuthorityError",
     "CommandRejected",
@@ -453,8 +435,8 @@ const AUTHORITY_CLASSES: [&str; 13] = [
     "_ExportFailure",
 ];
 
-/// Whether Python's `except AuthorityError` catches `error`. A coded store refusal without a
-/// class is the owner's `CommandRejected`.
+/// Whether `error` is an authority refusal. A coded store refusal without a class is a
+/// `CommandRejected` refusal.
 fn is_authority_error(error: &ActionError) -> bool {
     match error {
         ActionError::Domain(error) => AUTHORITY_CLASSES.contains(&error.python_class()),
@@ -492,13 +474,12 @@ fn uncaught(class: &'static str, message: impl Into<String>) -> ActionError {
     DomainError::uncaught(class, message).into()
 }
 
-/// `map[key]`, Python's `KeyError` when it is missing.
+/// `map[key]`, an internal failure when it is missing.
 fn field<'a>(map: &'a JsonMap, key: &str) -> SequenceResult<&'a Json> {
     map.get(key).ok_or_else(|| uncaught("KeyError", format!("'{key}'")))
 }
 
-/// A saved object field (a saved queue is the sequence code's own evidence; another JSON type
-/// is possible only by editing the database, and fails as a `TypeError`).
+/// A saved object field (another JSON type is possible only by editing the database, and fails).
 fn object(value: &Json) -> SequenceResult<&JsonMap> {
     value.as_object().ok_or_else(|| {
         uncaught("TypeError", format!("'{}' object is not subscriptable", py_type_name(value)))
@@ -540,7 +521,7 @@ fn set(map: &mut JsonMap, key: &str, value: impl Into<Json>) {
     map.insert(key.into(), value.into());
 }
 
-/// `value + 1` for a saved version, as Python adds to a `bool`, `int` or `float`.
+/// `value + 1` for a saved version that is a `bool`, integer or float.
 fn plus_one(value: &Json) -> SequenceResult<Json> {
     match value {
         Json::Bool(flag) => Ok(Json::from(i64::from(*flag) + 1)),
@@ -745,10 +726,7 @@ async fn resolve<O: SequenceOwner>(
     }
 }
 
-// ── read ───────────────────────────────────────────────────────────────────────────────────
-
-/// `read(owner, session_id=..., sequence_id=...)` (the owner's `action_sequence`): the latest
-/// saved queue, after recovering native commitments its saved envelopes made.
+/// The latest saved queue, after recovering native commitments its saved envelopes made.
 pub async fn action_sequence<O: SequenceOwner>(
     owner: &O,
     session_id: &str,
@@ -779,7 +757,7 @@ async fn read_held<O: SequenceOwner>(
     project(&queue).map(Some)
 }
 
-/// `read`'s recovery inside the campaign lane; `Some` when it changed the queue.
+/// The recovery inside the campaign lane; `Some` when it changed the queue.
 async fn recover<O: SequenceOwner>(
     owner: &O,
     session_id: &str,
@@ -845,10 +823,8 @@ async fn recover<O: SequenceOwner>(
     save(owner, queue).await.map(Some)
 }
 
-// ── compose ────────────────────────────────────────────────────────────────────────────────
-
-/// `compose(...)`'s arguments. `expected_revision`, `steps` and `expected_version` are as given,
-/// because Python compares and stores them as they are.
+/// What to compose. `expected_revision`, `steps` and `expected_version` are compared and stored as
+/// given.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComposeRequest {
     pub campaign_id: String,
@@ -859,9 +835,8 @@ pub struct ComposeRequest {
     pub expected_version: Json,
 }
 
-/// `compose(owner, ..., from_agent=...)` (the owner's `compose_action_sequence`, and with
-/// `from_agent` its agent seam): a new ready version of the queue, binding each intention to its
-/// declared control without simulating resources, rolls or future legality.
+/// A new ready version of the queue (from the player, or with `from_agent` from the GM), binding
+/// each intention to its declared control without simulating resources, rolls or future legality.
 pub async fn compose_action_sequence<O: SequenceOwner>(
     owner: &O,
     request: &ComposeRequest,
@@ -897,7 +872,7 @@ async fn compose_held<O: SequenceOwner>(
         .into());
     }
     let snapshot = owner.snapshot(campaign_id).await?;
-    // A revision is an integer: `true` or `1.0` is not revision 1 (`differences.md` VP1).
+    // A revision is an integer: `true` or `1.0` is not revision 1.
     if request.expected_revision.as_i64() != Some(snapshot.state.revision) {
         return Err(stale("Action sequence expected an obsolete campaign revision"));
     }
@@ -1085,9 +1060,7 @@ async fn compose_held<O: SequenceOwner>(
     save(owner, &mut queue).await
 }
 
-// ── execute ────────────────────────────────────────────────────────────────────────────────
-
-/// `execute(...)`'s arguments. `expected_version` is as given.
+/// What to execute. `expected_version` is as given.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecuteRequest {
     pub campaign_id: String,
@@ -1097,10 +1070,9 @@ pub struct ExecuteRequest {
     pub confirmation: Option<String>,
 }
 
-/// `execute(owner, ..., from_agent=...)` (the owner's `execute_action_sequence`, and with
-/// `from_agent` its agent seam, which already owns the GM campaign-work lease): run the
-/// confirmed intentions in order through the native player-action transaction, stopping at the
-/// first refusal, saved choice, staleness or control, turn or Ruleset-decision boundary.
+/// Run the confirmed intentions in order through the native player-action transaction, stopping
+/// at the first refusal, saved choice, staleness or control, turn or Ruleset-decision boundary.
+/// With `from_agent` the caller already owns the GM campaign-work lease.
 pub async fn execute_action_sequence<O: SequenceOwner>(
     owner: &O,
     request: &ExecuteRequest,
@@ -1125,7 +1097,7 @@ async fn execute_held<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) -> 
     owner.with_lane(&request.campaign_id, Box::pin(execute_in_lane(owner, request))).await
 }
 
-/// The envelope a step saved, as `_player_action_in_owned_work`'s keyword arguments.
+/// The envelope a step saved, as a player action request.
 fn envelope_request(envelope: &JsonMap, preview_only: bool) -> SequenceResult<PlayerActionRequest> {
     let optional_text = |key: &str| -> SequenceResult<Option<String>> {
         match envelope.get(key) {
@@ -1467,8 +1439,6 @@ async fn run_step<O: SequenceOwner>(
     owner.player_action_in_owned_work(&envelope_request(object(&envelope)?, false)?).await
 }
 
-// ── last_attempt_commit ────────────────────────────────────────────────────────────────────
-
 /// The latest action a queue bound to this narration attempt committed.
 pub async fn last_attempt_commit<O: SequenceOwner>(
     owner: &O,
@@ -1488,8 +1458,8 @@ pub async fn last_attempt_commit<O: SequenceOwner>(
     Ok(latest_committed(&snapshot, &identities))
 }
 
-/// `last_attempt_commit(owner, campaign_id, attempt_id)` on the store itself, which is all it
-/// reads, for the owner's narration lifecycle.
+/// [`last_attempt_commit`] on the store itself, which is all it reads, for the owner's narration
+/// lifecycle.
 pub fn last_attempt_commit_in_store(
     store: &AuthorityStore,
     campaign_id: &str,

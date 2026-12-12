@@ -1,8 +1,7 @@
 //! The exact retained Lite character contract admitted through equipment migration.
 //!
-//! Python keeps the retained Lite 0.2 contract as a compressed literal. Here it is data,
-//! `srd_lite_legacy_character_contract.json`, exported by `generate_srd_lite_legacy_contract.py`;
-//! its fingerprint is checked before every use, as Python checks it.
+//! The retained Lite 0.2 contract is data, `srd_lite_legacy_character_contract.json`; its
+//! fingerprint is checked before every use.
 
 use std::sync::OnceLock;
 use sylvia_base::{json, Json, JsonMap};

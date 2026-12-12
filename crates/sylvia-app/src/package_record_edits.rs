@@ -37,7 +37,7 @@ fn generic(error: &DomainError) -> bool {
         )
 }
 
-/// The body of `_read_record` after the link check; `Err(None)` for the generic rejection.
+/// The record read after the link check; `Err(None)` for the generic rejection.
 fn record_value(workspace: &Path, path: &Path) -> Result<JsonMap, Option<DomainError>> {
     let size = std::fs::metadata(path).map(|metadata| metadata.len()).ok();
     if !path.is_file() || size.is_none_or(|size| size > RECORD_BYTE_LIMIT as u64) {
@@ -71,9 +71,9 @@ fn record_value(workspace: &Path, path: &Path) -> Result<JsonMap, Option<DomainE
                 }],
             )));
         }
-        // Duplicates and NaN/Infinity raise `ValueError`; nesting of 128 levels or more passes
-        // Python's reader but not `_bounded_json_shape`; wider integers and lone surrogates
-        // are the declared limits (differences rows 1 and 3).
+        // Duplicates and NaN/Infinity are value errors; nesting of 128 levels or more reads but fails
+        // the bounded shape check; wider integers and lone surrogates are the declared limits
+        // (`differences.md`).
         Err(_) => return Err(None),
     };
     bounded_json_shape(&hooked.value).map_err(|_| None)?;
@@ -142,8 +142,7 @@ fn rebind_dependencies(
     for index in 0..records.len() {
         let package_id = records[index].0.clone();
         let original = originals.iter().find(|(id, _)| *id == package_id).expect("an original").1;
-        // `{dependency.get("namespace"): dependency for ...}`: Python hashes each key; a later
-        // equal key replaces the value.
+        // Each namespace must be hashable; a later equal key replaces the value.
         let mut by_namespace: Vec<(Json, JsonMap)> = Vec::new();
         for dependency in dependencies(&original.record)? {
             let namespace = get(&dependency, "namespace").clone();

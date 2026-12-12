@@ -1,25 +1,13 @@
-//! The narration attempt lifecycle, from `application/authority.py`: `start_narration_attempt`
-//! (with `_start_narration_attempt`), `emit_narration_token`, `flush_narration`,
-//! `bind_narration_action`, `complete_narration_attempt` (with `_complete_narration_attempt`),
-//! `disconnect_narration`, `reconnect_narration`, `narration_attempt_status`,
-//! `expire_narration`, `interrupt_narration` (with `_expire_narration_locked`),
-//! `_flush_attempt_buffer`, `_attempt` and `_live_attempt`; and the interruption reads
-//! `unresolved_session_interruption`, `retryable_interruption`, `narration_interruption`, with
-//! `_can_redirect_interruption`, and `private_provider_index`; and the turn's other owner calls:
-//! `redirect_narration`, `manual_retry`, `saved_action_receipt` and `campaign_ending_choice_text`.
+//! The narration attempt lifecycle (start, stream, flush, bind, complete, disconnect, reconnect,
+//! expire and interrupt), the interruption reads, and the turn's other owner calls: redirect,
+//! manual Retry, saved receipts and the campaign ending choice.
 //!
 //! Every attempt lives in the owner's [`NarrationState`], keyed by `(campaign_id, attempt_id)`.
-//! Each operation holds [`NarrationState::region`] where Python holds `_narration_lock`
-//! (across the store calls it makes), and reads and writes the attempt itself under
-//! [`NarrationState::with`]. An attempt holds its campaign's work from its start until it
-//! completes, is interrupted or expires.
-//!
-//! Two details differ from Python, neither observable through the owner's operations:
-//! - an attempt's `cancel` runs with the data lock released (still inside the region), since
-//!   Python's lock is reentrant and a cancel handle that read the narration state would otherwise
-//!   deadlock;
-//! - the interrupted attempt's last queued action ([`last_attempt_commit`]) is lane 2's
-//!   `action_sequences::last_attempt_commit`, on the store, which is all it reads.
+//! Each operation holds [`NarrationState::region`] across the store calls it makes, and reads and
+//! writes the attempt itself under [`NarrationState::with`]. An attempt holds its campaign's work
+//! from its start until it completes, is interrupted or expires. An attempt's `cancel` runs with
+//! the data lock released (still inside the region), so a cancel handle that reads the narration
+//! state cannot deadlock.
 
 use super::actions::ActionError;
 use super::narration::{CancelHandle, NarrationAttempt, NarrationState};
@@ -42,14 +30,14 @@ fn conflict(message: &str) -> ActionError {
     DomainError::authority("IdempotencyConflict", message).into()
 }
 
-/// `start_narration_attempt(...)`'s keyword arguments.
+/// What starts a narration attempt.
 pub struct NarrationStart {
     pub campaign_id: String,
     pub attempt_id: String,
     pub turn_id: String,
     pub cancel: CancelHandle,
     pub last_action_id: Option<String>,
-    /// `interruption_id`: the interruption a Retry resolves.
+    /// The interruption a Retry resolves.
     pub interruption_id: Option<String>,
 }
 
@@ -96,7 +84,7 @@ fn finite(now: f64, message: &str) -> Result<f64, ActionError> {
 pub async fn start_narration_attempt(store: &StoreHandle, start: NarrationStart) -> Result<(), ActionError> {
     let _operation = store.operation()?;
     let work = super::common::campaign_work(store, &start.campaign_id).await?;
-    // A failure drops `work`, finishing it, as Python's `except BaseException` does.
+    // A failure drops `work`, finishing it.
     start_attempt(store, start, None, Some(work)).await
 }
 
@@ -174,7 +162,7 @@ pub(crate) async fn start_attempt(
         attempt.interruption_id = failure_interruption_id;
         attempt.retry_basis_id = start.interruption_id.clone();
         attempt.work = work;
-        // `self._attempts[key] = ...`: a replaced key keeps its place.
+        // A replaced key keeps its place.
         match previous {
             Some(index) => inner.attempts[index].1 = attempt,
             None => inner.attempts.push((key.clone(), attempt)),
@@ -299,8 +287,8 @@ pub async fn bind_narration_action(
     bind_in_region(store, campaign_id, attempt_id, action_id).await
 }
 
-/// [`bind_narration_action`] for a caller that already holds the narration region (Python's
-/// `_narration_lock` is an `RLock`, which a sequence's `_execute` holds when it binds).
+/// [`bind_narration_action`] for a caller that already holds the narration region (a sequence's
+/// execution holds it when it binds).
 pub(super) async fn bind_in_region(
     store: &StoreHandle,
     campaign_id: &str,
@@ -380,8 +368,7 @@ async fn complete_attempt(
         Some(interruption_id) => {
             // A Retry or redirected turn that stopped at a player choice (no TALK left: the loop
             // flushed its prose before the tool call) presents the choice's prompt as its TALK,
-            // as the Retry's own narrator does, and resolves by it (#696). Python refused this
-            // completion unless the stopped turn's action could resolve it.
+            // as the Retry's own narrator does, and resolves by it.
             let talk = match talk {
                 Some(segment) => Some(segment),
                 None => {
@@ -421,7 +408,7 @@ async fn complete_attempt(
             }
         }
     }
-    // `attempt.terminal = True`, then `_finish_campaign_work` as its guard drops.
+    // The attempt becomes terminal, then its campaign work finishes as its guard drops.
     let work = attempt(narration, &key, |attempt| {
         attempt.terminal = true;
         attempt.work.take()
@@ -475,7 +462,6 @@ pub async fn reconnect_narration(
         let _region = narration.region().await;
         let elapsed = live_attempt(narration, &key, |attempt| {
             Ok(match attempt.disconnect_deadline {
-                // `not now < deadline`; a deadline is always finite.
                 Some(deadline) if now >= deadline => true,
                 Some(_) => {
                     attempt.disconnect_deadline = None;
@@ -566,7 +552,6 @@ pub async fn expire_narration(
     if terminal {
         return terminal_interruption(store, campaign_id, interruption_id).await;
     }
-    // `attempt.disconnect_deadline is None or now < attempt.disconnect_deadline`.
     if deadline.is_none_or(|deadline| now < deadline) {
         return Err(rejected("Narration grace has not expired"));
     }
@@ -591,7 +576,7 @@ pub async fn interrupt_narration(
     expire_locked(store, &key).await
 }
 
-/// The latest action a queue bound to this attempt committed (lane 2's, on the store).
+/// The latest action a queue bound to this attempt committed.
 async fn last_attempt_commit(
     store: &StoreHandle,
     campaign_id: &str,
@@ -709,14 +694,13 @@ pub async fn redirect_narration(
 }
 
 /// The narrator's stop signal when the owner refused one of its tokens: the owner's own error
-/// stays with the [`RetryStream`], and `manual_retry` returns it if the narrator then fails, as
-/// Python's exception passes through the narrator unchanged.
+/// stays with the [`RetryStream`], and [`manual_retry`] returns it if the narrator then fails.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmitRefused {
     pub message: String,
 }
 
-/// `NarrationStream`: where a Retry's narrator emits its tokens, into the Retry's attempt.
+/// Where a Retry's narrator emits its tokens, into the Retry's attempt.
 pub struct RetryStream<'s> {
     store: &'s StoreHandle,
     campaign_id: String,
@@ -726,7 +710,7 @@ pub struct RetryStream<'s> {
 }
 
 impl RetryStream<'_> {
-    /// `emit_narration_token` on the Retry's attempt.
+    /// Emit a token on the Retry's attempt.
     pub async fn emit(
         &mut self,
         channel: ProseChannel,
@@ -766,7 +750,7 @@ pub trait RetryNarration: Send {
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), Self::Error>> + Send + 'a>>;
 }
 
-/// `manual_retry(...)`'s identities and cancel handle.
+/// A manual Retry's identities and cancel handle.
 pub struct ManualRetry {
     pub campaign_id: String,
     pub interruption_id: String,
@@ -774,7 +758,7 @@ pub struct ManualRetry {
     pub cancel: CancelHandle,
 }
 
-/// What `manual_retry` raises: the owner's own error, or the narrator's.
+/// Why a manual Retry failed: the owner's own error, or the narrator's.
 #[derive(Debug)]
 pub enum RetryFailure<E> {
     Owner(ActionError),
@@ -793,10 +777,9 @@ impl<E> From<sylvia_store::StoreError> for RetryFailure<E> {
     }
 }
 
-/// `manual_retry(campaign_id=..., interruption_id=..., retry_id=..., narrator=..., cancel=...,
-/// on_attempt_started=...)`: narrate a stopped turn's saved result again without running its
-/// mechanics, under the campaign's work. An already resolved Retry is replayed. Any failure
-/// after the Retry's attempt starts interrupts the attempt (if still live) before it returns.
+/// Narrate a stopped turn's saved result again without running its mechanics, under the
+/// campaign's work. An already resolved Retry is replayed. Any failure after the Retry's attempt
+/// starts interrupts the attempt (if still live) before it returns.
 ///
 /// `on_attempt_started` runs once the attempt has started, inside the same failure handling as
 /// the narrator: it may await owner calls (the session loop's `admit_attempt` interrupts the
@@ -877,8 +860,8 @@ where
     match outcome {
         Ok(canonical) => Ok(ManualRetryResult { input, canonical, replayed: false }),
         Err(failure) => {
-            // `except BaseException`: interrupt the still-live attempt, then raise. An error while
-            // interrupting replaces the original, as Python's would.
+            // Interrupt the still-live attempt, then fail. An error while interrupting replaces the
+            // original.
             let narration = store.narration();
             let key = key(&campaign_id, &retry_id);
             let _region = narration.region().await;
@@ -920,7 +903,7 @@ pub async fn campaign_ending_choice_text(
     if choice.get("ending_id") != Some(&field("ending_id")?) {
         return Err(unavailable());
     }
-    // `selected not in {"continue", "finish"}`: a list or object is unhashable.
+    // A list or object is never a valid choice.
     if let Some(value @ (Json::Array(_) | Json::Object(_))) = selected {
         return Err(DomainError::uncaught(
             "TypeError",
@@ -950,7 +933,7 @@ pub async fn campaign_ending_choice_text(
     Ok("Finish the story.".to_owned())
 }
 
-/// Python's truth value of a JSON value.
+/// Whether a JSON value is truthy: not null, false, zero or empty.
 fn truthy(value: &Json) -> bool {
     match value {
         Json::Null => false,
@@ -979,8 +962,8 @@ pub fn can_redirect_interruption(interruption: &NarrationInterruption, context: 
         })
 }
 
-/// `content.get(key) == value` for an optional text `value` (`None` matches a missing key or a
-/// JSON null).
+/// Whether `found` equals an optional text `value` (`None` matches a missing value or a JSON
+/// null).
 fn equals_optional(found: Option<&Json>, value: Option<&str>) -> bool {
     match (found, value) {
         (None | Some(Json::Null), None) => true,

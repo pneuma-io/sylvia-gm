@@ -3,7 +3,7 @@
 //! The host understands only visible nodes, visible links, presentation state, and references
 //! to already-visible tactical entities. Rulesets keep discovery, traversal, privilege,
 //! detection, sessions and remote operations. Package state reaches these functions as untyped
-//! JSON, so Python's operator errors on malformed values are raised with their text.
+//! JSON, so a malformed value's operator errors are raised with their text.
 
 use serde_json::json;
 use std::collections::BTreeSet;

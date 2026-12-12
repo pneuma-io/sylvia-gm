@@ -1,9 +1,8 @@
-//! The GM's campaign knowledge reads against Python (`tests/vectors/knowledge_read/*_runs.json`,
-//! written by `generate_knowledge_read_runs.py`): each base built at test time from the bundled
+//! The GM's campaign knowledge reads against 0.4.1: each base built at test time from the bundled
 //! Rift closure, the SRD Lite package or the kept crowded package (`installed_base`, every
 //! installed table's digest checked), then every search and read replayed through
-//! `sylvia_app::authority::knowledge` with the arguments Python's owner took, each answer or
-//! failure compared exactly.
+//! `sylvia_app::authority::knowledge` with the arguments 0.4.1 took, each answer or failure
+//! compared exactly.
 
 mod installed_base;
 

@@ -1,10 +1,9 @@
 //! Materialize and verify Ruleset-declared initial character state, and the admission checks for
 //! its declaration.
 //!
-//! The calculations evaluate with lane 2's expression evaluator. `_RequiredInputs` is the
-//! evaluator's `required_inputs` flag: a missing key under the creation inputs raises
-//! `FieldNotFoundError` instead of giving `None`. Only a `merge(...)` result differs, which Python
-//! leaves a plain dict: differences row 41 (merge results in creation calculations).
+//! The calculations evaluate with the engine's expression evaluator, with its `required_inputs`
+//! flag: a missing key under the creation inputs is a missing field instead of null. A `merge(...)`
+//! result differs from 0.4.1's (`differences.md`, merge results in creation calculations).
 
 use crate::character_rules::{
     prepare_character_rules, runtime_json, validate_character_rules, verify_character_rules,
@@ -77,7 +76,7 @@ fn schema_rejection(error: &DomainError) -> DomainError {
     )
 }
 
-/// `[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*`.
+/// Whether `text` is a dotted path of identifiers.
 fn is_field_path(text: &str) -> bool {
     text.split('.').all(|part| {
         let mut chars = part.chars();
@@ -243,7 +242,7 @@ pub fn validate_initial_character_contract(
     initial_state_validation: Option<&Json>,
 ) -> DomainResult<()> {
     calculation_contract(entity_state_schema, initial_state_calculations)?;
-    // JSON `null` is Python's `None`: no character rules.
+    // JSON `null` means no character rules.
     validate_character_rules(initial_state_validation.filter(|value| !value.is_null()))?;
     Ok(())
 }
@@ -326,8 +325,7 @@ fn reads_root(node: &Node, name: &str) -> bool {
     false
 }
 
-/// `_read_path(root, path)`, with `None` for Python's missing sentinel; `_path_present` is
-/// whether it is `Some`.
+/// The value at a dotted path, or `None` when it is missing.
 fn read_path<'a>(root: &'a JsonMap, path: &str) -> Option<&'a Json> {
     let mut parts = path.split('.');
     let mut current = root.get(parts.next()?)?;
@@ -372,9 +370,9 @@ fn set_path(root: &mut JsonMap, path: &str, value: Json) -> DomainResult<()> {
     Ok(())
 }
 
-/// How `_calculate` treats an exception: `CommandRejected` passes through, a missing input and
-/// the calculation classes (`ExpressionError`, `TypeError`, `ValueError`, `ArithmeticError`)
-/// become rejections, anything else escapes.
+/// How a calculation failure is treated: a refusal passes through, a missing input and the
+/// calculation errors (expression, type, value, arithmetic) become rejections, anything else
+/// escapes.
 enum Failure {
     Missing,
     Calculation,
@@ -413,8 +411,8 @@ fn is_command_rejected(error: &DomainError) -> bool {
     matches!(error.python_class(), "CommandRejected" | "MechanicsRejected")
 }
 
-/// A character-rules check inside a calculation: `CommandRejected` as it is, other classes as
-/// `_calculate` catches them.
+/// A character-rules check inside a calculation: a refusal as it is, other classes as calculation
+/// errors.
 fn rules_error(error: DomainError, path: &str) -> DomainError {
     if is_command_rejected(&error) {
         return error;
@@ -509,7 +507,7 @@ fn calculate(
     Ok(state)
 }
 
-/// `validate_parameters(value, schema)` with `CommandRejected` reported as `_schema_rejection`.
+/// Validate state against its schema, reporting a refusal as a schema rejection.
 fn validate_state(value: &JsonMap, schema: &JsonMap) -> DomainResult<()> {
     validate_parameters(value, schema).map_err(|error| {
         if is_command_rejected(&error) {
@@ -520,7 +518,7 @@ fn validate_state(value: &JsonMap, schema: &JsonMap) -> DomainResult<()> {
     })
 }
 
-/// The declaration's validation program; JSON `null` is Python's `None`.
+/// The declaration's validation program; JSON `null` is none.
 fn program(validation: Option<&Json>) -> Option<&Json> {
     validation.filter(|value| !value.is_null())
 }

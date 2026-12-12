@@ -15,8 +15,8 @@ const MAX_PATHS_PER_PACKAGE: i64 = 512;
 const MAX_TOTAL_PATHS: usize = 2048;
 const MAX_TEXT_BYTES: i64 = 8 * 1024 * 1024;
 
-/// The owner reads `LibrarySourceReader` makes (Python's `AuthorityOwner`). Its own refusals
-/// convert into the owner's error type, as the owner reports them.
+/// The owner reads `LibrarySourceReader` makes. Its own refusals convert into the owner's error
+/// type, as the owner reports them.
 pub trait LibraryOwner {
     type Error: From<DomainError>;
 
@@ -42,7 +42,7 @@ pub trait LibraryOwner {
     fn package_label(&self, package_id: &str, version: &str, sha256: &str) -> Result<String, Self::Error>;
 }
 
-/// The installed packages, through lane 3's synchronous reads.
+/// The installed packages, through the store's synchronous reads.
 impl LibraryOwner for AuthorityStore {
     type Error = StoreError;
 

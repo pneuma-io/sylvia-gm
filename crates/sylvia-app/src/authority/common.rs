@@ -1,8 +1,7 @@
-//! What the authority operations share, as a leaf of the module's import graph (#635): Python's
-//! `AuthorityError` classes as store errors ([`coded`], [`rejected`]), an operation's payload and
-//! its identity ([`operation_payload`]), the campaign's work ([`campaign_work`]) and the checks the
-//! guided Interview, the campaign creation and the construction handoff all make
-//! (`_validate_campaign_inputs`, `_validate_required_plan_state`, `_model_guidance_for_lock`).
+//! What the authority operations share, as a leaf of the module's import graph: the authority
+//! error classes as store errors (`coded`), an operation's payload and its identity
+//! (`operation_payload`), the campaign's work (`campaign_work`) and the checks the guided
+//! Interview, the campaign creation and the construction handoff all make.
 
 use crate::common::rejected_with;
 use crate::interview_content::require_active_ruleset;
@@ -20,7 +19,7 @@ use sylvia_domain::DomainError;
 use sylvia_store::packages::primary_manifest_for_lock;
 use sylvia_store::{StoreError, StoreHandle, StoreResult};
 
-/// One of Python's `AuthorityError` classes, by name.
+/// One of the authority error classes, by name.
 pub(super) fn coded(kind: &'static str, message: &str) -> StoreError {
     StoreError::Coded(sylvia_store::error::authority_coded(kind, message))
 }
@@ -166,12 +165,12 @@ pub struct FinalizeConstruction<'a> {
     pub dm_model_id: &'a str,
     pub plan_artifact_text: &'a str,
     pub structured_plan: Option<&'a JsonMap>,
-    /// A No Ruleset Plan's world file (#722), read beside the Plan; its records are seeded with
-    /// the Plan's world and the party.
+    /// A No Ruleset Plan's world file, read beside the Plan; its records are seeded with the Plan's
+    /// world and the party.
     pub world: Option<&'a JsonMap>,
 }
 
-/// The work `_campaign_work(campaign_id)` registers, held while the operation runs.
+/// The campaign's registered work, held while the operation runs.
 pub(crate) async fn campaign_work(
     store: &StoreHandle,
     campaign_id: &str,
@@ -187,8 +186,8 @@ pub(crate) async fn campaign_work(
         .await
 }
 
-/// A Ruleset's required starting state, checked with lane 1's `plan_state_admission` against the
-/// exact retained manifest of `lock_id` (the campaign's current lock).
+/// A Ruleset's required starting state, checked with `plan_state_admission` against the exact
+/// retained manifest of `lock_id` (the campaign's current lock).
 pub(super) async fn validate_required_plan_state(
     store: &StoreHandle,
     lock_id: &str,
@@ -217,9 +216,8 @@ pub(super) async fn validate_required_plan_state(
     }
 }
 
-/// `AuthorityOwner._model_guidance_for_lock` against the owner's (empty) registry: where the
-/// model stands against the primary Ruleset's minimum, recorded with a handoff. It never refuses
-/// a start (#561).
+/// The model's guidance against the owner's (empty) registry: where the model stands against the
+/// primary Ruleset's minimum, recorded with a handoff. It never refuses a start.
 pub(super) async fn model_guidance_for_lock(
     store: &StoreHandle,
     lock_id: &str,

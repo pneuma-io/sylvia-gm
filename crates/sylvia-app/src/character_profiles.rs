@@ -1,10 +1,9 @@
 //! Validate and retain immutable, setting-independent character sources.
 //!
-//! Reading follows `json.loads(..., object_pairs_hook=<refuse duplicates>,
-//! parse_constant=<refuse NaN/Infinity>)` through [`json::loads_hooked`], then Python's
-//! depth-and-finiteness walk in its own order. Nesting of 128 levels or more is refused by the
-//! declared limit (`docs/rust-port/differences.md` row 4) with the walk's own depth correction;
-//! an integer beyond 64 bits or a lone surrogate (rows 1 and 3) with the malformed-JSON one.
+//! Reading refuses duplicate members and NaN or Infinity through `json::loads_hooked`, then
+//! walks depth and finiteness in a fixed order. Nesting of 128 levels or more is refused by the
+//! declared limit with the walk's own depth correction; an integer beyond 64 bits or a lone
+//! surrogate with the malformed-JSON one (`docs/rust-port/differences.md`).
 
 use crate::reusable_library_deletion::{
     is_link_or_reparse, lexists, validate_owned_files, validated_library_entry,
@@ -33,7 +32,7 @@ fn lower_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// `character-profile-[0-9a-f]{24}-[0-9a-f]{16}`.
+/// Whether `text` is `character-profile-`, 24 lowercase hex digits, `-` and 16 more.
 pub fn is_profile_id(text: &str) -> bool {
     text.strip_prefix("character-profile-")
         .and_then(|rest| rest.split_once('-'))
@@ -135,7 +134,7 @@ fn shape(text: &[u8], index: &mut usize) -> Shape {
     }
 }
 
-/// Python's walk: a stack popped from the end, children pushed in order; depth is checked
+/// The shape walk: a stack popped from the end, children pushed in order; depth is checked
 /// before finiteness on each item.
 fn walk_shape(root: &Shape) -> DomainResult<()> {
     let mut pending = vec![(root, 0usize)];
@@ -170,7 +169,7 @@ fn deeper_than_32(value: &Json) -> bool {
     false
 }
 
-/// `_parse(source)` for `character_card_import`: the same bounded, unique-member JSON read.
+/// The same bounded, unique-member JSON read, for `character_card_import`.
 pub(crate) fn parse_profile_json(data: &[u8]) -> DomainResult<Json> {
     parse(data)
 }
@@ -202,7 +201,7 @@ fn parse(data: &[u8]) -> DomainResult<Json> {
             ))
         }
         Err(HookFailure::Constant(_) | HookFailure::Duplicate(_)) => return Err(malformed()),
-        // Row 4: Python reads the nesting and its walk refuses the depth.
+        // Too deep: the walk's own depth refusal.
         Err(HookFailure::Unsupported(error)) if error.message == "Invalid JSON: recursion limit exceeded" => {
             return Err(depth_error())
         }
@@ -216,7 +215,7 @@ fn parse(data: &[u8]) -> DomainResult<Json> {
     Ok(hooked.value)
 }
 
-/// `type(value) is int and value == expected`.
+/// A JSON integer (never a bool or float) equal to `expected`.
 fn is_int(value: Option<&Json>, expected: i64) -> bool {
     matches!(value, Some(Json::Number(number)) if number.as_i64() == Some(expected))
 }
@@ -284,8 +283,7 @@ fn validate_v2(value: &Json) -> DomainResult<()> {
     Ok(())
 }
 
-/// The same published definition for checks, saves and retained-source reads. Python's `str`
-/// sources reach it here as their UTF-8 bytes.
+/// The same published definition for checks, saves and retained-source reads.
 pub fn validate_character_profile(source: &[u8]) -> DomainResult<Json> {
     let value = parse(source)?;
     let v2 = value.is_object() && is_int(value.get("format_version"), 2);
@@ -464,7 +462,7 @@ pub fn load_character_profile(
     Ok(source)
 }
 
-/// `tempfile.mkdtemp(prefix=..., dir=...)`'s name: eight characters from `_RandomNameSequence`.
+/// A temporary folder name: the prefix and eight random characters.
 fn temporary_name(prefix: &str, attempt: u32) -> String {
     const CHARACTERS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789_";
     let mut seed = std::time::SystemTime::now()
@@ -606,8 +604,7 @@ pub fn character_profile_catalog(
 mod tests {
     use super::*;
 
-    /// `tests/test_character_profiles.py::test_failed_save_never_exposes_partial_entry`: a save
-    /// whose final rename fails leaves no entry in the library and no staging folder behind.
+    /// A save whose final rename fails leaves no entry in the library and no staging folder behind.
     #[test]
     fn a_failed_publish_leaves_no_partial_entry() {
         let storage = std::env::temp_dir().join(format!("sylvia-profile-publish-{}", std::process::id()));

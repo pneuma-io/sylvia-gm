@@ -1,7 +1,7 @@
 //! Validate a Plan against the package bytes it carries, without installing source content.
 //!
-//! [`admitted_snapshot_facts`] keeps Python's `lru_cache(maxsize=4)`: the successful facts of the
-//! four most recently used snapshots, keyed by their exact bytes, process-wide.
+//! [`admitted_snapshot_facts`] keeps the successful facts of the four most recently used
+//! snapshots, keyed by their exact bytes, process-wide.
 
 use crate::bundled_packages::BundledPackages;
 use crate::plan_network_admission::validate_plan_networks;
@@ -33,7 +33,7 @@ pub struct SnapshotSetting {
     pub knowledge_ids: BTreeSet<String>,
 }
 
-/// `(primary, settings, closure_sha256)`.
+/// The primary package, the Settings and the closure's SHA-256.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SnapshotFacts {
     pub primary: PackageManifest,
@@ -163,7 +163,7 @@ pub trait PlanSnapshotOwner {
     fn export_package_candidate(&self, candidate_id: &str) -> Result<Vec<u8>, Self::Error>;
 }
 
-/// The store's reads, its export through lane 3's `export_package_candidate_on`.
+/// The store's reads, its export through `export_package_candidate_on`.
 impl PlanSnapshotOwner for sylvia_store::AuthorityStore {
     type Error = sylvia_store::StoreError;
     fn package_candidates(&self) -> Result<Vec<PackageCandidate>, sylvia_store::StoreError> {

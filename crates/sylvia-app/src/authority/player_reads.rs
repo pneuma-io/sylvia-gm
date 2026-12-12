@@ -1,8 +1,6 @@
-//! The GM response context's player-action reads, the application half: `AuthorityOwner.
-//! canonical_replay` (with `_project_private_tool_inputs` and the owner's provisional state),
-//! `player_action_context` (with `_player_response_reservations`),
-//! `player_action_response_context` (with `_response_action_ids`) and
-//! `action_sequence_response_results`.
+//! The GM response context's player-action reads, the application half: the canonical replay
+//! (with private tool inputs projected and the owner's provisional state), the player action
+//! context, the response context and the action sequence response results.
 //!
 //! The store reads are `sylvia_store`'s `snapshot`, `campaign_session_contexts`,
 //! `response_window_actions` and `player_action_markers`; the saved-outcome readers are
@@ -35,7 +33,7 @@ pub fn project_private_tool_inputs(
     Ok(snapshot)
 }
 
-/// `_project_private_tool_inputs` on a snapshot's or a display snapshot's actions and events.
+/// The snapshot's or display snapshot's actions and events without private tool inputs.
 pub(super) fn project_private_records(
     store: &AuthorityStore,
     lock: &sylvia_domain::authority::PackageLock,

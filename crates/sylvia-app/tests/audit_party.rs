@@ -1,11 +1,8 @@
-//! Party materialization situations the party vectors do not reach (lane 1 test audit, lane 2's
-//! LANE1-5): Characters with shipped and adapted tier-one spell choices, through Last Cart Through,
-//! and base-level pairs on The Sparring Debt, as shipped and starting at levels 1, 2, 4 and 20.
-//! On the party vectors' storage root it repeats Python's saves (each id must match), then each
-//! case resolves the selection, applies the starting-level edit, materializes the party and
-//! hashes the saved Character files afterwards.
-//!
-//! Regenerate with `tests/vectors/generate_audit_party_runs.py` (needs the snapshot's Python).
+//! Party materialization situations the party vectors do not reach: Characters with shipped and
+//! adapted tier-one spell choices, through Last Cart Through, and base-level pairs on The Sparring
+//! Debt, as shipped and starting at levels 1, 2, 4 and 20. On the party vectors' storage root it
+//! repeats 0.4.1's saves (each id must match), then each case resolves the selection, applies the
+//! starting-level edit, materializes the party and hashes the saved Character files afterwards.
 
 mod selection_owner;
 

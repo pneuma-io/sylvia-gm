@@ -61,13 +61,12 @@ fn bounded_text(path: &Path, label: &str) -> DomainResult<String> {
     })
 }
 
-/// `json.loads(plan_text, object_pairs_hook=_strict_object, parse_constant=...)`, then Python's
-/// refusal of a decode error.
+/// The Plan's JSON, refusing duplicate members and NaN or Infinity, and a decode error.
 fn read_plan(text: &str) -> DomainResult<Json> {
     match loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
         Ok(hooked) if !hooked.non_finite => Ok(hooked.value),
-        // Differences row 2: Python reads an overflowing number as `inf` and validates on; a
-        // Rust value cannot hold it, so the text is refused as invalid JSON.
+        // An overflowing number cannot be held, so the text is refused as invalid JSON
+        // (`differences.md`).
         Ok(_) => Err(DomainError::value("Campaign Plan JSON is invalid")),
         Err(HookFailure::Decode(_)) => Err(DomainError::value("Campaign Plan JSON is invalid")),
         Err(HookFailure::Duplicate(_)) => {
@@ -76,8 +75,8 @@ fn read_plan(text: &str) -> DomainResult<Json> {
         Err(HookFailure::Constant(constant)) => {
             Err(DomainError::value(format!("Campaign Plan JSON constant {constant} is invalid")))
         }
-        // Differences rows 1, 3 and 4: beyond 64-bit integers, lone surrogates and nesting of
-        // 128 levels or more are refused by the declared limits.
+        // Integers beyond 64 bits, lone surrogates and nesting of 128 levels or more are refused by
+        // the declared limits (`differences.md`).
         Err(HookFailure::Unsupported(_)) => Err(DomainError::value("Campaign Plan JSON is invalid")),
     }
 }

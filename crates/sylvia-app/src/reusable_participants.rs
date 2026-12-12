@@ -1,9 +1,9 @@
 //! A small owner-local library for exact reusable Player Characters and Companions, and the Setting
 //! Character Files they are parsed from.
 //!
-//! `ParticipantValidationError` is [`DomainError::Issues`]: a `ValueError` carrying the
-//! schema's field-level issues. A Character File holding `NaN` or `Infinity` (which Python's
-//! `json.loads` reads) is refused as invalid JSON: differences row 2.
+//! `ParticipantValidationError` is [`DomainError::Issues`]: a `ValueError` carrying the schema's
+//! field-level issues. A Character File holding `NaN` or `Infinity` is refused as invalid JSON
+//! (`differences.md`).
 
 use crate::character_profiles::validate_source_profile;
 use crate::common::canonical;
@@ -73,7 +73,7 @@ pub struct ReusableParticipant {
     pub source_migration: Option<JsonMap>,
     pub builtin_starter: bool,
     /// A built-in starter offered as a Companion names its Player Character form, so one party
-    /// can't hold the same character twice (#573).
+    /// can't hold the same character twice.
     pub starter_player_character_id: Option<String>,
 }
 
@@ -158,7 +158,7 @@ fn library_root(storage_root: &Path) -> PathBuf {
     storage_root.join(LIBRARY_NAME)
 }
 
-/// `participant-[0-9a-f]{24}-[0-9a-f]{16}`.
+/// Whether `artifact_id` is `participant-`, 24 lowercase hex digits, `-` and 16 more.
 fn is_artifact_id(artifact_id: &str) -> bool {
     artifact_id
         .strip_prefix("participant-")
@@ -319,7 +319,7 @@ pub fn parse_setting_character(
     let invalid_json = || invalid("Setting Character File is invalid JSON");
     let hooked = loads_hooked(source, HookPolicy { refuse_duplicates: true, refuse_constants: false })
         .map_err(|_| invalid_json())?;
-    // `NaN` and `Infinity` read in Python; refused here (differences row 2).
+    // `NaN` and `Infinity` are refused (`differences.md`).
     if hooked.non_finite || too_deep(&hooked.value, 0, 32) {
         return Err(invalid_json());
     }
@@ -713,7 +713,7 @@ pub fn load_reusable_participant(
         return Err(invalid("Reusable participant record is invalid"));
     };
     let format_version = match record.get("format_version") {
-        // An integer beyond `i64` is no supported version: incompatible, as in Python.
+        // An integer beyond `i64` is no supported version: incompatible.
         Some(Json::Number(number)) if !number.is_f64() => Some(number.as_i64().unwrap_or(i64::MAX)),
         _ => None,
     };

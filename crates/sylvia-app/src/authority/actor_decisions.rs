@@ -1,8 +1,8 @@
-//! An opted-in actor's decision through the owner: `AuthorityOwner.actor_decision_request` and
-//! `actor_decision_command`, which the GM turn's `run_required_actor_decision` (lane 4) calls.
+//! An opted-in actor's decision through the owner: the request and the command, which the GM
+//! turn's `run_required_actor_decision` calls.
 //!
 //! The request reads one isolated participant's observation and legal offers from the current
-//! display snapshot, through the package's decision scope (lane 1's `decision_scope` and
+//! display snapshot, through the package's decision scope (`decision_scope` and
 //! `actor_decisions`); the command binds an offered identity to that actor as an action, never
 //! accepting model-supplied arguments.
 
@@ -29,8 +29,7 @@ pub async fn actor_decision_request(
 ) -> Result<Option<ActorDecisionRequest>, ActionError> {
     let _operation = store.operation()?;
     let (campaign, turn) = (campaign_id.to_owned(), turn_id.to_owned());
-    // `self._catalog(campaign_id)` checks the campaign is not transitioning first; it runs only
-    // past the declaration and turn checks, as in Python.
+    // The catalog's transition check runs only past the declaration and turn checks.
     let transitioning = store.lanes().work.ensure_not_transitioning(campaign_id).err();
     let projected: StoreResult<Projected> = store
         .call(move |store| {

@@ -1,8 +1,7 @@
-//! TURN reads and writes, the application half: `AuthorityOwner.current_open_turn`,
-//! `AuthorityOwner.open_turn` and `AuthorityOwner.complete_turn`. The store halves are `sylvia_store::actions`.
+//! TURN reads and writes, the application half. The store halves are `sylvia_store::actions`.
 //!
-//! Also `AuthorityOwner.create_agent_session`, a campaign's own session (lane 1, for the Ruleset
-//! test runner); its store half is `sylvia_store::sessions`.
+//! Also a campaign's own agent session (store half `sylvia_store::sessions`), for the Ruleset
+//! test runner.
 
 use crate::common::rejected_with;
 use sylvia_domain::authority::{validate_authority_identity, WriterRole};
@@ -19,9 +18,6 @@ pub async fn current_open_turn(store: &StoreHandle, campaign_id: &str) -> StoreR
 
 /// One new TURN after the previous one reached a checkpoint, under the campaign's work and refused
 /// while a mechanics choice is pending.
-///
-/// Declared reduction until the mechanics-choice family lands, as for the lifecycle operations:
-/// `_reject_pending_mechanics_choice` asks only whether a pending row exists.
 pub async fn open_turn(store: &StoreHandle, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
     let _operation = store.operation()?;
     validate_authority_identity(campaign_id, "Campaign identity", false)?;
@@ -73,10 +69,10 @@ pub async fn create_agent_session(
     store.call(move |store| store.create_agent_session(&record)).await
 }
 
-/// Stop Session's end of the DM's open TURN (#779): the campaign's work, then the store's
-/// `stop_turn`, which settles each stopped attempt on it that follows a committed action and
-/// completes it. The next input then starts the resumed TURN as ordinary input; no Retry is
-/// offered for the stopped one.
+/// Stop Session's end of the DM's open TURN: the campaign's work, then the store's `stop_turn`,
+/// which settles each stopped attempt on it that follows a committed action and completes it. The
+/// next input then starts the resumed TURN as ordinary input; no Retry is offered for the stopped
+/// one.
 pub async fn stop_turn(store: &StoreHandle, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
     let _operation = store.operation()?;
     let _work = super::common::campaign_work(store, campaign_id).await?;

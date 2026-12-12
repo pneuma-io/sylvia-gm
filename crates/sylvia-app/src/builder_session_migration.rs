@@ -2,7 +2,7 @@
 //! original launch and shared file snapshot.
 //!
 //! The owner is [`MigrationOwner`]: the reference owner and the store calls the migration makes.
-//! `AuthorityStore` implements it with lane 5's store half (`builder_launch_migration`).
+//! `AuthorityStore` implements it with the store half (`builder_launch_migration`).
 
 use crate::builder_references::{capture_launch_references, OwnerError, ReferenceOwner};
 use crate::bundled_packages::BundledPackages;
@@ -48,7 +48,7 @@ impl MigrationOwner for AuthorityStore {
         campaign_id: Option<&str>,
         session_id: &str,
     ) -> Result<(), StoreError> {
-        // Python's `"/" in value` on `None`.
+        // A missing campaign id is a type error.
         let campaign_id = campaign_id
             .ok_or_else(|| DomainError::type_error("argument of type 'NoneType' is not iterable"))?;
         sylvia_store::builder_launch_migration::retain_legacy_workspace(storage_root, campaign_id, session_id)
@@ -75,8 +75,8 @@ fn command_rejected(error: &DomainError) -> bool {
     matches!(error.python_class(), "CommandRejected" | "MechanicsRejected")
 }
 
-/// The class name Python reports for a stored payload value: loaded content is frozen, so its
-/// lists and mappings are `FrozenJsonList` and `FrozenJsonDict`.
+/// The class name reported for a stored payload value: loaded content is read-only, so its lists
+/// and mappings are `FrozenJsonList` and `FrozenJsonDict`.
 fn frozen_type_name(value: &Json) -> &'static str {
     match value {
         Json::Array(_) => "FrozenJsonList",
@@ -270,7 +270,7 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             .filter_map(|step| selections.get(*step))
             .map(|selection| &selection["text"])
             // The chat's name, which players read, keeps the rule it was written with: the first
-            // answer that is set and not the number zero, as Python's `str()` shows it.
+            // answer that is set and not the number zero, shown as text.
             .find(|text| sylvia_domain::json_read::is_set(text) && text.as_f64() != Some(0.0))
             .map(python_text)
             .unwrap_or_else(|| "Campaign content".to_owned());

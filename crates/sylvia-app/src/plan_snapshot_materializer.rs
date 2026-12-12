@@ -84,12 +84,9 @@ fn bounded_regular_bytes(
     }
 }
 
-/// `json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
-/// parse_constant=_reject_constant)`, with every refusal Python's callers catch (`UnicodeError`,
-/// `JSONDecodeError`, `ValueError`) as `None`.
-///
-/// Differences rows 1 to 4: an overflowing number, an integer beyond 64 bits, a lone surrogate or
-/// nesting of 128 levels or more is refused here by the declared limits, under the same message.
+/// Strict JSON: UTF-8, unique members, no NaN or Infinity; any refusal is `None`. An overflowing
+/// number, an integer beyond 64 bits, a lone surrogate or nesting of 128 levels or more is refused
+/// here by the declared limits, under the same message (`differences.md`).
 fn strict_json(raw: &[u8]) -> Option<Json> {
     let text = utf8_decode(raw).ok()?;
     match loads_hooked(&text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {

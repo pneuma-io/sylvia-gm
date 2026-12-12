@@ -6,7 +6,6 @@ use sylvia_domain::authority::{CampaignState, ModelDecisionBoundary, ModelDecisi
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::schema_admission::validate_parameters;
 
-/// `ActorDecisionAction`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActorDecisionAction {
     pub identity: String,
@@ -15,7 +14,6 @@ pub struct ActorDecisionAction {
     pub arguments: JsonMap,
 }
 
-/// `ActorDecisionRequest`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActorDecisionRequest {
     pub campaign_id: String,

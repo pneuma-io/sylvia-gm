@@ -8,8 +8,7 @@
 //!
 //! The provider call is the caller's: [`send_message`] takes it as `generate`, and a failure it
 //! returns comes back untouched as [`ChatFailure::Reply`]. The persona prompt's fixed framing is
-//! read from the Python source into `character_chat_texts.json` by
-//! `generate_character_chat_texts.py`.
+//! in `character_chat_texts.json`.
 
 use crate::character_profiles::{
     character_profile_catalog, is_profile_id, load_character_profile, CharacterProfile,
@@ -56,7 +55,6 @@ fn store_lock() -> std::sync::MutexGuard<'static, ()> {
     STORE_LOCK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// `ChatMessage`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatMessage {
     pub sequence: usize,
@@ -65,7 +63,6 @@ pub struct ChatMessage {
     pub operation: Option<String>,
 }
 
-/// `CharacterChat`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CharacterChat {
     pub chat_id: String,
@@ -95,7 +92,7 @@ impl<E> From<DomainError> for ChatFailure<E> {
     }
 }
 
-/// `create_chat`'s keyword arguments.
+/// What starts a chat.
 #[derive(Debug, Clone, Copy)]
 pub struct CreateChat<'a> {
     pub operation_id: &'a str,
@@ -103,11 +100,11 @@ pub struct CreateChat<'a> {
     pub expected_content_sha256: &'a str,
     pub provider_id: &'a str,
     pub model_id: &'a str,
-    /// `user_name`: the caller's optional text, checked here.
+    /// The caller's optional user name, checked here.
     pub user_name: Option<&'a str>,
 }
 
-/// `send_message`'s keyword arguments other than `generate`: the request's raw values.
+/// What a send names, other than `generate`: the request's raw values.
 #[derive(Debug, Clone, Copy)]
 pub struct SendMessage<'a> {
     pub chat_id: &'a str,
@@ -132,7 +129,7 @@ fn is_lower_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// `character-chat-[0-9a-f]{24}`.
+/// Whether `text` is `character-chat-` and 24 lowercase hex digits.
 pub fn is_chat_id(text: &str) -> bool {
     text.strip_prefix(CHAT_PREFIX).is_some_and(|rest| is_lower_hex(rest, 24))
 }
@@ -196,7 +193,7 @@ fn checked_text(value: Option<&Json>, limit: usize, allow_empty: bool) -> Domain
     Ok(text.clone())
 }
 
-/// `type(value) is int`: a JSON integer, never a bool or a float.
+/// A JSON integer, never a bool or a float.
 fn is_int(value: Option<&Json>) -> bool {
     matches!(value, Some(Json::Number(number)) if !number.is_f64())
 }
@@ -205,7 +202,7 @@ fn keys(map: &JsonMap) -> BTreeSet<&str> {
     map.keys().map(String::as_str).collect()
 }
 
-/// `_decode(data)`'s checks on the parsed value: only the exact saved shape.
+/// The checks on the parsed value: only the exact saved shape.
 fn decode_value(value: &Json) -> DomainResult<CharacterChat> {
     let record = || DomainError::value("Character chat record is invalid");
     let fields: BTreeSet<&str> = [
@@ -256,7 +253,7 @@ fn decode_value(value: &Json) -> DomainResult<CharacterChat> {
         {
             return Err(invalid_message());
         }
-        // `item.get("role") not in {"user", "character"}`: set membership hashes the value.
+        // The role must be `user` or `character`.
         let role = item.get("role").unwrap_or(&Json::Null);
         scalar(role)?;
         if !(same_value(role, &json!("user")) || same_value(role, &json!("character"))) {
@@ -289,8 +286,7 @@ fn decode_value(value: &Json) -> DomainResult<CharacterChat> {
     })
 }
 
-/// Decoding or JSON failures are Python's `UnicodeError` and `JSONDecodeError`, which [`read`]
-/// reports as an invalid record.
+/// A decoding or JSON failure is `Err(())`, which [`read`] reports as an invalid record.
 fn decode(data: &[u8]) -> Result<DomainResult<CharacterChat>, ()> {
     let text = text::utf8_decode(data).map_err(|_| ())?;
     let value = json::loads(&text).map_err(|_| ())?;
@@ -382,7 +378,7 @@ fn write(storage_root: &Path, chat: &CharacterChat) -> DomainResult<()> {
     std::fs::create_dir_all(&root).map_err(|error| os_error(&error, &root))?;
     let data = encode(chat);
     if data.len() > MAX_FILE_BYTES {
-        // Refuse rather than save a file that could no longer be read back.
+        // Refuse rather than save a file that could not be read back.
         return Err(rejected_with(
             "This chat is too large to save more. Start a new chat to continue",
             "character_chat_limit",
@@ -434,7 +430,7 @@ pub fn load_chat(storage_root: &Path, chat_id: &str) -> DomainResult<CharacterCh
     read(&path)
 }
 
-/// Python's `OSError` and its subclasses.
+/// Whether an error is a file system error.
 fn is_os_error(error: &DomainError) -> bool {
     matches!(
         error.python_class(),
@@ -472,7 +468,7 @@ fn chat_profile(storage_root: &Path, chat: &CharacterChat) -> DomainResult<Optio
     Ok(library.into_iter().find(|item| item.content_sha256 == chat.content_sha256))
 }
 
-/// `data.get(key, default)` for a profile object.
+/// A profile object's field.
 fn field<'a>(data: &'a Json, key: &str) -> Option<&'a Json> {
     data.as_object().and_then(|map| map.get(key))
 }
@@ -523,8 +519,7 @@ pub fn chat_summary(chat: &CharacterChat) -> Json {
     })
 }
 
-/// The matching names, as Python's glob matches them (case-insensitively on Windows), in `sorted`
-/// path order.
+/// The matching names (case-insensitively on Windows), in sorted path order.
 fn chat_file_names(root: &Path) -> DomainResult<Vec<String>> {
     let mut names = Vec::new();
     let entries = match std::fs::read_dir(root) {
@@ -579,7 +574,7 @@ pub fn chat_catalog(storage_root: &Path) -> DomainResult<Json> {
             }
         }
     }
-    // `sort(key=(updated_at, chat_id), reverse=True)`.
+    // Newest first, by `updated_at` then `chat_id`.
     chats.sort_by_key(|chat| (python_text(&chat["updated_at"]), python_text(&chat["chat_id"])));
     chats.reverse();
     Ok(json!({"cards": cards, "chats": chats, "unreadable_count": unreadable}))
@@ -632,8 +627,7 @@ fn valid_operation(operation_id: &str) -> bool {
     (1..=200).contains(&text::len(operation_id))
 }
 
-/// `create_chat(storage_root, operation_id=..., artifact_id=..., expected_content_sha256=...,
-/// provider_id=..., model_id=..., user_name=...)` at the instant `now`.
+/// [`create_chat`] at the instant `now`.
 pub fn create_chat_at(
     storage_root: &Path,
     request: &CreateChat<'_>,
@@ -708,7 +702,7 @@ fn section(title: &str, value: Option<&Json>) -> String {
     }
 }
 
-/// `value or {}` / `value or []`: the value when it is truthy.
+/// The value when it is truthy.
 fn truthy(value: Option<&Json>) -> Option<&Json> {
     value.filter(|value| sylvia_domain::json_read::is_set(value))
 }
@@ -861,7 +855,7 @@ pub fn clean_reply(text: &str, character_name: &str) -> String {
     let reply = text::strip(&without_nul);
     let prefix = format!("{character_name}:");
     if text::casefold(reply).starts_with(&text::casefold(&prefix)) {
-        // `reply[len(prefix):]`: by code points of the prefix as written.
+        // Skip the prefix by code points, as written.
         let skipped: String = reply.chars().skip(text::len(&prefix)).collect();
         return text::lstrip(&skipped).to_owned();
     }
@@ -899,8 +893,7 @@ pub type Generate<'g, E> =
 /// What `generate` returns.
 pub type ReplyFuture<'g, E> = Pin<Box<dyn Future<Output = Result<String, E>> + Send + 'g>>;
 
-/// `send_message(storage_root, chat_id=..., operation_id=..., text=...,
-/// expected_message_count=..., generate=...)` at the instant `now`.
+/// [`send_message`] at the instant `now`.
 pub async fn send_message_at<E>(
     storage_root: &Path,
     request: &SendMessage<'_>,
@@ -1003,7 +996,7 @@ pub async fn send_message<E>(
     send_message_at(storage_root, request, generate, &now_isoformat()).await
 }
 
-/// `f"{value:,}"`.
+/// The number with comma thousands separators.
 fn grouped(value: usize) -> String {
     let digits = value.to_string();
     let mut out = String::new();

@@ -1,9 +1,7 @@
 //! The default Builder system prompt retained for legacy Builder callers.
 //!
-//! The prompt is model-read, so its literal text lives in `builder_prompt_text.rs`, generated
-//! from the Python source by `generate_builder_prompt_text.py`; this module only joins it as
-//! Python does. Python's `ruleset_name` and `project_root` arguments are never read, so they
-//! are not taken here.
+//! The prompt is model-read, so its literal text lives in `builder_prompt_text.rs`; this module
+//! only joins it. The prompt takes no Ruleset name or project root.
 
 use sylvia_base::Json;
 use sylvia_domain::error::{DomainError, DomainResult};
@@ -42,7 +40,7 @@ fn field(item: &Json, key: &str, default: &Json) -> DomainResult<String> {
     Ok(python_text(optional_member(item, key)?.unwrap_or(default)))
 }
 
-/// `mapping.items()`, with Python's `AttributeError` for a value that is not a `dict`.
+/// A mapping's pairs; an attribute error for a value that is not an object.
 fn items(value: &Json) -> DomainResult<Vec<(String, &Json)>> {
     match value {
         Json::Object(map) => Ok(map.iter().map(|(key, item)| (key.clone(), item)).collect()),
@@ -61,8 +59,7 @@ fn option_line(id: &str, name: &str, description: Option<&str>) -> String {
     }
 }
 
-/// `name.replace(" — Campaign Plan", "")` when the suffix is present, with Python's errors for
-/// a name that is not text.
+/// `name` without its " — Campaign Plan" suffix, failing for a name that is not text.
 fn plan_name(name: &Json) -> DomainResult<String> {
     const SUFFIX: &str = " — Campaign Plan";
     if !holds(&Json::from(SUFFIX), name)? {

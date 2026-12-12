@@ -3,8 +3,8 @@
 //! The owner is builder_references' [`ReferenceOwner`] (`LibraryOwner`'s reads plus
 //! `install_package_archive`), which `AuthorityStore` implements: a saved Plan is validated
 //! against its retained packages through those reads, and a bundled snapshot is installed with it.
-//! A candidate the owner does not hold is `CommandRejected` with the code `candidate_unavailable`,
-//! as Python's owner raises it.
+//! A candidate the owner does not hold is a `CommandRejected` refusal, code
+//! `candidate_unavailable`, as the owner raises it.
 
 use crate::builder_references::{DomainOwner, OwnerError, ReferenceOwner};
 use crate::bundled_packages::BundledPackages;
@@ -20,10 +20,9 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{member, optional_member, python_text};
 use sylvia_domain::package_library::{campaign_setting_entries, PackageCandidate};
 
-/// `launch_compatibility.ARCHIVED_RULESET_IDS`.
+/// The archived Ruleset ids.
 pub const ARCHIVED_RULESET_IDS: [&str; 1] = ["wotc.srd.5.2.1"];
 
-/// `InterviewContent`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InterviewContent {
     pub candidate: Option<PackageCandidate>,
@@ -42,8 +41,7 @@ pub fn require_active_ruleset(package_id: &str) -> DomainResult<()> {
     Ok(())
 }
 
-/// `selections.get(name, {}).get(key)`, with Python's `AttributeError` for an answer that is not
-/// a mapping.
+/// An answer's field; an attribute error for an answer that is not a mapping.
 fn answer<'a>(selections: &'a Json, name: &str, key: &str) -> DomainResult<Option<&'a Json>> {
     let empty = Json::Object(Default::default());
     match optional_member(selections, name)? {

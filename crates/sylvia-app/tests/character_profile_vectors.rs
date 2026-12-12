@@ -1,8 +1,8 @@
-//! Compare sylvia_app::character_profiles and reusable_library_deletion with the frozen Python.
+//! Compare sylvia_app::character_profiles and reusable_library_deletion with 0.4.1's recorded
+//! answers.
 //!
-//! Regenerate with `tests/vectors/generate_character_profile_vectors.py` (needs the snapshot's
-//! Python). One file serves Windows and Linux: links are junctions on Windows and symbolic links
-//! elsewhere, and paths in error text are masked as `<ROOT>` with `/` separators.
+//! One file serves Windows and Linux: links are junctions on Windows and symbolic links elsewhere,
+//! and paths in error text are masked as `<ROOT>` with `/` separators.
 
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -233,9 +233,9 @@ fn character_profiles_match_python() {
             Err(error) => error_outcome(&error),
         };
         let expected = match case.get("row").and_then(Json::as_u64) {
-            // Differences row 4: nesting of 128 levels or more gets the walk's depth correction.
+            // Nesting of 128 levels or more gets the walk's depth correction (`differences.md`).
             Some(4) => "profile_depth_invalid",
-            // Rows 1 and 3: a wide integer or a lone surrogate is refused as malformed JSON.
+            // A wide integer or a lone surrogate is refused as malformed JSON (`differences.md`).
             Some(_) => "profile_json_invalid",
             None => {
                 if actual != case["outcome"] {

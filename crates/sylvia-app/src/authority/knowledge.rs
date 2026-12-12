@@ -1,7 +1,5 @@
-//! The GM's campaign knowledge reads, from `application/authority.py`:
-//! `AuthorityOwner.search_campaign_knowledge` and `read_campaign_reference`, with
-//! `_markdown_sections`, `_select_markdown_section`, `_markdown_section_references`,
-//! `_structured_campaign_plan_outline` and `_read_structured_campaign_plan`.
+//! The GM's campaign knowledge reads: search and read one reference, with the Markdown section
+//! and structured Plan outline helpers.
 //!
 //! Search discovers bounded exact references (Campaign State facts and entities, Character
 //! Files, the accepted Plan's sections and items, and the bound Setting and Ruleset packages'
@@ -9,8 +7,8 @@
 //! its byte bound. Both are authority reads: nothing is written.
 //!
 //! Each takes its arguments as the JSON values its caller received, so the owner's own type
-//! checks refuse with Python's codes whatever the caller already checked. A path or source that
-//! is not text where Python calls a string method fails as Python's `AttributeError` does.
+//! checks refuse with their codes whatever the caller already checked. A path or source that is
+//! not text where a text method is needed fails as an attribute error.
 
 use super::actions::ActionError;
 use crate::common::{rejected, rejected_with};
@@ -32,18 +30,17 @@ use sylvia_domain::DomainError;
 use sylvia_store::work::CampaignWork;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
-/// What this module's reads answer: Python's uncaught classes stay [`ActionError::Domain`].
+/// What this module's reads answer: unchecked failures stay [`ActionError::Domain`].
 type Answer<T> = Result<T, ActionError>;
 
-/// `_CAMPAIGN_KNOWLEDGE_SOURCES`, sorted.
+/// The campaign knowledge sources, sorted.
 const SOURCES: [&str; 5] = ["campaign_plan", "campaign_setting", "campaign_state", "participant", "ruleset"];
 
 const PRIVATE_HEADING_KEYS: [&str; 3] = ["encounter", "hook", "secret"];
 
 const OUTLINE_INLINE_BYTES: [usize; 2] = [4096, 256];
 
-/// `search_campaign_knowledge(campaign_id, query=..., sources=..., limit=..., offset=...)`'s
-/// arguments, as given (Python's defaults are `sources=None`, `limit=5`, `offset=0`).
+/// A search's arguments, as given (the defaults are no sources, a limit of 5 and offset 0).
 #[derive(Debug, Clone, PartialEq)]
 pub struct KnowledgeSearch {
     pub query: Json,
@@ -56,8 +53,7 @@ fn uncaught(class: &'static str, message: impl Into<String>) -> ActionError {
     DomainError::uncaught(class, message.into()).into()
 }
 
-/// `value.method(...)` on a value that may not be text: Python's `AttributeError` for another
-/// type.
+/// A text method on a value that may not be text: an attribute error for another type.
 fn text<'a>(value: &'a Json, method: &str) -> Answer<&'a str> {
     value.as_str().ok_or_else(|| {
         uncaught("AttributeError", format!("'{}' object has no attribute '{method}'", py_type_name(value)))
@@ -72,7 +68,7 @@ fn py_int(value: &Json) -> Option<i64> {
     }
 }
 
-/// Python's truth value of a JSON value.
+/// Whether a JSON value is truthy: not null, false, zero or empty.
 fn truthy(value: &Json) -> bool {
     match value {
         Json::Null => false,
@@ -645,8 +641,7 @@ fn search_on(
         private_references = super::content_reads::campaign_setting_knowledge(store, campaign_id, &plan)?.1;
     }
     let lock = &snapshot.state.package_lock;
-    // Every text file below is read through one connection, opened at the first read (Python
-    // opens one for each `package_file_bytes`; the answers are the same, see `PackageFileReader`).
+    // Every text file below is read through one connection, opened at the first read.
     let mut reader: Option<sylvia_store::package_reads::PackageFileReader<'_>> = None;
     for source in ["campaign_setting", "ruleset"] {
         let Some(Json::Object(bindings)) = bindings.filter(|_| requested(source)) else { continue };
@@ -842,9 +837,9 @@ pub async fn read_campaign_reference(
 }
 
 /// A reply whose content must fit `maximum` bytes.
-/// `<record id>/card` in Campaign State (#571): the character card a No Ruleset party member
-/// started from, as the Start saved it in the construction basis. A record whose own identity
-/// ends in `/card` still reads as that record.
+/// `<record id>/card` in Campaign State: the character card a No Ruleset party member started
+/// from, as the Start saved it in the construction basis. A record whose own identity ends in
+/// `/card` still reads as that record.
 fn no_ruleset_party_card(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -1594,8 +1589,7 @@ mod tests {
         assert_eq!(sections[0].2, "# A\nx\n## B\ny");
     }
 
-    /// `tests/test_reference_text.py`'s sections: nesting, and the reference cap on 1,000
-    /// headings.
+    /// Sections: nesting, and the reference cap on 1,000 headings.
     #[test]
     fn markdown_sections_and_references_match_python() {
         let vectors: Json =

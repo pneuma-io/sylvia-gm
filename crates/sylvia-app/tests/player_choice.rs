@@ -1,8 +1,7 @@
-//! A player action's mechanics choice against Python (`tests/vectors/player_choice/
-//! player_choice_runs.json`, written by `generate_player_choice_runs.py`): on the reservation a
-//! player's panel move made, each answer through
-//! `sylvia_app::authority::actions::resolve_mechanics_choice` (one while the GM session holds
-//! campaign work, which the direct-action work refuses), then the final database row for row.
+//! A player action's mechanics choice against 0.4.1: on the reservation a player's panel move made,
+//! each answer through `sylvia_app::authority::actions::resolve_mechanics_choice` (one while the GM
+//! session holds campaign work, which the direct-action work refuses), then the final database row
+//! for row.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -86,7 +85,7 @@ fn receipt(execution: ActionExecution) -> Json {
     }
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing a database with 0.4.1's.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection

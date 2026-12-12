@@ -1,9 +1,8 @@
-//! Appending an authored adventure against Python (`tests/vectors/campaign_sequels/campaign_sequel_runs.json`,
-//! written by `generate_campaign_sequel_runs.py`): each scenario starts from a copy of the base (a
-//! campaign played to an open-world ending, and a library of saved adventures beside its
-//! database), replays Python's steps through `sylvia_app::authority::campaign_sequels` (and the
-//! setup steps a scenario needs), compares each answer with `json_difference`, then the final
-//! database row for row.
+//! Appending an authored adventure against 0.4.1: each scenario starts from a copy of the base (a
+//! campaign played to an open-world ending, and a library of saved adventures beside its database),
+//! replays 0.4.1's steps through `sylvia_app::authority::campaign_sequels` (and the setup steps a
+//! scenario needs), compares each answer with `json_difference`, then the final database row for
+//! row.
 
 use flate2::read::GzDecoder;
 use serde_json::json;

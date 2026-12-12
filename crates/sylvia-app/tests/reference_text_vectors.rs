@@ -1,9 +1,7 @@
-//! Compare reference excerpts and searches with Python, on `tests/test_reference_text.py`'s own
-//! inputs: Unicode continuation, the JSON escaping budget, invalid offsets and budgets, and a
-//! term late in a long source.
+//! Compare reference excerpts and searches with 0.4.1, on own inputs: Unicode continuation, the
+//! JSON escaping budget, invalid offsets and budgets, and a term late in a long source.
 //!
-//! Regenerate with `tests/vectors/generate_reference_text_vectors.py`; the Markdown section
-//! cases replay in `authority/knowledge.rs`'s unit tests.
+//! ; the Markdown section cases replay in `authority/knowledge.rs`'s unit tests.
 
 use serde_json::Value as J;
 use sylvia_app::reference_text::{matching_text_excerpts, text_excerpt, TextExcerpt};

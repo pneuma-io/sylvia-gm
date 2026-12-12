@@ -1,8 +1,5 @@
 //! Compare `sylvia_app::package_snapshots`, `setting_materializer` and `builder_source_selection`
-//! with the frozen Python, on owners holding the same installed candidates.
-//!
-//! Regenerate with `tests/vectors/generate_setting_snapshot_vectors.py` (needs the snapshot's
-//! Python).
+//! with 0.4.1's recorded answers, on owners holding the same installed candidates.
 
 use std::path::{Path, PathBuf};
 use sylvia_app::builder_source_selection::BuilderSourceSelection;

@@ -1,18 +1,10 @@
-//! The GM context's content reads, the application half: `AuthorityOwner.
-//! ruleset_gm_operating_guide`, `catalog` (with `_catalog`), `campaign_knowledge_catalog` and
-//! `campaign_knowledge_catalog_for_plan` (with `_active_dm_context`,
-//! `_optional_dm_structured_plan`, `_retained_preparation`, `_campaign_setting_knowledge`,
-//! `_exact_setting_knowledge` and `_campaign_secret_catalog`), and `model_context_owner` (with
-//! `_decision_scope_declaration`).
+//! The GM context's content reads, the application half: the Ruleset's operating guide, the tool
+//! catalog, the campaign knowledge catalog (for a campaign or a Plan), and the model context
+//! owner with its decision scope declaration.
 //!
-//! `catalog` builds each admitted tool with `_package_tool`, through lane 2's materialization
+//! The catalog builds each admitted tool through the package materialization
 //! (`materialize_package_mechanic`, the `package_tool_*` readers and the player-action checker
-//! and previewer). A campaign that is not active has none, as in Python.
-//!
-//! Python's owner keeps every built tool and the last 16 runtimes it read
-//! (`_runtime_payloads`). Building an exact package identity's tool is deterministic, so here
-//! each catalog builds its tools again; lane 2's 16-entry parse cache keeps that from parsing
-//! a runtime twice. Nothing a caller sees differs.
+//! and previewer). A campaign that is not active has none.
 
 use crate::common::rejected;
 use crate::package_library::{declaration_admitted, dependency_only_manifest_rebind};
@@ -76,9 +68,9 @@ pub async fn ruleset_gm_operating_guide(
         .await
 }
 
-/// `CatalogTool`: one exact package-bound mechanic, with what the model and the player see of it
-/// and the executable parts lane 2 materializes (`execute`, `check_player_action`,
-/// `preview_player_action`), which compare by identity as Python's callables do.
+/// One exact package-bound mechanic, with what the model and the player see of it and the
+/// executable parts the package materializes (`execute`, `check_player_action`,
+/// `preview_player_action`), which compare by identity.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CatalogTool {
     pub package_id: String,
@@ -117,14 +109,13 @@ pub async fn catalog(
     include_unexposed: bool,
 ) -> StoreResult<Vec<CatalogTool>> {
     let _operation = store.operation()?;
-    // `_ensure_campaign_not_transitioning`, under the owner's work registry.
+    // The campaign must not be transitioning, under the owner's work registry.
     store.lanes().work.ensure_not_transitioning(campaign_id)?;
     let id = campaign_id.to_owned();
     store.call(move |store| catalog_on(store, &id, false, include_unexposed)).await
 }
 
-/// `_catalog(campaign_id, include_character_updates=..., include_unexposed=...)` past its
-/// transition check.
+/// The catalog past its transition check.
 pub(super) fn catalog_on(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -188,18 +179,18 @@ pub(super) fn catalog_on(
     Ok(available)
 }
 
-/// A lane 2 failure Python lets through: its class and message.
+/// An unchecked package failure: its class and message.
 fn uncaught(class: &'static str, message: String) -> StoreError {
     DomainError::uncaught(class, message).into()
 }
 
 /// The exact package's tool, or `None` when the package has no runtime or its runtime refuses the
-/// tool. `package_tool_permanently_refused` is read
-/// after that `try`, so its refusal escapes as Python's `PackageRuntimeError`, a `ValueError`.
+/// tool. `package_tool_permanently_refused` is read after that, so its refusal escapes as a runtime
+/// error.
 ///
-/// Each tool is materialized once per owner and kept (`_tools`, keyed by the exact package
-/// identity and tool name), and the runtime bytes it reads are kept for its siblings
-/// (`_runtime_payloads`, the last 16 packages), all under `_tools_lock` ([`AuthorityStore::tool_cache`]).
+/// Each tool is materialized once per owner and kept, keyed by the exact package identity and
+/// tool name, and the runtime bytes it reads are kept for its siblings (the last 16 packages)
+/// ([`AuthorityStore::tool_cache`]).
 pub(super) fn package_tool(
     store: &AuthorityStore,
     entry: &sylvia_domain::authority::PackageLockEntry,
@@ -237,7 +228,7 @@ pub(super) fn package_tool(
     })
 }
 
-/// The materialization `_package_tool` makes from a package's runtime bytes.
+/// The materialization of a package's runtime bytes.
 fn materialize_tool(
     entry: &sylvia_domain::authority::PackageLockEntry,
     declaration: &sylvia_domain::package_library::ToolDeclaration,
@@ -350,7 +341,7 @@ pub(super) fn optional_dm_structured_plan(
     }
 }
 
-/// Python's `set` of hashable JSON identities: membership as Python's `==` and hash give it.
+/// Membership in a set of JSON identities, compared by value.
 fn contains(seen: &[Json], value: &Json) -> bool {
     seen.iter().any(|known| same_value(known, value))
 }
@@ -500,7 +491,7 @@ pub(super) fn campaign_setting_knowledge(
             return Err(rejected("Campaign Setting knowledge binding is stale"));
         }
         // Read the equivalent current artifact without rewriting the accepted Plan, historical
-        // lock, Builder handoff or previously pinned package.
+        // lock, Builder handoff or the package pinned before.
         content_sha256 = replacements[0].sha256().to_owned();
     }
     exact_setting_knowledge(store, (&package_id, &version, &content_sha256))
@@ -614,11 +605,9 @@ pub async fn campaign_knowledge_catalog_for_plan(
     store.call(move |store| knowledge_catalog(store, &id, &plan)).await
 }
 
-/// The actor-control metadata the exact locked primary package declares, read from its runtime
-/// (lane 2's `package_model_decision_boundary`).
-///
-/// Python reuses runtime bytes `_package_tool` cached for the catalog; a cached copy is the same
-/// immutable bytes, so reading them here gives the same answer.
+/// The actor-control metadata the exact locked primary package declares, read from its runtime.
+/// The catalog's cached runtime bytes are the same immutable bytes, so reading them here gives
+/// the same answer.
 pub fn decision_scope_declaration(
     store: &AuthorityStore,
     state: &sylvia_domain::authority::CampaignState,

@@ -1,7 +1,7 @@
 //! Copy a Plan's authored game state and place the selected party in its declared state location.
 //!
-//! Python copies values through `json.loads(canonical_json_bytes(...))`, which also sorts every
-//! object's keys; the port copies the same way, so key order matches.
+//! Values are copied through canonical JSON bytes, which also sorts every object's keys, so key
+//! order matches 0.4.1's.
 
 use crate::common::{canonical, rejected};
 use std::collections::BTreeMap;

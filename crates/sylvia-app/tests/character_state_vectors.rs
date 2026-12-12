@@ -1,10 +1,7 @@
-//! Compare sylvia_app's character rules and initial character state with the frozen Python, on
-//! SRD Lite's own declaration and starters (through lane 2's executor and evaluator), a
-//! synthetic declaration, SRD Lite's starting grants and schema bounds on
-//! `test_srd_starting_grants`' characters, and `test_character_rules`' own contracts and
-//! prepared programs.
-//!
-//! Regenerate with `tests/vectors/generate_character_state_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia_app's character rules and initial character state with 0.4.1's recorded
+//! answers, on SRD Lite's own declaration and starters, a synthetic declaration, SRD Lite's
+//! starting grants and schema bounds on the starting-grant characters, and the character rules'
+//! own contracts and prepared programs.
 
 use serde_json::json;
 use sylvia_app::character_rules::{prepare_character_rules, verify_character_rules};
@@ -282,8 +279,8 @@ fn character_state_matches_python() {
         let label = format!("synthetic {variant} {}", case["input"]);
         let states = [json!({"advancement": {"x": 1}}), json!({})];
         if case.get("row").is_some() {
-            // Differences row 41 (merge results in creation calculations): a `merge(...)`
-            // result's own missing key raises here, where Python's plain dict gives None.
+            // A `merge(...)` result's own missing key fails here, where 0.4.1 gave null
+            // (`differences.md`, merge results in creation calculations).
             row_cases += 1;
             let schema = synthetic.entity_state_schema.clone().unwrap();
             let calculations: Vec<Json> =
@@ -312,8 +309,7 @@ fn character_state_matches_python() {
         check_set(&label, &synthetic, &inputs[0], &inputs[1], &states, case, &mut failures);
     }
     assert!(row_cases > 0);
-    // 29, then 16 creation-time cases from the rules tests (lane 1 test audit, P8).
-    // and 3 guarded-index contract cases from test_ruleset_expression_collections (from lane 2).
+    // 29, then 16 creation-time cases from the rules tests and 3 guarded-index contract cases.
     assert_eq!(added, 48, "the starting-grant, creation, schema, contract and prepared cases");
     let shown: Vec<String> = failures.iter().take(6).map(|f| f.chars().take(1500).collect()).collect();
     assert!(failures.is_empty(), "{} differ: {:#?}", failures.len(), shown);

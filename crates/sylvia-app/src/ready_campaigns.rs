@@ -2,9 +2,8 @@
 //! (`ready_campaign_catalog`, `start_ready_campaign`, `customize_ready_campaign`).
 //!
 //! The selection runs over the owner with its errors read back as domain errors
-//! ([`DomainOwner`]), so `resolve_ready_campaign` can sort them by Python's class as its
-//! `except` clauses do. The start then calls the owner's async authority while the
-//! prepared-start fence is held.
+//! (`DomainOwner`), so `resolve_ready_campaign` can sort them by class. The start then calls the
+//! owner's async authority while the prepared-start fence is held.
 
 use crate::builder_references::{DomainOwner, OwnerError, ReferenceOwner};
 use crate::bundled_packages::BundledPackages;
@@ -39,13 +38,13 @@ use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::campaign_confirmation::ReadyStartWork;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
-/// `_entries()`'s bound on the packaged inventory.
+/// The bound on the packaged inventory.
 const INVENTORY_BYTE_LIMIT: usize = 1024 * 1024;
 
 /// The members of one inventory row.
 const ROW_KEYS: [&str; 4] = ["bindings", "id", "party", "plan_content_sha256"];
 
-/// The exceptions `resolve_ready_campaign` catches, by Python's class.
+/// The errors `resolve_ready_campaign` catches, by class.
 enum Caught {
     Os,
     Content,
@@ -260,7 +259,7 @@ fn player_declaration<O: SelectionOwner<Error = DomainError>>(
         .ok_or_else(stop_iteration)
 }
 
-/// A `str` argument Python would pass through to a checker that refuses it.
+/// A text argument; another type is refused.
 fn text<'a>(value: &'a Json, what: &str) -> DomainResult<&'a str> {
     value.as_str().ok_or_else(|| DomainError::type_error(format!("{what} must be a string")))
 }
@@ -443,7 +442,7 @@ fn check_plan_copy_path(storage_root: &Path, target: &Path) -> DomainResult<()> 
     })
 }
 
-/// `except CommandRejected`, by Python's class.
+/// Whether `error` is a `CommandRejected` refusal.
 fn is_command_rejected(error: &DomainError) -> bool {
     matches!(
         error.python_class(),
@@ -487,7 +486,7 @@ fn copy_ready_plan(
             output.sync_all()
         })();
         if let Err(error) = written {
-            // Python's `with` closes the file; `delete=False` leaves it, as here.
+            // The temporary file is left, not deleted.
             return Err(crate::workspace_files::os_error(&error, &temporary));
         }
         let linked = check_plan_copy_path(storage_root, &target).and_then(|()| {
@@ -533,8 +532,8 @@ struct Prepared {
     markdown: String,
 }
 
-/// `_start_ready_campaign`'s first half, on the store thread: the party resolved and
-/// materialized, and its preparation checked.
+/// The first half of a start, on the store thread: the party resolved and materialized, and its
+/// preparation checked.
 fn prepare(
     store: &AuthorityStore,
     bundled: &BundledPackages,
@@ -572,7 +571,7 @@ fn prepare(
     })
 }
 
-/// `hashlib.sha256(value.encode()).hexdigest()[:24]`.
+/// The first 24 hex digits of the SHA-256 of `value`.
 fn suffix(value: &str) -> String {
     sha256_hex(value.as_bytes())[..24].to_owned()
 }
@@ -720,7 +719,6 @@ async fn start_held(
     }
     // The owner retains the accepted Plan in SQLite. Files are independent convenience copies;
     // ordinary reopening and first play use the accepted content even after interrupted file IO.
-    // Two small files, written as Python writes them, on this task.
     copy_ready_plan(storage_root, &campaign_id, &prepared.payload, &prepared.markdown)?;
     let mut timing = JsonMap::new();
     timing.insert("resolve_party".into(), Json::from(milliseconds(resolved - started)));
@@ -736,7 +734,7 @@ async fn start_held(
     Ok(reply)
 }
 
-/// `(perf_counter() - started) * 1000`.
+/// A duration in milliseconds.
 fn milliseconds(duration: std::time::Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
 }

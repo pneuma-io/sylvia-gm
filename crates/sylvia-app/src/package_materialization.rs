@@ -1,6 +1,6 @@
 //! Deterministically materialize normalized package drafts through one admitted seam.
 //!
-//! The archive is written with CPython `zipfile`'s exact bytes
+//! The archive is written with the exact ZIP bytes 0.4.1 wrote
 //! (`sylvia_domain::package_archive::zipfile_write`): its SHA-256 identifies bundled installs
 //! and is stored with every staged package.
 
@@ -36,7 +36,7 @@ pub struct NormalizedPackageDraft {
 }
 
 impl NormalizedPackageDraft {
-    /// `NormalizedPackageDraft(record, payloads)` with Python's default `format_version=3`.
+    /// A draft from its record and payloads; format version 3 is the default.
     pub fn new(record: JsonMap, payloads: Payloads, format_version: i64) -> Self {
         Self { record, payloads, format_version }
     }
@@ -65,8 +65,8 @@ fn value(message: &str) -> DomainError {
     DomainError::value(message)
 }
 
-/// The two fields `snapshot_record` reads from its `primary` and `settings`: Python passes either
-/// manifests or lock entries.
+/// The two fields a snapshot record reads from its `primary` and `settings`: manifests or lock
+/// entries.
 pub trait SnapshotIdentity {
     fn package_id(&self) -> &str;
     fn version(&self) -> &str;
@@ -155,7 +155,7 @@ pub fn snapshot_record<P: SnapshotIdentity, S: SnapshotIdentity>(
     result
 }
 
-/// `participant_schema_sha256(...)` on the draft's own values, as Python passes them.
+/// The participant schema hash of the draft's own values.
 fn participant_schema_hash(raw: &JsonMap, schema: &Json) -> DomainResult<String> {
     let entity_state_schema = raw.get("entity_state_schema").filter(|value| !value.is_null());
     let empty = Json::Array(Vec::new());

@@ -1,10 +1,8 @@
-//! Manual Retry and redirected narration against Python
-//! (`tests/vectors/narration_retry/narration_retry_runs.json`, written by
-//! `generate_narration_retry_runs.py`): every step replayed through
+//! Manual Retry and redirected narration against 0.4.1: every step replayed through
 //! `sylvia_app::authority::narration_attempts` on the same base, each answer and each attempt's
-//! cancel count compared with Python's, then the final database row for row and table for table.
-//! A Retry's narrator follows the recorded script. Interruption identities are compared by order
-//! of first appearance (Python's generator counts them; the Rust owner's are random).
+//! cancel count compared with 0.4.1's, then the final database row for row and table for table. A
+//! Retry's narrator follows the recorded script. Interruption identities are compared by order of
+//! first appearance (0.4.1's generator counts them; the Rust owner's are random).
 
 use flate2::read::GzDecoder;
 use serde_json::json;

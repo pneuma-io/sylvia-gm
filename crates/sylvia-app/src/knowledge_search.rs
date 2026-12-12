@@ -1,11 +1,8 @@
-//! Ranking ephemeral references from admitted campaign bytes, with no parallel search store:
-//! `knowledge_terms`, `KnowledgeReference`, `bounded_search_page` and `rank_references`.
+//! Ranking ephemeral references from admitted campaign bytes, with no parallel search store.
 //!
-//! Words are Python's `re.findall(r"[^\W_]+(?:['’][^\W_]+)?", value.casefold())`: runs of
-//! `str.isalnum()` characters, optionally joined once by an apostrophe, on Python's casefold.
-//! Scores are Python's floats. Python sums some of them over a `set`, whose order follows the
-//! string hash; here they are summed in sorted term order. Only an exact tie between two scores
-//! could ever tell the orders apart.
+//! Words are runs of alphanumeric characters (`[^\W_]+(?:['’][^\W_]+)?`), optionally joined once
+//! by an apostrophe, after Unicode case folding. Some scores are summed in sorted term order;
+//! only an exact tie between two scores could tell that from 0.4.1's hash order.
 
 use crate::common::rejected_with;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -14,7 +11,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::{DomainError, DomainResult};
 
-/// `_STOP_WORDS`, sorted for a binary search.
+/// The stop words, sorted for a binary search.
 const STOP_WORDS: &[&str] = &[
     "a", "about", "an", "and", "are", "as", "at", "be", "been", "being", "by", "can", "could", "current",
     "did", "do", "does", "for", "from", "had", "has", "have", "he", "her", "here", "hers", "him", "his",
@@ -52,7 +49,7 @@ fn is_stop_word(word: &str) -> bool {
     word.len() <= LONGEST_STOP_WORD && STOP_WORDS.binary_search(&word).is_ok()
 }
 
-/// Where [`Words`] is in Python's `[^\W_]+(?:['’][^\W_]+)?`.
+/// Where [`Words`] is in `[^\W_]+(?:['’][^\W_]+)?`.
 #[derive(Clone, Copy)]
 enum Place {
     /// Between words.
@@ -65,9 +62,8 @@ enum Place {
     Second,
 }
 
-/// The words of a folded character stream, matched as Python's leftmost, greedy `findall`
-/// matches them, each passed on (stop words dropped, `'s` and `’s` removed) from one reused
-/// buffer.
+/// The words of a folded character stream, matched leftmost and greedy, each passed on (stop
+/// words dropped, `'s` and `’s` removed) from one reused buffer.
 struct Words<F> {
     word: String,
     place: Place,

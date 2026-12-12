@@ -333,7 +333,7 @@ pub(super) async fn finalize_prepared(
         &Json::Object(settled.plan_content.clone()),
     )
     .await?;
-    // Python's third excerpt, for a missing plan file, cannot happen: the text is always given.
+    // A third excerpt, for a missing plan file, cannot happen: the text is always given.
     let excerpt = if settled.prepared_selection {
         "Selected bundled prepared Campaign Plan."
     } else {

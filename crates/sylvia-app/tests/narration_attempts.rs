@@ -1,10 +1,8 @@
-//! The narration attempt lifecycle against Python
-//! (`tests/vectors/narration_attempt/narration_attempt_runs.json`, written by
-//! `generate_narration_attempt_runs.py`): every step of every owner phase replayed through
+//! The narration attempt lifecycle against 0.4.1: every step of every owner phase replayed through
 //! `sylvia_app::authority::narration_attempts` on the same base database, each outcome and each
-//! attempt's cancel count compared with Python's, then the final database row for row.
+//! attempt's cancel count compared with 0.4.1's, then the final database row for row.
 //!
-//! Interruption identities are random on both owners (Python's generator counts them instead), so
+//! Interruption identities are random on both owners (0.4.1's generator counts them instead), so
 //! both sides' are compared by order of first appearance in the run: the n-th identity either
 //! returns becomes `interruption-#n` in its outcomes and in its final rows.
 
@@ -154,7 +152,7 @@ fn normalized(text: &str, interruptions: &[String]) -> String {
     text
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing a database with 0.4.1's.
 fn table_rows(path: &Path, interruptions: &[String]) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection

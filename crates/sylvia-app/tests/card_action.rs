@@ -1,8 +1,7 @@
-//! A player's click on a saved result card's button against Python
-//! (`tests/vectors/card_action/card_action_runs.json`, written by
-//! `generate_card_action_runs.py`): every step of Python's `player_action` with a `result_card`
-//! source, replayed through `sylvia_app::authority::direct_actions::player_action` in order
-//! (one while the GM session holds campaign work), then the final database row for row.
+//! A player's click on a saved result card's button against 0.4.1: every step of 0.4.1's
+//! `player_action` with a `result_card` source, replayed through
+//! `sylvia_app::authority::direct_actions::player_action` in order (one while the GM session holds
+//! campaign work), then the final database row for row.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -43,7 +42,7 @@ fn failure(error: ActionError) -> Json {
         ActionError::Domain(DomainError::Rejected { error_type, code, message, .. }) => {
             json!({"error": error_type, "code": code, "message": message})
         }
-        // An exception Python's owner does not catch: no code of its own.
+        // An exception 0.4.1 does not catch: no code of its own.
         ActionError::Domain(DomainError::Uncaught { error_type, message }) => {
             json!({"error": error_type, "code": null, "message": message})
         }
@@ -119,7 +118,7 @@ async fn step(handle: &StoreHandle, owner_id: &str, request_json: &Json) -> Json
     }
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing a database with 0.4.1's.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection

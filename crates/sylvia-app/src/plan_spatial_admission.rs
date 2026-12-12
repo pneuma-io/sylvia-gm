@@ -1,7 +1,5 @@
 //! Validate explicitly authored Plan scenes selected by declared tactical surfaces, and explain
 //! offset multi-cell props.
-//!
-//! `_plan_state` is `plan_state_admission::plan_state`.
 
 use crate::plan_state_admission::plan_state;
 use crate::tactical_grid::{resolve_surface_source, NoParticipant};
@@ -14,7 +12,7 @@ use sylvia_engine::spatial::{admit_spatial_scene, SpatialError};
 
 const MAP_RENDERERS: [&str; 2] = ["tactical_grid", "coordinate_map"];
 
-/// The surface's source as Python holds it: `None` or a mapping.
+/// The surface's source: `null` or a mapping.
 pub(crate) fn source_of(surface: &SurfaceDeclaration) -> Json {
     surface.source.clone().map(Json::Object).unwrap_or(Json::Null)
 }

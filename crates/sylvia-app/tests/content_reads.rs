@@ -1,10 +1,9 @@
-//! The GM context's content reads against Python (`tests/vectors/content_reads/
-//! content_read_runs.json`, written by `generate_content_read_runs.py`): every
-//! `ruleset_gm_operating_guide`, `catalog` (with and without `include_unexposed`),
-//! `model_context_owner`, `campaign_knowledge_catalog` and `campaign_knowledge_catalog_for_plan`
-//! read on four Python-made profiles must be Python's value, in Python's order, or Python's
-//! refusal. Each catalog tool is compared by what the model and the player see of it, and by
-//! whether its player-action checker and previewer exist.
+//! The GM context's content reads against 0.4.1 (`tests/vectors/content_reads/
+//! content_read_runs.json`): every `ruleset_gm_operating_guide`, `catalog` (with and without
+//! `include_unexposed`), `model_context_owner`, `campaign_knowledge_catalog` and
+//! `campaign_knowledge_catalog_for_plan` read on four recorded profiles must be 0.4.1's value,
+//! in its order, or its refusal. Each catalog tool is compared by what the model and the player
+//! see of it, and by whether its player-action checker and previewer exist.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -30,10 +29,10 @@ fn base(name: &str) -> Vec<u8> {
     bytes
 }
 
-/// #571's No Ruleset guide in place of Python's, where Python's read gave it: the 0.4.1 guide
+/// The current No Ruleset guide in place of 0.4.1's, where 0.4.1's read gave it: the 0.4.1 guide
 /// (checked by its SHA-256, so nothing else is replaced) gains the party, notes,
 /// out-of-character and opening paragraphs, and, since these profiles' No Ruleset campaigns have
-/// no Player Character record, the one-time party capture. Every other outcome is Python's.
+/// no Player Character record, the one-time party capture. Every other outcome is 0.4.1's.
 fn intended_guide(outcome: &Json) -> Json {
     const PYTHON_GUIDE_SHA256: &str = "222ec9f8e4eea1ba5755bd738417140006daded0860a1beea0bbd08edabaab39";
     match outcome["ok"].as_str() {
@@ -170,7 +169,7 @@ async fn content_reads_match_python() {
                 .map(Json::Object),
             ),
         };
-        // As text: object equality ignores key order, and Python's order is part of the value.
+        // As text: object equality ignores key order, and the order is part of the value.
         let (got_text, want_text) = (got.to_string(), intended_guide(&run["outcome"]).to_string());
         if got_text != want_text {
             failures.push(format!(
@@ -190,8 +189,8 @@ async fn content_reads_match_python() {
         runs.len(),
         failures.join("\n")
     );
-    // Riichi's catalogs are the ones Python fills: both campaigns with every tool listed, and its
-    // DM campaigns with the admitted tools.
+    // Riichi's catalogs are the filled ones: both campaigns with every tool listed, and its DM
+    // campaigns with the admitted tools.
     let filled = runs
         .iter()
         .filter(|run| {

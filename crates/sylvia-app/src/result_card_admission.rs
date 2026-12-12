@@ -100,7 +100,7 @@ fn equation_issues(equation: Option<&Json>, path: &str) -> Vec<RulesetDiagnostic
         .collect()
 }
 
-/// Python truthiness of a JSON value.
+/// Whether a JSON value is truthy: not null, false, zero or empty.
 fn truthy(value: &Json) -> bool {
     match value {
         Json::Null => false,

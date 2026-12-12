@@ -1,13 +1,10 @@
 //! Builder's format repair of a failed import.
 //!
 //! - Inspection: whether a failed selection is a safely readable archive Builder can repair, and
-//!   its bounded diagnostics (`inspect_repair_source` with `_read_selected_source`,
-//!   `_folded_portable_name`, `_read_safe_zip`, `_diagnostic`, `_plan_identity`, `_json_object`
-//!   and `_validate_plan_source`).
+//!   its bounded diagnostics (`inspect_repair_source`).
 //! - Staging: one editable copy under the chat's `repair-draft` (`stage_repair_copy`).
 //! - Materializing: the edited draft read back, bounded, and admitted as packages or as a whole
-//!   Plan with its snapshot, without publishing (`materialize_repair_draft` with
-//!   `_read_draft_files`, `_package_drafts`, `_materialize_packages` and `_plan_result`).
+//!   Plan with its snapshot, without publishing (`materialize_repair_draft`).
 
 use crate::bundled_packages::BundledPackages;
 use crate::package_library::validate_admitted_package_runtimes;
@@ -51,7 +48,6 @@ const EXPANDED_BYTE_LIMIT: u64 = 128 * 1024 * 1024;
 const MEMBER_BYTE_LIMIT: u64 = 64 * 1024 * 1024;
 const MEMBER_COUNT_LIMIT: usize = 4096;
 
-/// `RepairKind`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RepairKind {
     Package,
@@ -112,7 +108,7 @@ fn folded_portable_name(name: &str) -> DomainResult<String> {
 }
 
 /// Bounded regular members read into memory, never extracted. A file that is not a readable ZIP is
-/// a `ValueError`; a damaged member keeps the `zipfile` class Python raises while reading it.
+/// a value error; a damaged member keeps its ZIP error class.
 fn read_safe_zip(data: &[u8]) -> DomainResult<BTreeMap<String, Vec<u8>>> {
     let unreadable = |error: DomainError| match error.python_class() {
         "OSError" | "BadZipFile" => DomainError::value("Repair source is not a readable ZIP archive"),
@@ -229,8 +225,8 @@ fn validate_plan_source(files: &BTreeMap<String, Vec<u8>>, bundled: &BundledPack
     load_reusable_campaign_plan(&temporary.path, &identity, None, bundled).map(drop)
 }
 
-/// The errors `inspect_repair_source` reports as the source's diagnostics:
-/// `except (CommandRejected, KeyError, OSError, UnicodeError, ValueError)`.
+/// The errors [`inspect_repair_source`] reports as the source's diagnostics: refusals, key, file
+/// system, Unicode and value errors.
 fn repairable(error: &DomainError) -> bool {
     let class = error.python_class();
     error.is_value_error()
@@ -475,8 +471,8 @@ fn read_draft_files(workspace: &Path, root: &Path) -> DomainResult<BTreeMap<Stri
     Ok(files)
 }
 
-/// `dependency.get("id") not in package_ids`: a string's membership; an unhashable identity is
-/// Python's `TypeError`.
+/// Whether a dependency's `id` is missing from `package_ids`; a list or object identity is a type
+/// error.
 fn not_in(identity: Option<&Json>, package_ids: &BTreeSet<String>) -> DomainResult<bool> {
     match identity {
         Some(Json::String(text)) => Ok(!package_ids.contains(text)),

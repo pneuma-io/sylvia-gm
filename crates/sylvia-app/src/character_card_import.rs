@@ -1,8 +1,8 @@
 //! Bounded Character Card V1/V2/V3 JSON and PNG conversion into an unbound character profile, with
 //! no prompt execution or asset fetching.
 //!
-//! - [`preview_character_card`]: the card read and mapped, with Python's checks in Python's
-//!   order and its conversion report.
+//! - [`preview_character_card`]: the card read and mapped, with its checks in a fixed order and
+//!   its conversion report.
 //! - [`save_character_card_import`]: the original kept once under `character-card-imports`,
 //!   then the profile saved.
 //! - [`stage_card_preview`] and [`confirm_card_preview`]: the desktop's two steps, a captured
@@ -35,7 +35,7 @@ const COMMON: [&str; 6] = ["name", "description", "personality", "scenario", "fi
 const V2_TEXT: [&str; 5] =
     ["creator_notes", "system_prompt", "post_history_instructions", "creator", "character_version"];
 
-/// A field's Python type in `_check`: `float` is any number (not `bool`).
+/// A field's type in the checks: `Float` is any number (not `bool`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Str,
@@ -680,7 +680,8 @@ fn write_synced(path: &Path, data: &[u8], exclusive: bool) -> DomainResult<()> {
     written.map_err(|error| os_error(&error, path))
 }
 
-/// `{**saved.catalog_payload(), "import_source_sha256": ..., "conversion_preview": ...}`.
+/// The saved profile's catalog payload, with the import source's SHA-256 and the conversion
+/// preview.
 fn imported_payload(
     saved: &crate::character_profiles::CharacterProfile,
     digest: &str,
@@ -779,7 +780,7 @@ fn retire_pending_preview(storage_root: &Path, digest: &str, source: &[u8]) -> D
     std::fs::remove_file(&target).map_err(|error| os_error(&error, &target))
 }
 
-/// `except (OSError, ValueError, CommandRejected)`, by Python's class.
+/// Whether a retirement failure is skipped: a file system, value or refusal error.
 fn retirement_skipped(error: &DomainError) -> bool {
     error.is_value_error()
         || matches!(

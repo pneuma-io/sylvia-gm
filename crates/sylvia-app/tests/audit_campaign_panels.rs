@@ -1,9 +1,8 @@
-//! Campaign panels that `campaign_panel_runs.json` does not reach, against Python's owner (lane 1
-//! test audit, `docs/rust-port/test-audit/lane-1.md`, gaps AB and Y):
-//! `tests/vectors/audit_campaign_panels/audit_campaign_panel_runs.json`, written by
-//! `generate_audit_campaign_panel_runs.py`, replayed as `campaign_panels.rs` replays that file: a
-//! Ruleset-authored starting layout projected on a reopened database, and a mechanic-owned
-//! inventory (available and held back) that never brings back the fallback inventory panel.
+//! Campaign panels that `campaign_panel_runs.json` does not reach, against 0.4.1:
+//! `tests/vectors/audit_campaign_panels/audit_campaign_panel_runs.json`, replayed as
+//! `campaign_panels.rs` replays that file: a Ruleset-authored starting layout projected on a
+//! reopened database, and a mechanic-owned inventory (available and held back) that never brings
+//! back the fallback inventory panel.
 
 use flate2::read::GzDecoder;
 use serde_json::json;

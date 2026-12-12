@@ -1,21 +1,20 @@
 //! Resolve a Ruleset's card declarations once, when its mechanic produces a result.
 //!
-//! Every failure Python raises here (`ValueError`, `KeyError` inside an equation) ends in a
-//! `None` card or label, or in skipping an optional row, so one unit error type stands for them.
-//! The inputs are JSON (the mechanic's parameters and its `_json_safe` public context), where
-//! Python's `TypeError` paths cannot arise.
+//! Every failure here ends in a `None` card or label, or in skipping an optional row, so one unit
+//! error type stands for them. The inputs are JSON (the mechanic's parameters and its JSON-safe
+//! public context), where no type errors can arise.
 
 use sylvia_base::text::strip;
 use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::canonical_payload_is_safe;
 use sylvia_engine::ruleset::data_ops::str_is_alnum;
 
-/// Python's `ValueError` (or the equation's `KeyError`).
+/// An invalid card declaration or value.
 struct Invalid;
 
 type Card<T> = Result<T, Invalid>;
 
-/// `{"parameters": parameters, "context": public_context}`.
+/// The values a card reads: the parameters and the public context.
 struct Values<'a> {
     parameters: &'a JsonMap,
     context: &'a JsonMap,
@@ -90,8 +89,8 @@ fn public_value<'v>(path_value: &Json, values: &Values<'v>) -> Card<&'v Json> {
             current = map;
         }
     }
-    // A bare root names the whole mapping. Every caller then refuses it (`_scalar` takes no
-    // mapping and rows must be a list), so it is refused here.
+    // A bare root names the whole mapping. Every caller then refuses it (a scalar takes no mapping
+    // and rows must be a list), so it is refused here.
     value.ok_or(Invalid)
 }
 
@@ -123,7 +122,7 @@ fn value(source: &Json, values: &Values<'_>) -> Card<Json> {
     }
 }
 
-/// `row.get(key, False)`, which Python requires to be a bool.
+/// The row's optional bool, `false` by default; another type is invalid.
 fn optional_bool(row: &JsonMap, key: &str) -> Card<bool> {
     match row.get(key) {
         None => Ok(false),

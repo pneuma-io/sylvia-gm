@@ -1,8 +1,7 @@
 //! Read-only character constraints for the bounded Ruleset runtime.
 //!
-//! `validate_character_rules` admits a program through lane 2's
-//! `sylvia_engine::ruleset::validate_effects`; `prepare_character_rules` and
-//! `verify_character_rules` run it with lane 2's `sylvia_engine::exec::execute_effects`.
+//! `validate_character_rules` admits a program through the engine's effect validation;
+//! `prepare_character_rules` and `verify_character_rules` run it with the engine's executor.
 
 use sylvia_base::text::INT_RANGE_MESSAGE;
 use sylvia_base::yaml::Data;
@@ -46,8 +45,8 @@ fn is_local(text: &str) -> bool {
     })
 }
 
-/// A JSON value as `json.loads` gives it to the runtime validator. An integer beyond `i64` is
-/// refused by the engine's declared limit (differences row 5).
+/// A JSON value as the runtime validator reads it. An integer beyond `i64` is refused by the
+/// engine's declared limit (`differences.md`).
 fn to_data(value: &Json) -> DomainResult<Data> {
     Ok(match value {
         Json::Null => Data::None,
@@ -66,7 +65,7 @@ fn to_data(value: &Json) -> DomainResult<Data> {
     })
 }
 
-/// A built-in exception the runtime validator lets through, as the class Python raises.
+/// An unchecked engine failure, as its class.
 fn engine_error(error: EngineError) -> DomainError {
     match error.kind {
         ErrorKind::ValueError => DomainError::value(error.message),

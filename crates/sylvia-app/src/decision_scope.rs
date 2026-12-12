@@ -144,7 +144,7 @@ fn project_side_scope(
     }))
 }
 
-/// `value in control["player_values"]`, with Python's equality.
+/// Whether `value` is one of the control's `player_values`, compared by value.
 fn is_player_value(value: Option<&Json>, control: &JsonMap) -> bool {
     let value = value.unwrap_or(&Json::Null);
     control

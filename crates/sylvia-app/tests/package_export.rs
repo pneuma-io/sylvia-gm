@@ -1,8 +1,7 @@
-//! Package candidate exports against Python (`tests/vectors/package_export/package_export_runs.json`,
-//! written by `generate_package_export_runs.py`): every installed candidate of four Python-made
-//! profiles, and one that does not exist, through both forms (`export_package_candidate` on the
-//! store handle, and `export_package_candidate_on` inside one store call). Each result, or
-//! refusal, must be Python's, and the bytes written must be Python's archive, byte for byte.
+//! Package candidate exports against 0.4.1: every installed candidate of four recorded profiles,
+//! and one that does not exist, through both forms (`export_package_candidate` on the store handle,
+//! and `export_package_candidate_on` inside one store call). Each result, or refusal, must be
+//! 0.4.1's, and the bytes written must be 0.4.1's archive, byte for byte.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -76,7 +75,7 @@ async fn package_exports_match_python() {
                 "written_sha256": run["written_sha256"],
                 "written_bytes": run["written_bytes"],
             });
-            // The synchronous form, inside one store call as lane 1's selection owner calls it.
+            // The synchronous form, inside one store call as the selection owner calls it.
             let id = candidate_id.to_owned();
             let (sync_outcome, sync_written) = handle
                 .call(move |store| {

@@ -27,7 +27,7 @@ fn draft_id(draft: &NormalizedPackageDraft) -> DomainResult<String> {
     Ok(sylvia_domain::json_read::python_text(member(&Json::Object(draft.record.clone()), "id")?))
 }
 
-/// `draft.record["content_kind"] == kind`.
+/// Whether the draft's record has this `content_kind`.
 fn is_kind(draft: &NormalizedPackageDraft, kind: &str) -> bool {
     draft.record.get("content_kind").is_some_and(|value| value == kind)
 }
@@ -122,7 +122,7 @@ pub fn ruleset_copy<O: SelectionOwner>(
     retained_package_drafts(owner, candidate_id, false)
 }
 
-/// The `except` clauses around one source selection's read, by Python's class.
+/// The handlers around one source selection's read, by error class.
 enum Caught {
     /// "could not be read".
     Unreadable,
@@ -143,8 +143,7 @@ fn caught(error: &DomainError) -> Caught {
     }
 }
 
-/// The selection file's JSON: `json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
-/// parse_constant=_reject_constant)` and `_bounded_json_shape`.
+/// The selection file's JSON: UTF-8, unique members, no NaN or Infinity, and a bounded shape.
 fn selection_json(raw: &[u8]) -> DomainResult<Json> {
     let text = sylvia_base::text::utf8_decode(raw).map_err(crate::reusable_plans::unicode_error)?;
     let hooked =

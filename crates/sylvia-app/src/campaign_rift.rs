@@ -1,12 +1,10 @@
 //! Declarative selection and materialization for The Rift Awakening campaign. Party templates are
-//! Python's plain JSON values, read with Python's own failures for a malformed
-//! field.
+//! plain JSON values, read with a failure for each malformed field.
 //!
 //! In `sylvia-app` rather than `sylvia-domain`: it reads the bundled Rift Plan and template and
 //! runs the initial character state check and the starting world, which live here.
 //!
-//! The shipped template is Python's `_template()` (`importlib.resources`), cached per
-//! [`BundledPackages`] from `BundledSources::rift_party_template`.
+//! The shipped template is cached per [`BundledPackages`] from the bundled sources.
 
 use crate::bundled_packages::BundledPackages;
 use crate::campaign_starting_world::materialize_starting_world;
@@ -101,7 +99,7 @@ pub fn validate_rift_party_handoff(
     Ok(())
 }
 
-/// `len(set(values))`, with Python's `TypeError` for an unhashable value.
+/// The number of distinct values; a type error for a list or object.
 fn distinct_count(values: &[&Json]) -> DomainResult<usize> {
     let mut seen: Vec<&Json> = Vec::new();
     for value in values {
@@ -402,7 +400,7 @@ fn validated_party_selection<'a>(
     Ok((archetype, selected, required_ids))
 }
 
-/// `setting_data` as Python passes it on: a missing or `None` value is no data.
+/// The source's `setting_data`: a missing or `null` value is no data.
 fn setting_data_of(source: &Json) -> Option<&Json> {
     match get(source, "setting_data") {
         None | Some(Json::Null) => None,
@@ -455,8 +453,8 @@ fn participant(
     Ok((participant, Json::Object(state)))
 }
 
-/// `dict.update(other)` with Python's failures for a value that is not a mapping. A JSON object
-/// holds only text keys, so a pair with any other key is refused.
+/// Update `target` with `other`'s pairs; a value that is not a mapping or a list of pairs fails.
+/// A JSON object holds only text keys, so a pair with any other key is refused.
 fn dict_update(target: &mut JsonMap, other: &Json) -> DomainResult<()> {
     if let Json::Object(map) = other {
         for (key, value) in map {

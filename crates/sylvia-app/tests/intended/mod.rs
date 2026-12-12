@@ -1,8 +1,8 @@
-//! sylvia-app's recorded Python outcomes since values are read by type (#628).
+//! sylvia-app's recorded 0.4.1 outcomes since values are read by type.
 //!
-//! The vectors stay as Python recorded them. A case's outcome may differ from its recording in two
+//! The vectors stay as 0.4.1 recorded them. A case's outcome may differ from its recording in two
 //! ways only:
-//! - **An internal fault stays an internal fault.** Where Python raised a `KeyError`, `TypeError`,
+//! - **An internal fault stays an internal fault.** Where 0.4.1 raised a `KeyError`, `TypeError`,
 //!   `AttributeError` or `IndexError` that nothing catches, Rust raises one of those too, with
 //!   Sylvia's text (`differences.md` VP2). The owner answers its fixed internal-error text either
 //!   way. Each test asserts how many of its cases are such a pair.
@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::sync::OnceLock;
 
-/// The Python exceptions no caller catches: each is an internal fault.
+/// The 0.4.1 exceptions no caller catches: each is an internal fault.
 const INTERNAL: [&str; 4] = ["KeyError", "TypeError", "AttributeError", "IndexError"];
 
 thread_local! {
@@ -84,8 +84,8 @@ fn class_of(outcome: &Json) -> Option<&str> {
     }
 }
 
-/// For an internal-fault pair: the recorded outcome with the fault found in place of Python's
-/// (only the wrapped outcome, where the other recorded parts must still match).
+/// For an internal-fault pair: the recorded outcome with the fault found in place of 0.4.1's (only
+/// the wrapped outcome, where the other recorded parts must still match).
 fn with_fault(found: &Json, recorded: &Json) -> Json {
     if let (Json::Object(found_map), Json::Object(recorded_map)) = (found, recorded) {
         if let Some(key) = WRAPPERS.iter().find(|key| recorded_map.contains_key(**key)) {

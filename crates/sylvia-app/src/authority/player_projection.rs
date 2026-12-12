@@ -1,6 +1,4 @@
-//! The player's projection of a campaign, from `application/authority.py`:
-//! `AuthorityOwner.player_projection` and `player_projection_page`, with
-//! `_project_player_snapshot`, `_card_control_readiness` and `_interruption_saved_changes`.
+//! The player's projection of a campaign, whole or as a page.
 //!
 //! The projection is the campaign's player-safe chronology (safe thinking, TALK and tool cards
 //! with their buttons' current availability), then a pending mechanics choice, the live
@@ -24,8 +22,8 @@ use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
-/// The owner's in-memory state a projection reads (`_campaign_work_counts`, `_attempts` and
-/// `_provisional_projection`), taken before the store read.
+/// The owner's in-memory state a projection reads (work counts, attempts and the provisional
+/// projection), taken before the store read.
 struct Live {
     controls_idle: bool,
     provisional: Vec<PlayerProjection>,
@@ -116,8 +114,7 @@ pub async fn player_projection_page(
         .await?
 }
 
-/// A failure the readiness check reports as the button's reason: Python's `except
-/// CommandRejected` (and its subclasses).
+/// A failure the readiness check reports as the button's reason: a `CommandRejected` refusal.
 fn rejected_reason(failure: &Failure) -> Option<String> {
     match failure {
         Failure::Domain(DomainError::Rejected { error_type, message, .. })
@@ -294,9 +291,9 @@ fn interruption_saved_changes(
         .any(|action| action_ids.contains(&action.action_id) && action.status == ActionStatus::Committed))
 }
 
-/// `_project_player_snapshot(snapshot)`, after `_project_private_tool_inputs`. `full` is the
-/// snapshot itself when it is a complete one (a display snapshot reads one only for a Retry's
-/// saved changes).
+/// The player's projection of a snapshot, after its private tool inputs are projected. `full` is
+/// the snapshot itself when it is a complete one (a display snapshot reads one only for a
+/// Retry's saved changes).
 fn project(
     store: &AuthorityStore,
     work: &sylvia_store::work::CampaignWork,
@@ -313,7 +310,7 @@ fn project(
         && store.pending_mechanics_action(campaign_id)?.is_none();
     let mut tools: BTreeMap<(String, String), CatalogTool> = BTreeMap::new();
     if controls_available {
-        // `_catalog(campaign_id)`, with its transition check.
+        // The catalog, with its transition check.
         work.ensure_not_transitioning(campaign_id)?;
         for tool in super::content_reads::catalog_on(store, campaign_id, false, false)? {
             tools.insert((tool.package_id.clone(), tool.name.clone()), tool);

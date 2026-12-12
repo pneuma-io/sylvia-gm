@@ -110,7 +110,7 @@ pub fn validate_admitted_package_runtimes(admitted: &AdmittedPackageArchive) -> 
         let runtime_bytes = admitted.read_file(runtime_file)?;
         match validate_package_runtime(&manifest.package_id, &manifest.tools, &runtime_bytes) {
             Ok(()) => {
-                // The package half of the action guarantees' build-time check (#291).
+                // The package half of the action guarantees' build-time check.
                 let problems = crate::action_guarantees::package_problems(
                     &manifest.package_id,
                     &manifest.tools,
@@ -248,8 +248,8 @@ fn predicate_matches(predicate: &StatePredicate, state: &JsonMap) -> bool {
     matches != predicate.negated
 }
 
-/// No private Campaign Plan reads in a player-facing projection. Python's `kind in {...}` hashes
-/// the kind, so a list or object kind raises `TypeError`.
+/// No private Campaign Plan reads in a player-facing projection. A list or object kind is a type
+/// error.
 fn player_safe_source(source: &Json) -> DomainResult<bool> {
     let Some(source) = source.as_object() else { return Ok(false) };
     let kind = source.get("kind").unwrap_or(&Json::Null);

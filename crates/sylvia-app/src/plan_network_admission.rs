@@ -54,7 +54,7 @@ fn keys(graph: &JsonMap, field: &str) -> Vec<String> {
     graph.get(field).and_then(Json::as_object).map(|map| map.keys().cloned().collect()).unwrap_or_default()
 }
 
-/// `key in mapping` for a JSON value against text keys; Python hashes it first.
+/// Whether a JSON value is one of the text keys; a list or object is a type error.
 fn text_member(value: &Json, members: impl IntoIterator<Item = impl AsRef<str>>) -> DomainResult<bool> {
     match value {
         Json::Array(_) | Json::Object(_) => Err(py_unhashable(value)),

@@ -1,6 +1,4 @@
-//! Compare sylvia_app::plan_state_admission with the frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_plan_state_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia_app::plan_state_admission with 0.4.1's recorded answers.
 
 use serde_json::json;
 use sylvia_app::plan_state_admission::{validate_plan_state, validate_starting_declarations};

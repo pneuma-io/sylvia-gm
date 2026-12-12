@@ -1,12 +1,11 @@
-//! The application owner as the Builder's synchronous tools see it: `AuthorityOwner`'s methods
-//! the Builder calls, each one job on the store thread (`StoreHandle::call_blocking`).
+//! The application owner as the Builder's synchronous tools see it: the owner methods the Builder
+//! calls, each one job on the store thread (`StoreHandle::call_blocking`).
 //!
-//! Python's `AuthorityOwner` is a facade whose every method takes `_operation()` on its own; the
-//! Builder's tools call it from inside the turn. Here the turn holds the owner's operation and each
-//! method runs once on the store thread, so the generic `sylvia-app` code (`BuilderSourceSelection`,
-//! the materializers, `campaign_plan_sources`) runs unchanged over a [`BlockingStore`]. Call it
-//! only off the async runtime: from a Builder tool (which runs under `spawn_blocking`) or inside
-//! `spawn_blocking`.
+//! The Builder's tools call the owner from inside the turn, which holds the owner's operation, and
+//! each method runs once on the store thread, so the generic `sylvia-app` code
+//! (`BuilderSourceSelection`, the materializers, `campaign_plan_sources`) runs unchanged over a
+//! [`BlockingStore`]. Call it only off the async runtime: from a Builder tool (which runs under
+//! `spawn_blocking`) or inside `spawn_blocking`.
 
 use crate::builder_references::ReferenceOwner;
 use crate::campaign_library_selection::SelectionOwner;
@@ -133,7 +132,7 @@ impl PlanSnapshotOwner for BlockingStore {
     }
 }
 
-/// The `ValueError` classes a store rejection can carry back from lane 1's domain code.
+/// The value error classes a store rejection can carry back from the domain code.
 const VALUE_ERRORS: [&str; 7] = [
     "ValueError",
     "JSONDecodeError",

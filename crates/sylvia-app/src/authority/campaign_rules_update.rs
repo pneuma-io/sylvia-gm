@@ -1,14 +1,12 @@
-//! Explicit, value-preserving adoption of an installed campaign snapshot. `options`, `preview` and
-//! `adopt` are `AuthorityOwner`'s `campaign_rules_update_options`, `preview_campaign_rules_update`
-//! and `adopt_campaign_rules_update`.
+//! Explicit, value-preserving adoption of an installed campaign snapshot: the options, the
+//! preview and the adoption.
 //!
-//! This path never transforms saved values or resolves conflicts: `adopt` re-runs the preview
+//! This path never transforms saved values or resolves conflicts: adoption re-runs the preview
 //! inside the activation (its migration), refuses on any conflict or a changed preview, and
 //! otherwise returns the state unchanged through `activate_package_reviewed`.
 //!
-//! Python's equality of frozen JSON (`1 == 1.0 == True`) is kept with `py_eq` where the module
-//! compares JSON (schemas, panel sources and actions); declarations without JSON compare by
-//! their own fields.
+//! JSON is compared with `py_eq` (`1 == 1.0 == true`) where the module compares JSON (schemas,
+//! panel sources and actions); declarations without JSON compare by their own fields.
 
 use super::actions::ActionError;
 use crate::bundled_packages::BundledPackages;
@@ -236,8 +234,8 @@ fn offer_bundled_update(store: &AuthorityStore, bundled: &BundledPackages, campa
     Ok(())
 }
 
-/// `options` under its lane: installed exact closures with the same Ruleset and Setting
-/// ownership.
+/// The options under the campaign's lane: installed exact closures with the same Ruleset and
+/// Setting ownership.
 fn options_on(store: &AuthorityStore, campaign_id: &str) -> Outcome<JsonMap> {
     let current = store.current_package_lock(campaign_id)?;
     let current_manifests = manifests(store, &current.package_lock)?;
@@ -296,7 +294,7 @@ pub async fn campaign_rules_update_options(
     store.call(move |store| Ok(options_on(store, &id))).await?
 }
 
-// ---- `_removed_keys`, over loaded YAML (`Data`); structured content converts its JSON. ----
+// ---- Removed keys, over loaded YAML (`Data`); structured content converts its JSON. ----
 
 fn data_from_json(value: &Json) -> Data {
     match value {
@@ -314,7 +312,7 @@ fn data_from_json(value: &Json) -> Data {
     }
 }
 
-/// `str(key)` for a dict key.
+/// A dict key as text.
 fn key_text(key: &Data) -> String {
     match key {
         Data::None => "None".into(),
@@ -333,7 +331,7 @@ fn sequence(data: &Data) -> Option<&[Data]> {
     }
 }
 
-/// A `TypeError` for an unhashable item.
+/// A type error for an unhashable item.
 fn hashable_set(items: &[Data]) -> Outcome<Vec<&Data>> {
     if let Some(item) = items.iter().find(|item| !item.hashable()) {
         let name = match item {
@@ -403,7 +401,7 @@ fn removed_keys(
             references.retain(|reference| !options.retired_tools.contains(*reference));
         }
         if options.retain_references && all_strings && !references.is_empty() {
-            // `isinstance(new, Sequence)`: a string is one too, and `set(new)` its characters.
+            // A string is a sequence too, of its characters.
             let characters: Vec<Data>;
             let new_items = match new {
                 Data::Str(text) => {
@@ -445,7 +443,7 @@ fn removed_keys(
     Ok(())
 }
 
-/// Whether an error is a `ValueError` or `TypeError` (or a subclass Python's handler catches).
+/// Whether an error is a value or type error.
 fn value_or_type_error(error: &ActionError) -> Option<String> {
     let class = match error {
         ActionError::Domain(error) => error.python_class().to_owned(),
@@ -613,12 +611,11 @@ fn compare_structured(
 /// The reviewed changes to a tool's inputs, or `None` when anything else changed. Reviewed: model
 /// guidance (descriptions and Sylvia's annotations, `x-sylvia-gm-fact` and `x-sylvia-gm-role` among
 /// them, and an optional or defaulted input hidden from the model, `x-sylvia-gm-model-hidden`),
-/// narrowed or widened string choices, and three changes for #291: an input that is no longer
-/// required and a new optional input, which every earlier call still satisfies, and a bare object
-/// (or a list of them) given its typed shape, which may refuse an earlier call. No saved data holds
-/// such a call: the preview already requires a completed turn, no pending rules decision and no
-/// unfinished action sequence, so no saved tool arguments are checked or replayed against the new
-/// schema.
+/// narrowed or widened string choices, an input that stops being required and a new optional
+/// input, which every earlier call still satisfies, and a bare object (or a list of them) given
+/// its typed shape, which may refuse an earlier call. No saved data holds such a call: the preview
+/// already requires a completed turn, no pending rules decision and no unfinished action
+/// sequence, so no saved tool arguments are checked or replayed against the new schema.
 fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Option<Vec<&'static str>> {
     if (
         &incoming.name,
@@ -1074,7 +1071,7 @@ fn compare(
     reviewed
 }
 
-/// `_preview(owner, campaign_id, candidate_id)`, under the caller's lane.
+/// The preview, under the caller's lane.
 fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> Outcome<JsonMap> {
     let snapshot = store.snapshot(campaign_id)?;
     let current = store.current_package_lock(campaign_id)?;
@@ -1151,7 +1148,7 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
         }
         let reviewed = compare(prior, incoming, &mut report, &retired);
         if !reviewed.is_empty() {
-            // `{"package_id": ..., **Counter(reviewed)}`: each kind in first-seen order.
+            // The package, then a count of each kind in first-seen order.
             let mut item = JsonMap::new();
             item.insert("package_id".into(), package_id.as_str().into());
             for kind in &reviewed {
@@ -1216,8 +1213,7 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
             )?;
         }
     }
-    // `for package_id in new.keys() - old.keys()`: a set of strings, whose order follows the
-    // hash seed; sorted here (differences row NEXT).
+    // The added packages, sorted.
     let mut added: Vec<&String> =
         new.iter().map(|(id, _)| id).filter(|id| find(&old, id).is_none()).collect();
     added.sort();
@@ -1400,7 +1396,7 @@ pub async fn preview_campaign_rules_update(
     store.call(move |store| Ok(preview_on(store, &campaign, &candidate))).await?
 }
 
-/// `adopt_campaign_rules_update(...)`'s arguments.
+/// What an adoption names.
 #[derive(Debug, Clone)]
 pub struct RulesUpdateAdoption<'a> {
     pub campaign_id: &'a str,
@@ -1474,8 +1470,8 @@ mod tests {
         )
     }
 
-    /// #291: inputs that stop being required, new optional inputs, typed shapes for bare objects
-    /// and Sylvia's fact and role annotations are reviewed changes a saved campaign can take.
+    /// Inputs that stop being required, new optional inputs, typed shapes for bare objects and
+    /// Sylvia's fact and role annotations are reviewed changes a saved campaign can take.
     #[test]
     fn engine_action_input_changes_are_reviewed() {
         let before = schema(

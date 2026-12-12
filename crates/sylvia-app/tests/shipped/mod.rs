@@ -1,6 +1,6 @@
 //! The content 0.4.1 shipped, for sylvia-app's parity tests.
 //!
-//! Python's vectors were recorded on 0.4.1's shipped content, and the live tree moves on with each
+//! 0.4.1's vectors were recorded on 0.4.1's shipped content, and the live tree moves on with each
 //! package bump. The parity tests read the frozen copy in `tests/fixtures/shipped-0.4.1` (see its
 //! README), so a later change to the shipped content leaves them alone. Re-recording a vector that
 //! covers what ships now is described in `docs/rust-port/comparison-tool.md`.

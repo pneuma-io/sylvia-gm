@@ -1,8 +1,7 @@
 //! Bounded map drawings from queries made against the player's known physical scene.
 //!
-//! Python raises `ValueError` (or lets a `KeyError` through) where a preview cannot be drawn;
-//! its only caller, the player-action previewer, turns every one into no preview, so each is
-//! `Err(Unavailable)` here.
+//! Where a preview cannot be drawn, the only caller, the player-action previewer, shows no
+//! preview, so every such case is `Err(Unavailable)`.
 
 use sylvia_base::{Json, JsonMap};
 use sylvia_engine::spatial::SpatialEngine;

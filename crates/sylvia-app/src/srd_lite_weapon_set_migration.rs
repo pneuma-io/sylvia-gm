@@ -1,8 +1,8 @@
-//! Lite 0.2 to 0.3 migration for `AuthorityOwner.activate_package`.
+//! Lite 0.2 to 0.3 migration for package activation.
 //!
 //! The callback returns detached state. The activation transaction changes the pin and commits
 //! it atomically; this module never edits a live database. Saved state reaches it as untyped
-//! JSON, so Python's operator errors on a malformed value are raised with their text.
+//! JSON, so a malformed value's operator errors are raised with their text.
 
 use serde_json::json;
 use sylvia_base::{Json, JsonMap};
@@ -15,7 +15,7 @@ use sylvia_domain::value_ops::py_type_name;
 pub const PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
 pub const MIGRATION_ID: &str = "srd-lite-saved-weapon-sets-v1";
 
-/// `mapping.values()`, with Python's `AttributeError` for a value that is not a `dict`.
+/// A mapping's values; an attribute error for a value that is not an object.
 fn values_of(value: &mut Json) -> DomainResult<Vec<&mut Json>> {
     match value {
         Json::Object(map) => Ok(map.values_mut().collect()),
@@ -26,7 +26,7 @@ fn values_of(value: &mut Json) -> DomainResult<Vec<&mut Json>> {
     }
 }
 
-/// `[item + ":1" for item in sources if item in weapons]`.
+/// `item:1` for each source item that is a weapon.
 fn light_attack_items(sources: &Json, weapons: &Json) -> DomainResult<Json> {
     let mut items = Vec::new();
     for item in list_items(sources)? {

@@ -3,7 +3,7 @@
 //!
 //! This is presentation data, not a game engine. The caller supplies viewer identities from the
 //! admitted player-control scope, never from a renderer request or table data. Every refusal
-//! is Python's one `PieceTableError` message, so the order of the checks cannot show.
+//! is the one `PieceTableError` message, so the order of the checks cannot show.
 
 use std::collections::{BTreeSet, HashSet};
 use sylvia_base::text::strip;
@@ -60,7 +60,7 @@ fn label(value: Option<&Json>) -> Table<String> {
     }
 }
 
-/// `type(value) is int`.
+/// A JSON integer, never a bool or float.
 fn integer(value: Option<&Json>) -> Option<i64> {
     match value {
         Some(Json::Number(number)) if number.is_i64() || number.is_u64() => {

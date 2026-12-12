@@ -1,7 +1,4 @@
-//! Compare sylvia_app::builder_prompts with the frozen Python's `build_builder_system_prompt`.
-//!
-//! Regenerate with `tests/vectors/generate_builder_prompt_vectors.py` (needs the snapshot's
-//! Python).
+//! Compare sylvia_app::builder_prompts with 0.4.1's `build_builder_system_prompt`.
 
 mod intended;
 

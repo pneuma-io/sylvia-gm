@@ -1,9 +1,8 @@
 //! Deterministic archives for first-party declarative packages bundled with Sylvia GM.
 //!
-//! Python finds the package sources beside its source tree, or under PyInstaller's `_MEIPASS`.
-//! Here the caller names them in [`BundledSources`]; [`BundledSources::from_repository_root`] is
-//! the source-checkout layout. Archives are materialized once per [`BundledPackages`], as
-//! Python's `lru_cache` keeps them for the process.
+//! The caller names the package sources in [`BundledSources`];
+//! [`BundledSources::from_repository_root`] is the source-checkout layout. Archives are
+//! materialized once per [`BundledPackages`].
 
 pub use crate::bundled::index::{BundledPackages, BundledRiftAuthority, BundledSources};
 use crate::package_materialization::{
@@ -462,8 +461,8 @@ impl BundledPackages {
     }
 
     /// Caller-owned choices from the bundled content: the SRD Ruleset, the Severed Lands Setting,
-    /// then `bundled_plan_catalog()`. Validated once, as Python's `lru_cache` keeps a success; a
-    /// failure is raised again on the next call.
+    /// then `bundled_plan_catalog()`. Validated once, keeping only a success; a failure is raised
+    /// again on the next call.
     pub fn bundled_campaign_content_catalog(&self) -> DomainResult<Vec<JsonMap>> {
         if let Some(rows) = self.content_catalog.get() {
             return Ok(rows.clone());

@@ -1,7 +1,5 @@
-//! `tests/test_gm_hotfix_upgrade.py`'s rules-update situations against Python's owner (lane 1 test
-//! audit, `docs/rust-port/test-audit/lane-1.md`, gap U): `tests/vectors/audit_rules_update/
-//! audit_rules_update_runs.json`, written by `generate_audit_rules_update_runs.py` beside
-//! `generate_rules_update_runs.py`, replayed as `rules_update.rs` replays that file (the same
+//! Rules-update situations against 0.4.1 (`tests/vectors/audit_rules_update/
+//! audit_rules_update_runs.json`), replayed as `rules_update.rs` replays that file (the same
 //! steps, plus `append`, one evidence message), each answer compared, then each final database
 //! row for row: only an initial literal false retires a contract, a saved pending queue makes
 //! the update incompatible without being rewritten, and string choices or guidance in a tool's
@@ -212,7 +210,7 @@ async fn hotfix_rules_updates_answer_as_pythons_owner() {
     let bundled =
         Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1))));
     let scenarios = record["scenarios"].as_array().unwrap();
-    // Six hotfix scenarios, then the eight published Lite closures (gap U).
+    // Six hotfix scenarios, then the eight published Lite closures.
     assert_eq!(scenarios.len(), 14);
     let mut failures = Vec::new();
     for scenario in scenarios {
@@ -371,12 +369,11 @@ fn open_plain(path: &Path) -> (StoreHandle, StoreThread) {
     StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap()
 }
 
-/// Gap L's open part against Python (`audit_rules_update/audit_rules_update_portable_runs.json`,
-/// written by `generate_audit_rules_update_portable_runs.py`): `level-up`, an SRD Lite level-up
-/// earned after an adopted update and kept when the original rules are adopted back; `portable`, a
-/// compatible update's Plan consumers read before, from a backup and after a recovery (Rust's own
-/// export, backup and recovery), and the adoption replaying. Each answer must be Python's, and each
-/// resulting database Python's, row for row.
+/// Portable rules updates against 0.4.1 (`audit_rules_update/audit_rules_update_portable_runs.json`):
+/// `level-up`, an SRD Lite level-up earned after an adopted update and kept when the original
+/// rules are adopted back; `portable`, a compatible update's Plan consumers read before, from a
+/// backup and after a recovery (Rust's own export, backup and recovery), and the adoption
+/// replaying. Each answer must be 0.4.1's, and each resulting database 0.4.1's, row for row.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rules_updates_survive_play_backup_export_and_recovery() {
     let vectors = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/audit_rules_update");

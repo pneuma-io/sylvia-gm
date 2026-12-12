@@ -1,14 +1,12 @@
-//! Mechanics that change live characters against Python (`tests/vectors/participant_mutations/
-//! participant_mutation_runs.json`, written by `generate_participant_mutation_runs.py`): SRD
-//! Lite's awards and confirmed level-ups on five campaigns, replayed through
-//! `sylvia_app::authority::actions::{execute_action, resolve_mechanics_choice}` in order.
+//! Mechanics that change live characters against 0.4.1: SRD Lite's awards and confirmed level-ups
+//! on five campaigns, replayed through `sylvia_app::authority::actions::{execute_action,
+//! resolve_mechanics_choice}` in order.
 //!
 //! The base is built here ([`installed_base`]): the fresh seed, the bundled SRD Lite archive
-//! installed through the ported `install_package_archive` (every table's digest must be the one
-//! Python's install left), then the campaigns' setup rows Python's owner wrote. Each receipt,
-//! awaiting-choice receipt or refusal must be Python's (with the generator's direct SQL steps run
-//! the same way); each table the run changes must end with Python's rows, and every other table
-//! as the base has it.
+//! installed through `install_package_archive` (every table's digest must be the one 0.4.1's
+//! install left), then the campaigns' setup rows that 0.4.1 wrote. Each receipt, awaiting-choice
+//! receipt or refusal must be 0.4.1's (with the generator's direct SQL steps run the same way);
+//! each table the run changes must end with 0.4.1's rows, and every other table as the base has it.
 
 mod installed_base;
 
@@ -77,7 +75,7 @@ fn failure(error: ActionError) -> Json {
 }
 
 /// The generator's `owned` step: the store's `mechanic_mutations_are_owned` for one participant
-/// replacement, called directly. A failure is recorded as Python's `getattr(error, "code", None)`
+/// replacement, called directly. A failure is recorded as 0.4.1's `getattr(error, "code", None)`
 /// gives it: only the authority classes carry a code.
 async fn owned_check(handle: &StoreHandle, command: &Json) -> Json {
     let text = |key: &str| command[key].as_str().unwrap().to_owned();

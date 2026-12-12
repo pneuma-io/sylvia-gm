@@ -17,7 +17,7 @@ use sylvia_domain::json_read::member;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::canonical_json_bytes;
 
-/// The declarations file `_world_draft` writes when the author supplied none.
+/// The declarations file the world draft writes when the author supplied none.
 const DECLARATIONS_PATH: &str = "content/content-declarations.json";
 
 /// The authored world files indexed, without inventing mechanics or completion claims.

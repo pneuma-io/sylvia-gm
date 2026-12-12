@@ -1,7 +1,7 @@
 //! The Builder agent's hard-coded tool definitions, in OpenAI function-calling JSON Schema form.
 //!
-//! The definitions are model-read, so they are data here: `builder_tools.json`, exported from
-//! the Python values by `generate_builder_tools.py` with every object's keys in Python's order.
+//! The definitions are model-read, so they are data here: `builder_tools.json`, every object's
+//! keys in 0.4.1's order.
 
 use std::sync::OnceLock;
 use sylvia_base::{json, Json};
@@ -94,7 +94,7 @@ mod tests {
             ]
         );
         assert_eq!(interview_tool_definitions().iter().map(name).collect::<Vec<_>>(), ["ask_question"]);
-        // Each is a function tool with an object schema, as Python declares it.
+        // Each is a function tool with an object schema.
         for tool in
             builder_tool_definitions().iter().chain(interview_tool_definitions()).chain(singles_json())
         {

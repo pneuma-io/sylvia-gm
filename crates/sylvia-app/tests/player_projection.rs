@@ -1,9 +1,7 @@
-//! The player's projection and a session's stop against Python
-//! (`tests/vectors/player_projection/player_projection_runs.json`, written by
-//! `generate_player_projection_runs.py`): two scenarios, each step replayed through
-//! `sylvia_app::authority::player_projection` and `StoreHandle::stop_agent_session`, each answer
-//! compared with `json_difference` (interruption identities by order of appearance), then the
-//! final database row for row.
+//! The player's projection and a session's stop against 0.4.1: two scenarios, each step replayed
+//! through `sylvia_app::authority::player_projection` and `StoreHandle::stop_agent_session`, each
+//! answer compared with `json_difference` (interruption identities by order of appearance), then
+//! the final database row for row.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -43,7 +41,7 @@ fn failure(error: ActionError) -> Json {
     json!({"error": class, "code": if authority { code } else { None }, "message": message})
 }
 
-/// `_json_value` of a projection: its fields, in order.
+/// A projection's fields, in order.
 fn projection(item: &PlayerProjection) -> Json {
     json!({
         "kind": item.kind.as_str(),

@@ -1,8 +1,8 @@
 //! A small immutable local library for explicitly reviewed reusable Campaign Plans.
 //!
-//! Python's validators are callables taking `(payload, readable_markdown)`; here they are
-//! [`PlanValidator`] closures. Where Python falls back to the bundled Rift validator, the caller
-//! passes the [`BundledPackages`] it reads from.
+//! Validators are [`PlanValidator`] closures taking the payload and its readable Markdown. Where
+//! the bundled Rift validator is the fallback, the caller passes the [`BundledPackages`] it reads
+//! from.
 
 use crate::bundled_packages::BundledPackages;
 use crate::campaign_plan_sources::{
@@ -33,7 +33,7 @@ use sylvia_domain::package_library::canonical_json_bytes;
 pub const REUSABLE_PLAN_FORMAT_ID: &str = "sylvia-gm-reusable-campaign-plan";
 pub const REUSABLE_PLAN_FORMAT_VERSION: i64 = 3;
 const LEGACY_REUSABLE_PLAN_FORMAT_VERSION: i64 = 2;
-/// A saved No Ruleset Plan with its world file (#722): format 2's fields plus `world` and
+/// A saved No Ruleset Plan with its world file: format 2's fields plus `world` and
 /// `world_sha256`. A No Ruleset Plan without a world file is still saved as format 2.
 const NO_RULESET_WORLD_FORMAT_VERSION: i64 = 4;
 const MAX_LIBRARY_PLANS: usize = 256;
@@ -77,7 +77,7 @@ pub struct ReusableCampaignPlan {
     pub interview_contribution: Option<JsonMap>,
     pub setup_id: Option<String>,
     pub package_snapshot: Option<Vec<u8>>,
-    /// A saved No Ruleset Plan's world file (#722), checked with its Plan.
+    /// A saved No Ruleset Plan's world file, checked with its Plan.
     pub world: Option<JsonMap>,
 }
 
@@ -150,7 +150,7 @@ fn is_artifact_id(artifact_id: &str) -> bool {
         .is_some_and(|(operation, content)| lower_hex(operation, 24) && lower_hex(content, 16))
 }
 
-/// `re.sub(r"\n+## {heading}\s*\n.*?(?=\n## |\Z)", "", markdown, flags=re.DOTALL).rstrip() + "\n"`.
+/// `markdown` without its `## {heading}` section, ending in one newline.
 fn strip_section(markdown: &str, heading: &str) -> String {
     let marker = format!("## {heading}");
     let mut out = String::new();
@@ -314,8 +314,8 @@ fn content_hash(
     sha256_hex(&data)
 }
 
-/// A No Ruleset Plan and its world file checked together (#722), as the Start checks them: the
-/// world file's rules, the Plan's references to its records, and no text that instructs the model.
+/// A No Ruleset Plan and its world file checked together, as the Start checks them: the world
+/// file's rules, the Plan's references to its records, and no text that instructs the model.
 fn validate_plan_with_world(
     payload: &Json,
     markdown: &str,
@@ -332,7 +332,7 @@ fn operation_suffix(operation_id: &str) -> String {
     sha256_hex(operation_id.as_bytes())[..24].to_owned()
 }
 
-/// The pieces of one save that Python passes as keyword arguments.
+/// The pieces of one save.
 struct Save<'a> {
     operation_id: &'a str,
     source_payload: &'a Json,
@@ -341,7 +341,7 @@ struct Save<'a> {
     setup_id: Option<&'a str>,
     contribution_bytes: Vec<u8>,
     package_snapshot: Option<&'a [u8]>,
-    /// A No Ruleset Plan's world file, as canonical JSON bytes (#722).
+    /// A No Ruleset Plan's world file, as canonical JSON bytes.
     world: Option<Vec<u8>>,
 }
 
@@ -527,10 +527,10 @@ pub fn save_reusable_rift_plan(
     )
 }
 
-/// A made No Ruleset Plan (#718) saved as a reusable copy under `title`: the Interview's player
-/// overlays are removed as a Rift sibling's are, and it is saved with no package snapshot, since
-/// it has no packages. Its world, party policy and GM-only secrets are kept, and so is its world
-/// file when it has one (#722), checked with the Plan.
+/// A made No Ruleset Plan saved as a reusable copy under `title`: the Interview's player overlays
+/// are removed as a Rift sibling's are, and it is saved with no package snapshot, since it has no
+/// packages. Its world, party policy and GM-only secrets are kept, and so is its world file when
+/// it has one, checked with the Plan.
 pub fn save_reusable_no_ruleset_plan(
     storage_root: &Path,
     bundled: &BundledPackages,
@@ -731,7 +731,7 @@ pub fn load_reusable_campaign_plan(
     } else {
         let payload = loads_bytes(&plan_bytes)?;
         match validate_plan {
-            // A No Ruleset Plan (#718) has no packages, so it is saved with no snapshot.
+            // A No Ruleset Plan has no packages, so it is saved with no snapshot.
             None if is_no_ruleset_plan(&payload) => validate_no_ruleset_campaign_plan(&payload, &markdown)?,
             None => validate_rift_plan(bundled, &payload, &markdown)?,
             Some(validate_plan) => validate_plan(&payload, &markdown)?,
@@ -895,9 +895,8 @@ mod tests {
     use serde_json::json;
     use sylvia_base::json;
 
-    /// `_strip_section` and retitling on the generator's random renderings. A title with a
-    /// backslash is inserted as written since #629 (`docs/rust-port/differences.md`, "Text and
-    /// numbers"); 0.4.1 read it as a `re.sub` template (escapes, group references, errors).
+    /// Section stripping and retitling on the generator's random renderings. A title with a
+    /// backslash is inserted as written (`docs/rust-port/differences.md`, "Text and numbers").
     #[test]
     fn text_helpers_match_python() {
         let vectors = json::loads(include_str!("../tests/vectors/reusable_plan_vectors.json")).unwrap();

@@ -1,6 +1,4 @@
-//! Replay the frozen Python's reusable-plan scenario against sylvia_app::reusable_plans.
-//!
-//! Regenerate with `tests/vectors/generate_reusable_plan_vectors.py` (needs the snapshot's Python).
+//! Replay 0.4.1's reusable-plan scenario against sylvia_app::reusable_plans.
 
 mod intended;
 
@@ -410,9 +408,9 @@ fn reusable_plans_match_python() {
     };
     let steps = vectors["steps"].as_array().unwrap();
     assert!(steps.len() > 400);
-    // #629: a Plan title is inserted as written (`docs/rust-port/differences.md`, "Text and
-    // numbers"). These steps save a Rift Plan whose title has a backslash, which 0.4.1 read as a
-    // `re.sub` template, and the catalog reads after them list those Plans.
+    // A Plan title is inserted as written (`docs/rust-port/differences.md`, "Text and numbers").
+    // These steps save a Rift Plan whose title has a backslash, which 0.4.1 read as a substitution
+    // template, and the catalog reads after them list those Plans.
     const TITLES_AS_WRITTEN: [usize; 13] = [11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24];
     const CATALOGS_AFTER: [usize; 5] = [62, 64, 416, 420, 431];
     let mut failures = Vec::new();

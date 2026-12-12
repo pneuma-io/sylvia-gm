@@ -64,9 +64,8 @@ fn require_explicit_object_extensions(schema: &JsonMap, path: &str) -> DomainRes
     Ok(())
 }
 
-/// One bounded, closed requirements envelope; returns its admitted root schema. (A Rust `&str` is
-/// always encodable UTF-8, so Python's "Use valid UTF-8 text." branch for a lone surrogate cannot
-/// arise.)
+/// One bounded, closed requirements envelope; returns its admitted root schema. A `&str` is always
+/// valid UTF-8, so the lone-surrogate refusal cannot arise.
 pub fn parse_setting_character_requirements(source: &str) -> DomainResult<JsonMap> {
     let encoded = source.as_bytes();
     if encoded.is_empty() || encoded.len() > BYTE_LIMIT {

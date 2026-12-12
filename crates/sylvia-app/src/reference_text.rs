@@ -1,7 +1,7 @@
 //! Bounding model excerpts independently of the admitted UTF-8 source size: `text_excerpt` and
 //! `matching_text_excerpts`, with their limits.
 //!
-//! Offsets and lengths are Python's: counted in characters (code points), never bytes.
+//! Offsets and lengths are counted in characters (code points), never bytes.
 
 use crate::common::rejected_with;
 use crate::knowledge_search::{for_each_knowledge_term, knowledge_terms};
@@ -14,11 +14,10 @@ pub const REFERENCE_REPLY_BYTE_LIMIT: i64 = 64 * 1024;
 pub const REFERENCE_CONTENT_BYTE_LIMIT: i64 = 48 * 1024;
 pub const REFERENCE_EXCERPT_CHARS: usize = 16_000;
 
-/// `TextExcerpt`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextExcerpt {
     pub content: String,
-    /// `{"kind": "text_excerpt", "offset", "characters", "total_characters"}`.
+    /// The selection: `kind` `text_excerpt`, `offset`, `characters` and `total_characters`.
     pub selection: JsonMap,
     pub truncated: bool,
     pub next_offset: Option<i64>,

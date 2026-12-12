@@ -1,8 +1,6 @@
-//! The reads a Game Master provider round makes that the opening does not (lane 4's T2), the
-//! application half: `AuthorityOwner.current_package_lock`, `provider_continuation`,
-//! `actor_context`, `campaign_preparation_boundary`, `model_decision_boundary` and
-//! `campaign_narrative_options`, with
-//! `_character_update_tool`, `_character_update_options` and `_inventory_tool`.
+//! The reads a Game Master provider round makes that the opening does not, the application half:
+//! the current package lock, provider continuation, actor context, preparation and model decision
+//! boundaries and narrative options, with the character update and inventory tools.
 
 use super::content_reads::{
     campaign_secret_catalog, catalog_on, optional_dm_structured_plan, retained_preparation,
@@ -96,7 +94,7 @@ pub(super) fn preparation_boundary_on(
         .map_err(super::snapshots::projection_rejected)
 }
 
-/// The Ruleset-declared Player or GM decision boundary now, through lane 2's
+/// The Ruleset-declared Player or GM decision boundary now, through
 /// `project_model_decision_scope`. Unlike `model_context_snapshot`, it does not replace an isolated
 /// participant's state. A projection failure is a `CommandRejected`.
 pub async fn model_decision_boundary(
@@ -118,8 +116,7 @@ pub async fn model_decision_boundary(
         .await
 }
 
-/// Python's `isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray))` for
-/// a JSON value: only a list.
+/// A JSON value as a sequence: only a list.
 fn sequence(value: Option<&Json>) -> &[Json] {
     match value {
         Some(Json::Array(items)) => items,
@@ -127,7 +124,7 @@ fn sequence(value: Option<&Json>) -> &[Json] {
     }
 }
 
-/// `[str(item["id"]) for item in items if isinstance(item, Mapping) and isinstance(item.get("id"), str)]`.
+/// The text `id`s of the mappings in `items`.
 fn string_ids(items: &[Json]) -> Vec<String> {
     items
         .iter()
@@ -197,8 +194,7 @@ fn narrative_basis(store: &AuthorityStore, session_id: &str) -> StoreResult<Narr
     })
 }
 
-/// `_character_update_tool(campaign_id)` past its transition check: the active Ruleset's one
-/// bookkeeping mechanic, if it declares one.
+/// The active Ruleset's one bookkeeping mechanic, if it declares one, past the transition check.
 pub(super) fn character_update_tool(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -216,7 +212,7 @@ pub(super) fn character_update_tool(
 /// The bookkeeping tool's exact package schema with the revision it must name.
 pub(super) fn character_update_options(store: &AuthorityStore, campaign_id: &str) -> StoreResult<JsonMap> {
     let Some(tool) = character_update_tool(store, campaign_id)? else { return Ok(JsonMap::new()) };
-    // `_character_update_options`: the exact package schema with the revision it must name.
+    // The exact package schema with the revision it must name.
     let object = |value: Option<&Json>, key: &str| match value {
         Some(Json::Object(object)) => Ok(object.clone()),
         Some(_) => Err(StoreError::from(sylvia_domain::DomainError::uncaught(
@@ -252,8 +248,8 @@ pub(super) fn character_update_options(store: &AuthorityStore, campaign_id: &str
     Ok(options)
 }
 
-/// `_inventory_tool(campaign_id)` past its transition check: the one declaration that selects
-/// inventory, whatever the current turn, writer or mechanic restrictions.
+/// The one declaration that selects inventory, whatever the current turn, writer or mechanic
+/// restrictions, past the transition check.
 pub(super) fn inventory_tool(
     store: &AuthorityStore,
     campaign_id: &str,
@@ -272,7 +268,7 @@ pub(super) fn inventory_tool(
 }
 
 /// The exact narrative-state mutations available to one DM session. The two catalog checks refuse a
-/// transitioning campaign where Python's do, after the plan and secret reads.
+/// transitioning campaign after the plan and secret reads.
 pub async fn campaign_narrative_options(store: &StoreHandle, session_id: &str) -> StoreResult<JsonMap> {
     let _operation = store.operation()?;
     let id = session_id.to_owned();

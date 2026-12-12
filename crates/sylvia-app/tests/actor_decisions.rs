@@ -1,8 +1,6 @@
-//! An isolated participant's decision against Python's owner
-//! (`tests/vectors/actor_decisions/actor_decision_runs.json`, written by
-//! `generate_actor_decision_runs.py` on Python's own synthetic hidden-token Ruleset): each step
-//! replayed through `sylvia_app::authority::actor_decisions` and `actions::execute_action`, each
-//! answer compared with `json_difference`, then the final database row for row.
+//! An isolated participant's decision against 0.4.1: each step replayed through
+//! `sylvia_app::authority::actor_decisions` and `actions::execute_action`, each answer compared
+//! with `json_difference`, then the final database row for row.
 
 use flate2::read::GzDecoder;
 use serde_json::json;

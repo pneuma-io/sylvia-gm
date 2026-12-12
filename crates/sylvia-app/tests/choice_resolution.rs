@@ -1,11 +1,10 @@
-//! Mechanics choices against Python (`tests/vectors/choice_resolution/
-//! choice_resolution_runs.json`, written by `generate_choice_resolution_runs.py`): every step of
-//! Python's `execute_action` and `resolve_mechanics_choice` on the F3 clockwork package, a
-//! one-choice campaign and a two-choice one, replayed through
+//! Mechanics choices against 0.4.1 (`tests/vectors/choice_resolution/
+//! choice_resolution_runs.json`): every step of `execute_action` and `resolve_mechanics_choice`
+//! on the F3 clockwork package, a one-choice campaign and a two-choice one, replayed through
 //! `sylvia_app::authority::actions::{execute_action, resolve_mechanics_choice}` in order. Each
-//! receipt, awaiting-choice receipt or refusal must be Python's (with the generator's one direct
-//! SQL step, a second transport key, run the same way), and the final database must be
-//! Python's, row for row.
+//! receipt, awaiting-choice receipt or refusal must be 0.4.1's (with the recording's one direct
+//! SQL step, a second transport key, run the same way), and the final database must be 0.4.1's,
+//! row for row.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -109,7 +108,7 @@ fn receipt(execution: ActionExecution) -> Json {
     }
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing two databases.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection
@@ -167,7 +166,7 @@ async fn mechanics_choices_resolve_as_pythons_owner_resolves_them() {
     for (index, run) in runs.iter().enumerate() {
         let command = &run["command"];
         if run["kind"] == "sql" {
-            // The generator's second transport key, written beside the open store as Python's is.
+            // The recording's second transport key, written beside the open store.
             let parameters: Vec<String> = command["parameters"]
                 .as_array()
                 .unwrap()

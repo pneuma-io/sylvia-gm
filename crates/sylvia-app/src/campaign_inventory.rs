@@ -1,6 +1,5 @@
 //! The fallback inventory ledger a Campaign File update writes when the active Ruleset has no
-//! inventory of its own (`prepare_inventory_payload`, with `inventory_holdings`, `_ledger_holdings`
-//! and `_holding_records`).
+//! inventory of its own.
 //!
 //! `generic_inventory_surface` is the player panel `campaign_panels` adds when no Ruleset
 //! surface shows the inventory.
@@ -167,7 +166,7 @@ pub fn generic_inventory_surface(
     }))
 }
 
-/// `player_inventory(holdings, visible_entities=..., character_id=...)["items"]`.
+/// The player inventory's items for these holdings.
 fn player_inventory_items(
     holdings: &[Json],
     visible: &JsonMap,

@@ -53,7 +53,7 @@ fn is_command_rejected(error: &DomainError) -> bool {
     error.python_class() == "CommandRejected"
 }
 
-/// Whether Python would catch the error as `OSError` (or one of its subclasses).
+/// Whether the error is a file system error.
 fn is_os_error(error: &DomainError) -> bool {
     matches!(
         error.python_class(),
@@ -97,7 +97,7 @@ pub(crate) fn bounded_json_shape(value: &Json) -> DomainResult<()> {
     Ok(())
 }
 
-/// The body of `_read_descriptor`: any failure is the descriptor's one rejection.
+/// The descriptor read: any failure is the descriptor's one rejection.
 fn descriptor_value(path: &Path) -> Result<JsonMap, ()> {
     let size = std::fs::metadata(path).map_err(drop)?.len();
     if size > DESCRIPTOR_BYTE_LIMIT as u64 {
@@ -111,9 +111,8 @@ fn descriptor_value(path: &Path) -> Result<JsonMap, ()> {
         return Err(());
     }
     let text = std::str::from_utf8(&raw).map_err(drop)?;
-    // Duplicates and NaN/Infinity raise `ValueError`; an overflowing number is `inf`, which
-    // `thaw_json_value` refuses with `TypeError`; nesting of 128 levels or more passes
-    // Python's reader but not `_bounded_json_shape` (24 levels).
+    // Duplicates and NaN/Infinity are value errors; an overflowing number is infinite, which is a
+    // type error; nesting of 128 levels or more reads but fails the bounded shape check (24 levels).
     let hooked =
         loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }).map_err(drop)?;
     bounded_json_shape(&hooked.value).map_err(drop)?;
@@ -207,8 +206,8 @@ fn every_entry(root: &Path, limit: usize) -> Result<Vec<PathBuf>, ()> {
     Ok(entries)
 }
 
-/// The body of `_read_payloads`: `Err(None)` for the payload's one rejection, `Err(Some)` for
-/// a `CommandRejected` raised on the way.
+/// The payloads read: `Err(None)` for the payload's one rejection, `Err(Some)` for a
+/// `CommandRejected` raised on the way.
 fn payloads_from(files_root: &Path) -> Result<Payloads, Option<DomainError>> {
     if !files_root.is_dir() {
         return Err(None);

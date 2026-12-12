@@ -1,12 +1,9 @@
-//! Campaign snapshots, the application half: `AuthorityOwner.snapshot`,
-//! `model_context_snapshot` and `_engine_private_keys`. The store half is
-//! `sylvia_store::snapshots`.
+//! Campaign snapshots, the application half. The store half is `sylvia_store::snapshots`.
 //!
 //! `model_context_snapshot` hides the state a package declares engine-private (`visibility:
 //! engine`). Where the package declares such state, it also projects the current model decision
-//! boundary from the full state, with lane 2's `decision_scope::project_model_decision_scope`
-//! and, for an isolated participant under the GM, `actor_decisions::public_actor_observation`,
-//! as Python does.
+//! boundary from the full state, with `decision_scope::project_model_decision_scope` and, for an
+//! isolated participant under the GM, `actor_decisions::public_actor_observation`.
 
 use std::collections::BTreeSet;
 use sylvia_domain::authority::{
@@ -79,7 +76,7 @@ pub(super) fn projection_rejected(error: sylvia_domain::DomainError) -> StoreErr
 /// The projection `model_context_snapshot` makes of a declared decision scope: the current
 /// boundary and, when the GM decides for an isolated participant, that participant's public
 /// observation in place of its private state, with no eligible actors.
-/// `DecisionScopeProjectionError` is Python's `CommandRejected` with its message.
+/// A projection error is a `CommandRejected` with its message.
 fn project_boundary(
     state: &sylvia_domain::authority::CampaignState,
     declared: &sylvia_base::JsonMap,
@@ -108,9 +105,9 @@ pub enum DesktopSnapshot {
     Display(CampaignDisplaySnapshot),
 }
 
-/// `_project_private_tool_inputs`' rewrite of the history: for a package with engine-private
-/// state, every action's parameters become `{}`, and so does every tool call's `parameters`
-/// (`{**payload, "parameters": {}}`: an existing key keeps its place).
+/// The history without private tool inputs: for a package with engine-private state, every
+/// action's parameters become `{}`, and so does every tool call's `parameters` (an existing key
+/// keeps its place).
 pub(super) fn hide_private_tool_inputs(
     lock: &PackageLock,
     private_keys: &BTreeSet<String>,

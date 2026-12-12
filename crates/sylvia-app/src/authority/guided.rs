@@ -1,25 +1,16 @@
-//! The guided campaign interview's application operations: `AuthorityOwner`'s
-//! `create_guided_campaign_draft`, `advance_guided_campaign_draft` (with `_next_guided_question`
-//! and `_guided_answer_value`), `bind_guided_campaign_basis`, `begin_campaign_construction`,
-//! `campaign_construction_basis` and `finalize_campaign_construction` (with
-//! `_model_guidance_for_lock` and `_validate_required_plan_state`).
+//! The guided campaign interview's application operations: create, advance and navigate a Draft,
+//! bind its basis, begin, read and finalize its construction, and start and return its Builder
+//! chats and Creation Subflows.
 //!
 //! Each runs on the owner's store handle: the campaign's work and lanes it holds, the checks and
 //! payload identities it computes, then the store operation in `sylvia-store` (`guided`,
-//! `guided_advance`, `guided_start`, `guided_finalize`) that commits them.
-//!
-//! Interview Contributions are resolved with lane 1's `interview_content`
-//! (`resolve_interview_content`, on the store as its `ReferenceOwner`) and required starting
-//! state is checked with its `plan_state_admission`.
-//!
-//! The binding takes a saved-library Start's participants and initial state, with the rest of
-//! `_validate_campaign_inputs` (lane 1, with lane 3's agreement).
+//! `guided_advance`, `guided_start`, `guided_finalize`) that commits them. Interview
+//! Contributions are resolved with `interview_content` and required starting state is checked
+//! with `plan_state_admission`.
 //!
 //! A construction that is not a guided Interview (the prepared and legacy Builder paths) is
-//! finalized one operation at a time by `construction_handoff`.
-//!
-//! Python's owner never gives its `AuthorityOwner` a model capability registry, so guidance is
-//! assessed against the empty one.
+//! finalized one operation at a time by `construction_handoff`. Guidance is assessed against an
+//! empty model capability registry.
 
 pub use super::common::FinalizeConstruction;
 use super::common::{
@@ -78,7 +69,6 @@ pub const GUIDED_CAMPAIGN_STEPS: [&str; 11] = [
     "review",
 ];
 
-/// `_GUIDED_CONTRIBUTION_STEPS` (its keys).
 const GUIDED_CONTRIBUTION_STEPS: [&str; 3] =
     ["ruleset_contribution", "setting_contribution", "plan_contribution"];
 
@@ -113,7 +103,7 @@ fn needs_contribution(step: &str) -> bool {
     step == "plan" || GUIDED_CONTRIBUTION_STEPS.contains(&step)
 }
 
-/// The first 24 hex digits of the SHA-256 of `text`: Python's `hexdigest()[:24]`.
+/// The first 24 hex digits of the SHA-256 of `text`.
 fn digest24(text: &str) -> String {
     sha256_hex(text.as_bytes())[..24].to_owned()
 }
@@ -131,7 +121,7 @@ fn invalid_draft_identity() -> StoreError {
     rejected_with("Guided Campaign Draft authority is invalid", "invalid_authority_identity")
 }
 
-/// The application's arguments: `AuthorityOwner.advance_guided_campaign_draft`'s keywords.
+/// One Interview answer to advance a Draft with.
 pub struct AdvanceAnswer<'a> {
     pub operation_id: &'a str,
     pub campaign_id: &'a str,
@@ -158,8 +148,8 @@ pub struct BindRequest<'a> {
 }
 
 /// The identity checks, the Draft's campaign identity from the operation, its Builder session and
-/// campaign records, then the store's create. `_operation()` only refuses work once the owner is
-/// closing (see [`Self::rename_builder_chat`](crate::handle::StoreHandle::rename_builder_chat)).
+/// campaign records, then the store's create. The operation only refuses work once the owner is
+/// closing.
 pub async fn create_guided_campaign_draft(
     store: &StoreHandle,
     operation_id: &str,
@@ -229,8 +219,8 @@ async fn guided_answer_value(
     })
 }
 
-/// Whether a No Ruleset answer asks for the structured Interview (#571): a Plan and a party.
-/// The 0.4.1 answer, `{"candidate_id": null}`, keeps its five steps.
+/// Whether a No Ruleset answer asks for the structured Interview: a Plan and a party. The answer
+/// `{"candidate_id": null}` keeps the five steps.
 fn is_structured_no_ruleset(ruleset_answer: &JsonMap) -> bool {
     ruleset_answer.get("setup") == Some(&Json::from("structured"))
 }
@@ -251,7 +241,7 @@ async fn next_guided_question(
     };
     if let Some(ruleset) = &ruleset_answer {
         if matches!(ruleset.get("candidate_id"), None | Some(Json::Null)) {
-            // A structured No Ruleset Interview (#571): Plan, name, party, then the shared steps.
+            // A structured No Ruleset Interview: Plan, name, party, then the shared steps.
             let structured = is_structured_no_ruleset(ruleset);
             let next = match current_step {
                 "ruleset" if structured => Some("plan"),
@@ -373,7 +363,7 @@ async fn package_interview_contribution(
     };
     match parse_interview_contribution_bytes(&raw, owner_kind) {
         Ok(contribution) => Ok(Some(contribution)),
-        // Python catches `ValueError` here, `ContentShapeError` among them.
+        // A content shape error is the contribution's own failure.
         Err(error) if error.rejection().is_some_and(|coded| coded.error_type != Some("CommandRejected")) => {
             Err(rejected_with(
                 format!("Selected {} Interview Contribution is invalid", owner_kind.replace('_', " ")),
@@ -384,8 +374,7 @@ async fn package_interview_contribution(
     }
 }
 
-/// The exact selected artifact's optional restricted question group, resolved by lane 1's
-/// `resolve_interview_content`.
+/// The exact selected artifact's optional restricted question group.
 pub async fn guided_campaign_contribution(
     store: &StoreHandle,
     bundled: &Arc<BundledPackages>,
@@ -409,8 +398,7 @@ pub async fn guided_campaign_contribution(
     let bundled = Arc::clone(bundled);
     let content = store
         .call(move |store| {
-            // `AuthorityOwner.open` gives the owner `content_storage_root=database_path.resolve().parent`,
-            // which `_guided_campaign_contribution` hands on (a saved Plan is read from it).
+            // A saved Plan is read from the content storage root, the database's folder.
             resolve_interview_content(
                 store,
                 &bundled,
@@ -452,7 +440,7 @@ async fn guided_contribution_object(
     )?))
 }
 
-/// `_operation()` and the campaign's work, the answer checks, the next question, then the store's
+/// The operation and the campaign's work, the answer checks, the next question, then the store's
 /// advance.
 pub async fn advance_guided_campaign_draft(
     store: &StoreHandle,
@@ -539,7 +527,7 @@ pub async fn advance_guided_campaign_draft(
         .await
 }
 
-/// The identity check (a `ValueError` Python does not catch), then the store's read.
+/// The identity check, then the store's read.
 pub async fn campaign_construction_basis(
     store: &StoreHandle,
     campaign_id: &str,
@@ -737,8 +725,8 @@ pub async fn begin_campaign_construction(
         .await
 }
 
-/// `AuthorityOwner.finalize_campaign_construction` for a guided Interview: materialise,
-/// admit, checkpoint and hand the construction to the DM in one store transaction.
+/// Finalize a guided Interview: materialise, admit, checkpoint and hand the construction to the DM
+/// in one store transaction.
 pub async fn finalize_campaign_construction(
     store: &StoreHandle,
     finalize: &FinalizeConstruction<'_>,
@@ -825,7 +813,7 @@ pub async fn finalize_campaign_construction(
             }
             if primary.is_none() {
                 match finalize.world {
-                    // The Plan, its readable copy and its world file, checked together (#722).
+                    // The Plan, its readable copy and its world file, checked together.
                     Some(world) => {
                         let files = crate::no_ruleset_workspace::NoRulesetWorkspace {
                             plan: captured.clone(),
@@ -940,8 +928,8 @@ pub async fn finalize_campaign_construction(
     }
     .validated()?;
     let dm_turn_id = format!("turn-dm-{suffix}");
-    // A No Ruleset party saved at the Start becomes Campaign State records at the handoff (#571).
-    // A world file's ids, checked against the party here as the Plan's are (#722).
+    // A No Ruleset party saved at the Start becomes Campaign State records at the handoff. A world
+    // file's ids are checked against the party here as the Plan's are.
     let world_ids = match (finalize.world, plan_content.get("campaign_plan")) {
         (Some(world), Some(Json::Object(plan))) => {
             Some(sylvia_domain::no_ruleset_world::validate_world(world, plan)?)
@@ -1013,7 +1001,7 @@ pub async fn finalize_campaign_construction(
     Ok((started.completed, started.plan, started.handoff))
 }
 
-/// `AuthorityOwner.navigate_guided_campaign_draft(...)`'s keywords.
+/// Which question to revisit.
 #[derive(Debug, Clone, Copy)]
 pub struct NavigateRequest<'a> {
     pub operation_id: &'a str,
@@ -1065,7 +1053,7 @@ pub async fn navigate_guided_campaign_draft(
         .await
 }
 
-/// The purposes `start_interview_builder_chat` launches as independent Builder chats.
+/// The purposes launched as independent Builder chats.
 const INTERVIEW_BUILDER_PURPOSES: [&str; 5] = ["ruleset", "setting", "plan", "player_character", "companion"];
 
 /// The Interview step a Builder launch or subflow belongs to.
@@ -1081,7 +1069,7 @@ pub(crate) fn guided_subflow_step(purpose: &str) -> Option<&'static str> {
     })
 }
 
-/// `AuthorityOwner.start_interview_builder_chat(...)`'s keywords.
+/// What starts an Interview Builder chat.
 #[derive(Debug, Clone, Copy)]
 pub struct InterviewBuilderLaunch<'a> {
     pub operation_id: &'a str,
@@ -1093,8 +1081,7 @@ pub struct InterviewBuilderLaunch<'a> {
     pub child_session_id: &'a str,
     pub trigger_message_id: Option<&'a str>,
     pub references: Option<&'a JsonMap>,
-    /// A one-prompt build (#722), `{text, research}`: only for a structured No Ruleset Draft's
-    /// Plan chat.
+    /// A one-prompt build, `{text, research}`: only for a structured No Ruleset Draft's Plan chat.
     pub one_prompt: Option<&'a JsonMap>,
 }
 
@@ -1106,7 +1093,7 @@ pub async fn start_interview_builder_chat(
 ) -> StoreResult<sylvia_domain::authority::GuidedCreationSubflow> {
     let _operation = store.operation()?;
     let _work = campaign_work(store, launch.campaign_id).await?;
-    // Python does not wrap these: an invalid identity is its `ValueError`.
+    // An invalid identity is an unchecked failure.
     for (value, label) in [
         (launch.operation_id, "Builder launch operation"),
         (launch.campaign_id, "Campaign identity"),
@@ -1173,7 +1160,7 @@ pub async fn start_interview_builder_chat(
     );
     let references = launch.references.cloned();
     let revision = launch.expected_construction_revision;
-    // A structured No Ruleset Draft's Plan is made in this independent chat (#571).
+    // A structured No Ruleset Draft's Plan is made in this independent chat.
     let no_ruleset_plan =
         launch.purpose == "plan" && is_structured_no_ruleset_draft(store, launch.parent_session_id).await?;
     if launch.one_prompt.is_some() && !no_ruleset_plan {
@@ -1213,7 +1200,7 @@ fn guided_subflow_skill(purpose: &str) -> &'static str {
     }
 }
 
-/// `AuthorityOwner.start_guided_creation_subflow(...)`'s keywords.
+/// What starts a Creation Subflow.
 #[derive(Debug, Clone, Copy)]
 pub struct CreationSubflowStart<'a> {
     pub operation_id: &'a str,
@@ -1226,8 +1213,8 @@ pub struct CreationSubflowStart<'a> {
     pub trigger_message_id: Option<&'a str>,
 }
 
-/// Python's `except (TypeError, ValueError)` around a Creation Subflow's checks: those classes
-/// become `refusal`; anything else stays as it is.
+/// A Creation Subflow's checks: type and value errors become `refusal`; anything else stays as it
+/// is.
 fn subflow_check(error: StoreError, refusal: impl Fn() -> StoreError) -> StoreError {
     let class = match &error {
         StoreError::Coded(coded) => coded.error_type.unwrap_or("CommandRejected"),
@@ -1263,7 +1250,7 @@ pub async fn start_guided_creation_subflow(
     let _work = campaign_work(store, start.campaign_id).await?;
     let invalid = || rejected_with("Creation Subflow authority is invalid", "invalid_creation_subflow");
     let value = |message: &str| -> StoreError { DomainError::value(message).into() };
-    // Python's `try:` block, in order; its `ValueError` and `TypeError` become `invalid`.
+    // The checks, in order; a value or type error becomes `invalid`.
     let checked = async {
         for (identity, label) in [
             (start.operation_id, "Campaign operation identity"),
@@ -1402,8 +1389,7 @@ pub async fn start_guided_creation_subflow(
         .await
 }
 
-/// `saved_interview_answer`: the Interview's accepted answer to `step`, as its latest Interview
-/// State names it, or `None`.
+/// The Interview's accepted answer to `step`, as its latest Interview State names it, or `None`.
 pub async fn saved_interview_answer(
     store: &StoreHandle,
     session_id: &str,
@@ -1412,17 +1398,17 @@ pub async fn saved_interview_answer(
     guided_answer_value(store, session_id, step).await
 }
 
-/// `is_structured_no_ruleset_draft`: whether an Interview chose No Ruleset with the structured
-/// steps (#571), whose Plan subflow is linked to the Draft rather than an independent chat.
+/// Whether an Interview chose No Ruleset with the structured steps, whose Plan subflow is linked
+/// to the Draft rather than an independent chat.
 pub async fn is_structured_no_ruleset_draft(store: &StoreHandle, session_id: &str) -> StoreResult<bool> {
     Ok(guided_answer_value(store, session_id, "ruleset").await?.is_some_and(|answer| {
         matches!(answer.get("candidate_id"), None | Some(Json::Null)) && is_structured_no_ruleset(&answer)
     }))
 }
 
-/// `validate_no_ruleset_plan`: the check a No Ruleset Campaign Plan must pass to start, against
-/// the campaign's package closure (the empty one for a No Ruleset Draft). The handoff uses it;
-/// the Plan step and the Start check a Plan made in Builder the same way (#571).
+/// The check a No Ruleset Campaign Plan must pass to start, against the campaign's package
+/// closure (the empty one for a No Ruleset Draft). The handoff uses it; the Plan step and the
+/// Start check a Plan made in Builder the same way.
 pub fn validate_no_ruleset_plan(plan: &Json, markdown: &str, closure_sha256: &str) -> StoreResult<()> {
     let (paths, knowledge) = (BTreeSet::new(), BTreeSet::new());
     validate_campaign_plan(
@@ -1450,7 +1436,7 @@ pub fn no_ruleset_closure_sha256() -> StoreResult<String> {
     Ok(crate::campaign_plan_sources::no_ruleset_closure_sha256()?)
 }
 
-/// `AuthorityOwner.return_guided_creation_subflow(...)`'s keywords.
+/// How a Creation Subflow returns.
 #[derive(Debug, Clone, Copy)]
 pub struct CreationSubflowReturn<'a> {
     pub operation_id: &'a str,
@@ -1461,7 +1447,7 @@ pub struct CreationSubflowReturn<'a> {
     pub use_result: bool,
 }
 
-/// The Interview steps a used Builder result moves on to (`next_steps_after_created_result`).
+/// The Interview steps a used Builder result moves on to.
 const NEXT_STEPS_AFTER_CREATED_RESULT: [(&str, &str); 5] = [
     ("ruleset", "setting"),
     ("setting", "plan"),

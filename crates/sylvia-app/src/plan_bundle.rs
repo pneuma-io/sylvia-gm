@@ -2,9 +2,9 @@
 //!
 //! [`import_plan_bundle`] validates the whole Plan in a staged library before installing its
 //! package snapshot and exposing the library entry; [`export_plan_bundle`] writes a validated
-//! entry's files as a deterministic ZIP. Errors keep Python's classes: a member or record
-//! problem is a `ValueError`, a damaged archive the `zipfile` class Python raises
-//! (`BadZipFile`), and the snapshot installer's refusal passes through.
+//! entry's files as a deterministic ZIP. Errors keep their classes: a member or record problem is
+//! a `ValueError`, a damaged archive a ZIP error (`BadZipFile`), and the snapshot installer's
+//! refusal passes through.
 
 use crate::bundled_packages::BundledPackages;
 use crate::plan_snapshot::{PLAN_SNAPSHOT_BYTE_LIMIT, PLAN_SNAPSHOT_FILENAME};
@@ -52,7 +52,7 @@ fn member_limit(name: &str) -> Option<usize> {
     MEMBER_LIMITS.iter().find(|(member, _)| *member == name).map(|(_, limit)| *limit)
 }
 
-/// A `zipfile` failure as the exception Python raises (a `UnicodeDecodeError` is a `ValueError`).
+/// A ZIP failure as its error class (a `UnicodeDecodeError` is a `ValueError`).
 pub(crate) fn zip_error(error: ZipError) -> DomainError {
     match error {
         ZipError::UnicodeDecode(message) => DomainError::value(message),
@@ -119,7 +119,7 @@ pub fn read_bundle(data: &[u8]) -> DomainResult<(String, BTreeMap<String, Vec<u8
         parse_canonical_json_bytes(&files["record.json"], "Package manifest", JsonShapeLimits::NONE)?;
     validate_content_shape("portable_plan_bundle_record", &record, Some("record.json"))?;
     let identity = record.get("artifact_id").and_then(Json::as_str).filter(|id| is_reusable_plan_id(id));
-    // `record.get("format_version") != 3`: Python's `==`, so `3.0` is the same version.
+    // `3.0` is the same version as `3`.
     let version_ok = record.get("format_version").is_some_and(|version| same_value(version, &Json::from(3)));
     let (Some(identity), true) = (identity, version_ok) else {
         return Err(DomainError::value("Campaign Plan archive record is invalid"));

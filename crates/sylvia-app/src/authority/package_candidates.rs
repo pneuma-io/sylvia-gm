@@ -40,8 +40,8 @@ fn table_keys(table: &[(Data, Data)]) -> StoreResult<Vec<String>> {
 }
 
 /// The runtime's private mechanics (its tools that the manifest does not declare) and its
-/// procedures, from a raw `yaml.load(..., Loader=_BoundedRuntimeLoader)`. Python lets a load
-/// failure through; an admitted runtime always loads.
+/// procedures, from a raw bounded load. A load failure passes through; an admitted runtime always
+/// loads.
 fn runtime_names(runtime_bytes: &[u8], public: &BTreeSet<&str>) -> StoreResult<(Vec<String>, Vec<String>)> {
     let runtime = match load_bounded_runtime_yaml(runtime_bytes) {
         Ok(runtime) => runtime,
@@ -258,7 +258,7 @@ pub async fn package_candidate_text(
     {
         return Err(rejected_with("Installed package file is export-only", "package_preview_unsupported"));
     }
-    // `with self._operation():` after the export-only check, as in Python.
+    // The operation, after the export-only check.
     let operation = store.operation()?;
     let (id, package, path) = (candidate_id.to_owned(), package_id.to_owned(), portable_path.to_owned());
     let value = store
@@ -278,7 +278,7 @@ pub async fn package_candidate_text(
             )
         })
         .await?;
-    // The decoding and the reply are outside the operation, as Python's are.
+    // The decoding and the reply are outside the operation.
     drop(operation);
     let Some(value) = value else {
         return Err(rejected_with("Installed package file is unavailable", "package_file_unavailable"));
@@ -331,10 +331,9 @@ fn file_index(value: &JsonMap) -> StoreResult<std::collections::BTreeMap<String,
     Ok(indexed)
 }
 
-/// `AuthorityOwner.compare_package_candidates(left_id, right_id)`, guarded only through its two
-/// `inspect_package_candidate` reads, as Python's is: whether the two closures are
-/// the same, and each package added, removed or changed (its versions, content hashes and the
-/// files whose hashes differ), by package id.
+/// Compare two package candidates, guarded only through their two inspections: whether the two
+/// closures are the same, and each package added, removed or changed (its versions, content
+/// hashes and the files whose hashes differ), by package id.
 pub async fn compare_package_candidates(
     store: &StoreHandle,
     left_id: &str,
@@ -395,10 +394,9 @@ pub async fn compare_package_candidates(
     Ok(payload)
 }
 
-/// `AuthorityOwner.publish_builder_package_candidate(builder_session_id=..., archive=...,
-/// install_id=...)`: cross the package publication seam from an active Builder session (B3b,
-/// lane 1). Synchronous, on the store thread: the caller holds the owner's operation, as the
-/// Builder turn does around its tool callbacks (Python's `_operation()` nests).
+/// Cross the package publication seam from an active Builder session. Synchronous, on the store
+/// thread: the caller holds the owner's operation, as the Builder turn does around its tool
+/// callbacks.
 pub fn publish_builder_package_candidate(
     store: &AuthorityStore,
     builder_session_id: &str,

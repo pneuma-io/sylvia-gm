@@ -1,13 +1,11 @@
-//! Compare sylvia_app::campaign_library_selection's selection half with the frozen Python, over
-//! the generator's fake owner: candidates from real admitted archives (bundled Plan snapshots,
+//! Compare sylvia_app::campaign_library_selection's selection half with 0.4.1's recorded answers,
+//! over the generator's fake owner: candidates from real admitted archives (bundled Plan snapshots,
 //! the current bundled Rift archive, Riichi 0.1.1), recorded installs, archive-backed package
 //! reads, participant declarations from the admitted manifests and exports of a candidate's bytes.
 //!
-//! The cases share one `BundledPackages`. Python clears its caches before each case; the only
-//! cache with an effect outside its value is the starter roster's, which saves the same starter
-//! files again, and the storage tree is not compared here.
-//!
-//! Regenerate with `tests/vectors/generate_selection_vectors.py` (needs the snapshot's Python).
+//! The cases share one `BundledPackages`. 0.4.1 clears its caches before each case; the only cache
+//! with an effect outside its value is the starter roster's, which saves the same starter files
+//! again, and the storage tree is not compared here.
 
 mod selection_owner;
 

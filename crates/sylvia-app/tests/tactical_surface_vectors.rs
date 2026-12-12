@@ -1,8 +1,5 @@
-//! Compare sylvia-app::tactical_grid's projections and selection binding,
-//! sylvia-app::piece_table and sylvia-app::map_segment_preview with the frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_tactical_surface_vectors.py` (needs the snapshot's
-//! Python; `--record` also reruns Python's surface tests to record their calls).
+//! Compare sylvia-app::tactical_grid's projections and selection binding, sylvia-app::piece_table
+//! and sylvia-app::map_segment_preview with 0.4.1's recorded answers.
 
 use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
@@ -131,7 +128,7 @@ fn tactical_surfaces_match_python() {
     assert!(failures.is_empty(), "{} of {} cases differ:\n{}", failures.len(), cases.len(), shown.join("\n"));
 }
 
-/// The test audit's recording (`tactical_surface_runs.json.gz`): every distinct call Python's tests
+/// The test audit's recording (`tactical_surface_runs.json.gz`): every distinct call 0.4.1's tests
 /// made of these functions, with the tests that made it.
 #[test]
 fn recorded_test_calls_match_python() {

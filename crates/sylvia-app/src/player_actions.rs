@@ -1,5 +1,5 @@
-//! `application/player_actions.py` above the store. The owner marker checks the store needs
-//! are `sylvia_domain::player_actions`; this module has the Ruleset's direct-control policy.
+//! Player actions above the store. The owner marker checks the store needs are
+//! `sylvia_domain::player_actions`; this module has the Ruleset's direct-control policy.
 
 use sylvia_base::text::strip;
 use sylvia_base::{Json, JsonMap};
@@ -256,9 +256,6 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
     }
 }
 
-// Ported by lane 3, for lane 2's review (the manager's split, 23 Nov 2026): the saved-outcome
-// readers the GM response context needs.
-
 /// Each action's saved owner marker origin, by action, the last marker of an action winning as a
 /// later dict entry does.
 pub fn player_action_origins(
@@ -308,7 +305,7 @@ pub fn player_action_records(snapshot: &sylvia_domain::authority::CampaignSnapsh
         .collect()
 }
 
-/// Every requested item equals the stored origin's, as Python compares (`1 == 1.0 == True`); a
+/// Every requested item equals the stored origin's, compared by value (`1 == 1.0 == true`); a
 /// missing stored item is `None`, so it matches only a `None` request.
 pub fn player_action_request_matches(stored: Option<&JsonMap>, request: &JsonMap) -> bool {
     stored.is_some_and(|stored| {
@@ -321,10 +318,9 @@ pub fn player_action_request_matches(stored: Option<&JsonMap>, request: &JsonMap
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::value_ops::py_type_name;
 
-/// `TypeError: unhashable type` when Python cannot put `value` in a set. The owner's action
-/// declarations, control scope and state are frozen, so the type is `FrozenJsonDict` or
-/// `FrozenJsonList` (differences row 48: a literal surface source is thawed, so Python names
-/// `dict` or `list` there).
+/// `TypeError: unhashable type` for a list or object `value`. The owner's action declarations,
+/// control scope and state are read-only, so the type is `FrozenJsonDict` or `FrozenJsonList`
+/// (a literal surface source is plain, so it is `dict` or `list` there; `differences.md`).
 fn hashable(value: &Json) -> DomainResult<()> {
     match value {
         Json::Object(_) => Err(DomainError::type_error("unhashable type: 'FrozenJsonDict'")),

@@ -1,8 +1,6 @@
-//! Compare sylvia_app::package_record_edits with the frozen Python's `apply_package_record_edits`.
+//! Compare sylvia_app::package_record_edits with 0.4.1's `apply_package_record_edits`.
 //!
-//! Regenerate with `tests/vectors/generate_package_record_edit_vectors.py` (needs the snapshot's
-//! Python). One file serves Windows and Linux: links are junctions on Windows and symbolic
-//! links elsewhere.
+//! One file serves Windows and Linux: links are junctions on Windows and symbolic links elsewhere.
 
 mod intended;
 

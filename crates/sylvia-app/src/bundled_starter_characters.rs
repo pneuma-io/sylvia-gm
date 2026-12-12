@@ -1,9 +1,8 @@
 //! The twelve authored SRD starters, admitted through ordinary Character File storage.
 //!
-//! Python's process-wide `_ROSTERS` cache (under `_ROSTER_LOCK`) and the `lru_cache` of
-//! `_bundled_bindings` are caches on [`BundledPackages`], keyed as Python keys them: the resolved
-//! storage root, the exact package, schema and Setting identities, and the SHA-256 of the starter
-//! source and of the Setting character schema.
+//! The roster and binding caches live on [`BundledPackages`], keyed by the resolved storage root,
+//! the exact package, schema and Setting identities, and the SHA-256 of the starter source and of
+//! the Setting character schema.
 
 use crate::bundled_packages::BundledPackages;
 use crate::reusable_participants::{
@@ -25,7 +24,7 @@ const ROSTER_CACHE_LIMIT: usize = 32;
 
 /// One exact `(ruleset id, version, sha256, setting id, version, sha256)` closure.
 type Binding = [String; 6];
-/// The `_ROSTERS` key, plus the party role.
+/// The roster cache key, plus the party role.
 type RosterKey = [String; 12];
 
 /// The starter caches on [`BundledPackages`].
@@ -103,9 +102,9 @@ pub fn bundled_starter_participants(
     )
 }
 
-/// The same twelve starters as Companions, for a Plan whose party needs companions (#573): each
-/// saved with the companion role beside its Player Character form, which it names so one party
-/// can't hold the same character twice. Empty wherever the Player Character starters are.
+/// The same twelve starters as Companions, for a Plan whose party needs companions: each saved
+/// with the companion role beside its Player Character form, which it names so one party can't
+/// hold the same character twice. Empty wherever the Player Character starters are.
 pub fn bundled_starter_companions(
     storage_root: &Path,
     bundled: &BundledPackages,

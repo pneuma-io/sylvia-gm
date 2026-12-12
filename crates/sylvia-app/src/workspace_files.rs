@@ -8,12 +8,10 @@ use sylvia_domain::error::{DomainError, DomainResult};
 
 pub const MISSING_VERSION: &str = "missing";
 
-/// All Builder chats run in one owner process; compare-and-replace is serialized there
-/// (`_MUTATION_LOCK`).
+/// All Builder chats run in one owner process; compare-and-replace is serialized there.
 static MUTATION_LOCK: Mutex<()> = Mutex::new(());
 
-/// `StaleWorkspaceFileError` (a `ValueError`): the file no longer matches the version the Builder
-/// used for its edit.
+/// The file does not match the version the Builder used for its edit.
 fn stale() -> DomainError {
     DomainError::Diagnosed {
         error_type: "StaleWorkspaceFileError",
@@ -40,12 +38,12 @@ fn literal_match(matches: usize) -> DomainError {
     }
 }
 
-/// An `OSError` Python lets through (the owner's internal error), as its class and `str()` in
-/// CPython's `[Errno N] strerror: 'path'` form for the common kinds; other kinds keep the
+/// A file system error passed through (the owner's internal error), as its class and text in the
+/// `[Errno N] strerror: 'path'` form 0.4.1 wrote for the common kinds; other kinds keep the
 /// platform's own text.
 pub(crate) fn os_error(error: &std::io::Error, path: &Path) -> DomainError {
-    // CPython's file open maps a Windows sharing or lock violation (another program holds the
-    // file open) to `EACCES`: `PermissionError: [Errno 13] Permission denied`.
+    // A Windows sharing or lock violation (another program holds the file open) is `EACCES`:
+    // `PermissionError: [Errno 13] Permission denied`.
     if cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)) {
         let name = sylvia_base::text::repr(&path.display().to_string());
         return DomainError::uncaught("PermissionError", format!("[Errno 13] Permission denied: {name}"));
@@ -62,9 +60,8 @@ pub(crate) fn os_error(error: &std::io::Error, path: &Path) -> DomainError {
     DomainError::uncaught(class, format!("[Errno {errno}] {text}: {name}"))
 }
 
-/// The `OSError` from `Path.mkdir`. On Windows `os.mkdir` reports the Win32 error, so Python
-/// prints `[WinError N] message: 'path'` (the system message without its final period); other
-/// platforms print the errno form.
+/// A folder creation error. On Windows it is `[WinError N] message: 'path'` (the system message
+/// without its final period); other platforms use the errno form.
 fn mkdir_error(error: &std::io::Error, path: &Path) -> DomainError {
     #[cfg(windows)]
     if let Some(code) = error.raw_os_error() {
@@ -240,7 +237,7 @@ mod tests {
         assert!(!path.exists());
         let leftovers: Vec<_> = std::fs::read_dir(path.parent().unwrap()).unwrap().collect();
         assert!(leftovers.is_empty(), "no temporary file is left behind");
-        // Python's `data.find(old, start + 1)` counts an overlapping second occurrence.
+        // A second occurrence that overlaps the first counts.
         let overlap = root.join("overlap.txt");
         let version = write_text(&overlap, "aaa", None).unwrap();
         assert_eq!(

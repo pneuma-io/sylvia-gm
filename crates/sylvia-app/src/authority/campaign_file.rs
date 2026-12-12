@@ -1,13 +1,12 @@
-//! One all-or-nothing batch of GM-owned Campaign File notes (lane 4's Campaign File tool), with
-//! `_continuity_turn`.
+//! One all-or-nothing batch of GM-owned Campaign File notes (the Campaign File tool).
 //!
-//! Under the session's campaign work, on the store thread: the DM
-//! context and optional Plan, the batch's identities and provenance, the open TURN, the fallback
-//! inventory (`campaign_inventory::prepare_inventory_payload`) or the Ruleset's character
-//! bookkeeping, and each note (memory, entity, scene, reveal, Plan Progress) checked and turned
-//! into a continuity command, unchanged notes left out. Then either the bookkeeping action, run
-//! through `_execute_action` with the notes committed in its transaction, or the notes alone
-//! through `commit_campaign_continuity_batch`.
+//! Under the session's campaign work, on the store thread: the DM context and optional Plan, the
+//! batch's identities and provenance, the open TURN, the fallback inventory
+//! (`campaign_inventory::prepare_inventory_payload`) or the Ruleset's character bookkeeping, and
+//! each note (memory, entity, scene, reveal, Plan Progress) checked and turned into a continuity
+//! command, unchanged notes left out. Then either the bookkeeping action, run as a GM action with
+//! the notes committed in its transaction, or the notes alone through the continuity batch
+//! commit.
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
 use crate::common::{rejected, rejected_with};
@@ -37,7 +36,7 @@ pub struct CampaignFileUpdate {
     pub turn_id: Option<String>,
 }
 
-/// A failure on the store thread: Python's exception unchanged, or a store failure.
+/// A failure on the store thread: the domain's error unchanged, or a store failure.
 enum Failure {
     Domain(DomainError),
     Store(StoreError),
@@ -202,8 +201,7 @@ fn texts(values: &[String]) -> Json {
     Json::Array(values.iter().cloned().map(Json::String).collect())
 }
 
-/// A list of distinct strings, as Python's `Sequence` (not text), `len(set(x)) == len(x)` and the
-/// identity checks read it; `None` when any of those refuses it.
+/// A list (not text) of distinct valid identities; `None` when any check refuses it.
 fn identity_list(value: Option<&Json>) -> Option<Vec<String>> {
     let Some(Json::Array(items)) = value else { return None };
     let mut seen = BTreeSet::new();

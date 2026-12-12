@@ -1,6 +1,5 @@
-//! `sylvia_app::knowledge_search` against Python (`tests/vectors/knowledge_search_vectors.json`,
-//! written by `generate_knowledge_search_vectors.py`): every word list, ranking and page must be
-//! Python's, in Python's order, or Python's refusal.
+//! `sylvia_app::knowledge_search` against 0.4.1: every word list, ranking and page must be 0.4.1's,
+//! in 0.4.1's order, or 0.4.1's refusal.
 
 use serde_json::json;
 use std::path::Path;

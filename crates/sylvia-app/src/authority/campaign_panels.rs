@@ -2,9 +2,9 @@
 //! each panel action's current availability, the pending player response, the inventory panel, the
 //! Ruleset's starting layout and the shot effects after a revision.
 //!
-//! Each surface goes through the projection its renderer declares (lane 2's piece table, tactical
-//! grid, coordinate map and network graph), and a surface whose saved data cannot be shown is kept
-//! with Python's unavailable reason, or dropped where Python drops it.
+//! Each surface goes through the projection its renderer declares (piece table, tactical grid,
+//! coordinate map and network graph), and a surface whose saved data cannot be shown is kept with
+//! its unavailable reason, or dropped.
 
 use super::actions::ActionError;
 use super::content_reads::{catalog_on, decision_scope_declaration, CatalogTool};
@@ -405,8 +405,8 @@ fn panels_on(
             state_target.as_ref(),
         )?);
     }
-    // A No Ruleset campaign's Party and World panels (#571).
-    // The display snapshot above leaves continuity out, so the records are read here.
+    // A No Ruleset campaign's Party and World panels. The display snapshot above leaves continuity
+    // out, so the records are read here.
     if lock.entries().is_empty() {
         let records = store.display_snapshot(
             campaign_id,

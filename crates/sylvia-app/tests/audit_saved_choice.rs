@@ -1,11 +1,8 @@
-//! A saved mechanics choice committed, narrated and reopened, against Python (lane 1 test audit,
-//! G-CJS-3: `tests/vectors/audit_saved_choice/runs.json`, written by
-//! `generate_audit_saved_choice_runs.py` from `tests/frontend_saved_choice_fixture.py`, whose
-//! projections `tests/frontend_saved_choice_commit.test.cjs` renders). From Python's base: the
+//! A saved mechanics choice committed, narrated and reopened, against 0.4.1. From 0.4.1's base: the
 //! opening narration through a narration attempt, the action awaiting its choice, the answer
-//! committing once and its retry, the response narration, a reopen, and the player's projection after
-//! each stage. Each answer and projection must be Python's, and the final database Python's, row
-//! for row. The receipt helpers are `choice_resolution.rs`'s.
+//! committing once and its retry, the response narration, a reopen, and the player's projection
+//! after each stage. Each answer and projection must be 0.4.1's, and the final database 0.4.1's,
+//! row for row. The receipt helpers are `choice_resolution.rs`'s.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -112,7 +109,7 @@ fn receipt(execution: ActionExecution) -> Json {
     }
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing a database with 0.4.1's.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection
@@ -156,7 +153,7 @@ fn projection(item: &PlayerProjection) -> Json {
     })
 }
 
-/// The store as Python's owner opens it for the steps (`disconnect_grace_seconds=1`).
+/// The store as 0.4.1 opens it for the steps (`disconnect_grace_seconds=1`).
 fn open(path: &Path) -> (StoreHandle, StoreThread) {
     let path = path.to_path_buf();
     let (handle, thread) =
