@@ -19,6 +19,7 @@ use super::listing::{
     wire_input_schema,
 };
 use super::{safe_error, tool_result_text};
+use crate::json_map::object;
 use crate::owner_port::TurnOwner;
 use crate::owner_port::{AuthorityFailure, AuthorityRefusal};
 use serde_json::{json, Value as Json};
@@ -32,10 +33,6 @@ const STATE_CHANGE_SUMMARY: &str = "state_change_summary";
 
 fn rejected(message: impl Into<String>, code: &str) -> AuthorityFailure {
     CodedError::new(code, message).with_error_type("CommandRejected").into()
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
 /// A value's JSON Schema type name.

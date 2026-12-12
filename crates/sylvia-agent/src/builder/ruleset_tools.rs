@@ -12,6 +12,7 @@
 
 use super::is_authority_error;
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
+use crate::tool_reply::Reply;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_app::package_library::validate_admitted_package_runtimes;
@@ -32,24 +33,24 @@ const TEST_TIMEOUT_SECONDS: f64 = 120.0;
 /// `ruleset_validation_failure(error)`: the validator's public correction details, for checking
 /// and publication alike.
 pub fn ruleset_validation_failure(error: &DomainError) -> JsonMap {
-    let mut failure = JsonMap::new();
-    failure.insert("success".into(), Json::Bool(false));
-    failure.insert("status".into(), "rejected".into());
-    failure.insert("code".into(), error.code().unwrap_or("command_rejected").into());
-    failure.insert("message".into(), error.message().into());
     let details = error.diagnostics().iter().map(|item| Json::Object(item.as_payload())).collect();
-    failure.insert("validation_errors".into(), Json::Array(details));
-    failure
+    Reply::refused(vec![
+        ("status", "rejected".into()),
+        ("code", error.code().unwrap_or("command_rejected").into()),
+        ("message", error.message().into()),
+        ("validation_errors", Json::Array(details)),
+    ])
+    .into_map()
 }
 
 /// The refusal of a call with arguments: both tools take none.
 fn takes_no_arguments(name: &str) -> Json {
-    serde_json::json!({
-        "success": false,
-        "status": "rejected",
-        "code": "builder_tool_parameters_invalid",
-        "message": format!("{name} takes no arguments."),
-    })
+    Reply::refused(vec![
+        ("status", "rejected".into()),
+        ("code", "builder_tool_parameters_invalid".into()),
+        ("message", format!("{name} takes no arguments.").into()),
+    ])
+    .into()
 }
 
 /// `except AuthorityError as error: return ruleset_validation_failure(error)`; any other
@@ -80,15 +81,19 @@ pub fn ruleset_draft_check_tool(workspace: &Path) -> CodedResult<ToolSpec> {
             return Ok(takes_no_arguments("check_ruleset_draft"));
         }
         match check_draft(&workspace) {
-            Ok(closure_sha256) => Ok(serde_json::json!({
-                "success": true,
-                "status": "valid_draft",
-                "closure_sha256": closure_sha256,
-                "checked": ["source", "package", "references", "runtime"],
-                "published": false,
-                "message": "The draft passes package and runtime admission. It remains in the workspace. \
-                            This check does not test gameplay sequences.",
-            })),
+            Ok(closure_sha256) => Ok(Reply::done(vec![
+                ("status", "valid_draft".into()),
+                ("closure_sha256", closure_sha256.into()),
+                ("checked", serde_json::json!(["source", "package", "references", "runtime"])),
+                ("published", false.into()),
+                (
+                    "message",
+                    "The draft passes package and runtime admission. It remains in the workspace. \
+                     This check does not test gameplay sequences."
+                        .into(),
+                ),
+            ])
+            .into()),
             Err(error) => refused_or_raised(error),
         }
     });
@@ -164,7 +169,7 @@ pub fn ruleset_test_tool(
 pub type RulesetPublisher = Arc<dyn Fn(&[u8], &str, &str) -> Result<JsonMap, DomainError> + Send + Sync>;
 
 fn rejected_code(code: &str) -> Json {
-    serde_json::json!({"success": false, "status": "rejected", "code": code})
+    Reply::refused(vec![("status", "rejected".into()), ("code", code.into())]).into()
 }
 
 /// `publish(params, context)`'s body inside its `try`.
@@ -191,13 +196,13 @@ fn publish_draft(
         Some(&check_cancelled as &dyn Fn() -> bool),
     )?;
     if tests.get("status").and_then(Json::as_str) != Some("passed") || cancelled() {
-        return Ok(serde_json::json!({
-            "success": false,
-            "status": "rejected",
-            "code": "builder_ruleset_tests_not_ready",
-            "message": "Ruleset tests are unfinished or failing. Draft preserved.",
-            "tests": tests,
-        }));
+        return Ok(Reply::refused(vec![
+            ("status", "rejected".into()),
+            ("code", "builder_ruleset_tests_not_ready".into()),
+            ("message", "Ruleset tests are unfinished or failing. Draft preserved.".into()),
+            ("tests", Json::Object(tests)),
+        ])
+        .into());
     }
     if tests.get("closure_sha256") != Some(&Json::from(materialized.closure_sha256.as_str())) {
         return Ok(rejected_code("builder_ruleset_test_identity_mismatch"));
@@ -205,15 +210,12 @@ fn publish_draft(
     let install_id = ruleset_install_id(session_id, &materialized.closure_sha256);
     let result = publisher(&materialized.archive, &install_id, &materialized.closure_sha256)?;
     let artifact_path = export_ruleset_candidate(workspace, &materialized)?;
-    // `{"success": True, **dict(result), "artifact_path": ..., "tests": tests}`.
-    let mut answer = JsonMap::new();
-    answer.insert("success".into(), Json::Bool(true));
-    for (key, value) in result {
-        answer.insert(key, value);
-    }
+    // The publisher's result, then where the candidate went and its tests; a key the result
+    // already has keeps its place.
+    let mut answer = result;
     answer.insert("artifact_path".into(), Json::from(artifact_path));
     answer.insert("tests".into(), Json::Object(tests));
-    Ok(Json::Object(answer))
+    Ok(Reply::Done(answer).into())
 }
 
 /// Publish the draft as a non-active candidate once its saved tests pass on that exact closure.

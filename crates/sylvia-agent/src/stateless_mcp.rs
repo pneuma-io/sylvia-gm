@@ -10,6 +10,7 @@ pub mod listing;
 
 use crate::owner_port::TurnOwner;
 pub use crate::owner_port::{is_authority_error, AuthorityFailure, AuthorityRefusal};
+use crate::refusals::missing_key;
 use regex::Regex;
 use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
@@ -274,10 +275,6 @@ pub fn selectable_surface(surface: &Json) -> Json {
     })
 }
 
-fn key_error(key: &str) -> CodedError {
-    CodedError::new("internal_error", sylvia_base::text::repr(key)).with_error_type("KeyError")
-}
-
 /// Dispatches queue metadata to the owning GM's shared application service, never raw mechanics.
 pub async fn call_action_sequence_tool(
     owner: &dyn TurnOwner,
@@ -306,7 +303,7 @@ pub async fn call_action_sequence_tool(
         "read_action_sequence_controls" => {
             let panels = owner.campaign_panels(campaign_id).await?;
             // A panel set without a revision fails before its controls are built.
-            let revision = panels.get("revision").cloned().ok_or_else(|| key_error("revision"))?;
+            let revision = panels.get("revision").cloned().ok_or_else(|| missing_key("revision"))?;
             let surfaces: Vec<Json> =
                 panels.get("surfaces").and_then(Json::as_array).cloned().unwrap_or_default();
             let mut controls = Vec::new();
@@ -316,8 +313,8 @@ pub async fn call_action_sequence_tool(
                     surface_map.get("actions").and_then(Json::as_array).cloned().unwrap_or_default();
                 for action in actions {
                     let action_map = action.as_object().cloned().unwrap_or_default();
-                    let surface_id = surface_map.get("id").cloned().ok_or_else(|| key_error("id"))?;
-                    let action_id = action_map.get("id").cloned().ok_or_else(|| key_error("id"))?;
+                    let surface_id = surface_map.get("id").cloned().ok_or_else(|| missing_key("id"))?;
+                    let action_id = action_map.get("id").cloned().ok_or_else(|| missing_key("id"))?;
                     controls.push(json!({
                         "source": {"kind": "panel", "surface_id": surface_id, "action_id": action_id},
                         "declaration": action,
@@ -344,11 +341,11 @@ pub async fn call_action_sequence_tool(
             .await?
             .map_or(Json::Null, Json::Object),
         "compose_action_sequence" => {
-            let field = |key: &str| parameters.get(key).cloned().ok_or_else(|| key_error(key));
+            let field = |key: &str| parameters.get(key).cloned().ok_or_else(|| missing_key(key));
             let expected_revision = field("expected_revision")?;
             for step in field("steps")?.as_array().cloned().unwrap_or_default() {
-                let source = step.get("source").cloned().ok_or_else(|| key_error("source"))?;
-                let selection = step.get("selection").cloned().ok_or_else(|| key_error("selection"))?;
+                let source = step.get("source").cloned().ok_or_else(|| missing_key("source"))?;
+                let selection = step.get("selection").cloned().ok_or_else(|| missing_key("selection"))?;
                 player_control_origin(
                     &source,
                     expected_revision.as_i64().unwrap_or_default(),
@@ -367,7 +364,7 @@ pub async fn call_action_sequence_tool(
             Json::Object(owner.compose_action_sequence_from_agent(&request).await?)
         }
         _ => {
-            let field = |key: &str| parameters.get(key).cloned().ok_or_else(|| key_error(key));
+            let field = |key: &str| parameters.get(key).cloned().ok_or_else(|| missing_key(key));
             let request = ExecuteRequest {
                 campaign_id: campaign_id.to_owned(),
                 session_id: session_id.to_owned(),

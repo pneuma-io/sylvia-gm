@@ -13,6 +13,7 @@
 //! is not text where Python calls a string method fails as Python's `AttributeError` does.
 
 use super::actions::ActionError;
+use crate::common::{rejected, rejected_with};
 use crate::knowledge_search::{bounded_search_page, knowledge_terms, rank_references, KnowledgeReference};
 use crate::reference_text::{
     matching_text_excerpts, text_excerpt, TextExcerpt, REFERENCE_CONTENT_BYTE_LIMIT,
@@ -51,14 +52,6 @@ pub struct KnowledgeSearch {
     pub sources: Option<Json>,
     pub limit: Json,
     pub offset: Json,
-}
-
-fn rejected(message: &str) -> ActionError {
-    DomainError::command_rejected(message).into()
-}
-
-fn rejected_with(message: &str, code: &str) -> ActionError {
-    DomainError::command_rejected_with(message, code, Vec::new()).into()
 }
 
 fn uncaught(class: &'static str, message: impl Into<String>) -> ActionError {
@@ -880,7 +873,7 @@ fn no_ruleset_party_card(
     }
     let basis = store.campaign_construction_basis(campaign_id)?;
     let card = crate::no_ruleset_party::saved_card(&basis.canonical_input, record_id)
-        .ok_or_else(|| rejected("This party member has no character card"))?;
+        .ok_or_else(|| rejected::<DomainError>("This party member has no character card"))?;
     Ok(Json::Object(object(vec![
         ("record_id", record_id.into()),
         ("card", card.clone()),
@@ -1028,7 +1021,7 @@ fn read_on(
                 .find(|fact| fact.get("record_id") == Some(path))
                 .cloned()
                 .map(Json::Object)
-                .ok_or_else(|| rejected("Campaign State reference is unavailable"))?,
+                .ok_or_else(|| rejected::<DomainError>("Campaign State reference is unavailable"))?,
         };
         let content = canonical_text(&projected);
         if too_large(&content, maximum) {
@@ -1324,7 +1317,12 @@ fn read_plan(
             Some(object(vec![("kind", "structured_section".into()), ("path", section.into())])),
         )
     } else if path == "readable" {
-        (readable().ok_or_else(|| rejected("Readable Campaign Plan is unavailable"))?.to_owned(), None)
+        (
+            readable()
+                .ok_or_else(|| rejected::<DomainError>("Readable Campaign Plan is unavailable"))?
+                .to_owned(),
+            None,
+        )
     } else if let Some(page) = path.strip_prefix("readable/page/") {
         let valid =
             (1..=10).contains(&page.len()) && page.chars().all(|character| character.is_ascii_digit());
@@ -1348,7 +1346,8 @@ fn read_plan(
         ]);
         (content, Some(selection))
     } else if let Some(fragment) = path.strip_prefix("readable#") {
-        let readable = readable().ok_or_else(|| rejected("Readable Campaign Plan is unavailable"))?;
+        let readable =
+            readable().ok_or_else(|| rejected::<DomainError>("Readable Campaign Plan is unavailable"))?;
         let (heading, content) = select_markdown_section(readable, fragment)?;
         (content, Some(object(vec![("kind", "markdown_section".into()), ("heading", heading.into())])))
     } else {
@@ -1511,7 +1510,7 @@ fn read_package(
     if excerpt_fields.is_none() && content.len() as i64 > budget {
         if selection.is_some() {
             return Err(rejected_with(
-                &format!(
+                format!(
                     "Reference section exceeds the reply bound; read {portable_path}#text/0 or search for a \
                      bounded excerpt"
                 ),

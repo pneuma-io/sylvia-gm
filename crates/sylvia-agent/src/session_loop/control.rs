@@ -22,7 +22,7 @@ struct Steering {
     closed: bool,
 }
 
-/// `ProviderControl`.
+/// One provider attempt's controls: cancellation, queued steering and its status hint.
 #[derive(Debug)]
 pub struct ProviderControl {
     pub progress: AttemptProgress,
@@ -73,17 +73,17 @@ impl ProviderControl {
         self.progress.update(phase, None)
     }
 
-    /// `status_hint`.
+    /// The latest status text for the player, if any.
     pub fn status_hint(&self) -> Option<String> {
         self.status_hint.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
-    /// `cancelled`.
+    /// Whether the attempt was cancelled.
     pub fn cancelled(&self) -> bool {
         *self.cancelled.borrow()
     }
 
-    /// `cancellation_count`.
+    /// How many cancellations took effect; a repeated cancel is not counted.
     pub fn cancellation_count(&self) -> i64 {
         *self.cancel_count.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }

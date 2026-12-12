@@ -3,8 +3,8 @@
 # and say why in the pull request.
 
 # python-comments: comment lines naming Python or its libraries
-python-comments crates/sylvia-agent 321
-python-comments crates/sylvia-app 1204
+python-comments crates/sylvia-agent 310
+python-comments crates/sylvia-app 1200
 python-comments crates/sylvia-base 2
 python-comments crates/sylvia-compare 0
 python-comments crates/sylvia-domain 78
@@ -16,8 +16,8 @@ python-comments xtask 3
 python-comments tests 12
 
 # history-comments: comment lines citing issues, port rows, lanes or what code used to do
-history-comments crates/sylvia-agent 50
-history-comments crates/sylvia-app 187
+history-comments crates/sylvia-agent 39
+history-comments crates/sylvia-app 186
 history-comments crates/sylvia-base 9
 history-comments crates/sylvia-compare 1
 history-comments crates/sylvia-domain 12
@@ -32,8 +32,8 @@ history-comments src-tauri/frontend 1
 history-comments tests 0
 
 # name-only-docs: doc comments that only repeat a name
-name-only-docs crates/sylvia-agent 42
-name-only-docs crates/sylvia-app 318
+name-only-docs crates/sylvia-agent 12
+name-only-docs crates/sylvia-app 310
 name-only-docs crates/sylvia-base 4
 name-only-docs crates/sylvia-compare 1
 name-only-docs crates/sylvia-domain 4
@@ -44,7 +44,7 @@ name-only-docs crates/sylvia-store 340
 name-only-docs xtask 0
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
-json-maps crates/sylvia-agent 1763
+json-maps crates/sylvia-agent 1684
 json-maps crates/sylvia-app 1875
 json-maps crates/sylvia-base 12
 json-maps crates/sylvia-compare 81
@@ -56,8 +56,8 @@ json-maps crates/sylvia-store 571
 json-maps xtask 5
 
 # error-class-names: Python exception class names given to errors (with_error_type) outside tests
-error-class-names crates/sylvia-agent 120
-error-class-names crates/sylvia-app 3
+error-class-names crates/sylvia-agent 101
+error-class-names crates/sylvia-app 2
 error-class-names crates/sylvia-base 4
 error-class-names crates/sylvia-domain 1
 error-class-names crates/sylvia-engine 1

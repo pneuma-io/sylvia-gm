@@ -10,6 +10,8 @@
 
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
+use crate::json_map::object;
+use crate::tool_reply::Reply;
 use indexmap::IndexMap;
 use std::io::Read;
 use std::path::Path;
@@ -55,10 +57,6 @@ pub type ParticipantReader =
 /// `resolve_source_profile(source_profile)`: verify an exact general profile, if one is named.
 pub type SourceProfileResolver =
     Arc<dyn Fn(Option<&Json>) -> Result<Option<JsonMap>, DomainError> + Send + Sync>;
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
 
 fn lower_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
@@ -140,8 +138,7 @@ pub fn participant_entity_state(value: &Json) -> Option<JsonMap> {
 
 /// The participant tools' refusal for malformed input.
 fn artifact_invalid() -> Json {
-    Json::Object(object(vec![
-        ("success", Json::Bool(false)),
+    Json::from(Reply::refused(vec![
         ("status", "rejected".into()),
         ("code", "participant_artifact_invalid".into()),
     ]))
@@ -288,8 +285,7 @@ pub fn participant_artifact_tool(
         };
         let Some(entity_state) = participant_entity_state(params.get("entity_state").unwrap_or(&Json::Null))
         else {
-            return Ok(Json::Object(object(vec![
-                ("success", Json::Bool(false)),
+            return Ok(Json::from(Reply::refused(vec![
                 ("status", "rejected".into()),
                 ("code", "participant_artifact_invalid".into()),
                 ("state_changed", Json::Bool(false)),
@@ -306,8 +302,7 @@ pub fn participant_artifact_tool(
         let Some(setting_data) =
             participant_entity_state(params.get("setting_data").unwrap_or(&default_setting))
         else {
-            return Ok(Json::Object(object(vec![
-                ("success", Json::Bool(false)),
+            return Ok(Json::from(Reply::refused(vec![
                 ("status", "rejected".into()),
                 ("state_changed", Json::Bool(false)),
                 ("code", "participant_artifact_invalid".into()),
@@ -332,7 +327,7 @@ pub fn participant_artifact_tool(
         match publisher(&input) {
             Ok(result) => {
                 let status = if checking { "valid_draft" } else { "published" };
-                Ok(merged(object(vec![("success", Json::Bool(true)), ("status", status.into())]), result))
+                Ok(merged(Reply::done(vec![("status", status.into())]).into_map(), result))
             }
             Err(DomainError::Issues { error_type: "ParticipantValidationError", issues, .. }) => {
                 let issues = issues
@@ -343,8 +338,7 @@ pub fn participant_artifact_tool(
                         Json::Object(payload)
                     })
                     .collect();
-                Ok(Json::Object(object(vec![
-                    ("success", Json::Bool(false)),
+                Ok(Json::from(Reply::refused(vec![
                     ("status", "rejected".into()),
                     ("code", "participant_artifact_invalid".into()),
                     ("state_changed", Json::Bool(false)),
@@ -353,8 +347,7 @@ pub fn participant_artifact_tool(
                 ])))
             }
             Err(error) => match py_family(&error) {
-                PyFamily::CommandRejected => Ok(Json::Object(object(vec![
-                    ("success", Json::Bool(false)),
+                PyFamily::CommandRejected => Ok(Json::from(Reply::refused(vec![
                     ("status", "rejected".into()),
                     ("code", error.code().unwrap_or("command_rejected").into()),
                     ("state_changed", Json::Bool(false)),
@@ -443,12 +436,12 @@ pub fn participant_file_tool(inline: &ToolSpec, workspace: &Path) -> CodedResult
     let inline_handler = Arc::clone(&inline.handler);
     let handler: ToolHandler = Arc::new(move |params: &JsonMap| {
         let rejected = |code: &str, message: Option<&str>| {
-            let mut answer = object(vec![
-                ("success", Json::Bool(false)),
+            let mut answer = Reply::refused(vec![
                 ("status", "rejected".into()),
                 ("state_changed", Json::Bool(false)),
                 ("code", code.into()),
-            ]);
+            ])
+            .into_map();
             if let Some(message) = message {
                 answer.insert("message".into(), message.into());
             }
@@ -574,18 +567,16 @@ pub fn character_draft_tool(
     }});
     let schema_ids = schema_ids.to_vec();
     let handler: ToolHandler = Arc::new(move |params: &JsonMap| {
-        let refused =
-            |code: &str| Json::Object(object(vec![("success", Json::Bool(false)), ("code", code.into())]));
         let all_text = params.values().all(Json::is_string);
         if !all_text
             || !exact_source_params(params, &required, &properties, &schema_ids)
             || text(params, "destination_path").is_none_or(|path| text::strip(path).is_empty())
         {
-            return Ok(refused("character_draft_parameters_invalid"));
+            return Ok(Reply::code("character_draft_parameters_invalid").into());
         }
         let destination = text(params, "destination_path").unwrap_or_default();
         let Ok(target) = guardrail.validate(destination, true) else {
-            return Ok(refused("character_draft_path_denied"));
+            return Ok(Reply::code("character_draft_path_denied").into());
         };
         let outcome = read(
             text(params, "artifact_id").unwrap_or_default(),
@@ -600,28 +591,25 @@ pub fn character_draft_tool(
         let (content, version) = match outcome {
             Ok(written) => written,
             Err(error) if error.python_class() == "StaleWorkspaceFileError" => {
-                return Ok(Json::Object(object(vec![
-                    ("success", Json::Bool(false)),
+                return Ok(Json::from(Reply::refused(vec![
                     ("error_code", "stale_file".into()),
                     ("error", error.message().into()),
                 ])));
             }
             Err(error) => match py_family(&error) {
                 PyFamily::CommandRejected => {
-                    return Ok(Json::Object(object(vec![
-                        ("success", Json::Bool(false)),
+                    return Ok(Json::from(Reply::refused(vec![
                         ("code", error.code().unwrap_or("command_rejected").into()),
                         ("message", error.message().into()),
                     ])));
                 }
                 PyFamily::Os | PyFamily::Unicode | PyFamily::Type | PyFamily::Value => {
-                    return Ok(refused("character_draft_unavailable"));
+                    return Ok(Reply::code("character_draft_unavailable").into());
                 }
                 PyFamily::Authority | PyFamily::Other => return Err(error.message().to_owned()),
             },
         };
-        Ok(Json::Object(object(vec![
-            ("success", Json::Bool(true)),
+        Ok(Json::from(Reply::done(vec![
             ("published", Json::Bool(false)),
             ("source_artifact_id", params["artifact_id"].clone()),
             ("source_content_sha256", params["expected_content_sha256"].clone()),
@@ -663,10 +651,7 @@ pub fn reuse_character_copy_tool(reuse: ParticipantReader, schema_ids: &[String]
     let schema_ids = schema_ids.to_vec();
     let handler: ToolHandler = Arc::new(move |params: &JsonMap| {
         if !exact_source_params(params, &required, &properties, &schema_ids) {
-            return Ok(Json::Object(object(vec![
-                ("success", Json::Bool(false)),
-                ("code", "character_reuse_parameters_invalid".into()),
-            ])));
+            return Ok(Json::from(Reply::code("character_reuse_parameters_invalid")));
         }
         let outcome = reuse(
             text(params, "artifact_id").unwrap_or_default(),
@@ -674,12 +659,9 @@ pub fn reuse_character_copy_tool(reuse: ParticipantReader, schema_ids: &[String]
             text(params, "schema_id"),
         );
         match outcome {
-            Ok(result) => {
-                Ok(merged(object(vec![("success", Json::Bool(true)), ("status", "copied".into())]), result))
-            }
+            Ok(result) => Ok(merged(Reply::done(vec![("status", "copied".into())]).into_map(), result)),
             Err(error) => match py_family(&error) {
-                PyFamily::CommandRejected => Ok(Json::Object(object(vec![
-                    ("success", Json::Bool(false)),
+                PyFamily::CommandRejected => Ok(Json::from(Reply::refused(vec![
                     ("status", "rejected".into()),
                     ("state_changed", Json::Bool(false)),
                     ("code", error.code().unwrap_or("command_rejected").into()),
@@ -687,8 +669,7 @@ pub fn reuse_character_copy_tool(reuse: ParticipantReader, schema_ids: &[String]
                     ("validation_errors", diagnostics(&error)),
                 ]))),
                 PyFamily::Os | PyFamily::Unicode | PyFamily::Type | PyFamily::Value => {
-                    Ok(Json::Object(object(vec![
-                        ("success", Json::Bool(false)),
+                    Ok(Json::from(Reply::refused(vec![
                         ("status", "rejected".into()),
                         ("state_changed", Json::Bool(false)),
                         ("code", "character_reuse_unavailable".into()),

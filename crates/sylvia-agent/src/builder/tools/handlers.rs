@@ -10,6 +10,7 @@
 use super::glob::rglob;
 use super::pattern::SearchPattern;
 use super::spec::{ToolHandler, ToolSpec, ToolsetName};
+use crate::tool_reply::Reply;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_app::builder_tools::{
@@ -52,14 +53,6 @@ impl Workspace {
 
 fn map(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect())
-}
-
-fn failure(error: String) -> Json {
-    map(vec![("success", Json::Bool(false)), ("error", Json::from(error))])
-}
-
-fn coded(code: &str, error: String) -> Json {
-    map(vec![("success", Json::Bool(false)), ("error_code", Json::from(code)), ("error", Json::from(error))])
 }
 
 /// `type(value).__name__` for a tool argument.
@@ -170,15 +163,16 @@ pub fn tool_read_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, St
     let data = match std::fs::read(file) {
         Ok(data) => data,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(map(vec![
-                ("success", Json::Bool(false)),
+            return Ok(Json::from(Reply::refused(vec![
                 ("error", Json::from(format!("File not found: {file}"))),
                 ("version", Json::from(workspace_files::MISSING_VERSION)),
-            ]))
+            ])))
         }
-        Err(error) => return Ok(failure(format!("Error reading file: {}", os_error(&error, file)))),
+        Err(error) => {
+            return Ok(Json::from(Reply::error(format!("Error reading file: {}", os_error(&error, file)))))
+        }
     };
-    let binary = || failure(format!("Cannot read binary file: {file}"));
+    let binary = || Json::from(Reply::error(format!("Cannot read binary file: {file}")));
     if data[..data.len().min(1024)].contains(&0) {
         return Ok(binary());
     }
@@ -187,32 +181,31 @@ pub fn tool_read_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, St
     let total = lines.len();
     let start = match start_of(&offset) {
         Ok(start) => start,
-        Err(error) => return Ok(failure(format!("Error reading file: {error}"))),
+        Err(error) => return Ok(Json::from(Reply::error(format!("Error reading file: {error}")))),
     };
     let sum = start.add(limit);
     let end = if sum.less(Number::Int(total as i128)) { sum } else { Number::Int(total as i128) };
     let (Number::Int(start), Number::Int(end)) = (start, end) else {
-        return Ok(failure(format!("Error reading file: {SLICE_ERROR}")));
+        return Ok(Json::from(Reply::error(format!("Error reading file: {SLICE_ERROR}"))));
     };
     let (from, to) = slice_bounds(total, start, end);
     let selected = &lines[from..to];
     let content: String = selected.concat();
     let length = content.chars().count();
     if length > 100_000 {
-        return Ok(failure(format!(
+        return Ok(Json::from(Reply::error(format!(
             "File too large ({length} chars). Use offset/limit to read smaller chunks. Total lines: {total}."
-        )));
+        ))));
     }
     let numbered: String =
         selected.iter().enumerate().map(|(index, line)| format!("{:6}|{line}", from + index + 1)).collect();
-    Ok(map(vec![
-        ("success", Json::Bool(true)),
+    Ok(Json::from(Reply::done(vec![
         ("content", Json::from(numbered)),
         ("path", Json::from(file)),
         ("lines", Json::from(selected.len())),
         ("total_lines", Json::from(total)),
         ("version", Json::from(workspace_files::content_version(&data))),
-    ]))
+    ])))
 }
 
 /// `expected_version` as the version check reads it: an unset value is "missing", any other
@@ -227,16 +220,16 @@ fn expected_version(params: &JsonMap) -> Option<String> {
 
 fn workspace_error(error: &sylvia_domain::DomainError, prefix: &str) -> Json {
     match error.python_class() {
-        "StaleWorkspaceFileError" => coded("stale_file", error.message().to_owned()),
+        "StaleWorkspaceFileError" => Json::from(Reply::coded("stale_file", error.message().to_owned())),
         "LiteralMatchError" => {
             let code = if error.message().starts_with("old_text was not found") {
                 "text_not_found"
             } else {
                 "text_not_unique"
             };
-            coded(code, error.message().to_owned())
+            Json::from(Reply::coded(code, error.message().to_owned()))
         }
-        _ => failure(format!("{prefix}: {}", error.message())),
+        _ => Json::from(Reply::error(format!("{prefix}: {}", error.message()))),
     }
 }
 
@@ -256,20 +249,21 @@ fn exists(path: &str) -> bool {
 pub fn tool_write_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, String> {
     let file = resolved(paths)?;
     let content = match params.get("content") {
-        None | Some(Json::Null) => return Ok(failure("content must be a non-empty string, got null".into())),
+        None | Some(Json::Null) => {
+            return Ok(Json::from(Reply::error("content must be a non-empty string, got null")))
+        }
         Some(Json::String(content)) if !content.is_empty() => content,
-        Some(_) => return Ok(failure("content must be a non-empty string".into())),
+        Some(_) => return Ok(Json::from(Reply::error("content must be a non-empty string"))),
     };
     if exists(file) && is_dir(file) {
-        return Ok(failure(format!("Cannot write to a directory: {file}")));
+        return Ok(Json::from(Reply::error(format!("Cannot write to a directory: {file}"))));
     }
     match workspace_files::write_text(Path::new(file), content, expected_version(params).as_deref()) {
-        Ok(version) => Ok(map(vec![
-            ("success", Json::Bool(true)),
+        Ok(version) => Ok(Json::from(Reply::done(vec![
             ("bytes_written", Json::from(content.len())),
             ("path", Json::from(file)),
             ("version", Json::from(version)),
-        ])),
+        ]))),
         Err(error) => Ok(workspace_error(&error, "Error writing file")),
     }
 }
@@ -280,26 +274,25 @@ pub fn tool_edit_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, St
     let Some(Json::String(old_text)) =
         params.get("old_text").filter(|text| text.as_str().is_some_and(|t| !t.is_empty()))
     else {
-        return Ok(coded("invalid_edit", "old_text must be a non-empty string".into()));
+        return Ok(Json::from(Reply::coded("invalid_edit", "old_text must be a non-empty string")));
     };
     let Some(Json::String(new_text)) = params.get("new_text") else {
-        return Ok(coded("invalid_edit", "new_text must be a string".into()));
+        return Ok(Json::from(Reply::coded("invalid_edit", "new_text must be a string")));
     };
     let Some(Json::String(expected)) =
         params.get("expected_version").filter(|v| v.as_str().is_some_and(|v| !v.is_empty()))
     else {
-        return Ok(coded(
+        return Ok(Json::from(Reply::coded(
             "stale_file",
-            "Read the file first and pass its version as expected_version.".into(),
-        ));
+            "Read the file first and pass its version as expected_version.",
+        )));
     };
     match workspace_files::edit_text(Path::new(file), old_text, new_text, Some(expected)) {
-        Ok((version, written)) => Ok(map(vec![
-            ("success", Json::Bool(true)),
+        Ok((version, written)) => Ok(Json::from(Reply::done(vec![
             ("bytes_written", Json::from(written)),
             ("path", Json::from(file)),
             ("version", Json::from(version)),
-        ])),
+        ]))),
         Err(error) => Ok(workspace_error(&error, "Error editing file")),
     }
 }
@@ -308,13 +301,13 @@ pub fn tool_edit_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, St
 pub fn tool_delete_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, String> {
     let file = resolved(paths)?;
     if !exists(file) {
-        return Ok(failure(format!("File not found: {file}")));
+        return Ok(Json::from(Reply::error(format!("File not found: {file}"))));
     }
     if is_dir(file) {
-        return Ok(failure(format!("Cannot delete a directory: {file}")));
+        return Ok(Json::from(Reply::error(format!("Cannot delete a directory: {file}"))));
     }
     match workspace_files::delete_file(Path::new(file), expected_version(params).as_deref()) {
-        Ok(()) => Ok(map(vec![("success", Json::Bool(true)), ("path", Json::from(file))])),
+        Ok(()) => Ok(Json::from(Reply::done(vec![("path", Json::from(file))]))),
         Err(error) => Ok(workspace_error(&error, "Error deleting file")),
     }
 }
@@ -350,9 +343,9 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
             .unwrap_or(false)
     };
     let search_path = PathBuf::from(&search);
-    let error = |message: String| Ok(failure(format!("Error searching files: {message}")));
+    let error = |message: String| Ok(Json::from(Reply::error(format!("Error searching files: {message}"))));
     if !exists(&search) {
-        return Ok(failure(format!("Search path not found: {search}")));
+        return Ok(Json::from(Reply::error(format!("Search path not found: {search}"))));
     }
     if files {
         let pattern = match pattern {
@@ -379,18 +372,17 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
         matches.sort();
         let count = matches.len();
         matches.truncate(50);
-        return Ok(map(vec![
-            ("success", Json::Bool(true)),
+        return Ok(Json::from(Reply::done(vec![
             ("matches", Json::Array(matches.into_iter().map(Json::from).collect())),
             ("count", Json::from(count)),
-        ]));
+        ])));
     }
     let Json::String(pattern) = pattern else {
         return error("first argument must be string or compiled pattern".into());
     };
     let regex = match SearchPattern::new(pattern) {
         Ok(regex) => regex,
-        Err(failure) => return Ok(self::failure(format!("Invalid regex pattern: {failure}"))),
+        Err(failure) => return Ok(Json::from(Reply::error(format!("Invalid regex pattern: {failure}")))),
     };
     let single = is_file(&search_path);
     let candidates = if single {
@@ -411,10 +403,10 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
         let size = std::fs::metadata(&file).map(|metadata| metadata.len()).unwrap_or(0);
         if size > sylvia_domain::package_archive::PACKAGE_MEMBER_BYTE_LIMIT {
             if single {
-                return Ok(coded(
+                return Ok(Json::from(Reply::coded(
                     "file_oversized",
-                    "The selected file exceeds the supported package file size.".into(),
-                ));
+                    "The selected file exceeds the supported package file size.",
+                )));
             }
             skipped += 1;
             continue;
@@ -441,12 +433,11 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
         }
     }
     let count = results.len();
-    Ok(map(vec![
-        ("success", Json::Bool(true)),
+    Ok(Json::from(Reply::done(vec![
         ("matches", Json::Array(results)),
         ("count", Json::from(count)),
         ("skipped_oversized_files", Json::from(skipped)),
-    ]))
+    ])))
 }
 
 fn get<'a>(params: &'a JsonMap, key: &str, default: &'a Json) -> &'a Json {
@@ -459,11 +450,10 @@ pub fn tool_ask_question(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json
     let kind = get(params, "type", &select).clone();
     let id = get(params, "id", &empty).clone();
     let awaiting = |kind: Json, data: Json| {
-        map(vec![
-            ("success", Json::Bool(true)),
+        Json::from(Reply::done(vec![
             ("status", Json::from("awaiting_answer")),
             ("widget", map(vec![("type", kind), ("data", data)])),
-        ])
+        ]))
     };
     if kind == "cascade" {
         let question = get(params, "question", &empty).clone();
@@ -471,7 +461,7 @@ pub fn tool_ask_question(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json
         let label = get(params, "action_label", &Json::from("Choose")).clone();
         let style = get(params, "action_style", &Json::from("primary")).clone();
         if !is_set(&question) {
-            return Ok(failure("question is required for cascade widget type".into()));
+            return Ok(Json::from(Reply::error("question is required for cascade widget type")));
         }
         let options = if is_set(&options) { options } else { Json::Array(Vec::new()) };
         let data = map(vec![
@@ -497,14 +487,16 @@ pub fn tool_ask_question(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json
     }
     let question = get(params, "question", &empty).clone();
     if !is_set(&question) {
-        return Ok(failure("question is required for select/text/confirm widget types".into()));
+        return Ok(Json::from(Reply::error("question is required for select/text/confirm widget types")));
     }
     let mut data = vec![("question", question), ("id", id)];
     if kind == "select" || kind == "confirm" {
         let options = get(params, "options", &empty_list).clone();
         if !is_set(&options) {
             let name = kind.as_str().unwrap_or_default();
-            return Ok(failure(format!("options list is required for '{name}' widget type")));
+            return Ok(Json::from(Reply::error(format!(
+                "options list is required for '{name}' widget type"
+            ))));
         }
         data.push(("options", options));
     }
@@ -539,7 +531,7 @@ fn wrap(workspace: Arc<Workspace>, name: &'static str, inner: Inner) -> ToolHand
                     let for_write = matches!(name, "write_file" | "edit_file" | "delete_file");
                     match guardrail.validate(raw, for_write) {
                         Ok(path) => resolved = Some(path.to_string_lossy().into_owned()),
-                        Err(error) => return Ok(failure(error.to_string())),
+                        Err(error) => return Ok(Json::from(Reply::error(error.to_string()))),
                     }
                 }
                 None => {
