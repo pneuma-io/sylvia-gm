@@ -13,7 +13,7 @@ use sylvia_compare::{dbdump, journal_chain};
 /// A scripted session: the same requests are sent to whichever owner is under test.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Session {
+pub(crate) struct Session {
     /// Short name, also the recording's file name.
     pub name: String,
     /// What the session covers, for people.
@@ -32,7 +32,7 @@ pub struct Session {
     pub webui_remote: Option<crate::webui::Remote>,
     /// WebUI sessions only: the host's owner is this tool as a scripted owner following these
     /// rules (`{"rules": [...]}`, see `scripted_owner.rs`) instead of a real owner. Such a session
-    /// has no Python reference and runs with `browse` only. `${owner_log}` names the file of
+    /// has no recording and runs with `browse` only. `${owner_log}` names the file of
     /// requests the owner received.
     #[serde(default)]
     pub scripted_owner: Option<Json>,
@@ -59,7 +59,7 @@ pub struct Session {
     #[serde(default)]
     pub standin_usage: Option<String>,
     /// Seconds to wait for the owner to report ready. A first start installs the bundled
-    /// packages, which takes the Python owner well over a minute.
+    /// packages, which can take over a minute on a slow machine.
     #[serde(default = "default_ready_timeout")]
     pub ready_timeout_s: u64,
     /// Owner sessions: record the owner's stderr, as its lines, in the recording's `stderr` (for
@@ -70,7 +70,7 @@ pub struct Session {
     /// session, the owner's stderr and every file under the work folder (diagnostics, saved
     /// reports, the database) are searched for each (as is and JSON-escaped; placeholders filled
     /// in); the recording's `must_not_contain` says `absent` or `present` for each. Replies are not
-    /// searched: a refusal may name what the caller sent, as Python's does.
+    /// searched: a refusal may name what the caller sent.
     #[serde(default)]
     pub must_not_contain: Vec<String>,
     /// Regular expressions for tables recorded as a row count and one hash of their rows
@@ -87,7 +87,7 @@ pub struct Session {
     /// example). Placeholders are replaced first. A relaunch step may give its own.
     #[serde(default)]
     pub launch: JsonMap,
-    /// Environment variables for the owner under test, Python's and Rust's alike (a forced
+    /// Environment variables for the owner under test (a forced
     /// context mode, for example). Text keys and values; set after the profile folders, which a
     /// session may not replace, and refused when `--env` names the same variable. A non-empty
     /// map is recorded as the recording's `env`, so a check against a recording made with other
@@ -118,7 +118,7 @@ fn default_step_timeout() -> u64 {
 /// launch of the owner on the same data folder.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Step {
+pub(crate) struct Step {
     /// Owner method. Omit when `await` is used.
     #[serde(default)]
     pub method: Option<String>,
@@ -212,7 +212,7 @@ pub struct Step {
 /// A step's [`Step::attach`]: the narration stream to heartbeat.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct AttachStep {
+pub(crate) struct AttachStep {
     pub campaign_id: String,
     pub attempt_id: String,
 }
@@ -222,7 +222,7 @@ pub struct AttachStep {
 /// replaced). Its output goes to `<work>/run-<step id>.log`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RunStep {
+pub(crate) struct RunStep {
     /// The program and its arguments.
     pub argv: Vec<String>,
     /// Extra environment variables.
@@ -233,14 +233,14 @@ pub struct RunStep {
 /// One file or folder a session writes under its work folder.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SeedFile {
+pub(crate) struct SeedFile {
     /// Path relative to the work folder (`data/...` is inside the owner's data folder).
     pub path: String,
     /// Write this text.
     #[serde(default)]
     pub text: Option<String>,
-    /// Write this value in Python's canonical encoding (sorted keys, compact, UTF-8), as the
-    /// updater writes its receipts.
+    /// Write this value as canonical JSON (sorted keys, compact, UTF-8), as the updater writes
+    /// its receipts.
     #[serde(default)]
     pub json: Option<Json>,
     /// Create a folder (and its parents) instead of a file.
@@ -312,7 +312,7 @@ fn write_seeds(work: &Path, seeds: &[SeedFile], variables: &mut HashMap<String, 
 /// A stand-in control step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum StandinControl {
+pub(crate) enum StandinControl {
     /// Wait until the stand-in holds a new request.
     WaitHeld,
     /// Let held `[late]` requests answer.
@@ -320,7 +320,7 @@ pub enum StandinControl {
 }
 
 /// Load a session file.
-pub fn load(path: &Path) -> Result<Session, String> {
+pub(crate) fn load(path: &Path) -> Result<Session, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|error| format!("could not read {}: {error}", path.display()))?;
     serde_json::from_str(&text).map_err(|error| format!("{} is not a valid session: {error}", path.display()))
@@ -329,7 +329,7 @@ pub fn load(path: &Path) -> Result<Session, String> {
 /// Run `session` against `command` in a fresh data folder under `work` and return the
 /// recording. `work` must not exist yet; it is left in place for inspection.
 /// Recordings are per platform: paths inside `<work>` keep the platform's separators.
-pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<Json, String> {
+pub(crate) fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<Json, String> {
     if work.exists() {
         return Err(format!("{} already exists; a recording needs a fresh folder", work.display()));
     }
@@ -393,8 +393,8 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
         .map_err(|error| format!("could not create {}: {error}", app_root.display()))?;
     variables.insert("app_root".into(), plain_path(&app_root).into());
     variables.insert("work".into(), plain_work.clone().into());
-    // What the owner reports as its own version: where Python's host sent its own version, a
-    // session sends the owner's, so a Rust owner of a later version is asked the same thing.
+    // What the owner reports as its own version, so an owner of a later version is asked the
+    // same thing.
     variables.insert("owner_version".into(), command.version.clone().into());
     write_seeds(&work, &session.seed_files, &mut variables)?;
     if let Some(standin) = &standin {
@@ -969,8 +969,8 @@ fn run_webui_steps(
     Ok((Json::Object(ready), recorded, exit_code, stopped))
 }
 
-/// A step's parameters as the recording keeps them: `${owner_version}` written as the Python
-/// reference's version, so a later owner's own version, which it was sent, is not a difference.
+/// A step's parameters as the recording keeps them: `${owner_version}` written as the
+/// recordings' version, so a later owner's own version, which it was sent, is not a difference.
 fn recorded_params(params: &Json, empty: &Json, variables: &HashMap<String, Json>) -> Result<Json, String> {
     let mut recorded = variables.clone();
     recorded.insert("owner_version".into(), sylvia_compare::diff::REFERENCE_VERSION.into());

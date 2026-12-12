@@ -46,7 +46,7 @@
   /** @typedef {{ id: string, bindings?: Record<string, string> }} NetworkAction */
   /** @typedef {{ id: string, renderer?: string, data: NetworkGraphData, actions?: NetworkAction[] }} NetworkSurface */
   /** The actor, device, function and route a player chose, keyed as the action bindings name them. */
-  /** @typedef {Record<string, any>} NetworkSelection */
+  /** @typedef {JsonRecord} NetworkSelection */
   /** @typedef {{ id: string, name?: string, label?: string }} ControlledActor */
   /** A button this panel rendered, with the data attributes it was given. */
   /** @typedef {HTMLElement & { dataset: Record<string, string> }} NetworkButton */

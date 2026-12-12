@@ -1,9 +1,7 @@
-//! Sylvia's YAML writer and loader hooks against what 0.4.1 wrote and read (#625).
+//! Sylvia's YAML writer and loader hooks against what 0.4.1 wrote and read.
 //!
-//! `vectors/yaml_vectors.json` keeps two sections of the vectors 0.4.1's Python wrote (PyYAML
-//! 6.0.3 with libyaml): 708 `safe_dump` outputs with their values, and 21 texts through the
-//! three loader overrides Sylvia's bounded loaders make. The rest of that file tested the
-//! hand-ported scanners and parsers, which libyaml replaced.
+//! `vectors/yaml_vectors.json` holds 708 settings-writer outputs with their values, and 21 texts
+//! through the three loader hooks Sylvia's bounded loaders use.
 
 use serde_json::{json, Value as J};
 use std::collections::HashMap;
@@ -106,7 +104,7 @@ fn holds_wide_int(record: &J) -> bool {
         _ => false,
     }
 }
-/// Rebuild a Python value from its record, containers shared where the record refers back.
+/// Rebuild a value from its record, containers shared where the record refers back.
 fn value_from_record(record: &J, objects: &mut Vec<Object>, ids: &mut HashMap<u64, ObjectId>) -> Value {
     let items = record.as_array().unwrap();
     let text = |i: usize| items[i].as_str().unwrap();
@@ -335,7 +333,7 @@ fn safe_dump_writes_what_0_4_1_wrote() {
 ///
 /// A few texts never read back to the value written, in 0.4.1 either (a line break such as NEL
 /// inside a quoted scalar folds to a space): they are listed in `reads_differently`, and the
-/// loader still reads them as 0.4.1's loaders did (checked when #625 replaced the loader).
+/// loader still reads them as 0.4.1's loaders did.
 #[test]
 fn files_0_4_1_wrote_load_back_and_round_trip() {
     let vectors = vectors();
@@ -412,8 +410,8 @@ fn loader_hooks_keep_their_outcomes() {
     }
 }
 
-/// differences.md row 10: a date reached twice is written in full each time, where Python
-/// anchored the one object. Sylvia no longer reads dates from YAML, so only a value built in code
+/// differences.md row 10: a date reached twice is written in full each time, where 0.4.1
+/// anchored it. Sylvia no longer reads dates from YAML, so only a value built in code
 /// can hold one.
 #[test]
 fn a_date_reached_twice_is_written_in_full() {

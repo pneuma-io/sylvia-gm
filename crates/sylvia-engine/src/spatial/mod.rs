@@ -1,12 +1,13 @@
-//! `spatial/`: deterministic, ruleset-neutral spatial state and its admission.
+//! Deterministic, ruleset-neutral spatial state and its admission.
 //!
-//! Scenes are JSON, as in Python: an admitted scene keeps the caller's numbers as they were
-//! written (an integer stays an integer, a float a float), and every bound is checked on their
-//! `float(...)` values.
+//! Scenes are JSON: an admitted scene keeps the caller's numbers as they were written (an
+//! integer stays an integer, a float a float), and every bound is checked on their `f64`
+//! values.
 
 mod clearance;
 mod convex;
 mod engine;
+mod kind;
 mod mutation;
 mod placement;
 pub mod player_known;
@@ -15,6 +16,7 @@ mod result;
 mod scene;
 mod session;
 
+pub use kind::QueryKind;
 pub use mutation::{mutate_spatial_scene, AdmittedSpatialMutation};
 pub use query::{admit_spatial_query, AdmittedSpatialQuery};
 pub use result::{admit_spatial_result, AdmittedSpatialResult};
@@ -23,35 +25,31 @@ pub use session::SpatialEngine;
 
 use sylvia_domain::error::DomainError;
 
-/// `SPATIAL_ALGORITHM_VERSION`.
 pub const SPATIAL_ALGORITHM_VERSION: &str = "sylvia.spatial.supercover.v2";
 
-/// `SpatialValidationError`: a safe, classified rejection of spatial state, request or result.
-/// A `ValueError` in Python; `str(error)` is "{message} at {path}".
+/// A safe, classified rejection of spatial state, request or result, shown as
+/// "{message} at {path}".
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message} at {path}")]
 pub struct SpatialValidationError {
     /// The message before " at {path}".
     pub message: &'static str,
-    /// `error.code`.
     pub code: &'static str,
-    /// `error.path`: `$` or a `$...` path into the payload.
+    /// `$` or a `$...` path into the payload.
     pub path: String,
 }
 
-/// What spatial admission raises: its own refusal, or an exception Python lets through.
+/// What spatial admission raises: its own refusal, or a failure it does not classify.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SpatialError {
-    /// `SpatialValidationError`.
     #[error(transparent)]
     Validation(#[from] SpatialValidationError),
-    /// An exception Python does not catch, such as the `AttributeError` a non-object entity
-    /// footprint raises.
+    /// A failure admission does not classify, such as reading a non-object entity footprint;
+    /// recorded results keep its type and message.
     #[error("{message}")]
     Uncaught {
-        /// `type(error).__name__`.
+        /// The error type's name.
         error_type: &'static str,
-        /// `str(error)`.
         message: String,
     },
 }
@@ -67,7 +65,7 @@ impl SpatialError {
 }
 
 impl From<SpatialValidationError> for DomainError {
-    /// As a `ValueError` subclass with no diagnostics.
+    /// As a validation error with no diagnostics.
     fn from(error: SpatialValidationError) -> Self {
         DomainError::Diagnosed {
             error_type: "SpatialValidationError",
@@ -86,11 +84,10 @@ impl From<SpatialError> for DomainError {
     }
 }
 
-/// The engine's resolver for an admitted query, before result
-/// admission and caching: `_engine._resolve_*(_compile(scene), query.as_payload())`.
+/// The engine's answer to an admitted query, before result admission and caching.
 pub fn resolve_spatial_query(
     scene: &AdmittedSpatialScene,
     query: &AdmittedSpatialQuery,
 ) -> Result<sylvia_base::JsonMap, SpatialValidationError> {
-    engine::resolve(&engine::compile(scene), query.payload())
+    engine::resolve(&engine::compile(scene), query)
 }

@@ -1,37 +1,27 @@
-//! `src/sylvia_gm/dice.py`: number-only dice, drawn from Python-identical random streams.
+//! Number-only dice.
 //!
-//! Python keeps three streams in context variables: a scripted roll source
-//! (`use_roll_source`), the isolated stream of the seeded tool invocation in progress
-//! (`seeded_rolls`) and a module-wide default seeded from `os.urandom(16)`. Every roll asks
-//! `_roll_rng()` for the innermost one. Rust keeps the same three in a [`Dice`] value that the
-//! caller owns and passes down. The one exception is a scripted source for a whole process,
-//! [`install_roll_source`], which the Ruleset test worker needs because its mechanics run on
-//! threads the caller's `Dice` does not reach.
+//! A [`Dice`] holds three streams and every roll draws from the innermost: a scripted roll
+//! source, the isolated stream of the seeded tool invocation in progress, and a default stream
+//! from OS entropy. The caller owns it and passes it down. The one exception is a scripted source
+//! for a whole process, [`install_roll_source`], which the Ruleset test worker needs because its
+//! mechanics run on threads the caller's `Dice` does not reach.
 //!
-//! Every draw is `randint`, as in Python, so a scripted [`RollSource`] sees exactly the calls
-//! Python's `ScenarioDice` sees. Results serialise with [`RollResult::to_dict`] and friends in
-//! Python's key order with integer values; error messages are copied from `dice.py`.
-//!
-//! Python's integers are exact at any size. Every sum, total plus modifier, margin and success
-//! count here is checked instead, and a result beyond `i64` is refused with
-//! `integer result exceeds the supported 64-bit range` (`differences.md` row 5).
+//! Every draw is one `randint`, so a scripted [`RollSource`] sees exactly one call per die face.
+//! Results serialise with [`RollResult::to_dict`] and friends in a fixed key order. Every sum,
+//! total plus modifier, margin and success count is checked, and a result beyond `i64` is
+//! refused with `integer result exceeds the supported 64-bit range`.
 
 use crate::dice_stream::DiceStream;
 use crate::error::{self, EngineError, EngineResult};
 use crate::json_sum::{sum_json, JsonNumber};
 use sylvia_base::{Json, JsonMap};
 
-/// `_MAX_SIDES`.
 pub const MAX_SIDES: i64 = 1000;
-/// `_MAX_COUNT`.
 pub const MAX_COUNT: i64 = 1000;
 
-/// Something `_roll_rng()` can return: answers `randint(a, b)`.
-///
-/// `DiceStream` is the ordinary stream. A test harness supplies scripted faces the way Python's
-/// `ScenarioDice(random.Random)` overrides `randint`.
+/// Where rolls come from: a uniform integer in `a..=b`. `DiceStream` is the ordinary source; a
+/// Ruleset test scenario supplies scripted faces.
 pub trait RollSource {
-    /// `rng.randint(a, b)`.
     fn randint(&mut self, a: i128, b: i128) -> EngineResult<i128>;
 }
 
@@ -41,15 +31,11 @@ impl RollSource for DiceStream {
     }
 }
 
-// ── The process-wide scripted source ───────────────────────────────────────────────────────
-
-/// A [`RollSource`] that can be installed process-wide.
 /// `None` once [`RollSourceGuard::into_source`] has taken it back.
 type SharedSource = std::sync::Arc<std::sync::Mutex<Option<Box<dyn RollSource + Send>>>>;
 
 /// Whether a source is installed: one load on every roll when none is.
 static INSTALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// The installed source, if any.
 static SLOT: std::sync::Mutex<Option<SharedSource>> = std::sync::Mutex::new(None);
 
 fn slot() -> std::sync::MutexGuard<'static, Option<SharedSource>> {
@@ -96,8 +82,7 @@ impl std::fmt::Debug for RollSourceGuard {
 }
 
 impl RollSourceGuard {
-    /// Uninstall the source and return it, so the caller can inspect it afterwards (Python's
-    /// `ScenarioDice.assert_finished` after its `with dice.use_roll_source(rolls):` block).
+    /// Uninstall the source and return it, so the caller can check every scripted face was used.
     pub fn into_source(mut self) -> Box<dyn RollSource + Send> {
         let shared = self.uninstall().expect("a guard holds its source until it is taken");
         // A roll in progress on another thread finishes first: it holds the lock.
@@ -120,23 +105,17 @@ impl Drop for RollSourceGuard {
     }
 }
 
-/// `with dice.use_roll_source(source):` for the whole process, while the returned guard lives.
+/// Script every roll in the process while the returned guard lives.
 ///
-/// Python's `use_roll_source` sets a context variable that every roll in that context reads,
-/// nested seeded tools and the owner's own mechanics included: the Ruleset test worker
-/// (`agent/_ruleset_test_runner.py`, `run_scenario`) supplies a scenario's scripted faces this way,
-/// and an unscripted roll fails the scenario. Mechanics run on `spawn_blocking` threads and the
-/// store thread here, where a task-local would not reach, so the source is installed for the
-/// process instead: every [`Dice`] reads it on each roll, whenever and wherever it was made, as
-/// the outermost `use_roll_source`. A [`Dice::use_roll_source`] inside it still wins, and
-/// [`Dice::seeded_rolls`] leaves the streams alone while it is installed, as in Python.
+/// The Ruleset test worker supplies a scenario's scripted faces this way, and an unscripted roll
+/// fails the scenario. Mechanics run on `spawn_blocking` threads and the store thread, where a
+/// task-local would not reach, so every [`Dice`] reads the installed source on each roll as its
+/// outermost source. A [`Dice::use_roll_source`] inside it still wins, and
+/// [`Dice::seeded_rolls`] leaves the streams alone while it is installed.
 ///
-/// **Only for a process that runs one scenario at a time**, the `--ruleset-test-worker`
-/// process. Installed anywhere else, it would script every roll the process makes. A second
-/// install while one is held is refused with [`RollSourceAlreadyInstalled`].
-///
-/// What happens when the script runs out is the source's own answer: an error it returns from
-/// `randint` (Python's `ScenarioScriptError`) is the roll's error.
+/// Only for a process that runs one scenario at a time (`--ruleset-test-worker`): anywhere else
+/// it would script every roll the process makes. A second install while one is held is refused.
+/// When the script runs out, the error the source returns is the roll's error.
 pub fn install_roll_source(
     source: Box<dyn RollSource + Send>,
 ) -> Result<RollSourceGuard, RollSourceAlreadyInstalled> {
@@ -150,13 +129,13 @@ pub fn install_roll_source(
     Ok(RollSourceGuard { source: Some(shared) })
 }
 
-/// The dice streams of one thread of execution (Python's context variables plus `_rng`).
+/// The dice streams of one thread of execution.
 pub struct Dice {
     default: DiceStream,
     current_seed: Option<i128>,
-    /// `_tool_dice`: one frame per `seeded_rolls` in progress, innermost last.
+    /// One frame per `seeded_rolls` in progress, innermost last.
     tool_frames: Vec<Option<DiceStream>>,
-    /// `_roll_source`: one per `use_roll_source` in progress, innermost last.
+    /// One per `use_roll_source` in progress, innermost last.
     sources: Vec<Box<dyn RollSource>>,
 }
 
@@ -177,7 +156,7 @@ impl Default for Dice {
 }
 
 impl Dice {
-    /// A fresh set of streams: the default one from OS entropy, as at module import.
+    /// A fresh set of streams, the default one from OS entropy.
     pub fn new() -> Self {
         Self::with_default(DiceStream::from_entropy())
     }
@@ -187,8 +166,8 @@ impl Dice {
         Self { default, current_seed: None, tool_frames: Vec::new(), sources: Vec::new() }
     }
 
-    /// `with use_roll_source(source): ...`. Returns the closure's result and the source, so the
-    /// caller can inspect it afterwards (`ScenarioDice.assert_finished`).
+    /// Run `body` with `source` scripting every roll. Returns the body's result and the source,
+    /// so the caller can check every scripted face was used.
     pub fn use_roll_source<R>(
         &mut self,
         source: Box<dyn RollSource>,
@@ -200,9 +179,8 @@ impl Dice {
         (result, source)
     }
 
-    /// `with seeded_rolls(seed): ...`: an isolated stream for one tool invocation.
-    ///
-    /// No seed, or a scripted source in force, leaves the streams as they are.
+    /// Run `body` on an isolated stream for one tool invocation. No seed, or a scripted source in
+    /// force, leaves the streams as they are.
     pub fn seeded_rolls<R>(&mut self, seed: Option<i128>, body: impl FnOnce(&mut Self) -> R) -> R {
         let Some(seed) = seed else { return body(self) };
         if !self.sources.is_empty() || installed().is_some() {
@@ -215,7 +193,7 @@ impl Dice {
         result
     }
 
-    /// `set_seed(seed)`: seed the active tool stream, or the default stream outside a tool.
+    /// Seed the active tool stream, or the default stream outside a tool.
     pub fn set_seed(&mut self, seed: i128) {
         match self.tool_frames.last_mut() {
             None => {
@@ -226,29 +204,28 @@ impl Dice {
         }
     }
 
-    /// `get_seed()`: the last seed given to the default stream, `None` after `reseed()`.
+    /// The last seed given to the default stream, `None` after `reseed()`.
     pub fn get_seed(&self) -> Option<i128> {
         self.current_seed
     }
 
-    /// `reseed()`: a new default stream from OS entropy.
+    /// A new default stream from OS entropy.
     pub fn reseed(&mut self) {
         self.current_seed = None;
         self.default = DiceStream::from_entropy();
     }
 
-    /// `_roll_rng().randint(a, b)`.
+    /// A uniform integer in `a..=b` from the innermost source.
     pub fn randint(&mut self, a: i64, b: i64) -> EngineResult<i64> {
         let value = self.randint_wide(i128::from(a), i128::from(b))?;
         Ok(i64::try_from(value).expect("randint result lies between its i64 bounds"))
     }
 
-    /// `_roll_rng().randint(a, b)` for bounds beyond `i64` (a sum of large table weights).
+    /// [`Self::randint`] for bounds beyond `i64` (a sum of large table weights).
     pub fn randint_wide(&mut self, a: i128, b: i128) -> EngineResult<i128> {
         let source: &mut dyn RollSource = if let Some(source) = self.sources.last_mut() {
             source.as_mut()
         } else if let Some(answer) = installed_randint(a, b) {
-            // The process-wide source ([`install_roll_source`]), the outermost `_roll_source`.
             return answer;
         } else if let Some(Some(tool)) = self.tool_frames.last_mut() {
             tool
@@ -259,27 +236,19 @@ impl Dice {
     }
 }
 
-/// `Die`: the standard die types.
+/// The standard die types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Die {
-    /// d4
     D4 = 4,
-    /// d6
     D6 = 6,
-    /// d8
     D8 = 8,
-    /// d10
     D10 = 10,
-    /// d12
     D12 = 12,
-    /// d20
     D20 = 20,
-    /// d100
     D100 = 100,
 }
 
 impl Die {
-    /// `Die.value`.
     pub const fn sides(self) -> i64 {
         self as i64
     }
@@ -289,7 +258,7 @@ fn int_list(values: &[i64]) -> Json {
     Json::Array(values.iter().map(|v| Json::from(*v)).collect())
 }
 
-/// `RollResult`. `modifier` is stored, never added to `total`.
+/// One roll. `modifier` is stored for the consumer, never added to `total`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RollResult {
     /// Faces on each die.
@@ -300,12 +269,10 @@ pub struct RollResult {
     pub results: Vec<i64>,
     /// Sum, or the kept die for advantage and disadvantage.
     pub total: i64,
-    /// Flat modifier kept for the consumer.
     pub modifier: i64,
 }
 
 impl RollResult {
-    /// `to_dict()`.
     pub fn to_dict(&self) -> Json {
         let mut map = JsonMap::new();
         map.insert("sides".into(), self.sides.into());
@@ -317,21 +284,18 @@ impl RollResult {
     }
 }
 
-/// `CheckResult`.
+/// A d20 check against a DC; the effective result is the roll's total plus its modifier.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckResult {
-    /// `effective >= dc`.
+    /// The effective result is at least `dc`.
     pub success: bool,
-    /// The underlying roll.
     pub roll_result: RollResult,
-    /// The target.
     pub dc: i64,
-    /// `effective - dc`.
+    /// The effective result minus `dc`.
     pub margin: i64,
 }
 
 impl CheckResult {
-    /// `to_dict()`.
     pub fn to_dict(&self) -> Json {
         let mut map = JsonMap::new();
         map.insert("success".into(), self.success.into());
@@ -342,14 +306,11 @@ impl CheckResult {
     }
 }
 
-/// `PoolResult`.
+/// A success-counting pool.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PoolResult {
-    /// Faces on each die.
     pub sides: i64,
-    /// Dice rolled.
     pub count: i64,
-    /// Every die's result.
     pub results: Vec<i64>,
     /// Lowest success face.
     pub threshold: i64,
@@ -364,7 +325,6 @@ pub struct PoolResult {
 }
 
 impl PoolResult {
-    /// `to_dict()`.
     pub fn to_dict(&self) -> Json {
         let mut map = JsonMap::new();
         map.insert("sides".into(), self.sides.into());
@@ -379,7 +339,7 @@ impl PoolResult {
     }
 }
 
-/// `HungerPoolResult`.
+/// A pool of regular and hunger dice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HungerPoolResult {
     /// Normal dice.
@@ -401,7 +361,6 @@ pub struct HungerPoolResult {
 }
 
 impl HungerPoolResult {
-    /// `to_dict()`.
     pub fn to_dict(&self) -> Json {
         let mut map = JsonMap::new();
         map.insert("regular_results".into(), int_list(&self.regular_results));
@@ -416,7 +375,6 @@ impl HungerPoolResult {
     }
 }
 
-/// `_resolve_sides` for an `int`. (A `Die` is always in range; pass [`Die::sides`].)
 fn resolve_sides(sides: i64) -> EngineResult<i64> {
     if sides < 2 {
         return Err(EngineError::value("Die must have at least 2 sides"));
@@ -427,7 +385,6 @@ fn resolve_sides(sides: i64) -> EngineResult<i64> {
     Ok(sides)
 }
 
-/// `_validate_count` for an `int`.
 fn validate_count(count: i64) -> EngineResult<()> {
     if count < 1 {
         return Err(EngineError::value("Must roll at least 1 die"));
@@ -439,7 +396,6 @@ fn validate_count(count: i64) -> EngineResult<()> {
 }
 
 impl Dice {
-    /// `roll(sides, count, modifier)`.
     pub fn roll(&mut self, sides: i64, count: i64, modifier: i64) -> EngineResult<RollResult> {
         let sides = resolve_sides(sides)?;
         validate_count(count)?;
@@ -448,17 +404,11 @@ impl Dice {
         Ok(RollResult { sides, count, results, total, modifier })
     }
 
-    /// `ndn(n, sides, modifier)`, which is `roll(sides, n, modifier)`.
-    pub fn ndn(&mut self, n: i64, sides: i64, modifier: i64) -> EngineResult<RollResult> {
-        self.roll(sides, n, modifier)
-    }
-
-    /// `d4`, `d6`, ... `d100`: `roll(die, 1, modifier)`.
     pub fn die(&mut self, die: Die, modifier: i64) -> EngineResult<RollResult> {
         self.roll(die.sides(), 1, modifier)
     }
 
-    /// `advantage(modifier)`: 2d20, results high then low, total the higher.
+    /// 2d20, results high then low, total the higher.
     pub fn advantage(&mut self, modifier: i64) -> EngineResult<RollResult> {
         let a = self.randint(1, 20)?;
         let b = self.randint(1, 20)?;
@@ -466,7 +416,7 @@ impl Dice {
         Ok(RollResult { sides: 20, count: 2, results: vec![higher, lower], total: higher, modifier })
     }
 
-    /// `disadvantage(modifier)`: 2d20, results low then high, total the lower.
+    /// 2d20, results low then high, total the lower.
     pub fn disadvantage(&mut self, modifier: i64) -> EngineResult<RollResult> {
         let a = self.randint(1, 20)?;
         let b = self.randint(1, 20)?;
@@ -474,7 +424,7 @@ impl Dice {
         Ok(RollResult { sides: 20, count: 2, results: vec![lower, higher], total: lower, modifier })
     }
 
-    /// `check(dc, modifier, advantage, disadvantage)`. Both flags cancel to a plain d20.
+    /// A d20 check; advantage and disadvantage together cancel to a plain d20.
     pub fn check(
         &mut self,
         dc: i64,
@@ -494,7 +444,8 @@ impl Dice {
         Ok(CheckResult { success: effective >= dc, roll_result, dc, margin })
     }
 
-    /// `explode(sides, count, modifier, explode_on, max_explosions)`.
+    /// Each die at or above `explode_on` (default: its maximum) adds one more die, up to
+    /// `max_explosions` extra dice; `count` stays the original count.
     pub fn explode(
         &mut self,
         sides: i64,
@@ -531,7 +482,6 @@ impl Dice {
         Ok(RollResult { sides, count, results, total, modifier })
     }
 
-    /// `count_successes(sides, count, threshold, modifier)`.
     pub fn count_successes(
         &mut self,
         sides: i64,
@@ -563,7 +513,7 @@ impl Dice {
         })
     }
 
-    /// `reroll(previous_result, reroll_predicate, modifier, threshold)`.
+    /// Reroll `all` dice, the `ones`, or the `failures` below `threshold`, keeping the rest.
     pub fn reroll(
         &mut self,
         previous: &RollResult,
@@ -599,11 +549,10 @@ impl Dice {
         Ok(RollResult { sides: previous.sides, count, results, total, modifier })
     }
 
-    /// `weighted_pick(items, weight_field, roll_result)`: the index of the picked item.
+    /// The index of the table row (a JSON object) a weighted roll picks, `None` for no rows.
     ///
-    /// `items` are the table rows (JSON objects). The total is Python's `sum()` (see
-    /// [`crate::json_sum::sum_json`]); the running total is plain `+=`, as in `dice.py`. A float
-    /// total with no supplied roll is the `TypeError` `randint` raises. `None` for no items.
+    /// The weights are summed with [`crate::json_sum::sum_json`] and the running total with
+    /// [`JsonNumber::add_json`]. A zero total picks uniformly; a float total needs a supplied roll.
     pub fn weighted_pick(
         &mut self,
         items: &[Json],
@@ -641,7 +590,7 @@ impl Dice {
         Ok(Some(items.len() - 1))
     }
 
-    /// `hunger_roll(pool_size, hunger, sides, threshold, modifier)` (V5 style).
+    /// A pool of `pool_size` dice, `hunger` of them hunger dice.
     pub fn hunger_roll(
         &mut self,
         pool_size: i64,

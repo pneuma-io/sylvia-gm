@@ -1,6 +1,6 @@
 //! A scripted owner for WebUI host sessions: the owner end of the pipe misbehaving on purpose.
 //!
-//! The Rust WebUI host starts `SYLVIA_GM_OWNER_EXECUTABLE` as its owner. A session with
+//! The WebUI host starts `SYLVIA_GM_OWNER_EXECUTABLE` as its owner. A session with
 //! `scripted_owner` rules points that at this program, which then runs as the owner instead of
 //! the comparison tool (`SYLVIA_COMPARE_SCRIPTED_OWNER` names the rules file). It answers the
 //! launch handshake as a real owner does, then each request by the first rule naming its method:
@@ -19,8 +19,7 @@
 //! A rule with `"times": n` applies to the first `n` requests for its method only. Unmatched
 //! `shutdown` replies `{"status": "closed"}` and ends with exit code 0. Every request line is
 //! appended to the log file (`SYLVIA_COMPARE_SCRIPTED_OWNER_LOG`), so a session can count what
-//! the host actually sent. Python's WebUI host has no way to start another owner, so these
-//! sessions run against the Rust host only (`browse`), with Python's test as the expected value.
+//! the host actually sent. These sessions run with `browse` only: they have no recording.
 //!
 //! This lives in the comparison tool, which never ships.
 
@@ -32,12 +31,12 @@ use std::path::Path;
 use std::process::ExitCode;
 
 /// The rules file's variable; when set, `sylvia-compare` runs as this owner.
-pub const RULES_VARIABLE: &str = "SYLVIA_COMPARE_SCRIPTED_OWNER";
+pub(crate) const RULES_VARIABLE: &str = "SYLVIA_COMPARE_SCRIPTED_OWNER";
 /// Where every request line is appended.
-pub const LOG_VARIABLE: &str = "SYLVIA_COMPARE_SCRIPTED_OWNER_LOG";
+pub(crate) const LOG_VARIABLE: &str = "SYLVIA_COMPARE_SCRIPTED_OWNER_LOG";
 
 /// Run as the owner. Returns the exit code the rules call for.
-pub fn serve(rules_path: &Path) -> ExitCode {
+pub(crate) fn serve(rules_path: &Path) -> ExitCode {
     let rules: Vec<Json> = match std::fs::read_to_string(rules_path)
         .ok()
         .and_then(|text| serde_json::from_str::<Json>(&text).ok())

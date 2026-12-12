@@ -28,8 +28,7 @@ pub fn has_unsafe_characters(raw: &str) -> bool {
     raw.chars().any(|c| c <= ' ' || c == '\u{7f}' || c == '\\')
 }
 
-/// The text of [`UrlError`] for an IPv6 host whose brackets or address the parser refuses (the
-/// text Sylvia has always shown for it).
+/// The text of [`UrlError`] for an IPv6 host whose brackets or address the parser refuses.
 pub const INVALID_IPV6: &str = "Invalid IPv6 URL";
 
 /// `raw` read as an absolute URL.
@@ -190,13 +189,10 @@ pub fn http_asset_reference(uri: &str) -> Result<(), AssetRefusal> {
     }
 }
 
-/// What is wrong with the authority of `raw` as written, in the two ways the old reader
-/// (CPython's `urlsplit`) refused before anything else looked at it:
-/// - a non-ASCII character anywhere in it, refused whole here. The old reader refused one whose
-///   NFKC form held `/ ? # @ :` (`_checknetloc`: `／`, `＠`, `﹫`, `℀` and the like).
-/// - a bracket outside a leading bracketed host (`_check_bracketed_netloc`).
-///
-/// `None` when neither applies, or `raw` has no `scheme://`.
+/// What is wrong with the authority of `raw` as written, before any parser reads it: a
+/// non-ASCII character anywhere in it (some, such as `／` and `＠`, normalise to separators), or
+/// a bracket outside a leading bracketed host. `None` when neither applies, or `raw` has no
+/// `scheme://`.
 pub fn written_authority_problem(raw: &str) -> Option<AuthorityProblem> {
     let (_, rest) = raw.split_once("://")?;
     let authority = &rest[..rest.find(['/', '?', '#', '\\']).unwrap_or(rest.len())];
@@ -221,7 +217,7 @@ pub fn written_authority_problem(raw: &str) -> Option<AuthorityProblem> {
 pub enum AuthorityProblem {
     /// A character that is not ASCII.
     NotAscii,
-    /// A bracket outside a leading bracketed host ([`INVALID_IPV6`], as the old reader said).
+    /// A bracket outside a leading bracketed host ([`INVALID_IPV6`]).
     Bracket,
 }
 

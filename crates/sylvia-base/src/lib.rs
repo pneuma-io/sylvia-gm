@@ -1,11 +1,7 @@
-//! Shared foundations for the Sylvia GM Rust port.
-//!
-//! Owned by the rewrite manager. Every lane depends on this crate, so changes here go through
-//! the manager, not through a lane's own pull request.
+//! Shared foundations of every Sylvia GM crate.
 //!
 //! - [`json`]: Sylvia's JSON: canonical JSON v1 and the other text styles it writes, and how it
-//!   reads text. Anything hashed or stored must go through it, never through
-//!   `serde_json::to_string`.
+//!   reads text. Anything hashed or stored goes through it.
 //! - [`hash`]: SHA-256 helpers (lowercase hex digests).
 //! - [`error`]: the coded error every owner reply is built from.
 //! - [`text`]: text helpers on Rust's Unicode support: trimming, case folding, code-point
@@ -16,8 +12,9 @@
 //! - [`resources`]: where a packaged build keeps the files it ships beside its programs.
 //! - [`testing`]: test helpers for every crate's tests, such as [`testing::assert_same_json`],
 //!   which checks JSON values and their key order (`assert_eq!` on `Value`s ignores order).
-//! - [`winreg`]: reading the current user's registry values (read-only; the rule 9 module for
-//!   the registry).
+//! - [`winreg`]: reading the current user's registry values, read-only.
+
+#![warn(unreachable_pub)]
 
 pub mod b64;
 pub mod error;
@@ -34,9 +31,9 @@ pub use error::{CodedError, CodedResult};
 
 /// JSON value used at Sylvia's extension points (package-declared fields, provider payloads).
 ///
-/// Object keys keep insertion order (`serde_json` is built with `preserve_order`), which is what
-/// a Python `dict` does. Integers and floats stay distinct, as in Python: `1` and `1.0` encode
-/// differently.
+/// Object keys keep insertion order (`serde_json` is built with `preserve_order`), and integers
+/// and floats stay distinct: `1` and `1.0` encode differently. Hashes and stored text rely on
+/// both.
 pub type Json = serde_json::Value;
-/// Ordered JSON object, the counterpart of a Python `dict[str, Any]`.
+/// Ordered JSON object.
 pub type JsonMap = serde_json::Map<String, serde_json::Value>;

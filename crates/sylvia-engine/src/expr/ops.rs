@@ -1,16 +1,14 @@
-//! Python's `+ - * // % **` and unary `-` on expression values, after the evaluator's own checks.
+//! The arithmetic operators and unary `-` on expression values, after the evaluator's own checks.
 //!
-//! Numbers follow CPython 3.12: `int` with `int` stays an `int` (refused beyond `i64`,
-//! `differences.md` row 5), a `float` on either side makes a `float`, and `//`, `%` and `**` on
-//! floats are ports of `_float_div_mod`, `float_rem` and `float_pow` in `Objects/floatobject.c`.
-//! Lists and tuples concatenate and repeat. Everything else is the `TypeError` CPython raises,
-//! with its message.
+//! An int with an int stays an int (refused beyond `i64`), a float on either side makes a float,
+//! and `//`, `%` and `**` on floats round as 0.4.1's did (CPython 3.12's `floatobject.c`). Lists
+//! and tuples concatenate and repeat. Anything else is a `TypeError` with the message Ruleset
+//! authors know from 0.4.1.
 
 use super::value::{numeric, Numeric, Value};
 use crate::error::{int_range_error, EngineError, ErrorKind};
 
-/// A sequence repetition longer than this raises `MemoryError` instead of exhausting memory
-/// (`differences.md`). CPython would try to allocate it.
+/// A sequence repetition longer than this is a `MemoryError` instead of exhausting memory.
 pub const MAX_REPEATED_ITEMS: usize = 1 << 26;
 
 fn unsupported(symbol: &str, left: &Value, right: &Value) -> EngineError {
@@ -49,7 +47,6 @@ fn concat(left: &Value, right: &Value) -> Option<Result<Value, EngineError>> {
     Some(Ok(if kind == "list" { Value::list(joined) } else { Value::tuple(joined) }))
 }
 
-/// `left + right`.
 pub fn add(left: &Value, right: &Value) -> Result<Value, EngineError> {
     match (numeric(left), numeric(right)) {
         (Some(Numeric::Int(a)), Some(Numeric::Int(b))) => {
@@ -66,7 +63,6 @@ pub fn add(left: &Value, right: &Value) -> Result<Value, EngineError> {
     concat(left, right).unwrap_or_else(|| Err(unsupported("+", left, right)))
 }
 
-/// `left - right`.
 pub fn sub(left: &Value, right: &Value) -> Result<Value, EngineError> {
     match (numeric(left), numeric(right)) {
         (Some(Numeric::Int(a)), Some(Numeric::Int(b))) => {
@@ -98,7 +94,6 @@ fn not_int_multiplier(other: &Value) -> EngineError {
     EngineError::type_error(format!("can't multiply sequence by non-int of type '{}'", other.type_name()))
 }
 
-/// `left * right`.
 pub fn mul(left: &Value, right: &Value) -> Result<Value, EngineError> {
     match (numeric(left), numeric(right)) {
         (Some(Numeric::Int(a)), Some(Numeric::Int(b))) => {
@@ -120,7 +115,7 @@ pub fn mul(left: &Value, right: &Value) -> Result<Value, EngineError> {
     }
 }
 
-/// `_float_div_mod(vx, wx)`: Python's float floor quotient and remainder (`wx != 0`).
+/// Float floor quotient and remainder, the remainder taking the divisor's sign (`wx != 0`).
 pub fn float_div_mod(vx: f64, wx: f64) -> (f64, f64) {
     let mut modulo = vx % wx;
     let mut div = (vx - modulo) / wx;
@@ -144,7 +139,7 @@ pub fn float_div_mod(vx: f64, wx: f64) -> (f64, f64) {
     (floordiv, modulo)
 }
 
-/// `int(x)` for a float: refused beyond `i64`; `inf` and `nan` are CPython's errors.
+/// A float truncated to an int: refused beyond `i64`, and `inf` and `nan` are errors.
 pub fn float_to_int(value: f64) -> Result<i64, EngineError> {
     if value.is_nan() {
         return Err(EngineError::value("cannot convert float NaN to integer"));
@@ -160,7 +155,7 @@ pub fn float_to_int(value: f64) -> Result<i64, EngineError> {
     Ok(truncated as i64)
 }
 
-/// The evaluator's `int(left // right)` (the caller has already refused a zero divisor).
+/// `int(left // right)` (the caller has already refused a zero divisor).
 pub fn floor_div_int(left: &Value, right: &Value) -> Result<Value, EngineError> {
     match (numeric(left), numeric(right)) {
         (Some(Numeric::Int(a)), Some(Numeric::Int(b))) => {
@@ -176,11 +171,11 @@ pub fn floor_div_int(left: &Value, right: &Value) -> Result<Value, EngineError> 
     }
 }
 
-/// `left % right` (the caller has already refused a zero divisor).
+/// `left % right`, taking the divisor's sign (the caller has already refused a zero divisor).
 pub fn modulo(left: &Value, right: &Value) -> Result<Value, EngineError> {
     match (numeric(left), numeric(right)) {
         (Some(Numeric::Int(a)), Some(Numeric::Int(b))) => {
-            // `i64::MIN % -1` overflows in Rust; Python's answer is 0.
+            // `i64::MIN % -1` overflows in Rust; the answer is 0.
             let remainder = a.checked_rem(b).unwrap_or(0);
             let floored =
                 if remainder != 0 && ((remainder < 0) != (b < 0)) { remainder + b } else { remainder };
@@ -202,12 +197,11 @@ pub fn modulo(left: &Value, right: &Value) -> Result<Value, EngineError> {
     }
 }
 
-/// What `**` gives besides a value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PowError {
-    /// CPython's `OverflowError` from the platform `pow`; the evaluator words it itself.
+    /// The platform `pow` overflowed; the evaluator words the message itself.
     Overflow,
-    /// Any other exception, as CPython raises it.
+    /// Any other error.
     Raised(EngineError),
 }
 
@@ -215,7 +209,7 @@ fn is_odd_integer(value: f64) -> bool {
     (value.abs() % 2.0) == 1.0
 }
 
-/// `float_pow(iv, iw)`.
+/// `iv ** iw` with IEEE 754's special cases.
 pub fn float_pow(iv: f64, iw: f64) -> Result<f64, PowError> {
     if iw == 0.0 {
         return Ok(1.0);
@@ -263,7 +257,6 @@ pub fn float_pow(iv: f64, iw: f64) -> Result<f64, PowError> {
     let mut negate = false;
     if base < 0.0 {
         if iw != iw.floor() {
-            // CPython returns a complex number here (`differences.md`).
             return Err(PowError::Raised(EngineError::of(
                 ErrorKind::ValueError,
                 "complex results are not supported",
@@ -282,7 +275,6 @@ pub fn float_pow(iv: f64, iw: f64) -> Result<f64, PowError> {
     Ok(if negate { -result } else { result })
 }
 
-/// `left ** right`.
 pub fn pow(left: &Value, right: &Value) -> Result<Value, PowError> {
     match (numeric(left), numeric(right)) {
         (Some(Numeric::Int(base)), Some(Numeric::Int(exponent))) if exponent >= 0 => {
