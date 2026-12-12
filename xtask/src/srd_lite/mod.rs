@@ -1,5 +1,4 @@
-//! SRD Lite's package claims, regenerated from its sources now that the Python build scripts are
-//! gone.
+//! SRD Lite's package claims, regenerated from its sources.
 //!
 //!     cargo xtask srd-lite record [--check]
 //!     cargo xtask srd-lite tools NAME... | --all
@@ -14,12 +13,12 @@
 //! (docs/rust-port/comparison-tool.md), and the versioned docs.
 //!
 //! `record` writes `rulesets/srd-lite/package-record.json` and `reference-package-record.json`
-//! as the retired `update_srd_lite_spell_repairs.py` did: it materializes the two SRD drafts
+//! It materializes the two SRD drafts
 //! (`BundledPackages::srd_source_drafts`, the authored record with every payload file) through the
 //! package materializer, and keeps each package's entry of the archive's `manifest.json`. The
 //! materializer recomputes the `files` list and `content_sha256`; everything else in a record
-//! (tools, surfaces, capabilities) is carried from the authored record. The files are written as
-//! Python's `json.dumps(record, indent=2, sort_keys=True) + "\n"`. `--check` writes nothing and
+//! (tools, surfaces, capabilities) is carried from the authored record. The files are sorted JSON
+//! indented by two, with a final newline. `--check` writes nothing and
 //! fails when either file would change.
 //!
 //! `record` also writes the owner's pin of the bundled SRD archive
@@ -28,8 +27,8 @@
 //! runtime validation a launch skips for a pinned archive, and writes the pin only if that
 //! passes. `--check` fails on a stale pin too.
 //!
-//! `tools` rebuilds the named public tools' `input_schema` from their runtime parameters, as the
-//! retired `_tool_schema` in `build_srd_5_2_1_mechanics.py` did, then runs `record`. Authored
+//! `tools` rebuilds the named public tools' `input_schema` from their runtime parameters, then
+//! runs `record`. Authored
 //! schema keys the runtime doesn't own (descriptions the runtime lacks, argument contracts,
 //! exposure, constraints) are kept. Run it for every tool whose parameters a change touches.
 //!
@@ -83,12 +82,12 @@ const KNOWN_DRIFT: &[&str] = &[
 ];
 
 /// One regenerated record: where it lives and the bytes it should hold.
-pub struct Regenerated {
+pub(crate) struct Regenerated {
     pub path: &'static str,
     pub bytes: Vec<u8>,
 }
 
-/// `json.dumps(value, indent=2, sort_keys=True) + "\n"` (ASCII, Python's number forms).
+/// Sorted JSON indented by two, as the committed records are written, with a final newline.
 fn record_bytes(value: &Value) -> Vec<u8> {
     let mut text = dumps(value, Dump::INDENT2.sorted(true));
     text.push('\n');
@@ -118,7 +117,7 @@ fn manifest_packages(archive: &[u8]) -> Result<Vec<Value>> {
 }
 
 /// Both SRD records as the materializer completes them from the current sources.
-pub fn regenerate(root: &Path) -> Result<Vec<Regenerated>> {
+pub(crate) fn regenerate(root: &Path) -> Result<Vec<Regenerated>> {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(root));
     let (primary, reference) =
         bundled.srd_source_drafts().map_err(|e| error(format!("SRD drafts: {}", e.message())))?;
@@ -139,7 +138,7 @@ pub fn regenerate(root: &Path) -> Result<Vec<Regenerated>> {
 }
 
 /// The records that differ from what is on disk.
-pub fn stale(root: &Path) -> Result<Vec<&'static str>> {
+pub(crate) fn stale(root: &Path) -> Result<Vec<&'static str>> {
     let mut differ = Vec::new();
     for record in regenerate(root)? {
         if read(&root.join(record.path))? != record.bytes {
@@ -170,7 +169,7 @@ fn pin_bytes(root: &Path) -> Result<Vec<u8>> {
 
 /// The runtime's tools, each with its parameter IDs expanded into copies of their pooled
 /// descriptors (`resolve_parameter_declarations`).
-pub fn runtime_tools(root: &Path) -> Result<Map<String, Value>> {
+pub(crate) fn runtime_tools(root: &Path) -> Result<Map<String, Value>> {
     let text = read_text(&root.join(RUNTIME))?;
     let loaded = sylvia_base::yaml::safe_load(&text).map_err(|e| error(format!("{RUNTIME}: {e}")))?;
     let runtime = loaded.to_json().map_err(|e| error(format!("{RUNTIME}: {e:?}")))?;
@@ -192,7 +191,7 @@ pub fn runtime_tools(root: &Path) -> Result<Map<String, Value>> {
 
 /// `_tool_schema(tool, existing_schema)`: a public tool's input schema from its runtime
 /// parameters, keeping the authored keys of `existing` that the runtime doesn't own.
-pub fn tool_schema(tool: &Value, existing: &Map<String, Value>) -> Map<String, Value> {
+pub(crate) fn tool_schema(tool: &Value, existing: &Map<String, Value>) -> Map<String, Value> {
     let empty = Map::new();
     let existing_properties = existing.get("properties").and_then(Value::as_object).unwrap_or(&empty);
     let mut properties = Map::new();
@@ -270,7 +269,7 @@ pub fn tool_schema(tool: &Value, existing: &Map<String, Value>) -> Map<String, V
     schema
 }
 
-/// Python truthiness for a JSON value.
+/// Whether a JSON value counts as set: not null, false, zero or empty.
 fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
@@ -283,7 +282,7 @@ fn truthy(value: &Value) -> bool {
 }
 
 /// Public tools whose checked-in schema differs from the one their runtime parameters give.
-pub fn drifted(root: &Path) -> Result<Vec<String>> {
+pub(crate) fn drifted(root: &Path) -> Result<Vec<String>> {
     let tools = runtime_tools(root)?;
     let record = read_json(&root.join(PRIMARY_RECORD))?;
     let mut differ = Vec::new();
@@ -379,7 +378,7 @@ fn rebind(root: &Path, check: bool) -> Result<()> {
 }
 
 /// Everything `srd-lite check` checks; `check-release source` runs it too.
-pub fn check(root: &Path) -> Result<()> {
+pub(crate) fn check(root: &Path) -> Result<()> {
     record_files(root, true)?;
     rebind(root, true)?;
     let unexpected: Vec<String> =
@@ -475,7 +474,7 @@ fn record_files(root: &Path, check: bool) -> Result<()> {
     Ok(())
 }
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let result = match arguments.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["record"] => record_files(root, false),
         ["record", "--check"] => record_files(root, true),

@@ -256,7 +256,8 @@ fn install_plan_snapshot(
 /// readable archive (`import_repair_sessions.offer_import_repair`).
 pub async fn handle_install_package_file(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let unavailable = || CodedError::rejected(UNAVAILABLE);
-    let source = sylvia_provider::codex_rpc::python_resolve(&expand_user(&required(params, "source_path")?));
+    let source =
+        sylvia_provider::runtime_process::resolve_path(&expand_user(&required(params, "source_path")?));
     // `source.is_file()` is false for anything it cannot stat.
     if !source.is_file() {
         return Err(unavailable());
@@ -592,7 +593,7 @@ mod tests {
         let (storage, files) = (folder.join("storage"), folder.join("files"));
         std::fs::create_dir_all(&storage).unwrap();
         std::fs::create_dir_all(&files).unwrap();
-        let files = sylvia_provider::codex_rpc::python_resolve(&files);
+        let files = sylvia_provider::runtime_process::resolve_path(&files);
         for entry in std::fs::read_dir(vectors.join("selected")).unwrap() {
             let path = entry.unwrap().path();
             std::fs::copy(&path, files.join(path.file_name().unwrap())).unwrap();

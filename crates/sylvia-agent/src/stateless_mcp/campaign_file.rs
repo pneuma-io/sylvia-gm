@@ -1,26 +1,19 @@
-//! `agent/_stateless_mcp.py`'s Campaign File update and its reference reads:
-//! `StatelessMcpMechanics.commit_campaign_file`, `search_knowledge` and `read_reference`, with
-//! the server's `call_tool` branches for `update_campaign_file`, `search_campaign_knowledge` and
-//! `read_campaign_reference`.
+//! The Campaign File update and its reference reads: `update_campaign_file`,
+//! `search_campaign_knowledge` and `read_campaign_reference`.
 //!
 //! As for the listing and the mechanics call, there is no protocol layer: each client lists the
 //! tools once (its owner reads made, its tools unused), then calls the server's handler.
 //! - **The Campaign File update** validates the model's whole batch before any write
-//!   (`_campaign_file_updates`, over `_narrative_shape_issues` and `_schema_issue`), then has the
-//!   owner commit it (lane 3's `update_campaign_file`). A batch with no changes reads only the
-//!   current revision. Its update identity is the SHA-256 of the canonical request.
+//!   ([`campaign_file_updates`]), then has the owner commit it. A batch with no changes reads only
+//!   the current revision. Its update identity is the SHA-256 of the canonical request.
 //! - **The reference read and knowledge search** check their arguments, then ask the owner.
-//! - An `AuthorityError` is `_safe_error`'s contract, a `TypeError` or `ValueError` the
-//!   invalid-metadata one, and any other exception the client's exception group
-//!   ([`super::listing::listing_refusal`]). The client records its Full Audit entry, then raises
+//! - An authority refusal is [`super::safe_error`]'s contract, a malformed value the
+//!   invalid-metadata one, and any other failure the client's
+//!   ([`super::listing::listing_refusal`]). The client records its Full Audit entry, then returns
 //!   a refusal: the Campaign File one as a `MechanicsRejected` rebuilt from the contract, the
 //!   reads as a `CommandRejected` naming the contract's text.
-//!
-//! The per-operation narrative tools (`_NARRATIVE_OPERATIONS_BY_TOOL`,
-//! `commit_narrative_state`) are not ported: nothing calls `commit_narrative_state`, and the
-//! listing never offers those tools.
 
-use super::execute::validation_issues_from_payload;
+use super::execute::{meta_text, validation_issues_from_payload};
 use super::listing::{
     campaign_file_update_schema, listing_refusal, narrative_input_schema, server_list_tools,
     wire_input_schema,
@@ -30,13 +23,11 @@ use crate::owner_port::TurnOwner;
 use crate::owner_port::{AuthorityFailure, AuthorityRefusal};
 use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
-use sylvia_base::{text, CodedError, CodedResult, JsonMap};
+use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::error::{DomainError, MechanicsDetails, MechanicsValidationIssue};
 use sylvia_domain::json_read::python_text;
 
-/// `_CAMPAIGN_FILE_STATE_CHANGE`.
 const STATE_CHANGE: &str = "state_change";
-/// `_CAMPAIGN_FILE_STATE_CHANGE_SUMMARY`.
 const STATE_CHANGE_SUMMARY: &str = "state_change_summary";
 
 fn rejected(message: impl Into<String>, code: &str) -> AuthorityFailure {
@@ -47,7 +38,7 @@ fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
     pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
-/// `_json_type_name(value)`.
+/// A value's JSON Schema type name.
 fn json_type_name(value: &Json) -> &'static str {
     match value {
         Json::Null => "null",
@@ -60,7 +51,7 @@ fn json_type_name(value: &Json) -> &'static str {
     }
 }
 
-/// `_parent_path(path)`.
+/// The path of the object or list that holds `path`; `$` at the top.
 fn parent_path(path: &str) -> String {
     if let Some((parent, _)) = path.rsplit_once('.') {
         return parent.to_owned();
@@ -73,7 +64,7 @@ fn parent_path(path: &str) -> String {
     "$".to_owned()
 }
 
-/// `isinstance(value, int)` for a schema bound: a JSON integer.
+/// The first of `names` that is an integer bound.
 fn bound(schema: &JsonMap, names: [&str; 2]) -> Option<serde_json::Number> {
     names.into_iter().find_map(|name| match schema.get(name) {
         Some(Json::Number(number)) if !number.is_f64() => Some(number.clone()),
@@ -81,8 +72,7 @@ fn bound(schema: &JsonMap, names: [&str; 2]) -> Option<serde_json::Number> {
     })
 }
 
-/// `_schema_issue(path=..., kind=..., schema=..., actual=..., parent_path=...)`: one bounded
-/// correction issue from schema facts and the value's type only.
+/// One bounded correction issue from schema facts and the value's type only.
 pub fn schema_issue(
     path: &str,
     kind: &str,
@@ -121,12 +111,10 @@ pub fn schema_issue(
     }
 }
 
-/// `sorted(issues, key=lambda issue: (issue.path, issue.kind))`.
 fn sort_issues(issues: &mut [MechanicsValidationIssue]) {
     issues.sort_by(|left, right| (&left.path, &left.kind).cmp(&(&right.path, &right.kind)));
 }
 
-/// `f"{prefix}.{name}" if prefix else name`.
 fn child_path(prefix: &str, name: &str) -> String {
     if prefix.is_empty() {
         name.to_owned()
@@ -135,7 +123,7 @@ fn child_path(prefix: &str, name: &str) -> String {
     }
 }
 
-/// `len(value)` against an integer bound: a code-point count.
+/// A length against an integer bound, in code points.
 fn below(value: &str, minimum: &Json) -> bool {
     minimum.as_i64().is_some_and(|minimum| (value.chars().count() as i64) < minimum)
 }
@@ -144,8 +132,7 @@ fn above(value: &str, maximum: &Json) -> bool {
     maximum.as_i64().is_some_and(|maximum| (value.chars().count() as i64) > maximum)
 }
 
-/// `_narrative_shape_issues(arguments, schema, path_prefix=...)`: every schema violation, with
-/// enough safe detail for one correction, sorted by path then kind.
+/// Every schema violation, with enough safe detail for one correction, sorted by path then kind.
 pub fn narrative_shape_issues(
     arguments: &JsonMap,
     schema: &JsonMap,
@@ -154,7 +141,7 @@ pub fn narrative_shape_issues(
     let invalid =
         || CodedError::rejected("Campaign narrative schema is invalid").with_error_type("CommandRejected");
     let Some(Json::Object(properties)) = schema.get("properties") else { return Err(invalid()) };
-    // `isinstance(required, Sequence)`: a list, or text (its characters).
+    // A text `required` names one property per character.
     let required: Vec<String> = match schema.get("required") {
         Some(Json::Array(names)) => names.iter().map(python_text).collect(),
         Some(Json::String(text)) => text.chars().map(String::from).collect(),
@@ -279,8 +266,8 @@ fn refusal(message: &str, code: &str, issues: Vec<MechanicsValidationIssue>) -> 
     DomainError::mechanics_rejected(message, code, details).expect("no refusal reasons").into()
 }
 
-/// `_campaign_file_updates(arguments, options)`: the model's batch validated completely before
-/// any Campaign File write begins; each update is its operation and the item's fields.
+/// The model's batch validated completely before any Campaign File write begins; each update is
+/// its operation and the item's fields.
 pub fn campaign_file_updates(
     arguments: &JsonMap,
     options: &JsonMap,
@@ -447,14 +434,6 @@ fn handled(outcome: Result<JsonMap, AuthorityFailure>) -> Result<(JsonMap, bool)
     }
 }
 
-/// `_meta_text(meta, name)`: a request identity, present and not padded.
-fn meta_text(value: &str) -> Result<(), AuthorityFailure> {
-    if value.is_empty() || value != text::strip(value) {
-        return Err(rejected("MCP request identity is invalid", "invalid_mcp_request_identity"));
-    }
-    Ok(())
-}
-
 /// The fresh client's own listing before it calls a tool: its owner reads, its tools unused.
 async fn client_listing(
     owner: &dyn TurnOwner,
@@ -483,7 +462,6 @@ async fn server_update_campaign_file(
     parameters: &JsonMap,
 ) -> Result<JsonMap, AuthorityFailure> {
     meta_text(request.campaign_id)?;
-    // `_meta_text(meta, "tool_name")`: the client names the tool it calls.
     for identity in [request.session_id, request.basis_message_id, request.update_id, request.turn_id] {
         meta_text(identity)?;
     }
@@ -573,7 +551,6 @@ pub async fn commit_campaign_file(
             .to_owned();
         let issues =
             validation_issues_from_payload(validation.and_then(|validation| validation.get("issues")));
-        // `_string_sequence(payload.get("reasons", ()))`.
         let refusal_reasons: Vec<String> = match payload.get("reasons") {
             None => Vec::new(),
             Some(Json::Array(reasons)) if reasons.iter().all(Json::is_string) => {

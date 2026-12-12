@@ -10,7 +10,7 @@ use common::Recorded;
 use serde_json::Value as J;
 use std::collections::BTreeSet;
 use sylvia_agent::context_ledger::tools::{deferred_definitions, loader_for_room, FIXED_ROOM_PERCENT};
-use sylvia_agent::context_ledger::LOADER_DEFERRAL;
+use sylvia_agent::context_ledger::Deferral;
 use sylvia_agent::provider_session::ledger_route::session_catalog;
 use sylvia_agent::stateless_mcp::action_sequence_model_tools;
 use sylvia_agent::stateless_mcp::listing::list_tools_with_discovery;
@@ -68,7 +68,7 @@ async fn a_catalog_with_room_is_sent_whole() {
     // SRD Lite: the loader until the catalog is under a tenth of the window.
     let (srd, srd_core) = catalog("srd-mechanics-turn", true).await;
     let (whole, loader) =
-        (tokens(srd.clone()), tokens(deferred_definitions(&srd, &srd_core, LOADER_DEFERRAL)));
+        (tokens(srd.clone()), tokens(deferred_definitions(&srd, &srd_core, Deferral::Loader)));
     eprintln!("SRD Lite: {} tools, whole {whole} tokens, loader surface {loader}", srd.len());
     assert!(whole > loader, "SRD Lite's whole catalog outweighs the loader's surface");
     for window in windows {
@@ -83,7 +83,7 @@ async fn a_catalog_with_room_is_sent_whole() {
     // No Ruleset: a catalog no larger than the loader's own surface is always sent whole.
     let (ruleless, ruleless_core) = catalog("ruleless-turn", false).await;
     let (whole, loader) =
-        (tokens(ruleless.clone()), tokens(deferred_definitions(&ruleless, &ruleless_core, LOADER_DEFERRAL)));
+        (tokens(ruleless.clone()), tokens(deferred_definitions(&ruleless, &ruleless_core, Deferral::Loader)));
     eprintln!("No Ruleset: {} tools, whole {whole} tokens, loader surface {loader}", ruleless.len());
     for window in windows.map(Some).into_iter().chain([None]) {
         assert!(!loader_for_room(&ruleless, &ruleless_core, window, estimate), "No Ruleset at {window:?}");

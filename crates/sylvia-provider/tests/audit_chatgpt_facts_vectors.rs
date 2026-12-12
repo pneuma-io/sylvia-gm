@@ -6,8 +6,8 @@
 use std::collections::BTreeSet;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
-use sylvia_provider::chatgpt_account::subscription_model_facts;
-use sylvia_provider::codex_rpc::python_resolve;
+use sylvia_provider::chatgpt::account::subscription_model_facts;
+use sylvia_provider::runtime_process::resolve_path;
 use sylvia_provider::timestamp;
 
 #[test]
@@ -20,7 +20,7 @@ fn subscription_catalogue_facts_match_python() {
         let name = case["name"].as_str().unwrap();
         let home = root.join(name);
         std::fs::create_dir_all(&home).unwrap();
-        let home = python_resolve(&home);
+        let home = resolve_path(&home);
         std::fs::write(home.join("models_cache.json"), case["content"].as_str().unwrap()).unwrap();
         let ids: BTreeSet<String> =
             case["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect();

@@ -42,7 +42,7 @@ const COPYLEFT_SOURCE: &str = "MPL-2.0";
 const RULE: &str = "========================================================================";
 
 #[derive(Debug, Clone)]
-pub struct Crate {
+pub(crate) struct Crate {
     pub name: String,
     pub version: String,
     pub licence: String,
@@ -93,7 +93,7 @@ fn compare_versions(left: &str, right: &str) -> Ordering {
         let order = match (a, b) {
             (Part::Number(a), Part::Number(b)) => a.cmp(b),
             (Part::Text(a), Part::Text(b)) => a.cmp(b),
-            // Python cannot compare these; no locked pair of one crate's versions has them.
+            // No locked pair of one crate's versions mixes a number and text here.
             (Part::Number(_), Part::Text(_)) => Ordering::Less,
             (Part::Text(_), Part::Number(_)) => Ordering::Greater,
         };
@@ -108,7 +108,7 @@ fn compare_versions(left: &str, right: &str) -> Ordering {
 /// build, dev or proc-macro dependencies. Proc-macros run only while compiling, and cargo
 /// resolves their dependencies for the build machine, so including them would make the list
 /// depend on where it was written.
-pub fn shipped_crates(root: &Path) -> Result<Vec<Crate>> {
+pub(crate) fn shipped_crates(root: &Path) -> Result<Vec<Crate>> {
     let mut packages: HashMap<(String, String), Value> = HashMap::new();
     let manifests: BTreeSet<&str> = SHIPPED.iter().map(|row| row.2).collect();
     for manifest in manifests {
@@ -166,7 +166,7 @@ pub fn shipped_crates(root: &Path) -> Result<Vec<Crate>> {
     Ok(list)
 }
 
-/// Windows-1252, as Python's strict `cp1252` codec decodes it.
+/// Strict Windows-1252: the five undefined bytes are refused.
 fn decode_cp1252(raw: &[u8]) -> Option<String> {
     const HIGH: [u32; 32] = [
         0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0,
@@ -263,7 +263,7 @@ fn section(title: &str) -> String {
     format!("{RULE}\n{title}\n{RULE}\n")
 }
 
-pub fn render_notices(root: &Path, crates: &[Crate]) -> Result<String> {
+pub(crate) fn render_notices(root: &Path, crates: &[Crate]) -> Result<String> {
     let fallbacks = read_json(&root.join("licenses/third-party/crate-licences.json"))?["crates"].clone();
     let extras = read_json(&root.join("licenses/third-party/components.json"))?;
     let components = extras["components"].as_array().cloned().unwrap_or_default();
@@ -337,7 +337,7 @@ the licence texts below that it carries (T<n>). Each distinct text is printed on
 }
 
 /// COVERED-SOURCE.zip, its map and its README: each MPL-2.0 crate's published archive.
-pub fn covered_source(root: &Path, crates: &[Crate]) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+pub(crate) fn covered_source(root: &Path, crates: &[Crate]) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>)> {
     let readme = read(&root.join("licenses/third-party/COVERED-SOURCE-README.md"))?;
     let mut records = Vec::new();
     let mut members: BTreeMap<String, Vec<u8>> = BTreeMap::new();
@@ -379,7 +379,7 @@ pub fn covered_source(root: &Path, crates: &[Crate]) -> Result<(Vec<u8>, Vec<u8>
 }
 
 /// Every file the notices write, with the bytes it should hold.
-pub fn outputs(root: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>> {
+pub(crate) fn outputs(root: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>> {
     let crates = shipped_crates(root)?;
     let (blob, source_map, readme) = covered_source(root, &crates)?;
     Ok(vec![
@@ -391,7 +391,7 @@ pub fn outputs(root: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>> {
 }
 
 /// The outputs whose file is missing or differs.
-pub fn stale(expected: &[(PathBuf, Vec<u8>)]) -> Vec<PathBuf> {
+pub(crate) fn stale(expected: &[(PathBuf, Vec<u8>)]) -> Vec<PathBuf> {
     expected
         .iter()
         .filter(|(path, raw)| std::fs::read(path).ok().as_ref() != Some(raw))
@@ -399,7 +399,7 @@ pub fn stale(expected: &[(PathBuf, Vec<u8>)]) -> Vec<PathBuf> {
         .collect()
 }
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let action = arguments.first().map(String::as_str).unwrap_or_default();
     if !["write", "check"].contains(&action) {
         eprintln!("usage: cargo xtask notices write|check");

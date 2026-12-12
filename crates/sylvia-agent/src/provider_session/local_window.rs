@@ -10,7 +10,7 @@
 //! model changes.
 
 use crate::context_ledger::tools::deferred_definitions;
-use crate::context_ledger::LOADER_DEFERRAL;
+use crate::context_ledger::Deferral;
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
@@ -87,7 +87,7 @@ pub fn room_window(
     if let Some(record) = recorded(history, &model.id) {
         return Some(record.window);
     }
-    let surface = deferred_definitions(fixed, core, LOADER_DEFERRAL);
+    let surface = deferred_definitions(fixed, core, Deferral::Loader);
     let request = ProviderRequest {
         messages: messages.to_vec(),
         tools: Some(surface.into_iter().map(Json::Object).collect()),

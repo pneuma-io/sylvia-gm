@@ -158,6 +158,7 @@ write the type, lint, test or `cargo xtask ratchet` entry, then delete the comme
 | Lints, including no boolean-flag parameters, no `todo!`/`unimplemented!`/`dbg!` | `[workspace.lints]` in `Cargo.toml`, `cargo clippy --workspace --all-targets -- -D warnings`, and the same clippy on `src-tauri/Cargo.toml` |
 | No new import cycle of more than three files | `cargo xtask cycles` |
 | The shipped owner has no test-only features or crates | `cargo xtask owner-features` |
+| No new dependency between workspace crates without its line in `xtask/crate-deps.txt` | `cargo xtask deps` |
 | No new Python or history comments, name-only docs, untyped JSON maps, Python exception names or bare `#[allow]`; no new unchecked page script | `cargo xtask ratchet` (`xtask/ratchet.txt`) |
 | Every harness limit registered with its reason and leading harness | `cargo xtask ratchet` and `docs/architecture/harness-limits.md` |
 | Each row id in `docs/rust-port/differences.md` and the port's ledger used once | `cargo xtask ratchet` |
@@ -187,7 +188,7 @@ The complete check run (`docs/rust-port/check.sh`) runs on a local machine or, f
   available or historically ran at another milestone.
 - Test counts, evidence packets, independent reviews, and repeated freeze/closeout cycles are not
   goals. Use them only when the actual risk warrants them.
-- Use `cargo test -p <crate>` for focused checks and `docs/rust-port/check.sh --part <part>` for one part of the complete run (Git Bash on Windows; [local checks](docs/operations/local-checks-and-release.md)). Release tooling is `cargo xtask` ([xtask/README.md](xtask/README.md)).
+- Use `cargo test -p <crate>` for focused checks, `docs/rust-port/check.sh --part <part>` for one part of the complete run and `check.sh --part $(cargo xtask affected)` for the parts a branch's change needs (Git Bash on Windows; [local checks](docs/operations/local-checks-and-release.md)). Release tooling is `cargo xtask` ([xtask/README.md](xtask/README.md)).
 - Run `bash scripts/check-docs-index.sh --worktree` for authority-document changes and `git diff --check` before
   closeout.
 
