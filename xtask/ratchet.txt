@@ -11,7 +11,7 @@ python-comments crates/sylvia-domain 78
 python-comments crates/sylvia-engine 87
 python-comments crates/sylvia-owner 23
 python-comments crates/sylvia-provider 485
-python-comments crates/sylvia-store 836
+python-comments crates/sylvia-store 814
 python-comments xtask 3
 python-comments tests 12
 
@@ -40,7 +40,7 @@ name-only-docs crates/sylvia-domain 4
 name-only-docs crates/sylvia-engine 3
 name-only-docs crates/sylvia-owner 6
 name-only-docs crates/sylvia-provider 107
-name-only-docs crates/sylvia-store 344
+name-only-docs crates/sylvia-store 340
 name-only-docs xtask 0
 
 # json-maps: untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests
@@ -52,7 +52,7 @@ json-maps crates/sylvia-domain 365
 json-maps crates/sylvia-engine 189
 json-maps crates/sylvia-owner 720
 json-maps crates/sylvia-provider 558
-json-maps crates/sylvia-store 572
+json-maps crates/sylvia-store 571
 json-maps xtask 5
 
 # error-class-names: Python exception class names given to errors (with_error_type) outside tests
@@ -73,7 +73,7 @@ lint-allows crates/sylvia-domain 2
 lint-allows crates/sylvia-engine 15
 lint-allows crates/sylvia-owner 18
 lint-allows crates/sylvia-provider 17
-lint-allows crates/sylvia-store 8
+lint-allows crates/sylvia-store 7
 lint-allows xtask 1
 lint-allows src-tauri/src 0
 
