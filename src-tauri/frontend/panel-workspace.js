@@ -2,19 +2,35 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  if (root) root.SylviaPanelWorkspace = api;
+  if (root) /** @type {any} */ (root).SylviaPanelWorkspace = api;
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
+
+  /**
+   * Layouts, their trees and windows, the surfaces they arrange, and the commands that change them, as storage, the
+   * owner and the panel host give them. Saved layouts can be anything, so the store checks every field it reads.
+   * @typedef {Record<string, any>} LayoutJson
+   * @typedef {{ getItem(key: string): string | null, setItem(key: string, value: string): void }} LayoutStorage
+   * The ids already given out, and the counter for the next suffix.
+   * @typedef {{ used: Set<string>, next: number }} IdSet
+   * @typedef {{ campaignId: string, rulesetId: string | null, surfaces: LayoutJson[] }} StoreContext
+   */
 
   const VERSION = 1;
   const LEGACY_KEY = 'sylvia-gm-panel-layout-v1';
   const CAMPAIGN_PREFIX = 'sylvia-gm-panel-workspace-v1:campaign:';
   const RULESET_PREFIX = 'sylvia-gm-panel-workspace-v1:ruleset:';
 
+  /**
+   * @template T
+   * @param {T} value
+   * @returns {T}
+   */
   function copy(value) {
     return value == null ? value : JSON.parse(JSON.stringify(value));
   }
 
+  /** @param {LayoutStorage | null | undefined} storage @param {string} key */
   function read(storage, key) {
     try {
       const raw = storage && storage.getItem(key);
@@ -24,18 +40,25 @@
     }
   }
 
+  /** @param {LayoutStorage | null | undefined} storage @param {string} key @param {unknown} value */
   function write(storage, key, value) {
     if (!storage || typeof storage.setItem !== 'function') return;
     storage.setItem(key, JSON.stringify(value));
   }
 
+  /** @param {string} prefix @param {unknown} value */
   function identifier(prefix, value) {
     return `${prefix}-${encodeURIComponent(String(value))}`;
   }
 
+  /**
+   * @param {LayoutJson | null | undefined} tree
+   * @param {string[]} result
+   * @returns {string[]}
+   */
   function idsIn(tree, result) {
     if (!tree) return result;
-    if (tree.kind === 'tabs') tree.panels.forEach((id) => result.push(id));
+    if (tree.kind === 'tabs') tree.panels.forEach((/** @type {string} */ id) => result.push(id));
     else if (tree.kind === 'split') {
       idsIn(tree.first, result);
       idsIn(tree.second, result);
@@ -43,6 +66,7 @@
     return result;
   }
 
+  /** @param {unknown} value @param {string} prefix @param {IdSet} identity */
   function uniqueId(value, prefix, identity) {
     const wanted = typeof value === 'string' && value ? value : prefix;
     if (!identity.used.has(wanted)) {
@@ -57,6 +81,13 @@
     return candidate;
   }
 
+  /**
+   * @param {LayoutJson | null | undefined} tree
+   * @param {Set<string>} allowed
+   * @param {Set<string>} seen
+   * @param {IdSet} identity
+   * @returns {LayoutJson | null}
+   */
   function cleanTree(tree, allowed, seen, identity) {
     if (!tree || typeof tree !== 'object') return null;
     if (tree.kind === 'tabs' && Array.isArray(tree.panels)) {
@@ -90,16 +121,24 @@
     return null;
   }
 
+  /** @param {string} id @param {string[]} panels */
   function tabs(id, panels) {
     return { kind: 'tabs', id, panels: panels.slice(), active: panels[0] };
   }
 
+  /**
+   * @param {LayoutJson | null} first
+   * @param {LayoutJson | null} second
+   * @param {string | undefined} axis
+   * @param {string} id
+   */
   function join(first, second, axis, id) {
     if (!first) return second;
     if (!second) return first;
     return { kind: 'split', id, axis: axis || 'column', ratio: 0.5, first, second };
   }
 
+  /** @param {LayoutJson[]} surfaces */
   function defaultLayout(surfaces) {
     const ordered = surfaces
       .slice()
@@ -164,6 +203,7 @@
         views: {},
       };
     }
+    /** @type {[string, string[]][]} */
     const groups = [];
     const byGroup = new Map();
     ordered.forEach((surface) => {
@@ -171,20 +211,24 @@
       const placement = surface.default_placement === 'window' ? 'window' : 'docked';
       const key = `${placement}:` + (surface.group ? `group:${surface.group}` : `panel:${surface.id}`);
       if (!byGroup.has(key)) {
+        /** @type {string[]} */
         const group = [];
         byGroup.set(key, group);
         groups.push([key, group]);
       }
       byGroup.get(key).push(surface.id);
     });
+    /** @type {LayoutJson | null} */
     let sidebar = null;
+    /** @type {LayoutJson[]} */
     const windows = [];
     groups.forEach(([key, panels], index) => {
       const tree = tabs(identifier('tabs', key), panels);
       if (key.startsWith('window:')) {
         windows.push({
           id: `window-default-${index}`,
-          title: ordered.find((item) => item.id === panels[0]).title || 'Panels',
+          // The group's first panel is one of the ordered surfaces.
+          title: /** @type {LayoutJson} */ (ordered.find((item) => item.id === panels[0])).title || 'Panels',
           tree,
         });
       } else sidebar = join(sidebar, tree, 'column', `split-default-${index}`);
@@ -201,6 +245,7 @@
     };
   }
 
+  /** @param {LayoutJson | null | undefined} value */
   function validLayout(value) {
     return (
       value &&
@@ -212,17 +257,22 @@
     );
   }
 
+  /** @param {LayoutJson | null | undefined} original @param {LayoutJson[]} surfaces */
   function baseLayout(original, surfaces) {
     if (!validLayout(original)) return defaultLayout(surfaces);
-    return copy(original);
+    return copy(/** @type {LayoutJson} */ (original));
   }
 
+  /** @param {LayoutJson} layout @param {LayoutJson[]} surfaces */
   function reconcile(layout, surfaces) {
     const surfaceIds = surfaces
       .filter((surface) => surface && typeof surface.id === 'string')
       .map((surface) => surface.id);
     const known = Array.from(
-      new Set([...(layout.known || []).filter((id) => typeof id === 'string' && id), ...surfaceIds]),
+      new Set([
+        ...(layout.known || []).filter((/** @type {unknown} */ id) => typeof id === 'string' && id),
+        ...surfaceIds,
+      ]),
     );
     const allowed = new Set(known);
     const seen = new Set();
@@ -230,10 +280,11 @@
     const sidebar = cleanTree(layout.sidebar, allowed, seen, identity);
     const windowIds = { used: new Set(), next: 0 };
     const windows = (layout.windows || [])
-      .map((window) => {
+      .map((/** @type {LayoutJson} */ window) => {
         if (!window || typeof window !== 'object') return null;
         const tree = cleanTree(window.tree, allowed, seen, identity);
         if (!tree) return null;
+        /** @type {LayoutJson} */
         const result = { id: uniqueId(window.id, 'window', windowIds), title: String(window.title || 'Panels'), tree };
         if (window.placement && typeof window.placement === 'object') result.placement = copy(window.placement);
         const frame = cleanFrame(window.frame);
@@ -241,8 +292,9 @@
         return result;
       })
       .filter(Boolean);
+    /** @type {string[]} */
     const hidden = [];
-    (layout.hidden || []).forEach((id) => {
+    (layout.hidden || []).forEach((/** @type {string} */ id) => {
       if (allowed.has(id) && !seen.has(id)) {
         seen.add(id);
         hidden.push(id);
@@ -270,8 +322,10 @@
     };
   }
 
+  /** @param {LayoutJson | null | undefined} view */
   function cleanView(view) {
     if (!view || typeof view !== 'object' || Array.isArray(view)) return {};
+    /** @type {LayoutJson} */
     const safe = {};
     const zoom = view.zoom;
     if (typeof zoom === 'number' && Number.isFinite(zoom)) safe.zoom = Math.max(0.5, Math.min(2, zoom));
@@ -287,8 +341,10 @@
   }
 
   // In-page (browser WebUI) window geometry and minimized state. Native windows use placement instead.
+  /** @param {LayoutJson | null | undefined} frame */
   function cleanFrame(frame) {
     if (!frame || typeof frame !== 'object' || Array.isArray(frame)) return null;
+    /** @type {(value: unknown, low: number, high: number) => number | null} */
     const number = (value, low, high) => {
       const result = Number(value);
       return Number.isFinite(result) ? Math.round(Math.max(low, Math.min(high, result))) : null;
@@ -302,8 +358,9 @@
   }
 
   // Saved inspection is presentation only and remains isolated to its campaign/Ruleset.
+  /** @param {LayoutJson | null | undefined} value */
   function cleanInspection(value) {
-    const validId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 512;
+    const validId = (/** @type {unknown} */ id) => typeof id === 'string' && id.length > 0 && id.length <= 512;
     if (!value || !validId(value.campaignId) || !(value.rulesetId === null || validId(value.rulesetId))) return null;
     return {
       campaignId: value.campaignId,
@@ -314,8 +371,10 @@
     };
   }
 
+  /** @param {LayoutJson | null | undefined} views */
   function cleanViews(views) {
     if (!views || typeof views !== 'object' || Array.isArray(views)) return {};
+    /** @type {LayoutJson} */
     const safe = {};
     Object.keys(views).forEach((mapId) => {
       if (mapId) safe[mapId] = cleanView(views[mapId]);
@@ -323,6 +382,7 @@
     return safe;
   }
 
+  /** @param {LayoutJson} layout @param {LayoutJson | null | undefined} legacyTabs @param {LayoutJson[]} surfaces */
   function applyLegacyTabs(layout, legacyTabs, surfaces) {
     if (!legacyTabs || typeof legacyTabs !== 'object') return layout;
     const desired = new Map();
@@ -330,6 +390,10 @@
       if (surface && surface.group && legacyTabs[surface.group] === surface.id)
         desired.set(`tabs-${encodeURIComponent(`docked:group:${surface.group}`)}`, surface.id);
     });
+    /**
+     * @param {LayoutJson | null | undefined} tree
+     * @returns {LayoutJson | null | undefined}
+     */
     function apply(tree) {
       if (!tree) return tree;
       if (tree.kind === 'tabs' && desired.has(tree.id) && tree.panels.includes(desired.get(tree.id)))
@@ -340,10 +404,15 @@
     return { ...layout, sidebar: apply(layout.sidebar) };
   }
 
+  /**
+   * @param {LayoutJson | null | undefined} tree
+   * @param {string} panelId
+   * @returns {LayoutJson | null}
+   */
   function removePanel(tree, panelId) {
     if (!tree) return null;
     if (tree.kind === 'tabs') {
-      const panels = tree.panels.filter((id) => id !== panelId);
+      const panels = tree.panels.filter((/** @type {string} */ id) => id !== panelId);
       if (!panels.length) return null;
       return { ...tree, panels, active: panels.includes(tree.active) ? tree.active : panels[0] };
     }
@@ -351,6 +420,12 @@
     return collapsed && collapsed.kind === 'split' ? { ...collapsed, ratio: tree.ratio } : collapsed;
   }
 
+  /**
+   * @param {LayoutJson | null | undefined} tree
+   * @param {string} id
+   * @param {(node: LayoutJson) => LayoutJson} update
+   * @returns {LayoutJson | null | undefined}
+   */
   function updateNode(tree, id, update) {
     if (!tree) return tree;
     if (tree.id === id) return update(tree);
@@ -358,49 +433,72 @@
     return { ...tree, first: updateNode(tree.first, id, update), second: updateNode(tree.second, id, update) };
   }
 
+  /**
+   * @param {LayoutJson | null | undefined} tree
+   * @param {string} panelId
+   * @param {LayoutJson} destination
+   * @param {(prefix: string) => string} makeId
+   */
   function addAt(tree, panelId, destination, makeId) {
     if (!tree) return tabs(makeId('tabs'), [panelId]);
     if (destination.position === 'tab' && destination.targetPanelId) {
       let found = false;
-      const changed = (function add(node) {
-        if (node.kind === 'tabs' && node.panels.includes(destination.targetPanelId)) {
-          found = true;
-          return { ...node, panels: [...node.panels, panelId] };
+      const changed = (
+        /**
+         * @param {LayoutJson} node
+         * @returns {LayoutJson}
+         */
+        function add(node) {
+          if (node.kind === 'tabs' && node.panels.includes(destination.targetPanelId)) {
+            found = true;
+            return { ...node, panels: [...node.panels, panelId] };
+          }
+          if (node.kind === 'split') return { ...node, first: add(node.first), second: add(node.second) };
+          return node;
         }
-        if (node.kind === 'split') return { ...node, first: add(node.first), second: add(node.second) };
-        return node;
-      })(tree);
+      )(tree);
       if (found) return changed;
     }
     if (destination.targetPanelId) {
       let found = false;
       const position = destination.position;
-      const changed = (function add(node) {
-        if (node.kind === 'tabs' && node.panels.includes(destination.targetPanelId)) {
-          found = true;
-          if (position === 'before' || position === 'after') {
-            const panels = node.panels.slice();
-            const offset = position === 'after' ? 1 : 0;
-            panels.splice(panels.indexOf(destination.targetPanelId) + offset, 0, panelId);
-            return { ...node, panels };
+      const changed = (
+        /**
+         * @param {LayoutJson} node
+         * @returns {LayoutJson | null}
+         */
+        function add(node) {
+          if (node.kind === 'tabs' && node.panels.includes(destination.targetPanelId)) {
+            found = true;
+            if (position === 'before' || position === 'after') {
+              const panels = node.panels.slice();
+              const offset = position === 'after' ? 1 : 0;
+              panels.splice(panels.indexOf(destination.targetPanelId) + offset, 0, panelId);
+              return { ...node, panels };
+            }
+            const incoming = tabs(makeId('tabs'), [panelId]);
+            const before = position === 'left' || position === 'above';
+            const axis = position === 'left' || position === 'right' ? 'row' : 'column';
+            return join(before ? incoming : node, before ? node : incoming, axis, makeId('split'));
           }
-          const incoming = tabs(makeId('tabs'), [panelId]);
-          const before = position === 'left' || position === 'above';
-          const axis = position === 'left' || position === 'right' ? 'row' : 'column';
-          return join(before ? incoming : node, before ? node : incoming, axis, makeId('split'));
+          if (node.kind === 'split') return { ...node, first: add(node.first), second: add(node.second) };
+          return node;
         }
-        if (node.kind === 'split') return { ...node, first: add(node.first), second: add(node.second) };
-        return node;
-      })(tree);
+      )(tree);
       if (found) return changed;
     }
     return join(tree, tabs(makeId('tabs'), [panelId]), 'column', makeId('split'));
   }
 
+  /** @param {LayoutJson | null | undefined} layout */
   function designedLayout(layout) {
     return Boolean(layout && layout.sidebar && ['game-columns', 'game-rows'].includes(layout.sidebar.id));
   }
 
+  /**
+   * @param {LayoutJson} a
+   * @param {LayoutJson} b
+   */
   function surfaceOrder(a, b) {
     return (Number(a.order) || 0) - (Number(b.order) || 0) || String(a.id).localeCompare(String(b.id));
   }
@@ -410,6 +508,7 @@
   // make leaves a trace here: a move makes new node ids or changes what a node holds, a divider changes
   // a ratio, closing hides, resizing records a size, and a window is a window. Saved layouts carry no
   // provenance (0.4.1 wrote them the same way), so the structure is the evidence.
+  /** @param {LayoutJson} layout @param {LayoutJson[]} surfaces */
   function untouchedFallback(layout, surfaces) {
     if (
       !layout.sidebar ||
@@ -420,70 +519,101 @@
       return false;
     const byId = new Map(surfaces.filter((item) => item && typeof item.id === 'string').map((item) => [item.id, item]));
     const groupPrefix = identifier('tabs', 'docked:group:');
-    return (function generated(tree) {
-      if (tree.kind === 'tabs') {
-        const [only] = tree.panels;
-        if (
-          tree.panels.length === 1 &&
-          [identifier('tabs', `docked:panel:${only}`), identifier('tabs', only)].includes(tree.id)
-        )
-          return true;
-        if (!tree.id.startsWith(groupPrefix)) return false;
-        const group = decodeURIComponent(tree.id.slice(groupPrefix.length));
-        const members = tree.panels.map((id) => byId.get(id));
-        if (!members.every((item) => item && item.group === group && item.default_placement !== 'window')) return false;
-        return members.every((item, index) => index === 0 || surfaceOrder(members[index - 1], item) < 0);
-      }
-      if (tree.axis !== 'column' || tree.ratio !== 0.5) return false;
-      const appended =
-        tree.second.kind === 'tabs' &&
-        tree.second.panels.length === 1 &&
-        tree.id === identifier('split-new', tree.second.panels[0]);
-      if (!appended && !/^split-default-\d+$/.test(tree.id)) return false;
-      return generated(tree.first) && generated(tree.second);
-    })(layout.sidebar);
+    return (
+      (
+        /**
+         * @param {LayoutJson} tree
+         * @returns {boolean}
+         */
+        function generated(tree) {
+          if (tree.kind === 'tabs') {
+            const [only] = tree.panels;
+            if (
+              tree.panels.length === 1 &&
+              [identifier('tabs', `docked:panel:${only}`), identifier('tabs', only)].includes(tree.id)
+            )
+              return true;
+            if (!tree.id.startsWith(groupPrefix)) return false;
+            const group = decodeURIComponent(tree.id.slice(groupPrefix.length));
+            const members = tree.panels.map((/** @type {string} */ id) => byId.get(id));
+            if (
+              !members.every(
+                (/** @type {LayoutJson | undefined} */ item) =>
+                  item && item.group === group && item.default_placement !== 'window',
+              )
+            )
+              return false;
+            return members.every(
+              (/** @type {LayoutJson} */ item, /** @type {number} */ index) =>
+                index === 0 || surfaceOrder(members[index - 1], item) < 0,
+            );
+          }
+          if (tree.axis !== 'column' || tree.ratio !== 0.5) return false;
+          const appended =
+            tree.second.kind === 'tabs' &&
+            tree.second.panels.length === 1 &&
+            tree.id === identifier('split-new', tree.second.panels[0]);
+          if (!appended && !/^split-default-\d+$/.test(tree.id)) return false;
+          return generated(tree.first) && generated(tree.second);
+        }
+      )(layout.sidebar)
+    );
   }
 
   // A fallback layout saved before a Ruleset's map, party and character surfaces had all arrived is
   // replaced by the designed one once they have, and once every panel it placed is present again, so a
   // surface that comes and goes never rearranges the panels. Width, map views and inspection are kept.
+  /**
+   * @param {LayoutJson | null | undefined} stored
+   * @param {LayoutJson | null | undefined} original
+   * @param {LayoutJson[]} surfaces
+   */
   function upgradedLayout(stored, original, surfaces) {
     if (!validLayout(stored) || !designedLayout(original)) return null;
     // Judge the layout as the player would see it now, with well-formed nodes.
-    const saved = reconcile(stored, surfaces);
+    const saved = reconcile(/** @type {LayoutJson} */ (stored), surfaces);
     const present = new Set(surfaces.filter((item) => item && typeof item.id === 'string').map((item) => item.id));
     const placed = idsIn(saved.sidebar, []);
     if (!placed.every((id) => present.has(id)) || !untouchedFallback(saved, surfaces)) return null;
     return {
-      ...copy(original),
-      known: Array.from(new Set([...saved.known, ...original.known])),
+      ...copy(/** @type {LayoutJson} */ (original)),
+      known: Array.from(new Set([...saved.known, .../** @type {LayoutJson} */ (original).known])),
       sidebar_width: saved.sidebar_width,
       views: copy(saved.views),
       inspection: copy(saved.inspection),
     };
   }
 
+  /**
+   * @param {LayoutStorage | null | undefined} storage
+   * @param {{ randomUUID?: () => string }} [options]
+   */
   function createStore(storage, options) {
     const randomUUID =
       (options && options.randomUUID) ||
       (typeof crypto !== 'undefined' && crypto.randomUUID && (() => crypto.randomUUID())) ||
       (() => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
     let sequence = 0;
-    const makeId = (prefix) => `${prefix}-${randomUUID()}-${sequence++}`;
+    const makeId = (/** @type {string} */ prefix) => `${prefix}-${randomUUID()}-${sequence++}`;
+    /** @type {StoreContext | null} */
     let context = null;
+    /** @type {LayoutJson | null} */
     let current = null;
+    /** @type {LayoutJson | null} */
     let originalLayout = null;
 
+    // The keys, and change and preference below, run only once select or restore has set the context.
     function campaignKey() {
-      return `${CAMPAIGN_PREFIX}${context.campaignId}`;
+      return `${CAMPAIGN_PREFIX}${/** @type {StoreContext} */ (context).campaignId}`;
     }
     function rulesetKey() {
-      return `${RULESET_PREFIX}${context.rulesetId}`;
+      return `${RULESET_PREFIX}${/** @type {StoreContext} */ (context).rulesetId}`;
     }
     function persist() {
       if (context && current) write(storage, campaignKey(), current);
     }
 
+    /** @param {LayoutJson | null | undefined} selection */
     function select(selection) {
       if (!selection || !selection.campaignId || !selection.rulesetId) return current ? copy(current) : null;
       const surfaces = Array.isArray(selection.surfaces) ? selection.surfaces : [];
@@ -514,28 +644,34 @@
     }
 
     // Restore saved geometry before surface data arrives, without rewriting the saved arrangement.
+    /** @param {string} campaignId */
     function restore(campaignId) {
       context = null;
       current = null;
       originalLayout = null;
       const value = read(storage, `${CAMPAIGN_PREFIX}${campaignId}`);
       if (!validLayout(value)) return null;
-      const surfaces = value.known.filter((id) => typeof id === 'string').map((id) => ({ id }));
+      const surfaces = value.known
+        .filter((/** @type {unknown} */ id) => typeof id === 'string')
+        .map((/** @type {string} */ id) => ({ id }));
       context = { campaignId, rulesetId: null, surfaces };
       current = reconcile(value, surfaces);
       return copy(current);
     }
 
+    /** @param {LayoutJson | null | undefined} command */
     function change(command) {
       if (!current || !command || typeof command !== 'object') return snapshot();
       if (command.type === 'move' && current.known.includes(command.panelId) && command.destination) {
         const destination = command.destination;
         if (destination.targetPanelId === command.panelId) return snapshot();
-        const sourceWindow = current.windows.find((window) => idsIn(window.tree, []).includes(command.panelId));
+        const sourceWindow = current.windows.find((/** @type {LayoutJson} */ window) =>
+          idsIn(window.tree, []).includes(command.panelId),
+        );
         if (
           destination.windowId !== 'sidebar' &&
           destination.windowId !== 'new' &&
-          !current.windows.some((window) => window.id === destination.windowId)
+          !current.windows.some((/** @type {LayoutJson} */ window) => window.id === destination.windowId)
         )
           return snapshot();
         if (
@@ -547,11 +683,11 @@
           return snapshot();
         current.sidebar = removePanel(current.sidebar, command.panelId);
         current.windows = current.windows
-          .map((window) => ({ ...window, tree: removePanel(window.tree, command.panelId) }))
-          .filter((window) => window.tree);
-        current.hidden = current.hidden.filter((id) => id !== command.panelId);
+          .map((/** @type {LayoutJson} */ window) => ({ ...window, tree: removePanel(window.tree, command.panelId) }))
+          .filter((/** @type {LayoutJson} */ window) => window.tree);
+        current.hidden = current.hidden.filter((/** @type {string} */ id) => id !== command.panelId);
         if (destination.windowId === 'new') {
-          const surface = context.surfaces.find((item) => item.id === command.panelId);
+          const surface = /** @type {StoreContext} */ (context).surfaces.find((item) => item.id === command.panelId);
           const frame = cleanFrame(destination.frame);
           current.windows.push({
             id: makeId('window'),
@@ -563,37 +699,43 @@
         } else if (destination.windowId === 'sidebar') {
           current.sidebar = addAt(current.sidebar, command.panelId, destination, makeId);
         } else {
-          const window = current.windows.find((item) => item.id === destination.windowId);
+          const window = current.windows.find((/** @type {LayoutJson} */ item) => item.id === destination.windowId);
           if (window) window.tree = addAt(window.tree, command.panelId, destination, makeId);
           else current.sidebar = addAt(current.sidebar, command.panelId, {}, makeId);
         }
       } else if (command.type === 'hide' && current.known.includes(command.panelId)) {
         current.sidebar = removePanel(current.sidebar, command.panelId);
         current.windows = current.windows
-          .map((window) => ({ ...window, tree: removePanel(window.tree, command.panelId) }))
-          .filter((window) => window.tree);
+          .map((/** @type {LayoutJson} */ window) => ({ ...window, tree: removePanel(window.tree, command.panelId) }))
+          .filter((/** @type {LayoutJson} */ window) => window.tree);
         if (!current.hidden.includes(command.panelId)) current.hidden.push(command.panelId);
       } else if (command.type === 'show' && current.known.includes(command.panelId)) {
-        current.hidden = current.hidden.filter((id) => id !== command.panelId);
+        current.hidden = current.hidden.filter((/** @type {string} */ id) => id !== command.panelId);
         if (
-          ![...idsIn(current.sidebar, []), ...current.windows.flatMap((window) => idsIn(window.tree, []))].includes(
-            command.panelId,
-          )
+          ![
+            ...idsIn(current.sidebar, []),
+            ...current.windows.flatMap((/** @type {LayoutJson} */ window) => idsIn(window.tree, [])),
+          ].includes(command.panelId)
         )
           current.sidebar = addAt(current.sidebar, command.panelId, {}, makeId);
       } else if (command.type === 'close-window') {
-        const window = current.windows.find((item) => item.id === command.windowId);
+        const window = current.windows.find((/** @type {LayoutJson} */ item) => item.id === command.windowId);
         if (window) {
-          current.windows = current.windows.filter((item) => item.id !== command.windowId);
+          current.windows = current.windows.filter((/** @type {LayoutJson} */ item) => item.id !== command.windowId);
           idsIn(window.tree, []).forEach((id) => {
-            current.sidebar = addAt(current.sidebar, id, {}, makeId);
+            /** @type {LayoutJson} */ (current).sidebar = addAt(
+              /** @type {LayoutJson} */ (current).sidebar,
+              id,
+              {},
+              makeId,
+            );
           });
         }
       } else if (command.type === 'tab') {
         current.sidebar = updateNode(current.sidebar, command.groupId, (node) =>
           node.kind === 'tabs' && node.panels.includes(command.panelId) ? { ...node, active: command.panelId } : node,
         );
-        current.windows = current.windows.map((window) => ({
+        current.windows = current.windows.map((/** @type {LayoutJson} */ window) => ({
           ...window,
           tree: updateNode(window.tree, command.groupId, (node) =>
             node.kind === 'tabs' && node.panels.includes(command.panelId) ? { ...node, active: command.panelId } : node,
@@ -605,7 +747,7 @@
           current.sidebar = updateNode(current.sidebar, command.nodeId, (node) =>
             node.kind === 'split' ? { ...node, ratio } : node,
           );
-          current.windows = current.windows.map((window) => ({
+          current.windows = current.windows.map((/** @type {LayoutJson} */ window) => ({
             ...window,
             tree: updateNode(window.tree, command.nodeId, (node) =>
               node.kind === 'split' ? { ...node, ratio } : node,
@@ -623,11 +765,11 @@
       } else if (command.type === 'inspection') {
         current.inspection = cleanInspection(command.value);
       } else if (command.type === 'placement') {
-        const window = current.windows.find((item) => item.id === command.windowId);
+        const window = current.windows.find((/** @type {LayoutJson} */ item) => item.id === command.windowId);
         if (window && command.placement && typeof command.placement === 'object')
           window.placement = copy(command.placement);
       } else if (command.type === 'frame') {
-        const window = current.windows.find((item) => item.id === command.windowId);
+        const window = current.windows.find((/** @type {LayoutJson} */ item) => item.id === command.windowId);
         const frame =
           window &&
           command.frame &&
@@ -635,11 +777,12 @@
           cleanFrame({ ...window.frame, ...command.frame });
         if (frame) window.frame = frame;
       }
-      current = reconcile(current, context.surfaces);
+      current = reconcile(current, /** @type {StoreContext} */ (context).surfaces);
       persist();
       return copy(current);
     }
 
+    /** @param {string} action */
     function preference(action) {
       if (!current) return null;
       if (action === 'save') {
@@ -653,7 +796,10 @@
         const views = copy(current.views);
         const inspection = copy(current.inspection);
         const source = action === 'mine' ? read(storage, rulesetKey()) : originalLayout;
-        current = reconcile(validLayout(source) ? source : originalLayout, context.surfaces);
+        current = reconcile(
+          validLayout(source) ? source : originalLayout,
+          /** @type {StoreContext} */ (context).surfaces,
+        );
         current.views = views;
         current.inspection = inspection;
         persist();
@@ -661,6 +807,7 @@
       return copy(current);
     }
 
+    /** @param {string} mapId @param {LayoutJson | null | undefined} view */
     function saveView(mapId, view) {
       if (!current || !mapId || !view || typeof view !== 'object') return snapshot();
       const safe = cleanView(view);
@@ -669,6 +816,7 @@
       return copy(safe);
     }
 
+    /** @param {string} mapId */
     function view(mapId) {
       return current && current.views[mapId] ? copy(current.views[mapId]) : null;
     }
