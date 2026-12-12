@@ -8,6 +8,7 @@
 
 use super::state::ProviderTurnState;
 use super::{TurnEvents, TurnResult};
+use crate::json_map::object;
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
 use crate::owner_port::AuthorityFailure;
 use crate::provider_session::campaign_file::current_referenced_entities;
@@ -15,6 +16,8 @@ use crate::provider_session::context::ProviderSessionAdapter;
 use crate::provider_session::narration_facts::mechanics_narration_facts;
 use crate::provider_session::tagged::Tagged;
 use crate::provider_turn::round::current_combat_state;
+use crate::refusals::rejected;
+use crate::refusals::rejected_with;
 use crate::session_loop::{ProviderActionFeedback, ProviderEvent, SessionProviderInput};
 use crate::working_context::{WorkingContextOptions, WorkingContextProvider};
 use indexmap::IndexMap;
@@ -22,25 +25,13 @@ use serde_json::{json, Value as Json};
 use std::sync::Arc;
 use sylvia_app::actor_decisions::ActorDecisionRequest;
 use sylvia_base::json::{self, Dump};
-use sylvia_base::{CodedError, JsonMap};
+use sylvia_base::JsonMap;
 use sylvia_domain::authority::{ActionCommand, ActionStatus, CanonicalEventType, WriterRole};
 use sylvia_domain::provider_records::ProviderPrivateRecord;
 use sylvia_provider::tool_delta::parse_tool_call_delta;
 
-fn rejected(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("CommandRejected")
-}
-
-fn rejected_with(message: &str, code: &str) -> CodedError {
-    CodedError::new(code, message).with_error_type("CommandRejected")
-}
-
 fn canonical(value: &Json) -> String {
     json::dumps(value, Dump::CANONICAL)
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
 // ── the required transition ────────────────────────────────────────────────────────────────

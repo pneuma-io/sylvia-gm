@@ -14,6 +14,7 @@
 //! each catalog builds its tools again; lane 2's 16-entry parse cache keeps that from parsing
 //! a runtime twice. Nothing a caller sees differs.
 
+use crate::common::rejected;
 use crate::package_library::{declaration_admitted, dependency_only_manifest_rebind};
 use crate::player_actions::PlayerControls;
 use crate::ruleless_play::ruleless_gm_guide_for;
@@ -35,10 +36,6 @@ use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 pub const RULESET_GM_OPERATING_GUIDE_PATH: &str = "prompts/gm-operating-guide.md";
 /// `_RULESET_GM_OPERATING_GUIDE_BYTE_LIMIT`.
 pub const RULESET_GM_OPERATING_GUIDE_BYTE_LIMIT: i64 = 64 * 1024;
-
-fn rejected(message: &str) -> StoreError {
-    DomainError::command_rejected(message).into()
-}
 
 /// `AuthorityOwner.ruleset_gm_operating_guide(campaign_id)`: the locked primary Ruleset's GM
 /// guide, Sylvia's No Ruleset guide, or none.
@@ -434,7 +431,7 @@ pub(super) fn exact_setting_knowledge(
             Some(coded) if coded.error_type == Some("ValueError") => {
                 rejected("Campaign Setting knowledge is invalid")
             }
-            _ => error.into(),
+            _ => error,
         })?;
     let facts = knowledge
         .facts

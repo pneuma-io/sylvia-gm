@@ -20,6 +20,7 @@ use sylvia_provider::{
 
 use super::runner::ScenarioError;
 use crate::provider_session::tools::tool_alias;
+use crate::refusals::missing_key;
 use crate::session_loop::{
     CatalogSupplier, ProviderEvent, SessionEvents, SessionProvider, SessionProviderError,
     SessionProviderInput,
@@ -329,20 +330,15 @@ struct Observing<'a> {
     events: &'a mut dyn SessionEvents,
 }
 
-/// Evidence without a required key fails as `KeyError`.
-fn key_error(key: &str) -> CodedError {
-    CodedError::new("internal_error", format!("'{key}'")).with_error_type("KeyError")
-}
-
 impl Observing<'_> {
     fn record(&self, payload: &JsonMap) -> CodedResult<()> {
         if payload.get("kind").and_then(Json::as_str) != Some("provider_tool_results") {
             return Ok(());
         }
-        let results = payload.get("results").ok_or_else(|| key_error("results"))?;
+        let results = payload.get("results").ok_or_else(|| missing_key("results"))?;
         for result in results.as_array().into_iter().flatten() {
-            let name = result.get("name").ok_or_else(|| key_error("name"))?;
-            let content = result.get("content").ok_or_else(|| key_error("content"))?;
+            let name = result.get("name").ok_or_else(|| missing_key("name"))?;
+            let content = result.get("content").ok_or_else(|| missing_key("content"))?;
             // `json.loads(content)`: anything but text is a `TypeError`.
             let content = content.as_str().ok_or_else(|| {
                 CodedError::new("internal_error", "the JSON object must be str, bytes or bytearray")

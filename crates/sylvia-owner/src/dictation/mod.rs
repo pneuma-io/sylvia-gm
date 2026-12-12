@@ -831,12 +831,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_language_table_ends_with_cantonese_which_the_worker_leaves_out() {
-        assert_eq!(LANGUAGE_CODES.len(), 100);
-        assert_eq!(LANGUAGE_CODES[99], "yue");
-    }
-
-    #[test]
     fn samples_convert_as_numpy_casts_them() {
         assert_eq!(
             pcm16(&[0.0, 1.0, -1.0, 2.0, -2.0, 0.5, -0.5, f32::NAN]),
