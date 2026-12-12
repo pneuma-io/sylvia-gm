@@ -1,9 +1,5 @@
-//! The plain records of `domain/authority.py`: frozen dataclasses without `__post_init__`
-//! checks, so their fields are public. Field names and order follow Python. Python's
-//! subclassing (`CampaignSnapshot(CampaignState)`) becomes a `state` field.
-//!
-//! Not ported here: `Mechanic` (a callable; lane 2 defines the engine's mechanic trait) and
-//! `NarrationStream` (a callback wrapper; lane 4 owns streaming).
+//! The plain records of the authority contracts: no checks on construction, so their fields
+//! are public. A `CampaignSnapshot` holds its `CampaignState` as a `state` field.
 
 use super::{
     ActionStatus, CanonicalEventType, EventVisibility, LifecycleState, MechanicsChoiceAnswer,
@@ -136,7 +132,7 @@ pub struct CanonicalEvent {
     pub turn_id: String,
     pub action_id: Option<String>,
     pub safe_payload: JsonMap,
-    /// Python's default is [`EventVisibility::InternalSafe`].
+    /// Defaults to [`EventVisibility::InternalSafe`].
     pub visibility: EventVisibility,
     pub attempt_id: Option<String>,
     pub attempt_ordinal: Option<i64>,
@@ -204,13 +200,12 @@ pub struct AwaitingChoiceReceipt {
 }
 
 impl AwaitingChoiceReceipt {
-    /// Python's `status` property.
     pub fn status(&self) -> &'static str {
         "awaiting_choice"
     }
 }
 
-/// `MechanicsExecutionReceipt = ActionReceipt | AwaitingChoiceReceipt`.
+/// An action receipt, or a receipt awaiting a choice.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MechanicsExecutionReceipt {
     Action(ActionReceipt),
@@ -356,7 +351,7 @@ pub struct CampaignDisplaySnapshot {
     pub state: CampaignState,
     pub actions: Vec<ActionRecord>,
     pub events: Vec<CanonicalEvent>,
-    /// Python's `Mapping[str, TurnStatus]`, in insertion order.
+    /// Each turn's status, in insertion order.
     pub turns: Vec<(String, TurnStatus)>,
     pub continuity: CampaignContinuityView,
 }
@@ -369,7 +364,7 @@ pub struct CampaignSnapshot {
     pub events: Vec<CanonicalEvent>,
     pub mutations: Vec<MutationRecord>,
     pub consequences: Vec<ConsequenceRecord>,
-    /// Python's `Mapping[str, TurnStatus]`, in insertion order.
+    /// Each turn's status, in insertion order.
     pub turns: Vec<(String, TurnStatus)>,
     pub continuity: CampaignContinuityView,
 }
@@ -408,7 +403,7 @@ pub struct CampaignSessionIndexEntry {
     pub model_guidance: Option<crate::model_capability::ModelGuidanceDecision>,
 }
 
-/// The product-safe campaign rail projection (`CampaignIndexEntry`), in Python's field order.
+/// The product-safe campaign rail projection, in its field order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CampaignIndexEntry {
     pub campaign_id: String,

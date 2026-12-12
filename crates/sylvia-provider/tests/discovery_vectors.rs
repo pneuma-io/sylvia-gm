@@ -161,10 +161,7 @@ fn result(outcome: Result<Data, ConfigFailure>) -> J {
     match outcome.and_then(|value| reply_json(&value)) {
         Ok(value) => json!({"value": value}),
         Err(error) => {
-            let class = match &error {
-                ConfigFailure::Config(_) => "ConfigError",
-                ConfigFailure::Python { class, .. } => class,
-            };
+            let class = error.class_name();
             json!({"error": {"class": class, "message": error.to_string()}})
         }
     }

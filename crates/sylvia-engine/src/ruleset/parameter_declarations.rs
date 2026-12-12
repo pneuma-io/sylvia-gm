@@ -1,9 +1,9 @@
-//! `runtime/_parameter_declarations.py`: package-local literal parameter declarations.
+//! Package-local literal parameter declarations.
 //!
 //! A Ruleset may pool parameter descriptors under `parameter_declarations` and name them by ID in
 //! a tool's `parameters` list. Resolving replaces each ID with a copy of its descriptor and leaves
 //! everything else as it was. Each pooled descriptor must pass the fixed descriptor schema
-//! (`jsonschema.Draft202012Validator(...).is_valid`, through lane 1's validator).
+//! (JSON Schema draft 2020-12).
 
 use super::data_ops;
 use serde_json::{json, Value as Json};
@@ -11,14 +11,13 @@ use std::sync::OnceLock;
 use sylvia_base::yaml::Data;
 use sylvia_domain::content::schema::{TypeChecker, Validator};
 
-/// `PARAMETER_DECLARATION_ID_PATTERN` (`re.fullmatch`).
+/// Matched against the whole ID.
 fn is_declaration_id(name: &str) -> bool {
     let mut chars = name.chars();
     chars.next().is_some_and(|c| c.is_ascii_lowercase())
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
-/// `PARAMETER_DESCRIPTOR_SCHEMA`.
 fn descriptor_schema() -> &'static Json {
     static SCHEMA: OnceLock<Json> = OnceLock::new();
     SCHEMA.get_or_init(|| {
@@ -69,7 +68,6 @@ fn descriptor_schema() -> &'static Json {
     })
 }
 
-/// `PARAMETER_DESCRIPTOR_FIELDS`.
 pub const PARAMETER_DESCRIPTOR_FIELDS: &[&str] = &[
     "name",
     "type",
@@ -136,9 +134,9 @@ fn json_kind(value: &Data) -> bool {
     !matches!(value, Data::Bytes(_) | Data::Date(_) | Data::DateTime(_) | Data::Set(_) | Data::Tuple(_))
 }
 
-/// `_PARAMETER_DESCRIPTOR_VALIDATOR.is_valid(descriptor)` for a dict descriptor.
+/// Whether a dict descriptor passes the descriptor schema.
 fn descriptor_is_valid(descriptor: &[(Data, Data)]) -> bool {
-    // jsonschema would see these as keys outside `properties` (refused by
+    // The schema would see these as keys outside `properties` (refused by
     // additionalProperties) or values of no JSON type at a typed field (refused by `type` or
     // `enum`); the JSON form cannot carry either, so decide them here.
     for (key, value) in descriptor {
@@ -168,11 +166,10 @@ fn descriptor_is_valid(descriptor: &[(Data, Data)]) -> bool {
     validator.is_valid(&instance)
 }
 
-/// `ParameterDeclarationError(ValueError)`: its `str()`.
+/// A parameter declaration refusal; it displays as its message.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct ParameterDeclarationError {
-    /// `str(error)`.
     pub message: String,
 }
 
@@ -180,17 +177,16 @@ fn declaration_error(message: impl Into<String>) -> ParameterDeclarationError {
     ParameterDeclarationError { message: message.into() }
 }
 
-/// What `resolve_parameter_declarations` can raise: its own error, or whatever the caller's
+/// What resolving parameter declarations can raise: its own error, or whatever the caller's
 /// `validate_shape` raises.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ResolveError<E> {
-    /// `ParameterDeclarationError`.
     Declaration(ParameterDeclarationError),
     /// The `validate_shape` callback's error.
     Shape(E),
 }
 
-/// `resolve_parameter_declarations(data)` without a shape check.
+/// Resolves parameter declarations without a shape check.
 pub fn resolve_parameter_declarations(
     data: &[(Data, Data)],
 ) -> Result<Vec<(Data, Data)>, ParameterDeclarationError> {
@@ -200,8 +196,8 @@ pub fn resolve_parameter_declarations(
     })
 }
 
-/// `resolve_parameter_declarations(data, validate_shape=...)`: expand tool parameter IDs into
-/// copies of their pooled descriptors, checking the pool first.
+/// Expands tool parameter IDs into copies of their pooled descriptors, checking the pool
+/// first.
 pub fn resolve_parameter_declarations_with<E>(
     data: &[(Data, Data)],
     validate_shape: &mut dyn FnMut(&Data) -> Result<(), E>,
@@ -294,8 +290,8 @@ pub fn resolve_parameter_declarations_with<E>(
     }
     normalized.push((Data::Str("tools".into()), Data::Dict(resolved_tools)));
     validate_shape(&Data::Dict(normalized.clone())).map_err(ResolveError::Shape)?;
-    // Python's final copy puts `tools` last and, in each tool whose `parameters` is a list,
-    // moves `parameters` to the end of the tool.
+    // The final copy puts `tools` last and, in each tool whose `parameters` is a list, moves
+    // `parameters` to the end of the tool.
     if let Some((_, Data::Dict(tools))) = normalized.last_mut() {
         for (_, tool) in tools.iter_mut() {
             if let Data::Dict(fields) = tool {
@@ -315,7 +311,7 @@ fn lookup<'a>(pairs: &'a [(Data, Data)], name: &str) -> Option<&'a Data> {
     pairs.iter().find(|(key, _)| matches!(key, Data::Str(text) if text == name)).map(|(_, value)| value)
 }
 
-/// `mapping[name] = value`, keeping an existing key's position.
+/// Sets `mapping[name]`, keeping an existing key's position.
 fn set_field(pairs: &mut Vec<(Data, Data)>, name: &str, value: Data) {
     match pairs.iter_mut().find(|(key, _)| matches!(key, Data::Str(text) if text == name)) {
         Some((_, slot)) => *slot = value,

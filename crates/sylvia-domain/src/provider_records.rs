@@ -1,8 +1,7 @@
-//! `domain/provider_records.py`: ingress identity for private provider output; never an
+//! Ingress identity for private provider output; never an
 //! ordinary session message.
 
-/// `ProviderPrivateRecord`. Python leaves `payload` out of the record's `repr`, so `Debug`
-/// leaves it out too.
+/// A private provider record. `Debug` leaves `payload` out.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ProviderPrivateRecord {
     pub session_id: String,

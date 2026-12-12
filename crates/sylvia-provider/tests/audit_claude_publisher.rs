@@ -9,7 +9,7 @@
 #![cfg(windows)]
 
 use std::path::PathBuf;
-use sylvia_provider::claude_install::verify_publisher;
+use sylvia_provider::claude::install::verify_publisher;
 
 fn published_binary() -> Option<PathBuf> {
     let chosen = std::env::var_os("SYLVIA_TEST_CLAUDE_CODE").map(PathBuf::from);

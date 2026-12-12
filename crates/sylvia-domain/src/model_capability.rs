@@ -1,5 +1,5 @@
-//! `domain/model_capability.py`: the ordered Sylvia GM capability rubric, exact model
-//! placements and the owner-computable model guidance decision.
+//! The ordered Sylvia GM capability rubric, exact model placements and the owner-computable
+//! model guidance decision.
 
 use crate::authority::{str_enum, validate_authority_identity, validate_authority_identity_value};
 use crate::error::{DomainError, DomainResult};
@@ -8,7 +8,6 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::json;
 use sylvia_base::{Json, JsonMap};
 
-/// `MODEL_CAPABILITY_REGISTRY_VERSION`.
 pub const MODEL_CAPABILITY_REGISTRY_VERSION: &str = "sylvia.capability.registry.v1";
 
 /// One stable member of the ordered capability rubric (`CapabilityTier`).
@@ -53,7 +52,7 @@ pub fn validate_capability_tier_text(value: &str) -> DomainResult<&str> {
     Ok(tier_id)
 }
 
-/// `_canonical_bytes(value)`: sorted keys, `,`/`:` separators, UTF-8.
+/// The SHA-256 of `value`'s canonical bytes: sorted keys, `,`/`:` separators, UTF-8.
 fn canonical_sha256(value: &Json) -> String {
     sha256_hex(json::canonical_bytes(value))
 }
@@ -70,7 +69,7 @@ pub struct ModelCapabilityPlacement {
 }
 
 impl ModelCapabilityPlacement {
-    /// `ModelCapabilityPlacement(...)` with Python's checks, in Python's order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn new(
         model_id: &str,
         tier_id: &str,
@@ -146,7 +145,7 @@ pub struct ModelGuidanceFields {
     pub status: ModelGuidanceStatus,
     pub warning_code: Option<String>,
     /// A player's go-ahead for a model below the Ruleset's minimum or unrated, which 0.4.1
-    /// records can hold. Nothing asks for or records one now (#561): a new decision is `false`.
+    /// records can hold. Nothing asks for or records one: a new decision is `false`.
     pub override_accepted: bool,
 }
 
@@ -157,7 +156,7 @@ pub struct ModelGuidanceDecision {
 }
 
 impl ModelGuidanceDecision {
-    /// `ModelGuidanceDecision(...)` with Python's checks, in Python's order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn new(fields: ModelGuidanceFields) -> DomainResult<Self> {
         let value = |message: &str| Err(DomainError::value(message));
         if fields.registry_version != MODEL_CAPABILITY_REGISTRY_VERSION {
@@ -239,19 +238,17 @@ impl ModelCapabilityRegistry {
         Ok(Self { placements: by_model })
     }
 
-    /// `EMPTY_MODEL_CAPABILITY_REGISTRY`.
+    /// The empty registry.
     pub fn empty() -> Self {
         Self::default()
     }
 
-    /// `placement(model_id)`.
     pub fn placement(&self, model_id: &str) -> DomainResult<Option<&ModelCapabilityPlacement>> {
         let exact = validate_authority_identity(model_id, "Model identity", false)?;
         Ok(self.placements.get(exact))
     }
 
-    /// `assess(model_id=..., minimum_tier_id=...)`: where the model stands against the minimum.
-    /// Nothing is refused or confirmed on it (#561).
+    /// Where the model stands against the minimum. Nothing is refused or confirmed on it.
     pub fn assess(
         &self,
         model_id: &str,
@@ -372,7 +369,6 @@ pub fn model_guidance_from_payload(value: &Json) -> DomainResult<ModelGuidanceDe
     })
 }
 
-/// `model_guidance_payload_sha256(decision)`.
 pub fn model_guidance_payload_sha256(decision: &ModelGuidanceDecision) -> String {
     canonical_sha256(&Json::Object(model_guidance_payload(decision)))
 }

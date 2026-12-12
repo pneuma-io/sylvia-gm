@@ -18,7 +18,7 @@ use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
 use crate::json_value::Malformed;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::responses::{self, ResponsesStreamState};
-use crate::sse::{stream_item, DoneTracker, ServerSentEvent, SseDecoder, StreamItem};
+use crate::sse::{stream_item, Decoded, DoneTracker, SseDecoder, StreamItem};
 use crate::types::{
     ModelInfo, ProviderResponse, ProviderStreamChunk, RetryConfig, TimeoutConfig, TokenUsage,
 };
@@ -721,7 +721,7 @@ struct StreamRun<'a> {
     response: Option<HttpResponse>,
     decoder: SseDecoder,
     tracker: DoneTracker,
-    events: VecDeque<ServerSentEvent>,
+    events: VecDeque<Decoded>,
     body_ended: bool,
     sdk_done: bool,
     /// Ollama's native reply lines, turned into the events `decoder` reads.
@@ -1023,6 +1023,7 @@ impl<'a> StreamRun<'a> {
                 return Ok(None);
             }
             if let Some(event) = self.events.pop_front() {
+                let event = event.map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?;
                 return match stream_item(&event)
                     .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?
                 {
@@ -1049,17 +1050,9 @@ impl<'a> StreamRun<'a> {
                             .finish()
                             .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?;
                         self.tracker.observe(&piece);
-                        let events = self
-                            .decoder
-                            .feed(&piece)
-                            .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?;
-                        self.events.extend(events);
+                        self.events.extend(self.decoder.feed(&piece));
                     }
-                    let events = self
-                        .decoder
-                        .finish()
-                        .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?;
-                    self.events.extend(events);
+                    self.events.extend(self.decoder.finish());
                 }
                 Some(Err(error)) => return Err(StreamFailure::Transport(error)),
                 Some(Ok(piece)) => {
@@ -1070,11 +1063,7 @@ impl<'a> StreamRun<'a> {
                         None => piece,
                     };
                     self.tracker.observe(&piece);
-                    let events = self
-                        .decoder
-                        .feed(&piece)
-                        .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?;
-                    self.events.extend(events);
+                    self.events.extend(self.decoder.feed(&piece));
                 }
             }
         }

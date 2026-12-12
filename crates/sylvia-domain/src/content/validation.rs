@@ -1,4 +1,4 @@
-//! `domain/content_validation.py`: authoring-format checks with value-free corrections.
+//! Authoring-format checks with value-free corrections.
 
 use super::catalog;
 use super::schema::{PathPart, SchemaError, SchemaPart, TypeChecker, Validator};
@@ -14,7 +14,6 @@ pub struct ContentShapeError {
 }
 
 impl ContentShapeError {
-    /// `str(error)`.
     pub const MESSAGE: &'static str = "Content fields do not match the declared format";
 
     pub fn new(diagnostics: Vec<RulesetDiagnostic>) -> Self {
@@ -40,7 +39,7 @@ impl From<ContentShapeError> for DomainError {
     }
 }
 
-/// The compiled validator of each definition (Python's `lru_cache` of `_validator`).
+/// The compiled validator of each definition, built once.
 fn validator(name: &str) -> &'static Validator<'static> {
     static VALIDATORS: OnceLock<HashMap<&'static str, Validator<'static>>> = OnceLock::new();
     let validators = VALIDATORS.get_or_init(|| {
@@ -55,12 +54,11 @@ fn validator(name: &str) -> &'static Validator<'static> {
             })
             .collect()
     });
-    // Python's `get_content_definition` raises for an unknown name; every caller passes a
-    // literal installed name.
+    // Every caller passes a literal installed name.
     validators.get(name).unwrap_or_else(|| panic!("Unknown content definition {name:?}"))
 }
 
-/// `_field_path(parts)`: keep correction paths useful without echoing arbitrary field text.
+/// Keeps correction paths useful without echoing arbitrary field text.
 fn field_path(parts: &[PathPart]) -> String {
     let mut result = String::from("$");
     for part in parts {
@@ -76,7 +74,7 @@ fn field_path(parts: &[PathPart]) -> String {
     result
 }
 
-/// `re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]{0,95}", part)`.
+/// Whether `key` is a plain field name: `[A-Za-z_][A-Za-z0-9_-]{0,95}`, whole.
 fn is_plain_field(key: &str) -> bool {
     let mut chars = key.chars();
     chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
@@ -92,7 +90,7 @@ fn is_union(error: &SchemaError) -> bool {
     matches!(error.keyword, Some("oneOf" | "anyOf"))
 }
 
-/// `_root_type_mismatch(error, path)`: a wrong union representation, not a field inside it.
+/// A wrong union representation, not a field inside it.
 fn root_type_mismatch(error: &SchemaError, absolute: &[PathPart], path: &[PathPart]) -> bool {
     if absolute != path {
         return false;
@@ -105,7 +103,7 @@ fn root_type_mismatch(error: &SchemaError, absolute: &[PathPart], path: &[PathPa
         && error.context.iter().all(|child| root_type_mismatch(child, &joined(absolute, child), path))
 }
 
-/// `_field_errors(error)`: unwrap a uniquely type-compatible union branch, keeping nested paths.
+/// Unwraps a uniquely type-compatible union branch, keeping nested paths.
 /// Each error comes with its absolute path.
 fn field_errors<'e, 'a>(
     error: &'e SchemaError<'a>,
@@ -139,7 +137,7 @@ fn field_errors<'e, 'a>(
     out.push((error, absolute));
 }
 
-/// `str()` of a `type` keyword's value: a name, or Python's repr of a list of names.
+/// The text of a `type` keyword's value: a name, or the bracketed list of quoted names.
 fn type_text(value: &Json) -> String {
     match value {
         Json::String(name) => name.clone(),

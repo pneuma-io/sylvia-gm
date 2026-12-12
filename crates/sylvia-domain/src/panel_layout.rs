@@ -1,4 +1,4 @@
-//! `domain/panel_layout.py`: a Ruleset's declarative starting arrangement for its game panels.
+//! A Ruleset's declarative starting arrangement for its game panels.
 
 use crate::content::validate_content_shape;
 use crate::error::{DomainError, DomainResult};
@@ -9,16 +9,14 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use sylvia_base::{Json, JsonMap};
 
-/// `PANEL_LAYOUT_PATH`.
 pub const PANEL_LAYOUT_PATH: &str = "ui/panel-layout.json";
-/// `PANEL_LAYOUT_BYTE_LIMIT`.
 pub const PANEL_LAYOUT_BYTE_LIMIT: usize = 64 * 1024;
 
 fn value(message: &str) -> DomainError {
     DomainError::value(message)
 }
 
-/// The state Python's nested helpers share.
+/// The state the panel and tree walks share.
 struct Layout<'s> {
     panels: BTreeMap<&'s str, &'s SurfaceDeclaration>,
     used_panels: Vec<String>,
@@ -36,7 +34,7 @@ fn identity(value: &Json, used: &mut Vec<String>) -> DomainResult<String> {
 }
 
 impl Layout<'_> {
-    /// `panel(value, placement)`.
+    /// Claims one unused declared panel, checking that it allows `placement`.
     fn panel(&mut self, item: &Json, placement: Option<&str>) -> DomainResult<String> {
         let Some(name) = item
             .as_str()
@@ -53,7 +51,7 @@ impl Layout<'_> {
         Ok(name.to_owned())
     }
 
-    /// `tree(value, placement, depth)`.
+    /// One node of the panel tree, at most 16 deep.
     fn tree(&mut self, node: &Json, placement: &str, depth: usize) -> DomainResult<Option<Json>> {
         if node.is_null() {
             return Ok(None);

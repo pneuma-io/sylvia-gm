@@ -1,4 +1,4 @@
-//! Kept Claude Code processes (`claude_kept`), the native transcript (`claude_native`) and the
+//! Kept Claude Code processes (`claude::process`), the native transcript (`claude::transcript`) and the
 //! Claude settings action (`config::claude_settings`) against the frozen Python
 //! (`vectors/generate_kept_vectors.py`).
 //!
@@ -16,12 +16,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sylvia_base::{Json, JsonMap};
-use sylvia_provider::claude_install::InstallSystem;
-use sylvia_provider::claude_kept::{
-    self, ContinuationError, Delivery, KeptProcess, KeptProcesses, KeptState,
+use sylvia_provider::claude::install::InstallSystem;
+use sylvia_provider::claude::process::{
+    self, ClaudeConnection, ContinuationError, Delivery, KeptProcess, KeptProcesses, KeptState,
 };
-use sylvia_provider::claude_native;
-use sylvia_provider::claude_runtime::{self, ClaudeConnection};
+use sylvia_provider::claude::transcript;
 use sylvia_provider::config::claude_settings::{self, ClaudeSettingsError};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::config::protection::{self, Seal};
@@ -93,7 +92,7 @@ fn continuations() {
     let continue_text = vectors["continue_text"].as_str().unwrap();
     for case in vectors["continuations"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
-        let ours = claude_kept::continuation(
+        let ours = process::continuation(
             &state_of(&case["state"]),
             case["history"].as_array().unwrap(),
             continue_text,
@@ -124,14 +123,13 @@ fn continuations() {
         }
     }
     for case in vectors["extends"].as_array().unwrap() {
-        let ours =
-            claude_kept::extends(case["history"].as_array().unwrap(), case["held"].as_array().unwrap());
+        let ours = process::extends(case["history"].as_array().unwrap(), case["held"].as_array().unwrap());
         assert_eq!(ours, case["extends"].as_bool().unwrap(), "{case}");
     }
     for (value, expected) in vectors["process_settings"].as_object().unwrap() {
-        assert_eq!(claude_kept::process_setting(Some(value)), expected.as_str().unwrap(), "{value:?}");
+        assert_eq!(process::process_setting(Some(value)), expected.as_str().unwrap(), "{value:?}");
     }
-    assert_eq!(claude_kept::process_setting(None), "persistent");
+    assert_eq!(process::process_setting(None), "persistent");
 }
 
 fn pools() {
@@ -278,11 +276,11 @@ fn native() {
         let final_id = case["final"].as_str();
         let found = match case["op"].as_str().unwrap() {
             "collect" => {
-                claude_native::collect(case["rows"].is_string().then_some(file.as_path()), prompt, final_id)
+                transcript::collect(case["rows"].is_string().then_some(file.as_path()), prompt, final_id)
             }
-            "answer" => claude_native::collect_answer(&config, session, "toolu_1", 0.1, final_id, requests),
+            "answer" => transcript::collect_answer(&config, session, "toolu_1", 0.1, final_id, requests),
             _ => {
-                let flushed = claude_native::wait_for_flush(&config, session, prompt, 0.5, requests);
+                let flushed = transcript::wait_for_flush(&config, session, prompt, 0.5, requests);
                 assert_eq!(flushed, case["flushed"].as_bool().unwrap(), "{name}");
                 continue;
             }
@@ -335,7 +333,7 @@ fn native_signed_rounds() {
         })
         .collect();
     std::fs::write(&file, text).unwrap();
-    let found = claude_native::collect(Some(file.as_path()), prompt, Some("msg_final"));
+    let found = transcript::collect(Some(file.as_path()), prompt, Some("msg_final"));
     assert_eq!(found.status, "collected");
     let contents: Vec<Value> = found
         .records
@@ -393,12 +391,12 @@ fn cleanup() {
         let when = UNIX_EPOCH + Duration::from_secs_f64(mtime.as_f64().unwrap());
         let mut target = home.join(relative);
         while target != home {
-            claude_kept::set_times(&target, when).unwrap();
+            process::set_times(&target, when).unwrap();
             target = target.parent().unwrap().to_owned();
         }
     }
     let session = "0f8fad5b-d9cb-469f-a165-70867728950e";
-    let mut listing: Vec<String> = claude_native::session_files(&config, session)
+    let mut listing: Vec<String> = transcript::session_files(&config, session)
         .iter()
         .map(|path| {
             path.strip_prefix(&config)
@@ -419,7 +417,7 @@ fn cleanup() {
         .iter()
         .map(|name| (*name).to_owned())
         .collect();
-    let swept = claude_native::sweep(&config, &home.join("steps"), &active, &home, case["now"].as_f64());
+    let swept = transcript::sweep(&config, &home.join("steps"), &active, &home, case["now"].as_f64());
     sylvia_base::testing::assert_same_json(&json!(swept), &case["swept"], concat!(file!(), ":", line!()));
     sylvia_base::testing::assert_same_json(
         &json!(files_under(&home)),
@@ -427,17 +425,17 @@ fn cleanup() {
         concat!(file!(), ":", line!()),
     );
     sylvia_base::testing::assert_same_json(
-        &json!(claude_native::remove_debug_logs(Some(&home.join("cache")), &home)),
+        &json!(transcript::remove_debug_logs(Some(&home.join("cache")), &home)),
         &case["debug_logs"],
         concat!(file!(), ":", line!()),
     );
     sylvia_base::testing::assert_same_json(
-        &json!(claude_native::delete_session(&root.join("elsewhere"), session, &home)),
+        &json!(transcript::delete_session(&root.join("elsewhere"), session, &home)),
         &case["outside"],
         concat!(file!(), ":", line!()),
     );
     sylvia_base::testing::assert_same_json(
-        &json!(claude_native::delete_session(&config, "22222222-2222-3333-4444-555555555555", &home)),
+        &json!(transcript::delete_session(&config, "22222222-2222-3333-4444-555555555555", &home)),
         &case["deleted"],
         concat!(file!(), ":", line!()),
     );
@@ -490,11 +488,11 @@ fn settings() {
         let name = case["name"].as_str().unwrap();
         let root = folder(&format!("settings-{name}")).join("owner");
         std::fs::create_dir_all(&root).unwrap();
-        let home = sylvia_provider::codex_rpc::python_resolve(&root).join("claude-runtime");
+        let home = sylvia_provider::runtime_process::resolve_path(&root).join("claude-runtime");
         if !case["runtime"].is_null() {
             let install = home.join("install").join("2.1.400");
             std::fs::create_dir_all(&install).unwrap();
-            std::fs::copy(&me, install.join(claude_runtime::executable_name())).unwrap();
+            std::fs::copy(&me, install.join(process::executable_name())).unwrap();
             std::fs::create_dir_all(home.join("profile")).unwrap();
             std::fs::write(
                 home.join("profile").join("fake-claude.json"),

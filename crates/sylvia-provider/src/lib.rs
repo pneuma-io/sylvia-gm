@@ -27,21 +27,15 @@
 //! - [`request_metadata`] holds `provider/_request_metadata.py`.
 //! - [`registry`] holds `provider/_registry.py`'s `ProviderRegistry`.
 
+#![warn(unreachable_pub)]
+
 pub mod admin_audit;
 pub mod anthropic;
 pub mod catalog;
 pub mod chat;
 pub mod chat_models;
 pub mod chatgpt;
-pub mod chatgpt_account;
-pub mod chatgpt_provider;
 pub mod claude;
-pub mod claude_install;
-pub mod claude_kept;
-pub mod claude_native;
-pub mod claude_provider;
-pub mod claude_runtime;
-pub mod codex_rpc;
 pub mod config;
 pub mod context_capacity;
 pub mod context_fit;
