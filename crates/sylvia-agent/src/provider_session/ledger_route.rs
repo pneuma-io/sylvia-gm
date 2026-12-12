@@ -360,10 +360,6 @@ impl ProviderSessionAdapter {
             }
         };
         let context_id = self.gm_request_context_id(input).await?;
-        // Claude Messages: on models where every account binds thinking to the system prompt
-        // and tool set, a change moves the journal's thinking floor before it is replayed.
-        // Claude Code names its model by an alias, so its replayed thinking (#220) is always
-        // held to the floor.
         let thinking_enforced =
             enforces_thinking(transport.as_deref(), model.map_or("", |model| model.wire_model_id()));
         // The owner's saved session, not this request's history view: a Retry's view leaves out

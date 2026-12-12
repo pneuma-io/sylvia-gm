@@ -16,6 +16,7 @@
 use super::ModelMechanicsTool;
 pub use crate::owner_port::CatalogEntry;
 use crate::owner_port::TurnOwner;
+use crate::refusals::rejected;
 use crate::tool_exposure::{
     exposure_spell_ids, scoped_spell_choices, ExposureContext, EXPOSURE_KEY, SPELL_SCOPE_KEY,
 };
@@ -56,10 +57,6 @@ fn filled(value: &mut Json, marker: &str, with: &Json) {
         Json::Array(items) => items.iter_mut().for_each(|child| filled(child, marker, with)),
         _ => {}
     }
-}
-
-fn rejected(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("CommandRejected")
 }
 
 /// The sentence a measured fact input's description ends with.

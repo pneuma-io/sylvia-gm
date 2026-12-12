@@ -26,6 +26,7 @@ use super::{
     STATE_LABEL, TOOL_CHANGE_CLASS, TOOL_CHANGE_LABEL, TRANSITION_LABEL, UPDATE_LABEL, WITHDRAWN_LABELS,
 };
 use crate::fixed_tool_projection::argument_choices_record;
+use crate::json_map::object;
 use crate::tool_loader::{
     callable_record as loader_callable_record, choices_record as loader_choices_record, defined_in_result,
     definitions_record as loader_definitions_record, project_conversation, tool_name, MechanicNames,
@@ -124,10 +125,6 @@ fn entry_text<'a>(entry: &'a JsonMap, key: &str) -> Option<&'a str> {
 
 fn entry_message(entry: &JsonMap) -> &JsonMap {
     entry.get("m").and_then(Json::as_object).expect("a journal entry's message")
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
 impl ContextLedger {

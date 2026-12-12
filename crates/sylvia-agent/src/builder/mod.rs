@@ -23,8 +23,9 @@ pub mod title;
 pub mod tools;
 pub mod turn;
 
+use crate::refusals::type_error;
 use std::sync::OnceLock;
-use sylvia_base::{json, CodedError, Json};
+use sylvia_base::{json, Json};
 
 /// `builder_texts.json`, read once.
 pub(crate) fn texts() -> &'static Json {
@@ -33,26 +34,6 @@ pub(crate) fn texts() -> &'static Json {
         Ok(texts) => texts,
         Err(error) => panic!("builder_texts.json is exported JSON: {}", error.message),
     })
-}
-
-/// A `CommandRejected` refusal.
-pub(crate) fn rejected(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("CommandRejected")
-}
-
-/// A `CommandRejected` refusal with its own code.
-pub(crate) fn rejected_code(message: &str, code: &str) -> CodedError {
-    CodedError::new(code, message).with_error_type("CommandRejected")
-}
-
-/// A `ValueError` failure.
-pub(crate) fn value_error(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("ValueError")
-}
-
-/// A `TypeError` failure.
-pub(crate) fn type_error(message: String) -> CodedError {
-    CodedError::rejected(message).with_error_type("TypeError")
 }
 
 /// The type name an error reports for saved session content: lists and mappings are

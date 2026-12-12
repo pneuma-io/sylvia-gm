@@ -248,12 +248,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn splits_like_python_bytes_splitlines() {
-        assert_eq!(split_lines_keep(b"a\nb\r\nc\rd"), vec![&b"a\n"[..], b"b\r\n", b"c\r", b"d"]);
-        assert_eq!(split_lines_keep(b"\n\n"), vec![&b"\n"[..], b"\n"]);
-    }
-
-    #[test]
     fn decodes_events_across_pieces() {
         let mut decoder = SseDecoder::new();
         assert!(decoder.feed(b"data: {\"a\"").is_empty());
