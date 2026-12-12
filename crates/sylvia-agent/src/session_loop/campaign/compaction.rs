@@ -1,5 +1,4 @@
-//! `/compact` (T5b): `run_compaction` admits only working-context checkpoints
-//! ([`CompactionEvents`]).
+//! `/compact`: `run_compaction` admits only working-context checkpoints ([`CompactionEvents`]).
 
 use super::*;
 
@@ -32,8 +31,7 @@ impl SessionEvents for CompactionEvents<'_> {
 }
 
 impl CampaignSessionLoop {
-    /// `run_compaction(session_id, attempt_id, provider)`: manual context maintenance under the
-    /// ordinary session lock, without a game action.
+    /// Manual context maintenance under the ordinary session lock, without a game action.
     pub async fn run_compaction(
         &self,
         session_id: &str,

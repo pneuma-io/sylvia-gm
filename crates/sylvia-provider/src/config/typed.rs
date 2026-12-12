@@ -1,5 +1,5 @@
 //! Typed reads of settings and owner-request values (#628): what counts as given, a flag, and the
-//! text of a value, without Python's truthiness or `str()`.
+//! text of a value.
 
 use sylvia_base::yaml::Data;
 

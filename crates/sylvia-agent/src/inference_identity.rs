@@ -1,4 +1,4 @@
-//! `agent/_inference_identity.py`: a provider request context identity.
+//! A provider request context identity.
 
 use serde_json::json;
 use sylvia_base::hash::sha256_hex;
@@ -6,9 +6,8 @@ use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::types::ModelInfo;
 
-/// `inference_context_id(owner, model)`: excludes request revisions and user-facing names, and
-/// changes on compatibility changes. `json.dumps(identity, sort_keys=True,
-/// separators=(",", ":"))`, ASCII-escaped.
+/// Excludes request revisions and user-facing names, and changes on compatibility changes. Hashed
+/// over the identity's canonical JSON text (keys sorted, ASCII-escaped).
 pub fn inference_context_id(owner: &JsonMap, model: Option<&ModelInfo>) -> String {
     let field = |value: Option<&str>| value.map_or(Json::Null, Json::from);
     let identity = json!({
