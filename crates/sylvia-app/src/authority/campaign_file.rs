@@ -10,6 +10,7 @@
 //! through `commit_campaign_continuity_batch`.
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
+use crate::common::{rejected, rejected_with};
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{text, Json, JsonMap};
@@ -63,14 +64,6 @@ impl From<Failure> for ActionError {
     }
 }
 
-fn rejected(message: &str) -> DomainError {
-    DomainError::command_rejected(message)
-}
-
-fn rejected_with(message: &str, code: &str) -> DomainError {
-    DomainError::command_rejected_with(message, code, Vec::new())
-}
-
 fn value(message: &str) -> DomainError {
     DomainError::value(message)
 }
@@ -115,16 +108,15 @@ pub async fn update_campaign_file(
                     return Err(rejected_with(
                         "Character bookkeeping could not be saved; nothing was changed",
                         "campaign_file_save_failed",
-                    )
-                    .into())
+                    ))
                 }
                 Err(error) => return Err(error),
             };
             let ActionExecution::Receipt(receipt) = receipt else {
-                return Err(rejected("Character bookkeeping was not committed").into());
+                return Err(rejected("Character bookkeeping was not committed"));
             };
             if receipt.status != ActionStatus::Committed {
-                return Err(rejected("Character bookkeeping was not committed").into());
+                return Err(rejected("Character bookkeeping was not committed"));
             }
             let count = i64::try_from(commands.len()).unwrap_or(i64::MAX);
             let mut answer = JsonMap::new();
@@ -150,8 +142,7 @@ pub async fn update_campaign_file(
                         return Err(rejected_with(
                             "Inventory and campaign notes could not be saved; nothing was changed",
                             "campaign_file_save_failed",
-                        )
-                        .into())
+                        ))
                     }
                     Err(error) => return Err(error.into()),
                 };
@@ -289,7 +280,7 @@ fn prepare(
     let inventory_updates: Vec<&JsonMap> =
         all_updates.iter().filter(|item| operation(item).as_deref() == Some("update_inventory")).collect();
     if all_updates.iter().any(|item| operation(item).as_deref() == Some("prepared_inventory")) {
-        return Err(rejected("Internal inventory operations cannot be submitted").into());
+        return Err(rejected("Internal inventory operations cannot be submitted"));
     }
     let mut admitted: Vec<JsonMap> = all_updates
         .iter()
@@ -299,11 +290,11 @@ fn prepare(
     let invalid = || rejected_with("Campaign File update is invalid", "campaign_file_update_invalid");
     validate_authority_identity(&request.update_id, "Campaign File update", false).map_err(|_| invalid())?;
     if all_updates.is_empty() || all_updates.len() > 64 {
-        return Err(invalid().into());
+        return Err(invalid());
     }
     let unique: BTreeSet<&String> = request.basis_message_ids.iter().collect();
     if request.basis_message_ids.is_empty() || unique.len() != request.basis_message_ids.len() {
-        return Err(invalid().into());
+        return Err(invalid());
     }
     for message_id in &request.basis_message_ids {
         validate_authority_identity(message_id, "Campaign File provenance", false).map_err(|_| invalid())?;
@@ -313,8 +304,7 @@ fn prepare(
         return Err(rejected_with(
             "Campaign File provenance is unavailable",
             "campaign_file_provenance_unavailable",
-        )
-        .into());
+        ));
     }
     let campaign_id = context.session.campaign_id().expect("an active DM session has a campaign").to_owned();
     let snapshot = store.snapshot(&campaign_id)?;
@@ -324,7 +314,7 @@ fn prepare(
     if !inventory_updates.is_empty() {
         work.ensure_not_transitioning(&campaign_id)?;
         if super::turn_reads::inventory_tool(store, &campaign_id)?.is_some() {
-            return Err(rejected("Use the active Ruleset inventory; fallback is unavailable").into());
+            return Err(rejected("Use the active Ruleset inventory; fallback is unavailable"));
         }
         let mut request_body = JsonMap::new();
         request_body.insert("updates".into(), all_json.clone());
@@ -350,15 +340,15 @@ fn prepare(
     if let Some(first) = character_updates.first() {
         work.ensure_not_transitioning(&campaign_id)?;
         let Some(tool) = super::turn_reads::character_update_tool(store, &campaign_id)? else {
-            return Err(rejected("Character bookkeeping is unavailable").into());
+            return Err(rejected("Character bookkeeping is unavailable"));
         };
         // `type(expected_revision) is not int or expected_revision < 0`.
         let revision = first.get("expected_revision").filter(|value| value.is_i64()).and_then(Json::as_i64);
         let Some(expected_revision) = revision.filter(|revision| *revision >= 0) else {
-            return Err(rejected("Character update revision is invalid").into());
+            return Err(rejected("Character update revision is invalid"));
         };
         if !inventory_updates.is_empty() && expected_revision != inventory_revision {
-            return Err(rejected("Character and inventory updates must share one revision").into());
+            return Err(rejected("Character and inventory updates must share one revision"));
         }
         let admitted_participants: BTreeSet<&str> = snapshot
             .state
@@ -371,16 +361,16 @@ fn prepare(
         let mut mechanical = Vec::with_capacity(character_updates.len());
         for item in &character_updates {
             if !keys_are(item, &["operation", "participant_id", "expected_revision", "fields"], &[]) {
-                return Err(rejected("Character update fields are invalid").into());
+                return Err(rejected("Character update fields are invalid"));
             }
             if !same_value(&item["expected_revision"], &Json::from(expected_revision)) {
-                return Err(rejected("Character updates must share one revision").into());
+                return Err(rejected("Character updates must share one revision"));
             }
             let participant_id = match &item["participant_id"] {
                 Json::String(id) if admitted_participants.contains(id.as_str()) && !seen.contains(id) => {
                     id.clone()
                 }
-                _ => return Err(rejected("Character update identity is invalid or duplicated").into()),
+                _ => return Err(rejected("Character update identity is invalid or duplicated")),
             };
             seen.insert(participant_id.clone());
             let mut entry = JsonMap::new();
@@ -522,10 +512,9 @@ fn prepare(
                 if matches!(error.python_class(), "ValueError" | "TypeError" | "JSONDecodeError") =>
             {
                 return Err(rejected_with(
-                    &format!("Campaign File update {} is invalid", index + 1),
+                    format!("Campaign File update {} is invalid", index + 1),
                     "campaign_file_update_invalid",
-                )
-                .into())
+                ))
             }
             Err(failure) => return Err(failure),
         };
@@ -534,8 +523,7 @@ fn prepare(
             return Err(rejected_with(
                 "Campaign File update changes one record more than once",
                 "campaign_file_duplicate_record",
-            )
-            .into());
+            ));
         }
         if !replaying && kind == "reveal" {
             let empty = Json::Array(Vec::new());
@@ -545,8 +533,7 @@ fn prepare(
                 return Err(rejected_with(
                     "Campaign File reveal audience is invalid",
                     "campaign_file_update_invalid",
-                )
-                .into());
+                ));
             };
             if proposed.iter().all(|item| current.iter().any(|known| same_value(known, item))) {
                 continue;
@@ -593,7 +580,7 @@ fn prepare(
         .collect();
     if let Err(error) = check_ending_progress(&plan, &progress, &proposed) {
         if error.python_class() == "ValueError" {
-            return Err(rejected_with(error.message(), "campaign_ending_not_ready").into());
+            return Err(rejected_with(error.message(), "campaign_ending_not_ready"));
         }
         return Err(error.into());
     }
@@ -676,7 +663,7 @@ fn note(
             if visibility == "player_known" {
                 if let Some(secret) = protected_facts.get(text) {
                     if !revealed_to_player.contains(secret) {
-                        return Err(rejected("Campaign memory cannot reveal a protected secret").into());
+                        return Err(rejected("Campaign memory cannot reveal a protected secret"));
                     }
                 }
             }
@@ -700,7 +687,7 @@ fn note(
                 validate_authority_identity_value(get("entity_kind"), "Campaign entity kind", false)?
                     .to_owned();
             if record_id == INVENTORY_RECORD_ID || entity_kind == INVENTORY_ENTITY_KIND {
-                return Err(rejected("Use inventory_updates for fallback holdings").into());
+                return Err(rejected("Use inventory_updates for fallback holdings"));
             }
             let Some(name) = note_text(update.get("name"), 300) else {
                 return Err(value("Campaign entity name is invalid").into());
@@ -715,8 +702,7 @@ fn note(
                         return Err(rejected_with(
                             "Use character_updates for editable Ruleset fields; narrative attributes do not change character holdings",
                             "character_fields_require_bookkeeping",
-                        )
-                        .into());
+                        ));
                     }
                 }
             }

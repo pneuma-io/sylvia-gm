@@ -6,6 +6,7 @@
 //! `json.loads` reads) is refused as invalid JSON: differences row 2.
 
 use crate::character_profiles::validate_source_profile;
+use crate::common::canonical;
 use crate::initial_character_state::{materialize_initial_character_state, verify_initial_character_state};
 use crate::reusable_library_deletion::{
     delete_exact_library_entry, validate_owned_files, validated_library_entry,
@@ -21,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::json::{loads_hooked, HookPolicy};
-use sylvia_base::{json, text, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::PackageLockEntry;
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::content::validate_content_shape;
@@ -82,12 +83,6 @@ fn object(value: Json) -> JsonMap {
         Json::Object(map) => map,
         _ => JsonMap::new(),
     }
-}
-
-/// `json.loads(canonical_json_bytes(value))`.
-fn canonical(value: &Json) -> Json {
-    let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    json::loads(&text).expect("canonical JSON reads back")
 }
 
 fn binding(id: &str, version: &str, sha256: &str) -> Json {

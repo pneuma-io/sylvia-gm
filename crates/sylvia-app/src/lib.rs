@@ -47,6 +47,7 @@ pub mod character_card_import;
 pub mod character_chat;
 pub mod character_profiles;
 pub mod character_rules;
+mod common;
 pub mod compatible_character_copy;
 pub mod decision_scope;
 pub mod import_repair;

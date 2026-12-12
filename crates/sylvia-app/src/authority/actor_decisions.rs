@@ -9,16 +9,13 @@
 use super::actions::ActionError;
 use super::content_reads::{catalog_on, decision_scope_declaration};
 use crate::actor_decisions::{project_actor_decision, ActorDecisionRequest};
+use crate::common::rejected;
 use crate::decision_scope::project_model_decision_scope;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{ActionCommand, LifecycleState, PackageRole, TurnStatus, WriterRole};
 use sylvia_domain::DomainError;
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{StoreError, StoreHandle, StoreResult};
-
-fn rejected(message: &str) -> ActionError {
-    DomainError::command_rejected(message).into()
-}
 
 /// What the store call answers: `None` for a campaign that declares no isolated participant, or
 /// the projection's own result.

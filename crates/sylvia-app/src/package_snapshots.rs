@@ -4,6 +4,7 @@
 
 use crate::builder_references::OwnerError;
 use crate::campaign_library_selection::SelectionOwner;
+use crate::common::rejected;
 use crate::package_materialization::{snapshot_record, NormalizedPackageDraft};
 use crate::package_materializer::{bounded_json_shape, reject_reparse_chain};
 use std::io::Read;
@@ -16,10 +17,6 @@ use sylvia_domain::json_read::member;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::{campaign_setting_entries, CandidateStatus, PackageCandidate};
 use sylvia_domain::{DomainError, DomainResult};
-
-fn command_rejected(message: &str) -> DomainError {
-    DomainError::command_rejected_with(message, "command_rejected", Vec::new())
-}
 
 fn stop_iteration() -> DomainError {
     DomainError::uncaught("StopIteration", "")
@@ -52,7 +49,7 @@ fn reachable(
             return Ok(());
         }
         let Some((_, draft)) = drafts.iter().find(|(id, _)| id == identity) else {
-            return Err(command_rejected("Inherited package dependency is unavailable"));
+            return Err(rejected("Inherited package dependency is unavailable"));
         };
         reached.push((identity.to_owned(), draft.clone()));
         let record = Json::Object(draft.record.clone());
@@ -85,7 +82,7 @@ pub fn retained_package_drafts<O: SelectionOwner>(
     let exported = owner.export_package_candidate(candidate_id)?;
     let admitted = admit_package_archive(&exported)?;
     if admitted.format_version < 3 {
-        return Err(command_rejected("This legacy source needs a current package before editing").into());
+        return Err(rejected("This legacy source needs a current package before editing"));
     }
     let mut drafts: Vec<(String, NormalizedPackageDraft)> = Vec::new();
     for manifest in &admitted.manifests {
@@ -255,10 +252,8 @@ fn source_selection<O: SelectionOwner>(
         Err(error) => {
             let domain = error.as_domain();
             match caught(&domain) {
-                Caught::Unreadable => {
-                    Err(command_rejected("Builder source selection could not be read").into())
-                }
-                Caught::Value => Err(command_rejected(domain.message()).into()),
+                Caught::Unreadable => Err(rejected("Builder source selection could not be read")),
+                Caught::Value => Err(rejected(domain.message())),
                 Caught::Other => Err(error),
             }
         }
@@ -284,7 +279,7 @@ pub fn select_snapshot_sources<O: SelectionOwner>(
             || std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink())
     };
     if setting.is_none() && present(&setting_path) {
-        return Err(command_rejected("This draft has no inherited Setting to update").into());
+        return Err(rejected("This draft has no inherited Setting to update"));
     }
     if let Some(setting) = &setting {
         let setting_id = draft_id(setting)?;
@@ -315,7 +310,7 @@ pub fn rebind_ruleset_snapshot(
     let new_primary = incoming.iter().find(|item| is_kind(item, "ruleset")).ok_or_else(stop_iteration)?;
     let (primary_id, new_primary_id) = (draft_id(primary)?, draft_id(new_primary)?);
     if primary_id != new_primary_id {
-        return Err(command_rejected("Incoming rules must preserve the Ruleset identity"));
+        return Err(rejected("Incoming rules must preserve the Ruleset identity"));
     }
     let settings: Vec<&NormalizedPackageDraft> =
         drafts.iter().filter(|item| is_kind(item, "campaign_setting")).collect();
@@ -337,7 +332,7 @@ pub fn rebind_ruleset_snapshot(
         let id = draft_id(item)?;
         if let Some(position) = world.iter().position(|(existing, _)| *existing == id) {
             if world[position].1 != *item {
-                return Err(command_rejected("Incoming rules conflict with a Setting-owned dependency"));
+                return Err(rejected("Incoming rules conflict with a Setting-owned dependency"));
             }
             world.remove(position);
         }

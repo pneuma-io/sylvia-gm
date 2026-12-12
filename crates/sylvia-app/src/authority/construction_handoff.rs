@@ -7,7 +7,8 @@
 //! The store halves are `sylvia_store::plan_handoff`, with `StoreHandle::record_builder_evidence`.
 
 use super::campaign_creation::complete_campaign_construction;
-use super::common::{model_guidance_for_lock, rejected, validate_required_plan_state, FinalizeConstruction};
+use super::common::{model_guidance_for_lock, validate_required_plan_state, FinalizeConstruction};
+use crate::common::rejected_with;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -68,9 +69,12 @@ pub async fn admit_campaign_plan(store: &StoreHandle, admit: &AdmitPlan<'_>) -> 
     let _operation = store.operation()?;
     let _lane = store.lanes().owner.acquire(admit.campaign_id).await;
     if admit.content.contains_key("sequel") {
-        return Err(rejected("Live adventure additions require explicit sequel review", "command_rejected"));
+        return Err(rejected_with(
+            "Live adventure additions require explicit sequel review",
+            "command_rejected",
+        ));
     }
-    let invalid = || rejected("Campaign Plan admission payload is invalid", "invalid_campaign_plan");
+    let invalid = || rejected_with("Campaign Plan admission payload is invalid", "invalid_campaign_plan");
     for (value, label, sha256) in [
         (admit.plan_id, "Campaign Plan identity", false),
         (admit.campaign_id, "Campaign identity", false),
@@ -88,7 +92,7 @@ pub async fn admit_campaign_plan(store: &StoreHandle, admit: &AdmitPlan<'_>) -> 
             .map_err(|_| invalid())?;
     }
     if sha256_hex(canonical_json_bytes(&Json::Object(admit.content.clone()))) != admit.content_sha256 {
-        return Err(rejected(
+        return Err(rejected_with(
             "Campaign Plan content identity does not match",
             "campaign_plan_content_mismatch",
         ));
@@ -130,7 +134,7 @@ pub async fn campaign_plan(store: &StoreHandle, plan_id: &str) -> StoreResult<Ca
     store
         .call(move |store| store.campaign_plan_hit(&plan_id))
         .await?
-        .ok_or_else(|| rejected("Campaign Plan is unavailable", "command_rejected"))
+        .ok_or_else(|| rejected_with("Campaign Plan is unavailable", "command_rejected"))
 }
 
 /// `AuthorityOwner.builder_dm_handoff`.
@@ -140,7 +144,7 @@ pub async fn builder_dm_handoff(store: &StoreHandle, handoff_id: &str) -> StoreR
     store
         .call(move |store| store.handoff_hit(&handoff_id))
         .await?
-        .ok_or_else(|| rejected("Builder-to-DM handoff is unavailable", "command_rejected"))
+        .ok_or_else(|| rejected_with("Builder-to-DM handoff is unavailable", "command_rejected"))
 }
 
 /// `AuthorityOwner.handoff_builder_to_dm`: move one existing quiescent campaign from its Builder
@@ -151,7 +155,7 @@ pub async fn handoff_builder_to_dm(
 ) -> StoreResult<BuilderDMHandoff> {
     let _operation = store.operation()?;
     let _lane = store.lanes().owner.acquire(handoff.campaign_id).await;
-    let invalid = || rejected("Builder-to-DM handoff request is invalid", "invalid_builder_dm_handoff");
+    let invalid = || rejected_with("Builder-to-DM handoff request is invalid", "invalid_builder_dm_handoff");
     for (value, label) in [
         (handoff.handoff_id, "Builder-to-DM handoff identity"),
         (handoff.campaign_id, "Campaign identity"),
@@ -296,11 +300,14 @@ pub(super) async fn finalize_prepared(
         let (Some(completion_revision), Some(representation)) =
             (basis.completion_revision, basis.canonical_representation_sha256.clone())
         else {
-            return Err(rejected("Completed construction receipt basis is unavailable", "command_rejected"));
+            return Err(rejected_with(
+                "Completed construction receipt basis is unavailable",
+                "command_rejected",
+            ));
         };
         let existing_plan = campaign_plan(store, &plan_id).await?;
         if existing_plan.fields().content_sha256 != settled.content_sha256 {
-            return Err(rejected("Campaign plan file changed after DM startup", "command_rejected"));
+            return Err(rejected_with("Campaign plan file changed after DM startup", "command_rejected"));
         }
         let completed = CampaignConstructionCompleted {
             campaign_id: campaign_id.to_owned(),
