@@ -1,5 +1,5 @@
-//! `config/_user_settings.py`: the one owner-local settings file, written atomically, with
-//! secrets protected even in the file.
+//! The one owner-local settings file, written atomically, with secrets protected even in the
+//! file.
 
 use super::protection::{protect_credentials, Seal};
 use super::{ConfigFailure, CONFIG_LOCK};
@@ -7,11 +7,11 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use sylvia_base::yaml::{self, Data};
 
-/// `_MIGRATION_RETRY`.
+/// The end of the message when saved secrets cannot be protected yet.
 #[cfg(target_os = "linux")]
 pub const MIGRATION_RETRY: &str =
     "retry after saved-credential protection and settings-file access are available.";
-/// `_MIGRATION_RETRY`.
+/// The end of the message when saved secrets cannot be protected yet.
 #[cfg(not(target_os = "linux"))]
 pub const MIGRATION_RETRY: &str = "retry after Windows protection and settings-file access are available.";
 
@@ -110,7 +110,7 @@ fn create_temporary(folder: &Path) -> std::io::Result<(std::fs::File, PathBuf)> 
     Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists))
 }
 
-/// `_replace(path, document)`: write the YAML to a temporary file beside the settings, sync it,
+/// Write the YAML to a temporary file beside the settings, sync it,
 /// then move it over them; a failure removes the temporary file and keeps the original.
 fn replace(path: &Path, document: &Data) -> Result<(), WriteFailure> {
     let loaded = document.to_loaded();
@@ -169,7 +169,7 @@ pub fn read_user_settings(seal: &dyn Seal, path: &Path) -> Result<Data, ConfigFa
     let document = match loaded.to_data() {
         Ok(None) | Ok(Some(Data::None)) => return Ok(Data::Dict(Vec::new())),
         Ok(Some(document)) => document,
-        // A document that contains itself: Python's comparison with its copy recurses without end.
+        // A document that contains itself (0.4.1 recursed without end comparing it).
         Err(_) => {
             return Err(ConfigFailure::SelfContaining(
                 "maximum recursion depth exceeded in comparison".into(),

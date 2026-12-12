@@ -11,7 +11,7 @@ use crate::provider_session::tools::model_tool_schema;
 use crate::session_loop::SessionProviderInput;
 use crate::tool_loader::{
     compact_arguments, read_result, text_call, unread_refusal, unwrap_mechanic_call, MechanicNames,
-    CONTRACT_SCHEMA_KEY, DEFINITIONS_LABEL, MECHANIC_TOOL_NAME,
+    DEFINITIONS_LABEL, MECHANIC_TOOL_NAME,
 };
 use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
@@ -155,7 +155,7 @@ pub fn read_loader_mechanic(
     let Some(tool) = state.locals.aliases.get(&alias).cloned() else { return Ok(false) };
     let value = parameters.get("value").cloned().unwrap_or(Json::Null);
     let chosen = value.as_str().is_some_and(|text| !sylvia_base::text::strip(text).is_empty());
-    let contract_tool = tool.input_schema.contains_key(CONTRACT_SCHEMA_KEY);
+    let contract_tool = tool.input_schema.contains_key(crate::argument_contracts::CONTRACT_KEY);
     let tools = state.locals.tools.clone();
     let definition = {
         let shared = lock(&ledger);

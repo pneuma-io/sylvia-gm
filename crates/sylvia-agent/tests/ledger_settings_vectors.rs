@@ -7,7 +7,7 @@ mod intended;
 use serde_json::{json, Value as Json};
 use sylvia_agent::context_ledger::{
     check_fixed_blocks_tagged, deferred_tool_list, fixed_tool_list, host_seal, journal_marker,
-    ledger_contract, native_marker, seal_prefix, stable_tool_list, tool_list_setting, Tagged,
+    ledger_contract, native_marker, seal_prefix, tool_list_setting, Tagged,
 };
 use sylvia_base::testing::assert_same_json;
 use sylvia_base::JsonMap;
@@ -52,10 +52,9 @@ fn settings_match_python() {
         let (transport, provider_key, model_id) =
             (text(&case["transport"]), text(&case["provider_key"]), text(&case["model_id"]));
         let found = json!({
-            "tool_list_setting": tool_list_setting(&environment, transport, provider_key),
-            "stable_tool_list": stable_tool_list(&environment, transport, provider_key),
+            "tool_list_setting": tool_list_setting(&environment).as_str(),
             "fixed_tool_list": fixed_tool_list(&environment),
-            "deferred_tool_list": deferred_tool_list(&environment, transport, provider_key, model_id),
+            "deferred_tool_list": deferred_tool_list(&environment, transport, provider_key, model_id).map(|deferral| deferral.as_str()),
         });
         let rounds = case["environ"]["SYLVIA_GM_TOOL_LIST"]
             .as_str()
@@ -72,8 +71,9 @@ fn settings_match_python() {
 /// where `SYLVIA_GM_TOOL_LIST` names no list the list is `deferred`, which every route defers by
 /// its provider where 0.4.1 did and by Sylvia's loader elsewhere. A Claude API model that cannot
 /// defer gets the loader too, where Python answered `null`, whether `deferred` was named or not.
-/// Departure D43: there is no context mode to compare, and `rounds` names no list, so a
-/// case naming it reads as naming none.
+/// Departure D43: there is no context mode to compare, and `rounds` names no list, so a case
+/// naming it reads as naming none. Every list is one list for the session, so Python's
+/// `stable_tool_list` answer is not compared.
 fn shipped_defaults(case: &Json) -> Json {
     let named = |variable: &str, names: &[&str]| {
         let value = case["environ"][variable].as_str().unwrap_or("");
@@ -84,7 +84,6 @@ fn shipped_defaults(case: &Json) -> Json {
     if named_other_list {
         return json!({
             "tool_list_setting": case["tool_list_setting"],
-            "stable_tool_list": case["stable_tool_list"],
             "fixed_tool_list": case["fixed_tool_list"],
             "deferred_tool_list": case["deferred_tool_list"],
         });
@@ -97,7 +96,6 @@ fn shipped_defaults(case: &Json) -> Json {
     };
     json!({
         "tool_list_setting": "deferred",
-        "stable_tool_list": true,
         "fixed_tool_list": case["fixed_tool_list"],
         "deferred_tool_list": deferral,
     })

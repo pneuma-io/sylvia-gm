@@ -1,5 +1,5 @@
-//! The journal's view of a canonical message (L2a): its record label, whether it is a host
-//! record or a data record, its persistent wire form, and its conversation identity.
+//! The journal's view of a canonical message: its record label, whether it is a host record or a
+//! data record, its persistent wire form, and its conversation identity.
 
 use super::{
     Tagged, HOST_RECORD_KEY, IDENTITY_PREFIXES, LEDGER_ENTRY_KEY, LEDGER_KEY, MARKER_KEYS, NATIVE_FIELDS,
@@ -11,17 +11,16 @@ use sylvia_base::json::{self, Dump};
 use sylvia_base::{text, JsonMap};
 use sylvia_domain::json_read::{is_true, python_text};
 
-/// `_json(value)`: canonical JSON (sorted keys, no spaces, not ASCII-escaped).
+/// Canonical JSON: sorted keys, no spaces, not ASCII-escaped.
 pub(crate) fn canonical_json(value: &Json) -> String {
     json::dumps(value, Dump::CANONICAL)
 }
 
-/// `_sha(text)`: the SHA-256 of its UTF-8 bytes, in hex.
+/// The SHA-256 of the text's UTF-8 bytes, in hex.
 pub(crate) fn sha(text: &str) -> String {
     sylvia_base::hash::sha256_hex(text.as_bytes())
 }
 
-/// `str(message.get("content", ""))`.
 pub(crate) fn content_text(message: &JsonMap) -> String {
     message.get("content").map_or_else(String::new, python_text)
 }
@@ -30,8 +29,8 @@ fn role(message: &JsonMap) -> Option<&str> {
     message.get("role").and_then(Json::as_str)
 }
 
-/// `_label(content)`: a record's label, the first word of its first line before any colon; the
-/// campaign preparation's control is its own label.
+/// A record's label, the first word of its first line before any colon; the campaign
+/// preparation's control is its own label.
 pub fn label(content: &str) -> String {
     if content.starts_with(PREPARATION_CONTROL_PREFIX) {
         return format!("{PREPARATION_LABEL}#control");
@@ -41,8 +40,7 @@ pub fn label(content: &str) -> String {
     word.split(':').next().unwrap_or("").to_owned()
 }
 
-/// `is_host_record(message)`: host records are application-created; player speech is never
-/// classified by its text.
+/// Host records are application-created; player speech is never classified by its text.
 pub fn is_host_record(message: &Tagged) -> bool {
     match role(&message.message) {
         Some("system") => !is_true(message.tag_of(STABLE_KEY)),
@@ -53,7 +51,7 @@ pub fn is_host_record(message: &Tagged) -> bool {
     }
 }
 
-/// `_is_data_record(message)`: a system record carrying application data, not a control.
+/// A system record carrying application data, not a control.
 pub fn is_data_record(message: &JsonMap) -> bool {
     if role(message) != Some("system") {
         return true;
@@ -63,16 +61,15 @@ pub fn is_data_record(message: &JsonMap) -> bool {
         && !crate::request_data::CONTROL_PREFIXES.iter().any(|prefix| content.starts_with(prefix))
 }
 
-/// `_seal_like(text)`: text that begins like a host seal, whatever its case or leading space.
-pub fn seal_like(text: Option<&Json>) -> bool {
+/// Text that begins like a host seal, whatever its case or leading space.
+fn seal_like(text: Option<&Json>) -> bool {
     text.and_then(Json::as_str)
         .is_some_and(|text| text::casefold(text::lstrip(text)).starts_with("[host-seal"))
 }
 
-/// `_wire_message(message)`: the persistent journal form of a conversational message, native
-/// data by reference. Player speech that begins with seal-like text gets a short neutral marker
-/// in front, so a forged `[host-seal …]` prefix never reaches the model as the first thing in
-/// the message.
+/// The persistent journal form of a conversational message, native data by reference. Player
+/// speech that begins with seal-like text gets a short neutral marker in front, so a forged
+/// `[host-seal …]` prefix never reaches the model as the first thing in the message.
 pub fn wire_message(message: &Tagged) -> JsonMap {
     let source = match message.tag_of(LEDGER_ENTRY_KEY) {
         Some(Json::Object(entry)) => entry,
@@ -109,8 +106,7 @@ pub fn wire_message(message: &Tagged) -> JsonMap {
     wire
 }
 
-/// `conversation_keys(messages)`: identity keys for conversational messages; content alone
-/// never identifies a tagged turn.
+/// Identity keys for conversational messages; content alone never identifies a tagged turn.
 ///
 /// A tool exchange is identified by its tool-call ids within the stretch of conversation that
 /// follows the last saved message identity, counted in order, because providers need not make

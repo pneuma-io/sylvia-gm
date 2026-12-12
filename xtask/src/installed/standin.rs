@@ -27,21 +27,21 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use sylvia_base::json::{self, Dump};
 
-pub const MODEL: &str = "standin-narrator";
+pub(crate) const MODEL: &str = "standin-narrator";
 /// Sylvia sends a request only if its estimated size, plus the reply reserve, fits the context.
 /// A player turn offers about a hundred tools (about 300 KB of request), so the stand-in reports
 /// a context far larger than any real request.
 const CONTEXT_LENGTH: u64 = 4_000_000;
 /// Fixed texts. The installed check looks for these on the page, so each kind of reply is
 /// recognisable: the opening and character chat use NARRATION, a player turn uses TURN_REPLY.
-pub const NARRATION: &str = "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?";
-pub const TURN_REPLY: &str = "The stand-in narrator resolves your action. The keeper nods, pours a cup of tea and slides it across the table. What do you do next?";
+pub(crate) const NARRATION: &str = "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?";
+pub(crate) const TURN_REPLY: &str = "The stand-in narrator resolves your action. The keeper nods, pours a cup of tea and slides it across the table. What do you do next?";
 const CAMPAIGN_FILE_TOOL: &str = "update_campaign_file";
 const MAX_BODY: usize = 64 * 1024 * 1024;
 
 /// The planned answer to one chat request.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Reply {
+pub(crate) enum Reply {
     ToolCall { tool: String, arguments: String },
     Text(String),
 }
@@ -56,7 +56,7 @@ impl Reply {
 }
 
 /// The offered Campaign File tool's wire name, or None when it is not offered.
-pub fn campaign_file_tool_name(request: &Value) -> Option<String> {
+pub(crate) fn campaign_file_tool_name(request: &Value) -> Option<String> {
     request["tools"].as_array()?.iter().find_map(|tool| {
         let name = tool["function"]["name"].as_str()?;
         (name == CAMPAIGN_FILE_TOOL || name.ends_with(&format!("_{CAMPAIGN_FILE_TOOL}")))
@@ -72,7 +72,7 @@ fn last_message_is_tool_result(request: &Value) -> bool {
 }
 
 /// Decide the reply for one chat request: a Campaign File tool call or plain narration.
-pub fn plan_reply(request: &Value) -> Reply {
+pub(crate) fn plan_reply(request: &Value) -> Reply {
     let tool = campaign_file_tool_name(request);
     if let Some(tool) = &tool {
         if !last_message_is_tool_result(request) {
@@ -92,7 +92,7 @@ fn usage() -> Value {
 }
 
 /// A non-streaming chat completion for a planned reply.
-pub fn completion_body(reply: &Reply, created: u64) -> Value {
+pub(crate) fn completion_body(reply: &Reply, created: u64) -> Value {
     let (message, finish) = match reply {
         Reply::ToolCall { tool, arguments } => (
             json!({
@@ -116,7 +116,7 @@ pub fn completion_body(reply: &Reply, created: u64) -> Value {
 }
 
 /// The chunks of a streaming chat completion for a planned reply.
-pub fn stream_events(reply: &Reply, created: u64) -> Vec<Value> {
+pub(crate) fn stream_events(reply: &Reply, created: u64) -> Vec<Value> {
     let chunk = |delta: Value, finish: Option<&str>| {
         json!({
             "id": "standin-1", "object": "chat.completion.chunk", "created": created, "model": MODEL,
@@ -309,7 +309,7 @@ fn serve(service: &Service, stream: TcpStream) -> std::io::Result<()> {
 }
 
 /// Serves on 127.0.0.1:`port` until the process ends.
-pub fn run(port: u16, key: &str, log: Option<PathBuf>) -> std::io::Result<()> {
+pub(crate) fn run(port: u16, key: &str, log: Option<PathBuf>) -> std::io::Result<()> {
     let listener = TcpListener::bind(("127.0.0.1", port))?;
     let log = match log {
         Some(path) => Some(Mutex::new(std::fs::OpenOptions::new().create(true).append(true).open(path)?)),
@@ -329,7 +329,7 @@ pub fn run(port: u16, key: &str, log: Option<PathBuf>) -> std::io::Result<()> {
     Ok(())
 }
 
-pub fn main(arguments: &[String]) -> i32 {
+pub(crate) fn main(arguments: &[String]) -> i32 {
     let (mut port, mut key, mut log) = (8790u16, None, None);
     let mut iter = arguments.iter();
     while let Some(argument) = iter.next() {

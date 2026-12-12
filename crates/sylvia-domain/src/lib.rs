@@ -27,6 +27,8 @@
 //! - [`campaign_sequel`]: appended adventures; [`mechanics_choices`], [`provider_records`],
 //!   [`ruleset_tests`]: saved choice records, private provider records and Ruleset test scenarios.
 
+#![warn(unreachable_pub)]
+
 pub mod authority;
 pub mod campaign_ending;
 pub mod campaign_plan;

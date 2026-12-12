@@ -4,6 +4,7 @@
 
 use super::tagged::{Tagged, ACTIVE_RECORDS_KEY};
 use crate::campaign_memory::{self, RankReferences};
+use crate::context_ledger::Deferral;
 use crate::owner_port::{OpeningReads, TurnOwner};
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
@@ -33,14 +34,12 @@ pub struct ProviderSessionAdapter {
     pub(crate) campaign_plan: Option<JsonMap>,
     pub(crate) campaign_knowledge: Option<JsonMap>,
     /// How the route defers tools, if it does.
-    pub(crate) deferred_tool_list: Option<&'static str>,
+    pub(crate) deferred_tool_list: Option<Deferral>,
     /// The full catalog, opted in or implied by deferral.
     pub(crate) fixed_tool_list: bool,
     /// Whether the loader came from the shipped default, so a session whose catalog has room
     /// gets the whole catalog instead ([`crate::context_ledger::tools::loader_for_room`]).
     pub(crate) loader_by_room: bool,
-    /// One tool list for the session.
-    pub(crate) one_tool_list: bool,
     /// The owner a GM turn calls ([`ProviderSessionAdapter::with_turn_owner`]); the opening
     /// preflight's adapter has only the request assembly's reads.
     pub(crate) turn: Option<Arc<dyn TurnOwner>>,
@@ -127,8 +126,7 @@ impl ProviderSessionAdapter {
         );
         let fixed_tool_list =
             crate::context_ledger::fixed_tool_list(environment) || deferred_tool_list.is_some();
-        let one_tool_list = crate::context_ledger::stable_tool_list(environment, transport, provider_key);
-        let loader_by_room = deferred_tool_list == Some(crate::context_ledger::LOADER_DEFERRAL)
+        let loader_by_room = deferred_tool_list == Some(Deferral::Loader)
             && !crate::context_ledger::tool_list_named(environment);
         if let Some(plan_text) = &campaign_plan_text {
             if text::strip(plan_text).is_empty() {
@@ -145,7 +143,6 @@ impl ProviderSessionAdapter {
             deferred_tool_list,
             fixed_tool_list,
             loader_by_room,
-            one_tool_list,
             turn: None,
             rank: None,
             ids: Arc::new(crate::working_context::uuid4_hex),
@@ -271,8 +268,7 @@ impl ProviderSessionAdapter {
         Ok(crate::inference_identity::inference_context_id(&owner, self.provider.model_info()))
     }
 
-    /// `native`, `provider` or `loader`, or `None`.
-    pub fn deferred_tool_list(&self) -> Option<&'static str> {
+    pub fn deferred_tool_list(&self) -> Option<Deferral> {
         self.deferred_tool_list
     }
 
@@ -283,10 +279,6 @@ impl ProviderSessionAdapter {
     /// Whether a session's room may replace the shipped loader with the whole catalog.
     pub fn loader_by_room(&self) -> bool {
         self.loader_by_room
-    }
-
-    pub fn one_tool_list(&self) -> bool {
-        self.one_tool_list
     }
 
     /// GM play in a campaign, which the context ledger assembles.

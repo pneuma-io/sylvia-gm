@@ -16,7 +16,7 @@
 //! but the Linux set) and SHA256SUMS-linux.txt (the Linux set). `verify` checks the finished
 //! folder.
 //!
-//! `sign` (#615), after RELEASE-NOTES.md and before `sums`, writes the two signed in-app update
+//! `sign`, after RELEASE-NOTES.md and before `sums`, writes the two signed in-app update
 //! manifests (`sylvia-gm-<v>-windows-x86_64-installed-update.json` and `-portable-update.json`)
 //! from the installer's and the portable ZIP's files, with the release key; the key's owner runs
 //! it and types the passphrase (docs/operations/update-signing-key.md). They are part of the
@@ -82,7 +82,7 @@ fn copy(source: &Path, target: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn install_text(version: &Version, names: &BTreeMap<String, &'static str>) -> String {
+pub(crate) fn install_text(version: &Version, names: &BTreeMap<String, &'static str>) -> String {
     let kinds = by_kind(names);
     let v = &version.version;
     format!(
@@ -128,7 +128,13 @@ speech runtime uses.
     )
 }
 
-pub fn stage(root: &Path, windows: &Path, linux: &Path, supplement: &Path, output: &Path) -> Result<()> {
+pub(crate) fn stage(
+    root: &Path,
+    windows: &Path,
+    linux: &Path,
+    supplement: &Path,
+    output: &Path,
+) -> Result<()> {
     let version = layout::release_version(root)?;
     let win = layout::verify_layout(windows, &layout::WINDOWS, &version)?;
     let lin = layout::verify_layout(linux, &layout::LINUX, &version)?;
@@ -216,14 +222,14 @@ pub fn stage(root: &Path, windows: &Path, linux: &Path, supplement: &Path, outpu
 }
 
 // ---------------------------------------------------------------------------------------------
-// Signed in-app update manifests (#615)
+// Signed in-app update manifests
 
 /// Each distribution and the release file its manifest names.
 const UPDATE_ARTIFACTS: [(&str, &str); 2] = [("installed", "installer"), ("portable", "portable")];
 
 /// The application files each distribution installs: the installer's payload as 7-Zip opens it,
 /// and the portable ZIP's members.
-pub struct Payloads {
+pub(crate) struct Payloads {
     pub installed: BTreeMap<String, Vec<u8>>,
     pub portable: BTreeMap<String, Vec<u8>>,
 }
@@ -262,7 +268,7 @@ fn release_notes(output: &Path) -> Result<String> {
 }
 
 /// Both manifests' `signed` objects, derived from the release folder.
-pub fn update_bodies(
+pub(crate) fn update_bodies(
     output: &Path,
     kinds: &BTreeMap<&str, String>,
     payloads: &Payloads,
@@ -298,7 +304,7 @@ fn updater_error(e: sylvia_base::CodedError) -> util::Error {
 /// The updater's own checks on a signed manifest (`sylvia-owner`'s parser): as this exact
 /// release, the copy an installed build keeps for recovery, and as an update from the oldest
 /// version it allows.
-pub fn updater_accepts(
+pub(crate) fn updater_accepts(
     raw: &[u8],
     distribution: &str,
     version: &str,
@@ -331,7 +337,7 @@ fn release_commit(output: &Path) -> Result<String> {
 }
 
 /// Signs both manifests with the key in `key_file` and writes them into the release folder.
-pub fn sign(
+pub(crate) fn sign(
     root: &Path,
     output: &Path,
     key_file: &Path,
@@ -392,7 +398,7 @@ pub fn sign(
 }
 
 /// Each manifest's public name and signed bytes, each checked by the updater's own parser.
-pub fn sign_bodies(
+pub(crate) fn sign_bodies(
     bodies: &[(&'static str, Value)],
     key: &signing::ReleaseKey,
     trusted: &[TrustedKey],
@@ -424,7 +430,7 @@ fn verify_update_manifests(
 /// The two manifests verify under the trust list, pass the updater's checks, agree on the
 /// oldest version, match the release's files and notes, and are signed by a key the owner
 /// program carries.
-pub fn check_update_manifests(
+pub(crate) fn check_update_manifests(
     output: &Path,
     kinds: &BTreeMap<&str, String>,
     payloads: &Payloads,
@@ -492,7 +498,7 @@ fn public_files(root: &Path, output: &Path) -> Result<BTreeMap<String, &'static 
     Ok(names)
 }
 
-pub fn sums(root: &Path, output: &Path) -> Result<()> {
+pub(crate) fn sums(root: &Path, output: &Path) -> Result<()> {
     let missing: Vec<&str> = TEXTS.iter().copied().filter(|t| !output.join(t).is_file()).collect();
     if !missing.is_empty() {
         fail!("Write {} first", missing.join(", "));
@@ -534,7 +540,7 @@ pub fn sums(root: &Path, output: &Path) -> Result<()> {
     verify(root, output)
 }
 
-pub fn verify(root: &Path, output: &Path) -> Result<()> {
+pub(crate) fn verify(root: &Path, output: &Path) -> Result<()> {
     let names = public_files(root, output)?;
     let facts = read_json(&output.join("PUBLIC-RELEASE.json"))?;
     let assets: BTreeMap<String, Value> = facts["assets"]
@@ -574,7 +580,7 @@ pub fn verify(root: &Path, output: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let usage = "usage: cargo xtask public-release stage|sign|sums|verify --output DIR \
 [--windows DIR --linux DIR --dictation-supplement ZIP] \
 [--key FILE [--passphrase-file FILE] [--minimum-app-version X.Y.Z]]";
