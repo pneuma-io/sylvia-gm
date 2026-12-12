@@ -237,7 +237,7 @@ pub fn narrative_shape_issues(
             issues.push(schema_issue(&path, "wrong_type", Some(property), Some(value), None));
             continue;
         }
-        // `value not in enum`: Python's equality.
+        // An enum choice matches by JSON equality.
         if let Some(Json::Array(choices)) = property.get("enum") {
             if !choices.iter().any(|choice| value == choice) {
                 issues.push(schema_issue(&path, "invalid_enum_value", Some(property), Some(value), None));

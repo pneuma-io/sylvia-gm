@@ -1,22 +1,24 @@
-//! Lane 4 (agents): the Rust home of `src/sylvia_gm/agent`, `session` and `tools`.
+//! The GM and Builder agents: their session loop, provider turns, request assembly and tools.
 //!
-//! GM and Builder orchestration, the context ledger, tool definitions, continuation and
-//! interruption. Long texts the model reads are exported data files; short ones are literals
-//! copied from the Python source byte for byte.
-//! See `docs/rust-port/README.md`.
+//! - [`session_loop`]: a campaign session's turns, Stop, Retry and live steering.
+//! - [`provider_turn`]: one GM turn's provider rounds, tool calls and the mistakes in a row.
+//! - [`provider_session`]: the GM request: canonical messages, the tool list a provider is shown,
+//!   and the route to the context ledger.
+//! - [`context_ledger`]: append-only request assembly, so each request extends the last.
+//! - [`working_context`]: compaction and the working copy of a long conversation.
+//! - [`stateless_mcp`], [`tool_loader`], [`tool_exposure`], [`argument_contracts`] and
+//!   [`fixed_tool_projection`]: the Ruleset tools a model is shown, and how a call reaches them.
+//! - [`builder`]: the Builder agent and its tools.
+//! - [`character_chat`]: a character chat's provider call.
+//! - [`owner_port`]: the application owner as a turn sees it.
+//! - [`provider_resolver`]: a session's configured provider, resolved inside the owner.
+//! - [`activity`], [`campaign_memory`], [`inference_identity`], [`native_continuation`] and
+//!   [`request_data`]: small parts the turn reads.
 //!
-//! - [`provider_resolver`] holds `agent/_provider_resolver.py`.
-//! - [`stateless_mcp`] holds `ModelMechanicsTool` from `agent/_stateless_mcp.py`.
-//! - [`campaign_memory`] holds `agent/_campaign_memory.py`.
-//! - [`argument_contracts`] holds the projection half of `agent/_argument_contracts.py`.
-//! - [`provider_session`] holds parts of `agent/_provider_session.py`.
-//! - [`provider_turn`] holds `agent/_provider_turn_state.py` and `agent/_provider_turn_decisions.py`.
-//! - [`session_loop`] holds parts of `agent/_session_loop.py`.
-//! - [`activity`] holds `agent/_activity.py`.
-//! - [`inference_identity`] holds `agent/_inference_identity.py`.
-//! - [`native_continuation`] holds `agent/_native_continuation.py`.
-//! - [`working_context`] holds `agent/_working_context.py`.
-//! - [`request_data`] holds `agent/_request_data.py`.
+//! Long texts the model reads are data files beside the code, so a change to one is a reviewed
+//! data change.
+
+#![warn(unreachable_pub)]
 
 pub mod activity;
 pub mod argument_contracts;

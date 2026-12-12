@@ -6,7 +6,7 @@
 //! the last request ([`process::KeptProcesses`]). It reads one native reply to its end: a Sylvia
 //! tool call (which a kept process waits on until the next request answers it) or a result.
 //!
-//! The stream is a [`generator`]: an error or the end closes the process and removes its files,
+//! The stream is a `generator`: an error or the end closes the process and removes its files,
 //! with their audits; a stream dropped mid-step does the same from a guard, which cannot await
 //! the `claude/process_reuse` audit.
 //!

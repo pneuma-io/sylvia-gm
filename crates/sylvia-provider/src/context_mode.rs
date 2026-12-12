@@ -2,7 +2,7 @@
 //! crate); the ledger itself is `sylvia-agent`'s, which re-exports this module. GM play always
 //! assembles its request through the ledger (differences D43).
 //!
-//! [`LEDGER_REQUEST`] is Python's task-scoped `ContextVar`: the ledger marks the one request it
+//! `LEDGER_REQUEST` is Python's task-scoped `ContextVar`: the ledger marks the one request it
 //! has just built, and a provider reads (and the ChatGPT runtime clears) the mark. Here it is a
 //! tokio task-local, opened per provider round by [`with_ledger_request_scope`], as each Python
 //! round runs in its own task with a copy of the context. Outside a scope it reads as unset and

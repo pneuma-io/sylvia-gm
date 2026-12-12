@@ -1,20 +1,17 @@
-//! `config/_host_browser.py`: open a web address in the person's own browser.
+//! Open a web address in the person's own browser.
 //!
-//! - Windows: `webbrowser.open(url, new=2)` is `os.startfile(url)`, `ShellExecuteW` with no
-//!   verb ([`windows`]).
+//! - Windows: `ShellExecuteW` with no verb ([`windows`]).
 //! - Linux inside the packaged application (`APPDIR` set): `xdg-open` with the bundle's own
 //!   search paths removed from its environment, waiting up to three seconds for it to report a
-//!   failure (`_open_outside_bundle`).
-//! - Linux otherwise, and when `xdg-open` cannot be started: Python falls back to the
-//!   `webbrowser` module's browser list. The port uses `xdg-open` alone (differences.md, the
-//!   unpackaged-browser row).
+//!   failure.
+//! - Linux otherwise: `xdg-open` alone (differences.md, the unpackaged-browser row).
 
 #[cfg(windows)]
 pub mod windows;
 
 use crate::config::ConfigFailure;
 
-/// `_OPENER_WAIT_SECONDS`.
+/// How long `xdg-open` has to report a failure.
 pub const OPENER_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// `posixpath.normpath(path)`.
@@ -49,7 +46,7 @@ pub fn posix_normpath(path: &[u8]) -> Vec<u8> {
     }
 }
 
-/// `_inside(entry, folders)`.
+/// Whether a path entry is one of `folders` or inside one.
 fn inside(entry: &[u8], folders: &[Vec<u8>]) -> bool {
     let normal = if entry.is_empty() { Vec::new() } else { posix_normpath(entry) };
     folders.iter().any(|folder| {
@@ -57,10 +54,9 @@ fn inside(entry: &[u8], folders: &[Vec<u8>]) -> bool {
     })
 }
 
-/// `host_environment(environ, packed_folder=None)`: the environment a program outside the
+/// The environment a program outside the
 /// packaged application starts with. Every `:`-separated entry inside the bundle (`APPDIR`) is
-/// removed, and a variable left with nothing is dropped. (The Rust owner is never a
-/// PyInstaller bundle, so Python's `packed_folder` is always `None` here.)
+/// removed, and a variable left with nothing is dropped.
 pub fn host_environment(environ: &[(Vec<u8>, Vec<u8>)]) -> Vec<(Vec<u8>, Vec<u8>)> {
     let mut result = environ.to_vec();
     let folders: Vec<Vec<u8>> = result
@@ -92,7 +88,7 @@ pub fn host_environment(environ: &[(Vec<u8>, Vec<u8>)]) -> Vec<(Vec<u8>, Vec<u8>
     result
 }
 
-/// `_open_outside_bundle(url, environment)`: ask `xdg-open`; `None` when it cannot be started.
+/// Ask `xdg-open`; `None` when it cannot be started.
 #[cfg(unix)]
 fn open_with_xdg(url: &str, environment: &[(Vec<u8>, Vec<u8>)]) -> Result<Option<bool>, ConfigFailure> {
     use std::ffi::OsStr;

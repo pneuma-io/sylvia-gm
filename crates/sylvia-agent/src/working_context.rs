@@ -1,5 +1,5 @@
-//! `agent/_working_context.py`: a replaceable model working copy. The saved conversation and the
-//! application state stay authoritative.
+//! A replaceable model working copy. The saved conversation and the application state stay
+//! authoritative.
 //!
 //! [`WorkingContextProvider`] wraps the turn's provider: it projects each request over the saved
 //! continuation notes, compacts history in bounded pieces when it would not fit, and keeps the
@@ -27,13 +27,12 @@ pub const CHECKPOINT_KIND: &str = "working_context_checkpoint";
 /// `REBASE_SHARE`: ledger mode rebases when the wire's excess over the fixed term passes this
 /// share of the remaining budget.
 pub const REBASE_SHARE: f64 = 0.85;
-/// `UNKNOWN_WINDOW`: the window planned against when no source knows a model's window.
+/// The window planned against when no source knows a model's window.
 pub const UNKNOWN_WINDOW: i64 = 65_536;
-/// `_SUMMARY_LIMIT`.
+/// The longest continuation summary kept, in characters.
 const SUMMARY_LIMIT: usize = 12_000;
 
-/// `UNKNOWN_WINDOW_BY_TRANSPORT.get(transport, UNKNOWN_WINDOW)`: Claude Code reaches only Claude
-/// models, every one with at least 200,000 tokens.
+/// Claude Code reaches only Claude models, every one with at least 200,000 tokens.
 pub fn unknown_window(transport: Option<&str>) -> i64 {
     if transport == Some("claude_code") {
         200_000
@@ -60,12 +59,12 @@ pub fn history_tool() -> Json {
     texts()["history_tool"].clone()
 }
 
-/// `_json(value)`: `json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))`.
+/// Canonical JSON text: compact, keys sorted, non-ASCII kept.
 fn compact(value: &Json) -> String {
     json::dumps(value, Dump::CANONICAL)
 }
 
-/// Python truthiness of a JSON value (`None` for a missing key).
+/// Whether a JSON value is set: missing, null, false, zero and empty values are not.
 fn truthy(value: Option<&Json>) -> bool {
     match value {
         None | Some(Json::Null) => false,
@@ -81,7 +80,6 @@ fn role_is(message: &JsonMap, role: &str) -> bool {
     message.get("role").and_then(Json::as_str) == Some(role)
 }
 
-/// `str(message.get("content", ""))`.
 fn content_text(message: &JsonMap) -> String {
     match message.get("content") {
         None => String::new(),
@@ -94,8 +92,7 @@ fn internal(message: impl Into<String>) -> ProviderError {
     ProviderError::new(ErrorKind::Internal, message)
 }
 
-/// `_safe_message(message)`: protocol data only; native signed thinking never enters
-/// checkpoints.
+/// Protocol data only; native signed thinking never enters checkpoints.
 pub fn safe_message(message: &JsonMap) -> JsonMap {
     ["role", "content", "tool_calls", "tool_call_id", "name"]
         .iter()
@@ -103,8 +100,7 @@ pub fn safe_message(message: &JsonMap) -> JsonMap {
         .collect()
 }
 
-/// `durable_tool_result(tool_name, result)`: resumable read receipts kept stable between live
-/// tool history and saved history.
+/// Resumable read receipts kept stable between live tool history and saved history.
 pub fn durable_tool_result(tool_name: &str, result: &Json) -> Json {
     let Json::Object(original) = result else { return result.clone() };
     let mut result = original.clone();
@@ -136,7 +132,7 @@ pub fn durable_tool_result(tool_name: &str, result: &Json) -> Json {
     Json::Object(result)
 }
 
-/// `_parsed(value)`: a JSON string read, else the value itself.
+/// A JSON string read, else the value itself.
 fn parsed(value: Option<&Json>) -> Json {
     match value {
         Some(Json::String(text)) => json::loads(text).unwrap_or_else(|_| Json::String(text.clone())),
@@ -145,7 +141,7 @@ fn parsed(value: Option<&Json>) -> Json {
     }
 }
 
-/// `record.get("version") == 1`: Python's `1`, `1.0` and `True` all equal 1.
+/// Whether a saved version field equals 1: `1`, `1.0` and `true` all do.
 fn equals_one(value: Option<&Json>) -> bool {
     match value {
         Some(Json::Bool(flag)) => *flag,
@@ -154,8 +150,8 @@ fn equals_one(value: Option<&Json>) -> bool {
     }
 }
 
-/// `_valid_checkpoint(record)`: incomplete or unfamiliar saved notes are ignored and the
-/// context rebuilt from the original conversation.
+/// Incomplete or unfamiliar saved notes are ignored and the context rebuilt from the original
+/// conversation.
 pub fn valid_checkpoint(record: &JsonMap) -> bool {
     let text_of = |key: &str| record.get(key).and_then(Json::as_str);
     record.get("kind").and_then(Json::as_str) == Some(CHECKPOINT_KIND)
@@ -169,7 +165,7 @@ pub fn valid_checkpoint(record: &JsonMap) -> bool {
         })
 }
 
-/// `_Group`: one complete exchange and the fingerprint of each pair in it.
+/// One complete exchange and the fingerprint of each pair in it.
 #[derive(Debug, Clone, PartialEq)]
 struct Group {
     messages: Vec<JsonMap>,
@@ -187,8 +183,8 @@ fn key_error(key: &str) -> ProviderError {
     internal(format!("'{key}'"))
 }
 
-/// `_groups(messages)`: complete native exchanges kept together; each pair fingerprinted
-/// independently for SQLite replay. Returns the pinned messages and the groups.
+/// Complete native exchanges kept together; each pair fingerprinted independently for SQLite
+/// replay. Returns the pinned messages and the groups.
 fn groups(messages: &[JsonMap]) -> ProviderResult<(Vec<JsonMap>, Vec<Group>)> {
     let (pinned, groups) = indexed_groups(messages)?;
     Ok((pinned.into_iter().map(|index| messages[index].clone()).collect(), groups))
@@ -264,7 +260,7 @@ fn indexed_groups(messages: &[JsonMap]) -> ProviderResult<(Vec<usize>, Vec<Group
     Ok((pinned, groups))
 }
 
-/// `estimate_tokens(value)`: an offline planning estimate, about three UTF-8 bytes a token.
+/// An offline planning estimate, about three UTF-8 bytes a token.
 pub fn estimate_tokens(value: &Json) -> i64 {
     (compact(value).len() as i64 + 2) / 3 + 32
 }
@@ -292,13 +288,12 @@ impl Default for CheckpointBridge {
 }
 
 impl CheckpointBridge {
-    /// `CheckpointBridge()`.
     pub fn new() -> Self {
         let (sender, pending) = mpsc::unbounded_channel();
         Self { sender, pending: tokio::sync::Mutex::new(pending) }
     }
 
-    /// `save(payload)`: queue the write and wait until the owner accepted it.
+    /// Queue the write and wait until the owner accepted it.
     pub async fn save(&self, payload: JsonMap) -> ProviderResult<()> {
         let (accepted, acknowledged) = oneshot::channel();
         self.sender
@@ -318,28 +313,27 @@ impl CheckpointBridge {
     }
 }
 
-/// `save(payload)`: the owner's atomic checkpoint append.
+/// The owner's atomic checkpoint append.
 pub type SaveCheckpoint = Arc<dyn Fn(JsonMap) -> BoxFuture<'static, ProviderResult<()>> + Send + Sync>;
-/// `prepare_continuation(messages, tools_offered)`: the provider message list for a request.
+/// The provider message list for a request.
 pub type PrepareContinuation =
     Arc<dyn Fn(Vec<JsonMap>, bool) -> BoxFuture<'static, ProviderResult<Vec<JsonMap>>> + Send + Sync>;
 
-/// `cancelled()`: whether the turn's control was cancelled.
+/// Whether the turn's control was cancelled.
 pub type Cancelled = Arc<dyn Fn() -> bool + Send + Sync>;
-/// `progress(text)`: an application progress hint, or `None` to clear it.
+/// An application progress hint, or `None` to clear it.
 pub type Progress = Arc<dyn Fn(Option<&str>) + Send + Sync>;
-/// `finalize_request(projected, request_tools)`: build and durably journal the wire list.
+/// Build and durably journal the wire list.
 pub type FinalizeRequest = Arc<
     dyn Fn(Vec<JsonMap>, Option<Vec<Json>>) -> BoxFuture<'static, ProviderResult<Vec<JsonMap>>> + Send + Sync,
 >;
-/// `measure_wire(projected, tools)`: the wire list a request would send (planning it can
-/// raise, as Python's does).
+/// The wire list a request would send (planning it can fail).
 pub type MeasureWire = Arc<dyn Fn(&[JsonMap], Option<&[Json]>) -> ProviderResult<Vec<JsonMap>> + Send + Sync>;
-/// `rebase_wire()` and `strip_thinking()`.
+/// A ledger action: restart the journal, or drop replayed thinking.
 pub type LedgerAction = Arc<dyn Fn() + Send + Sync>;
-/// `wire_tools(request_tools)`: the tool list the provider is sent.
+/// The tool list the provider is sent.
 pub type WireTools = Arc<dyn Fn(Option<Vec<Json>>) -> Option<Vec<Json>> + Send + Sync>;
-/// `uuid4().hex`, for a new checkpoint's identity.
+/// A new checkpoint's identity: random hex by default.
 pub type CheckpointId = Arc<dyn Fn() -> String + Send + Sync>;
 
 /// The context ledger's hooks; every one is unset where no ledger runs.
@@ -347,14 +341,14 @@ pub type CheckpointId = Arc<dyn Fn() -> String + Send + Sync>;
 pub struct LedgerHooks {
     pub finalize_request: Option<FinalizeRequest>,
     pub measure_wire: Option<MeasureWire>,
-    /// `rebase_wire()`: restart the journal from canonical history.
+    /// Restart the journal from canonical history.
     pub rebase_wire: Option<LedgerAction>,
-    /// `strip_thinking()`: drop every earlier replayed thinking block.
+    /// Drop every earlier replayed thinking block.
     pub strip_thinking: Option<LedgerAction>,
     pub wire_tools: Option<WireTools>,
 }
 
-/// The constructor's keyword arguments, with Python's defaults from [`WorkingContextOptions::new`].
+/// The working context's options, with the defaults from [`WorkingContextOptions::new`].
 #[derive(Clone)]
 pub struct WorkingContextOptions {
     pub records: Vec<JsonMap>,
@@ -372,7 +366,7 @@ pub struct WorkingContextOptions {
     pub compacted: Compacted,
 }
 
-/// `compacted(covered, total)`: a compaction's reach, for a route that sizes its window (D33).
+/// A compaction's reach, for a route that sizes its window (D33).
 pub type Compacted = Arc<dyn Fn(usize, usize) + Send + Sync>;
 
 impl WorkingContextOptions {
@@ -417,7 +411,7 @@ pub struct BudgetTerms {
 }
 
 impl BudgetTerms {
-    /// The dict Python returns, in its key order.
+    /// The terms as a map, in their fixed key order.
     pub fn to_json(&self) -> JsonMap {
         let mut terms = JsonMap::new();
         for (key, value) in [
@@ -439,7 +433,7 @@ impl BudgetTerms {
     }
 }
 
-/// `int(value)` for an option the callers pass as a number.
+/// An option the callers pass as a whole number.
 fn int_option(value: &Json) -> ProviderResult<i64> {
     match value {
         Json::Bool(flag) => Ok(i64::from(*flag)),
@@ -474,7 +468,7 @@ pub struct WorkingContextProvider {
     cancelled: Cancelled,
     progress: Progress,
     prepare_continuation: Option<PrepareContinuation>,
-    /// `_source`: the messages of the latest request.
+    /// The messages of the latest request.
     source: Mutex<Vec<JsonMap>>,
     /// `history_retrieval_enabled`.
     history_retrieval_enabled: AtomicBool,
@@ -496,7 +490,6 @@ impl Drop for ProgressCleared<'_> {
 }
 
 impl WorkingContextProvider {
-    /// `WorkingContextProvider(provider, **options)`.
     pub fn new(provider: Arc<dyn Provider>, options: WorkingContextOptions) -> Self {
         let record_owner = options.record_owner;
         let records = options
@@ -534,11 +527,10 @@ impl WorkingContextProvider {
         self.records.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
-    /// Messages the caller appended to the latest request's list after sending it. Python's
-    /// `_source` is the caller's list object itself, so `read_session_history`'s `current`
-    /// source sees what is appended to it afterwards: the Builder runner appends its tool-call
-    /// message and each tool result (lane 1's B3a calls this as it does). The GM's request list
-    /// is built for each round and never appended to.
+    /// Messages the caller appended to the latest request's list after sending it, so
+    /// `read_session_history`'s `current` source sees them: the Builder runner appends its
+    /// tool-call message and each tool result. The GM's request list is built for each round and
+    /// never appended to.
     pub fn extend_source(&self, messages: &[JsonMap]) {
         self.source
             .lock()
@@ -574,7 +566,7 @@ impl WorkingContextProvider {
         matches!(self.transport(), Some("codex_app_server" | "claude_code"))
     }
 
-    /// `output_allowance(self.model_info)`: 4096 for no model, as for any other object.
+    /// The model's output allowance; the default allowance when there is no model.
     fn output_allowance(&self) -> Option<i64> {
         match self.model() {
             Some(model) => output_allowance(model, false),
@@ -593,7 +585,6 @@ impl WorkingContextProvider {
         }
     }
 
-    /// `_context_options(compaction=False)`.
     fn context_options(&self, compaction: bool) -> JsonMap {
         let mut options = JsonMap::new();
         if let Some(id) = self.request_context_id.as_deref().filter(|id| !id.is_empty()) {
@@ -605,7 +596,7 @@ impl WorkingContextProvider {
         options
     }
 
-    /// `_check_cancelled()`: `asyncio.CancelledError` once the control was cancelled.
+    /// A cancellation error once the control was cancelled.
     fn check_cancelled(&self) -> ProviderResult<()> {
         if (self.cancelled)() {
             return Err(ProviderError::new(ErrorKind::Cancelled, ""));
@@ -613,8 +604,8 @@ impl WorkingContextProvider {
         Ok(())
     }
 
-    /// `_matching(groups)`: the newest checkpoint whose covered keys end on a group boundary,
-    /// and how many groups it covers.
+    /// The newest checkpoint whose covered keys end on a group boundary, and how many groups it
+    /// covers.
     fn matching(&self, groups: &[Group]) -> (Option<JsonMap>, usize) {
         let keys: Vec<&str> = groups.iter().flat_map(|group| group.keys.iter().map(String::as_str)).collect();
         let records = self.records.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -666,7 +657,7 @@ impl WorkingContextProvider {
         bounds.is_some_and(|(first, last)| index == last || (self.pin_first_user && index == first))
     }
 
-    /// `project(messages)`: the messages with covered history replaced by the continuation note.
+    /// The messages with covered history replaced by the continuation note.
     pub fn project(&self, messages: &[JsonMap]) -> ProviderResult<Vec<JsonMap>> {
         let (pinned, groups) = groups(messages)?;
         let (record, covered) = self.matching(&groups);
@@ -692,10 +683,9 @@ impl WorkingContextProvider {
     }
 
     /// Where each message of [`Self::project`]'s answer for the messages the latest
-    /// [`Self::prepare`] was given comes from: its index in them, or `None` for the
-    /// continuation note. Python's projection keeps the canonical message objects, and with
-    /// them their ledger tags; this finds them again. It is recomputed from the same records
-    /// and checked against `projected`, message by message.
+    /// [`Self::prepare`] was given comes from: its index in them, or `None` for the continuation
+    /// note, so the projected messages find their ledger tags again. It is recomputed from the
+    /// same records and checked against `projected`, message by message.
     pub fn projected_origins(&self, projected: &[JsonMap]) -> ProviderResult<Vec<Option<usize>>> {
         let source = self.source.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
         let (pinned, groups) = indexed_groups(&source)?;
@@ -724,7 +714,7 @@ impl WorkingContextProvider {
         Ok(origins)
     }
 
-    /// `_fixed_messages(messages)`: material a continuation note cannot shorten.
+    /// Material a continuation note cannot shorten.
     fn fixed_messages(&self, messages: &[JsonMap]) -> ProviderResult<Vec<JsonMap>> {
         let (mut fixed, groups) = groups(messages)?;
         let bounds = Self::user_bounds(&groups);
@@ -736,7 +726,7 @@ impl WorkingContextProvider {
         Ok(fixed)
     }
 
-    /// `_budgets(options)`: the context capacity and the input budget.
+    /// The context capacity and the input budget.
     fn budgets(&self, options: &JsonMap) -> ProviderResult<(i64, i64)> {
         let capacity = self
             .context_window()
@@ -765,8 +755,7 @@ impl WorkingContextProvider {
         Json::Array(messages.iter().cloned().map(Json::Object).collect())
     }
 
-    /// `budget_terms(projected, tools, options)`: the sizes behind the compaction and rebase
-    /// decisions, each counted once.
+    /// The sizes behind the compaction and rebase decisions, each counted once.
     pub fn budget_terms(
         &self,
         projected: &[JsonMap],
@@ -805,8 +794,7 @@ impl WorkingContextProvider {
         Ok(terms)
     }
 
-    /// `prepare(messages, tools=None, force=False, **options)`: the projected request, after
-    /// compacting history when it would not fit (or when `force`).
+    /// The projected request, after compacting history when it would not fit (or when `force`).
     pub async fn prepare(
         &self,
         messages: &[JsonMap],
@@ -983,8 +971,8 @@ impl WorkingContextProvider {
             offset = end;
         }
         self.check_cancelled()?;
-        // Python rereads its (shared) message list here; this request owns its copy, so the
-        // check can only pass.
+        // The history must not have changed while it was summarised; this request owns its copy,
+        // so the check can only pass.
         if self::groups(messages)?.1 != groups {
             return Err(ProviderError::new(
                 ErrorKind::InvalidResponse,
@@ -1020,8 +1008,7 @@ impl WorkingContextProvider {
         self.project(messages)
     }
 
-    /// `read_history(params)`: this session only, with explicit pagination and no silent
-    /// truncation.
+    /// This session only, with explicit pagination and no silent truncation.
     pub fn read_history(&self, params: &JsonMap) -> JsonMap {
         let mut result = JsonMap::new();
         let source_id = params.get("source_id").cloned().unwrap_or_else(|| Json::from("current"));
@@ -1106,8 +1093,7 @@ impl WorkingContextProvider {
         result
     }
 
-    /// `_request_tools(tools)`: historical retrieval offered after compaction where the host
-    /// admits reference work.
+    /// Historical retrieval offered after compaction where the host admits reference work.
     fn request_tools(&self, tools: Option<&[Json]>) -> Option<Vec<Json>> {
         let offered = tools.is_some_and(|tools| {
             tools.iter().any(|tool| {
@@ -1124,7 +1110,7 @@ impl WorkingContextProvider {
         tools.map(<[Json]>::to_vec)
     }
 
-    /// `_sent_tools(tools)`: the tool list the provider is sent for a request offering `tools`.
+    /// The tool list the provider is sent for a request offering `tools`.
     fn sent_tools(&self, tools: Option<&[Json]>) -> Option<Vec<Json>> {
         let request_tools = self.request_tools(tools);
         match &self.ledger.wire_tools {
@@ -1133,7 +1119,7 @@ impl WorkingContextProvider {
         }
     }
 
-    /// `_wire(projected, tools)`: the provider message list; ledger mode journals it first.
+    /// The provider message list; ledger mode journals it first.
     async fn wire(&self, projected: &[JsonMap], tools: Option<&[Json]>) -> ProviderResult<Vec<JsonMap>> {
         let request_tools = self.request_tools(tools);
         if let Some(finalize) = &self.ledger.finalize_request {
@@ -1146,8 +1132,7 @@ impl WorkingContextProvider {
         }
     }
 
-    /// `_retry_without_thinking(error, stripped)`: Claude rejected a replayed thinking block;
-    /// strip every one and retry once.
+    /// Claude rejected a replayed thinking block; strip every one and retry once.
     fn retry_without_thinking(&self, error: &ProviderError, stripped: bool) -> bool {
         let Some(strip) = &self.ledger.strip_thinking else { return false };
         if stripped
@@ -1274,7 +1259,6 @@ impl Provider for WorkingContextProvider {
         self.provider.model_info()
     }
 
-    /// `generate(messages, tools=None, stream=False, timeout=60.0, **options)`.
     fn generate(&self, request: ProviderRequest) -> BoxFuture<'_, ProviderResult<ProviderResponse>> {
         Box::pin(async move {
             let messages = messages_of(&request)?;
@@ -1311,12 +1295,11 @@ impl Provider for WorkingContextProvider {
                     Err(error) => return Err(error),
                 }
             }
-            // Python falls out of its loop and returns None here.
+            // Every attempt ended without a response.
             Err(internal("The working context returned no response (None)"))
         })
     }
 
-    /// `generate_stream(messages, tools=None, timeout=..., **options)`.
     fn generate_stream(&self, request: ProviderRequest) -> ChunkStream<'_> {
         Box::pin(futures_util::stream::unfold(Phase::Start(request), move |phase| async move {
             let mut phase = phase;
@@ -1446,13 +1429,12 @@ impl Provider for WorkingContextProvider {
         }))
     }
 
-    /// `close()`: the session resolver owns the wrapped provider's lifetime.
+    /// The session resolver owns the wrapped provider's lifetime.
     fn close(&self) -> BoxFuture<'_, ()> {
         Box::pin(async {})
     }
 
-    /// `release_idle()`: releasing what the wrapped provider keeps between requests does not end
-    /// its life.
+    /// Releasing what the wrapped provider keeps between requests does not end its life.
     fn release_idle(&self) -> BoxFuture<'_, ()> {
         self.provider.release_idle()
     }
@@ -1522,8 +1504,8 @@ impl WorkingContextProvider {
     }
 }
 
-/// `compact_provider(provider_input)`'s message list: the saved history as the provider is sent it
-/// (`_provider_history` for a Builder chat, `adapter._messages(...)` for a DM session).
+/// The `/compact` command's message list: the saved history as the provider is sent it (the
+/// Builder's provider history for a Builder chat, the adapter's messages for a DM session).
 pub type CompactMessages = Arc<
     dyn Fn(
             crate::session_loop::SessionProviderInput,
@@ -1532,8 +1514,8 @@ pub type CompactMessages = Arc<
         + Sync,
 >;
 
-/// The `/compact` command's session provider (`interfaces/commands/sessions.py`'s
-/// `compact_provider`): the saved messages, then [`compact_saved_messages`].
+/// The `/compact` command's session provider: the saved messages, then
+/// [`compact_saved_messages`].
 struct CompactProvider {
     provider: Arc<dyn Provider>,
     messages: CompactMessages,
@@ -1567,9 +1549,8 @@ pub fn compact_provider(
     Arc::new(CompactProvider { provider, messages })
 }
 
-/// `compact_saved_messages(provider, context, messages, control)`: the same checkpoint generator
-/// as a turn's, for an explicit, action-free Compact request. Each checkpoint is emitted as
-/// tool evidence, then accepted.
+/// The same checkpoint generator as a turn's, for an explicit, action-free Compact request. Each
+/// checkpoint is emitted as tool evidence, then accepted.
 pub async fn compact_saved_messages(
     provider: Arc<dyn Provider>,
     context: &sylvia_domain::session::SessionContext,
