@@ -1,14 +1,9 @@
 //! Admitting a Campaign Plan and handing a campaign from its Builder to its DM, each in its own
-//! transaction, in the store (`SQLiteAuthorityStore.commit_campaign_plan` and
-//! `commit_builder_dm_handoff`), and the owner's `record_builder_evidence`
-//! (`SessionApplication.record_evidence`) on the store handle.
+//! transaction, in the store, and recording Builder evidence on the store handle.
 //!
-//! The prepared and legacy Builder paths of `finalize_campaign_construction` run these one after
+//! The prepared and legacy Builder paths of finalizing construction run these one after
 //! another; a guided Interview commits all of them at once (`guided_finalize`). The application
 //! halves are `sylvia_app::authority::construction_handoff`.
-//!
-//! Python's `_handoff_failure_stage` is a fault-injection hook that does nothing outside its
-//! tests, so nothing runs in its place.
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::current_lock_record;
@@ -41,7 +36,7 @@ pub struct CommitHandoff<'a> {
 }
 
 impl AuthorityStore {
-    /// `commit_campaign_plan`: persist one accepted plan and its single campaign revision.
+    /// Persist one accepted plan and its single campaign revision.
     pub fn commit_campaign_plan(
         &self,
         request: &CampaignPlanRequest,
@@ -56,7 +51,7 @@ impl AuthorityStore {
                         "Campaign Plan identity payload does not match",
                     ));
                 }
-                // Python rolls back here; nothing was written, so committing is the same.
+                // Nothing was written, so committing is the same as rolling back.
                 return Ok(existing);
             }
             let campaign_id = request.campaign_id.as_str();
@@ -189,8 +184,8 @@ impl AuthorityStore {
         })
     }
 
-    /// `commit_builder_dm_handoff`: move one quiescent campaign from its Builder to a new DM
-    /// session, with every handoff authority field, in one transaction.
+    /// Move one quiescent campaign from its Builder to a new DM session, with every handoff
+    /// authority field, in one transaction.
     pub fn commit_builder_dm_handoff(&self, commit: &CommitHandoff<'_>) -> StoreResult<BuilderDMHandoff> {
         let request = commit.request;
         self.ensure_session_schema()?;
@@ -497,9 +492,9 @@ impl AuthorityStore {
 }
 
 impl StoreHandle {
-    /// `AuthorityOwner.record_builder_evidence`: the session's campaign work, then
-    /// `SessionApplication.record_evidence` (the evidence checked first, its `ValueError`
-    /// uncaught) under the session lane. Only an active Builder session admits evidence.
+    /// The session's campaign work, then the evidence recorded (checked first, its refusal
+    /// returned) under the session lane. Only an active Builder session
+    /// admits evidence.
     pub async fn record_builder_evidence(
         &self,
         evidence: BuilderEvidence,

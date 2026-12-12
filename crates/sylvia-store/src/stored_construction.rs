@@ -1,14 +1,9 @@
-//! `_verify_construction_authority`: campaign operation receipts, saved construction inputs and
-//! lifecycle receipts, reconciled at startup and on backups when the profile has
-//! `campaign_operations` (part 4 of `_verify_stored_authority`).
+//! Campaign operation receipts, saved construction inputs and lifecycle receipts, reconciled at
+//! startup and on backups when the profile has `campaign_operations` (part of [`crate::stored`]).
 //!
-//! Python: `SQLiteAuthorityStore._verify_construction_authority` with `_campaign_operation_result`
-//! and `_operation_lock_payload`.
-//!
-//! Python wraps the whole check in `except (KeyError, TypeError, ValueError, sqlite3.Error)` and
-//! raises its `SchemaIdentityError`. Anything else escapes as it does there: the
-//! `SchemaIdentityError`s `_campaign_operation_result` raises with their own messages, and a
-//! `CommandRejected` from a lock or candidate read.
+//! A missing value, a wrong type, a bad value or a SQLite error anywhere in the check becomes one
+//! schema-identity refusal ([`caught`]). Anything else escapes: the operation-result checks' own
+//! schema-identity refusals, with their messages, and a lock or candidate read's refusal.
 
 use crate::campaigns::read_lock_record;
 use crate::error::{schema_identity, value_error, StoreError, StoreResult};
@@ -42,7 +37,7 @@ const OPERATION_KINDS: [&str; 9] = [
     "commit_campaign_continuity",
 ];
 
-/// What `_campaign_operation_result` returns for one `campaign_operations` row.
+/// The checked result of one `campaign_operations` row.
 #[derive(Debug, Clone, PartialEq)]
 pub enum OperationResult {
     Confirmation(CampaignConfirmation),
@@ -61,7 +56,6 @@ fn is_keys(map: &JsonMap, expected: &[&str]) -> bool {
     keys(map) == expected.iter().copied().collect()
 }
 
-/// `_campaign_operation_result(row)`.
 pub(crate) fn operation_result(row: &Named<'_>) -> StoreResult<OperationResult> {
     let result = load_payload(&row.text("result_json")?)?;
     let kind = row.text("operation_kind")?;
@@ -140,7 +134,6 @@ pub(crate) fn operation_result(row: &Named<'_>) -> StoreResult<OperationResult> 
     Err(schema_identity("Campaign operation result kind is invalid"))
 }
 
-/// `_operation_lock_payload`.
 pub(crate) fn operation_lock_payload(package_lock: &PackageLock) -> Json {
     Json::Array(
         package_lock
@@ -177,7 +170,7 @@ pub(crate) fn operation_lock_payload(package_lock: &PackageLock) -> Json {
     )
 }
 
-/// `value != text` for a stored SQLite value and a Python `str`.
+/// Whether a stored value is anything but this text.
 fn differs(value: &Value, text: &str) -> bool {
     !matches!(value, Value::Text(stored) if stored == text)
 }
@@ -197,7 +190,8 @@ fn first_row(
     Ok(named_rows(connection, query, values)?.1.into_iter().next())
 }
 
-/// Whether Python's `except (KeyError, TypeError, ValueError, sqlite3.Error)` catches it.
+/// Whether a failure becomes the check's one schema-identity refusal: a missing value, a wrong
+/// type, a bad value or a SQLite error.
 fn caught(error: &StoreError) -> bool {
     match error {
         StoreError::Sqlite(_) | StoreError::Other(_) => true,
@@ -208,7 +202,6 @@ fn caught(error: &StoreError) -> bool {
     }
 }
 
-/// `SQLiteAuthorityStore._verify_construction_authority`.
 pub(crate) fn verify_construction_authority(connection: &Connection) -> StoreResult<()> {
     match check(connection) {
         Err(error) if caught(&error) => Err(schema_identity(INVALID)),
@@ -653,8 +646,7 @@ fn check(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
-/// `connection.execute("SELECT construction_operation_id ...").fetchone()[0]`: a missing row is
-/// Python's `TypeError` (subscripting `None`).
+/// A missing row is a type fault, which [`caught`] turns into the check's refusal.
 fn revision_operation(connection: &Connection, campaign_id: &str, revision: i64) -> StoreResult<Value> {
     first_row(
         connection,

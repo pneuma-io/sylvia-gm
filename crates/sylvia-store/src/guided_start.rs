@@ -1,19 +1,10 @@
 //! Starting a guided campaign: binding the finished Interview's content to its Draft and
-//! beginning construction, in the store (`SQLiteAuthorityStore`), and the application owner's
+//! beginning construction, in the store, and the application owner's
 //! `append_agent_message`. The other application halves are `sylvia_app::authority::guided`.
 //!
-//! Python: `bind_guided_campaign_basis`, `campaign_construction_basis` (with `_construction_basis`)
-//! and `begin_campaign_construction`, `campaign_operation_hit`, `_campaign_operation_hit`,
-//! `_insert_campaign_operation`, `sqlite_packages.insert_campaign_lock` (`_lock_id`) and
-//! `AuthorityOwner.append_agent_message`.
-//!
-//! The binding also writes the saved-library Start's participants and initial state:
-//! `legacy_participants_are_admitted`, `participant_adaptation_is_admitted` (with
-//! `_participant_adaptation_is_admitted` and `sqlite_campaign.artifact_from_adaptation_row`) and
-//! `sqlite_state_ownership.initial_owner` (with `_prefix_matches`).
-//!
-//! Before committing a binding it runs `sqlite_campaign.verify_f5_campaign_authority` (`f5`), as
-//! Python does. What is still not ported is refused in `sylvia_app::authority::guided`.
+//! The binding also writes the saved-library Start's participants (legacy ones, or admitted
+//! adaptations) and the initial state's namespace owners. Before committing a binding it runs the
+//! campaign authority verifier ([`crate::f5`]).
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{authority, rejected, StoreError, StoreResult};
@@ -34,15 +25,14 @@ use sylvia_domain::authority::{
 use sylvia_domain::package_library::{closure_sha256, PackageLockAvailability, PackageLockRecord};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 
-/// `_UNBOUND_CAMPAIGN_LOCK_HASH`.
 const UNBOUND_CAMPAIGN_LOCK_HASH: &str = "unbound";
 
 fn first<'a>(columns: &'a [String], rows: Vec<Vec<Value>>) -> Option<Named<'a>> {
     rows.into_iter().next().map(|values| Named { columns, values })
 }
 
-/// `_campaign_operation_hit`: the stored result of an operation already committed with this
-/// kind and payload, or `None`; any other kind or payload is an `IdempotencyConflict`.
+/// The stored result of an operation already committed with this kind and payload, or `None`; any
+/// other kind or payload is an `IdempotencyConflict`.
 pub(crate) fn campaign_operation_hit_on(
     connection: &Connection,
     operation_id: &str,
@@ -59,7 +49,7 @@ pub(crate) fn campaign_operation_hit_on(
     operation_result(&row).map(Some)
 }
 
-/// `_insert_campaign_operation`'s keyword arguments.
+/// One campaign operation receipt to insert.
 pub(crate) struct NewOperation<'a> {
     pub(crate) operation_id: &'a str,
     pub(crate) operation_kind: &'a str,
@@ -73,7 +63,6 @@ pub(crate) struct NewOperation<'a> {
     pub(crate) resulting_revision: i64,
 }
 
-/// `_insert_campaign_operation`.
 pub(crate) fn insert_campaign_operation(
     connection: &Connection,
     operation: &NewOperation<'_>,
@@ -99,7 +88,6 @@ pub(crate) fn insert_campaign_operation(
     Ok(())
 }
 
-/// `sqlite_packages._lock_id`.
 fn lock_id(campaign_id: &str, revision: i64, closure: &str) -> String {
     let mut value = JsonMap::new();
     value.insert("campaign_id".into(), campaign_id.into());
@@ -108,7 +96,7 @@ fn lock_id(campaign_id: &str, revision: i64, closure: &str) -> String {
     format!("lock-{}", &sha256_hex(dump(&Json::Object(value)).as_bytes())[..40])
 }
 
-/// `sqlite_packages.insert_campaign_lock` for an available lock.
+/// Inserts the campaign lock for an available package.
 pub(crate) fn insert_campaign_lock(
     connection: &Connection,
     campaign_id: &str,
@@ -154,7 +142,7 @@ pub(crate) fn insert_campaign_lock(
     })
 }
 
-/// The rows `_construction_basis` reads, with their column names.
+/// The rows a construction basis reads, with their column names.
 pub(crate) struct BasisRows {
     campaign: (Vec<String>, Vec<Value>),
     construction: (Vec<String>, Vec<Value>),
@@ -173,7 +161,7 @@ impl BasisRows {
     }
 }
 
-/// `_construction_basis`: the campaign, its construction and the construction's TURN.
+/// The campaign, its construction and the construction's TURN.
 pub(crate) fn construction_basis(connection: &Connection, campaign_id: &str) -> StoreResult<BasisRows> {
     let (campaign_columns, campaign) =
         named_rows(connection, "SELECT * FROM campaigns WHERE campaign_id = ?", &[&campaign_id])?;
@@ -218,7 +206,6 @@ pub struct BindBasis<'a> {
     pub required_interview_steps: &'a [&'a str],
 }
 
-/// `sqlite_state_ownership._prefix_matches(package_ids, namespace)`.
 fn prefix_matches<'a>(package_ids: &[&'a str], namespace: &str) -> Vec<&'a str> {
     package_ids
         .iter()
@@ -227,8 +214,7 @@ fn prefix_matches<'a>(package_ids: &[&'a str], namespace: &str) -> Vec<&'a str> 
         .collect()
 }
 
-/// `sqlite_state_ownership.initial_owner(package_lock, namespace)`: one initial-state owner,
-/// derived without allowing caller-selected ownership.
+/// One initial-state owner, derived without allowing caller-selected ownership.
 pub(crate) fn initial_owner(package_lock: &PackageLock, namespace: &str) -> StoreResult<Option<String>> {
     let package_ids: Vec<&str> = package_lock.entries().iter().map(|entry| entry.package_id()).collect();
     let ambiguous =
@@ -246,8 +232,7 @@ pub(crate) fn initial_owner(package_lock: &PackageLock, namespace: &str) -> Stor
     }
 }
 
-/// `_participant_adaptation_is_admitted(connection, participant)`: durable exact provenance is
-/// required only when an identity crosses schemas.
+/// Durable exact provenance is required only when an identity crosses schemas.
 pub(crate) fn participant_adaptation_admitted_on(
     connection: &Connection,
     participant: &Participant,
@@ -291,13 +276,11 @@ pub(crate) fn participant_adaptation_admitted_on(
     if rows.is_empty() {
         return Ok(false);
     }
-    // `sqlite_campaign.artifact_from_adaptation_row(row)`.
     let row = Named { columns: &columns, values: rows.swap_remove(0) };
-    // `_parse_mapping(row["data_json"])`, with its `ValueError` for a stored value that is not an object.
     let adapted_data = Json::Object(crate::campaigns::parse_mapping(&row.text("data_json")?)?);
     let data = Json::Object(fields.data.clone());
-    // Python builds the whole comparison tuple before `all`, so the data history is read
-    // whenever the data differ.
+    // The data history is read whenever the data differ, even if an earlier field already failed,
+    // so a damaged history fails the same way.
     let data_matches = if data == adapted_data {
         true
     } else {
@@ -333,7 +316,6 @@ pub(crate) fn participant_adaptation_admitted_on(
 }
 
 impl AuthorityStore {
-    /// `participant_adaptation_is_admitted(participant)`.
     pub fn participant_adaptation_is_admitted(&self, participant: &Participant) -> StoreResult<bool> {
         if !self.campaign_schema_is_active()? {
             return Ok(participant.adaptation_id().is_none());
@@ -342,8 +324,7 @@ impl AuthorityStore {
         participant_adaptation_admitted_on(&connection, participant)
     }
 
-    /// `legacy_participants_are_admitted(package_lock, participants)`: format-1 participant
-    /// behaviour preserved without weakening formats 2 and 3.
+    /// Format-1 participant behaviour preserved without weakening formats 2 and 3.
     pub fn legacy_participants_are_admitted(
         &self,
         package_lock: &PackageLock,
@@ -388,8 +369,8 @@ pub struct BeginConstruction<'a> {
 }
 
 impl AuthorityStore {
-    /// `campaign_operation_hit`: the application's prelookup, on a read-only connection. Before
-    /// the session schema exists there are no operations.
+    /// The application's prelookup, on a read-only connection. Before the session schema exists
+    /// there are no operations.
     pub fn campaign_operation_hit(
         &self,
         operation_id: &str,
@@ -404,7 +385,7 @@ impl AuthorityStore {
         campaign_operation_hit_on(&connection, operation_id, operation_kind, payload_sha256)
     }
 
-    /// `campaign_construction_basis`: the owner-only basis of one begun construction.
+    /// The owner-only basis of one begun construction.
     pub fn campaign_construction_basis(&self, campaign_id: &str) -> StoreResult<CampaignConstructionBasis> {
         let connection = self.connect()?;
         let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -466,8 +447,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `bind_guided_campaign_basis`: attach the exact construction basis to one existing
-    /// unbound Draft whose Interview is ready.
+    /// Attach the exact construction basis to one existing unbound Draft whose Interview is ready.
     pub fn bind_guided_campaign_basis(&self, bind: &BindBasis<'_>) -> StoreResult<CampaignConfirmation> {
         self.in_immediate(|connection| {
             crate::verify::verify_exact_schema_identity(connection, Some(crate::schema::CAMPAIGN_SCHEMA_VERSION))?;
@@ -633,7 +613,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `begin_campaign_construction`: commit one begun lane and its exact basis revision.
+    /// Commit one begun lane and its exact basis revision.
     pub fn begin_campaign_construction(
         &self,
         begin: &BeginConstruction<'_>,
@@ -730,14 +710,12 @@ impl AuthorityStore {
     }
 }
 
-/// `_package_lock_payload`.
 pub fn package_lock_payload(package_lock: &PackageLock) -> Json {
     crate::stored_construction::operation_lock_payload(package_lock)
 }
 
 impl StoreHandle {
-    /// `AuthorityOwner.append_agent_message`: the session's campaign work, then
-    /// `SessionApplication.append_message` under the session lane.
+    /// The session's campaign work, then the message appended under the session lane.
     pub async fn append_agent_message(
         &self,
         session_id: &str,

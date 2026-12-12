@@ -1,6 +1,5 @@
-//! The guided campaign interview's first store operation: `SQLiteAuthorityStore`'s
-//! `create_guided_campaign_draft`. The application half (`AuthorityOwner`) is
-//! `sylvia_app::authority::guided`.
+//! The guided campaign interview's first store operation: creating its Draft. The application
+//! half is `sylvia_app::authority::guided`.
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{StoreError, StoreResult};
@@ -13,15 +12,13 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignRecord, GuidedCampaignDraft, LifecycleState, WriterRole};
 use sylvia_domain::session::{SessionMessageKind, SessionRecord};
 
-/// `_UNBOUND_CAMPAIGN_LOCK_HASH`.
 const UNBOUND_CAMPAIGN_LOCK_HASH: &str = "unbound";
 
-/// The first 24 hex digits of the SHA-256 of `text`: Python's `hexdigest()[:24]`.
+/// The first 24 hex digits of the SHA-256 of `text`.
 pub(crate) fn digest24(text: &str) -> String {
     sha256_hex(text.as_bytes())[..24].to_owned()
 }
 
-/// `SQLiteAuthorityStore._campaign_record`.
 pub(crate) fn campaign_record(row: &Named<'_>) -> StoreResult<CampaignRecord> {
     Ok(CampaignRecord {
         campaign_id: row.text("campaign_id")?,
@@ -33,9 +30,8 @@ pub(crate) fn campaign_record(row: &Named<'_>) -> StoreResult<CampaignRecord> {
 }
 
 impl AuthorityStore {
-    /// `SQLiteAuthorityStore.create_guided_campaign_draft`: one unbound Draft and its
-    /// deterministic first interview question. A replay with the same identity returns the same
-    /// Draft; a replay that differs is an `IdempotencyConflict`.
+    /// One unbound Draft and its deterministic first interview question. A replay with the same
+    /// identity returns the same Draft; a replay that differs is an `IdempotencyConflict`.
     pub fn create_guided_campaign_draft(
         &self,
         operation_id: &str,
@@ -96,7 +92,7 @@ impl AuthorityStore {
                         "Guided Campaign Draft identity payload does not match",
                     )));
                 }
-                // Python rolls back here; nothing was written, so committing is the same.
+                // Nothing was written, so committing is the same as rolling back.
                 return Ok(draft.clone());
             }
             connection.execute(
@@ -138,8 +134,8 @@ impl AuthorityStore {
     }
 }
 
-/// `self._verify_stored_authority(connection)` and `sqlite_packages.verify_package_authority`,
-/// run inside the write transaction before it commits, as Python does.
+/// The stored-content and package verifiers, run inside the write transaction before it
+/// commits.
 fn verify_written(connection: &Connection) -> StoreResult<()> {
     crate::stored::verify_stored_authority(connection)?;
     crate::packages::verify_package_authority(connection)

@@ -1,7 +1,7 @@
-//! `_WindowsFiles`: fixed-disk admission, reparse-point attributes, share modes that deny other
-//! writers and deletion, handle-bound deletion and `MoveFileExW` write-through replacement.
+//! Fixed-disk admission, reparse-point attributes, share modes that deny other writers and
+//! deletion, handle-bound deletion and `MoveFileExW` write-through replacement.
 //!
-//! The opens go through `OpenOptionsExt` with Python's exact access, share and flag values, and
+//! The opens go through `OpenOptionsExt` with exact access, share and flag values, and
 //! handle identity through `winapi_util`. Three kernel32 calls have no safe binding and are made
 //! directly in [`ffi`], the only unsafe code in the store: `GetDriveTypeW`,
 //! `SetFileInformationByHandle(FileDispositionInfo)` and `MoveFileExW`.
@@ -47,7 +47,7 @@ fn text(path: &Path) -> String {
     path.as_os_str().to_string_lossy().into_owned()
 }
 
-/// `Path(...).name`: the final component, empty for a root.
+/// The final component, empty for a root.
 fn name(path: &Path) -> String {
     match path.components().next_back() {
         Some(Component::Normal(name)) => name.to_string_lossy().into_owned(),
@@ -69,7 +69,7 @@ pub(super) fn lexical_export_target_supported(path: &Path) -> bool {
     !name(&abspath(path)).contains(':')
 }
 
-/// `Path(...).anchor`: drive and root, for example `C:\` or `\\server\share\`.
+/// Drive and root, for example `C:\` or `\\server\share\`.
 fn anchor(path: &Path) -> String {
     let mut out = String::new();
     for component in path.components() {
@@ -107,14 +107,14 @@ pub(super) fn volume_filesystem_type(_path: &Path) -> Option<String> {
     None
 }
 
-/// The text Python's ctypes passes for a `c_wchar_p`: everything before the first U+0000.
+/// Everything before the first U+0000, which is all a wide-string API call reads.
 fn before_nul(path: &Path) -> PathBuf {
     let units: Vec<u16> = path.as_os_str().encode_wide().take_while(|unit| *unit != 0).collect();
     PathBuf::from(std::ffi::OsString::from_wide(&units))
 }
 
-/// `GetFileAttributesW` of the entry itself; `None` for file or path not found. Python's ctypes
-/// call reads the path only up to an embedded U+0000, so this does too.
+/// `GetFileAttributesW` of the entry itself; `None` for file or path not found. The path is read
+/// only up to an embedded U+0000.
 pub(super) fn entry_attributes(path: &Path) -> std::io::Result<Option<u32>> {
     match std::fs::symlink_metadata(before_nul(path)) {
         Ok(metadata) => Ok(Some(metadata.file_attributes())),
@@ -149,8 +149,7 @@ pub(super) fn ancestors_admission(parent: &Path) -> std::io::Result<Option<&'sta
     }
 }
 
-/// `os.open(path, O_CREAT | O_EXCL | O_RDWR | O_BINARY, 0o600)`: the C runtime's
-/// `CreateFileW(CREATE_NEW)` with read and write sharing.
+/// The C runtime's `CreateFileW(CREATE_NEW)` with read and write sharing.
 pub(super) fn create_exclusive(path: &Path) -> std::io::Result<File> {
     OpenOptions::new()
         .read(true)
@@ -165,7 +164,6 @@ pub(super) fn handle_identity(file: &File) -> std::io::Result<Identity> {
     Ok((information.volume_serial_number(), information.file_index()))
 }
 
-/// `CreateFileW(path, access, share, NULL, OPEN_EXISTING, NORMAL | OPEN_REPARSE_POINT)`.
 fn create_handle(path: &Path, access: u32, share: u32) -> std::io::Result<File> {
     OpenOptions::new()
         .access_mode(access)
@@ -195,7 +193,6 @@ pub(super) fn open_cleanup_handle(path: &Path) -> std::io::Result<File> {
     )
 }
 
-/// `FlushFileBuffers`.
 pub(super) fn flush_handle(file: &File) -> bool {
     file.sync_all().is_ok()
 }
@@ -215,7 +212,7 @@ fn starts_with(units: &[u16], prefix: &str) -> bool {
 
 /// The path to hand a raw kernel32 call: as given when it is short, and otherwise its
 /// extended-length form (`\\?\C:\...` or `\\?\UNC\server\share\...`), which lifts the 260-unit
-/// `MAX_PATH` limit (#671). The standard library's file calls do the same for themselves; the
+/// `MAX_PATH` limit. The standard library's file calls do the same for themselves; the
 /// raw `MoveFileExW` below does not, so a long export or backup target failed to publish.
 /// The long form is made from the full path (`GetFullPathNameW`, which resolves `.`, `..` and
 /// `/` as the short form's call would), because Windows takes a `\\?\` path literally. A path
@@ -247,7 +244,7 @@ pub(super) fn extended(path: &Path) -> PathBuf {
 pub(super) fn publish_replace(source: &Path, target: &Path, _parent_identity: Identity) -> Publication {
     // `wide()` refuses an embedded U+0000, which nothing reaches: the temporary is ours and a
     // target with one fails earlier, at the claim. A refusal publishes nothing. Long paths are
-    // passed in their extended-length form (#671).
+    // passed in their extended-length form.
     if ffi::move_replace_write_through(&extended(source), &extended(target)) == Some(true) {
         Publication::Published
     } else {
@@ -282,7 +279,6 @@ mod ffi {
         Some(units)
     }
 
-    /// `GetDriveTypeW(volume_root)`.
     /// `None` when the root holds U+0000.
     pub(super) fn drive_type(root: &str) -> Option<u32> {
         let root = wide(OsStr::new(root))?;
@@ -291,7 +287,6 @@ mod ffi {
         Some(unsafe { GetDriveTypeW(root.as_ptr()) })
     }
 
-    /// `SetFileInformationByHandle(handle, FileDispositionInfo, {DeleteFile: TRUE})`.
     pub(super) fn set_delete_disposition(file: &File) -> bool {
         let information = FILE_DISPOSITION_INFO { DeleteFile: true };
         // SAFETY: the handle is borrowed from a live `File`; the pointer and size describe
@@ -306,7 +301,6 @@ mod ffi {
         }
     }
 
-    /// `MoveFileExW(source, target, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)`.
     /// `None` when either path holds U+0000; nothing is moved then.
     pub(super) fn move_replace_write_through(source: &Path, target: &Path) -> Option<bool> {
         let source = wide(source.as_os_str())?;
@@ -382,7 +376,7 @@ mod tests {
         assert_eq!(extended(Path::new(&already)), PathBuf::from(&already));
     }
 
-    /// #671: a target longer than `MAX_PATH` is published, and replaces an existing file there.
+    /// A target longer than `MAX_PATH` is published, and replaces an existing file there.
     #[test]
     fn a_target_longer_than_max_path_is_published() {
         let folder = std::env::temp_dir().join(format!("sylvia-store-long-{}", std::process::id()));

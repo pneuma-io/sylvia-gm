@@ -1,21 +1,10 @@
 //! Package installation: bytes-first staging, one publication transaction, the candidate and
 //! manifest reads, and the stored-package verifier run at startup and on backups.
 //!
-//! Python: `sqlite_packages.py` (`begin_staging`, `append_staging_chunk`, `_exact_rows`,
-//! `_insert_or_compare_blob`, `_insert_or_compare_manifest`, `publish_archive`, `exact_manifest`,
-//! `candidate_participant_declarations`, `exact_participant_declarations`, `read_candidate`,
-//! `list_candidates`, `read_staging`, `verify_published_lock`, `verify_blob`,
-//! `_activation_result_from_row`, `_compatible_migration_identity`, `verify_package_authority`),
-//! `sqlite_campaign.insert_or_compare_declarations`, `sqlite_draft_history.py`, and the
-//! package operations of `SQLiteAuthorityStore` (`stage_package_archive`,
-//! `publish_package_archive` with its `_before_package_publication` seam, `package_candidate(s)`,
-//! `package_staging`, `exact_package_manifest`, `package_participant_declarations`,
-//! `exact_participant_declarations`).
-//!
-//! The archive comes admitted by lane 1's `package_archive::admit_package_archive`. Python
-//! streams each file in 64 KiB reads (`iter_file_chunks`); a zip member's `read(n)` returns
-//! exactly `n` bytes until the end, so splitting lane 1's `read_file` into 64 KiB pieces gives
-//! the same chunks. It holds one member (at most 64 MiB) in memory at a time.
+//! The archive comes admitted by `sylvia_domain::package_archive::admit_package_archive`. Each file
+//! is stored in 64 KiB chunks, split from the admitted file, so the chunk boundaries (and their
+//! hashes) are those of 0.4.1's stored packages. One member (at most 64 MiB) is in memory at a
+//! time.
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::{
@@ -40,7 +29,7 @@ use sylvia_domain::package_library::{
 };
 use sylvia_domain::DomainError;
 
-/// `sqlite_packages._dump`: canonical JSON text.
+/// Canonical JSON text.
 fn canonical_dump(value: &Json) -> String {
     String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8")
 }
@@ -49,7 +38,7 @@ fn sha(bytes: &[u8]) -> String {
     sha256_hex(bytes)
 }
 
-/// `_sha(b"".join(chunks))`, hashed chunk by chunk with no joined copy.
+/// The SHA-256 of the chunks joined, hashed chunk by chunk with no joined copy.
 fn chunks_sha(chunks: &[Vec<u8>]) -> String {
     use sha2::{Digest, Sha256};
     let mut digest = Sha256::new();
@@ -59,13 +48,13 @@ fn chunks_sha(chunks: &[Vec<u8>]) -> String {
     format!("{:x}", digest.finalize())
 }
 
-/// The bytes of one admitted file in Python's 64 KiB reads.
+/// The bytes of one admitted file in 64 KiB chunks.
 fn file_chunks(admitted: &AdmittedPackageArchive, index: usize) -> StoreResult<Vec<Vec<u8>>> {
     let bytes = admitted.read_file(&admitted.files[index])?;
     Ok(bytes.chunks(PACKAGE_CHUNK_LIMIT).map(<[u8]>::to_vec).collect())
 }
 
-/// `begin_staging`: a new install, or the retry of an unfinished one with its chunks cleared.
+/// A new install, or the retry of an unfinished one with its chunks cleared.
 fn begin_staging(connection: &Connection, install_id: &str, manifest_json: &str) -> StoreResult<()> {
     let existing: Option<(Value, Value)> = connection
         .query_row(
@@ -94,7 +83,7 @@ fn begin_staging(connection: &Connection, install_id: &str, manifest_json: &str)
     Ok(())
 }
 
-/// `_exact_rows`: every row as a tuple of values.
+/// Every row as a tuple of values.
 fn exact_rows(
     connection: &Connection,
     query: &str,
@@ -103,7 +92,7 @@ fn exact_rows(
     Ok(named_rows(connection, query, values)?.1)
 }
 
-/// `_insert_or_compare_blob`: content-addressed bytes, inserted once and compared after.
+/// Content-addressed bytes, inserted once and compared after.
 fn insert_or_compare_blob(connection: &Connection, blob_sha256: &str, chunks: &[Vec<u8>]) -> StoreResult<()> {
     let byte_count = i64::try_from(chunks.iter().map(Vec::len).sum::<usize>())
         .map_err(|_| StoreError::Other("package blob byte count overflow".into()))?;
@@ -190,8 +179,7 @@ fn insert_or_compare_package(connection: &Connection, manifest: &PackageManifest
     Ok(())
 }
 
-/// `sqlite_campaign.insert_or_compare_declarations`: immutable participant declarations, when
-/// migration 5 is present.
+/// Immutable participant declarations, when migration 5 is present.
 pub(crate) fn insert_or_compare_declarations(
     connection: &Connection,
     manifest: &PackageManifest,
@@ -244,8 +232,7 @@ pub(crate) fn insert_or_compare_declarations(
     Ok(())
 }
 
-/// `_insert_or_compare_manifest`: the manifest and its immutable children, inserted once and
-/// compared after.
+/// The manifest and its immutable children, inserted once and compared after.
 fn insert_or_compare_manifest(connection: &Connection, manifest: &PackageManifest) -> StoreResult<()> {
     insert_or_compare_package(connection, manifest)?;
     let identity = identity_values(manifest);
@@ -373,8 +360,8 @@ fn insert_or_compare_manifest(connection: &Connection, manifest: &PackageManifes
     insert_or_compare_declarations(connection, manifest)
 }
 
-/// `publish_archive`: validate the staged bytes against the admitted archive and publish the
-/// candidate, inside the caller's transaction.
+/// Validate the staged bytes against the admitted archive and publish the candidate, inside the
+/// caller's transaction.
 fn publish_archive(
     connection: &Connection,
     admitted: &AdmittedPackageArchive,
@@ -547,8 +534,8 @@ fn publish_archive(
     )?)
 }
 
-/// `bytes(row["data"])` for a stored chunk: a `BLOB` as it is; Python's `bytes(n)` of an
-/// integer is `n` zero bytes; anything else is a `TypeError`.
+/// A stored chunk's bytes: a `BLOB` as it is, an integer `n` as `n` zero bytes (as 0.4.1 read one);
+/// anything else is a fault.
 fn blob_bytes(value: &Value) -> StoreResult<Vec<u8>> {
     match value {
         Value::Blob(bytes) => Ok(bytes.clone()),
@@ -560,7 +547,6 @@ fn blob_bytes(value: &Value) -> StoreResult<Vec<u8>> {
     }
 }
 
-/// `exact_manifest`.
 pub fn exact_manifest(connection: &Connection, identity: (&str, &str, &str)) -> StoreResult<PackageManifest> {
     manifest_from_identity(connection, identity)
 }
@@ -580,7 +566,6 @@ fn membership_identities(
     .collect::<StoreResult<_>>()
 }
 
-/// `candidate_participant_declarations`.
 pub fn candidate_participant_declarations(
     connection: &Connection,
     candidate_id: &str,
@@ -597,7 +582,6 @@ pub fn candidate_participant_declarations(
     Ok(declarations)
 }
 
-/// `exact_participant_declarations`.
 pub fn exact_participant_declarations(
     connection: &Connection,
     identity: (&str, &str, &str),
@@ -605,7 +589,6 @@ pub fn exact_participant_declarations(
     Ok(manifest_from_identity(connection, identity)?.participant_artifacts)
 }
 
-/// `read_candidate`.
 pub fn read_candidate(connection: &Connection, candidate_id: &str) -> StoreResult<PackageCandidate> {
     let (columns, mut rows) =
         named_rows(connection, "SELECT * FROM package_candidates WHERE candidate_id = ?", &[&candidate_id])?;
@@ -636,7 +619,7 @@ pub fn read_candidate(connection: &Connection, candidate_id: &str) -> StoreResul
     )?)
 }
 
-/// `list_candidates`: newest first.
+/// Newest first.
 pub fn list_candidates(connection: &Connection) -> StoreResult<Vec<PackageCandidate>> {
     exact_rows(connection, "SELECT candidate_id FROM package_candidates ORDER BY rowid DESC", &[])?
         .iter()
@@ -644,7 +627,6 @@ pub fn list_candidates(connection: &Connection) -> StoreResult<Vec<PackageCandid
         .collect()
 }
 
-/// `read_staging`.
 pub fn read_staging(connection: &Connection, install_id: &str) -> StoreResult<PackageStagingRecord> {
     let status: Option<Value> = connection
         .query_row("SELECT status FROM package_staging WHERE install_id = ?", [install_id], |row| row.get(0))
@@ -664,7 +646,7 @@ pub fn read_staging(connection: &Connection, install_id: &str) -> StoreResult<Pa
     })
 }
 
-/// `verify_blob`: the stored chunks of one blob, if they are whole and match its hash.
+/// The stored chunks of one blob, if they are whole and match its hash.
 pub fn verify_blob(connection: &Connection, blob_sha256: &str) -> StoreResult<Vec<Vec<u8>>> {
     let row: Option<(Value, Value)> = connection
         .query_row(
@@ -697,8 +679,7 @@ pub fn verify_blob(connection: &Connection, blob_sha256: &str) -> StoreResult<Ve
     Ok(chunks)
 }
 
-/// `verify_published_lock`: the lock is the exact closure of published manifests whose bytes
-/// are whole.
+/// The lock is the exact closure of published manifests whose bytes are whole.
 pub fn verify_published_lock(connection: &Connection, package_lock: &PackageLock) -> StoreResult<()> {
     if package_lock.entries().is_empty() {
         return Ok(());
@@ -721,7 +702,7 @@ pub fn verify_published_lock(connection: &Connection, package_lock: &PackageLock
     Ok(())
 }
 
-/// `primary_manifest_for_lock`: the exact primary manifest of a lock, `None` for no rules.
+/// The exact primary manifest of a lock, `None` for no rules.
 pub fn primary_manifest_for_lock(
     connection: &Connection,
     lock_id: &str,
@@ -758,7 +739,7 @@ pub fn primary_manifest_for_lock(
     Ok(Some(manifest))
 }
 
-/// `lock_is_ancestor`: follow the current lock's authenticated predecessor chain.
+/// Follow the current lock's authenticated predecessor chain.
 pub fn lock_is_ancestor(connection: &Connection, campaign_id: &str, lock_id: &str) -> StoreResult<bool> {
     let mut current = crate::campaigns::current_lock_record(connection, campaign_id)?;
     let mut seen: HashSet<String> = HashSet::new();
@@ -779,10 +760,8 @@ pub fn lock_is_ancestor(connection: &Connection, campaign_id: &str, lock_id: &st
     Ok(false)
 }
 
-/// `COMPATIBLE_UPDATE_AUTHORITY`.
 pub const COMPATIBLE_UPDATE_AUTHORITY: &str = "campaign-compatible-update.v1";
 
-/// `_compatible_migration_identity`.
 pub(crate) fn compatible_migration_identity(migration_id: &str) -> bool {
     match migration_id.strip_prefix("compatible-update-") {
         Some(token) => token.chars().count() == 64 && token.chars().all(|c| "0123456789abcdef".contains(c)),
@@ -790,7 +769,6 @@ pub(crate) fn compatible_migration_identity(migration_id: &str) -> bool {
     }
 }
 
-/// `_activation_result_from_row`.
 pub(crate) fn activation_result_from_row(row: &Named<'_>) -> StoreResult<ActivationResult> {
     let campaign_id = row.text("campaign_id")?;
     let activation_id = row.text("activation_id")?;
@@ -834,10 +812,9 @@ pub(crate) fn activation_result_from_row(row: &Named<'_>) -> StoreResult<Activat
     })
 }
 
-/// `sqlite_packages.reclaim`: delete every package blob no root holds, with the manifests of the
-/// packages that named one (differences.md row 62). Roots are the campaign lock memberships,
-/// validated or activated candidates, read leases and recovery roots; the counts of each root
-/// kind are returned in lane 1's `ReclamationResult`.
+/// Delete every package blob no root holds, with the manifests of the packages that named one.
+/// Roots are the campaign lock memberships, validated or activated candidates, read leases and
+/// recovery roots; the counts of each root kind are returned.
 pub(crate) fn reclaim(
     connection: &Connection,
 ) -> StoreResult<sylvia_domain::package_library::ReclamationResult> {
@@ -884,11 +861,11 @@ pub(crate) fn reclaim(
         .map(|row| row[0].clone())
         .filter(|blob| !rooted_blobs.contains(blob))
         .collect();
-    // A package whose files lose a blob goes with it (#380), as does any package that depends on
-    // one: deleting its manifest takes its file, tool and declaration rows by cascade, so none
-    // still names a deleted blob. Such packages are unrooted, since a root's closure roots every
-    // file of every package in it. The `packages` row stays, as for packages without a manifest,
-    // so the same package can be installed or recovered again.
+    // A package whose files lose a blob goes with it, as does any package that depends on one:
+    // deleting its manifest takes its file, tool and declaration rows by cascade, so none still
+    // names a deleted blob. Such packages are unrooted, since a root's closure roots every file of
+    // every package in it. The `packages` row stays, as for packages without a manifest, so the
+    // same package can be installed or recovered again.
     let mut reclaimed: BTreeSet<Vec<String>> = BTreeSet::new();
     for blob in &deletable {
         reclaimed.extend(text_rows(
@@ -930,12 +907,10 @@ pub(crate) fn reclaim(
     })
 }
 
-/// `sqlite_draft_history.DRAFT_LIFECYCLE_KINDS`.
 pub(crate) const DRAFT_LIFECYCLE_KINDS: [&str; 4] =
     ["rename_campaign", "archive_campaign", "restore_campaign", "trash_campaign"];
 
-/// `sqlite_draft_history.has_only_draft_lifecycle_history`: every pre-binding revision has its
-/// own lifecycle receipt and no game basis.
+/// Every pre-binding revision has its own lifecycle receipt and no game basis.
 pub(crate) fn has_only_draft_lifecycle_history(
     connection: &Connection,
     campaign_id: &str,
@@ -983,9 +958,8 @@ pub(crate) fn has_only_draft_lifecycle_history(
 
 const PACKAGE_RECORDS_INVALID: &str = "Saved package records failed an integrity check";
 
-/// How one step of `verify_package_authority` failed: an exception it catches (`CommandRejected`,
-/// `KeyError`, `TypeError`, `ValueError` and subclasses, every `sqlite3.Error`), which becomes its
-/// `SchemaIdentityError`, or any other exception, which escapes as it is.
+/// How one step of `verify_package_authority` failed: a refusal, type fault or SQLite error, which
+/// becomes its `SchemaIdentityError`, or any other fault, which escapes as it is.
 enum Check {
     Invalid,
     Escape(StoreError),
@@ -1029,8 +1003,8 @@ impl From<rusqlite::Error> for Check {
     }
 }
 
-/// `verify_package_authority`: reconcile every immutable byte, closure, lineage and safe record
-/// invariant of the package library.
+/// Reconcile every immutable byte, closure, lineage and safe record invariant of the package
+/// library.
 pub fn verify_package_authority(connection: &Connection) -> StoreResult<()> {
     verify_packages(connection).map_err(|check| match check {
         Check::Invalid => schema_identity(PACKAGE_RECORDS_INVALID),
@@ -1340,8 +1314,8 @@ fn verify_packages(connection: &Connection) -> Checked<()> {
 }
 
 impl AuthorityStore {
-    /// `stage_package_archive`: the manifest set, then each file's chunks, each in its own
-    /// committed transaction, so an interrupted import keeps a retryable prefix.
+    /// The manifest set, then each file's chunks, each in its own committed transaction, so an
+    /// interrupted import keeps a retryable prefix.
     pub fn stage_package_archive(
         &self,
         admitted: &AdmittedPackageArchive,
@@ -1392,7 +1366,7 @@ impl AuthorityStore {
         result
     }
 
-    /// `publish_package_archive`: the staged bytes published as one candidate, or nothing.
+    /// The staged bytes published as one candidate, or nothing.
     pub fn publish_package_archive(
         &self,
         admitted: &AdmittedPackageArchive,
@@ -1414,22 +1388,20 @@ impl AuthorityStore {
         result
     }
 
-    /// `package_candidate`.
     pub fn package_candidate(&self, candidate_id: &str) -> StoreResult<PackageCandidate> {
         read_candidate(&self.connect()?, candidate_id)
     }
 
-    /// `package_candidates`: newest first.
+    /// Newest first.
     pub fn package_candidates(&self) -> StoreResult<Vec<PackageCandidate>> {
         list_candidates(&self.connect()?)
     }
 
-    /// `package_staging`.
     pub fn package_staging(&self, install_id: &str) -> StoreResult<PackageStagingRecord> {
         read_staging(&self.connect()?, install_id)
     }
 
-    /// `exact_package_manifest`: one exact installed manifest.
+    /// One exact installed manifest.
     pub fn exact_package_manifest(
         &self,
         package_id: &str,
@@ -1439,7 +1411,6 @@ impl AuthorityStore {
         exact_manifest(&self.connect()?, (package_id, version, content_sha256))
     }
 
-    /// `package_participant_declarations`.
     pub fn package_participant_declarations(
         &self,
         candidate_id: &str,
@@ -1447,7 +1418,6 @@ impl AuthorityStore {
         candidate_participant_declarations(&self.connect()?, candidate_id)
     }
 
-    /// `exact_participant_declarations`.
     pub fn exact_participant_declarations(
         &self,
         package_id: &str,
@@ -1458,8 +1428,7 @@ impl AuthorityStore {
     }
 }
 
-/// `sqlite_packages.surfaces_for_lock(connection, package_lock)`: every locked package's prompt
-/// fragments and UI surfaces, in lock order.
+/// Every locked package's prompt fragments and UI surfaces, in lock order.
 pub fn surfaces_for_lock(
     connection: &Connection,
     package_lock: &PackageLock,
@@ -1488,7 +1457,7 @@ pub fn surfaces_for_lock(
 }
 
 impl AuthorityStore {
-    /// `package_surfaces_for_current_lock(campaign_id)`: the current lock's surfaces.
+    /// The current lock's surfaces.
     #[allow(clippy::type_complexity)]
     pub fn package_surfaces_for_current_lock(
         &self,

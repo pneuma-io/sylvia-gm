@@ -1,7 +1,7 @@
-//! The owner's safe mechanics diagnostics against Python (`tests/vectors/
-//! mechanics_diagnostics_vectors.json`, written by `generate_mechanics_diagnostics_vectors.py`):
-//! each diagnostic Python built is kept as Python keeps it (the last 200, whatever Full Audit's
-//! state), and each `admin_full_audit_status()` must be Python's, in Python's key order.
+//! The owner's safe mechanics diagnostics against recorded steps
+//! (`tests/vectors/mechanics_diagnostics_vectors.json`): each recorded diagnostic is kept as
+//! recorded (the last 200, whatever Full Audit's state), and each `admin_full_audit_status()` must
+//! be the recorded one, in the recorded key order.
 
 mod common;
 

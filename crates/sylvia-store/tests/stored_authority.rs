@@ -1,8 +1,8 @@
-//! `_verify_stored_authority` against Python (`tests/vectors/stored_authority`, written by
-//! `generate_stored_authority_runs.py`): each case damages a Python-made profile as Python's
-//! generator did, opens it with the Rust store, and must get Python's startup outcome. On the
-//! `cast` base each case also calls `verify_f5_campaign_authority` directly and must get Python's
-//! error class and message, which startup reports only as a stored-integrity failure.
+//! The stored-content verifier against recorded outcomes (`tests/vectors/stored_authority`): each
+//! case damages a recorded profile as recorded, opens it, and must get the recorded startup
+//! outcome. On the `cast` base each case also runs the campaign authority verifier directly and
+//! must get the recorded error class and message, which startup reports only as a
+//! stored-integrity failure.
 
 mod common;
 
@@ -33,7 +33,7 @@ fn base(name: &str) -> Vec<u8> {
     bytes
 }
 
-/// The direct verifier's outcome against Python's `{"error": class, "message": text}`.
+/// The direct verifier's outcome against the recorded `{"error": class, "message": text}`.
 fn f5_differs(name: &str, database: &Path, want: &serde_json::Value) -> Option<String> {
     let connection = rusqlite::Connection::open(database).unwrap();
     let got = match sylvia_store::f5::verify_f5_campaign_authority(&connection) {
@@ -60,7 +60,8 @@ fn damaged_profiles_open_as_python_opens_them() {
         std::fs::write(&database, base(case["base"].as_str().unwrap())).unwrap();
         {
             let connection = rusqlite::Connection::open(&database).unwrap();
-            // Python's `sqlite3` leaves foreign keys off; rusqlite's bundled SQLite turns them on.
+            // The damage was recorded with foreign keys off; rusqlite's bundled SQLite turns them
+            // on.
             connection.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
             for statement in case["sql"].as_array().unwrap() {
                 connection.execute_batch(statement.as_str().unwrap()).unwrap();

@@ -1,6 +1,5 @@
-//! The Campaign Interview's Creation Subflow, the store half: `SQLiteAuthorityStore.
-//! start_guided_creation_subflow` and `return_guided_creation_subflow`. The application half is
-//! `sylvia_app::authority::guided`.
+//! The Campaign Interview's Creation Subflow, the store half: starting it and returning from it.
+//! The application half is `sylvia_app::authority::guided`.
 //!
 //! Starting suspends the current Interview question and opens a linked Builder session in the
 //! campaign; returning resumes the question, references (never copies) the child's validated
@@ -19,7 +18,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, GuidedCreationSubflow, WriterRole};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionRecord, SessionStatus};
 
-/// `{**state, key: value, ...}`: existing keys keep their place, new ones follow.
+/// Existing keys keep their place, new ones follow.
 fn merged(mut state: JsonMap, changes: Vec<(&str, Json)>) -> JsonMap {
     for (key, value) in changes {
         state.insert(key.to_owned(), value);
@@ -93,12 +92,11 @@ pub struct SubflowReturn<'a> {
     pub guided_steps: &'a [&'a str],
     /// `guided_questions`: each step's question.
     pub guided_questions: &'a [(&'a str, &'a str)],
-    /// `next_steps_after_created_result`.
     pub next_steps: &'a [(&'a str, &'a str)],
 }
 
-/// The result, and whether anything was written (a replay writes nothing, and Python returns it
-/// before verifying the stored authority).
+/// The result, and whether anything was written (a replay writes nothing, and is returned before
+/// the stored authority is verified).
 fn start(connection: &Connection, start: &SubflowStart<'_>) -> StoreResult<(GuidedCreationSubflow, bool)> {
     let suffix = suffix(start.operation_id);
     let generated_trigger = format!("subflow-trigger-{suffix}");
@@ -128,7 +126,7 @@ fn start(connection: &Connection, start: &SubflowStart<'_>) -> StoreResult<(Guid
         if conflict {
             return Err(authority("IdempotencyConflict", "Creation Subflow identity payload does not match"));
         }
-        // Python rolls back here; nothing was written, so committing is the same.
+        // Nothing was written, so committing is the same as rolling back.
         return Ok((result(revision_of(content)?), false));
     }
     let parent = read_session(connection, start.parent_session_id)?;
@@ -270,7 +268,7 @@ fn returned(
             || !same(content.get("last_operation_id"), &Json::from(request.operation_id))
             || !last.is_some_and(|last| {
                 same(last.get("child_session_id"), &Json::from(request.child_session_id))
-                    // `returned.get("used") is not use_result`: the very bool.
+                    // Only the bool itself matches, not 0 or 1.
                     && last.get("used") == Some(&Json::Bool(request.use_result))
             });
         if conflict {
@@ -574,8 +572,8 @@ fn returned(
 }
 
 impl AuthorityStore {
-    /// `SQLiteAuthorityStore.start_guided_creation_subflow`: a linked Builder session while the
-    /// parent question stays suspended, in one immediate transaction.
+    /// A linked Builder session while the parent question stays suspended, in one immediate
+    /// transaction.
     pub fn start_guided_creation_subflow(
         &self,
         request: &SubflowStart<'_>,
@@ -593,8 +591,8 @@ impl AuthorityStore {
         })
     }
 
-    /// `SQLiteAuthorityStore.return_guided_creation_subflow`: back to the suspended question,
-    /// referencing (never copying) the child's work, in one immediate transaction.
+    /// Back to the suspended question, referencing (never copying) the child's work, in one
+    /// immediate transaction.
     pub fn return_guided_creation_subflow(
         &self,
         request: &SubflowReturn<'_>,

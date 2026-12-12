@@ -1,6 +1,6 @@
 //! The store thread: one dedicated thread owns the [`AuthorityStore`] and every SQLite
 //! connection it opens, and runs requests one at a time from a channel. That keeps the
-//! single-writer behaviour the Python store relies on, while the rest of the owner stays on
+//! single-writer behaviour the store relies on, while the rest of the owner stays on
 //! tokio and awaits replies.
 
 use crate::authority_store::AuthorityStore;
@@ -15,7 +15,7 @@ type Job = Box<dyn FnOnce(&mut AuthorityStore) + Send>;
 pub const STORE_STOPPED: &str = "SQLite authority store thread has stopped";
 
 /// A cloneable handle to the store thread. The owner's dispatch context holds one. Its clones
-/// share the owner's lanes ([`OwnerLanes`]), as Python's one `AuthorityOwner` does.
+/// share the owner's lanes ([`OwnerLanes`]).
 #[derive(Debug, Clone)]
 pub struct StoreHandle {
     jobs: mpsc::Sender<Job>,
@@ -84,24 +84,23 @@ impl StoreHandle {
         }
     }
 
-    /// The owner's live narration and admin audit state (`AuthorityOwner._narration_lock` and
-    /// what it guards), shared by every clone.
+    /// The owner's live narration and admin audit state, shared by every clone.
     pub fn narration(&self) -> &crate::narration::NarrationState {
         &self.narration
     }
 
-    /// The owner's package tool caches (`AuthorityOwner._tools` and `_runtime_payloads`), the same
+    /// The owner's package tool caches, the same
     /// ones the store thread's [`AuthorityStore::tool_cache`] holds.
     pub fn tool_cache(&self) -> &crate::tool_cache::ToolCache {
         &self.tool_cache
     }
 
-    /// The owner's own lifecycle (`_lifecycle` and `_active_operations`), shared by every clone.
+    /// The owner's own lifecycle and active operations, shared by every clone.
     pub fn lifecycle(&self) -> &std::sync::Arc<crate::owner_lifecycle::OwnerLifecycle> {
         &self.lifecycle
     }
 
-    /// The owner's lane registries: `AuthorityOwner._lanes` and `SessionApplication._lanes`.
+    /// The owner's lane registries: the owner's lanes and the session lanes.
     pub fn lanes(&self) -> &OwnerLanes {
         &self.lanes
     }

@@ -1,17 +1,13 @@
 //! Finishing a guided campaign's construction: completion, Campaign Plan admission, the
-//! Builder-to-DM handoff and the first DM TURN in one transaction, in the store
-//! (`SQLiteAuthorityStore.commit_guided_campaign_start`). The application half
-//! (`AuthorityOwner.finalize_campaign_construction`) is `sylvia_app::authority::guided`.
-//!
-//! The owner handler, `handle_finalize_campaign_construction`, is not ported: before this
-//! commits it runs `_preflight_guided_start`, which needs lane 4's provider session adapter.
+//! Builder-to-DM handoff and the first DM TURN in one transaction, in the store. The application
+//! half is `sylvia_app::authority::guided`.
 //!
 //! A construction that is not a guided Interview (the prepared and legacy Builder paths) commits
 //! its steps one at a time instead (`plan_handoff`).
 //!
-//! Python's owner never gives its `AuthorityOwner` a model capability registry, so guidance is
-//! assessed against the empty one (`EMPTY_MODEL_CAPABILITY_REGISTRY`), as here. Before
-//! committing, it runs `sqlite_campaign.verify_f5_campaign_authority` (`f5`), as Python does.
+//! The owner has no model capability registry, so guidance is assessed against the empty one
+//! (`EMPTY_MODEL_CAPABILITY_REGISTRY`). Before committing, it runs the campaign authority verifier
+//! ([`crate::f5`]).
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::current_lock_record;
@@ -70,7 +66,7 @@ pub struct GuidedStartCommit<'a> {
     pub model_guidance: &'a ModelGuidanceDecision,
     pub handoff_payload_sha256: &'a str,
     pub dm_turn_id: &'a str,
-    /// Records seeded beside the Plan's initial state: a No Ruleset party (#571), or none.
+    /// Records seeded beside the Plan's initial state: a No Ruleset party, or none.
     pub initial_records: &'a [crate::continuity::InitialRecord],
 }
 
@@ -79,8 +75,8 @@ fn has_row(connection: &rusqlite::Connection, query: &str, campaign_id: &str) ->
 }
 
 impl AuthorityStore {
-    /// `commit_guided_campaign_start`: guided completion, Plan admission, the handoff and the
-    /// initial DM TURN together. A replay of the same handoff returns what it committed.
+    /// Guided completion, Plan admission, the handoff and the initial DM TURN together. A replay of
+    /// the same handoff returns what it committed.
     pub fn commit_guided_campaign_start(&self, start: &GuidedStartCommit<'_>) -> StoreResult<GuidedStart> {
         self.in_immediate(|connection| {
             crate::verify::verify_exact_schema_identity(connection, Some(crate::schema::CAMPAIGN_SCHEMA_VERSION))?;
@@ -108,7 +104,7 @@ impl AuthorityStore {
                     return Err(schema_identity("Guided Campaign start replay is incomplete"));
                 }
                 let construction = Named { columns: &construction_columns, values: construction };
-                // Python rolls back here; nothing was written, so committing is the same.
+                // Nothing was written, so committing is the same as rolling back.
                 return Ok(GuidedStart {
                     completed: CampaignConstructionCompleted {
                         campaign_id: start.campaign_id.to_owned(),

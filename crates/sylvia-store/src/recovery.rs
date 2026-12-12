@@ -1,16 +1,11 @@
-//! Durable campaign recovery receipts, from `sqlite_recovery.py`: `verify_recovery_receipts`,
-//! which the stored-authority verifier runs at startup and on backups, with `receipt_result`
-//! and `result_json`.
+//! Durable campaign recovery receipts and their verifier, which the stored-authority verifier
+//! runs at startup and on backups.
 //!
-//! Python turns every failure inside the verifier's `try` (SQLite errors, `TypeError`,
-//! `ValueError`, `KeyError`, `JSONDecodeError` and `CommandRejected`) into one
-//! `SchemaIdentityError`, "Authority stored recovery receipt integrity is invalid". Only
-//! `receipt_result`'s own `SchemaIdentityError`, "Recovery receipt result is corrupt", passes
-//! through it, as here.
-//!
-//! Declared difference: an infinite number in the stored result's revision or byte count is
-//! "corrupt" here. Python's `int(inf)` raises `OverflowError`, which neither `except` catches, so
-//! its startup reports only "Authority stored integrity could not be verified".
+//! Every failure inside the verifier (a SQLite error, a missing value, a wrong type, a bad value,
+//! unreadable JSON or a refusal) becomes one schema-identity refusal, "Authority stored recovery
+//! receipt integrity is invalid". Only a receipt's own "Recovery receipt result is corrupt"
+//! refusal passes through, which is also what an infinite revision or byte count gives
+//! (`docs/rust-port/differences.md`).
 
 use crate::campaign_archive::{
     self, FORMAT_ID, FORMAT_VERSION, PRODUCT_GENERATION, PRODUCT_ID, SOURCE_AUTHORITY_SCHEMA_VERSIONS,
@@ -27,7 +22,6 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{canonical_payload_is_safe, validate_authority_identity};
 use sylvia_domain::package_library::canonical_json_bytes;
 
-/// `CampaignRecoveryResult`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CampaignRecoveryResult {
     pub campaign_id: String,
@@ -53,7 +47,7 @@ const PAYLOAD_FIELDS: [&str; 13] = [
     "migration_provenance",
 ];
 
-/// `result_json(result)`: the public result in its field order, compact, not ASCII-escaped.
+/// The public result in its field order, compact, not ASCII-escaped.
 pub fn result_json(result: &CampaignRecoveryResult) -> String {
     let mut value = JsonMap::new();
     value.insert("campaign_id".into(), result.campaign_id.as_str().into());
@@ -63,8 +57,8 @@ pub fn result_json(result: &CampaignRecoveryResult) -> String {
     json::dumps(&Json::Object(value), Dump::CANONICAL.sorted(false))
 }
 
-/// `receipt_result(row, ...)`: the stored result, after the semantic identity is compared.
-/// The verifier passes the row's own payload, so only a corrupt result can fail here.
+/// The stored result, after the semantic identity is compared. The verifier passes the row's own
+/// payload, so only a corrupt result can fail here.
 pub(crate) fn receipt_result(
     row: &Named<'_>,
     payload_json: &str,
@@ -79,9 +73,9 @@ pub(crate) fn receipt_result(
         )));
     }
     let corrupt = || schema_identity("Recovery receipt result is corrupt");
-    // Read as Python's plain `json.loads` reads: `NaN` and `Infinity` are accepted (held as
-    // `null` here, which `int()` refuses as Python refuses `nan`). A value only Python can hold
-    // (an integer past 64 bits) can never match the receipt's columns: the verifier's refusal.
+    // A plain read: `NaN` and `Infinity` are accepted (held as `null`, which no integer read
+    // accepts). An integer past 64 bits can never match the receipt's columns: the verifier's
+    // refusal.
     let value = match json::loads_hooked(&row.text("result_json")?, json::HookPolicy::default()) {
         Ok(read) => read.value,
         Err(json::HookFailure::Unsupported(error)) => return Err(StoreError::Other(error.message)),
@@ -103,14 +97,13 @@ pub(crate) fn receipt_result(
 
 /// A failure inside the verifier's `try`.
 enum Refusal {
-    /// Anything Python's `except` catches: the one integrity refusal.
+    /// The one integrity refusal.
     Invalid,
     /// `receipt_result`'s `SchemaIdentityError`, which passes through.
     Escapes(StoreError),
 }
 
 fn identity(value: &Value, label: &str, sha256: bool) -> Result<String, Refusal> {
-    // A non-string is Python's `TypeError`; either way, refused.
     let Value::Text(text) = value else { return Err(Refusal::Invalid) };
     validate_authority_identity(text, label, sha256).map_err(|_| Refusal::Invalid)?;
     Ok(text.clone())
@@ -120,7 +113,6 @@ fn int_of(value: &Value) -> Result<i64, Refusal> {
     value_int(value).ok_or(Refusal::Invalid)
 }
 
-/// `type(value) is int`.
 fn is_int(value: &Json) -> bool {
     matches!(value, Json::Number(number) if number.is_i64() || number.is_u64())
 }
@@ -199,7 +191,7 @@ fn verify_receipt(connection: &Connection, row: &Named<'_>) -> Result<(), Refusa
     }
 }
 
-/// `verify_recovery_receipts`: every durable recovery receipt reconciled with its campaign.
+/// Every durable recovery receipt reconciled with its campaign.
 pub fn verify_recovery_receipts(connection: &Connection) -> StoreResult<()> {
     let tables = named_rows(connection, "SELECT name FROM sqlite_master WHERE type = 'table'", &[])?.1;
     if !tables.iter().any(|row| text_is(&row[0], "campaign_recovery_receipts")) {

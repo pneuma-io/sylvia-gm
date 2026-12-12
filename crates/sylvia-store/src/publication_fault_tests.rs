@@ -1,8 +1,6 @@
-//! `tests/test_safe_file_adapter.py`'s fault tests on the shared publication path, through the
-//! test-only seams `safe_file::publication_fault` (Python's `_publish_backup_file` patch) and
-//! `backup::backup_fault` (`_backup_temp_candidate`, `_verify_backup_authority`). Each checks
-//! what Python's test checks: the failure code, what the destination holds, and that no owned
-//! temporary is left.
+//! Fault tests on the shared publication path, through the test-only seams
+//! `safe_file::publication_fault` and `backup::backup_fault`. Each checks the failure code, what
+//! the destination holds, and that no owned temporary is left.
 
 use crate::authority_store::AuthorityStore;
 use crate::backup::backup_fault;
@@ -21,7 +19,7 @@ fn workspace(name: &str) -> PathBuf {
     folder
 }
 
-/// Python's `_temporaries`: every file whose name holds `.backup-`.
+/// Every file whose name holds `.backup-`.
 fn temporaries(root: &Path) -> Vec<String> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(root).unwrap().flatten() {
@@ -178,7 +176,7 @@ fn a_failure_after_the_claim_removes_only_the_owned_temporary() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-/// Python's Linux descriptor tests (`@linux_only`), run where the build is Linux.
+/// The Linux descriptor tests.
 #[cfg(target_os = "linux")]
 mod linux {
     use super::*;
@@ -202,7 +200,6 @@ mod linux {
         }
     }
 
-    /// `test_linux_refuses_link_targets_and_hardlink_aliases`.
     #[test]
     fn link_targets_and_hardlink_aliases_are_refused() {
         let folder = workspace("links");
@@ -233,7 +230,7 @@ mod linux {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// `test_linux_refuses_tmpfs_destinations`, where `/dev/shm` is tmpfs.
+    /// Linux refuses tmpfs destinations, where `/dev/shm` is tmpfs.
     #[test]
     fn tmpfs_destinations_are_refused() {
         let shm = Path::new("/dev/shm");
@@ -268,7 +265,7 @@ mod linux {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// `test_linux_temporary_is_private_and_never_follows_a_planted_link`: the planted name is
+    /// The planted name is
     /// skipped, the link and its target untouched, and the copy is private (the rename keeps the
     /// temporary's 0600, so the published backup shows it).
     #[test]
@@ -297,7 +294,6 @@ mod linux {
         std::fs::rename(&impostor, path).unwrap();
     }
 
-    /// `test_linux_cleanup_never_unlinks_a_file_that_took_the_claimed_name`.
     #[test]
     fn cleanup_never_unlinks_a_file_that_took_the_claimed_name() {
         let folder = workspace("swapped");
@@ -320,8 +316,7 @@ mod linux {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// `test_linux_publication_syncs_the_pinned_directory`: a backup and an export each sync the
-    /// destination directory they pinned.
+    /// A backup and an export each sync the destination directory they pinned.
     #[test]
     fn publication_syncs_the_pinned_directory() {
         let folder = workspace("synced");
@@ -337,7 +332,6 @@ mod linux {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// `test_linux_failed_directory_sync_reports_uncertain_durability`.
     #[test]
     fn a_failed_directory_sync_reports_uncertain_durability() {
         let folder = workspace("sync-failed");
@@ -354,7 +348,6 @@ mod linux {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// `test_linux_publication_refuses_a_replaced_parent_directory`.
     #[test]
     fn publication_refuses_a_replaced_parent_directory() {
         let folder = workspace("replaced-parent");

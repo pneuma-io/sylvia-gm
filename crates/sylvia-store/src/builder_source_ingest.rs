@@ -1,27 +1,20 @@
-//! Bounded local source ingestion for Builder sessions, from `builder_source_ingestion.py`:
-//! `ingest_builder_sources` and `rollback_builder_source_batch`, with `_read_regular_source`,
-//! `_extract_pdf`, `_extract_source` and `_source_identity`. The purge half of the same module is
-//! `crate::builder_sources`.
+//! Bounded local source ingestion for Builder sessions, and rolling a batch back (purging is in
+//! `crate::builder_sources`).
 //!
 //! Selected host paths are read only here. The workspace keeps the extracted text under opaque
 //! source identities (`.builder-sources/batch-<id>/source-<id>.txt`), so original paths and
 //! names never reach provider context. A batch is published all at once (staged, then renamed);
 //! the same batch again is a replay, checked byte for byte.
 //!
-//! PDF text comes from `pdf-extract` on `lopdf` where Python uses `pypdf` (differences row NEXT):
-//! the extracted text can differ, but the same files are accepted and refused. Before the text
-//! is read, a PDF is refused, in `pypdf`'s order and with its messages, when it is encrypted (an
-//! `/Encrypt` trailer, even one the empty password opens), outside 1 to 512 pages, or malformed:
-//! what `lopdf`'s strict load refuses (among it every stream declaring more than
-//! [`MAX_PDF_STREAM_BYTES`], which `pypdf` refuses too: no file within the byte limit holds one,
-//! so its length is wrong) or objects nested [`MAX_PDF_NESTING`] or more deep (deeper than `lopdf`
-//! reads; past `pypdf`'s `RecursionError`, which it reports as a read error, Python refuses them
-//! too). A FlateDecode stream
-//! inflating past that size is never inflated: where a page's text would read it (its contents,
-//! fonts or non-image XObjects, on a page with resources), the PDF exceeds the parsing limits, as
-//! `pypdf`'s `LimitReachedError` there does; anywhere else it is emptied, as `pypdf` never reads
-//! it. The extraction runs on its own thread with a large stack, and a panic in it is a malformed
-//! PDF, so no file can bring the owner down.
+//! PDF text comes from `pdf-extract` on `lopdf`. Before the text is read, a PDF is refused, in a
+//! fixed order and with fixed messages, when it is encrypted (an `/Encrypt` trailer, even one the
+//! empty password opens), outside 1 to 512 pages, or malformed: what `lopdf`'s strict load refuses
+//! (among it every stream declaring more than [`MAX_PDF_STREAM_BYTES`]: no file within the byte
+//! limit holds one, so its length is wrong) or objects nested [`MAX_PDF_NESTING`] or more deep. A
+//! FlateDecode stream inflating past that size is never inflated: where a page's text would read it
+//! (its contents, fonts or non-image XObjects, on a page with resources), the PDF exceeds the
+//! parsing limits; anywhere else it is emptied. The extraction runs on its own thread with a large
+//! stack, and a panic in it is a malformed PDF, so no file can bring the owner down.
 
 use crate::builder_sources::SOURCE_DIRECTORY;
 use crate::error::{command_rejected, StoreError, StoreResult};
@@ -29,27 +22,20 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
 
-/// `MAX_SOURCE_FILES`.
 pub const MAX_SOURCE_FILES: usize = 8;
-/// `MAX_SOURCE_BYTES`.
 pub const MAX_SOURCE_BYTES: u64 = 32 * 1024 * 1024;
-/// `MAX_EXTRACTED_CHARS`.
 pub const MAX_EXTRACTED_CHARS: usize = 2_000_000;
-/// `MAX_PDF_PAGES`.
 pub const MAX_PDF_PAGES: usize = 512;
 /// `pypdf`'s per-stream limits (`MAX_DECLARED_STREAM_LENGTH`, `ZLIB_MAX_OUTPUT_LENGTH`, ...).
 pub const MAX_PDF_STREAM_BYTES: u64 = 75_000_000;
-/// The nesting (arrays and dictionaries, counted from the outermost) refused as malformed.
-/// `lopdf` reads at most 99 levels (its `MAX_NESTING_DEPTH` of 100 parsed objects) and drops an
-/// object nested deeper, so 100 or more is refused before it loads. `pypdf` reads deeper, up to
-/// its `RecursionError` (reported as malformed), which counts its callers' frames too: called
-/// straight into the ingestion it reads 493 levels and refuses 494. A file nested from 100 to
-/// that depth is refused here though Python reads it (differences row).
+/// The nesting (arrays and dictionaries, counted from the outermost) refused as malformed. `lopdf`
+/// reads at most 99 levels (its `MAX_NESTING_DEPTH` of 100 parsed objects) and drops an object
+/// nested deeper, so 100 or more is refused before it loads.
 pub const MAX_PDF_NESTING: usize = 100;
 
 const TEXT_EXTENSIONS: [&str; 6] = [".txt", ".md", ".json", ".yaml", ".yml", ".csv"];
 
-/// `IngestedBuilderSource`: one path-free source projection backed by an opaque workspace file.
+/// One path-free source projection backed by an opaque workspace file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IngestedBuilderSource {
     pub source_id: String,
@@ -62,7 +48,6 @@ pub struct IngestedBuilderSource {
 }
 
 impl IngestedBuilderSource {
-    /// `safe_projection()`.
     pub fn safe_projection(&self) -> sylvia_base::JsonMap {
         let mut projection = sylvia_base::JsonMap::new();
         projection.insert("source_id".into(), self.source_id.as_str().into());
@@ -76,7 +61,7 @@ impl IngestedBuilderSource {
     }
 }
 
-/// `IngestedBuilderSourceBatch`: one atomically published, rollback-capable batch.
+/// One atomically published, rollback-capable batch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IngestedBuilderSourceBatch {
     pub sources: Vec<IngestedBuilderSource>,
@@ -85,7 +70,7 @@ pub struct IngestedBuilderSourceBatch {
     pub created: bool,
 }
 
-/// `_is_link_or_reparse(path)`, with its refusal for a path it cannot read.
+/// Whether `path` is a link or reparse point; a path that cannot be read is refused.
 fn is_link_or_reparse(path: &Path) -> StoreResult<bool> {
     let details = std::fs::symlink_metadata(path)
         .map_err(|_| command_rejected("Selected Builder source is unavailable"))?;
@@ -101,7 +86,7 @@ fn is_link_or_reparse(path: &Path) -> StoreResult<bool> {
     }
 }
 
-/// `Path(source).expanduser()`: a leading `~` is the user's home folder.
+/// A leading `~` is the user's home folder.
 fn expand_user(path: &Path) -> PathBuf {
     let text = path.to_string_lossy();
     if text == "~" || text.starts_with("~/") || text.starts_with("~\\") {
@@ -113,8 +98,7 @@ fn expand_user(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
 
-/// `Path.resolve(strict=False)`: absolute, with every existing link resolved, in Python's
-/// spelling (no `\\?\` prefix on Windows).
+/// Absolute, with every existing link resolved, and no `\\?\` prefix on Windows.
 fn resolve(path: &Path) -> PathBuf {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     match std::fs::canonicalize(&absolute) {
@@ -129,7 +113,6 @@ fn resolve(path: &Path) -> PathBuf {
     }
 }
 
-/// `_read_regular_source(path, remaining_bytes)`.
 fn read_regular_source(path: &Path, remaining: u64) -> StoreResult<Vec<u8>> {
     if is_link_or_reparse(path)? {
         return Err(command_rejected("Selected Builder source cannot be a link or reparse point"));
@@ -137,8 +120,7 @@ fn read_regular_source(path: &Path, remaining: u64) -> StoreResult<Vec<u8>> {
     let unavailable = || command_rejected("Selected Builder source is unavailable");
     let mut file = std::fs::File::open(path).map_err(|_| unavailable())?;
     let details = file.metadata().map_err(|_| unavailable())?;
-    // Python's `path.open("rb")` fails on a directory everywhere (`IsADirectoryError` on Linux,
-    // `PermissionError` on Windows), so it is unavailable; `File::open` opens one on Linux.
+    // A selected folder is unavailable on every platform; `File::open` would open one on Linux.
     if details.is_dir() {
         return Err(unavailable());
     }
@@ -158,7 +140,7 @@ fn read_regular_source(path: &Path, remaining: u64) -> StoreResult<Vec<u8>> {
     Ok(payload)
 }
 
-/// One PDF refusal, in the words `_extract_pdf` uses.
+/// One PDF refusal, with its fixed message.
 enum PdfRefusal {
     Encrypted,
     PageBounds,
@@ -275,7 +257,7 @@ fn resolved<'a>(document: &'a lopdf::Document, object: &'a lopdf::Object) -> &'a
     document.dereference(object).map_or(object, |(_, target)| target)
 }
 
-/// `page.get_inherited("/Resources")`: the page's own entry, or the nearest ancestor's.
+/// The page's own entry, or the nearest ancestor's.
 fn inherited_resources<'a>(
     document: &'a lopdf::Document,
     page: &'a lopdf::Dictionary,
@@ -416,8 +398,7 @@ fn extract_pdf_on_this_thread(payload: &[u8]) -> Result<(String, usize), PdfRefu
         return Err(PdfRefusal::PageBounds);
     }
     let over_limit = apply_stream_limits(&mut document);
-    // `page.extract_text() or ""` for each page: a page `pdf-extract` cannot read gives no text,
-    // as one `pypdf` cannot read does.
+    // A page `pdf-extract` cannot read gives no text.
     let mut pages = Vec::with_capacity(page_count);
     let mut extracted_chars = 0usize;
     for (page_number, page_id) in document.get_pages() {
@@ -444,7 +425,7 @@ fn extract_pdf_on_this_thread(payload: &[u8]) -> Result<(String, usize), PdfRefu
     Ok((extracted, page_count))
 }
 
-/// `_extract_pdf(payload)`: the text layer of an unencrypted 1-to-512-page PDF.
+/// The text layer of an unencrypted 1-to-512-page PDF.
 fn extract_pdf(payload: &[u8]) -> StoreResult<(String, usize)> {
     let data = payload.to_vec();
     let worker = std::thread::Builder::new()
@@ -458,7 +439,6 @@ fn extract_pdf(payload: &[u8]) -> StoreResult<(String, usize)> {
     }
 }
 
-/// `path.suffix.casefold()`.
 fn suffix(path: &Path) -> String {
     let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let trimmed = name.trim_start_matches('.');
@@ -468,7 +448,7 @@ fn suffix(path: &Path) -> String {
     }
 }
 
-/// `_extract_source(path, payload)`: the text, its media type and a PDF's page count.
+/// The text, its media type and a PDF's page count.
 fn extract_source(path: &Path, payload: &[u8]) -> StoreResult<(String, &'static str, Option<usize>)> {
     let extension = suffix(path);
     if TEXT_EXTENSIONS.contains(&extension.as_str()) {
@@ -486,7 +466,7 @@ fn extract_source(path: &Path, payload: &[u8]) -> StoreResult<(String, &'static 
     Err(command_rejected("Selected Builder source type is not supported"))
 }
 
-/// `_source_identity(media_type, payload)`: `source-<24 hex>` and the content's SHA-256.
+/// `source-<24 hex>` and the content's SHA-256.
 fn source_identity(media_type: &str, payload: &[u8]) -> (String, String) {
     let content_sha256 = sha256_hex(payload);
     let mut keyed = media_type.as_bytes().to_vec();
@@ -495,7 +475,7 @@ fn source_identity(media_type: &str, payload: &[u8]) -> (String, String) {
     (format!("source-{}", &sha256_hex(&keyed)[..24]), content_sha256)
 }
 
-/// `tempfile.mkdtemp(dir=parent, prefix=prefix)`: a new directory with a random name.
+/// A new directory with a random name.
 fn make_temporary_directory(parent: &Path, prefix: &str) -> std::io::Result<PathBuf> {
     for _ in 0..100 {
         let mut random = [0u8; 6];
@@ -517,8 +497,7 @@ fn make_temporary_directory(parent: &Path, prefix: &str) -> std::io::Result<Path
     Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, "No usable temporary directory name found"))
 }
 
-/// `ingest_builder_sources(workspace, source_paths, batch_id=...)`: one all-or-nothing bounded
-/// batch extracted into an opaque workspace subtree.
+/// One all-or-nothing bounded batch extracted into an opaque workspace subtree.
 pub fn ingest_builder_sources(
     workspace: &Path,
     source_paths: &[PathBuf],
@@ -683,7 +662,7 @@ pub fn ingest_builder_sources(
     Ok(IngestedBuilderSourceBatch { sources: sources(), batch_path: destination_root, created })
 }
 
-/// `rollback_builder_source_batch(batch)`: remove only a batch this failed command published.
+/// Remove only a batch this failed command published.
 pub fn rollback_builder_source_batch(batch: &IngestedBuilderSourceBatch) -> StoreResult<()> {
     if !batch.created || !batch.batch_path.exists() {
         return Ok(());
@@ -719,8 +698,8 @@ mod tests {
         lopdf::Object::Stream(lopdf::Stream::new(dict, encoder.finish().unwrap()))
     }
 
-    /// A selected folder is unavailable, as Python's `path.open("rb")` refuses it on every
-    /// platform; on Linux `File::open` opens a directory, so this is where the check matters.
+    /// A selected folder is unavailable on every platform; on Linux `File::open` opens a directory,
+    /// so this is where the check matters.
     #[test]
     fn a_directory_is_unavailable() {
         let folder =

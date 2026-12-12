@@ -1,5 +1,5 @@
-//! `AuthorityOwner`'s session operations that hold the owner's lanes or campaign work:
-//! `session_context` and `update_agent_session_reasoning`, with `_session_campaign_work`.
+//! The owner's session operations that hold the owner's lanes or campaign work: a session's
+//! context, reasoning updates, and the session campaign work they run under.
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{command_rejected, StoreResult};
@@ -15,8 +15,8 @@ use sylvia_domain::session::{
 };
 
 impl AuthorityStore {
-    /// The lifecycle `_begin_campaign_work` reads from the campaign's snapshot: a missing
-    /// campaign is `_read_snapshot`'s refusal (see [`crate::work`]).
+    /// The lifecycle campaign work is admitted against; a missing campaign is refused (see
+    /// [`crate::work`]).
     pub fn campaign_lifecycle(&self, campaign_id: &str) -> StoreResult<LifecycleState> {
         let connection = self.connect()?;
         let (columns, rows) = named_rows(
@@ -35,7 +35,7 @@ impl AuthorityStore {
     }
 }
 
-/// What `_session_campaign_work` holds: a Builder chat's owner lane, or campaign work.
+/// What session campaign work holds: a Builder chat's owner lane, or campaign work.
 pub enum SessionWork {
     #[allow(dead_code)] // Held for its drop.
     BuilderChat(crate::lanes::LaneGuard),
@@ -44,14 +44,14 @@ pub enum SessionWork {
 }
 
 impl StoreHandle {
-    /// `SessionApplication.context`: the store's session and messages.
+    /// The store's session and messages.
     async fn raw_context(&self, session_id: &str) -> StoreResult<SessionContext> {
         let session_id = session_id.to_owned();
         self.call(move |store| store.session_context(&session_id)).await
     }
 
-    /// `AuthorityOwner.session_context`: the session's context, with the latest Creation
-    /// Subflow link enriched with its parent's interview transcript.
+    /// The session's context, with the latest Creation Subflow link enriched with its parent's
+    /// interview transcript.
     pub async fn session_context(&self, session_id: &str) -> StoreResult<SessionContext> {
         let _operation = self.operation()?;
         let context = self.raw_context(session_id).await?;
@@ -116,10 +116,9 @@ impl StoreHandle {
         Ok(SessionContext { session: context.session, messages })
     }
 
-    /// `AuthorityOwner._session_campaign_work`: a campaign-less Builder chat's owner lane, or the
-    /// session campaign's work, each re-checked against the session after it is held. The chat's
-    /// lane is re-entered when this task already holds it (`builder_session_work` around a
-    /// Builder turn), as Python's `RLock` is ([`crate::lanes`], case 4).
+    /// A campaign-less Builder chat's owner lane, or the session campaign's work, each re-checked
+    /// against the session after it is held. The chat's lane is re-entered when this task already
+    /// holds it (`builder_session_work` around a Builder turn; [`crate::lanes`], case 4).
     pub async fn session_campaign_work(&self, session_id: &str) -> StoreResult<SessionWork> {
         let initial = self.raw_context(session_id).await?;
         match initial.session.campaign_id() {
@@ -150,8 +149,7 @@ impl StoreHandle {
         }
     }
 
-    /// `AuthorityOwner.update_agent_session_reasoning`: `_operation()`, the session's campaign
-    /// work, then `SessionApplication.update_reasoning` under the session lane.
+    /// The session's campaign work, then the reasoning update under the session lane.
     pub async fn update_agent_session_reasoning(
         &self,
         session_id: &str,
@@ -179,8 +177,7 @@ pub struct HeldSession {
 }
 
 impl StoreHandle {
-    /// `_campaign_work(campaign_id)`: the campaign's work, refused as `_begin_campaign_work`
-    /// refuses it.
+    /// The campaign's work, refused as campaign work admission refuses it.
     async fn campaign_work(&self, campaign_id: &str) -> StoreResult<CampaignWorkGuard> {
         let owned = campaign_id.to_owned();
         self.lanes()
@@ -192,8 +189,8 @@ impl StoreHandle {
             .await
     }
 
-    /// `AuthorityOwner.agent_session_work(session_id)`: a DM session's operation under its
-    /// campaign's work, while the session is active and still its campaign's writer.
+    /// A DM session's operation under its campaign's work, while the session is active and still
+    /// its campaign's writer.
     pub async fn agent_session_work(&self, session_id: &str) -> StoreResult<HeldSession> {
         let operation = self.operation()?;
         let initial = self.raw_context(session_id).await?;
@@ -216,9 +213,8 @@ impl StoreHandle {
         Ok(HeldSession { context, _work: SessionWork::Campaign(work), _operation: operation })
     }
 
-    /// `AuthorityOwner.builder_session_work(session_id)`: one active Builder session's operation,
-    /// under a standalone chat's owner lane (re-entrant on the holding task, as Python's `RLock`)
-    /// or its campaign's work.
+    /// One active Builder session's operation, under a standalone chat's owner lane (re-entrant on
+    /// the holding task) or its campaign's work.
     pub async fn builder_session_work(&self, session_id: &str) -> StoreResult<HeldSession> {
         let operation = self.operation()?;
         let initial = self.raw_context(session_id).await?;
@@ -253,9 +249,9 @@ impl StoreHandle {
         }
     }
 
-    /// `AuthorityOwner.append_live_steering_message(...)`: steering-bound prose for an active
-    /// Builder or DM session, under its session lane but without its campaign work (the live
-    /// operation already holds that). Only safe prose and steering are accepted.
+    /// Steering-bound prose for an active Builder or DM session, under its session lane but without
+    /// its campaign work (the live operation already holds that). Only safe prose and steering are
+    /// accepted.
     pub async fn append_live_steering_message(
         &self,
         session_id: &str,
@@ -287,8 +283,7 @@ impl StoreHandle {
             .await
     }
 
-    /// `AuthorityOwner.append_session_canonical_references(session_id, events)`: the session's
-    /// campaign work, then one canonical reference per event under the session lane.
+    /// The session's campaign work, then one canonical reference per event under the session lane.
     pub async fn append_session_canonical_references(
         &self,
         session_id: &str,
@@ -301,8 +296,8 @@ impl StoreHandle {
         self.call(move |store| store.append_canonical_references(&session_id, &events)).await
     }
 
-    /// `AuthorityOwner.set_builder_chat_archived(session_id, archived=...)`: stop or resume an
-    /// idle standalone Builder chat, refused while its lane is busy rather than waiting.
+    /// Stop or resume an idle standalone Builder chat, refused while its lane is busy rather than
+    /// waiting.
     pub async fn set_builder_chat_archived(
         &self,
         session_id: &str,
@@ -327,7 +322,7 @@ impl StoreHandle {
         if status != target {
             let id = session_id.to_owned();
             if archived {
-                // `SessionApplication.update_status`, under the session lane.
+                // The status update, under the session lane.
                 let _session = self.lanes().sessions.acquire(session_id).await;
                 self.call(move |store| store.update_agent_session_status(&id, target)).await?;
             } else {
@@ -342,7 +337,6 @@ impl StoreHandle {
             .ok_or_else(|| crate::error::StoreError::Other("StopIteration".into()))
     }
 
-    /// `AuthorityOwner.append_private_provider_record(record)`.
     pub async fn append_private_provider_record(
         &self,
         record: &sylvia_domain::provider_records::ProviderPrivateRecord,
@@ -352,7 +346,6 @@ impl StoreHandle {
         self.call(move |store| store.append_private_provider_record(&record)).await
     }
 
-    /// `AuthorityOwner.finish_private_provider_attempt(session_id, attempt_id, completed=...)`.
     pub async fn finish_private_provider_attempt(
         &self,
         session_id: &str,
@@ -367,9 +360,9 @@ impl StoreHandle {
 }
 
 impl StoreHandle {
-    /// `AuthorityOwner.stop_agent_session(session_id)`: under the session's campaign work, refused
-    /// while its campaign awaits a mechanics choice, then the session stopped under its session
-    /// lane (`SessionApplication.update_status`). The answer is the stopped session.
+    /// Under the session's campaign work, refused while its campaign awaits a mechanics choice,
+    /// then the session stopped under its session lane. The
+    /// answer is the stopped session.
     pub async fn stop_agent_session(&self, session_id: &str) -> StoreResult<SessionRecord> {
         let _operation = self.operation()?;
         let _work = self.session_campaign_work(session_id).await?;

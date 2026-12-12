@@ -1,16 +1,11 @@
-//! `AuthorityOwner`'s campaign work registry: `_campaign_work_counts`, `_campaign_transitions`
-//! and `_direct_action_campaigns`, kept under `_work_condition`.
+//! The owner's campaign work registry: work counts per campaign, reserved package transitions, and
+//! the campaigns resolving a direct player action.
 //!
-//! Python's `_begin_campaign_work` holds `_work_condition` while it reads the campaign, so
-//! admission is atomic against a package transition being reserved. Here an async admission
-//! lock gives the same: [`CampaignWork::begin`] holds it across the read, and the reservation
-//! takes it too. Counts themselves sit behind a plain lock, so a guard can finish its work on
-//! drop.
-//!
-//! Python reads the whole campaign snapshot (`self._store.snapshot(campaign_id)`) only to test its
-//! lifecycle. Until the snapshot family is ported, the read here is the campaign row
-//! ([`crate::authority_store::AuthorityStore::campaign_lifecycle`]): the same refusal for a missing
-//! campaign and the same lifecycle, without the snapshot's other reads.
+//! Admission is atomic against a package transition being reserved: [`CampaignWork::begin`] holds
+//! an async admission lock across its read of the campaign, and the reservation takes it too.
+//! Counts themselves sit behind a plain lock, so a guard can finish its work on drop. The read is
+//! the campaign's lifecycle ([`crate::authority_store::AuthorityStore::campaign_lifecycle`]), which
+//! refuses a missing campaign.
 
 use crate::error::{rejected, StoreResult};
 use std::collections::{HashMap, HashSet};
@@ -24,14 +19,14 @@ struct State {
     direct_actions: HashSet<String>,
 }
 
-/// The registry; clones share it, as every caller of Python's one `AuthorityOwner` does.
+/// The registry; clones share it.
 #[derive(Debug, Clone, Default)]
 pub struct CampaignWork {
     state: Arc<Mutex<State>>,
     admission: Arc<tokio::sync::Mutex<()>>,
 }
 
-/// One registered piece of campaign work: `_finish_campaign_work` runs when it drops.
+/// One registered piece of campaign work, finished when it drops.
 #[derive(Debug)]
 pub struct CampaignWorkGuard {
     state: Arc<Mutex<State>>,
@@ -52,8 +47,8 @@ impl Drop for CampaignWorkGuard {
     }
 }
 
-/// One player action's direct work (`_direct_action_work`): when it drops, the campaign stops
-/// resolving a player action, then its campaign work finishes, in Python's order.
+/// One player action's direct work: when it drops, the campaign stops resolving a player action,
+/// then its campaign work finishes.
 #[derive(Debug)]
 pub struct DirectActionGuard {
     _work: CampaignWorkGuard,
@@ -63,13 +58,12 @@ pub struct DirectActionGuard {
 
 impl Drop for DirectActionGuard {
     fn drop(&mut self) {
-        // `_work` drops after this, finishing the campaign work.
+        // The work guard drops after this, finishing the campaign work.
         self.state.lock().unwrap_or_else(PoisonError::into_inner).direct_actions.remove(&self.campaign_id);
     }
 }
 
-/// One reserved campaign transition (`_reserve_campaign_transition`):
-/// `_release_campaign_transition` runs when it drops.
+/// One reserved campaign transition, released when it drops.
 #[derive(Debug)]
 pub struct TransitionGuard {
     state: Arc<Mutex<State>>,
@@ -84,9 +78,8 @@ impl Drop for TransitionGuard {
 }
 
 impl CampaignWork {
-    /// `_begin_campaign_work(campaign_id)`: refused while a player action resolves, while a
-    /// package transition is reserved or when the campaign is not active; `lifecycle` reads the
-    /// campaign's lifecycle.
+    /// Refused while a player action resolves, while a package transition is reserved or when the
+    /// campaign is not active; `lifecycle` reads the campaign's lifecycle.
     pub async fn begin<F, Fut>(&self, campaign_id: &str, lifecycle: F) -> StoreResult<CampaignWorkGuard>
     where
         F: FnOnce() -> Fut,
@@ -96,7 +89,7 @@ impl CampaignWork {
         self.begin_admitted(campaign_id, lifecycle).await
     }
 
-    /// `_begin_campaign_work`'s body, with the admission lock (`_work_condition`) already held.
+    /// Begin campaign work with the admission lock already held.
     async fn begin_admitted<F, Fut>(&self, campaign_id: &str, lifecycle: F) -> StoreResult<CampaignWorkGuard>
     where
         F: FnOnce() -> Fut,
@@ -125,9 +118,9 @@ impl CampaignWork {
         Ok(CampaignWorkGuard { state: Arc::clone(&self.state), campaign_id: campaign_id.to_owned() })
     }
 
-    /// `_direct_action_work(campaign_id)`: a player click is admitted only while the campaign is
-    /// idle (no queueing behind GM work and no interrupting it), as campaign work that also marks
-    /// the campaign as resolving a player action, so new campaign work is refused until it ends.
+    /// A player click is admitted only while the campaign is idle (no queueing behind GM work and
+    /// no interrupting it), as campaign work that also marks the campaign as resolving a player
+    /// action, so new campaign work is refused until it ends.
     pub async fn begin_direct_action<F, Fut>(
         &self,
         campaign_id: &str,
@@ -137,7 +130,7 @@ impl CampaignWork {
         F: FnOnce() -> Fut,
         Fut: std::future::Future<Output = StoreResult<LifecycleState>>,
     {
-        // Python holds `_work_condition` across the idle check and `_begin_campaign_work`.
+        // Held across the idle check and the admission.
         let _admission = self.admission.lock().await;
         if self.count(campaign_id) != 0 {
             return Err(rejected(
@@ -158,9 +151,9 @@ impl CampaignWork {
         })
     }
 
-    /// `_reserve_campaign_transition(campaign_id)`: refused while another transition is reserved
-    /// or while any work is registered on the campaign; it is never queued. It takes the
-    /// admission lock, as [`Self::begin`] does, so work cannot be admitted halfway through.
+    /// Refused while another transition is reserved or while any work is registered on the
+    /// campaign; it is never queued. It takes the admission lock, as [`Self::begin`] does, so work
+    /// cannot be admitted halfway through.
     pub async fn reserve_transition(&self, campaign_id: &str) -> StoreResult<TransitionGuard> {
         let _admission = self.admission.lock().await;
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
@@ -177,8 +170,7 @@ impl CampaignWork {
         Ok(TransitionGuard { state: Arc::clone(&self.state), campaign_id: campaign_id.to_owned() })
     }
 
-    /// `_ensure_campaign_not_transitioning(campaign_id)`: refused while a package transition is
-    /// reserved for the campaign.
+    /// Refused while a package transition is reserved for the campaign.
     pub fn ensure_not_transitioning(&self, campaign_id: &str) -> StoreResult<()> {
         if self.state.lock().unwrap_or_else(PoisonError::into_inner).transitions.contains(campaign_id) {
             return Err(rejected(
@@ -189,7 +181,7 @@ impl CampaignWork {
         Ok(())
     }
 
-    /// How much work is registered on a campaign (`_campaign_work_counts.get(id, 0)`).
+    /// How much work is registered on a campaign.
     pub fn count(&self, campaign_id: &str) -> usize {
         self.state
             .lock()

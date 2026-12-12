@@ -1,11 +1,9 @@
-//! Reversible campaign lifecycle transitions in the store: `SQLiteAuthorityStore.
-//! commit_lifecycle_operation` (rename, archive, trash and restore, each with its operation
-//! receipt, its transition row and its revision) and `_lifecycle_old_authority_is_intact`, which
-//! decides an uncertain commit. The application half (`AuthorityOwner._lifecycle_operation`) is
-//! `sylvia_app::authority::lifecycle`.
+//! Reversible campaign lifecycle transitions in the store (rename, archive, trash and restore,
+//! each with its operation receipt, its transition row and its revision), and the check that
+//! decides an uncertain commit. The application half is `sylvia_app::authority::lifecycle`.
 //!
-//! The commit seams `_before_lifecycle_commit` and `_after_lifecycle_commit` are
-//! [`crate::authority_store::Faults::before_lifecycle_commit`] and `after_lifecycle_commit`.
+//! The commit seams are `before_lifecycle_commit` and `after_lifecycle_commit` in
+//! [`crate::authority_store::Faults`].
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{command_rejected, idempotency_conflict, stale_revision, StoreError, StoreResult};
@@ -20,7 +18,6 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignLifecycleResult, LifecycleState, WriterRole};
 use sylvia_domain::session::SessionStatus;
 
-/// `_UNBOUND_CAMPAIGN_LOCK_HASH`.
 const UNBOUND_CAMPAIGN_LOCK_HASH: &str = "unbound";
 
 /// `commit_lifecycle_operation`'s keyword arguments.
@@ -72,7 +69,7 @@ fn writer_of(text: &str) -> StoreResult<WriterRole> {
     parse(text, WriterRole::parse, "WriterRole")
 }
 
-/// The lifecycle receipt among the receipts `_campaign_operation_hit` can return.
+/// The lifecycle receipt among the stored operation receipts.
 fn lifecycle_hit(hit: Option<OperationResult>) -> StoreResult<Option<CampaignLifecycleResult>> {
     match hit {
         None => Ok(None),
@@ -133,8 +130,8 @@ fn stopped_session(
 }
 
 impl AuthorityStore {
-    /// `commit_lifecycle_operation`: one reversible lifecycle transition and its receipt in one
-    /// transaction. An exact replay returns the stored receipt.
+    /// One reversible lifecycle transition and its receipt in one transaction. An exact replay
+    /// returns the stored receipt.
     pub fn commit_lifecycle_operation(
         &self,
         commit: &LifecycleCommit<'_>,
@@ -320,7 +317,7 @@ impl AuthorityStore {
             }
             _ => return Err(command_rejected("Campaign lifecycle operation kind is invalid")),
         }
-        // Python's integers do not overflow; SQLite's binding refuses one past 64 bits.
+        // A revision past 64 bits cannot be stored.
         let resulting_revision = commit
             .expected_revision
             .checked_add(1)
@@ -426,9 +423,8 @@ impl AuthorityStore {
         Ok(lifecycle_result)
     }
 
-    /// `pending_mechanics_action(campaign_id) is not None`, for `_reject_pending_mechanics_choice`.
-    /// Declared reduction until the mechanics-choice family lands: the row is not parsed
-    /// (`_pending_from_row`), so a malformed row counts as pending here.
+    /// Whether a mechanics choice is pending, for refusing work while one is. The row is not
+    /// parsed, so a malformed row counts as pending.
     pub fn mechanics_choice_is_pending(&self, campaign_id: &str) -> StoreResult<bool> {
         let connection = self.connect_read_only()?;
         let table = named_rows(
@@ -449,7 +445,7 @@ impl AuthorityStore {
         .is_empty())
     }
 
-    /// `_lifecycle_old_authority_is_intact`: whether nothing of the transition was committed.
+    /// Whether nothing of the transition was committed.
     fn lifecycle_old_authority_is_intact(
         &self,
         campaign_id: &str,

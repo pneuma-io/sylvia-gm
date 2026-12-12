@@ -3,8 +3,7 @@
 //! active-campaign guard.
 //!
 //! Stored values are read by type: a text column must hold text and an integer column an integer.
-//! A value of another type is a damaged record, refused rather than converted (Python's `str()` and
-//! `int()` used to convert it).
+//! A value of another type is a damaged record, refused rather than converted.
 //!
 //! A leaf: it uses only [`crate::error`], so any family can use it without depending on another
 //! family.
@@ -71,7 +70,6 @@ pub(crate) fn parse<T>(text: &str, parse: fn(&str) -> Option<T>, name: &str) -> 
     parse(text).ok_or_else(|| crate::error::value_error(format!("'{text}' is not a valid {name}")))
 }
 
-/// `sqlite_session.require_active_campaign`.
 pub(crate) fn require_active_campaign(connection: &Connection, campaign_id: &str) -> StoreResult<()> {
     let lifecycle: Option<Value> = connection
         .query_row("SELECT lifecycle FROM campaigns WHERE campaign_id = ?", [campaign_id], |row| row.get(0))
@@ -170,7 +168,7 @@ mod tests {
     #[test]
     fn an_integer_column_must_hold_an_integer() {
         assert_eq!(row(Value::Integer(-3)).int("column").unwrap(), -3);
-        // Python's `int()` took these; the store refuses them with the message it gave for text.
+        // Not integers: refused with the message text has always had.
         for damaged in [Value::Text("8".into()), Value::Text(" 1_2 ".into()), Value::Real(2.9), Value::Null] {
             let coded = row(damaged.clone()).int("column").unwrap_err().rejection().unwrap();
             assert_eq!(coded.message, "invalid literal for int() with base 10", "{damaged:?}");

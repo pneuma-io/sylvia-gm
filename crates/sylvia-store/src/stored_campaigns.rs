@@ -1,18 +1,13 @@
-//! `_verify_campaign_authority`: one campaign's revision, action and canonical chronology
-//! authority, reconciled at startup and on backups (part 3 of `_verify_stored_authority`).
+//! One campaign's revision, action and canonical chronology authority, reconciled at startup and on
+//! backups (part of [`crate::stored`]).
 //!
-//! Python: `SQLiteAuthorityStore._verify_campaign_authority` with `_stored_action_hash` and
-//! `sqlite_packages.lock_lineage`.
-//!
-//! Python catches nothing here except the parse of the campaign's lifecycle and writer: only the
-//! failures it raises itself become its `SchemaIdentityError`. A `ValueError` from a stored enum,
-//! a non-canonical JSON text, a `CommandRejected` from a lock read or a SQLite error escapes, and
-//! startup words it as `_migrate` does. Each step keeps Python's evaluation order, so the same
-//! damage fails the same way.
+//! Only the parse of the campaign's lifecycle and writer is caught: the verifier's own findings are
+//! schema-identity refusals, and a bad stored enum, a non-canonical JSON text, a lock read's
+//! refusal or a SQLite error escapes for startup to word. The checks run in a fixed order, so the
+//! same damage always fails the same way.
 //!
 //! A failed action's one consequence must be the owner's player-action marker
-//! (`player_actions.valid_player_action_consequence`, lane 2's
-//! `sylvia_domain::player_actions`).
+//! (`sylvia_domain::player_actions`).
 
 use crate::campaigns::read_lock_record;
 use crate::error::{schema_identity, value_error, StoreError, StoreResult};
@@ -49,7 +44,7 @@ impl Table {
         Ok(Self { columns, rows })
     }
 
-    /// Python's `()` for a table this schema does not have yet.
+    /// No rows, for a table this schema does not have yet.
     fn empty() -> Self {
         Self { columns: Vec::new(), rows: Vec::new() }
     }
@@ -59,7 +54,7 @@ impl Table {
     }
 }
 
-/// `{namespace: {key: value}}`, the shape Python checks state values in.
+/// `{namespace: {key: value}}`, the shape state values are checked in.
 fn nested(namespace: &str, key: &str, value: Json) -> Json {
     object(vec![(namespace, object(vec![(key, value)]))])
 }
@@ -72,7 +67,7 @@ fn action_status(text: &str) -> StoreResult<ActionStatus> {
     parse(text, ActionStatus::parse, "ActionStatus")
 }
 
-/// `_stored_action_hash`: the SHA-256 of the canonical action identity.
+/// The SHA-256 of the canonical action identity.
 pub(crate) struct StoredAction<'a> {
     pub(crate) campaign_id: &'a str,
     pub(crate) action_id: &'a str,
@@ -104,7 +99,7 @@ impl StoredAction<'_> {
     }
 }
 
-/// `sqlite_packages.lock_lineage`: every lock the campaign has had, oldest first.
+/// Every lock the campaign has had, oldest first.
 pub(crate) fn lock_lineage(
     connection: &Connection,
     campaign_id: &str,
@@ -117,7 +112,7 @@ pub(crate) fn lock_lineage(
     locks.rows.iter().map(|row| read_lock_record(connection, &stored_text(&row[0])?)).collect()
 }
 
-/// The keyword arguments Python passes for one campaign row.
+/// One campaign row's authority columns.
 pub(crate) struct CampaignAuthority<'a> {
     pub(crate) campaign_id: &'a str,
     pub(crate) current_lifecycle: &'a str,
@@ -125,7 +120,7 @@ pub(crate) struct CampaignAuthority<'a> {
     pub(crate) current_writer: &'a str,
 }
 
-/// The optional `campaign_revisions` columns, in Python's order.
+/// The optional `campaign_revisions` columns, in check order.
 const OPTIONAL_REVISION_COLUMNS: [&str; 5] = [
     "plan_id",
     "handoff_id",
@@ -134,7 +129,7 @@ const OPTIONAL_REVISION_COLUMNS: [&str; 5] = [
     "continuity_operation_id",
 ];
 
-/// Every authority id column of a revision row, in Python's order.
+/// Every authority id column of a revision row, in check order.
 const REVISION_AUTHORITIES: [&str; 7] = [
     "action_id",
     "activation_id",
@@ -155,8 +150,8 @@ fn by_id<'r, 'a>(rows: &'r [Named<'a>], key: &str) -> StoreResult<(HashMap<Strin
     Ok((map, unique))
 }
 
-/// `tuple(int(row[column]) for row in rows) != tuple(range(start, start + len(rows)))`, with every
-/// `int()` evaluated first, as Python builds the tuple before comparing.
+/// Whether `column` fails to count up from `start` across `rows`. Every value is read as an integer
+/// first, so a non-integer fails before any gap is found.
 fn is_not_sequence(rows: &[Named<'_>], column: &str, start: i64) -> StoreResult<bool> {
     let values = rows.iter().map(|row| row.int(column)).collect::<StoreResult<Vec<_>>>()?;
     Ok(values.iter().enumerate().any(|(index, value)| *value != start + index as i64))
@@ -166,12 +161,11 @@ fn is_null(row: &Named<'_>, column: &str) -> StoreResult<bool> {
     Ok(row.get(column)? == &Value::Null)
 }
 
-/// `value != text` for a stored SQLite value and a Python `str`.
+/// Whether a stored value is anything but this text.
 fn differs(value: &Value, text: &str) -> bool {
     !matches!(value, Value::Text(stored) if stored == text)
 }
 
-/// `SQLiteAuthorityStore._verify_campaign_authority`.
 pub(crate) fn verify_campaign_authority(
     connection: &Connection,
     campaign: &CampaignAuthority<'_>,
@@ -322,7 +316,7 @@ pub(crate) fn verify_campaign_authority(
             (&construction_by_id, "resulting_revision"),
             (&lifecycle_by_id, "resulting_revision"),
         ];
-        // The first non-null id names the authority; the last kind is Python's `else`.
+        // The first non-null id names the authority; the last kind is the fallback.
         let mut chosen = (&continuity_by_id, "resulting_revision", "continuity_operation_id");
         for ((map, resulting), column) in sources.into_iter().zip(REVISION_AUTHORITIES) {
             if !is_null(row, column)? {
@@ -416,7 +410,7 @@ pub(crate) fn verify_campaign_authority(
         return Err(invalid());
     }
     let mut event_payloads: HashMap<i64, JsonMap> = HashMap::new();
-    // Insertion order is kept so the per-attempt check runs as Python's dict does.
+    // Insertion order is kept so attempts are checked in the order they first appear.
     let mut prose_by_attempt: Vec<(String, Vec<usize>)> = Vec::new();
     let mut action_event_sequences: HashSet<i64> = HashSet::new();
     for (index, event) in events.iter().enumerate() {
@@ -431,7 +425,7 @@ pub(crate) fn verify_campaign_authority(
         if matches!(kind, CanonicalEventType::Think | CanonicalEventType::Talk) {
             let mut blocks_valid = !payload.contains_key("response_blocks");
             if let (Some(blocks), CanonicalEventType::Talk) = (payload.get("response_blocks"), kind) {
-                // Python catches only `ValueError` here; lane 1's checks raise nothing else.
+                // A refusal of the blocks is caught here; nothing else can fail.
                 blocks_valid = match response_blocks_text(blocks) {
                     Ok(text) => payload.get("text") == Some(&Json::String(text)),
                     Err(_) => false,
@@ -882,7 +876,7 @@ pub(crate) fn verify_campaign_authority(
                 }
             }
             // A Retry that ends without TALK is resolved by an event of the interruption's own
-            // action, as `resolve_interruption` accepts (#467): Python refused that on open.
+            // action, as resolving an interruption accepts.
             let by_its_action = |event: &Named<'_>| -> StoreResult<bool> {
                 Ok(last_action_id != &Value::Null
                     && !is_null(event, "action_id")?

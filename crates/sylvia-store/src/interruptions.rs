@@ -1,14 +1,11 @@
-//! Narration's durable half, from `sqlite_authority.py`: `append_narration_segment` with
-//! `_append_narration_in_connection`, `record_interruption`, `interruption`, `interruptions`,
-//! `append_retry_resolution`, `resolve_interruption`, `redirect_interruption`, `reserve_retry`
-//! and `_interruption_from_row`, and the store's `private_provider_index`.
+//! Narration's durable half: narration segments, interruptions and their Retry, redirect and
+//! resolution, and the private provider index.
 //!
 //! A segment is one complete player-safe prose run of a narration attempt, appended as a TALK or
 //! THINK canonical event keyed by `(attempt_id, attempt_ordinal)`, so a replayed append returns
 //! the saved event. An interruption is the safe retry basis of one stopped attempt; a Retry
 //! either appends its final TALK and resolves the interruption in one transaction, or resolves it
-//! by the sequence of its action's last event. Python's `_before_narration_commit` is a test
-//! fault seam with no behaviour, so it has no counterpart here.
+//! by the sequence of its action's last event.
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{
@@ -35,7 +32,6 @@ pub struct NarrationSegment {
     pub response_blocks: Option<Vec<JsonMap>>,
 }
 
-/// `_interruption_from_row(row)`.
 fn interruption_from_row(row: &Named<'_>) -> StoreResult<NarrationInterruption> {
     let optional_int = |column: &str| -> StoreResult<Option<i64>> {
         match row.get(column)? {
@@ -99,7 +95,6 @@ fn admitted_blocks(text: &str, blocks: &[JsonMap]) -> StoreResult<Vec<JsonMap>> 
     Ok(admitted)
 }
 
-/// `_append_narration_in_connection(connection, ...)`.
 fn append_in_connection(connection: &Connection, segment: &NarrationSegment) -> StoreResult<CanonicalEvent> {
     crate::rows::require_active_campaign(connection, &segment.campaign_id)?;
     let existing = first(
@@ -179,8 +174,7 @@ fn append_in_connection(connection: &Connection, segment: &NarrationSegment) -> 
 }
 
 impl AuthorityStore {
-    /// `append_narration_segment(...)`: idempotently append one complete player-safe prose
-    /// segment.
+    /// Idempotently append one complete player-safe prose segment.
     pub fn append_narration_segment(&self, segment: &NarrationSegment) -> StoreResult<CanonicalEvent> {
         for (value, label) in [
             (&segment.campaign_id, "Campaign identity"),
@@ -202,9 +196,9 @@ impl AuthorityStore {
         })
     }
 
-    /// `record_interruption(...)`: persist only safe retry metadata for one terminal
-    /// interrupted attempt. A Retry that fails again moves its source interruption onto itself,
-    /// with a later result of the same turn when it has one.
+    /// Persist only safe retry metadata for one terminal interrupted attempt. A Retry that fails
+    /// again moves its source interruption onto itself, with a later result of the same turn when
+    /// it has one.
     pub fn record_interruption(
         &self,
         campaign_id: &str,
@@ -312,7 +306,6 @@ impl AuthorityStore {
         })
     }
 
-    /// `interruption(campaign_id, interruption_id)`.
     pub fn interruption(
         &self,
         campaign_id: &str,
@@ -328,7 +321,7 @@ impl AuthorityStore {
         .ok_or_else(|| command_rejected("Narration interruption is unavailable"))
     }
 
-    /// `interruptions(campaign_id)`: every interruption of the campaign, oldest first.
+    /// Every interruption of the campaign, oldest first.
     pub fn interruptions(&self, campaign_id: &str) -> StoreResult<Vec<NarrationInterruption>> {
         let connection = self.connect()?;
         let (columns, rows) = named_rows(
@@ -339,8 +332,8 @@ impl AuthorityStore {
         rows.into_iter().map(|values| interruption_from_row(&Named { columns: &columns, values })).collect()
     }
 
-    /// `append_retry_resolution(...)`: atomically append a Retry's final TALK (`segment`, whose
-    /// attempt is the Retry) and resolve its interruption; a resolved one replays its event.
+    /// Atomically append a Retry's final TALK (`segment`, whose attempt is the Retry) and resolve
+    /// its interruption; a resolved one replays its event.
     pub fn append_retry_resolution(
         &self,
         interruption_id: &str,
@@ -383,8 +376,8 @@ impl AuthorityStore {
         })
     }
 
-    /// `resolve_interruption(...)`: resolve a Retry's interruption by the sequence of its
-    /// chronology (its own event, or its action's).
+    /// Resolve a Retry's interruption by the sequence of its chronology (its own event, or its
+    /// action's).
     pub fn resolve_interruption(
         &self,
         campaign_id: &str,
@@ -410,7 +403,7 @@ impl AuthorityStore {
                 }
                 return Ok(record);
             }
-            // `str(event["attempt_id"])`: a NULL column is the text "None", never an identity.
+            // A NULL attempt id reads as the text "None", never an identity.
             let event = first(
                 connection,
                 "SELECT attempt_id, action_id FROM canonical_events WHERE campaign_id = ? AND sequence = ?",
@@ -503,8 +496,8 @@ impl AuthorityStore {
         })
     }
 
-    /// `reserve_retry(campaign_id, interruption_id, retry_id)`: name the Retry that resolves an
-    /// interruption, once; its identity may be the failed attempt's own, never another's.
+    /// Name the Retry that resolves an interruption, once; its identity may be the failed attempt's
+    /// own, never another's.
     pub fn reserve_retry(
         &self,
         campaign_id: &str,
@@ -551,8 +544,7 @@ impl AuthorityStore {
         })
     }
 
-    /// `private_provider_index(session_id)`: each thinking attempt's availability and
-    /// correlation, never its text; none before schema 11.
+    /// Each thinking attempt's availability and correlation, never its text; none before schema 11.
     pub fn private_provider_index(&self, session_id: &str) -> StoreResult<Vec<JsonMap>> {
         let connection = self.connect_read_only()?;
         let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -563,12 +555,12 @@ impl AuthorityStore {
     }
 }
 
-/// `f"interruption-{uuid.uuid4()}"`: a new interruption identity.
+/// A new interruption identity.
 pub fn new_interruption_id() -> StoreResult<String> {
     Ok(format!("interruption-{}", uuid4()?))
 }
 
-/// `str(uuid.uuid4())`: a random version 4 UUID in its hyphenated form.
+/// A random version 4 UUID in its hyphenated form.
 pub fn uuid4() -> StoreResult<String> {
     let mut bytes = [0u8; 16];
     getrandom::getrandom(&mut bytes).map_err(|error| StoreError::Other(error.to_string()))?;
