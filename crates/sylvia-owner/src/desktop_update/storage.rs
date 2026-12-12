@@ -1,6 +1,6 @@
-//! `application/desktop_update/storage.py`: update-owned staging and small durable receipts,
-//! never campaign or credential storage. Folders are refused when aliased, files when they
-//! change while read, and receipts are replaced atomically.
+//! Update-owned staging and small durable receipts, never campaign or credential storage.
+//! Folders are refused when aliased, files when they change while read, and receipts are
+//! replaced atomically.
 
 use super::manifest::{bounded_json, canonical_bytes, MANIFEST_LIMIT};
 use super::update_error;
@@ -34,9 +34,7 @@ pub mod phase {
     pub const CONFIRMED: &str = "confirmed";
     pub const ROLLED_BACK: &str = "rolled_back";
     pub const IDLE: &str = "idle";
-    /// `UpdateViewPhase.UNAVAILABLE`.
     pub const UNAVAILABLE: &str = "unavailable";
-    /// `UpdateViewPhase.RECOVERING`.
     pub const RECOVERING: &str = "recovering";
 }
 
@@ -68,9 +66,8 @@ pub const PHASES: [&str; 20] = [
 pub const EMPTY_TERMINAL_PHASES: [&str; 4] =
     [phase::CURRENT, phase::ERROR, phase::CANCELLED, phase::INTERRUPTED];
 
-/// `UPDATE_MOVES`: the phases each phase may move to. Python's receipts are not checked
-/// against it at run time; its tests check the controller's moves against it, as
-/// `controller::tests` does here.
+/// The phases each phase may move to. Receipts are not checked against it at run time; the
+/// controller's tests check its moves against it.
 pub const UPDATE_MOVES: [(&str, &[&str]); 21] = {
     use phase::*;
     [
@@ -126,9 +123,9 @@ pub const UPDATE_MOVES: [(&str, &[&str]); 21] = {
     ]
 };
 
-/// An `OSError` the Python code lets escape (a failed `mkdir`, for example). It is not an
-/// `UpdateError`, so the controller reports its generic failure and the owner an internal
-/// error, as Python's handlers do.
+/// A file error outside the updater's own refusals (a failed `mkdir`, for example). It is not
+/// an update error, so the controller reports its generic failure and the owner an internal
+/// error.
 pub fn os_error(error: &std::io::Error) -> CodedError {
     let error_type = match error.kind() {
         std::io::ErrorKind::NotFound => "FileNotFoundError",
@@ -139,7 +136,7 @@ pub fn os_error(error: &std::io::Error) -> CodedError {
     CodedError::new("internal_error", error.to_string()).with_error_type(error_type)
 }
 
-/// Whether an error stands for Python's `UpdateError` (not an escaped `OSError`).
+/// Whether an error is an update error, not an escaped file error.
 pub fn is_update_error(error: &CodedError) -> bool {
     error.error_type == Some("UpdateError")
 }
@@ -161,7 +158,6 @@ pub fn disk_free(path: &Path) -> std::io::Result<u64> {
     }
 }
 
-/// `path.exists() or path.is_symlink()`.
 pub fn present(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
@@ -275,7 +271,6 @@ impl UpdateStore {
         Ok((identity, stage))
     }
 
-    /// `save(identity, phase, version, error_code)`.
     pub fn save(
         &self,
         identity: &str,
@@ -360,7 +355,6 @@ impl UpdateStore {
     }
 }
 
-/// `FILE_ATTRIBUTE_REPARSE_POINT`.
 #[cfg(windows)]
 const REPARSE_POINT: u64 = 0x400;
 
@@ -405,7 +399,7 @@ pub fn open_identity(file: &std::fs::File) -> std::io::Result<Identity> {
     identity_of_file(file)
 }
 
-/// `_is_reparse_point(path)`: a symbolic link, or on Windows any reparse point (junctions).
+/// A symbolic link, or on Windows any reparse point (junctions).
 fn is_reparse_point(path: &Path) -> std::io::Result<bool> {
     let metadata = std::fs::symlink_metadata(path)?;
     #[cfg(windows)]
@@ -470,8 +464,7 @@ fn checked_identity(path: &Path) -> std::io::Result<Option<Identity>> {
     if comparable(&resolve_strict(path)?) != comparable(&absolute(path)?) || !path.is_dir() {
         return Ok(None);
     }
-    // `_reject_reparse_chain(path, path)` and the same for every parent: each checks only
-    // the folder itself.
+    // The folder and every parent, each checking only the folder itself.
     if is_reparse_point(path)? {
         return Ok(None);
     }
@@ -548,9 +541,9 @@ fn read_checked(path: &Path, maximum: usize) -> std::io::Result<Option<Vec<u8>>>
     Ok(Some(raw))
 }
 
-/// The identity a download stage is checked by (`download_artifact`'s `checked_stage`): the
-/// folder resolves to itself and is not itself a reparse point. Unlike
-/// [`directory_identity`], Python checks no ancestor and does not require a directory here.
+/// The identity a download stage is checked by: the folder resolves to itself and is not
+/// itself a reparse point. Unlike [`directory_identity`], no ancestor is checked and a
+/// directory is not required.
 pub fn stage_identity(path: &Path) -> std::io::Result<Option<Identity>> {
     if comparable(&resolve_strict(path)?) != comparable(&absolute(path)?) || is_reparse_point(path)? {
         return Ok(None);
@@ -559,9 +552,9 @@ pub fn stage_identity(path: &Path) -> std::io::Result<Option<Identity>> {
 }
 
 /// The SHA-256 of a regular, unaliased file whose size must be `size`, read in 256 KiB
-/// chunks with Python's checks: a single link, no reparse point, the same file opened as
-/// was inspected, no growth while it is read, and the same identity, size and modification
-/// time afterwards. `None` where any check fails; the digest is the caller's to compare.
+/// chunks: a single link, no reparse point, the same file opened as was inspected, no growth
+/// while it is read, and the same identity, size and modification time afterwards. `None`
+/// where any check fails; the digest is the caller's to compare.
 pub fn stable_digest(path: &Path, size: u64) -> std::io::Result<Option<String>> {
     use sha2::Digest;
     let (metadata, before) = lstat(path)?;
@@ -607,8 +600,8 @@ pub fn checked_file(path: &Path, maximum: usize) -> CodedResult<Vec<u8>> {
     }
 }
 
-/// `atomic_receipt(path, value)`: canonical bytes through a fresh temporary file, then one
-/// rename. Like Python, a temporary file left by a failed write is not removed.
+/// Canonical bytes through a fresh temporary file, then one rename. A temporary file left by a
+/// failed write is not removed.
 pub fn atomic_receipt(path: &Path, value: &Json) -> CodedResult<()> {
     let parent = path.parent().unwrap_or(Path::new(""));
     let identity = directory_identity(parent)?;

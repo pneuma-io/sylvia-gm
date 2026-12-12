@@ -1,7 +1,5 @@
-//! Compare the chat-start helpers ported with `set_chat_defaults` (`catalog_model_info`,
-//! `explicit_effort`, `explicit_speed`) with vectors written by the frozen Python reference.
-//!
-//! Regenerate with `tests/vectors/generate_chat_start_vectors.py` (needs the snapshot's Python).
+//! The chat-start helpers (`catalog_model_info`, `explicit_effort`, `explicit_speed`) against
+//! the recorded vectors (`tests/vectors/chat_start_vectors.json`).
 
 use serde_json::{json, Map, Value as J};
 use sylvia_base::CodedError;
@@ -20,7 +18,7 @@ fn opt_text(value: &Option<String>) -> J {
     value.clone().map_or(J::Null, J::String)
 }
 
-/// One `ModelInfo` field as Python's `getattr` shows it.
+/// One `ModelInfo` field as the vectors record it.
 fn model_field(model: &ModelInfo, name: &str) -> J {
     let int = |value: Option<i64>| value.map_or(J::Null, J::from);
     let flag = |value: Option<bool>| value.map_or(J::Null, J::Bool);
@@ -155,8 +153,8 @@ fn explicit_effort_and_speed_match_python() {
     }
 }
 
-/// A listed model's text field that is `null` now takes its fallback, where Python wrote `str(None)`,
-/// `"None"` (#628; `docs/rust-port/differences.md` VO2). Python's recorded value, so adjusted.
+/// A listed model's text field that is `null` takes its fallback; the vectors hold `"None"`
+/// there, so the recorded value is adjusted.
 fn null_text_fields_fall_back(case: &J) -> J {
     let mut case = case.clone();
     let row = case["row"].clone();

@@ -1,4 +1,4 @@
-//! Dictation on the native libraries the product ships, against the Python snapshot, bit for bit.
+//! Dictation on the native libraries the product ships, against recorded vectors, bit for bit.
 //! Windows, `dictation` feature, never part of check.sh (see the dictation check in
 //! docs/rust-port/README.md).
 //!

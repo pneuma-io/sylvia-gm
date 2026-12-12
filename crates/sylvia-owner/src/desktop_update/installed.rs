@@ -1,5 +1,5 @@
-//! `application/desktop_update/installed.py`: the current-user NSIS replacement and the
-//! retained-installer recovery of one registered copy.
+//! The current-user NSIS replacement and the retained-installer recovery of one registered
+//! copy.
 //!
 //! The registration is read through [`Registration`]: on Windows the product's two fixed
 //! current-user keys ([`WindowsRegistration`]), in tests a fake. The installer runs through a
@@ -19,7 +19,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
-/// `InstalledPhase`.
 pub mod phase {
     pub const PREPARED: &str = "prepared";
     pub const APPLYING: &str = "applying";
@@ -29,7 +28,6 @@ pub mod phase {
     pub const CONFIRMED: &str = "confirmed";
 }
 
-/// `INSTALLED_MOVES`.
 pub const INSTALLED_MOVES: [(&str, &[&str]); 6] = {
     use phase::*;
     [
@@ -50,23 +48,19 @@ pub const PRODUCT_KEY: &str = r"Software\pneuma-io\Sylvia GM";
 pub const UNINSTALL_VALUES: [&str; 6] =
     ["DisplayName", "DisplayVersion", "Publisher", "InstallLocation", "MainBinaryName", "UninstallString"];
 
-/// A registration's values, as UTF-16 code units: Python's `str` from the registry may hold a
-/// lone surrogate, which then simply compares unequal. In the order they were read, as Python's
-/// `dict` keeps them: the uninstall key's values in [`UNINSTALL_VALUES`] order, then
-/// `ProductLocation`.
+/// A registration's values, as UTF-16 code units, so a value holding a lone surrogate simply
+/// compares unequal. In the order they were read: the uninstall key's values in
+/// [`UNINSTALL_VALUES`] order, then `ProductLocation`.
 pub type RegistrationRow = indexmap::IndexMap<String, Vec<u16>>;
 
-/// `InstalledRegistration`.
 pub trait Registration: Send + Sync {
     fn read(&self) -> CodedResult<RegistrationRow>;
 }
 
-/// `REG_SZ`.
 pub const REG_SZ: u32 = sylvia_base::winreg::REG_SZ;
 
-/// A value `WindowsRegistration.read` keeps: a `REG_SZ` (converted by `sylvia_base::winreg`,
-/// CPython's `Reg2Py`) of at most 4096 characters, a surrogate pair counting once. `None` is
-/// its `ValueError`.
+/// A value the registration keeps: a `REG_SZ` (converted by `sylvia_base::winreg`) of at most
+/// 4096 characters, a surrogate pair counting once. `None` for anything else.
 fn registry_string(value: sylvia_base::winreg::Value) -> Option<Vec<u16>> {
     match value {
         sylvia_base::winreg::Value::Sz(units) if sylvia_base::winreg::characters(&units) <= 4096 => {
@@ -165,7 +159,6 @@ pub fn registered_versions(version: &Version) -> BTreeSet<String> {
     result
 }
 
-/// `subprocess.list2cmdline(arguments)`.
 pub fn list2cmdline(arguments: &[&str]) -> String {
     let mut result = String::new();
     for argument in arguments {
@@ -201,7 +194,6 @@ pub fn list2cmdline(arguments: &[&str]) -> String {
     result
 }
 
-/// `str(path)`.
 fn text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
@@ -292,7 +284,6 @@ fn registry_path(value: &[u16]) -> PathBuf {
     }
 }
 
-/// `InstalledReplacement`.
 #[derive(Clone)]
 pub struct InstalledReplacement {
     pub live: PathBuf,
@@ -363,7 +354,7 @@ impl InstalledReplacement {
         })
     }
 
-    /// `_check(versions)`: the folders, the registration and both retained installers.
+    /// Checks the folders, the registration and both retained installers.
     fn check(&self, versions: &[&Version]) -> CodedResult<()> {
         let marker = self.live.join("sylvia-portable.json");
         if directory_identity(&self.live)? != self.live_identity
@@ -410,7 +401,6 @@ impl InstalledReplacement {
         verify_artifact(&self.artifacts.join("previous-installer/artifact.verified"), &self.previous)
     }
 
-    /// `_save(phase)`.
     fn save(&self, phase: &str) -> CodedResult<()> {
         let mut row = JsonMap::new();
         row.insert("format_version".into(), 1.into());
@@ -420,7 +410,6 @@ impl InstalledReplacement {
         super::faults::receipt("installed.atomic_receipt", &self.journal, &Json::Object(row))
     }
 
-    /// `_phase()`.
     fn phase(&self) -> CodedResult<String> {
         let row = bounded_json(&checked_file(&self.journal, 4096)?, MANIFEST_LIMIT)?;
         let keys = ["format_version", "phase", "version", "previous_version"];
@@ -443,7 +432,6 @@ impl InstalledReplacement {
         valid.ok_or_else(|| update_error("invalid_journal", "Installed recovery needs reconciliation."))
     }
 
-    /// `_matches(manifest)`.
     fn matches(&self, manifest: &Manifest) -> CodedResult<bool> {
         for row in &manifest.files {
             if !file_matches(&self.live.join(&row.path), row)? {
@@ -453,8 +441,8 @@ impl InstalledReplacement {
         Ok(true)
     }
 
-    /// `_mixed_files()`: every known path holds the old file, the new one, or nothing; a
-    /// manual application repair is preserved.
+    /// Every known path holds the old file, the new one, or nothing; a manual application
+    /// repair is preserved.
     fn mixed_files(&self) -> CodedResult<()> {
         let old: BTreeMap<&str, &PayloadFile> =
             self.previous.files.iter().map(|row| (row.path.as_str(), row)).collect();
@@ -478,7 +466,6 @@ impl InstalledReplacement {
         Ok(())
     }
 
-    /// `prepare()`.
     pub fn prepare(&mut self) -> CodedResult<()> {
         self.check(&[&self.previous.version])?;
         if present(&self.journal) {
@@ -500,9 +487,8 @@ impl InstalledReplacement {
         self.save(phase::PREPARED)
     }
 
-    /// `_retire(source, keep, directory, processes_exited)`: move each file only `source`
-    /// has into `directory`, by a verified copy first (the two folders may be on different
-    /// volumes), then unlink the original.
+    /// Moves each file only `source` has into `directory`, by a verified copy first (the two
+    /// folders may be on different volumes), then unlinks the original.
     fn retire(
         &self,
         source: &Manifest,
@@ -566,7 +552,6 @@ impl InstalledReplacement {
         Ok(row.get("DisplayVersion").is_some_and(|registered| allowed.contains(registered)))
     }
 
-    /// `apply(processes_exited)`.
     pub fn apply(&mut self, processes_exited: &dyn Fn() -> CodedResult<bool>) -> CodedResult<()> {
         self.check(&[&self.previous.version, &self.manifest.version])?;
         if ![phase::PREPARED, phase::APPLYING, phase::AWAITING_RESTART].contains(&self.phase()?.as_str()) {
@@ -630,7 +615,6 @@ impl InstalledReplacement {
         self.save(phase::ROLLED_BACK)
     }
 
-    /// `confirm()`.
     pub fn confirm(&mut self) -> CodedResult<()> {
         self.check(&[&self.manifest.version])?;
         if ![phase::AWAITING_RESTART, phase::CONFIRMED].contains(&self.phase()?.as_str()) {
@@ -692,9 +676,8 @@ mod tests {
         assert!(registry_text(REG_SZ, &wide(&pairs)).is_some(), "a surrogate pair is one character");
     }
 
-    /// Each registry shape of `generate_helper_vectors.py`, written to a scratch current-user
-    /// key with `reg import` exactly as the generator wrote it, then read through the real
-    /// registry calls: the result must be Python's `WindowsRegistration.read`.
+    /// Each registry shape of the helper vectors, written to a scratch current-user key with
+    /// `reg import`, then read through the real registry calls, gives the recorded row.
     #[cfg(windows)]
     #[test]
     fn the_real_registry_reads_like_python() {
@@ -743,7 +726,7 @@ mod tests {
             assert!(imported.status.success(), "{}", String::from_utf8_lossy(&imported.stderr));
             let got =
                 match read_windows_registration(&format!(r"{key}\Uninstall"), &format!(r"{key}\Product")) {
-                    // The row in its own order (Python's dict order), each value as its UTF-16 units.
+                    // The row in its own order, each value as its UTF-16 units.
                     Ok(row) => serde_json::json!({"ok": serde_json::Value::Object(
                         row.iter().map(|(name, units)| (name.clone(), serde_json::json!(units))).collect()
                     )}),

@@ -1,12 +1,10 @@
-//! `application/desktop_update/helper.py`: the packaged two-phase helper
-//! (`sylvia-gm-owner --desktop-update-helper`). It authenticates and acknowledges, waits for
-//! the native parent's commit, waits for the owned processes to exit, applies once and
-//! starts the updated (or restored) app once.
+//! The packaged two-phase helper (`sylvia-gm-owner --desktop-update-helper`). It
+//! authenticates and acknowledges, waits for the native parent's commit, waits for the owned
+//! processes to exit, applies once and starts the updated (or restored) app once.
 //!
 //! Only the packaged public pin supplies trust: there is no command-line, environment or
 //! IPC key override. In this build no key is pinned, so the helper refuses at once with
-//! `trust_not_configured`, as 0.4.1 does. The keyed paths are proven by vectors through
-//! [`main_with`].
+//! `trust_not_configured`. The keyed paths are proven by vectors through [`main_with`].
 
 use super::checkpoint::{acquire_update_data_lock, RESTORE_CONFIRMATION};
 use super::manifest::{bounded_json, KeyRing, Version, APP_VERSION};
@@ -34,7 +32,7 @@ impl Child for std::process::Child {
         match self.try_wait() {
             Ok(Some(status)) => Some(status.code().map_or(1, i64::from)),
             Ok(None) => None,
-            // Python's `Popen.poll()` treats a failed wait as still running.
+            // A failed wait counts as still running.
             Err(_) => None,
         }
     }
@@ -43,17 +41,14 @@ impl Child for std::process::Child {
 /// `launch(executable, arguments)`: start the app, or the error that kept it from starting.
 pub type Launch<'a> = dyn Fn(&Path, &[String]) -> std::io::Result<Box<dyn Child>> + 'a;
 
-/// How the helper probes, starts, waits and reports: Python's `probe=`, `launch=`, `pause=`
-/// and `notify=` keyword arguments.
+/// How the helper probes, starts, waits and reports.
 pub struct Hooks<'a> {
     pub probe: &'a dyn Fn(&Path) -> CodedResult<Json>,
     pub launch: &'a Launch<'a>,
-    /// `pause(0.05)`.
     pub pause: &'a dyn Fn(),
     pub notify: &'a mut dyn FnMut(&str) -> CodedResult<()>,
 }
 
-/// `CREATE_NO_WINDOW`.
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -102,7 +97,6 @@ pub fn probe_owner(executable: &Path) -> CodedResult<Json> {
     bounded_json(&raw, 4096)
 }
 
-/// `launch_app(executable, arguments)`.
 pub fn launch_app(executable: &Path, arguments: &[String]) -> std::io::Result<Box<dyn Child>> {
     if !cfg!(windows) {
         return Err(std::io::Error::new(
@@ -157,7 +151,6 @@ pub fn apply_and_restart(
     holding(lock, || apply_and_restart_locked(prepared, processes_exited, hooks))
 }
 
-/// `_apply_and_restart_locked(...)`.
 pub fn apply_and_restart_locked(
     prepared: &mut PreparedUpdate,
     processes_exited: &dyn Fn() -> CodedResult<bool>,
@@ -210,7 +203,6 @@ pub fn apply_and_restart_locked(
     prepared.confirm(None)
 }
 
-/// `recover_and_restart(prepared, processes, choice, restart_nonce=)`.
 pub fn recover_and_restart(
     prepared: &mut PreparedUpdate,
     processes_exited: &dyn Fn() -> CodedResult<bool>,
@@ -224,7 +216,6 @@ pub fn recover_and_restart(
     holding(lock, || recover_and_restart_locked(prepared, processes_exited, choice, restart_nonce, hooks))
 }
 
-/// `_recover_and_restart_locked(...)`.
 pub fn recover_and_restart_locked(
     prepared: &PreparedUpdate,
     processes_exited: &dyn Fn() -> CodedResult<bool>,
@@ -284,7 +275,7 @@ pub fn recover_and_restart_locked(
     recovery.confirm()
 }
 
-/// `_read(stream)`: one bounded request line.
+/// One bounded request line.
 pub fn read_request(input: &mut dyn BufRead) -> CodedResult<Json> {
     let mut raw = Vec::new();
     input.take(65_537).read_until(b'\n', &mut raw).map_err(|error| os_error(&error))?;
@@ -294,7 +285,7 @@ pub fn read_request(input: &mut dyn BufRead) -> CodedResult<Json> {
     bounded_json(&raw, 65_536)
 }
 
-/// The Python classes with a stable `code` the helper may report (`getattr(error, "code")`).
+/// The error classes with a stable `code` the helper may report.
 const CODED_CLASSES: [&str; 9] = [
     "UpdateError",
     "SchemaIdentityError",
@@ -322,8 +313,8 @@ fn winerror(error: &CodedError) -> Option<i64> {
     rest.rsplit_once("(os error ")?.1.parse().ok()
 }
 
-/// `_failure_code(error)`: a sharing or lock violation is `file_locked`, an access denial
-/// `file_access`, a coded error its own short code, anything else `helper_failed`.
+/// A sharing or lock violation is `file_locked`, an access denial `file_access`, a coded
+/// error its own short code, anything else `helper_failed`.
 pub fn failure_code(error: &CodedError) -> String {
     match winerror(error) {
         Some(32 | 33) => return "file_locked".into(),
@@ -344,16 +335,12 @@ pub fn failure_code(error: &CodedError) -> String {
 /// What [`main_with`] runs with: the trust, the platform and every operating-system edge.
 pub struct Setup<'a, A: ProcessHandles> {
     pub keyring: KeyRing,
-    /// `runtime_identity()["target"]`.
     pub target: String,
-    /// The reply line ending: Python's standard output writes `\r\n` on Windows.
+    /// The reply line ending: `\r\n` on Windows.
     pub newline: &'static str,
-    /// Keep the helper's standard handles out of its children (no Python counterpart:
-    /// Python's `Popen` passes a child only its own handles).
+    /// Keeps the helper's standard handles out of its children, which get only their own.
     pub prepare_children: Box<dyn FnOnce() -> CodedResult<()> + 'a>,
-    /// `WindowsHandles()`.
     pub handles: Box<dyn FnOnce() -> CodedResult<A> + 'a>,
-    /// `presentation_factory()`.
     pub presentation: Box<dyn FnOnce() -> CodedResult<Box<dyn Progress + 'a>> + 'a>,
     pub probe: &'a dyn Fn(&Path) -> CodedResult<Json>,
     pub launch: &'a Launch<'a>,
@@ -362,7 +349,7 @@ pub struct Setup<'a, A: ProcessHandles> {
     pub installed: Option<InstalledHooks>,
 }
 
-/// What `main` holds while it runs, released in Python's `finally` order.
+/// What `main` holds while it runs, released in reverse order of taking.
 struct Held<'a, A: ProcessHandles> {
     processes: Option<OwnedProcesses<A>>,
     prepared: Option<PreparedUpdate>,
