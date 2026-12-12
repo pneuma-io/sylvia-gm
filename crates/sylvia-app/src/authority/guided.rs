@@ -49,6 +49,7 @@ use sylvia_domain::interview_contribution::{
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::model_capability::model_guidance_payload_sha256;
 use sylvia_domain::package_library::{campaign_setting_entries, canonical_json_bytes, PackageLockRecord};
+use sylvia_domain::session::ContentKind;
 
 use sylvia_domain::session::{
     builder_dm_handoff_payload_sha256, campaign_plan_payload_sha256, BuilderDMHandoff,
@@ -217,7 +218,7 @@ async fn guided_answer_value(
     let context = store.call(move |store| store.session_context(&session)).await?;
     let Some(state) = context.messages.iter().rev().find(|message| {
         message.kind() == SessionMessageKind::Evidence
-            && message.content().get("kind") == Some(&Json::String("campaign_interview_state".into()))
+            && message.content_kind() == Some(ContentKind::CampaignInterviewState)
     }) else {
         return Ok(None);
     };
@@ -880,7 +881,7 @@ pub async fn finalize_campaign_construction(
     };
     let guided = builder_context.messages.iter().any(|message| {
         message.kind() == SessionMessageKind::Evidence
-            && message.content().get("kind") == Some(&Json::String("campaign_interview_state".into()))
+            && message.content_kind() == Some(ContentKind::CampaignInterviewState)
     });
     if !guided {
         let settled = super::construction_handoff::Settled {
@@ -1145,7 +1146,7 @@ pub async fn start_interview_builder_chat(
         .rev()
         .find(|message| {
             message.kind() == SessionMessageKind::Evidence
-                && message.content().get("kind") == Some(&Json::from("campaign_interview_state"))
+                && message.content_kind() == Some(ContentKind::CampaignInterviewState)
         })
         .and_then(|message| message.content().get("current_step").cloned());
     if launch.purpose == "plan" && current_step == Some(Json::from("participants")) {
@@ -1254,7 +1255,7 @@ fn interview_current_step(messages: &[sylvia_domain::session::SessionMessage]) -
         .rev()
         .find(|message| {
             message.kind() == SessionMessageKind::Evidence
-                && message.content().get("kind") == Some(&Json::from("campaign_interview_state"))
+                && message.content_kind() == Some(ContentKind::CampaignInterviewState)
         })
         .map(|message| message.content().get("current_step").cloned().unwrap_or(Json::Null))
 }

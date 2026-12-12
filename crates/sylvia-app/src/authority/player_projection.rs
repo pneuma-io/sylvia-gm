@@ -19,6 +19,7 @@ use sylvia_domain::authority::{
     WriterRole,
 };
 use sylvia_domain::json_read::python_text;
+use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -213,7 +214,6 @@ fn interruption_saved_changes(
 ) -> Result<bool, ActionError> {
     let mut action_ids: BTreeSet<String> = interruption.last_action_id.iter().cloned().collect();
     let failed = Json::from(interruption.failed_attempt_id.as_str());
-    let kind_of = |content: &JsonMap| content.get("kind").and_then(Json::as_str).map(str::to_owned);
     let int_of = |value: Option<&Json>| match value {
         Some(Json::Number(number)) => number.as_i64(),
         _ => None,
@@ -221,14 +221,14 @@ fn interruption_saved_changes(
     for context in store.campaign_session_contexts(&snapshot.state.campaign_id, &[])? {
         let messages = &context.messages;
         let terminal = messages.iter().find(|message| {
-            kind_of(message.content()).as_deref() == Some("session_attempt_terminal")
+            message.content_kind() == Some(ContentKind::SessionAttemptTerminal)
                 && message.content().get("attempt_id") == Some(&failed)
         });
         let basis = messages.iter().find(|message| {
             let input = message.kind() == SessionMessageKind::User
                 || matches!(
-                    kind_of(message.content()).as_deref(),
-                    Some("campaign_start" | "player_action_response")
+                    message.content_kind(),
+                    Some(ContentKind::CampaignStart | ContentKind::PlayerActionResponse)
                 );
             input
                 && (message.content().get("attempt_id") == Some(&failed)
@@ -248,7 +248,7 @@ fn interruption_saved_changes(
         let next_input = |message: &&sylvia_domain::session::SessionMessage| {
             message.sequence() > basis.sequence()
                 && (message.kind() == SessionMessageKind::User
-                    || kind_of(message.content()).as_deref() == Some("player_action_response"))
+                    || message.content_kind() == Some(ContentKind::PlayerActionResponse))
         };
         let start = int_of(basis.content().get("canonical_start_sequence"));
         let end = messages
@@ -283,7 +283,7 @@ fn interruption_saved_changes(
         );
         action_ids.extend(messages.iter().filter_map(|message| {
             let content = message.content();
-            (kind_of(content).as_deref() == Some("provider_mechanics_action_contract")
+            (message.content_kind() == Some(ContentKind::ProviderMechanicsActionContract)
                 && content.get("basis_message_id") == Some(&Json::from(basis.message_id())))
             .then(|| content.get("action_id").and_then(Json::as_str).map(str::to_owned))
             .flatten()
@@ -487,7 +487,7 @@ fn project(
         // A turn that stopped to ask the player says why, so the question can.
         let terminal = contexts.iter().flat_map(|context| &context.messages).find(|message| {
             let content = message.content();
-            content.get("kind").and_then(Json::as_str) == Some("session_attempt_terminal")
+            message.content_kind() == Some(ContentKind::SessionAttemptTerminal)
                 && content.get("attempt_id").and_then(Json::as_str)
                     == Some(interruption.failed_attempt_id.as_str())
         });

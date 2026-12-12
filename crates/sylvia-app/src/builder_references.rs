@@ -21,6 +21,7 @@ use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::holds;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{campaign_setting_entries, canonical_json_bytes, PackageCandidate};
+use sylvia_domain::session::ContentKind;
 
 use sylvia_domain::json_read::{is_set, list_items, member, optional_member, python_text};
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
@@ -465,12 +466,9 @@ pub fn capture_content_references<O: ReferenceOwner>(
 /// originating campaign. Python's set membership test hashes the tool name, so an unhashable
 /// one is its `TypeError`.
 pub fn launch_references(context: &SessionContext) -> DomainResult<Option<JsonMap>> {
-    let kind_is = |content: &JsonMap, kind: &str| {
-        content.get("kind").is_some_and(|value| same_value(value, &Json::from(kind)))
-    };
     for message in &context.messages {
         if message.kind() == SessionMessageKind::Evidence
-            && kind_is(message.content(), "builder_launch_context")
+            && message.content_kind() == Some(ContentKind::BuilderLaunchContext)
         {
             return Ok(message.content().get("references").and_then(Json::as_object).cloned());
         }
@@ -478,7 +476,9 @@ pub fn launch_references(context: &SessionContext) -> DomainResult<Option<JsonMa
     let tools = Json::Array(vec![Json::from("select_builder_ruleset"), Json::from("select_builder_setting")]);
     for message in context.messages.iter().rev() {
         let content = message.content();
-        if message.kind() != SessionMessageKind::Evidence || !kind_is(content, "builder_tool_result") {
+        if message.kind() != SessionMessageKind::Evidence
+            || message.content_kind() != Some(ContentKind::BuilderToolResult)
+        {
             continue;
         }
         let tool_name = content.get("tool_name").unwrap_or(&Json::Null);
