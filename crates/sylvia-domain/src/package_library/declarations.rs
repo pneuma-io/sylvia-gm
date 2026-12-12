@@ -157,7 +157,7 @@ fn member(value: &Json, names: &[&str]) -> DomainResult<bool> {
     Ok(value.as_str().is_some_and(|text| names.contains(&text)))
 }
 
-/// A Python `int` that is not a `bool`.
+/// A JSON integer, never a boolean.
 fn int_value(value: &Json) -> Option<i128> {
     match value {
         Json::Number(number) if number.is_i64() => number.as_i64().map(i128::from),
@@ -166,7 +166,6 @@ fn int_value(value: &Json) -> Option<i128> {
     }
 }
 
-/// `_content_sources(value, authorities=..., label=...)`.
 fn content_sources(
     value: &Json,
     authorities: &BTreeSet<String>,
@@ -261,7 +260,6 @@ const LINK_FIELDS: &[&str] = &[
     "ui_surfaces",
 ];
 
-/// `_content_links(value)`.
 fn content_links(value: &Json) -> DomainResult<ContentLinks> {
     let links = object(value, "Content inclusion links")?;
     exact_keys(links, LINK_FIELDS, "Content inclusion links")?;
@@ -288,7 +286,6 @@ fn content_links(value: &Json) -> DomainResult<ContentLinks> {
     })
 }
 
-/// `parse_campaign_setting_knowledge_bytes(value)`.
 pub fn parse_campaign_setting_knowledge_bytes(bytes: &[u8]) -> DomainResult<CampaignSettingKnowledge> {
     if bytes.len() > CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT {
         return Err(value("Campaign Setting knowledge is too large"));
@@ -355,7 +352,6 @@ pub fn parse_campaign_setting_knowledge_bytes(bytes: &[u8]) -> DomainResult<Camp
     })
 }
 
-/// `validate_campaign_setting_knowledge_links(manifest, knowledge)`.
 pub fn validate_campaign_setting_knowledge_links(
     manifest: &PackageManifest,
     knowledge: &CampaignSettingKnowledge,
@@ -375,12 +371,10 @@ pub fn validate_campaign_setting_knowledge_links(
 const RESOLUTIONS: &[&str] =
     &["not_applicable", "engine_family", "engine_specialized", "hybrid", "gm_adjudicated", "unsupported"];
 
-/// `parse_gameplay_support_bytes(value)`.
 pub fn parse_gameplay_support_bytes(bytes: &[u8]) -> DomainResult<GameplaySupport> {
     if bytes.len() > GAMEPLAY_SUPPORT_BYTE_LIMIT {
         return Err(value("Gameplay support declarations are too large"));
     }
-    // Python calls `parse_canonical_json_bytes(value)` with its default label.
     let parsed_json = parse_canonical_json_bytes(bytes, DEFAULT_LABEL, JsonShapeLimits::NONE)?;
     let parsed = object(&parsed_json, "Gameplay support declarations")?;
     validate_content_shape("gameplay_support", &parsed_json, Some(GAMEPLAY_SUPPORT_PATH))?;
@@ -701,7 +695,7 @@ pub fn parse_content_declarations_bytes(bytes: &[u8]) -> DomainResult<PackageCon
     })
 }
 
-/// `json.dumps(sorted(values)[:8])`.
+/// The first eight values, sorted, as a JSON list.
 fn detail(values: &BTreeSet<&str>) -> String {
     let first: Vec<Json> = values.iter().take(8).map(|value| Json::from(*value)).collect();
     json::dumps(&Json::Array(first), Dump::DEFAULT)

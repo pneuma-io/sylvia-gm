@@ -7,10 +7,10 @@ python-comments crates/sylvia-agent 572
 python-comments crates/sylvia-app 1204
 python-comments crates/sylvia-base 2
 python-comments crates/sylvia-compare 0
-python-comments crates/sylvia-domain 358
-python-comments crates/sylvia-engine 283
+python-comments crates/sylvia-domain 78
+python-comments crates/sylvia-engine 87
 python-comments crates/sylvia-owner 23
-python-comments crates/sylvia-provider 842
+python-comments crates/sylvia-provider 837
 python-comments crates/sylvia-store 837
 python-comments xtask 22
 python-comments tests 12
@@ -20,8 +20,8 @@ history-comments crates/sylvia-agent 75
 history-comments crates/sylvia-app 187
 history-comments crates/sylvia-base 9
 history-comments crates/sylvia-compare 1
-history-comments crates/sylvia-domain 28
-history-comments crates/sylvia-engine 18
+history-comments crates/sylvia-domain 12
+history-comments crates/sylvia-engine 16
 history-comments crates/sylvia-owner 1
 history-comments crates/sylvia-provider 183
 history-comments crates/sylvia-store 53
@@ -36,10 +36,10 @@ name-only-docs crates/sylvia-agent 181
 name-only-docs crates/sylvia-app 318
 name-only-docs crates/sylvia-base 4
 name-only-docs crates/sylvia-compare 1
-name-only-docs crates/sylvia-domain 149
-name-only-docs crates/sylvia-engine 112
+name-only-docs crates/sylvia-domain 4
+name-only-docs crates/sylvia-engine 3
 name-only-docs crates/sylvia-owner 6
-name-only-docs crates/sylvia-provider 235
+name-only-docs crates/sylvia-provider 234
 name-only-docs crates/sylvia-store 345
 name-only-docs xtask 5
 
@@ -48,7 +48,7 @@ json-maps crates/sylvia-agent 1771
 json-maps crates/sylvia-app 1875
 json-maps crates/sylvia-base 12
 json-maps crates/sylvia-compare 81
-json-maps crates/sylvia-domain 367
+json-maps crates/sylvia-domain 365
 json-maps crates/sylvia-engine 189
 json-maps crates/sylvia-owner 720
 json-maps crates/sylvia-provider 561
@@ -56,13 +56,13 @@ json-maps crates/sylvia-store 574
 json-maps xtask 5
 
 # error-class-names: Python exception class names given to errors (with_error_type) outside tests
-error-class-names crates/sylvia-agent 121
+error-class-names crates/sylvia-agent 120
 error-class-names crates/sylvia-app 3
 error-class-names crates/sylvia-base 4
 error-class-names crates/sylvia-domain 1
 error-class-names crates/sylvia-engine 1
-error-class-names crates/sylvia-owner 31
-error-class-names crates/sylvia-provider 3
+error-class-names crates/sylvia-owner 30
+error-class-names crates/sylvia-provider 2
 error-class-names crates/sylvia-store 10
 
 # lint-allows: #[allow(...)] instead of #[expect(..., reason = "...")]

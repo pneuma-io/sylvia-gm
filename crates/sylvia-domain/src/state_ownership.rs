@@ -1,4 +1,4 @@
-//! `domain/state_ownership.py`: package-lock rules for mutable state namespace ownership.
+//! Package-lock rules for mutable state namespace ownership.
 
 /// `owner_matches_package_lock(package_ids, namespace, owner_package_id)`: whether one recorded
 /// owner is compatible with an exact package lock.

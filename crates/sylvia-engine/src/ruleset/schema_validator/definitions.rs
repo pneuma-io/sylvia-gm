@@ -9,7 +9,6 @@ use sylvia_base::yaml::Data;
 
 use super::common::*;
 
-/// `_definition_table(definitions, path)`.
 fn definition_table(definitions: &[(Data, Data)], path: &str) -> Option<Vec<(Data, Data)>> {
     let mut parts = path.split('.');
     if parts.next() != Some("definitions") || !path.contains('.') {
@@ -44,7 +43,6 @@ const DEFINITION_SCHEMA_FIELDS: &[&str] = &[
 const DEFINITION_SCHEMA_TYPES: &[&str] =
     &["string", "integer", "number", "boolean", "object", "array", "null"];
 
-/// `_schema_value_matches(value, expected)`.
 fn schema_value_matches(value: &Data, expected: Option<&Data>) -> bool {
     let Some(Data::Str(expected)) = expected else { return false };
     match expected.as_str() {
@@ -63,7 +61,6 @@ fn is_plain_number(value: Option<&Data>) -> bool {
     matches!(value, Some(Data::Int(_) | Data::Float(_)))
 }
 
-/// `_validate_definition_schema(schema, label=label)`.
 pub(super) fn validate_definition_schema(schema: &[(Data, Data)], label: &str) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let as_data = Data::Dict(schema.to_vec());
@@ -173,7 +170,7 @@ pub(super) fn validate_definition_schema(schema: &[(Data, Data)], label: &str) -
     Ok(errors)
 }
 
-/// `==` as `item == previous` evaluates it: a float compares by value (NaN unequal).
+/// Equality as the duplicate check evaluates it: a float compares by value (NaN unequal).
 fn plain_eq(a: &Data, b: &Data) -> bool {
     match (a, b) {
         (Data::Float(x), Data::Float(y)) => x == y,
@@ -181,7 +178,6 @@ fn plain_eq(a: &Data, b: &Data) -> bool {
     }
 }
 
-/// `_validate_definition_value(value, schema, label=label)`.
 fn validate_definition_value(value: &Data, schema: &Data, label: &str) -> EngineResult<Errors> {
     let expected = schema.get_str("type");
     if !schema_value_matches(value, expected) {
@@ -287,7 +283,6 @@ fn is_discriminated(schema: &[(Data, Data)]) -> bool {
     contains(schema, "discriminator") || contains(schema, "variants")
 }
 
-/// `_validate_definition_row_schema(schema, label=label)`.
 fn validate_definition_row_schema(schema: &[(Data, Data)], label: &str) -> EngineResult<Errors> {
     let as_data = Data::Dict(schema.to_vec());
     if !is_discriminated(schema) {
@@ -333,7 +328,6 @@ fn validate_definition_row_schema(schema: &[(Data, Data)], label: &str) -> Engin
     Ok(errors)
 }
 
-/// `_validate_definition_row(row, schema, label=label)`.
 fn validate_definition_row(row: &Data, schema: &[(Data, Data)], label: &str) -> EngineResult<Errors> {
     let schema_data = Data::Dict(schema.to_vec());
     if !is_discriminated(schema) {
@@ -368,7 +362,6 @@ fn validate_definition_row(row: &Data, schema: &[(Data, Data)], label: &str) -> 
     validate_definition_value(&Data::Dict(payload), variant_schema, label)
 }
 
-/// `_validate_definition_row_schemas(definitions, schemas)`.
 pub(super) fn validate_definition_row_schemas(
     definitions: &[(Data, Data)],
     schemas: &[(Data, Data)],
@@ -405,7 +398,6 @@ pub(super) fn validate_definition_row_schemas(
     Ok(errors)
 }
 
-/// `_validate_definition_lookups(owners, definitions, definition_row_schemas)`.
 pub(super) fn validate_definition_lookups(
     owners: &[(String, Data, Data)],
     definitions: &[(Data, Data)],

@@ -7,6 +7,11 @@
 //! ends with a blank line (`\r\r`, `\n\n` or `\r\n\r\n`), and each such block is decoded line by
 //! line per the SSE specification. Data left without a closing blank line at the end of the
 //! stream yields no event.
+//!
+//! The SDK decodes lazily: each event is handled before the next line is read, so a line that
+//! is not UTF-8 fails the stream only after the events before it, and not at all if one of them
+//! ends the stream (`[DONE]`, an error). [`SseDecoder::feed`] keeps that order: its events come
+//! first and a failure, if any, last.
 
 use crate::json_value::Malformed;
 use sylvia_base::Json;
@@ -57,6 +62,9 @@ fn strip_line_ending(line: &[u8]) -> &[u8] {
     }
 }
 
+/// One decoded event, or the line that is not UTF-8, which ends the stream.
+pub type Decoded = Result<ServerSentEvent, Malformed>;
+
 /// `SSEDecoder` with `_aiter_chunks`.
 #[derive(Debug, Default)]
 pub struct SseDecoder {
@@ -73,8 +81,9 @@ impl SseDecoder {
         Self::default()
     }
 
-    /// Feed one piece of bytes as received; returns the events completed by it.
-    pub fn feed(&mut self, piece: &[u8]) -> Result<Vec<ServerSentEvent>, Malformed> {
+    /// Feed one piece of bytes as received; returns the events completed by it, in order, ending
+    /// with the failure if a line is not UTF-8.
+    pub fn feed(&mut self, piece: &[u8]) -> Vec<Decoded> {
         let mut events = Vec::new();
         for line in split_lines_keep(piece) {
             self.pending.extend_from_slice(line);
@@ -83,33 +92,38 @@ impl SseDecoder {
                 || self.pending.ends_with(b"\r\n\r\n")
             {
                 let block = std::mem::take(&mut self.pending);
-                self.decode_block(&block, &mut events)?;
+                if !self.decode_block(&block, &mut events) {
+                    break;
+                }
             }
         }
-        Ok(events)
+        events
     }
 
     /// The end of the byte stream: a final block without its blank line is still decoded line by
     /// line, which completes an event only if it contains an empty line.
-    pub fn finish(&mut self) -> Result<Vec<ServerSentEvent>, Malformed> {
+    pub fn finish(&mut self) -> Vec<Decoded> {
         let mut events = Vec::new();
         if !self.pending.is_empty() {
             let block = std::mem::take(&mut self.pending);
-            self.decode_block(&block, &mut events)?;
+            self.decode_block(&block, &mut events);
         }
-        Ok(events)
+        events
     }
 
-    fn decode_block(&mut self, block: &[u8], events: &mut Vec<ServerSentEvent>) -> Result<(), Malformed> {
+    /// Decodes a block's lines until one is not UTF-8; false after that failure.
+    fn decode_block(&mut self, block: &[u8], events: &mut Vec<Decoded>) -> bool {
         // chunk.splitlines(): the same separators, endings removed.
         for raw in split_lines_keep(block) {
-            let line = std::str::from_utf8(strip_line_ending(raw))
-                .map_err(|error| Malformed(format!("'utf-8' codec can't decode bytes: {error}")))?;
-            if let Some(event) = self.decode(line) {
-                events.push(event);
+            match std::str::from_utf8(strip_line_ending(raw)) {
+                Ok(line) => events.extend(self.decode(line).map(Ok)),
+                Err(error) => {
+                    events.push(Err(Malformed(format!("'utf-8' codec can't decode bytes: {error}"))));
+                    return false;
+                }
             }
         }
-        Ok(())
+        true
     }
 
     /// `SSEDecoder.decode(line)`.
@@ -242,10 +256,89 @@ mod tests {
     #[test]
     fn decodes_events_across_pieces() {
         let mut decoder = SseDecoder::new();
-        assert!(decoder.feed(b"data: {\"a\"").unwrap().is_empty());
-        let events = decoder.feed(b":1}\n\ndata: [DONE]\n\n").unwrap();
+        assert!(decoder.feed(b"data: {\"a\"").is_empty());
+        let events: Vec<_> =
+            decoder.feed(b":1}\n\ndata: [DONE]\n\n").into_iter().map(Result::unwrap).collect();
         assert_eq!(events.len(), 2);
         assert_eq!(events[0].data, "{\"a\":1}");
         assert_eq!(stream_item(&events[1]).unwrap(), StreamItem::Done);
+    }
+
+    #[test]
+    fn events_before_a_bad_line_come_first() {
+        let decoded = SseDecoder::new().feed(b"data: [DONE]\n\ndata: \xff\n\n");
+        assert_eq!(decoded.len(), 2);
+        assert_eq!(stream_item(decoded[0].as_ref().unwrap()).unwrap(), StreamItem::Done);
+        assert!(decoded[1].is_err());
+    }
+
+    mod properties {
+        use super::super::*;
+        use proptest::prelude::*;
+        use proptest::sample::Index;
+
+        /// Bytes from the pieces of an event stream, with any line endings and bytes that are not
+        /// UTF-8. A cut inside `\r\r\n` ends a block early (the SDK splits each piece into lines
+        /// on its own), but the lines decoded, and so the events, are the same.
+        fn stream() -> impl Strategy<Value = Vec<u8>> {
+            let token = prop::sample::select(vec![
+                &b"data: "[..],
+                b"data:",
+                b"event: ",
+                b"id: ",
+                b"retry: ",
+                b":",
+                b"x",
+                b"12",
+                b"{\"a\":1}",
+                b"[DONE]",
+                b"\n",
+                b"\r",
+                b"\r\n",
+                b"\n\n",
+                "é".as_bytes(),
+                "\u{1f600}".as_bytes(),
+                b"\0",
+                b"\xff",
+            ]);
+            prop::collection::vec(token, 0..60).prop_map(|tokens| tokens.concat())
+        }
+
+        fn cut(bytes: &[u8], cuts: &[Index]) -> Vec<Vec<u8>> {
+            let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(bytes.len() + 1)).collect();
+            points.extend([0, bytes.len()]);
+            points.sort_unstable();
+            points.dedup();
+            points.windows(2).map(|pair| bytes[pair[0]..pair[1]].to_vec()).collect()
+        }
+
+        /// Everything a decoder yields for these pieces, up to and including a failure.
+        fn decode(pieces: &[Vec<u8>]) -> Vec<Decoded> {
+            let mut decoder = SseDecoder::new();
+            let mut out: Vec<Decoded> = pieces.iter().flat_map(|piece| decoder.feed(piece)).collect();
+            out.extend(decoder.finish());
+            if let Some(failed) = out.iter().position(Result::is_err) {
+                out.truncate(failed + 1);
+            }
+            out
+        }
+
+        proptest! {
+            #[test]
+            fn events_do_not_depend_on_the_cuts(bytes in stream(), cuts in prop::collection::vec(any::<Index>(), 0..24)) {
+                prop_assert_eq!(decode(&cut(&bytes, &cuts)), decode(std::slice::from_ref(&bytes)));
+            }
+
+            #[test]
+            fn done_does_not_depend_on_the_cuts(bytes in stream(), cuts in prop::collection::vec(any::<Index>(), 0..24)) {
+                let mut whole = DoneTracker::default();
+                whole.observe(&bytes);
+                let mut pieces = DoneTracker::default();
+                for piece in cut(&bytes, &cuts) {
+                    pieces.observe(&piece);
+                }
+                prop_assert_eq!(pieces.done, whole.done);
+            }
+        }
     }
 }

@@ -19,9 +19,7 @@ use serde_json::json;
 use sylvia_base::text::{casefold, repr};
 use sylvia_base::{Json, JsonMap};
 
-/// `PACKAGE_HOST_CONTRACT`.
 pub const PACKAGE_HOST_CONTRACT: i64 = 1;
-/// `PACKAGE_RUNTIME_FORMAT`.
 pub const PACKAGE_RUNTIME_FORMAT: i64 = 1;
 pub const ENGINE_FEATURE_SPATIAL_MUTATION: &str = "spatial_mutation.v1";
 pub const ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY: &str = "spatial_path_moving_entity.v1";
@@ -30,7 +28,6 @@ pub const ENGINE_FEATURE_SHOT_EFFECTS: &str = "shot_effects.v1";
 pub const ENGINE_FEATURE_PANEL_WORKSPACES: &str = "panel_workspaces.v1";
 pub const ENGINE_FEATURE_TACTICAL_GRID: &str = "tactical_grid.v1";
 
-/// `SUPPORTED_ENGINE_FEATURES`.
 pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "spatial_circle_overlap.v1",
     "spatial_circle_route.v1",
@@ -71,7 +68,6 @@ const UI_RENDERERS: &[&str] = &[
     "piece_table",
 ];
 const UI_PLACEMENTS: &[&str] = &["docked", "floating", "window"];
-/// `TACTICAL_UI_DYNAMIC_SELECTIONS`.
 pub const TACTICAL_UI_DYNAMIC_SELECTIONS: &[&str] = &[
     "actor",
     "zone",
@@ -87,11 +83,10 @@ pub const TACTICAL_UI_DYNAMIC_SELECTIONS: &[&str] = &[
 /// The coordinate map's cast choice: the spell a player picks from the selected actor's
 /// `castable_spells`, and the slot that spell may use.
 pub const CAST_CHOICE_SELECTIONS: &[&str] = &["spell", "slot"];
-/// `NETWORK_UI_DYNAMIC_SELECTIONS`.
 pub const NETWORK_UI_DYNAMIC_SELECTIONS: &[&str] =
     &["actor", "node", "link", "route_step", "remote_function", "declared_action"];
-/// `UI_DYNAMIC_SELECTIONS`: the union of the tactical and network selections. Python keeps a
-/// `frozenset`; this lists the tactical selections, then the network-only ones.
+/// The union of the tactical and network selections: the tactical ones, then the network-only
+/// ones.
 pub const UI_DYNAMIC_SELECTIONS: &[&str] = &[
     "actor",
     "zone",
@@ -109,7 +104,7 @@ pub const UI_DYNAMIC_SELECTIONS: &[&str] = &[
     "remote_function",
 ];
 
-/// `_UI_RENDERER_SELECTIONS[renderer]`.
+/// The dynamic selections a UI renderer may declare, or `None` for an unknown renderer.
 fn renderer_selections(renderer: &str) -> Option<&'static [&'static str]> {
     Some(match renderer {
         "piece_table" => &["piece"],
@@ -122,7 +117,7 @@ fn renderer_selections(renderer: &str) -> Option<&'static [&'static str]> {
     })
 }
 
-/// `value` when it is a Python `int` (not a `bool` and not a float), at any JSON size.
+/// `value` as an integer, never a boolean or a float, at any JSON size.
 fn python_int(value: &Json) -> Option<i128> {
     match value {
         Json::Number(number) if number.is_i64() => number.as_i64().map(i128::from),
@@ -160,8 +155,8 @@ pub struct ToolDeclaration {
     pub writers: Vec<String>,
 }
 
-/// One prompt fragment or UI surface (`SurfaceDeclaration`). Prompt fragments use only the
-/// identity and capability; the other fields keep Python's defaults.
+/// One prompt fragment or UI surface. Prompt fragments use only the identity and capability;
+/// the other fields keep their defaults.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SurfaceDeclaration {
     pub identity: String,
@@ -180,7 +175,7 @@ pub struct SurfaceDeclaration {
 }
 
 impl SurfaceDeclaration {
-    /// `SurfaceDeclaration(identity, capability)` with Python's defaults.
+    /// A surface with only an identity and a capability, every other field at its default.
     pub fn plain(identity: String, capability: String) -> Self {
         Self {
             identity,
@@ -213,7 +208,7 @@ pub struct ParticipantArtifactDeclaration {
 }
 
 impl ParticipantArtifactDeclaration {
-    /// `ParticipantArtifactDeclaration(...)` with Python's checks, in Python's order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn new(
         kind: &Json,
         schema_id: &Json,
@@ -271,13 +266,12 @@ pub struct PackageManifest {
 }
 
 impl PackageManifest {
-    /// `(package_id, version, content_sha256)`.
+    /// The package's identity: id, version and content SHA-256.
     pub fn identity(&self) -> (&str, &str, &str) {
         (&self.package_id, &self.version, &self.content_sha256)
     }
 }
 
-/// `_validate_mechanical_inventory_declaration(inventory, package_id)`.
 fn validate_mechanical_inventory(inventory: &JsonMap, package_id: &str) -> DomainResult<()> {
     if inventory.len() != 4
         || !["format", "state", "surface_id", "tools"].iter().all(|k| inventory.contains_key(*k))
@@ -311,10 +305,10 @@ fn validate_mechanical_inventory(inventory: &JsonMap, package_id: &str) -> Domai
     Ok(())
 }
 
-/// The outcome of the `try` block in `_validate_character_update_declaration`.
+/// How the character-update declaration's checks stopped.
 enum Bookkeeping {
     Raise(DomainError),
-    /// `KeyError`, `TypeError` or `AttributeError`, which Python turns into "malformed".
+    /// A missing member or a value of the wrong type: a malformed declaration.
     Caught,
 }
 
@@ -324,7 +318,6 @@ impl From<DomainError> for Bookkeeping {
     }
 }
 
-/// `_validate_character_update_declaration(schema, package_id)`.
 fn validate_character_update_declaration(schema: &JsonMap, package_id: &str) -> DomainResult<()> {
     const MARKER: &str = "x-sylvia-gm-character-update";
     let annotation = schema.get("x-sylvia-gm-inventory");
@@ -373,9 +366,8 @@ fn names_list(value: &Json, names: &[&str]) -> bool {
     })
 }
 
-/// The `try` body of `_validate_character_update_declaration`. Every value is read as the JSON
-/// type the declaration must have; one of another type is a malformed declaration, as Python's
-/// `except (KeyError, TypeError, AttributeError)` made it (`differences.md` VD3).
+/// The checks of a character-update declaration. Every value is read as the JSON type the
+/// declaration must have; one of another type is a malformed declaration (`differences.md` VD3).
 fn character_update_body(schema: &JsonMap, package_id: &str) -> Result<(), Bookkeeping> {
     let schema_json = Json::Object(schema.clone());
     let target = &schema["x-sylvia-gm-character-update"];
@@ -390,8 +382,8 @@ fn character_update_body(schema: &JsonMap, package_id: &str) -> Result<(), Bookk
     let item = schema_member(updates, "items")?;
     let item_properties = schema_member(item, "properties")?;
     let fields = schema_member(item_properties, "fields")?;
-    // Python evaluates this `or` chain left to right and stops at the first true test, so a
-    // later operand that would raise is only reached when every earlier one is false.
+    // These tests run left to right and stop at the first true one, so a later operand that
+    // would fail is only reached when every earlier one is false.
     let malformed_shape = type_of(&schema_json)? != Some("object")
         || schema.get("additionalProperties") != Some(&Json::Bool(false))
         || !has_exact_keys(properties, &["updates"])
@@ -447,7 +439,6 @@ fn character_update_body(schema: &JsonMap, package_id: &str) -> Result<(), Bookk
     Ok(())
 }
 
-/// `_validate_inventory_targets(tools, surfaces)`.
 fn validate_inventory_targets(
     tools: &[ToolDeclaration],
     surfaces: &[SurfaceDeclaration],
@@ -488,7 +479,7 @@ fn validate_inventory_targets(
     Ok(())
 }
 
-/// `_surface_source(value, depth=...)`: one bounded owner-projection query.
+/// One bounded owner-projection query.
 fn surface_source(value: &Json, depth: usize) -> DomainResult<JsonMap> {
     if depth > 3 {
         return Err(self::value("UI surface source nesting is too deep"));
@@ -566,7 +557,6 @@ fn distinct<'a>(values: &[&'a Json]) -> Vec<&'a Json> {
     unique
 }
 
-/// `_ui_surface(value, capabilities, tools)`.
 fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> DomainResult<SurfaceDeclaration> {
     let item = object(value, "UI surface")?;
     validate_content_shape("panel_declaration", value, Some("package.json:ui_surfaces"))?;
@@ -789,7 +779,6 @@ const BASE_KEYS: &[&str] = &[
     "content_sha256",
 ];
 
-/// `manifest_from_record(record, format_version=...)`.
 pub fn manifest_from_record(
     record_value: &Json,
     format_version: Option<i64>,

@@ -1,15 +1,14 @@
-//! `domain/ruleset_tests.py`: validate saved scenario data before any disposable campaign is
-//! created.
+//! Validate saved scenario data before any disposable campaign is created.
 //!
-//! Python's `json.loads` reads `NaN`, `Infinity`, `-Infinity` and float literals beyond the
-//! float range (such as `1e999`) as non-finite floats, which the size walk then refuses with
+//! The scenario format reads `NaN`, `Infinity`, `-Infinity` and float literals beyond the float
+//! range (such as `1e999`) as non-finite floats, which the size walk then refuses with
 //! "Scenario values must be finite JSON data.". A Rust JSON value cannot hold them (differences
 //! row 2), so the reader first stands each one in for a text sentinel that no string in the
-//! file equals, and the walk treats that sentinel as Python treats a non-finite float. The walk
-//! runs in Python's order, so the first refusal is Python's too.
+//! file equals, and the walk treats that sentinel as a non-finite float. The walk keeps its
+//! fixed order, so the first refusal is the same.
 //!
 //! Nesting of 128 levels or more is refused when the JSON is read (differences row 4), as
-//! "Scenario file must contain unambiguous UTF-8 JSON.", where Python reports "Scenario data
+//! "Scenario file must contain unambiguous UTF-8 JSON.", where 0.4.1 reported "Scenario data
 //! exceeds the nesting or size limit." up to its own recursion limit.
 
 use crate::content::{validate_content_shape, ContentShapeError};
@@ -19,12 +18,11 @@ use crate::value_ops::py_number_cmp;
 use std::cmp::Ordering;
 use sylvia_base::{Json, JsonMap};
 
-/// `RULESET_TESTS_PATH`.
 pub const RULESET_TESTS_PATH: &str = "tests/scenarios.json";
 /// The scenario file byte limit.
 pub const RULESET_TESTS_BYTE_LIMIT: usize = 2 * 1024 * 1024;
 
-/// `_invalid(path, message)`: an authored field, without echoing submitted content.
+/// An authored field's refusal, without echoing submitted content.
 fn invalid(path: impl Into<String>, message: &str) -> ContentShapeError {
     ContentShapeError::new(vec![RulesetDiagnostic {
         code: "ruleset_tests_invalid".into(),
@@ -87,8 +85,8 @@ pub fn validate_ruleset_tests(value: &Json) -> DomainResult<JsonMap> {
     Ok(suite.clone())
 }
 
-/// The size walk at the top of `validate_ruleset_tests`, in Python's last-in, first-out order.
-/// JSON keys are always text; `non_finite` is the sentinel standing for a non-finite float.
+/// The size walk, last in first out. JSON keys are always text; `non_finite` is the sentinel
+/// standing for a non-finite float.
 fn walk(value: &Json, non_finite: Option<&str>) -> Result<(), ContentShapeError> {
     let mut pending: Vec<(&Json, usize)> = vec![(value, 0)];
     let mut nodes = 0usize;
@@ -109,8 +107,8 @@ fn walk(value: &Json, non_finite: Option<&str>) -> Result<(), ContentShapeError>
     Ok(())
 }
 
-/// `-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?`, Python's JSON number, with a fraction or an
-/// exponent (an integer token is an exact `int` in Python).
+/// Whether `token` is a JSON number with a fraction or an exponent:
+/// `-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?` (an integer token stays an exact integer).
 fn json_float_token(token: &str) -> bool {
     let bytes = token.strip_prefix('-').unwrap_or(token).as_bytes();
     let digits = |at: usize| bytes[at..].iter().take_while(|b| b.is_ascii_digit()).count();
@@ -144,7 +142,7 @@ fn json_float_token(token: &str) -> bool {
 }
 
 /// `text` with every non-finite literal outside strings replaced by `replacement`, and how many
-/// were replaced: `NaN`, `Infinity`, `-Infinity`, and float literals Python reads as infinite.
+/// were replaced: `NaN`, `Infinity`, `-Infinity`, and float literals too large to be finite.
 fn replace_non_finite(text: &str, replacement: &str) -> (String, usize) {
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
@@ -232,7 +230,7 @@ pub fn parse_ruleset_tests(data: &[u8]) -> DomainResult<JsonMap> {
         let value = read(data).map_err(|_| ambiguous())?;
         return validate_ruleset_tests(&value);
     }
-    // Python reads the file whole; any other fault makes it ambiguous before the walk runs.
+    // The file is read whole; any other fault makes it ambiguous before the walk runs.
     let plain = read(with_nulls.as_bytes()).map_err(|_| ambiguous())?;
     let mut strings = std::collections::BTreeSet::new();
     collect_strings(&plain, &mut strings);

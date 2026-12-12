@@ -1,11 +1,11 @@
 //! `parse_content_json_bytes` and `parse_canonical_json_bytes`: strict JSON readers for
 //! package and content files.
 //!
-//! Python reads with `json.loads(object_pairs_hook=<refuse duplicates>,
-//! parse_constant=<refuse NaN/Infinity>)`, optionally bounds the tree's shape, then captures
-//! it. Every failure inside becomes one message, `"{label} is not strict JSON"`.
+//! Each reader refuses duplicate member names and `NaN`/`Infinity`, optionally bounds the
+//! tree's shape, then captures it. Every failure inside becomes one message,
+//! `"{label} is not strict JSON"`.
 //!
-//! Here the value comes from `sylvia_base::json::loads` (Python's integer rules) and a second
+//! Here the value comes from `sylvia_base::json::loads` (exact integers) and a second
 //! pass over the same text refuses a repeated member name at any depth, because
 //! `serde_json::Value` silently keeps the last value of a duplicate.
 
@@ -14,8 +14,8 @@ use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::collections::HashSet;
 use sylvia_base::{json, Json};
 
-/// The optional shape budgets of one strict read. Python requires depth and nodes together
-/// whenever any budget is given.
+/// The optional shape budgets of one strict read. Depth and nodes go together whenever any
+/// budget is given.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct JsonShapeLimits {
     pub maximum_depth: Option<usize>,
@@ -49,10 +49,9 @@ impl JsonShapeLimits {
     }
 }
 
-/// Python's default label.
+/// The default label.
 pub const DEFAULT_LABEL: &str = "Package manifest";
 
-/// `parse_content_json_bytes(value, label=..., maximum_depth=..., ...)`.
 pub fn parse_content_json_bytes(value: &[u8], label: &str, limits: JsonShapeLimits) -> DomainResult<Json> {
     read(value, limits).map_err(|()| DomainError::value(format!("{label} is not strict JSON")))
 }
@@ -74,7 +73,7 @@ fn read(value: &[u8], limits: JsonShapeLimits) -> Result<Json, ()> {
     serde_json::from_str::<UniqueMembers>(text).map_err(drop)?;
     if limits.any() {
         let (Some(maximum_depth), Some(maximum_nodes)) = (limits.maximum_depth, limits.maximum_nodes) else {
-            // "Canonical JSON shape budgets must be paired", raised inside Python's `try`.
+            // Unpaired shape budgets fail inside the read, so with the label's message.
             return Err(());
         };
         preflight_json_shape(&parsed, maximum_depth, maximum_nodes, limits.maximum_object_members)
@@ -83,8 +82,8 @@ fn read(value: &[u8], limits: JsonShapeLimits) -> Result<Json, ()> {
     Ok(parsed)
 }
 
-/// `_preflight_json_shape`: bound a materialised JSON tree. The messages are Python's, though
-/// its only caller replaces them with the label's message.
+/// Bounds a materialised JSON tree. Its only caller replaces these messages with the label's
+/// message.
 pub fn preflight_json_shape(
     value: &Json,
     maximum_depth: usize,
@@ -197,7 +196,7 @@ mod tests {
         assert!(content(r#"{"a":1,"b":{"c":[{"d":1,"d":2}]}}"#).is_err());
         assert!(content(r#"[{"a":1},{"a":1}]"#).is_ok());
         assert_eq!(content(r#"{"a":1,"a":1}"#).unwrap_err().to_string(), "X is not strict JSON");
-        // Escapes are compared after decoding, as Python does.
+        // Escapes are compared after decoding.
         assert!(content(r#"{"a":1,"a":2}"#).is_err());
     }
 

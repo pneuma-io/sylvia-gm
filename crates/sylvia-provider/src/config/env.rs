@@ -78,7 +78,7 @@ impl Environment {
 }
 
 fn surrogate_refusal() -> ConfigFailure {
-    ConfigFailure::python("UnicodeError", "an environment value is not valid UTF-8 (differences.md row 3)")
+    ConfigFailure::NotUtf8Environment("an environment value is not valid UTF-8 (differences.md row 3)".into())
 }
 
 fn str_key(text: &str) -> Data {
@@ -132,13 +132,13 @@ fn coerce_value(env_value: &str, config: &Data, key_parts: &[String]) -> Result<
         Some(Data::Int(_)) => match text::parse_int(env_value) {
             Ok(number) => Ok(Data::Int(number)),
             Err(IntParseError::OutOfRange { .. }) => {
-                Err(ConfigFailure::python("ValueError", text::INT_RANGE_MESSAGE))
+                Err(ConfigFailure::Invalid(text::INT_RANGE_MESSAGE.into()))
             }
-            Err(IntParseError::Invalid(error)) => Err(ConfigFailure::python("ValueError", error.message)),
+            Err(IntParseError::Invalid(error)) => Err(ConfigFailure::Invalid(error.message)),
         },
         Some(Data::Float(_)) => text::parse_float(env_value)
             .map(Data::Float)
-            .map_err(|error| ConfigFailure::python("ValueError", error.message)),
+            .map_err(|error| ConfigFailure::Invalid(error.message)),
         _ => Ok(Data::Str(env_value.to_owned())),
     }
 }
@@ -155,7 +155,7 @@ fn json_loads(text: &str) -> Result<Option<Data>, ConfigFailure> {
                 || message.contains("number out of range")
                 || has_non_finite_literal(text)
             {
-                Err(ConfigFailure::python("ValueError", format!("{message} (differences.md rows 1 and 2)")))
+                Err(ConfigFailure::Invalid(format!("{message} (differences.md rows 1 and 2)")))
             } else {
                 Ok(None)
             }
