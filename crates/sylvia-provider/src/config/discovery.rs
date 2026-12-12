@@ -1,13 +1,11 @@
-//! `config/provider_settings.py`, discovery (D1): `discover_provider_models`, with the bounded
-//! `/models` catalogue (Anthropic's pagination included) and the native capacity probes for
-//! Featherless, LM Studio and Ollama, and `detect_local_providers`.
+//! Model discovery: [`discover_provider_models`], with the bounded `/models` catalogue
+//! (Anthropic's pagination included) and the native capacity probes for Featherless, LM Studio
+//! and Ollama, and [`detect_local_providers`].
 //!
-//! Python opens a short-lived `httpx.Client(timeout=..., follow_redirects=False)` for each step.
-//! Here each step asks a [`ClientFor`] for its client, so tests replay recorded exchanges through
-//! the scripted transport. The headers compared with Python are the ones Sylvia sets. The HTTP
-//! client's own follow differences row 8: `Host` and `Accept` go first as httpx writes them
-//! ([`crate::net::wire_headers`]); `Accept-Encoding`, `Connection` and httpx's `User-Agent` are
-//! not sent.
+//! Each step asks a [`ClientFor`] for a short-lived client that follows no redirects, so tests
+//! replay recorded exchanges through the scripted transport. The recordings compare the headers
+//! Sylvia sets; the client's own follow differences row 8 (`Host` and `Accept` first,
+//! [`crate::net::wire_headers`]; no `Accept-Encoding`, `Connection` or client `User-Agent`).
 
 use super::data::from_json;
 use super::loader::{load_config, provider_credentials};
@@ -24,20 +22,20 @@ use std::sync::Arc;
 use sylvia_base::yaml::data_key_eq;
 use sylvia_base::{text, Json};
 
-/// `_DISCOVERY_RESPONSE_LIMIT`.
+/// The largest response body read.
 const RESPONSE_LIMIT: usize = 32 * 1024 * 1024;
-/// `_DISCOVERY_MODEL_LIMIT`.
+/// The most models one catalogue may list.
 const MODEL_LIMIT: usize = 100_000;
-/// `_DISCOVERY_PAGE_LIMIT`.
+/// The page size asked of a paginated catalogue.
 const PAGE_LIMIT: i64 = 200;
 
-/// `httpx.Client(timeout=seconds, follow_redirects=False)`: the client for one discovery step.
+/// The client for one discovery step, with a timeout in seconds and no redirects followed.
 /// `Err` is the failure building it (a bad proxy variable, a certificate file that can't be read).
 pub type ClientFor = dyn Fn(f64) -> Result<Arc<dyn HttpTransport>, ConfigFailure> + Send + Sync;
 
-/// The product's discovery clients: a new network client per step, configured from the process
-/// environment as `httpx.Client(timeout=..., follow_redirects=False)` is. Building one fails as
-/// httpx does: `ValueError` for a bad proxy variable, otherwise an internal error.
+/// The product's discovery clients: a new network client per step, its proxy read from the
+/// process environment. Building one fails as a refused value for a bad proxy variable,
+/// otherwise as an internal error.
 pub fn network_clients() -> Arc<ClientFor> {
     Arc::new(|seconds: f64| {
         crate::net::NetworkTransport::new(crate::net::ClientSettings::plain(seconds))
@@ -46,14 +44,13 @@ pub fn network_clients() -> Arc<ClientFor> {
     })
 }
 
-/// What failed below a status code: httpx's `HTTPError` (a transport failure) or `ValueError`
-/// (a body that is not JSON).
+/// What failed below a status code: the transport, or a body that is not JSON.
 pub(super) enum Fetch {
     Http,
     Value,
 }
 
-/// One response: the status and the whole body (httpx reads it before `.content`).
+/// One response: the status and the whole body.
 pub(super) struct Reply {
     pub(super) status: u16,
     pub(super) content: Vec<u8>,
@@ -63,7 +60,8 @@ fn config(message: impl Into<String>) -> ConfigFailure {
     ConfigFailure::Config(message.into())
 }
 
-/// `application/x-www-form-urlencoded` with `quote_plus`, as `urllib.parse.urlencode` writes it.
+/// One `application/x-www-form-urlencoded` value: unreserved characters kept, space as `+`,
+/// everything else percent-encoded.
 fn quote_plus(value: &str) -> String {
     let mut out = String::new();
     for byte in value.bytes() {
@@ -76,7 +74,7 @@ fn quote_plus(value: &str) -> String {
     out
 }
 
-/// `client.get/post(url, params=...)`: httpx's URL with the parameters merged into its query.
+/// `url` with `params` as its query, normalised as every request URL is.
 pub(super) fn request_url(url: &str, params: &[(&str, String)]) -> Result<String, ConfigFailure> {
     let query = if params.is_empty() {
         String::new()
@@ -96,9 +94,9 @@ pub(super) async fn fetch(
     request_headers: &[(String, String)],
     body: Option<Vec<u8>>,
 ) -> Result<Reply, Fetch> {
-    // httpx normalises every URL it is given; the catalogue's was already, which is a no-op.
+    // Every request URL is normalised; the catalogue's already was, so this changes nothing.
     let url = normalise(&url).unwrap_or(url);
-    // httpx's client defaults come first. Of those, Sylvia sends only its own `User-Agent`
+    // The client's defaults come first. Of those, Sylvia sends only its own `User-Agent`
     // (differences row 8), unless a configured private header already names one.
     let mut headers: Vec<(String, String)> =
         if request_headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("user-agent")) {
@@ -184,7 +182,7 @@ fn decode_json_bytes(b: &[u8]) -> Option<String> {
     String::from_utf8(b.to_vec()).ok()
 }
 
-/// `_response_document(response)`: a 200 mapping within the size bound, else `None`.
+/// A 200 reply's mapping within the size bound, else `None`.
 fn response_document(reply: &Reply) -> Option<Data> {
     if reply.status != 200 || reply.content.len() > RESPONSE_LIMIT {
         return None;
@@ -192,13 +190,13 @@ fn response_document(reply: &Reply) -> Option<Data> {
     json_document(&reply.content).ok().filter(|document| document.as_dict().is_some())
 }
 
-/// `_native_endpoint(endpoint, suffix)`: a native route beside an OpenAI-compatible `/v1` base.
+/// A native route beside an OpenAI-compatible `/v1` base.
 fn native_endpoint(endpoint: &str, suffix: &str) -> String {
     let base = endpoint.strip_suffix("/v1").unwrap_or(endpoint);
     format!("{}{suffix}", base.trim_end_matches('/'))
 }
 
-/// A Python `int` that is not a `bool`.
+/// An integer, not a boolean.
 pub(super) fn int(value: Option<&Data>) -> Option<i64> {
     match value {
         Some(Data::Int(number)) => Some(*number),
@@ -231,7 +229,7 @@ fn capacity_pairs(capacity: &ResolvedContextCapacity) -> Vec<(&'static str, Data
         .collect()
 }
 
-/// An enabled saved connection: Python's `(base_url, credential, headers, preset_id)`.
+/// An enabled saved connection.
 pub(super) struct Existing {
     pub(super) base_url: String,
     pub(super) credential: String,
@@ -239,8 +237,7 @@ pub(super) struct Existing {
     pub(super) preset_id: &'static str,
 }
 
-/// `_existing_connection(config_path, provider_id, replacing_secrets=...)`: an enabled saved
-/// connection's endpoint, unlocked credential, headers and preset.
+/// An enabled saved connection's endpoint, unlocked credential, headers and preset.
 pub(super) fn existing_connection(
     sources: ConfigSources<'_>,
     config_path: &Path,
@@ -268,7 +265,7 @@ pub(super) fn existing_connection(
     Ok(Some(Existing { base_url: definition.base_url.clone(), credential, headers, preset_id }))
 }
 
-/// `_model_catalog(client, ...)`: the bounded `/models` rows, following Anthropic's pagination.
+/// The bounded `/models` rows, following Anthropic's pagination.
 async fn model_catalog(
     client: &Arc<dyn HttpTransport>,
     endpoint: &str,
@@ -332,7 +329,7 @@ async fn model_catalog(
     Err(Ok(config("Provider model catalog exceeds the supported page bound")))
 }
 
-/// `_merge_featherless_capacity(...)`: the account plan ceiling; the notice when it is unknown.
+/// Featherless: the account plan ceiling; the notice when it is unknown.
 async fn merge_featherless_capacity(
     client: &Arc<dyn HttpTransport>,
     endpoint: &str,
@@ -382,7 +379,7 @@ async fn merge_featherless_capacity(
     None
 }
 
-/// `_lm_studio_capacity_models(...)`: LM Studio's loaded instance contexts and model maxima.
+/// LM Studio's loaded instance contexts and model maxima.
 async fn lm_studio_capacity_models(
     client: &Arc<dyn HttpTransport>,
     endpoint: &str,
@@ -459,7 +456,7 @@ fn or_data(value: Option<&Data>, fallback: Data) -> Data {
     }
 }
 
-/// `_merge_lm_studio_capacity(discovered, native_models)`.
+/// The discovered rows with LM Studio's contexts and maxima merged in.
 fn merge_lm_studio_capacity(
     discovered: Vec<Data>,
     native_models: &[Data],
@@ -560,7 +557,7 @@ fn merge_lm_studio_capacity(
     merged
 }
 
-/// `_merge_ollama_capacity(...)`: Ollama's running context (`/api/ps`) and model maximum
+/// Ollama's running context (`/api/ps`) and model maximum
 /// (`/api/show`) when available.
 async fn merge_ollama_capacity(
     client: &Arc<dyn HttpTransport>,
@@ -640,7 +637,7 @@ async fn merge_ollama_capacity(
     result
 }
 
-/// `discover_provider_models(config_path, ...)`'s arguments, each as Python receives it.
+/// What [`discover_provider_models`] is asked, each field as the owner request gave it.
 #[derive(Debug, Clone)]
 pub struct Discover {
     pub provider_id: Data,
@@ -654,7 +651,7 @@ pub struct Discover {
 }
 
 impl Default for Discover {
-    /// Python's defaults: `query=""`, `offset=0`, `limit=100`, everything else `None`.
+    /// `query` empty, `offset` 0, `limit` 100, everything else `None`.
     fn default() -> Self {
         Self {
             provider_id: Data::None,

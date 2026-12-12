@@ -1,16 +1,13 @@
-//! `config/provider_settings.py`, validation (D2): `validate_provider_model`, one explicit,
-//! bounded agent-compatibility probe. It may make one tiny inference request, and is never run
-//! during an ordinary save or startup.
+//! [`validate_provider_model`]: one explicit, bounded agent-compatibility probe. It may make one
+//! tiny inference request, and is never run during an ordinary save or startup.
 //!
 //! The probe reads `/models`, then streams one tool-calling request in the transport's own shape
-//! and reads it line by line as httpx's `Response.iter_lines()` does: text decoded incrementally
-//! with `errors="replace"`, lines split as `str.splitlines()` splits them. Every reply field is a
+//! and reads it line by line: text decoded incrementally, a bad byte read as U+FFFD, lines split
+//! at every line break Unicode names ([`crate::httpx_text`]). Every reply field is a
 //! safe status, never a provider's response or error text.
 //!
-//! Python's event checks are not all guarded: an unexpected shape there (a string where a
-//! mapping is read, a number where a list is iterated) raises `AttributeError` or `TypeError`,
-//! which the probe's `except (httpx.HTTPError, ValueError)` does not catch. Those reach the owner
-//! as its internal error, and so do they here.
+//! An event of an unexpected shape (a string where a mapping is read, a number where a list is
+//! iterated) is not a probe result: it reaches the owner as an internal error, as in 0.4.1.
 
 use super::data::from_json;
 use super::discovery::{existing_connection, fetch, json_document, ClientFor, Fetch};
@@ -63,8 +60,7 @@ fn json_kind(value: &Data) -> &'static str {
 }
 
 /// The items of a list in a probe reply. A mapping, text or binary data holds none of the objects
-/// the probe reads (Python iterated their keys, characters or bytes, and found none); anything
-/// else is refused.
+/// the probe reads; anything else is refused.
 fn iterate(value: &Data) -> Result<Vec<Data>, ConfigFailure> {
     match value {
         Data::List(items) | Data::Tuple(items) | Data::Set(items) => Ok(items.clone()),
@@ -82,7 +78,7 @@ fn empty_dict() -> Data {
     Data::Dict(Vec::new())
 }
 
-/// The probe request for a transport: the route and the JSON payload, in Python's key order.
+/// The probe request for a transport: the route and the JSON payload, keys in the recorded order.
 fn probe_request(transport: &str, model_id: &str) -> (String, Json) {
     let schema = json!({"type": "object", "properties": {}, "additionalProperties": false});
     match transport {
@@ -139,7 +135,7 @@ fn probe_request(transport: &str, model_id: &str) -> (String, Json) {
     }
 }
 
-/// Whether one stream event shows the probe tool being called, as Python checks it.
+/// Whether one stream event shows the probe tool being called.
 fn saw_tool_call(transport: &str, event: &Data) -> Result<bool, ConfigFailure> {
     let named = |value: Option<&Data>| value.and_then(Data::as_str) == Some(TOOL_NAME);
     match transport {
@@ -207,7 +203,7 @@ fn saw_tool_call(transport: &str, event: &Data) -> Result<bool, ConfigFailure> {
     }
 }
 
-/// `validate_provider_model(config_path, ...)`'s arguments, each as Python receives it.
+/// What [`validate_provider_model`] is asked, each field as the owner request gave it.
 #[derive(Debug, Clone)]
 pub struct Validate {
     pub provider_id: Data,
@@ -234,7 +230,7 @@ impl Default for Validate {
     }
 }
 
-/// The probe's report, in Python's key order.
+/// The probe's report, keys in the recorded order.
 struct Report {
     reachability: &'static str,
     authentication: &'static str,
@@ -399,7 +395,7 @@ pub async fn validate_provider_model(
 enum Probe {
     /// It ran to the end.
     Done,
-    /// It returned the report early, or an httpx error or `ValueError` was caught.
+    /// It returned the report early, or a transport failure or refused value was caught.
     Early,
     /// An exception the probe does not catch.
     Raised(ConfigFailure),
