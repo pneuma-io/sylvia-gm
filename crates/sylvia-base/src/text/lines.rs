@@ -55,7 +55,7 @@ pub fn splitlines_keepends(text: &str) -> Vec<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{splitlines, splitlines_keepends};
+    use super::splitlines_keepends;
 
     #[test]
     fn python_boundaries_kept() {
