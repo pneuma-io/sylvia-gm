@@ -20,7 +20,7 @@
   /** @type {Record<string, [number, number]>} */
   const RIG_PORT = { bolt: [194, 58], rifle: [210, 57], pump: [156, 59] };
   /**
-   * @typedef {Record<string, any>} RigWeapon
+   * @typedef {JsonRecord} RigWeapon
    * @typedef {NonNullable<ReturnType<typeof rigWeaponSnapshot>>} RigSnapshot
    * @typedef {{ kind: string, retained?: boolean, needsCycle?: boolean, chamberAfter?: string, ejected?: string | null }} RigStep
    * @typedef {{ label: string, ms: number, run: (svg: Element) => (Animation | null)[] }} RigPhase
@@ -532,7 +532,7 @@
         : 'Loaded · nothing to queue';
     return { steps, summary };
   }
-  /** @param {Record<string, any> | null | undefined} entity */
+  /** @param {JsonRecord | null | undefined} entity */
   function weaponCardMarkup(entity) {
     const weapon = entity?.weapon;
     if (!weapon || typeof weapon !== 'object') return '';

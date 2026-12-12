@@ -11,7 +11,7 @@
    * @typedef {{ title: string, summary: string, time: string, route: string, steps: TutorialStep[], connection?: boolean }} Lesson
    * @typedef {{ status: string, index: number }} LessonProgress
    * @typedef {{ id: string, index: number, reviewing?: boolean }} ActiveLesson
-   * @typedef {{ document: Document, storage?: Storage, context: () => Record<string, any>,
+   * @typedef {{ document: Document, storage?: Storage, context: () => JsonRecord,
    *   navigate: (route: string) => unknown }} TutorialOptions
    */
   /** @param {string} title @param {string} copy @param {Partial<TutorialStep>} [extra] @returns {TutorialStep} */

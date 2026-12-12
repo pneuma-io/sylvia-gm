@@ -4,13 +4,11 @@
   'use strict';
 
   /**
-   * The projection, its surfaces, saved layout trees and window messages, as the owner and the layout store send them.
-   * @typedef {Record<string, any>} HostJson
    * @typedef {{ campaign_id: string, session_id: string, generation: string }} PanelContext
    * @typedef {{ presentation_sequence: number, playback_sequence: number }} EffectsSequence
    * Shot effects waiting for every panel window that draws them; preparePendingEffects fills in the sequences and
    * window sets before anything reads them.
-   * @typedef {{ context: PanelContext, revision: number, records: HostJson[], start: () => void, playback: number,
+   * @typedef {{ context: PanelContext, revision: number, records: JsonRecord[], start: () => void, playback: number,
    *   workspace: number, required: Set<string>, ready: Set<string> }} PendingEffects
    * @typedef {{ id: string, context: PanelContext, panelId: string, container: HTMLElement, preview?: HTMLElement,
    *   ended?: boolean }} PanelDrag
@@ -94,22 +92,22 @@
       value.generation === context.generation &&
       value.campaign_id === context.campaign_id &&
       value.session_id === context.session_id;
-    const native = (/** @type {string} */ command, /** @type {HostJson} */ args) =>
+    const native = (/** @type {string} */ command, /** @type {JsonRecord} */ args) =>
       window.SylviaHost.using(window.__TAURI__.core.invoke)(command, args);
-    /** @type {(tree: HostJson | null | undefined) => string[]} */
+    /** @type {(tree: JsonRecord | null | undefined) => string[]} */
     const panelIds = (tree) =>
       !tree ? [] : tree.kind === 'tabs' ? tree.panels : [...panelIds(tree.first), ...panelIds(tree.second)];
     const ownerTree = (/** @type {string} */ windowId) =>
       windowId === 'sidebar'
         ? layout?.sidebar
-        : layout?.windows.find((/** @type {HostJson} */ item) => item.id === windowId)?.tree;
+        : layout?.windows.find((/** @type {JsonRecord} */ item) => item.id === windowId)?.tree;
     const owns = (/** @type {string} */ windowId, /** @type {string} */ panelId) =>
       panelIds(ownerTree(windowId)).includes(panelId);
     // The browser WebUI manages detached panels as in-page windows; the native host keeps its own path.
     const browserWindows = () => !child && !window.__TAURI__ && Boolean(window.__sylviaBrowserInvoke);
     const floatingShown = () => browserWindows() && !window.matchMedia?.('(max-width: 760px)').matches;
     const frameOf = (/** @type {string} */ windowId) =>
-      layout?.windows.find((/** @type {HostJson} */ item) => item.id === windowId)?.frame || null;
+      layout?.windows.find((/** @type {JsonRecord} */ item) => item.id === windowId)?.frame || null;
     const minimized = (/** @type {string} */ windowId) => Boolean(frameOf(windowId)?.minimized);
 
     // The visible game area below the WebUI bar and above the window dock.
@@ -154,7 +152,7 @@
 
     // Window order, back to front. 'main' is the game view; windows behind it are fully covered.
     function syncStack() {
-      const ids = (layout?.windows || []).map((/** @type {HostJson} */ item) => item.id);
+      const ids = (layout?.windows || []).map((/** @type {JsonRecord} */ item) => item.id);
       stack = stack.filter((id) => id === 'main' || ids.includes(id));
       if (!stack.includes('main')) stack.unshift('main');
       ids.forEach((/** @type {string} */ id) => {
@@ -202,9 +200,9 @@
       );
     }
 
-    /** @param {string} windowId @param {HostJson} patch */
+    /** @param {string} windowId @param {JsonRecord} patch */
     function setFrame(windowId, patch, rerender = true) {
-      const index = layout?.windows.findIndex((/** @type {HostJson} */ item) => item.id === windowId);
+      const index = layout?.windows.findIndex((/** @type {JsonRecord} */ item) => item.id === windowId);
       if (!context || loadingLayout || index == null || index < 0) return;
       layout = store.change({
         type: 'frame',
@@ -242,7 +240,7 @@
       readinessTimer = null;
     }
 
-    /** @param {HostJson} packet */
+    /** @param {JsonRecord} packet */
     function receiveEffects(packet) {
       const currentRevision = effects.snapshot().revision;
       if (!packet || packet.revision < currentRevision) return false;
@@ -256,7 +254,7 @@
         childReady.playback_sequence === childPrepared.playback_sequence);
 
     // Only small presentation state is compared; the projection itself advances at render boundaries.
-    /** @param {HostJson} value */
+    /** @param {JsonRecord} value */
     function presentationKey(value) {
       const preferences = value.effects?.preferences || effects.preferences();
       return JSON.stringify([
@@ -272,7 +270,7 @@
       ]);
     }
 
-    /** @returns {HostJson} */
+    /** @returns {JsonRecord} */
     function workspacePayload() {
       if (!child && layout && state.characterInspection && !state.panelProjection?.loading) {
         layout = store.change({ type: 'inspection', value: state.characterInspection });
@@ -290,7 +288,7 @@
       };
     }
 
-    /** @param {HostJson[]} records */
+    /** @param {JsonRecord[]} records */
     function childEffectOwners(records) {
       // In-page windows draw in this document, so no separate window has to report readiness.
       if (browserWindows()) return new Set();
@@ -304,27 +302,27 @@
       const effectPanels = new Set(
         surfaces
           .filter(
-            (/** @type {HostJson} */ surface) =>
+            (/** @type {JsonRecord} */ surface) =>
               ['tactical_grid', 'coordinate_map'].includes(surface.renderer) && mapIds.has(surface.data?.map?.id),
           )
-          .map((/** @type {HostJson} */ surface) => surface.id),
+          .map((/** @type {JsonRecord} */ surface) => surface.id),
       );
-      /** @type {(tree: HostJson | null | undefined) => string[]} */
+      /** @type {(tree: JsonRecord | null | undefined) => string[]} */
       const renderedPanels = (tree) => {
         if (!tree) return [];
         if (tree.kind === 'split') return [...renderedPanels(tree.first), ...renderedPanels(tree.second)];
         const available = tree.panels.filter((/** @type {string} */ id) => {
-          const surface = surfaces.find((/** @type {HostJson} */ item) => item.id === id);
+          const surface = surfaces.find((/** @type {JsonRecord} */ item) => item.id === id);
           return surface && visible(surface);
         });
         return available.length ? [available.includes(tree.active) ? tree.active : available[0]] : [];
       };
       return new Set(
         (layout?.windows || [])
-          .filter((/** @type {HostJson} */ item) =>
+          .filter((/** @type {JsonRecord} */ item) =>
             renderedPanels(item.tree).some((panelId) => effectPanels.has(panelId)),
           )
-          .map((/** @type {HostJson} */ item) => item.id),
+          .map((/** @type {JsonRecord} */ item) => item.id),
       );
     }
 
@@ -389,7 +387,8 @@
         .then(async () => {
           if (captured ? !sameContext(captured) : context !== null) return;
           const windows =
-            layout?.windows.map((/** @type {HostJson} */ { id, title, placement }) => ({ id, title, placement })) || [];
+            layout?.windows.map((/** @type {JsonRecord} */ { id, title, placement }) => ({ id, title, placement })) ||
+            [];
           const result = await native('sync_panel_windows', {
             context: captured,
             windows: captured ? windows : [],
@@ -469,7 +468,7 @@
       };
     }
 
-    /** @param {HostJson} projection */
+    /** @param {JsonRecord} projection */
     function activate(projection) {
       if (child) return layout;
       if (!projection || !state.activeSessionId || state.activeSessionRole !== 'dm') {
@@ -501,17 +500,17 @@
       });
       if (!browserWindows()) returnWindowsInline();
       else
-        layout.windows.forEach((/** @type {HostJson} */ item, /** @type {number} */ index) => {
+        layout.windows.forEach((/** @type {JsonRecord} */ item, /** @type {number} */ index) => {
           if (!item.frame) layout = store.change({ type: 'frame', windowId: item.id, frame: defaultFrame(index) });
         });
       state.characterInspection ||= layout.inspection;
       state.tacticalViewScenes ||= {};
       projection.surfaces
         .filter(
-          (/** @type {HostJson} */ surface) =>
+          (/** @type {JsonRecord} */ surface) =>
             ['tactical_grid', 'coordinate_map'].includes(surface.renderer) && surface.data?.map,
         )
-        .forEach((/** @type {HostJson} */ surface) => {
+        .forEach((/** @type {JsonRecord} */ surface) => {
           const scene = `${surface.id}:${surface.data.map.id || surface.id}`;
           if (state.tacticalViewScenes[surface.id] !== scene) {
             state.tacticalViews[surface.id] = {
@@ -532,7 +531,7 @@
     }
 
     // Start fresh effects after replacement panels have had a paint opportunity.
-    /** @param {HostJson} projection @param {() => void} start */
+    /** @param {JsonRecord} projection @param {() => void} start */
     function presentEffects(projection, start) {
       if (projection?.loading) return false;
       if (child) {
@@ -628,7 +627,7 @@
       await publishRegistered(options);
     }
 
-    /** @param {HostJson} command */
+    /** @param {JsonRecord} command */
     function changed(command) {
       if (child) return request('layout', command);
       if (!context) return;
@@ -645,7 +644,7 @@
       render();
     }
 
-    /** @param {HostJson} patch */
+    /** @param {JsonRecord} patch */
     function configureEffects(patch) {
       if (child) return request('effects-configure', patch);
       effects.configure(patch);
@@ -668,7 +667,7 @@
       void publish().catch(status);
     }
 
-    /** @param {HostJson} surface @param {HostJson} view */
+    /** @param {JsonRecord} surface @param {JsonRecord} view */
     function saveView(surface, view) {
       const mapId = `${surface.id}:${surface.data.map.id || surface.id}`;
       const safe = {
@@ -686,7 +685,7 @@
       }
     }
 
-    /** @param {string} surfaceId @param {HostJson} patch */
+    /** @param {string} surfaceId @param {JsonRecord} patch */
     function choose(surfaceId, patch) {
       if (child) {
         void request('selection', { surfaceId, patch }).catch(status);
@@ -699,9 +698,9 @@
     /** @param {string} surfaceId */
     function reveal(surfaceId) {
       if (child) return request('reveal', { surfaceId, focus: state.crossSurfaceFocus });
-      if (!context || !state.panelProjection.surfaces.some((/** @type {HostJson} */ item) => item.id === surfaceId))
+      if (!context || !state.panelProjection.surfaces.some((/** @type {JsonRecord} */ item) => item.id === surfaceId))
         return;
-      /** @type {(tree: HostJson | null | undefined) => string | null} */
+      /** @type {(tree: JsonRecord | null | undefined) => string | null} */
       const find = (tree) =>
         !tree
           ? null
@@ -711,7 +710,8 @@
               : null
             : find(tree.first) || find(tree.second);
       if (layout.hidden.includes(surfaceId)) layout = store.change({ type: 'show', panelId: surfaceId });
-      const windowId = layout.windows.find((/** @type {HostJson} */ item) => owns(item.id, surfaceId))?.id || 'sidebar';
+      const windowId =
+        layout.windows.find((/** @type {JsonRecord} */ item) => owns(item.id, surfaceId))?.id || 'sidebar';
       const groupId = find(ownerTree(windowId));
       if (groupId) changed({ type: 'tab', groupId, panelId: surfaceId });
       if (windowId !== 'sidebar') raise(windowId);
@@ -724,7 +724,7 @@
           .catch(status);
     }
 
-    /** @param {string} method @param {HostJson} args */
+    /** @param {string} method @param {JsonRecord} args */
     function request(method, args) {
       if (!child) throw new Error('Only panel windows forward requests.');
       const requestId = crypto.randomUUID();
@@ -745,7 +745,7 @@
       });
     }
 
-    /** @param {HostJson} message */
+    /** @param {JsonRecord} message */
     async function handleMessage(message) {
       if (!sameContext(message.context)) return;
       const payload = message.payload;
@@ -771,7 +771,7 @@
       let result = null,
         error = null;
       try {
-        if (!layout?.windows.some((/** @type {HostJson} */ item) => item.id === message.window_id)) {
+        if (!layout?.windows.some((/** @type {JsonRecord} */ item) => item.id === message.window_id)) {
           throw new Error('This panel window is no longer active.');
         }
         const args = payload.args;
@@ -784,11 +784,11 @@
           changed(args);
         } else if (payload.method === 'reveal') {
           const physical = state.panelProjection.surfaces.find(
-            (/** @type {HostJson} */ item) => item.id === args.focus?.surfaceId,
+            (/** @type {JsonRecord} */ item) => item.id === args.focus?.surfaceId,
           );
           if (
             ['tactical_grid', 'coordinate_map'].includes(physical?.renderer) &&
-            physical.data.entities.some((/** @type {HostJson} */ item) => item.id === args.focus.entityId)
+            physical.data.entities.some((/** @type {JsonRecord} */ item) => item.id === args.focus.entityId)
           ) {
             state.crossSurfaceFocus = { surfaceId: physical.id, entityId: args.focus.entityId };
           }
@@ -796,7 +796,7 @@
         } else if (payload.method === 'selection' || payload.method === 'view') {
           if (!owns(message.window_id, args.surfaceId)) throw new Error('This panel has moved.');
           const surface = state.panelProjection.surfaces.find(
-            (/** @type {HostJson} */ item) => item.id === args.surfaceId,
+            (/** @type {JsonRecord} */ item) => item.id === args.surfaceId,
           );
           if (!surface) throw new Error('The panel is unavailable.');
           if (payload.method === 'view') {
@@ -833,7 +833,7 @@
       initialized = true;
       const listen = window.__TAURI__.event.listen;
       if (child) {
-        await listen('panel-window-reply', (/** @type {{ payload: HostJson }} */ { payload }) => {
+        await listen('panel-window-reply', (/** @type {{ payload: JsonRecord }} */ { payload }) => {
           if (!sameContext(payload.context)) return;
           const waiter = pending.get(payload.request_id);
           if (!waiter) return;
@@ -842,7 +842,7 @@
           if (payload.error) waiter.reject(new Error(payload.error));
           else waiter.resolve(payload.result);
         });
-        await listen('panel-workspace', (/** @type {{ payload: HostJson }} */ { payload }) => {
+        await listen('panel-workspace', (/** @type {{ payload: JsonRecord }} */ { payload }) => {
           if (!sameContext(payload.context) || payload.window_id !== child.window_id) return;
           const value = payload.payload;
           if (value.effects_update) {
@@ -886,8 +886,10 @@
           status(value.busy ? 'Sylvia is working…' : '');
           state.tacticalViewScenes ||= {};
           value.projection.surfaces
-            .filter((/** @type {HostJson} */ surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
-            .forEach((/** @type {HostJson} */ surface) => {
+            .filter((/** @type {JsonRecord} */ surface) =>
+              ['tactical_grid', 'coordinate_map'].includes(surface.renderer),
+            )
+            .forEach((/** @type {JsonRecord} */ surface) => {
               const scene = `${surface.id}:${surface.data.map.id || surface.id}`;
               if (state.tacticalViewScenes[surface.id] !== scene) {
                 state.tacticalViews[surface.id] = {
@@ -944,13 +946,13 @@
         });
         await native('panel_window_message', { context, payload: { type: 'ready' } });
       } else {
-        await listen('panel-window-message', (/** @type {{ payload: HostJson }} */ { payload }) => {
+        await listen('panel-window-message', (/** @type {{ payload: JsonRecord }} */ { payload }) => {
           void handleMessage(payload).catch(status);
         });
-        await listen('panel-window-closed', (/** @type {{ payload: HostJson }} */ { payload }) => {
+        await listen('panel-window-closed', (/** @type {{ payload: JsonRecord }} */ { payload }) => {
           if (sameContext(payload.context)) changed({ type: 'close-window', windowId: payload.window_id });
         });
-        await listen('panel-window-placement', (/** @type {{ payload: HostJson }} */ { payload }) => {
+        await listen('panel-window-placement', (/** @type {{ payload: JsonRecord }} */ { payload }) => {
           if (sameContext(payload.context)) {
             layout = store.change({ type: 'placement', windowId: payload.window_id, placement: payload.placement });
           }
@@ -959,7 +961,7 @@
       }
     }
 
-    /** @param {HostJson | null | undefined} tree @param {HostJson[]} surfaces @returns {string} */
+    /** @param {JsonRecord | null | undefined} tree @param {JsonRecord[]} surfaces @returns {string} */
     function treeMarkup(tree, surfaces, floatable = false) {
       if (!tree) return '';
       if (tree.kind === 'split') {
@@ -979,12 +981,12 @@
       }
       const available = tree.panels
         .map((/** @type {string} */ id) => surfaces.find((item) => item.id === id))
-        .filter((/** @type {HostJson} */ surface) => surface && visible(surface));
+        .filter((/** @type {JsonRecord} */ surface) => surface && visible(surface));
       if (!available.length) return '';
-      const selected = available.find((/** @type {HostJson} */ item) => item.id === tree.active) || available[0];
+      const selected = available.find((/** @type {JsonRecord} */ item) => item.id === tree.active) || available[0];
       const tabs = available
         .map(
-          (/** @type {HostJson} */ surface) =>
+          (/** @type {JsonRecord} */ surface) =>
             `<button type="button" class="ruleset-panel-tab" ` +
             `role="tab" aria-controls="panel-${escape(surface.id)}" tabindex="${surface.id === selected.id ? '0' : '-1'}" ` +
             `draggable="true" data-workspace-panel="${escape(surface.id)}" data-workspace-tab="${escape(tree.id)}" ` +
@@ -1009,10 +1011,10 @@
     }
 
     // One chip per declared panel with its real placement; choosing a chip reveals that panel.
-    /** @param {HostJson} current @param {HostJson[]} surfaces */
+    /** @param {JsonRecord} current @param {JsonRecord[]} surfaces */
     function stripMarkup(current, surfaces) {
       const shown = new Set();
-      (function collect(/** @type {HostJson | null | undefined} */ tree) {
+      (function collect(/** @type {JsonRecord | null | undefined} */ tree) {
         if (!tree) return;
         if (tree.kind === 'split') {
           collect(tree.first);
@@ -1021,8 +1023,8 @@
         }
         const available = tree.panels
           .map((/** @type {string} */ id) => surfaces.find((item) => item.id === id))
-          .filter((/** @type {HostJson} */ surface) => surface && visible(surface));
-        const selected = available.find((/** @type {HostJson} */ item) => item.id === tree.active) || available[0];
+          .filter((/** @type {JsonRecord} */ surface) => surface && visible(surface));
+        const selected = available.find((/** @type {JsonRecord} */ item) => item.id === tree.active) || available[0];
         if (selected) shown.add(selected.id);
       })(ownerTree('sidebar'));
       /** @type {Record<string, string>} */
@@ -1042,7 +1044,7 @@
           .map((surface) => {
             const placement = current.hidden.includes(surface.id)
               ? 'hidden'
-              : current.windows.some((/** @type {HostJson} */ item) => owns(item.id, surface.id))
+              : current.windows.some((/** @type {JsonRecord} */ item) => owns(item.id, surface.id))
                 ? 'window'
                 : shown.has(surface.id)
                   ? 'shown'
@@ -1059,7 +1061,7 @@
       );
     }
 
-    /** @param {HostJson} projection */
+    /** @param {JsonRecord} projection */
     function markup(projection) {
       clearDropPreview();
       const current = activate(projection);
@@ -1087,14 +1089,14 @@
           `<button type="button" data-panel-preference="original">Use Ruleset's original layout</button>` +
           current.windows
             .map(
-              (/** @type {HostJson} */ item) =>
+              (/** @type {JsonRecord} */ item) =>
                 `<button type="button" data-panel-close-window="${escape(item.id)}">` +
                 `${escape(item.title)}: return panels to sidebar</button>`,
             )
             .join('') +
           current.hidden
             .map((/** @type {string} */ id) => {
-              const surface = projection.surfaces.find((/** @type {HostJson} */ item) => item.id === id);
+              const surface = projection.surfaces.find((/** @type {JsonRecord} */ item) => item.id === id);
               return surface
                 ? `<button type="button" data-panel-show="${escape(id)}">Show ${escape(surface.title || id)}</button>`
                 : '';
@@ -1106,7 +1108,7 @@
         browserWindows() && !floatingShown()
           ? current.windows
               .map(
-                (/** @type {HostJson} */ item) =>
+                (/** @type {JsonRecord} */ item) =>
                   `<div class="floating-panel-inline" data-floating-inline="${escape(item.id)}">` +
                   `${treeMarkup(item.tree, projection.surfaces)}</div>`,
               )
@@ -1127,10 +1129,10 @@
       );
     }
 
-    /** @param {HostJson} item @param {HostJson[]} surfaces */
+    /** @param {JsonRecord} item @param {JsonRecord[]} surfaces */
     function windowTitle(item, surfaces) {
       // The filter drops panels missing from the projection.
-      const shown = /** @type {HostJson[]} */ (
+      const shown = /** @type {JsonRecord[]} */ (
         panelIds(item.tree)
           .map((id) => surfaces.find((surface) => surface.id === id))
           .filter((surface) => surface && visible(surface))
@@ -1139,7 +1141,7 @@
     }
 
     // In-page windows plus the dock that keeps every one of them reachable over the game view.
-    /** @param {HostJson} current @param {HostJson[]} surfaces */
+    /** @param {JsonRecord} current @param {JsonRecord[]} surfaces */
     function floatingMarkup(current, surfaces) {
       if (!current.windows.length) return '';
       syncStack();
@@ -1150,12 +1152,12 @@
           `title="Bring the game view to the front">Game view</button>`,
       ];
       const windows = current.windows
-        .map((/** @type {HostJson} */ item, /** @type {number} */ index) => {
+        .map((/** @type {JsonRecord} */ item, /** @type {number} */ index) => {
           const title = windowTitle(item, surfaces),
             id = escape(item.id),
             state = windowState(item.id);
           // The window's one panel, if it holds exactly one (false or undefined otherwise: no icon).
-          const only = /** @type {HostJson | undefined} */ (
+          const only = /** @type {JsonRecord | undefined} */ (
             panelIds(item.tree).length === 1 && surfaces.find((surface) => surface.id === panelIds(item.tree)[0])
           );
           dock.push(
@@ -1199,20 +1201,20 @@
     /** @param {string} panelId */
     function menu(panelId) {
       const surfaces = state.panelProjection.surfaces;
-      const surface = surfaces.find((/** @type {HostJson} */ item) => item.id === panelId);
+      const surface = surfaces.find((/** @type {JsonRecord} */ item) => item.id === panelId);
       if (!surface) return;
       const menuContext = { ...context };
-      /** @type {Array<[string, HostJson]>} */
+      /** @type {Array<[string, JsonRecord]>} */
       const destinations = [
         ['Return to sidebar', { windowId: 'sidebar' }],
         ...(floatingShown()
-          ? /** @type {Array<[string, HostJson]>} */ ([['Float in its own window', { windowId: 'new' }]])
+          ? /** @type {Array<[string, JsonRecord]>} */ ([['Float in its own window', { windowId: 'new' }]])
           : []),
       ];
       for (const item of surfaces) {
         if (item.id === panelId || layout.hidden.includes(item.id)) continue;
         const windowId =
-          layout.windows.find((/** @type {HostJson} */ entry) => owns(entry.id, item.id))?.id || 'sidebar';
+          layout.windows.find((/** @type {JsonRecord} */ entry) => owns(entry.id, item.id))?.id || 'sidebar';
         for (const [position, label] of [
           ['tab', 'Tab with'],
           ['left', 'Left of'],
@@ -1257,7 +1259,7 @@
 
     // Render a real panel preview for the browser's native drag image. It is visible while
     // captured, then removed on the next task; no duplicate panel receives events or state.
-    /** @param {DragEvent} event @param {Element} button @param {HostJson} surface */
+    /** @param {DragEvent} event @param {Element} button @param {JsonRecord} surface */
     function dragPreview(event, button, surface) {
       const rect = /** @type {Element} */ (button.closest('.panel-tab-group')).getBoundingClientRect();
       const preview = document.createElement('div');
@@ -1476,7 +1478,7 @@
       /** @type {NodeListOf<DataElement>} */ (document.querySelectorAll('[data-floating-window]')).forEach(
         (element) => {
           const index = layout.windows.findIndex(
-            (/** @type {HostJson} */ item) => item.id === element.dataset.floatingWindow,
+            (/** @type {JsonRecord} */ item) => item.id === element.dataset.floatingWindow,
           );
           if (index < 0) return;
           const frame = clampFrame(layout.windows[index].frame || defaultFrame(index));
@@ -1608,7 +1610,7 @@
         });
         button.addEventListener('dragstart', (event) => {
           const surface = state.panelProjection.surfaces.find(
-            (/** @type {HostJson} */ item) => item.id === button.dataset.workspacePanel,
+            (/** @type {JsonRecord} */ item) => item.id === button.dataset.workspacePanel,
           );
           if (!context || !surface) {
             event.preventDefault();

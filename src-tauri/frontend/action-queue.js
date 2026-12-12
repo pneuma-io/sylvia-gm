@@ -26,10 +26,10 @@
   const { releaseQueuedSend, submitInput } = lateBound('SylviaPlayLoop', ['releaseQueuedSend', 'submitInput']);
   // ---- End of imports ----
   /**
-   * @typedef {Record<string, any>} QueueStep
-   * @typedef {Record<string, any> & { steps: QueueStep[] }} ActionQueue
-   * @typedef {Record<string, any>} PanelSurface
-   * @typedef {Record<string, any>} PanelAction
+   * @typedef {JsonRecord} QueueStep
+   * @typedef {JsonRecord & { steps: QueueStep[] }} ActionQueue
+   * @typedef {JsonRecord} PanelSurface
+   * @typedef {JsonRecord} PanelAction
    * @typedef {{ step_id: string, source: unknown, selection: unknown }} IntendedStep
    * @typedef {{ sequence_id: string | null, version: number }} QueueExpected
    * @typedef {{ campaignId: string, sessionId: string, current: () => boolean, check: () => void }} QueueContext
@@ -78,7 +78,7 @@
       })),
     };
   }
-  /** @param {Record<string, any> | null | undefined} projection */
+  /** @param {JsonRecord | null | undefined} projection */
   function queueProjection(projection) {
     if (!projection || projection.loading) {
       state.actionSequence = null;
@@ -140,7 +140,7 @@
     queueProjectionSources.set(result, nativePanelProjection(projection));
     return result;
   }
-  /** @param {Record<string, any> | null | undefined} projection */
+  /** @param {JsonRecord | null | undefined} projection */
   function nativePanelProjection(projection) {
     return queueProjectionSources.get(projection) || projection;
   }
@@ -332,7 +332,7 @@
         Array.isArray(surface.data?.entities) ? surface.data.entities : [],
       );
       const target = entities.find(
-        (/** @type {Record<string, any>} */ entity) => entity.id === id || entity.participant_ref === id,
+        (/** @type {JsonRecord} */ entity) => entity.id === id || entity.participant_ref === id,
       );
       return target?.display?.label || target?.name || id;
     };

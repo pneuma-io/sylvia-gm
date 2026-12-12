@@ -116,8 +116,6 @@
   const { applySidebarWidth } = lateBound('SylviaShell', ['applySidebarWidth']);
   // ---- End of imports ----
   /**
-   * The panel projection, its surfaces, actions and entities, and the commands built from them, as the owner sends them.
-   * @typedef {Record<string, any>} GameJson
    * An element of the rendered panels: a section, details, select, input or button the markup below writes, with the
    * data attributes it sets. The elements found from it are panel elements too.
    * @typedef {{ dataset: Record<string, string>, open: boolean, checked: boolean,
@@ -128,7 +126,7 @@
    * @typedef {{ summary?: boolean, attribute?: string, value?: string | null }} MapToolFocus
    * @typedef {{ attribute: string, value: string | null }} AttributeFocus
    * A panel action button on screen, with its declared action and its check key.
-   * @typedef {{ button: PanelElement, surface: GameJson, action: GameJson, actor: string, piece: string, key: string }} ActionButton
+   * @typedef {{ button: PanelElement, surface: JsonRecord, action: JsonRecord, actor: string, piece: string, key: string }} ActionButton
    * @typedef {{ label?: string, value?: string, match?: string }} AskField
    */
 
@@ -148,7 +146,7 @@
         render: (projection = state.panelProjection) => renderRulesetPanelProjection(projection),
         dispatch: dispatchPanelWindowRequest,
         selection: applyPanelSelection,
-        visible: (/** @type {GameJson} */ surface) =>
+        visible: (/** @type {JsonRecord} */ surface) =>
           !['encounter', 'inventory'].includes(surface.renderer) || Boolean(panelContent(surface)),
         busy: () => selectedSessionIsWorking() || campaignDisplayPending(),
         // A rejected panel request arrives as the host's error; show only the owner's words.
@@ -176,7 +174,7 @@
       const effects = gamePanels().effects;
       document.querySelectorAll?.('[data-shot-overlay]').forEach((overlay) => {
         const surfaceId = overlay.closest('[data-panel-id]')?.dataset.panelId;
-        const surface = state.panelProjection?.surfaces.find((/** @type {GameJson} */ item) => item.id === surfaceId);
+        const surface = state.panelProjection?.surfaces.find((/** @type {JsonRecord} */ item) => item.id === surfaceId);
         const dimensions = surface && tacticalDimensions(surface.data);
         overlay.innerHTML = dimensions
           ? effects.frame(surface.data.map.id, (/** @type {unknown} */ point) => tacticalWorldPoint(point, dimensions))
@@ -211,7 +209,7 @@
     );
   }
   /**
-   * @param {GameJson | null | undefined} projection
+   * @param {JsonRecord | null | undefined} projection
    * @returns {RenderScope | null}
    */
   function panelRenderScope(projection) {
@@ -356,7 +354,7 @@
     });
   }
   // Extra windows submit the same declared panel commands through the currently selected main session.
-  /** @param {string} method @param {GameJson} args @param {GameJson} scope */
+  /** @param {string} method @param {JsonRecord} args @param {JsonRecord} scope */
   async function dispatchPanelWindowRequest(method, args, scope) {
     const current = () =>
       scope.current() &&
@@ -461,7 +459,7 @@
     }
     const sources =
       method === 'player_action_availability'
-        ? args.requests?.map((/** @type {GameJson} */ request) => request.source)
+        ? args.requests?.map((/** @type {JsonRecord} */ request) => request.source)
         : [{ kind: 'panel', surface_id: args.surface_id }];
     if (
       !Array.isArray(sources) ||
@@ -477,8 +475,8 @@
     }
     if (method === 'queue_panel_action') {
       const action = state.panelProjection?.surfaces
-        .find((/** @type {GameJson} */ surface) => surface.id === args.surface_id)
-        ?.actions?.find((/** @type {GameJson} */ action) => action.id === args.panel_action_id);
+        .find((/** @type {JsonRecord} */ surface) => surface.id === args.surface_id)
+        ?.actions?.find((/** @type {JsonRecord} */ action) => action.id === args.panel_action_id);
       if (!action || action.available === false) throw new Error('This declared panel action is unavailable.');
       return appendQueuedAction(
         {
@@ -492,16 +490,17 @@
     return state.bridge[method](args);
   }
   function panelWindowBridge() {
-    const request = (/** @type {string} */ method, /** @type {GameJson} */ args) => gamePanels().request(method, args);
+    const request = (/** @type {string} */ method, /** @type {JsonRecord} */ args) =>
+      gamePanels().request(method, args);
     return {
       snapshot: () => request('snapshot', {}),
       campaign_panels: () => request('campaign_panels', {}),
-      player_action_availability: (/** @type {GameJson} */ command) => request('player_action_availability', command),
-      preview_panel_action: (/** @type {GameJson} */ command) => request('preview_panel_action', command),
-      queue_panel_action: (/** @type {GameJson} */ command) => request('queue_panel_action', command),
-      queue_weapon_reload: (/** @type {GameJson} */ command) => request('queue_weapon_reload', command),
-      queue_sequence_operation: (/** @type {GameJson} */ command) => request('queue_sequence_operation', command),
-      panel_action_receipt: (/** @type {GameJson} */ command) => request('panel_action_receipt', command),
+      player_action_availability: (/** @type {JsonRecord} */ command) => request('player_action_availability', command),
+      preview_panel_action: (/** @type {JsonRecord} */ command) => request('preview_panel_action', command),
+      queue_panel_action: (/** @type {JsonRecord} */ command) => request('queue_panel_action', command),
+      queue_weapon_reload: (/** @type {JsonRecord} */ command) => request('queue_weapon_reload', command),
+      queue_sequence_operation: (/** @type {JsonRecord} */ command) => request('queue_sequence_operation', command),
+      panel_action_receipt: (/** @type {JsonRecord} */ command) => request('panel_action_receipt', command),
     };
   }
   // Inspection uses only admitted player-visible records and never grants action control.
@@ -539,12 +538,14 @@
       const prior = inspection
         ? null
         : state.panelProjection?.surfaces
-            .filter((/** @type {GameJson} */ surface) => ['unit_list', 'inventory'].includes(surface.renderer))
-            .map((/** @type {GameJson} */ surface) => state.tacticalSelections[surface.id]?.actor)
+            .filter((/** @type {JsonRecord} */ surface) => ['unit_list', 'inventory'].includes(surface.renderer))
+            .map((/** @type {JsonRecord} */ surface) => state.tacticalSelections[surface.id]?.actor)
             .find(Boolean) ||
           state.panelProjection?.surfaces
-            .filter((/** @type {GameJson} */ surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
-            .map((/** @type {GameJson} */ surface) =>
+            .filter((/** @type {JsonRecord} */ surface) =>
+              ['tactical_grid', 'coordinate_map'].includes(surface.renderer),
+            )
+            .map((/** @type {JsonRecord} */ surface) =>
               tacticalActorId(surface, state.tacticalSelections[surface.id]?.actor),
             )
             .find(Boolean);
@@ -576,7 +577,7 @@
   // Party is the shared picker; Rulesets without a roster retain an accessible common picker.
   function characterPickerMarkup() {
     const party = state.panelProjection?.surfaces.find(
-      (/** @type {GameJson} */ surface) => surface.renderer === 'party',
+      (/** @type {JsonRecord} */ surface) => surface.renderer === 'party',
     );
     if (party) return '';
     const inspection = characterInspection();
@@ -593,9 +594,9 @@
     );
   }
   // Acting-character/target choices and inspection are distinct presentation requests.
-  /** @param {string | undefined} surfaceId @param {GameJson} patch */
+  /** @param {string | undefined} surfaceId @param {JsonRecord} patch */
   function applyPanelSelection(surfaceId, patch) {
-    const surface = state.panelProjection?.surfaces.find((/** @type {GameJson} */ item) => item.id === surfaceId);
+    const surface = state.panelProjection?.surfaces.find((/** @type {JsonRecord} */ item) => item.id === surfaceId);
     if (!surface || !patch || typeof patch !== 'object') return;
     if ('character' in patch) {
       inspectCharacter(patch.character);
@@ -604,7 +605,7 @@
     if (
       patch.expansion &&
       surface.renderer === 'party' &&
-      (surface.data?.participants?.some((/** @type {GameJson} */ member) => member.id === patch.expansion.id) ||
+      (surface.data?.participants?.some((/** @type {JsonRecord} */ member) => member.id === patch.expansion.id) ||
         (surface.data?.entities?.[patch.expansion.id] && playerControlsActor(patch.expansion.id))) &&
       typeof patch.expansion.open === 'boolean'
     ) {
@@ -634,24 +635,24 @@
       ? tacticalActorId(surface, patch.actor)
       : patch.actor;
     if ('actor' in patch && (patch.actor === null || playerControlsActor(actorRef))) synchronizePanelActor(actorRef);
-    const maps = state.panelProjection.surfaces.filter((/** @type {GameJson} */ item) =>
+    const maps = state.panelProjection.surfaces.filter((/** @type {JsonRecord} */ item) =>
       ['tactical_grid', 'coordinate_map'].includes(item.renderer),
     );
-    maps.forEach((/** @type {GameJson} */ map) => {
-      /** @type {GameJson} */
+    maps.forEach((/** @type {JsonRecord} */ map) => {
+      /** @type {JsonRecord} */
       const shared = {};
       for (const key of ['actor', 'target']) {
         if (!(key in patch)) continue;
         let value = patch[key];
         if (key === 'actor' && value !== null) {
           value = map.data.entities.find(
-            (/** @type {GameJson} */ item) => tacticalActorId(map, item.id) === actorRef,
+            (/** @type {JsonRecord} */ item) => tacticalActorId(map, item.id) === actorRef,
           )?.id;
         }
         if (
           value === null ||
           (typeof value === 'string' &&
-            map.data.entities.some((/** @type {GameJson} */ item) => item.id === value) &&
+            map.data.entities.some((/** @type {JsonRecord} */ item) => item.id === value) &&
             (key !== 'actor' || tacticalControlsActor(map, value)))
         )
           shared[key] = value;
@@ -666,7 +667,7 @@
         ]) {
           if (
             key in patch &&
-            (patch[key] === null || records?.some((/** @type {GameJson} */ item) => item.id === patch[key]))
+            (patch[key] === null || records?.some((/** @type {JsonRecord} */ item) => item.id === patch[key]))
           ) {
             shared[key] = patch[key];
           }
@@ -684,7 +685,7 @@
         networkSelection(panel).actor = actorId;
       } else if (['tactical_grid', 'coordinate_map'].includes(panel.renderer)) {
         const body = panel.data?.entities?.find(
-          (/** @type {GameJson} */ item) => tacticalActorId(panel, item.id) === actorId,
+          (/** @type {JsonRecord} */ item) => tacticalActorId(panel, item.id) === actorId,
         );
         if (actorId === null || body) tacticalSelection(panel).actor = body?.id || null;
       }
@@ -700,7 +701,7 @@
       return {};
     }
   }
-  /** @param {GameJson} patch */
+  /** @param {JsonRecord} patch */
   function savePanelLayout(patch) {
     if (panelHost?.snapshot()) {
       if (patch.sidebar_width != null) void panelHost.changed({ type: 'sidebar-width', width: patch.sidebar_width });
@@ -713,15 +714,15 @@
     localStorage.setItem(PANEL_LAYOUT_KEY, JSON.stringify(next));
   }
   // Resolve a panel's saved height within its declared package bounds.
-  /** @param {GameJson} surface */
+  /** @param {JsonRecord} surface */
   function panelSize(surface) {
     const minimum = Number.isInteger(surface.minimum_size) ? surface.minimum_size : 96;
     const declared = Number.isInteger(surface.default_size) ? surface.default_size : 180;
     const rosterCount = new Set([
-      ...(surface.data?.participants || []).map((/** @type {GameJson} */ item) => item.id),
+      ...(surface.data?.participants || []).map((/** @type {JsonRecord} */ item) => item.id),
       ...(state.panelProjection?.player_control?.actors || [])
-        .filter((/** @type {GameJson} */ item) => surface.data?.entities?.[item.id])
-        .map((/** @type {GameJson} */ item) => item.id),
+        .filter((/** @type {JsonRecord} */ item) => surface.data?.entities?.[item.id])
+        .map((/** @type {JsonRecord} */ item) => item.id),
     ]).size;
     const preferred = ['tactical_grid', 'coordinate_map'].includes(surface.renderer)
       ? Math.max(declared, 520)
@@ -734,7 +735,7 @@
     const saved = savedSizes && Number(savedSizes[surface.id]);
     return Math.max(minimum, Math.min(2000, Number.isFinite(saved) ? saved : preferred));
   }
-  /** @param {GameJson} entity */
+  /** @param {JsonRecord} entity */
   function hpPanelMarkup(entity) {
     const hp = Number.isFinite(entity && entity.hp) ? entity.hp : null;
     const maxHp = Number.isFinite(entity && entity.max_hp) ? entity.max_hp : null;
@@ -747,7 +748,7 @@
       `style="width:${percent.toFixed(1)}%"></div></div></div>`
     );
   }
-  /** @param {GameJson} entity */
+  /** @param {JsonRecord} entity */
   function conditionPanelMarkup(entity) {
     const conditions = entity && Array.isArray(entity.conditions) ? entity.conditions : [];
     if (!conditions.length) return '';
@@ -755,7 +756,7 @@
       .map((condition) => `<span class="panel-condition">${escapeHtml(condition)}</span>`)
       .join('')}</div>`;
   }
-  /** @param {GameJson} action */
+  /** @param {JsonRecord} action */
   function actionBindsActor(action) {
     return Boolean(
       action &&
@@ -772,17 +773,17 @@
       !scope ||
       (scope.available === true &&
         Array.isArray(scope.actors) &&
-        scope.actors.some((/** @type {GameJson} */ actor) => actor.id === actorId))
+        scope.actors.some((/** @type {JsonRecord} */ actor) => actor.id === actorId))
     );
   }
   // Keep body IDs in map intent; use the owner's declared reference for character controls.
-  /** @param {GameJson} surface @param {string | null | undefined} bodyId */
+  /** @param {JsonRecord} surface @param {string | null | undefined} bodyId */
   function tacticalActorId(surface, bodyId) {
-    const body = surface.data?.entities?.find((/** @type {GameJson} */ item) => item.id === bodyId);
+    const body = surface.data?.entities?.find((/** @type {JsonRecord} */ item) => item.id === bodyId);
     if (!body) return null;
     return surface.data.actor_reference ? body.actor_ref : body.id;
   }
-  /** @param {GameJson} surface @param {string | null | undefined} bodyId */
+  /** @param {JsonRecord} surface @param {string | null | undefined} bodyId */
   function tacticalControlsActor(surface, bodyId) {
     const actorId = tacticalActorId(surface, bodyId);
     return Boolean(actorId) && playerControlsActor(actorId);
@@ -841,7 +842,7 @@
     }
   }
   /**
-   * @param {GameJson} surface @param {GameJson} action
+   * @param {JsonRecord} surface @param {JsonRecord} action
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionAvailable(surface, action, partyActorId = null, pieceId = null) {
@@ -894,13 +895,13 @@
     );
   }
   // A delayed preview retains its captured binding only while its original context is valid.
-  /** @param {GameJson} command @param {number} projectionRevision */
+  /** @param {JsonRecord} command @param {number} projectionRevision */
   function panelActionStillCurrent(command, projectionRevision) {
     if (command.campaign_id !== state.activeCampaignId || command.session_id !== state.activeSessionId) return false;
     const surface = state.panelProjection?.surfaces.find(
-      (/** @type {GameJson} */ item) => item.id === command.surface_id,
+      (/** @type {JsonRecord} */ item) => item.id === command.surface_id,
     );
-    const action = surface?.actions?.find((/** @type {GameJson} */ item) => item.id === command.panel_action_id);
+    const action = surface?.actions?.find((/** @type {JsonRecord} */ item) => item.id === command.panel_action_id);
     if (!action || action.available === false) return false;
     if (state.panelProjection.revision !== projectionRevision) return false;
     if (surface.renderer === 'piece_table' && Object.values(action.bindings || {}).includes('piece')) {
@@ -910,25 +911,25 @@
       if (command.selection?.map_revision !== surface.data.map_revision) return false;
       if (
         command.selection?.target &&
-        !surface.data.entities?.some((/** @type {GameJson} */ item) => item.id === command.selection.target)
+        !surface.data.entities?.some((/** @type {JsonRecord} */ item) => item.id === command.selection.target)
       )
         return false;
       return (
         !actionBindsActor(action) ||
         (tacticalControlsActor(surface, command.selection?.actor) &&
-          surface.data.entities?.some((/** @type {GameJson} */ item) => item.id === command.selection?.actor))
+          surface.data.entities?.some((/** @type {JsonRecord} */ item) => item.id === command.selection?.actor))
       );
     }
     if (surface.renderer === 'network_graph') {
       if (command.selection?.graph_revision !== surface.data.graph_revision) return false;
       if (
         command.selection?.node &&
-        !surface.data.nodes?.some((/** @type {GameJson} */ item) => item.id === command.selection.node)
+        !surface.data.nodes?.some((/** @type {JsonRecord} */ item) => item.id === command.selection.node)
       )
         return false;
       if (
         command.selection?.link &&
-        !surface.data.links?.some((/** @type {GameJson} */ item) => item.id === command.selection.link)
+        !surface.data.links?.some((/** @type {JsonRecord} */ item) => item.id === command.selection.link)
       )
         return false;
       return !actionBindsActor(action) || networkControlsActor(command.selection?.actor);
@@ -937,12 +938,12 @@
     const actor = command.selection?.actor;
     return (
       playerControlsActor(actor) &&
-      (surface.data?.participants?.some((/** @type {GameJson} */ item) => item.id === actor) ||
+      (surface.data?.participants?.some((/** @type {JsonRecord} */ item) => item.id === actor) ||
         Boolean(surface.data?.entities?.[actor]))
     );
   }
   /**
-   * @param {GameJson} surface @param {GameJson} action
+   * @param {JsonRecord} surface @param {JsonRecord} action
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionSelection(surface, action, partyActorId = null, pieceId = null) {
@@ -955,7 +956,7 @@
     return null;
   }
   /**
-   * @param {GameJson} surface @param {GameJson} action
+   * @param {JsonRecord} surface @param {JsonRecord} action
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionCheckKey(surface, action, partyActorId = null, pieceId = null) {
@@ -968,7 +969,7 @@
       panelActionSelection(surface, action, partyActorId, pieceId),
     ]);
   }
-  /** @param {GameJson | null} projection @param {PanelElement} container */
+  /** @param {JsonRecord | null} projection @param {PanelElement} container */
   async function refreshPanelActionChecks(projection, container) {
     if (!projection || !state.bridge?.player_action_availability || selectedSessionIsWorking()) return;
     const sessionId = state.activeSessionId;
@@ -978,10 +979,10 @@
         Array.from(container.querySelectorAll('[data-panel-action-id]'))
           .map((button) => {
             const surface = projection.surfaces.find(
-              (/** @type {GameJson} */ item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
+              (/** @type {JsonRecord} */ item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
             );
             const action = surface?.actions?.find(
-              (/** @type {GameJson} */ item) => item.id === button.dataset.panelActionId,
+              (/** @type {JsonRecord} */ item) => item.id === button.dataset.panelActionId,
             );
             if (!action || (!action.checks_required && !action.map_preview_enabled)) return null;
             return {
@@ -1007,7 +1008,7 @@
           button.dataset.priceBaseLabel = baseLabel;
           const check = state.panelActionChecks.get(key);
           const prices = (check?.preview?.summary || []).filter(
-            (/** @type {GameJson} */ row) =>
+            (/** @type {JsonRecord} */ row) =>
               row.label === 'AP cost' && typeof row.value === 'number' && Number.isFinite(row.value),
           );
           button.textContent =
@@ -1021,7 +1022,7 @@
       apply();
       return;
     }
-    /** @type {Map<string, GameJson>} */
+    /** @type {Map<string, JsonRecord>} */
     const pendingEntries = new Map();
     pending.forEach(({ key }) => {
       const entry = { available: false, pending: true, reason: 'Checking action availability…' };
@@ -1084,14 +1085,14 @@
     }
     apply();
     projection.surfaces
-      .filter((/** @type {GameJson} */ surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
-      .forEach((/** @type {GameJson} */ surface) => {
+      .filter((/** @type {JsonRecord} */ surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
+      .forEach((/** @type {JsonRecord} */ surface) => {
         const panel = container.querySelector(`[data-panel-id="${CSS.escape(surface.id)}"]`);
         if (panel) updateTacticalPreviewDisplay(panel, surface);
       });
     projection.surfaces
-      .filter((/** @type {GameJson} */ surface) => surface.renderer === 'network_graph')
-      .forEach((/** @type {GameJson} */ surface) => {
+      .filter((/** @type {JsonRecord} */ surface) => surface.renderer === 'network_graph')
+      .forEach((/** @type {JsonRecord} */ surface) => {
         const panel = container.querySelector(`[data-panel-id="${CSS.escape(surface.id)}"]`);
         const preview = panel?.querySelector('[data-network-access-preview]');
         if (preview) preview.innerHTML = networkAccessPreview(surface);
@@ -1125,10 +1126,10 @@
       : text;
   }
   // Present only the selected actor's saved values; selection never runs mechanics.
-  /** @param {GameJson} surface @param {GameJson} selection */
+  /** @param {JsonRecord} surface @param {JsonRecord} selection */
   function selectedMapActorMarkup(surface, selection) {
     const actorId = tacticalActorId(surface, selection.actor);
-    const body = surface.data.entities.find((/** @type {GameJson} */ item) => item.id === selection.actor);
+    const body = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
     if (!body)
       return (
         '<div class="map-turn-strip panel-empty"><span>Choose an acting character on the map. Inspect characters in Party.</span>' +
@@ -1136,12 +1137,12 @@
         '<!--map-turn-end--></div>'
       );
     const source = state.panelProjection?.surfaces.find(
-      (/** @type {GameJson} */ item) =>
+      (/** @type {JsonRecord} */ item) =>
         ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
     );
     const entity = source?.data.entities[actorId] || {};
     const actingName =
-      source?.data.participants?.find((/** @type {GameJson} */ member) => member.id === actorId)?.data?.name ||
+      source?.data.participants?.find((/** @type {JsonRecord} */ member) => member.id === actorId)?.data?.name ||
       body.display?.label ||
       entity.name ||
       actorId;
@@ -1155,12 +1156,12 @@
     );
   }
   // Labels reflect admitted actions and the selected saved loadout, never prototype mechanics.
-  /** @param {GameJson} surface @param {GameJson} action */
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
   function mapActionLabel(surface, action) {
     const selection = tacticalSelection(surface);
     const actorId = tacticalActorId(surface, selection.actor);
     const entity = state.panelProjection?.surfaces.find(
-      (/** @type {GameJson} */ item) =>
+      (/** @type {JsonRecord} */ item) =>
         ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
     )?.data.entities[actorId];
     if (['fire', 'burst', 'full-auto'].includes(action.id) && entity?.weapon?.id) {
@@ -1182,14 +1183,14 @@
     const hidden = gamePanels().snapshot?.()?.hidden || [];
     const rows = (state.panelProjection?.surfaces || [])
       .filter(
-        (/** @type {GameJson} */ surface) =>
+        (/** @type {JsonRecord} */ surface) =>
           surface.renderer === 'key_value' &&
           hidden.includes(surface.id) &&
           surface.data &&
           typeof surface.data === 'object' &&
           !Array.isArray(surface.data),
       )
-      .flatMap((/** @type {GameJson} */ surface) => Object.entries(surface.data))
+      .flatMap((/** @type {JsonRecord} */ surface) => Object.entries(surface.data))
       .filter((/** @type {[string, unknown]} */ [, value]) => ['string', 'number', 'boolean'].includes(typeof value))
       .slice(0, 6);
     return rows.length
@@ -1202,7 +1203,7 @@
       : '';
   }
   // Group a declared map action by what it binds; this is ruleset-neutral presentation only.
-  /** @param {GameJson} action */
+  /** @param {JsonRecord} action */
   function mapActionGroup(action) {
     const bindings = action.bindings || {};
     const keys = Object.keys(bindings),
@@ -1213,19 +1214,19 @@
     if (values.includes('target') || values.includes('aim_point')) return 'target';
     return 'self';
   }
-  /** @param {GameJson} surface */
+  /** @param {JsonRecord} surface */
   function mapActionPalette(surface) {
     const selected = tacticalPreviewState(surface, state.tacticalViews[surface.id] || {});
     const chosen = tacticalCastChoice(surface);
-    const single = (/** @type {GameJson} */ action) =>
+    const single = (/** @type {JsonRecord} */ action) =>
       `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +
       `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" title="${escapeHtml(mapActionLabel(surface, action))}">` +
       `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(action.id === 'end-turn' ? 'End turn' : action.label || action.id)}</span>` +
       `<span class="visually-hidden">${escapeHtml(mapActionLabel(surface, action))}</span></button>`;
     // A cast template is one button per spell the selected actor can cast, with that spell's first slot.
-    const perSpell = (/** @type {GameJson} */ action) =>
+    const perSpell = (/** @type {JsonRecord} */ action) =>
       tacticalCastChoices(surface, tacticalSelection(surface).actor)
-        .map((/** @type {GameJson} */ choice) => {
+        .map((/** @type {JsonRecord} */ choice) => {
           const active = action.id === selected.action?.id && chosen?.spell === choice.spell;
           return (
             `<button type="button" class="map-action-choice${active ? ' active' : ''}" data-tactical-action="${escapeHtml(action.id)}" ` +
@@ -1235,7 +1236,7 @@
           );
         })
         .join('');
-    const button = (/** @type {GameJson} */ action) => (castTemplate(action) ? perSpell(action) : single(action));
+    const button = (/** @type {JsonRecord} */ action) => (castTemplate(action) ? perSpell(action) : single(action));
     const groups = [
       ['self', 'Self'],
       ['move', 'Move'],
@@ -1247,7 +1248,7 @@
         id,
         label,
         selected.actions.filter(
-          (/** @type {GameJson} */ action) =>
+          (/** @type {JsonRecord} */ action) =>
             mapActionGroup(action) === id &&
             (!castTemplate(action) || tacticalCastChoices(surface, tacticalSelection(surface).actor).length),
         ),
@@ -1272,14 +1273,14 @@
   function projectedActorEntity(actorId) {
     return (
       state.panelProjection?.surfaces.find(
-        (/** @type {GameJson} */ item) =>
+        (/** @type {JsonRecord} */ item) =>
           ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
       )?.data.entities[actorId] || {}
     );
   }
   // Token dressing from projected values only: an AP ring when AP and its maximum are projected, and a facing mark
   // from the body's projected facing vector.
-  /** @param {GameJson} surface @param {GameJson} item */
+  /** @param {JsonRecord} surface @param {JsonRecord} item */
   function mapTokenDecorations(surface, item) {
     if (!surface) return '';
     const entity = projectedActorEntity(tacticalActorId(surface, item.id));
@@ -1302,15 +1303,15 @@
     return parts.join('');
   }
   // A key for what this map draws: the tones of its bodies and the kinds of its geometry.
-  /** @param {GameJson} data @param {boolean} continuous */
+  /** @param {JsonRecord} data @param {boolean} continuous */
   function mapLegendMarkup(data, continuous) {
     const tones = new Set(
-      (data.entities || []).map((/** @type {GameJson} */ item) => entityTone(item.id, item.display)),
+      (data.entities || []).map((/** @type {JsonRecord} */ item) => entityTone(item.id, item.display)),
     );
     const kinds = new Set(
       (data.geometry || [])
-        .filter((/** @type {GameJson} */ item) => item.active)
-        .map((/** @type {GameJson} */ item) => String(item.display?.kind || '').toLowerCase()),
+        .filter((/** @type {JsonRecord} */ item) => item.active)
+        .map((/** @type {JsonRecord} */ item) => String(item.display?.kind || '').toLowerCase()),
     );
     const items = /** @type {string[][]} */ (
       [
@@ -1333,16 +1334,18 @@
     const projection = state.panelProjection;
     const status = (projection?.surfaces || [])
       .filter(
-        (/** @type {GameJson} */ item) => item.renderer === 'key_value' && item.data && typeof item.data === 'object',
+        (/** @type {JsonRecord} */ item) => item.renderer === 'key_value' && item.data && typeof item.data === 'object',
       )
-      .reduce((/** @type {GameJson} */ all, /** @type {GameJson} */ item) => Object.assign(all, item.data), {});
-    const combat = projection?.surfaces.find((/** @type {GameJson} */ item) => item.renderer === 'encounter')?.data
+      .reduce((/** @type {JsonRecord} */ all, /** @type {JsonRecord} */ item) => Object.assign(all, item.data), {});
+    const combat = projection?.surfaces.find((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')?.data
       ?.combat;
     const side = typeof status['Active side'] === 'string' ? status['Active side'] : '';
-    const encounter = projection?.surfaces.find((/** @type {GameJson} */ item) => item.renderer === 'encounter')?.data;
+    const encounter = projection?.surfaces.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data;
     const currentId = combat?.encounter_active ? combat.current_actor || combat.active_actor : null;
     const currentName = currentId
-      ? encounter?.participants?.find((/** @type {GameJson} */ item) => item.id === currentId)?.data?.name ||
+      ? encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === currentId)?.data?.name ||
         encounter?.entities?.[currentId]?.name ||
         null
       : null;
@@ -1381,10 +1384,11 @@
     if (Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6) return Math.round(value * 1000) / 1000;
     return Math.floor(value * 100 + 1e-9) / 100;
   }
-  /** @param {GameJson} entity @param {string | null} actorId */
+  /** @param {JsonRecord} entity @param {string | null} actorId */
   function actionReadinessMarkup(entity, actorId) {
-    const combat = state.panelProjection?.surfaces.find((/** @type {GameJson} */ item) => item.renderer === 'encounter')
-      ?.data?.combat;
+    const combat = state.panelProjection?.surfaces.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data?.combat;
     if (!combat?.encounter_active) return '';
     const active = combat.turn_active && combat.active_actor === actorId;
     const fields = [
@@ -1407,7 +1411,7 @@
       .join(' ')}</span>`;
   }
   // The active weapon set as "Set: main / off", or a plain note when no set or no held item is selected.
-  /** @param {GameJson | undefined} sets */
+  /** @param {JsonRecord | undefined} sets */
   function weaponSetMarkup(sets) {
     if (!sets || typeof sets !== 'object') return '';
     const active = sets.active_set;
@@ -1417,7 +1421,7 @@
     if (!active || !held.length) return '<div class="weapon-set-line panel-unit-meta">No weapon set in hand</div>';
     return `<div class="weapon-set-line"><span>${escapeHtml(panelIdentifierLabel(active))}</span> ${escapeHtml(held.join(' / '))}</div>`;
   }
-  /** @param {GameJson} entity */
+  /** @param {JsonRecord} entity */
   function weaponReadinessMarkup(entity) {
     const weapon = entity.weapon;
     if (!weapon || typeof weapon !== 'object') return '';
@@ -1445,7 +1449,7 @@
       if (!['tactical_grid', 'coordinate_map'].includes(surface.renderer) || !Array.isArray(surface.data?.entities))
         continue;
       const body = surface.data.entities.find(
-        (/** @type {GameJson} */ item) => tacticalActorId(surface, item.id) === actorId,
+        (/** @type {JsonRecord} */ item) => tacticalActorId(surface, item.id) === actorId,
       );
       if (body) return body;
     }
@@ -1460,7 +1464,7 @@
     if (/hostile|enem|oppos/.test(side)) return 'hostile';
     if (
       /^all|party|friend|player/.test(side) ||
-      state.panelProjection?.player_control?.actors?.some((/** @type {GameJson} */ actor) => actor.id === id)
+      state.panelProjection?.player_control?.actors?.some((/** @type {JsonRecord} */ actor) => actor.id === id)
     )
       return 'ally';
     return 'neutral';
@@ -1518,7 +1522,7 @@
     gear: '<svg viewBox="0 0 20 20"><path d="M4 7h12v10H4zM7 7V4h6v3M4 11h12"/></svg>',
   };
   // A declared action's icon, from its declared intent/params/id (never from mechanics).
-  /** @param {GameJson} action */
+  /** @param {JsonRecord} action */
   function suiteActionIcon(action) {
     const id = String(action?.id || ''),
       intent = String(action?.intent || ''),
@@ -1577,7 +1581,7 @@
     );
   }
   // HP/RES/AP row: a bar or pips when a maximum is projected, otherwise the bare value.
-  /** @param {string} label @param {GameJson} entity @param {string} field @param {string} tone */
+  /** @param {string} label @param {JsonRecord} entity @param {string} field @param {string} tone */
   function suiteStatRow(label, entity, field, tone) {
     const value = entity?.[field];
     if (!Number.isFinite(value)) return '';
@@ -1589,7 +1593,7 @@
     );
   }
   // A weapon line for roster cards: chamber light, label and rounds as projected.
-  /** @param {GameJson} weapon */
+  /** @param {JsonRecord} weapon */
   function suiteWeaponLine(weapon) {
     if (!weapon || typeof weapon !== 'object') return '';
     const chamber = typeof weapon.chamber === 'string' ? weapon.chamber.toLowerCase() : '';
@@ -1607,7 +1611,7 @@
       `${Number.isFinite(rounds) ? ` · ${escapeHtml(rounds)}${Number.isFinite(capacity) ? `/${escapeHtml(capacity)}` : ''}` : ''} ${warn}</span>`
     );
   }
-  /** @param {string} id @param {string | undefined} name @param {GameJson} entity @param {number} size */
+  /** @param {string} id @param {string | undefined} name @param {JsonRecord} entity @param {number} size */
   function suiteMedal(id, name, entity, size) {
     const fraction =
       Number.isFinite(entity?.hp) && Number.isFinite(entity?.max_hp) && entity.max_hp > 0
@@ -1633,7 +1637,7 @@
   }
   // The acting character chosen on the first map; a local presentation choice, not game state.
   function mapActingActorId() {
-    const surface = state.panelProjection?.surfaces?.find((/** @type {GameJson} */ item) =>
+    const surface = state.panelProjection?.surfaces?.find((/** @type {JsonRecord} */ item) =>
       ['tactical_grid', 'coordinate_map'].includes(item.renderer),
     );
     const actor = surface ? state.tacticalSelections?.[surface.id]?.actor : null;
@@ -1643,7 +1647,7 @@
   // A side-profile drawing of the ready weapon, built only from projected fields: the feed and mechanism pick the
   // silhouette, and the chamber and magazine/tube count draw the state. It shows authority; it never animates
   // manipulations the owner did not commit.
-  /** @param {GameJson} weapon */
+  /** @param {JsonRecord} weapon */
   function weaponRigMarkup(weapon) {
     if (!weapon || typeof weapon !== 'object' || !weapon.feed) return '';
     const kind = weapon.feed === 'TUBE' ? 'pump' : weapon.mechanism === 'SELF_LOADING' ? 'rifle' : 'bolt';
@@ -1738,7 +1742,7 @@
       ? globalThis.SylviaPanelLooks.widget(look, renderer)
       : { style: NEUTRAL_WIDGETS[renderer] || 'plain', fields: {} };
   }
-  /** @param {GameJson} surface */
+  /** @param {JsonRecord} surface */
   function panelContent(surface) {
     if (surface.renderer === 'piece_table') {
       return window.SylviaPieceTable.render(surface.data, surface.actions);
@@ -1839,7 +1843,7 @@
     });
   }
   // Show the Ruleset's proposal before authorizing the exact prepared request.
-  /** @param {GameJson} proposal */
+  /** @param {JsonRecord} proposal */
   function confirmPlayerAction(proposal) {
     if (!proposal.confirmation_required) return Promise.resolve(true);
     const dialog = document.createElement('dialog');
@@ -1873,7 +1877,7 @@
       dialog.showModal();
     });
   }
-  /** @param {GameJson} surface */
+  /** @param {JsonRecord} surface */
   function panelMarkup(surface, includeHeader = true) {
     if (surface.loading)
       return (
@@ -1894,7 +1898,7 @@
       : '';
     const hidden = gamePanels().snapshot?.()?.hidden || [];
     const mapShown = (state.panelProjection?.surfaces || []).some(
-      (/** @type {GameJson} */ item) =>
+      (/** @type {JsonRecord} */ item) =>
         ['tactical_grid', 'coordinate_map'].includes(item.renderer) && !hidden.includes(item.id),
     );
     const footerActions = Array.isArray(surface.actions)
@@ -1917,17 +1921,17 @@
     const contextual = mapSurface
       ? (state.panelProjection?.surfaces || [])
           .filter(
-            (/** @type {GameJson} */ item) =>
+            (/** @type {JsonRecord} */ item) =>
               item.id !== surface.id && ['party', 'unit_list', 'encounter'].includes(item.renderer),
           )
-          .flatMap((/** @type {GameJson} */ owner) =>
+          .flatMap((/** @type {JsonRecord} */ owner) =>
             (owner.actions || [])
               .filter(
-                (/** @type {GameJson} */ action) =>
+                (/** @type {JsonRecord} */ action) =>
                   !actionBindsActor(action) && /end.*turn/i.test(action.label || action.id),
               )
               .map(
-                (/** @type {GameJson} */ action) =>
+                (/** @type {JsonRecord} */ action) =>
                   `<span data-panel-id="${escapeHtml(owner.id)}"><button type="button" class="btn btn-secondary ruleset-panel-action map-end-turn" ` +
                   `data-panel-action-id="${escapeHtml(action.id)}" ${panelActionAvailable(owner, action) ? '' : 'disabled'}>` +
                   `${escapeHtml(action.label || action.id)}</button></span>`,
@@ -1954,7 +1958,7 @@
             tacticalSelection(surface).target
               ? 'Target: ' +
                   (surface.data.entities.find(
-                    (/** @type {GameJson} */ entity) => entity.id === tacticalSelection(surface).target,
+                    (/** @type {JsonRecord} */ entity) => entity.id === tacticalSelection(surface).target,
                   )?.display?.label || tacticalSelection(surface).target)
               : tacticalSelectionGuidance(surface, selectedAction) || 'Review the preview before committing.',
           )}</small></span>` +
@@ -2018,7 +2022,7 @@
       if (node.isConnected) Object.assign(node, { scrollTop: top, scrollLeft: left });
     }
   }
-  /** @param {GameJson | null} projection */
+  /** @param {JsonRecord | null} projection */
   function renderRulesetPanelProjection(projection) {
     projection = queueProjection(projection);
     if (window.__sylviaPanelContext && state.activeSessionId) ensureSessionActivity();
@@ -2064,7 +2068,7 @@
     );
     const markup = gamePanels().markup(projection);
     applySidebarWidth();
-    const effectsNotice = projection?.shot_effects?.some((/** @type {GameJson} */ record) => record.unavailable)
+    const effectsNotice = projection?.shot_effects?.some((/** @type {JsonRecord} */ record) => record.unavailable)
       ? '<p class="shot-effects-notice" role="status">Some shot effects are unavailable. The action result is saved.</p>'
       : '';
     const pendingCommand = pendingPanelCommand();
@@ -2137,9 +2141,9 @@
         if (
           select.dataset.equipmentSlot === 'main_hand' &&
           // Panel controls exist only when a projection drew them.
-          /** @type {GameJson} */ (projection).surfaces
-            .find((/** @type {GameJson} */ item) => item.id === surfaceId)
-            ?.data?.equipment?.weapons?.find((/** @type {GameJson} */ weapon) => weapon.id === item)?.hands === 2
+          /** @type {JsonRecord} */ (projection).surfaces
+            .find((/** @type {JsonRecord} */ item) => item.id === surfaceId)
+            ?.data?.equipment?.weapons?.find((/** @type {JsonRecord} */ weapon) => weapon.id === item)?.hands === 2
         ) {
           draft.off_hand = item;
           draft.off_copy = serial;
@@ -2194,7 +2198,7 @@
     container.querySelectorAll('[data-grimoire-cast]').forEach((button) => {
       button.addEventListener('click', () => {
         const surface = projection?.surfaces.find(
-          (/** @type {GameJson} */ item) => item.id === button.dataset.grimoireMap,
+          (/** @type {JsonRecord} */ item) => item.id === button.dataset.grimoireMap,
         );
         if (!surface) return;
         const view = (state.tacticalViews[surface.id] ||= {
@@ -2267,12 +2271,12 @@
         const panel = /** @type {PanelElement} */ (button.closest('[data-panel-id]'));
         const sessionId = state.activeSessionId;
         // Panel controls exist only when a projection drew them.
-        const surface = /** @type {GameJson} */ (projection).surfaces.find(
-          (/** @type {GameJson} */ entry) => entry.id === panel.dataset.panelId,
+        const surface = /** @type {JsonRecord} */ (projection).surfaces.find(
+          (/** @type {JsonRecord} */ entry) => entry.id === panel.dataset.panelId,
         );
         const action =
           surface && Array.isArray(surface.actions)
-            ? surface.actions.find((/** @type {GameJson} */ entry) => entry.id === button.dataset.panelActionId)
+            ? surface.actions.find((/** @type {JsonRecord} */ entry) => entry.id === button.dataset.panelActionId)
             : null;
         if (!action || !panelActionAvailable(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId))
           return;
@@ -2282,7 +2286,7 @@
             panelActionSelection(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId),
           ),
         );
-        const projectionRevision = /** @type {GameJson} */ (projection).revision;
+        const projectionRevision = /** @type {JsonRecord} */ (projection).revision;
         const pendingIntent = { campaignId, sessionId };
         state.panelIntentPending = pendingIntent;
         try {
@@ -2438,9 +2442,9 @@
         sequence?.status,
         projection?.player_control,
         projection?.response_action,
-        projection?.surfaces.map((/** @type {GameJson} */ surface) => [
+        projection?.surfaces.map((/** @type {JsonRecord} */ surface) => [
           surface.id,
-          surface.actions?.map((/** @type {GameJson} */ action) => [action.id, action.available]),
+          surface.actions?.map((/** @type {JsonRecord} */ action) => [action.id, action.available]),
         ]),
       ]);
       if (!force && state.panelProjectionKey === key) return;

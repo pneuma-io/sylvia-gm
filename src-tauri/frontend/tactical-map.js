@@ -28,9 +28,6 @@
   const { rulesetCardMarkup } = lateBound('SylviaResultCards', ['rulesetCardMarkup']);
   // ---- End of imports ----
   /**
-   * The map surfaces, their bodies, zones, geometry and previews, and the player's selections and camera, as the owner
-   * and the saved views send them.
-   * @typedef {Record<string, any>} MapJson
    * @typedef {{ width: number, height: number, lower: number[], upper: number[], cellSize: number }} Dimensions
    * An element of a rendered map panel, with the data attributes its markup writes. The elements found from it are
    * map elements too.
@@ -39,7 +36,7 @@
    *   querySelectorAll(selectors: string): NodeListOf<MapElement> } & HTMLElement} MapElement
    */
 
-  /** @param {MapJson} data */
+  /** @param {JsonRecord} data */
   function tacticalDimensions(data, continuous = false) {
     const map = data && data.map;
     const bounds = map && map.bounds;
@@ -74,7 +71,7 @@
     return { width, height, lower: bounds.min, upper: bounds.max, cellSize: grid.cell_size };
   }
   // Refresh ordinary target aim from the current body; discard stale cell-based intent.
-  /** @param {MapJson} surface */
+  /** @param {JsonRecord} surface */
   function tacticalSelection(surface) {
     const current = state.tacticalSelections[surface.id];
     const projected =
@@ -100,14 +97,14 @@
     if (
       selection.actor &&
       (!tacticalControlsActor(surface, selection.actor) ||
-        !surface.data.entities?.some((/** @type {MapJson} */ entity) => entity.id === selection.actor))
+        !surface.data.entities?.some((/** @type {JsonRecord} */ entity) => entity.id === selection.actor))
     ) {
       selection.actor = null;
       delete selection.path;
     }
     if (
       selection.target &&
-      !surface.data.entities?.some((/** @type {MapJson} */ entity) => entity.id === selection.target)
+      !surface.data.entities?.some((/** @type {JsonRecord} */ entity) => entity.id === selection.target)
     ) {
       selection.target = null;
       delete selection.aim_point;
@@ -116,12 +113,12 @@
       const targetAim = tacticalTargetSelection(surface, selection.target).aim_point;
       if (targetAim) selection.aim_point = targetAim;
     }
-    if (selection.zone && !surface.data.zones?.some((/** @type {MapJson} */ zone) => zone.id === selection.zone)) {
+    if (selection.zone && !surface.data.zones?.some((/** @type {JsonRecord} */ zone) => zone.id === selection.zone)) {
       selection.zone = null;
     }
     if (
       selection.device &&
-      !surface.data.entities?.some((/** @type {MapJson} */ entity) => entity.id === selection.device)
+      !surface.data.entities?.some((/** @type {JsonRecord} */ entity) => entity.id === selection.device)
     ) {
       selection.device = null;
     }
@@ -149,7 +146,7 @@
   }
   // Edge-barrier ink lies on an actual grid boundary inside its physical volume.
   // Occupied-cell objects keep their authored footprint; no rules or cover-side queries change.
-  /** @param {MapJson} item @param {Dimensions} dimensions */
+  /** @param {JsonRecord} item @param {Dimensions} dimensions */
   function tacticalEdgeLineStyle(item, dimensions) {
     if (item.occupies_cells !== false || item.volume?.kind !== 'box') return null;
     const volume = item.volume;
@@ -173,7 +170,7 @@
       `width:${Math.max(0, maxX - minX) * 32}px;height:${Math.max(0, maxY - minY) * 32}px`
     );
   }
-  /** @param {MapJson} item @param {MapJson} data */
+  /** @param {JsonRecord} item @param {JsonRecord} data */
   function tacticalGeometryInfo(item, data) {
     const display = item.display && typeof item.display === 'object' ? item.display : {};
     const label = display.label || item.id;
@@ -212,42 +209,43 @@
       visibility: item.visibility || 'unspecified',
     };
   }
-  /** @param {MapJson} surface */
+  /** @param {JsonRecord} surface */
   function tacticalPreviewActions(surface) {
     return Array.isArray(surface && surface.actions)
       ? surface.actions
-          .filter((/** @type {MapJson} */ action) => action.map_preview_enabled === true || actionBindsActor(action))
+          .filter((/** @type {JsonRecord} */ action) => action.map_preview_enabled === true || actionBindsActor(action))
           .sort(
-            (/** @type {MapJson} */ a, /** @type {MapJson} */ b) =>
+            (/** @type {JsonRecord} */ a, /** @type {JsonRecord} */ b) =>
               Number(['move', 'move-walk'].includes(b.id)) - Number(['move', 'move-walk'].includes(a.id)),
           )
       : [];
   }
   // A cast template binds its spell and slot from the player's choice among the selected actor's projected
   // `castable_spells`, one button per spell; the owner checks the choice against the same list.
-  /** @param {MapJson} action */
+  /** @param {JsonRecord} action */
   function castTemplate(action) {
     return Boolean(action?.bindings) && Object.values(action.bindings).includes('spell');
   }
-  /** @param {MapJson} surface @param {string | null} actorId */
+  /** @param {JsonRecord} surface @param {string | null} actorId */
   function tacticalCastChoices(surface, actorId) {
-    const entity = (surface?.data?.entities || []).find((/** @type {MapJson} */ item) => item.id === actorId);
+    const entity = (surface?.data?.entities || []).find((/** @type {JsonRecord} */ item) => item.id === actorId);
     return Array.isArray(entity?.castable_spells) ? entity.castable_spells : [];
   }
-  /** @param {MapJson} surface */
+  /** @param {JsonRecord} surface */
   function tacticalCastChoice(surface) {
     const choice = state.tacticalViews[surface?.id]?.castChoice;
     const actorId = tacticalSelection(surface).actor;
     const listed = tacticalCastChoices(surface, actorId).find(
-      (/** @type {MapJson} */ item) => item.spell === choice?.spell,
+      (/** @type {JsonRecord} */ item) => item.spell === choice?.spell,
     );
     return listed && listed.slots.includes(choice.slot) ? choice : null;
   }
-  /** @param {MapJson} surface @param {MapJson} view */
+  /** @param {JsonRecord} surface @param {JsonRecord} view */
   function tacticalPreviewState(surface, view) {
     const actions = tacticalPreviewActions(surface);
     if (!actions.length) return { actions, action: null, check: null };
-    const selected = actions.find((/** @type {MapJson} */ action) => action.id === view.previewActionId) || actions[0];
+    const selected =
+      actions.find((/** @type {JsonRecord} */ action) => action.id === view.previewActionId) || actions[0];
     view.previewActionId = selected.id;
     return {
       actions,
@@ -255,7 +253,7 @@
       check: state.panelActionChecks.get(panelActionCheckKey(surface, selected)) || null,
     };
   }
-  /** @param {MapJson} surface @param {MapJson | null} check */
+  /** @param {JsonRecord} surface @param {JsonRecord | null} check */
   function tacticalCurrentMapPreview(surface, check) {
     const preview = check?.map_preview || null;
     if (!preview || preview.map_revision !== surface.data.map_revision) return null;
@@ -263,7 +261,7 @@
     return preview;
   }
   // Explain missing declared map inputs before treating a preview as a failed action.
-  /** @param {MapJson} surface @param {MapJson} action */
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
   function tacticalSelectionGuidance(surface, action) {
     const bindings = action?.bindings;
     if (!bindings || typeof bindings !== 'object') return null;
@@ -296,7 +294,7 @@
       ((point[1] - dimensions.lower[1]) / dimensions.cellSize) * 32,
     ];
   }
-  /** @param {MapJson | null} mapPreview @param {Dimensions} dimensions */
+  /** @param {JsonRecord | null} mapPreview @param {Dimensions} dimensions */
   function tacticalMapPreviewDetails(mapPreview, dimensions) {
     if (!mapPreview || typeof mapPreview !== 'object') return { svg: '', highlighted: new Set() };
     const highlighted = new Set();
@@ -304,7 +302,7 @@
       mapPreview.exposure.cover_ids.forEach((/** @type {string} */ id) => highlighted.add(String(id)));
     }
     const contacts = Array.isArray(mapPreview.ray?.contacts) ? mapPreview.ray.contacts : [];
-    contacts.forEach((/** @type {MapJson} */ contact) => {
+    contacts.forEach((/** @type {JsonRecord} */ contact) => {
       if (contact && contact.id !== undefined) highlighted.add(String(contact.id));
     });
     const pathPoints = Array.isArray(mapPreview.path?.points)
@@ -315,7 +313,7 @@
     const rayOrigin = tacticalWorldPoint(mapPreview.ray?.origin, dimensions);
     const rayDestination = tacticalWorldPoint(mapPreview.ray?.destination, dimensions);
     const contactMarkers = contacts
-      .map((/** @type {MapJson} */ contact) => tacticalWorldPoint(contact.point, dimensions))
+      .map((/** @type {JsonRecord} */ contact) => tacticalWorldPoint(contact.point, dimensions))
       .filter(Boolean)
       .map(
         (/** @type {number[]} */ point) =>
@@ -348,12 +346,12 @@
     };
   }
   // Explain public visibility and ray contacts without interpreting projectile penetration.
-  /** @param {MapJson} preview @param {MapJson} data */
+  /** @param {JsonRecord} preview @param {JsonRecord} data */
   function tacticalFiringExplanation(preview, data) {
     const lines = [];
     const publicLabel = (/** @type {string} */ kind, /** @type {string} */ id) => {
       const items = kind === 'geometry' ? data.geometry : kind === 'entity' ? data.entities : [];
-      const item = (items || []).find((/** @type {MapJson} */ entry) => entry.id === id);
+      const item = (items || []).find((/** @type {JsonRecord} */ entry) => entry.id === id);
       if (!item) return null;
       return typeof item.display?.label === 'string' && item.display.label.trim()
         ? item.display.label.trim()
@@ -380,13 +378,13 @@
     }
     const contacts = Array.isArray(preview.ray?.contacts)
       ? preview.ray.contacts
-          .map((/** @type {MapJson} */ contact) => publicLabel(contact.kind, contact.id))
+          .map((/** @type {JsonRecord} */ contact) => publicLabel(contact.kind, contact.id))
           .filter(Boolean)
       : [];
     if (contacts.length) lines.push(`Firing line meets: ${names(contacts)}.`);
     return lines.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
   }
-  /** @param {MapJson} surface @param {MapJson} view */
+  /** @param {JsonRecord} surface @param {JsonRecord} view */
   function tacticalPreviewMarkup(surface, view) {
     const selected = tacticalPreviewState(surface, view);
     if (!selected.action) return 'No Ruleset map preview is available.';
@@ -446,7 +444,7 @@
     );
   }
   // Read only the map's public posture and physical height; rulesets own their meaning.
-  /** @param {MapJson} entity @param {MapJson} data */
+  /** @param {JsonRecord} entity @param {JsonRecord} data */
   function tacticalPostureText(entity, data) {
     if (!entity) return '';
     const stance = typeof entity.display?.stance === 'string' ? entity.display.stance : '';
@@ -456,7 +454,7 @@
     return [stance, height].filter(Boolean).join(', ');
   }
   // Map only public display states to fixed visual classes.
-  /** @param {MapJson} zone */
+  /** @param {JsonRecord} zone */
   function tacticalZoneStateClass(zone) {
     const status = typeof zone?.display?.state === 'string' ? zone.display.state.trim().toLowerCase() : '';
     if (status === 'burning') return ' tactical-zone-burning';
@@ -465,7 +463,7 @@
     return '';
   }
   // Project the admitted public query volume onto XY; no recipient or mechanical queries run here.
-  /** @param {MapJson} shape @param {Dimensions} dimensions */
+  /** @param {JsonRecord} shape @param {Dimensions} dimensions */
   function tacticalZoneDisplayPath(shape, dimensions) {
     const unit = (/** @type {number[]} */ vector) => {
       if (!Array.isArray(vector) || vector.length !== 3 || !vector.every(Number.isFinite)) return null;
@@ -553,7 +551,7 @@
     );
   }
   // Draw declared display geometry in the map's coordinate frame, clipped and pass-through.
-  /** @param {MapJson} zone @param {Dimensions} dimensions */
+  /** @param {JsonRecord} zone @param {Dimensions} dimensions */
   function tacticalZoneDisplayMarkup(zone, dimensions) {
     const path = tacticalZoneDisplayPath(zone?.display?.display_geometry, dimensions);
     if (!path) return '';
@@ -570,7 +568,7 @@
     );
   }
   // Describe public map zones once per presentation, keeping cell overlays pass-through.
-  /** @param {MapJson[] | undefined} zones */
+  /** @param {JsonRecord[] | undefined} zones */
   function tacticalZoneLegend(zones) {
     const entries = new Map();
     (Array.isArray(zones) ? zones : []).forEach((zone) => {
@@ -596,13 +594,13 @@
           '</ul></div>'
       : '';
   }
-  /** @param {MapJson} surface */
+  /** @param {JsonRecord} surface */
   function tacticalFocusKey(surface) {
     return surface
       ? JSON.stringify([state.activeCampaignId, state.activeSessionId, surface.id, surface.data?.map?.id || surface.id])
       : null;
   }
-  /** @param {MapJson} view @param {MapJson} selection @param {MapJson} surface @param {Dimensions} dimensions */
+  /** @param {JsonRecord} view @param {JsonRecord} selection @param {JsonRecord} surface @param {Dimensions} dimensions */
   function tacticalEntryCell(view, selection, surface, dimensions) {
     const inside = (/** @type {unknown} */ cell) =>
       Array.isArray(cell) &&
@@ -618,7 +616,7 @@
     const remembered = state.tacticalFocusCells[/** @type {string} */ (tacticalFocusKey(surface))];
     if (inside(remembered)) return remembered;
     if (inside(selection.destination)) return selection.destination;
-    const actor = surface?.data?.entities?.find((/** @type {MapJson} */ item) => item.id === selection.actor);
+    const actor = surface?.data?.entities?.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
     const cell = Array.isArray(actor?.position)
       ? [
           Math.floor((actor.position[0] - dimensions.lower[0]) / dimensions.cellSize),
@@ -627,19 +625,19 @@
       : null;
     return inside(cell) ? cell : [0, 0];
   }
-  /** @param {MapJson} data @param {string} surfaceId */
+  /** @param {JsonRecord} data @param {string} surfaceId */
   function renderTacticalGridPanel(data, surfaceId) {
     if (typeof data?.unavailable_reason === 'string') {
       return `<div class="panel-empty" role="status">${escapeHtml(data.unavailable_reason)}</div>`;
     }
     const continuous =
-      state.panelProjection?.surfaces.find((/** @type {MapJson} */ item) => item.id === surfaceId)?.renderer ===
+      state.panelProjection?.surfaces.find((/** @type {JsonRecord} */ item) => item.id === surfaceId)?.renderer ===
       'coordinate_map';
     const dimensions = tacticalDimensions(data, continuous);
     if (!dimensions) return '<div class="panel-empty">Tactical map is unavailable or too large.</div>';
     const surface =
       state.panelProjection &&
-      state.panelProjection.surfaces.find((/** @type {MapJson} */ entry) => entry.id === surfaceId);
+      state.panelProjection.surfaces.find((/** @type {JsonRecord} */ entry) => entry.id === surfaceId);
     const selection = surface ? tacticalSelection(surface) : { map_revision: data.map_revision };
     const view = state.tacticalViews[surfaceId] || {
       zoom: 1,
@@ -812,9 +810,9 @@
           .join('')
       : '';
     const entityLabel = (/** @type {string} */ id) =>
-      data.entities.find((/** @type {MapJson} */ entity) => entity.id === id)?.display?.label || id;
+      data.entities.find((/** @type {JsonRecord} */ entity) => entity.id === id)?.display?.label || id;
     const selectedEntityLabel = (/** @type {string} */ id) => {
-      const entity = data.entities.find((/** @type {MapJson} */ item) => item.id === id);
+      const entity = data.entities.find((/** @type {JsonRecord} */ item) => item.id === id);
       const posture = [
         tacticalPostureText(entity, data),
         continuous && entity ? `at ${entity.position.join(', ')} ${data.map.grid.unit}` : '',
@@ -823,7 +821,7 @@
         .join('; ');
       return `${entity?.display?.label || id}${posture ? ` (${posture})` : ''}`;
     };
-    const actorOptions = data.entities.filter((/** @type {MapJson} */ entity) =>
+    const actorOptions = data.entities.filter((/** @type {JsonRecord} */ entity) =>
       tacticalControlsActor(surface, entity.id),
     );
     const usesZone = Object.values(previewState.action?.bindings || {}).includes('zone');
@@ -832,7 +830,7 @@
         `<option value="">Select zone</option>` +
         (data.zones || [])
           .map(
-            (/** @type {MapJson} */ zone) =>
+            (/** @type {JsonRecord} */ zone) =>
               `<option value="${escapeHtml(zone.id)}" ${zone.id === selection.zone ? 'selected' : ''}>` +
               `${escapeHtml(zone.display?.label || zone.id)}</option>`,
           )
@@ -845,7 +843,7 @@
         `<option value="">Select device</option>` +
         data.entities
           .map(
-            (/** @type {MapJson} */ entity) =>
+            (/** @type {JsonRecord} */ entity) =>
               `<option value="${escapeHtml(entity.id)}" ${entity.id === selection.device ? 'selected' : ''}>` +
               `${escapeHtml(entityLabel(entity.id))}</option>`,
           )
@@ -879,7 +877,7 @@
           .flatMap((entity) =>
             Array.isArray(entity.network_bindings)
               ? entity.network_bindings.map(
-                  (/** @type {MapJson} */ binding) =>
+                  (/** @type {JsonRecord} */ binding) =>
                     `<button type="button" class="btn btn-secondary btn-sm network-return" ` +
                     `data-network-return-surface="${escapeHtml(binding.surface_id)}" ` +
                     `data-network-return-node="${escapeHtml(binding.node_id)}" ` +
@@ -896,7 +894,7 @@
       `${actorOptions.length ? '' : 'disabled'}><option value="">Choose character</option>` +
       actorOptions
         .map(
-          (/** @type {MapJson} */ entity) =>
+          (/** @type {JsonRecord} */ entity) =>
             `<option value="${escapeHtml(entity.id)}" ` +
             `${entity.id === selection.actor ? 'selected' : ''}>${escapeHtml(entityLabel(entity.id))}</option>`,
         )
@@ -905,7 +903,7 @@
       `<option value="">Choose target</option>` +
       data.entities
         .map(
-          (/** @type {MapJson} */ entity) =>
+          (/** @type {JsonRecord} */ entity) =>
             `<option value="${escapeHtml(entity.id)}" ${entity.id === selection.target ? 'selected' : ''}>` +
             `${escapeHtml(entityLabel(entity.id))}</option>`,
         )
@@ -972,7 +970,7 @@
     );
   }
   // Occupied space uses the owner's declared diameter; physical clearance remains separate.
-  /** @param {MapJson} entity @param {Dimensions} dimensions */
+  /** @param {JsonRecord} entity @param {Dimensions} dimensions */
   function coordinateBodyStyle(entity, dimensions, zoom = 1) {
     const space = entity.occupied_space;
     const interaction = `;--coordinate-hit-size:${28 / zoom}px`;
@@ -990,9 +988,9 @@
     );
   }
   // Coordinate fields provide precise and keyboard-accessible 3D intent without grid snapping.
-  /** @param {MapJson} data @param {MapJson} selection */
+  /** @param {JsonRecord} data @param {JsonRecord} selection */
   function coordinatePointControls(data, selection) {
-    const actor = data.entities.find((/** @type {MapJson} */ item) => item.id === selection.actor);
+    const actor = data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
     const point = selection.aim_point || actor?.position || data.map.bounds.min;
     return (
       `<fieldset class="coordinate-point-controls"><legend>Selected point (${escapeHtml(data.map.grid.unit)})</legend>` +
@@ -1008,16 +1006,16 @@
       '</fieldset>'
     );
   }
-  /** @param {MapJson} surface @param {MapJson} patch */
+  /** @param {JsonRecord} surface @param {JsonRecord} patch */
   function updateTacticalSelection(surface, patch) {
     const selection = tacticalSelection(surface);
     Object.assign(selection, patch);
     gamePanels().choose(surface.id, patch);
   }
   // Use the visible body's center for ordinary targeting; a later cell click can aim elsewhere.
-  /** @param {MapJson} surface @param {string | null} targetId */
+  /** @param {JsonRecord} surface @param {string | null} targetId */
   function tacticalTargetSelection(surface, targetId) {
-    /** @type {MapJson} */
+    /** @type {JsonRecord} */
     const patch = {
       target: targetId || null,
       aim_point: null,
@@ -1027,7 +1025,7 @@
       path: null,
     };
     if (!targetId) return patch;
-    const target = surface.data.entities.find((/** @type {MapJson} */ entity) => entity.id === targetId);
+    const target = surface.data.entities.find((/** @type {JsonRecord} */ entity) => entity.id === targetId);
     if (
       !target ||
       !Array.isArray(target.position) ||
@@ -1041,7 +1039,7 @@
     return patch;
   }
   // Reserve the last preview's space while refreshing so layout cannot clamp the map camera.
-  /** @param {MapElement} container @param {MapJson | null} nextProjection */
+  /** @param {MapElement} container @param {JsonRecord | null} nextProjection */
   function captureTacticalPreviewHeights(container, nextProjection) {
     const heights = new Map();
     if (
@@ -1051,8 +1049,8 @@
       return heights;
     container.querySelectorAll('.ruleset-map-panel').forEach((panel) => {
       const id = panel.dataset.panelId;
-      const previous = state.panelProjection?.surfaces.find((/** @type {MapJson} */ surface) => surface.id === id);
-      const next = nextProjection?.surfaces.find((/** @type {MapJson} */ surface) => surface.id === id);
+      const previous = state.panelProjection?.surfaces.find((/** @type {JsonRecord} */ surface) => surface.id === id);
+      const next = nextProjection?.surfaces.find((/** @type {JsonRecord} */ surface) => surface.id === id);
       const preview = panel.querySelector('[data-tactical-preview]');
       if (
         preview &&
@@ -1064,7 +1062,7 @@
     });
     return heights;
   }
-  /** @param {MapJson} surface @param {MapJson} selected */
+  /** @param {JsonRecord} surface @param {JsonRecord} selected */
   function tacticalPreviewPending(surface, selected) {
     return (
       selected.action &&
@@ -1072,7 +1070,7 @@
       (!selected.check || selected.check.pending)
     );
   }
-  /** @param {MapElement} panel @param {MapJson} surface */
+  /** @param {MapElement} panel @param {JsonRecord} surface */
   function updateTacticalPreviewDisplay(panel, surface) {
     const dimensions = tacticalDimensions(surface.data, surface.renderer === 'coordinate_map');
     const view = state.tacticalViews[surface.id];
@@ -1098,9 +1096,9 @@
   // Without a saved camera, frame every body when they fit; otherwise frame the projected or preferred
   // actor (ids in priority order) together with any other preferred bodies that fit beside it.
   /**
-   * @param {MapJson} data
+   * @param {JsonRecord} data
    * @param {Dimensions} dimensions
-   * @param {MapJson} view
+   * @param {JsonRecord} view
    * @param {{ width: number, height: number }} viewport
    * @param {string[]} [preferred]
    */
@@ -1150,7 +1148,7 @@
     };
   }
   // A small overview of the projected bounds and bodies; the viewport box follows the camera.
-  /** @param {MapJson} data @param {Dimensions} dimensions */
+  /** @param {JsonRecord} data @param {Dimensions} dimensions */
   function tacticalOverviewMarkup(data, dimensions) {
     const span = [0, 1].map((axis) => dimensions.upper[axis] - dimensions.lower[axis]);
     if (!(span[0] > 0 && span[1] > 0)) return '';
@@ -1220,18 +1218,18 @@
     }
   }
   // Map body ids for the acting selection, the player's focused actor, then controlled units before drones.
-  /** @param {MapJson} surface @param {MapJson} projection */
+  /** @param {JsonRecord} surface @param {JsonRecord} projection */
   function tacticalCameraPreference(surface, projection) {
     const bodyFor = (/** @type {string | null} */ actorId) =>
-      surface.data.entities?.find((/** @type {MapJson} */ entity) => tacticalActorId(surface, entity.id) === actorId)
+      surface.data.entities?.find((/** @type {JsonRecord} */ entity) => tacticalActorId(surface, entity.id) === actorId)
         ?.id;
     const control = projection?.player_control;
     const actors =
       control?.available === true && Array.isArray(control.actors)
-        ? control.actors.map((/** @type {MapJson} */ actor) => actor.id)
+        ? control.actors.map((/** @type {JsonRecord} */ actor) => actor.id)
         : [];
     const kind = (/** @type {string} */ id) =>
-      surface.data.entities?.find((/** @type {MapJson} */ entity) => entity.id === id)?.display?.kind;
+      surface.data.entities?.find((/** @type {JsonRecord} */ entity) => entity.id === id)?.display?.kind;
     const controlled = actors.map(bodyFor).filter(Boolean);
     return [
       tacticalSelection(surface).actor,
@@ -1246,10 +1244,10 @@
     tacticalResizeObservers.forEach((observer) => observer.disconnect());
     tacticalResizeObservers.clear();
   }
-  /** @param {MapElement} container @param {MapJson} projection */
+  /** @param {MapElement} container @param {JsonRecord} projection */
   function wireTacticalGrid(container, projection, previewHeights = new Map()) {
     container.querySelectorAll('[data-panel-id]').forEach((panel) => {
-      const surface = projection.surfaces.find((/** @type {MapJson} */ entry) => entry.id === panel.dataset.panelId);
+      const surface = projection.surfaces.find((/** @type {JsonRecord} */ entry) => entry.id === panel.dataset.panelId);
       if (!surface || !['tactical_grid', 'coordinate_map'].includes(surface.renderer)) return;
       const continuous = surface.renderer === 'coordinate_map';
       const dimensions = tacticalDimensions(surface.data, continuous);
@@ -1323,7 +1321,7 @@
       });
       panel.querySelector('[data-tactical-center]')?.addEventListener('click', () => {
         const actor = surface.data.entities.find(
-          (/** @type {MapJson} */ item) => item.id === tacticalSelection(surface).actor,
+          (/** @type {JsonRecord} */ item) => item.id === tacticalSelection(surface).actor,
         );
         if (!actor) return;
         const scale = (32 / dimensions.cellSize) * view.zoom;
@@ -1387,7 +1385,7 @@
         if (
           actorId &&
           (!tacticalControlsActor(surface, actorId) ||
-            !surface.data.entities.some((/** @type {MapJson} */ entity) => entity.id === actorId))
+            !surface.data.entities.some((/** @type {JsonRecord} */ entity) => entity.id === actorId))
         )
           return;
         updateTacticalSelection(surface, { actor: actorId || null, target: null });
@@ -1395,19 +1393,20 @@
       });
       panel.querySelector('[data-tactical-target]')?.addEventListener('change', (event) => {
         const targetId = /** @type {HTMLSelectElement} */ (event.target).value;
-        if (targetId && !surface.data.entities.some((/** @type {MapJson} */ entity) => entity.id === targetId)) return;
+        if (targetId && !surface.data.entities.some((/** @type {JsonRecord} */ entity) => entity.id === targetId))
+          return;
         updateTacticalSelection(surface, tacticalTargetSelection(surface, targetId));
         renderRulesetPanelProjection(projection);
       });
       panel.querySelector('[data-tactical-zone]')?.addEventListener('change', (event) => {
         const zone = /** @type {HTMLSelectElement} */ (event.target).value;
-        if (zone && !surface.data.zones?.some((/** @type {MapJson} */ item) => item.id === zone)) return;
+        if (zone && !surface.data.zones?.some((/** @type {JsonRecord} */ item) => item.id === zone)) return;
         updateTacticalSelection(surface, { zone: zone || null });
         renderRulesetPanelProjection(projection);
       });
       panel.querySelector('[data-tactical-device]')?.addEventListener('change', (event) => {
         const device = /** @type {HTMLSelectElement} */ (event.target).value;
-        if (device && !surface.data.entities?.some((/** @type {MapJson} */ item) => item.id === device)) return;
+        if (device && !surface.data.entities?.some((/** @type {JsonRecord} */ item) => item.id === device)) return;
         updateTacticalSelection(surface, { device: device || null });
         renderRulesetPanelProjection(projection);
       });
@@ -1434,7 +1433,8 @@
       panel.querySelectorAll('[data-tactical-action]').forEach((button) =>
         button.addEventListener('click', () => {
           const actionId = button.dataset.tacticalAction;
-          if (!tacticalPreviewActions(surface).some((/** @type {MapJson} */ action) => action.id === actionId)) return;
+          if (!tacticalPreviewActions(surface).some((/** @type {JsonRecord} */ action) => action.id === actionId))
+            return;
           view.previewActionId = actionId;
           if (button.dataset.castSpell)
             view.castChoice = { spell: button.dataset.castSpell, slot: button.dataset.castSlot };
@@ -1487,7 +1487,7 @@
           if (event.target !== event.currentTarget || performance.now() <= suppressSelectionUntil) return;
           const rect = /** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect();
           const actor = surface.data.entities.find(
-            (/** @type {MapJson} */ item) => item.id === tacticalSelection(surface).actor,
+            (/** @type {JsonRecord} */ item) => item.id === tacticalSelection(surface).actor,
           );
           const height = tacticalSelection(surface).aim_point?.[2] ?? actor?.position[2] ?? dimensions.lower[2];
           selectPoint([
@@ -1505,7 +1505,7 @@
           const x = Number(button.dataset.cellX);
           const y = Number(button.dataset.cellY);
           const actor = surface.data.entities.find(
-            (/** @type {MapJson} */ item) => item.id === tacticalSelection(surface).actor,
+            (/** @type {JsonRecord} */ item) => item.id === tacticalSelection(surface).actor,
           );
           const center = [
             dimensions.lower[0] + (x + 0.5) * dimensions.cellSize,
@@ -1568,12 +1568,12 @@
       });
     });
   }
-  /** @param {MapJson} surface @param {MapJson} action */
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
   function tacticalActionSelection(surface, action) {
     const bindings = action && action.bindings;
     if (!bindings || typeof bindings !== 'object') return null;
     const current = { ...tacticalSelection(surface), ...(tacticalCastChoice(surface) || {}) };
-    /** @type {MapJson} */
+    /** @type {JsonRecord} */
     const selected = { map_revision: surface.data.map_revision };
     Object.values(bindings).forEach((source) => {
       if (source === 'path') return;
