@@ -1,11 +1,13 @@
 //! Compare sylvia_domain::yaml_bounds with the frozen Python's `validate_yaml_graph`, on graphs
-//! composed by `sylvia_base::yaml` with both loaders, and through a `construct_document` hook.
+//! parsed by `sylvia_base::yaml`, and before construction.
 //!
 //! Regenerate with `tests/vectors/generate_yaml_bounds_vectors.py` (needs the snapshot's Python).
+//! 0.4.1 recorded each outcome for its two loaders, which agree; one reader answers both. A text
+//! 0.4.1 could not compose is a syntax error here, whatever error class 0.4.1 named.
 
 use serde_json::json;
 use sylvia_base::json::{self, Dump};
-use sylvia_base::yaml::{self, Constructor, Hooks, Loader, NodeId, Value, YamlError};
+use sylvia_base::yaml::{self, Options, YamlError};
 use sylvia_base::Json;
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 
@@ -22,13 +24,14 @@ fn limits(spec: &Json) -> YamlGraphLimits {
     }
 }
 
-fn check(text: &str, loader: Loader, limits: YamlGraphLimits) -> Json {
-    let composed = match yaml::compose(text, loader) {
-        Ok(composed) => composed,
-        Err(error) => return json!(["compose", error.class_name()]),
+fn check(text: &str, limits: YamlGraphLimits) -> Json {
+    let document = match yaml::parse(text) {
+        Ok(document) => document,
+        Err(YamlError::Syntax(_)) => return json!(["compose"]),
+        Err(error) => panic!("{text:?}: {error}"),
     };
-    let Some(root) = composed.root else { return json!(["empty"]) };
-    match validate_yaml_graph(&composed.graph, root, limits) {
+    let Some(root) = document.root else { return json!(["empty"]) };
+    match validate_yaml_graph(&document.graph, root, limits) {
         Ok(()) => json!(["ok"]),
         Err(error) => json!(["YamlShapeError", error.0]),
     }
@@ -42,20 +45,32 @@ const SMALL_VALUES: YamlGraphLimits = YamlGraphLimits {
     count_mapping_keys: false,
 };
 
-fn bounded(constructor: &mut Constructor, root: NodeId) -> Result<Option<Value>, YamlError> {
-    validate_yaml_graph(constructor.graph, root, SMALL_VALUES)?;
-    constructor.base_construct_document(root)
-}
-
+/// The generator's `BoundedLoader`: the "small-values" limits, then the base construction.
 fn load(text: &str) -> Json {
-    let hooks = Hooks { construct_document: Some(bounded), ..Hooks::default() };
-    match yaml::load(text, Loader::C, hooks) {
+    let document = match yaml::parse(text) {
+        Ok(document) => document,
+        Err(YamlError::Syntax(_)) => return json!(["compose"]),
+        Err(error) => panic!("{text:?}: {error}"),
+    };
+    if let Some(root) = document.root {
+        if let Err(error) = validate_yaml_graph(&document.graph, root, SMALL_VALUES) {
+            return json!(["YamlShapeError", error.0]);
+        }
+    }
+    match document.construct(Options::default()) {
         Ok(loaded) => match loaded.to_json() {
             Ok(value) => json!(["ok", json::dumps(&value, Dump::DEFAULT)]),
             Err(_) => json!(["not JSON"]),
         },
-        Err(error @ YamlError::Python { .. }) => json!([error.class_name(), error.to_string()]),
-        Err(error) => json!([error.class_name(), null]),
+        Err(error) => panic!("{text:?}: {error}"),
+    }
+}
+
+/// 0.4.1's record with a compose failure's error class dropped.
+fn without_class(record: &Json) -> Json {
+    match record[0].as_str() {
+        Some("compose" | "ParserError" | "ScannerError" | "ComposerError") => json!(["compose"]),
+        _ => record.clone(),
     }
 }
 
@@ -69,18 +84,17 @@ fn yaml_graphs_are_bounded_like_python() {
     for case in cases {
         let text = case["text"].as_str().unwrap();
         for (key, expected) in case["outcomes"].as_object().unwrap() {
-            let (loader, name) = key.split_once('/').unwrap();
-            let loader = if loader == "c" { Loader::C } else { Loader::Pure };
-            let actual = check(text, loader, limits(&vectors["limits"][name]));
+            let (_, name) = key.split_once('/').unwrap();
+            let actual = check(text, limits(&vectors["limits"][name]));
             checked += 1;
-            if &actual != expected {
+            if actual != without_class(expected) {
                 failures.push(format!("{key} {text:?}: python {expected}, rust {actual}"));
             }
         }
         if let Some(expected) = case.get("load") {
             let actual = load(text);
             checked += 1;
-            if &actual != expected {
+            if actual != without_class(expected) {
                 failures.push(format!("load {text:?}: python {expected}, rust {actual}"));
             }
         }

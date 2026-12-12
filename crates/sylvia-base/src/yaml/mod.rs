@@ -1,101 +1,63 @@
-//! Sylvia's YAML: one loader on libyaml's parser, with Sylvia's YAML 1.1 composer, resolver and
-//! constructor, and the writer for user settings ([`safe_dump`]).
+//! Sylvia's YAML: one reader for every file, and the writer for user settings and Ruleset
+//! runtimes ([`safe_dump`]).
 //!
-//! libyaml (`libyaml-safer`, safe Rust) scans and parses YAML 1.1 into events (`events`). The
-//! composer builds the node graph from them: one node per written node, an alias a reference to
-//! its anchor's node, so a caller can check the graph's size and depth before anything is
-//! expanded, as Sylvia's bounded loaders do ([`Hooks`]). The constructor then builds values with
-//! YAML 1.1's implicit typing, kept so authored files do not change type:
+//! libyaml (`libyaml-safer`, safe Rust) reads YAML 1.1 into a node graph ([`parse`]): one node
+//! per written node, an alias the same node as its anchor, so a caller can measure the graph
+//! before anything expands (`sylvia_domain::yaml_bounds`). [`Document::construct`] then builds
+//! values with YAML 1.1's implicit typing, kept so authored files do not change type:
 //!
 //! - booleans `yes`/`no`/`on`/`off`/`true`/`false` in any of their three spellings;
 //! - null `~`, `null` and empty; integers with `_`, `0x`, `0b`, a leading-`0` octal and base 60
 //!   (`1:30`); floats need a `.` (`1e5` is text), with `.inf` and `.nan`;
-//! - merge keys (`<<`) and aliases; a repeated key keeps its first place and its last value,
-//!   unless the caller refuses repeats;
+//! - merge keys (`<<`) and aliases; repeated keys as the caller's [`Keys`] say;
 //! - one document per text.
 //!
-//! The timestamp, binary, set, omap and pairs types are refused by [`load`] with a
-//! `ConstructorError` naming the tag (an unquoted date such as `2026-01-01` resolves to a
-//! timestamp), since no Sylvia value can hold them; quoting the value keeps it as text. Package
-//! runtimes and Ruleset sources load that way. [`safe_load`] and [`safe_load_stream`], which read
-//! Sylvia's configuration and the hand-edited provider settings file, build them instead
-//! ([`Hooks::read_unread_types`]), so one such value is refused by the entry holding it and the
-//! rest of the file still reads. Integers beyond the signed 64-bit range and
-//! strings holding a lone surrogate are refused (`docs/rust-port/differences.md` D13).
-//!
-//! The two [`Loader`]s read values the same way. `Loader::Pure`'s error for an undefined alias or
-//! a repeated anchor names the anchor.
+//! Dates and times, binary data, sets, omaps and pairs are refused unless the caller asks for
+//! them ([`Options::unread_types`]): no Sylvia value can hold them, and quoting keeps the text.
+//! Integers beyond the signed 64-bit range are refused (`docs/rust-port/differences.md` D13).
 //!
 //! ```
-//! use sylvia_base::yaml::{self, Hooks, Loader};
-//! let mut composed = yaml::compose("a: [1, 2]\n", Loader::Pure).unwrap();
-//! let loaded = yaml::construct(&mut composed, Hooks::default()).unwrap();
+//! use sylvia_base::yaml;
+//! let loaded = yaml::load("a: [1, 2]\n", yaml::Options::default()).unwrap();
 //! assert_eq!(loaded.to_json().unwrap(), serde_json::json!({"a": [1, 2]}));
 //! ```
 
-mod compose;
 mod construct;
 mod data;
 mod emit;
 mod error;
-mod events;
+mod parse;
 mod value;
 
-pub use compose::{resolve_scalar, Composed, Node, NodeGraph, NodeId, NodeKind, MAP_TAG, SEQ_TAG, STR_TAG};
-pub use construct::{construct, Constructor, DocumentHook, FlattenHook, Hooks, MappingHook};
+pub use construct::{Keys, Options};
 pub use data::{data_key_eq, Data, Recursive};
 pub use emit::safe_dump;
-pub use error::{Mark, MarkedError, MarkedKind, YamlError};
+pub use error::{At, YamlError};
+pub use parse::{resolve_scalar, Document, Node, NodeGraph, NodeId, NodeKind, MAP_TAG, SEQ_TAG, STR_TAG};
 pub use value::{fresh_float, key_eq, Date, DateTime, Loaded, NotJson, Object, ObjectId, Value, SHARED_NAN};
 
-use compose::Composer;
-pub(crate) use events::EventSource;
-
-/// Which caller's loader: both read with libyaml and the same constructor (module documentation).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Loader {
-    /// Ruleset sources, configuration and user settings.
-    Pure,
-    /// Package runtimes.
-    C,
+/// The node graph of a text's one document.
+pub fn parse(text: &str) -> Result<Document, YamlError> {
+    parse::parse_named(text, None)
 }
 
-/// The single document's node graph.
-pub fn compose(text: &str, loader: Loader) -> Result<Composed, YamlError> {
-    compose_named(text, None, loader)
+/// The value of a text's one document.
+pub fn load(text: &str, options: Options) -> Result<Loaded, YamlError> {
+    parse(text)?.construct(options)
 }
 
-fn compose_named(text: &str, stream_name: Option<&str>, loader: Loader) -> Result<Composed, YamlError> {
-    Composer::new(EventSource::new(text, stream_name), loader).single_node()
-}
-
-/// The single document's value, with a caller's constructor hooks.
-pub fn load(text: &str, loader: Loader, hooks: Hooks) -> Result<Loaded, YamlError> {
-    let mut composed = compose(text, loader)?;
-    construct(&mut composed, hooks)
-}
-
-/// [`load`] with marks that name `stream_name` (a stored file's bytes read as
-/// `"<byte string>"`). Pass the bytes decoded as UTF-8.
-pub fn load_named(text: &str, stream_name: &str, loader: Loader, hooks: Hooks) -> Result<Loaded, YamlError> {
-    let mut composed = compose_named(text, Some(stream_name), loader)?;
-    construct(&mut composed, hooks)
-}
-
-/// The value of a configuration or settings text: the unread types are built, for the caller to
-/// refuse where they stand (module documentation).
+/// The value of a configuration or settings text: dates, binary data, sets, omaps and pairs
+/// are built, for the caller to refuse where they stand.
 pub fn safe_load(text: &str) -> Result<Loaded, YamlError> {
-    load(text, Loader::Pure, Hooks { read_unread_types: true, ..Hooks::default() })
+    load(text, Options { unread_types: true, ..Options::default() })
 }
 
-/// [`safe_load`] of a file's text (see [`read_text`]); marks name the file.
-pub fn safe_load_stream(text: &str, stream_name: &str) -> Result<Loaded, YamlError> {
-    let mut composed = compose_named(text, Some(stream_name), Loader::Pure)?;
-    construct(&mut composed, Hooks { read_unread_types: true, ..Hooks::default() })
+/// [`safe_load`] of a file's text (see [`read_text`]); messages name the file.
+pub fn safe_load_stream(text: &str, file: &str) -> Result<Loaded, YamlError> {
+    parse::parse_named(text, Some(file))?.construct(Options { unread_types: true, ..Options::default() })
 }
 
-/// A file's text: UTF-8, with `\r\n` and `\r` read as `\n`. Invalid UTF-8 gives the decode
-/// error's text (`'utf-8' codec can't decode byte ...`).
+/// A file's text: UTF-8, with `\r\n` and `\r` read as `\n`.
 pub fn read_text(bytes: &[u8]) -> Result<String, String> {
     let text = String::from_utf8(bytes.to_vec()).map_err(|error| utf8_error_text(bytes, &error))?;
     Ok(if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n") } else { text })

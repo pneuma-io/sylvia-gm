@@ -2,12 +2,52 @@
 //! in their order, non-ASCII characters as they are, block style, an 80-column best width and a
 //! two-space indent.
 
-use super::compose::{resolve_scalar, MAP_TAG, SEQ_TAG, STR_TAG};
 use super::error::YamlError;
-use super::events::EventKind;
+use super::parse::{resolve_scalar, MAP_TAG, SEQ_TAG, STR_TAG};
 use super::value::{Loaded, Object, ObjectId, Value};
 use crate::json::float_repr;
 use std::collections::HashMap;
+
+/// One event the serializer hands the emitter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum EventKind {
+    StreamStart,
+    StreamEnd,
+    DocumentStart {
+        explicit: bool,
+        version: Option<(String, String)>,
+        tags: Option<Vec<(String, String)>>,
+    },
+    DocumentEnd {
+        explicit: bool,
+    },
+    Alias {
+        anchor: String,
+    },
+    Scalar {
+        anchor: Option<String>,
+        tag: Option<String>,
+        /// `(plain_implicit, quoted_implicit)`.
+        implicit: (bool, bool),
+        value: String,
+        /// `None` for plain, else the quote or block indicator.
+        style: Option<char>,
+    },
+    SequenceStart {
+        anchor: Option<String>,
+        tag: Option<String>,
+        implicit: bool,
+        flow_style: Option<bool>,
+    },
+    SequenceEnd,
+    MappingStart {
+        anchor: Option<String>,
+        tag: Option<String>,
+        implicit: bool,
+        flow_style: Option<bool>,
+    },
+    MappingEnd,
+}
 
 // ── Representer: values to nodes ───────────────────────────────────────────────────────────
 
@@ -170,7 +210,7 @@ impl Serializer<'_> {
         let tag = self.nodes[node].tag;
         match &self.nodes[node].kind {
             RepKind::Scalar { value, style } => {
-                let detected = resolve_scalar(value, (true, false));
+                let detected = resolve_scalar(value);
                 let implicit = (tag == detected, tag == STR_TAG);
                 self.events.push(EventKind::Scalar {
                     anchor: alias,
@@ -404,7 +444,7 @@ fn analyze_scalar(text: &str) -> Analysis {
 }
 
 fn anchor_ok(anchor: &str) -> Result<String, YamlError> {
-    let emitter = |message: String| YamlError::Dump { class: "EmitterError", message };
+    let emitter = YamlError::Dump;
     if anchor.is_empty() {
         return Err(emitter("anchor must not be empty".into()));
     }
