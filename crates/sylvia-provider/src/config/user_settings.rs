@@ -15,18 +15,6 @@ pub const MIGRATION_RETRY: &str =
 #[cfg(not(target_os = "linux"))]
 pub const MIGRATION_RETRY: &str = "retry after Windows protection and settings-file access are available.";
 
-/// Why the atomic replacement failed: `OSError`, or a `ConfigError` from protection.
-enum WriteFailure {
-    Os,
-    Failure(ConfigFailure),
-}
-
-impl From<std::io::Error> for WriteFailure {
-    fn from(_: std::io::Error) -> Self {
-        WriteFailure::Os
-    }
-}
-
 fn str_key(text: &str) -> Data {
     Data::Str(text.to_owned())
 }
@@ -112,7 +100,7 @@ fn create_temporary(folder: &Path) -> std::io::Result<(std::fs::File, PathBuf)> 
 
 /// Write the YAML to a temporary file beside the settings, sync it,
 /// then move it over them; a failure removes the temporary file and keeps the original.
-fn replace(path: &Path, document: &Data) -> Result<(), WriteFailure> {
+fn replace(path: &Path, document: &Data) -> std::io::Result<()> {
     let loaded = document.to_loaded();
     let payload = yaml::safe_dump(&loaded);
     let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -128,7 +116,7 @@ fn replace(path: &Path, document: &Data) -> Result<(), WriteFailure> {
     if result.is_err() {
         let _ = std::fs::remove_file(&temporary);
     }
-    Ok(result?)
+    result
 }
 
 /// `write_user_settings(path, document)`: protect every new secret, then replace the file.
@@ -142,11 +130,7 @@ pub fn write_user_settings(seal: &dyn Seal, path: &Path, document: &Data) -> Res
         Err(ConfigFailure::Config(_)) => return Err(failed()),
         Err(other) => return Err(other),
     };
-    match replace(path, &protected) {
-        Ok(()) => Ok(()),
-        Err(WriteFailure::Os | WriteFailure::Failure(ConfigFailure::Config(_))) => Err(failed()),
-        Err(WriteFailure::Failure(other)) => Err(other),
-    }
+    replace(path, &protected).map_err(|_| failed())
 }
 
 /// `read_user_settings(path)`: the settings as a dict, `{}` when the file is absent or empty.
@@ -190,13 +174,7 @@ pub fn read_user_settings(seal: &dyn Seal, path: &Path) -> Result<Data, ConfigFa
         Err(other) => return Err(other),
     };
     if changed {
-        match replace(path, &protected) {
-            Ok(()) => {}
-            Err(WriteFailure::Os | WriteFailure::Failure(ConfigFailure::Config(_))) => {
-                return Err(migration_failed())
-            }
-            Err(WriteFailure::Failure(other)) => return Err(other),
-        }
+        replace(path, &protected).map_err(|_| migration_failed())?;
     }
     Ok(protected)
 }

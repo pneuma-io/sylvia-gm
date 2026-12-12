@@ -487,7 +487,6 @@ struct Emitter<'e> {
     style: Option<Style>,
 }
 
-
 impl<'e> Emitter<'e> {
     fn event(&self) -> &'e EventKind {
         &self.events[self.position]
@@ -837,7 +836,6 @@ impl<'e> Emitter<'e> {
         }
     }
 
-
     fn write(&mut self, data: &str) {
         self.out.push_str(data);
     }
@@ -1161,10 +1159,7 @@ pub fn safe_dump(loaded: &Loaded) -> String {
         anchors: HashMap::new(),
         last_anchor_id: 0,
         serialized: std::collections::HashSet::new(),
-        events: vec![
-            EventKind::StreamStart,
-            EventKind::DocumentStart,
-        ],
+        events: vec![EventKind::StreamStart, EventKind::DocumentStart],
     };
     serializer.anchor_node(root_node);
     serializer.serialize_node(root_node);
