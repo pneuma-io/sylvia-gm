@@ -10,7 +10,7 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_app::no_ruleset_workspace::{
-    check_no_ruleset_workspace, read_no_ruleset_workspace, NoRulesetWorkspace,
+    check_no_ruleset_workspace, read_no_ruleset_workspace, NoRulesetCheck, NoRulesetWorkspace,
 };
 use sylvia_base::{json, CodedResult, Json, JsonMap};
 use sylvia_domain::no_ruleset_world::{
@@ -75,6 +75,18 @@ fn upsert(items: &mut Vec<Json>, added: &[Json]) {
 
 // ---- check_no_ruleset_plan ----
 
+/// What a passing check found, for Builder.
+fn passed(found: &NoRulesetCheck) -> JsonMap {
+    let mut answer = JsonMap::new();
+    answer.insert("success".into(), Json::Bool(true));
+    answer.insert("acts".into(), Json::from(found.acts));
+    answer.insert("plan_entities".into(), Json::from(found.plan_entities));
+    answer.insert("world_entities".into(), Json::from(found.world.entities.len()));
+    answer.insert("world_notes".into(), Json::from(found.world.facts.len()));
+    answer.insert("sources".into(), Json::from(found.sources));
+    answer
+}
+
 fn check(workspace: &Path) -> Json {
     let files = match read(workspace) {
         Ok(Some(files)) => files,
@@ -86,7 +98,7 @@ fn check(workspace: &Path) -> Json {
         Err(message) => return failure(&message),
     };
     match check_no_ruleset_workspace(&files, &closure) {
-        Ok(found) => Json::Object(found.payload()),
+        Ok(found) => Json::Object(passed(&found)),
         Err(error) => failure(error.message()),
     }
 }
@@ -309,7 +321,7 @@ fn propose(workspace: &Path, params: &JsonMap) -> Json {
             "companions": companions,
         });
         write_json(&workspace.join(PROPOSAL_FILE), &proposal)?;
-        let mut answer = checked.payload();
+        let mut answer = passed(&checked);
         answer.insert("proposed".into(), Json::Bool(true));
         answer.insert("alternatives".into(), Json::from(alternatives.len()));
         answer.insert("companions".into(), Json::from(companions.len()));

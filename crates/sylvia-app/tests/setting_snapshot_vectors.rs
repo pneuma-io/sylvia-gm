@@ -88,6 +88,14 @@ fn fresh_store(path: &Path) -> AuthorityStore {
     AuthorityStore::open_for_application_owner(path, None).unwrap()
 }
 
+/// A selection's answer as the Builder tool gives it: the captured references.
+fn selected(references: JsonMap) -> Json {
+    let mut answer = JsonMap::new();
+    answer.insert("success".into(), Json::Bool(true));
+    answer.insert("references".into(), Json::Object(references));
+    Json::Object(answer)
+}
+
 #[test]
 fn snapshots_and_setting_drafts_match_python() {
     let record = vectors();
@@ -292,29 +300,29 @@ fn source_selection_matches_python() {
     for step in record["selection"].as_array().unwrap() {
         let name = step["name"].as_str().unwrap();
         let got = outcome(match name {
-            "select unadvertised" => plain_chat.select("no-such-ruleset").map(Json::Object),
-            "select by alias" => plain_chat.select("ruleset-alias").map(Json::Object),
+            "select unadvertised" => plain_chat.select("no-such-ruleset").map(selected),
+            "select by alias" => plain_chat.select("ruleset-alias").map(selected),
             "select setting first unadvertised" => {
-                plain_chat.select_setting(None, "unadvertised.setting").map(Json::Object)
+                plain_chat.select_setting(None, "unadvertised.setting").map(selected)
             }
             "select ruleset" | "select ruleset again" => {
-                plain_chat.select(&selection_id(&ruleset)).map(Json::Object)
+                plain_chat.select(&selection_id(&ruleset)).map(selected)
             }
-            "select other ruleset" => plain_chat.select(&selection_id(&other)).map(Json::Object),
+            "select other ruleset" => plain_chat.select(&selection_id(&other)).map(selected),
             "candidate" => plain_chat.candidate().map(|candidate| {
                 candidate.map_or(Json::Null, |candidate| Json::from(candidate.candidate_id()))
             }),
             "select setting" | "select setting again" => {
-                plain_chat.select_setting(setting_candidate.as_deref(), &setting_id).map(Json::Object)
+                plain_chat.select_setting(setting_candidate.as_deref(), &setting_id).map(selected)
             }
             "reader" => plain_chat
                 .reader()
                 .map(|reader| reader.map_or(Json::Null, |reader| Json::from(reader.paths.len()))),
-            "repair chat select" => repair_chat.select(&selection_id(&ruleset)).map(Json::Object),
+            "repair chat select" => repair_chat.select(&selection_id(&ruleset)).map(selected),
             "repair chat setting" => {
-                repair_chat.select_setting(setting_candidate.as_deref(), &setting_id).map(Json::Object)
+                repair_chat.select_setting(setting_candidate.as_deref(), &setting_id).map(selected)
             }
-            "second select ruleset" => second_chat.select(&selection_id(&ruleset)).map(Json::Object),
+            "second select ruleset" => second_chat.select(&selection_id(&ruleset)).map(selected),
             "install" => {
                 let archive = std::fs::read(kept.join("install-character-signal.archive")).unwrap();
                 sylvia_app::package_library::install_package_archive(
@@ -326,13 +334,13 @@ fn source_selection_matches_python() {
                 *listed.borrow_mut() = installed_catalog.clone();
                 Ok(Json::from(selection_id(&installed)))
             }
-            "select installed ruleset" => plain_chat.select(&selection_id(&installed)).map(Json::Object),
+            "select installed ruleset" => plain_chat.select(&selection_id(&installed)).map(selected),
             "select installed setting" => {
-                plain_chat.select_setting(installed_setting_candidate, installed_setting_id).map(Json::Object)
+                plain_chat.select_setting(installed_setting_candidate, installed_setting_id).map(selected)
             }
-            "second select installed setting" => second_chat
-                .select_setting(installed_setting_candidate, installed_setting_id)
-                .map(Json::Object),
+            "second select installed setting" => {
+                second_chat.select_setting(installed_setting_candidate, installed_setting_id).map(selected)
+            }
             other => panic!("no selection step {other}"),
         });
         if let Some(difference) = json_difference(&got, &step["outcome"]) {

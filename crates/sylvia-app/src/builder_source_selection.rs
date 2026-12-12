@@ -75,14 +75,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         Ok(())
     }
 
-    fn answer(references: &JsonMap) -> JsonMap {
-        let mut answer = JsonMap::new();
-        answer.insert("success".into(), true.into());
-        answer.insert("references".into(), Json::Object(references.clone()));
-        answer
-    }
-
-    /// An advertised Ruleset, never replacing an existing binding.
+    /// An advertised Ruleset, never replacing an existing binding; the captured references.
     pub fn select(&mut self, ruleset_id: &str) -> Result<JsonMap, O::Error> {
         if !self.selectable {
             return Err(rejected("This Builder keeps its original content selection"));
@@ -113,9 +106,8 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         }) {
             return Err(rejected("This Builder already selected a different source snapshot"));
         }
-        let answer = Self::answer(&references);
-        self.references = Some(references);
-        Ok(answer)
+        self.references = Some(references.clone());
+        Ok(references)
     }
 
     /// The exact chosen package closure, for validation and publication.
@@ -123,7 +115,8 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         candidate_for_references(self.owner, self.references.as_ref())
     }
 
-    /// A plain chat's Ruleset binding extended with one explicit compatible Setting snapshot.
+    /// A plain chat's Ruleset binding extended with one explicit compatible Setting snapshot; the
+    /// captured references.
     pub fn select_setting(
         &mut self,
         candidate_id: Option<&str>,
@@ -199,9 +192,8 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
                 }
             }
         }
-        let answer = Self::answer(&references);
-        self.references = Some(references);
-        Ok(answer)
+        self.references = Some(references.clone());
+        Ok(references)
     }
 
     /// The selected reference paths, available within the same turn.
