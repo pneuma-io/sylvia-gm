@@ -10,6 +10,8 @@
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
 use crate::common::{rejected, rejected_with};
+use crate::player_actions::{Confirmation, ResponsePolicy};
+use serde_json::json;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -66,25 +68,25 @@ pub(crate) async fn player_action_in_owned_work(
         .call(move |store| Ok(prepare(store, &owned, &origin_for_store)))
         .await?
         .map_err(ActionError::from)?;
-    let (control, token, policy, turn_id, writer) = match prepared {
+    let (control, token, confirmation, response, turn_id, writer) = match prepared {
         Prepared::Answer(answer) => {
             if let PlayerActionAnswer::Receipt(receipt) = &answer {
                 append_references(store, request.session_id.as_deref(), receipt).await?;
             }
             return Ok(answer);
         }
-        Prepared::Control { control, token, policy, turn_id, writer } => {
-            (control, token, policy, turn_id, writer)
+        Prepared::Control { control, token, confirmation, response, turn_id, writer } => {
+            (control, token, confirmation, response, turn_id, writer)
         }
     };
-    if control_requires_confirmation(&policy) && request.confirmation.as_deref() != Some(token.as_str()) {
+    if confirmation == Confirmation::Required && request.confirmation.as_deref() != Some(token.as_str()) {
         return Err(rejected_with(
             "Preview and confirm the current action first",
             "action_confirmation_required",
         ));
     }
     let mut origin = origin;
-    origin.insert("policy".into(), Json::Object(policy));
+    origin.insert("policy".into(), control_policy(confirmation, response));
     let command = ActionCommand {
         campaign_id: request.campaign_id.clone(),
         action_id: request.operation_id.clone(),
@@ -108,8 +110,9 @@ pub(crate) async fn player_action_in_owned_work(
     }
 }
 
-fn control_requires_confirmation(policy: &JsonMap) -> bool {
-    policy.get("confirmation").and_then(Json::as_str) == Some("required")
+/// The saved and confirmed policy values.
+fn control_policy(confirmation: Confirmation, response: ResponsePolicy) -> Json {
+    json!({"confirmation": confirmation.as_str(), "response": response.as_str()})
 }
 
 /// What the store-thread half decided.
@@ -121,7 +124,8 @@ enum Prepared {
     Control {
         control: Box<ResolvedControl>,
         token: String,
-        policy: JsonMap,
+        confirmation: Confirmation,
+        response: ResponsePolicy,
         turn_id: String,
         writer: WriterRole,
     },
@@ -250,24 +254,22 @@ fn prepare(
         control.actor_parameter.as_deref(),
     )?;
     check_player_action(&control.tool, &control.parameters, &snapshot.state, request.preview_only)?;
-    let mut policy = JsonMap::new();
-    policy.insert("confirmation".into(), controls.confirmation.as_str().into());
-    policy.insert("response".into(), controls.response.as_str().into());
     // Confirm the same visible intent; execution keeps the independently bound full-scene route.
     // The confirmed identity is the player's own selection, never the measured facts: the preview
     // and the execution must bind the same parameters, and a measured fact is filled on each.
-    let confirmation_parameters = if !request.preview_only && controls.confirmation == "required" && panel {
-        resolve_panel_control(store, &snapshot, &request.source, &request.selection, true)?.parameters
-    } else {
-        shown_parameters.clone()
-    };
+    let confirmation_parameters =
+        if !request.preview_only && controls.confirmation == Confirmation::Required && panel {
+            resolve_panel_control(store, &snapshot, &request.source, &request.selection, true)?.parameters
+        } else {
+            shown_parameters.clone()
+        };
     let mut identity = JsonMap::new();
     identity.insert("operation_id".into(), request.operation_id.as_str().into());
     identity.insert("origin".into(), Json::Object(origin.clone()));
     identity.insert("parameters".into(), Json::Object(confirmation_parameters));
     identity.insert("package_sha256".into(), control.tool.package_sha256.as_str().into());
     identity.insert("tool".into(), control.tool.name.as_str().into());
-    identity.insert("policy".into(), Json::Object(policy.clone()));
+    identity.insert("policy".into(), control_policy(controls.confirmation, controls.response));
     let token = sha256_hex(canonical_json_bytes(&Json::Object(identity)));
     if request.preview_only {
         let presentation = player_action_preview(
@@ -296,7 +298,8 @@ fn prepare(
         };
         answer.insert("selection".into(), selection);
         answer.insert("actor".into(), actor.unwrap_or(Json::Null));
-        answer.insert("confirmation_required".into(), (controls.confirmation == "required").into());
+        answer
+            .insert("confirmation_required".into(), (controls.confirmation == Confirmation::Required).into());
         answer.insert("confirmation".into(), token.as_str().into());
         answer.insert("response".into(), controls.response.as_str().into());
         let preview = crate::result_cards::project_result_card(
@@ -311,10 +314,12 @@ fn prepare(
         }
         return Ok(Prepared::Answer(PlayerActionAnswer::Preview(owned_payload(&Json::Object(answer))?)));
     }
+    let (confirmation, response) = (controls.confirmation, controls.response);
     Ok(Prepared::Control {
         control: Box::new(control),
         token,
-        policy,
+        confirmation,
+        response,
         turn_id,
         writer: snapshot.state.writer,
     })

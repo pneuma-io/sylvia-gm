@@ -39,12 +39,7 @@ fn failure(error: PackageRuntimeFailure) -> Json {
 }
 
 fn controls_json(controls: &PlayerControls) -> Json {
-    json!({
-        "confirmation": controls.confirmation, "response": controls.response, "preview": controls.preview,
-        "actor_parameter": controls.actor_parameter, "checks": controls.checks, "queries": controls.queries,
-        "calculations": controls.calculations, "map_preview": controls.map_preview, "available": controls.available,
-        "preflight": controls.preflight, "preflight_path": controls.preflight_path,
-    })
+    controls.to_json()
 }
 
 fn record(package_id: &str, declaration: &ToolDeclaration, runtime: &[u8]) -> Json {

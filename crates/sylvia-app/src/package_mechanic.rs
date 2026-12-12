@@ -5,7 +5,7 @@
 //! state, the previewer through the player-known scene boundary.
 
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
-use crate::player_actions::PlayerControls;
+use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -796,10 +796,6 @@ fn condition_holds(expression: &str, ctx: &ExecutionContext<'_>) -> Control<bool
         .map_err(|_| ControlError::Other)
 }
 
-fn text<'j>(map: &'j JsonMap, key: &str) -> Control<&'j str> {
-    map.get(key).and_then(Json::as_str).ok_or(ControlError::Other)
-}
-
 /// The declared physical queries and local scalar calculations, without effects or dice. Each
 /// query's resolved input is returned, for a map preview.
 fn prepare_player_control_values(
@@ -808,47 +804,39 @@ fn prepare_player_control_values(
 ) -> Control<JsonMap> {
     let mut resolved_queries = JsonMap::new();
     for declaration in &policy.queries {
-        let Some(Json::Object(body)) = declaration.get("spatial_query") else {
-            return Err(ControlError::Other);
-        };
-        let name = text(declaration, "store_as")?;
+        let name = declaration.store_as.as_str();
         if ctx.vars.contains_key(name) {
             // "Player query would replace a bound variable".
             return Err(ControlError::Other);
         }
         let query = sylvia_engine::exec::effects::resolve_spatial_input(
-            &Value::from_json(body.get("query").unwrap_or(&Json::Null)),
+            &Value::from_json(&Json::Object(declaration.query.clone())),
             ctx,
         );
         let Value::Dict(query_map) = &query else {
             // "Player query is unavailable".
             return Err(ControlError::Other);
         };
-        let operation = text(body, "operation")?;
-        if operation == "path"
+        let operation = declaration.operation;
+        if operation == SpatialOperation::Path
             && !matches!(query_map.get("max_steps"), Some(Value::Int(steps)) if (1..=4096).contains(steps))
         {
             // "Player path query exceeds the selection limit".
             return Err(ControlError::Other);
         }
         let bridge = ctx.state_bridge.as_deref_mut().ok_or(ControlError::Other)?;
-        let result = bridge.spatial_query(text(body, "scene")?, operation, &query, &Value::None)?;
+        let result = bridge.spatial_query(&declaration.scene, operation.as_str(), &query, &Value::None)?;
         ctx.vars.insert(name.to_owned(), result);
         ctx.state_bridge.as_deref_mut().ok_or(ControlError::Other)?.register_spatial_private_variable(name);
         resolved_queries.insert(name.to_owned(), json_safe(&query).map_err(|_| ControlError::Other)?);
     }
     for calculation in &policy.calculations {
-        let Some(Json::Object(body)) = calculation.get("set") else { return Err(ControlError::Other) };
-        let (name, expression) = (text(body, "field")?, text(body, "value")?);
+        let (name, expression) = (calculation.field.as_str(), calculation.value.as_str());
         if ctx.vars.contains_key(name) {
             // "Player calculation would replace a bound variable".
             return Err(ControlError::Other);
         }
-        let condition = match calculation.get("condition") {
-            None => "true",
-            Some(Json::String(condition)) => condition.as_str(),
-            Some(_) => return Err(ControlError::Other),
-        };
+        let condition = calculation.condition.as_deref().unwrap_or("true");
         let mut value = Value::None;
         if condition_holds(condition, ctx)? {
             value = ctx
@@ -882,10 +870,7 @@ fn player_preflight(
     let mut dice = Dice::new();
     let mut scalars = Dict::new();
     let mut selected_route = Value::None;
-    let route_name = match &policy.preflight_path {
-        Some(path) => Some(text(path, "route")?.to_owned()),
-        None => None,
-    };
+    let route_name = policy.preflight_path.as_ref().map(|path| path.route.clone());
     for name in &policy.preflight {
         let target = host.tool(name).ok_or(ControlError::Other)?;
         let names: Vec<String> = target.parameters.iter().map(|parameter| parameter.name.to_str()).collect();
@@ -1065,9 +1050,9 @@ impl PlayerActionChecker {
                 Prepared::Context(ctx) => ctx,
             };
             prepare_player_control_values(&inner.policy, &mut ctx)?;
-            for item in &inner.policy.checks {
-                if !condition_holds(text(item, "condition")?, &ctx)? {
-                    return Ok(Some(text(item, "reason")?.to_owned()));
+            for check in &inner.policy.checks {
+                if !condition_holds(&check.condition, &ctx)? {
+                    return Ok(Some(check.reason.clone()));
                 }
             }
         }
@@ -1130,11 +1115,8 @@ impl PlayerActionPreviewer {
             let queries = prepare_player_control_values(policy, &mut ctx)?;
             let mut calculated = Vec::new();
             for calculation in &policy.calculations {
-                let Some(Json::Object(body)) = calculation.get("set") else {
-                    return Err(ControlError::Other);
-                };
-                let name = text(body, "field")?;
-                calculated.push((name.to_owned(), ctx.vars.get(name).cloned().unwrap_or(Value::None)));
+                let name = &calculation.field;
+                calculated.push((name.clone(), ctx.vars.get(name).cloned().unwrap_or(Value::None)));
             }
             // The query results a map preview draws.
             let mut results = JsonMap::new();
@@ -1150,8 +1132,8 @@ impl PlayerActionPreviewer {
         let mut map_preview = Json::Null;
         if let Some(path) = &policy.preflight_path {
             // The preflight path, projected through its scene's engine.
-            let cost = preflight.get(text(path, "cost")?).cloned().unwrap_or(Value::None);
-            let scene = bridge.scene_snapshot(text(path, "scene")?)?;
+            let cost = preflight.get(&path.cost).cloned().unwrap_or(Value::None);
+            let scene = bridge.scene_snapshot(&path.scene)?;
             let route = match &selected_route {
                 Value::Dict(_) => Some(json_safe(&selected_route).map_err(|_| ControlError::Other)?),
                 _ => None,
@@ -1170,12 +1152,9 @@ impl PlayerActionPreviewer {
         }
         if let Some(declaration) = &policy.map_preview {
             let mut scenes = JsonMap::new();
-            for item in &policy.queries {
-                let Some(Json::Object(body)) = item.get("spatial_query") else {
-                    return Err(ControlError::Other);
-                };
-                let scene = bridge.scene_snapshot(text(body, "scene")?)?;
-                scenes.insert(text(item, "store_as")?.to_owned(), Json::Object(scene));
+            for query in &policy.queries {
+                let scene = bridge.scene_snapshot(&query.scene)?;
+                scenes.insert(query.store_as.clone(), Json::Object(scene));
             }
             let projected =
                 crate::spatial_preview::project_spatial_preview(declaration, &results, &queries, &scenes)

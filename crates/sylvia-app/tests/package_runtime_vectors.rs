@@ -242,21 +242,11 @@ fn player_controls_parse_as_python() {
     let vectors = vectors();
     let cases = vectors["controls"].as_array().unwrap();
     assert!(cases.len() >= 800);
-    let object =
-        |value: &Option<serde_json::Map<String, Json>>| value.clone().map_or(Json::Null, Json::Object);
-    let list = |items: &[serde_json::Map<String, Json>]| {
-        Json::Array(items.iter().cloned().map(Json::Object).collect())
-    };
     let mut failures = Vec::new();
     for case in cases {
         let value = &case["value"];
         let policy = parse_player_controls(if value.is_null() { None } else { Some(value) });
-        let actual = json!({
-            "confirmation": policy.confirmation, "response": policy.response, "preview": object(&policy.preview),
-            "actor_parameter": policy.actor_parameter, "checks": list(&policy.checks), "queries": list(&policy.queries),
-            "calculations": list(&policy.calculations), "map_preview": object(&policy.map_preview),
-            "available": policy.available, "preflight": policy.preflight, "preflight_path": object(&policy.preflight_path),
-        });
+        let actual = policy.to_json();
         if json_difference(&actual, &case["result"]).is_some() {
             failures.push(format!("{value}\n  python {}\n  rust {actual}", case["result"]));
         }

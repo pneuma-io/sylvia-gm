@@ -11,7 +11,6 @@ use std::io::Read;
 use std::path::Path;
 use sylvia_app::authority::content_reads;
 use sylvia_base::Json;
-use sylvia_base::JsonMap;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
 fn base(name: &str) -> Vec<u8> {
@@ -58,20 +57,7 @@ fn tool_json(tool: &content_reads::CatalogTool) -> Json {
         })
         .collect();
     let controls = &tool.player_controls;
-    let maps = |items: &[JsonMap]| Json::Array(items.iter().cloned().map(Json::Object).collect());
-    let player_controls = json!({
-        "confirmation": controls.confirmation,
-        "response": controls.response,
-        "preview": controls.preview.clone().map_or(Json::Null, Json::Object),
-        "actor_parameter": controls.actor_parameter,
-        "checks": maps(&controls.checks),
-        "queries": maps(&controls.queries),
-        "calculations": maps(&controls.calculations),
-        "map_preview": controls.map_preview.clone().map_or(Json::Null, Json::Object),
-        "available": controls.available,
-        "preflight": controls.preflight,
-        "preflight_path": controls.preflight_path.clone().map_or(Json::Null, Json::Object),
-    });
+    let player_controls = controls.to_json();
     json!({
         "package_id": tool.package_id,
         "package_version": tool.package_version,
