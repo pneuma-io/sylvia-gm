@@ -606,10 +606,9 @@ impl AuthorityStore {
     }
 }
 
-/// The number of acts in a Plan's structure; a structure that is not a list has none.
-fn structure_len(value: &Json) -> StoreResult<i64> {
-    let length = value.as_array().map_or(0, Vec::len);
-    i64::try_from(length).map_err(|_| StoreError::Other("Stored plan structure is too long".into()))
+/// The number of a Plan's acts.
+fn structure_len(acts: &[Json]) -> StoreResult<i64> {
+    i64::try_from(acts.len()).map_err(|_| StoreError::Other("Stored plan structure is too long".into()))
 }
 
 /// A Plan's acts: `campaign_plan.structure` of its content. A Plan without one, or with one that
@@ -672,7 +671,8 @@ fn act_marker_anchor(
     anchor.map(|value| stored_text(&value)).transpose()
 }
 
-/// Saved chapter boundaries as ordinals, never private Plan titles or summaries. Completion needs an explicit resolved act; beginning needs a saved scene in it.
+/// Saved chapter boundaries as ordinals, never private Plan titles or summaries. Completion
+/// needs an explicit resolved act; beginning needs a saved scene in it.
 pub fn read_act_markers(
     connection: &Connection,
     session_id: &str,
@@ -828,7 +828,9 @@ fn campaign_ending(
         )
         .optional()?;
     let act_number = if required_story_items(plan)?.is_subset(&resolved) {
-        let length = structure_len(field(&plan_json, "structure")?)?;
+        // A structure that is not a list has no acts.
+        let acts = field(&plan_json, "structure")?.as_array().map_or(&[][..], Vec::as_slice);
+        let length = structure_len(acts)?;
         Json::from(
             act_offset.checked_add(length).ok_or_else(|| StoreError::Other("act number overflow".into()))?,
         )
@@ -863,7 +865,7 @@ pub fn read_campaign_ending(
     let mut offset: i64 = 0;
     for row in earlier {
         offset = offset
-            .checked_add(structure_len(&Json::Array(plan_structure(row)?))?)
+            .checked_add(structure_len(&plan_structure(row)?)?)
             .ok_or_else(|| StoreError::Other("act offset overflow".into()))?;
     }
     campaign_ending(connection, session_id, campaign_id, current, offset)
@@ -886,7 +888,7 @@ pub fn read_campaign_endings(
             result.push(owned_payload(&Json::Object(ending))?);
         }
         offset = offset
-            .checked_add(structure_len(&Json::Array(plan_structure(row)?))?)
+            .checked_add(structure_len(&plan_structure(row)?)?)
             .ok_or_else(|| StoreError::Other("act offset overflow".into()))?;
     }
     Ok(result)
@@ -948,7 +950,8 @@ pub fn seed_initial_records(
     Ok(())
 }
 
-/// Materialise the accepted Plan's initial facts without promoting future preparation. A campaign that already has continuity is left as it is.
+/// Materialise the accepted Plan's initial facts without promoting future preparation. A
+/// campaign that already has continuity is left as it is.
 pub fn seed_initial_state(
     connection: &Connection,
     campaign_id: &str,
