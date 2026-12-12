@@ -63,8 +63,8 @@ fn main() {
     // the processes remove their private files, and the threads close without collecting usage.
     sylvia_provider::config::chatgpt_settings::close_all();
     sylvia_provider::config::claude_settings::cancel_all();
-    sylvia_provider::claude_kept::close_all();
-    sylvia_provider::chatgpt::close_all_kept_threads();
+    sylvia_provider::claude::process::close_all();
+    sylvia_provider::chatgpt::thread::close_all_kept_threads();
     // The stdin reader thread may still be blocked in a read; exit without waiting for it.
     std::process::exit(code);
 }

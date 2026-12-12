@@ -1,16 +1,13 @@
-//! `config/claude_settings.py`: owner-only setup for Sylvia's own copy of Claude Code and its
-//! account-owned sign-in. Lane 5.
+//! Owner-only setup for Sylvia's own copy of Claude Code and its account-owned sign-in.
 //!
-//! [`claude_settings_action`] is the owner's `claude_connection` command. Python's `main()`, the
-//! module's command line for headless setup (SylviaBench runs it with the Python owner), is not
-//! part of the Rust owner. The `atexit` hook that cancels each account's download and sign-in
-//! is the owner's call to [`cancel_all`] at shutdown.
+//! [`claude_settings_action`] is the owner's `claude_connection` command; the owner calls
+//! [`cancel_all`] at shutdown to cancel each account's download and sign-in.
 
 use super::provider_settings::ConfigSources;
 use super::provider_writes::{save_provider_settings, SaveProvider};
 use super::{ConfigFailure, Data};
-use crate::claude_install::{ClaudeInstaller, InstallSystem};
-use crate::claude_runtime::{self, DOCUMENTED_CONTEXT_WINDOW_AT};
+use crate::claude::install::{ClaudeInstaller, InstallSystem};
+use crate::claude::process::{self, DOCUMENTED_CONTEXT_WINDOW_AT};
 use crate::error::{ErrorKind, ProviderError};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -19,9 +16,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use sylvia_base::{Json, JsonMap};
 
-/// `_ACTIONS`.
+/// The actions `claude_connection` takes.
 pub const ACTIONS: [&str; 6] = ["status", "install", "login", "cancel", "logout", "add_model"];
-/// `_SETUP_NEEDED`.
+/// The reply when Sylvia's copy of Claude Code is not installed.
 pub const SETUP_NEEDED: &str =
     "Sylvia uses its own copy of Claude Code. Install it to continue; any Claude Code you already have is left alone.";
 
@@ -32,7 +29,7 @@ pub enum ClaudeSettingsError {
     Connection(String),
     /// The configuration write failed.
     Config(ConfigFailure),
-    /// Another exception Python lets escape.
+    /// Any other failure, reported as an internal error.
     Internal(String),
 }
 
@@ -85,8 +82,8 @@ impl ClaudeAccount {
             return Ok(());
         }
         // A process kept for the account being replaced must not serve the next one.
-        crate::claude_kept::release_kept_processes(Some(&crate::codex_rpc::python_resolve(&self.home)), None);
-        let mut command_line = claude_runtime::native_auth_command(executable, "login");
+        process::release_kept_processes(Some(&crate::runtime_process::resolve_path(&self.home)), None);
+        let mut command_line = process::native_auth_command(executable, "login");
         if api_account {
             command_line.push("--console".into());
         }
@@ -94,7 +91,7 @@ impl ClaudeAccount {
         command
             .args(&command_line[1..])
             .env_clear()
-            .envs(claude_runtime::native_environment(&self.home))
+            .envs(process::native_environment(&self.home))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
@@ -107,14 +104,14 @@ impl ClaudeAccount {
     /// `logout(executable)`: sign Sylvia's profile out through the binary.
     pub fn logout(&self, executable: &Path) -> Result<(), ClaudeSettingsError> {
         self.cancel();
-        crate::claude_kept::release_kept_processes(Some(&crate::codex_rpc::python_resolve(&self.home)), None);
-        let command_line = claude_runtime::native_auth_command(executable, "logout");
+        process::release_kept_processes(Some(&crate::runtime_process::resolve_path(&self.home)), None);
+        let command_line = process::native_auth_command(executable, "logout");
         let failed = || refused("Claude Code could not sign out. Try again.");
         let mut command = Command::new(&command_line[0]);
         command
             .args(&command_line[1..])
             .env_clear()
-            .envs(claude_runtime::native_environment(&self.home))
+            .envs(process::native_environment(&self.home))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
@@ -156,7 +153,7 @@ pub fn cancel_all() {
     }
 }
 
-/// `re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._\[\]-]{0,127}", model_id)`.
+/// A Claude model id: `[a-zA-Z0-9][a-zA-Z0-9._\[\]-]{0,127}`.
 fn official_model_id(text: &str) -> bool {
     let bytes = text.as_bytes();
     text.is_ascii()
@@ -201,7 +198,7 @@ pub fn claude_settings_action(
     else {
         return Err(refused("Claude connection options are invalid."));
     };
-    let home = crate::codex_rpc::python_resolve(storage_root).join("claude-runtime");
+    let home = crate::runtime_process::resolve_path(storage_root).join("claude-runtime");
     let account = {
         let mut accounts = accounts().lock().expect("account lock");
         Arc::clone(
@@ -214,7 +211,7 @@ pub fn claude_settings_action(
     if action == "install" {
         account.installer.start().map_err(ClaudeSettingsError::Internal)?;
     }
-    let executable = claude_runtime::find_runtime(&home);
+    let executable = process::find_runtime(&home);
     let mut status = JsonMap::new();
     status.insert("installed".into(), Json::Bool(executable.is_some()));
     status.insert("supported".into(), Json::Bool(false));
@@ -236,7 +233,7 @@ pub fn claude_settings_action(
         }
         return Ok(status);
     };
-    match claude_runtime::runtime_version(&executable, &home) {
+    match process::runtime_version(&executable, &home) {
         Ok(version) => {
             status.insert("version".into(), Json::String(version));
         }
@@ -262,7 +259,7 @@ pub fn claude_settings_action(
         };
         account.begin_login(&executable, api)?;
     }
-    for (key, value) in claude_runtime::authentication_status(&executable, &home)? {
+    for (key, value) in process::authentication_status(&executable, &home)? {
         status.insert(key, value);
     }
     let pending = account.pending();
@@ -303,7 +300,7 @@ pub fn claude_settings_action(
         if !valid_capacity {
             return Err(refused("Enter a positive context limit of at least 512 tokens, or leave it blank."));
         }
-        let documented = claude_runtime::documented_context_window(&model["id"]);
+        let documented = process::documented_context_window(&model["id"]);
         let text = |value: &str| Data::Str(value.to_owned());
         let request = SaveProvider {
             provider_id: text("claude_runtime"),

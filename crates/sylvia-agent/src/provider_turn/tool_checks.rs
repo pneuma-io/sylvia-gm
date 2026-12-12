@@ -116,10 +116,10 @@ pub fn reject_unavailable_tool(
         ("state_changed", json!(false)),
         ("requested_provider_tool_name", Json::String(requested)),
         ("available_operations", Json::Array(available)),
-        // With one tool list the request lists tools that cannot be called this round.
+        // The ledger's request lists tools that cannot be called this round.
         (
             "instruction",
-            json!(instruction(if adapter.one_tool_list() && adapter.ledger_active(input) {
+            json!(instruction(if adapter.ledger_active(input) {
                 "unavailable_tool_one_list"
             } else {
                 "unavailable_tool_absent"

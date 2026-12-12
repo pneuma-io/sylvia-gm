@@ -17,7 +17,7 @@ const DEPENDENCY_TEST_FEATURES: [(&str, &str); 3] =
 const OWNER_TEST_FEATURES: [&str; 5] =
     ["browser-hooks", "fault-plan", "fixed-ids", "reference-version", "session-updates"];
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     if !arguments.is_empty() {
         eprintln!("usage: cargo xtask owner-features");
         return 2;

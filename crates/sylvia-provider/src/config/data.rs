@@ -162,9 +162,9 @@ fn key_text(key: &Data) -> String {
     }
 }
 
-/// A settings value as the JSON the owner replies with: keys as [`key_text`], sets as lists sorted
-/// by their compact sorted JSON, tuples as lists; a value JSON cannot hold, or a float that is not
-/// finite, is refused.
+/// A settings value as the JSON the owner replies with: keys as `key_text` writes them, sets as
+/// lists sorted by their compact sorted JSON, tuples as lists; a value JSON cannot hold, or a
+/// float that is not finite, is refused.
 pub fn reply_json(value: &Data) -> Result<Json, ConfigFailure> {
     Ok(match value {
         Data::None => Json::Null,

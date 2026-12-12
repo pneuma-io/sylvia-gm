@@ -113,7 +113,7 @@ fn creation_catalog_matches_python() {
                 )
             })
             .collect();
-        let root = sylvia_provider::codex_rpc::python_resolve(&{
+        let root = sylvia_provider::runtime_process::resolve_path(&{
             let root = work.join(format!("case-{index}"));
             std::fs::create_dir_all(&root).unwrap();
             root
@@ -212,7 +212,7 @@ fn launch_migration_matches_python() {
             })
             .unwrap_or_else(|| panic!("lane 1's {label} case"));
         // The catalog the launch builds is the one recorded for this base.
-        let root = sylvia_provider::codex_rpc::python_resolve(&{
+        let root = sylvia_provider::runtime_process::resolve_path(&{
             let root = work.join(base);
             std::fs::create_dir_all(&root).unwrap();
             root

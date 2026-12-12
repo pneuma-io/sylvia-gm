@@ -9,7 +9,7 @@ use crate::util::{self, read_json, read_text, Result};
 use std::path::Path;
 
 /// Checks every skill and returns how many files were compared.
-pub fn check(root: &Path) -> Result<usize> {
+pub(crate) fn check(root: &Path) -> Result<usize> {
     let texts = read_json(&root.join("crates/sylvia-agent/src/builder/builder_texts.json"))?;
     let skills = texts["skills"].as_object().cloned().unwrap_or_default();
     if skills.is_empty() {

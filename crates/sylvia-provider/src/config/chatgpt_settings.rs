@@ -1,18 +1,17 @@
-//! `config/chatgpt_settings.py`: owner commands for the managed ChatGPT sign-in and
-//! subscription model selection. Lane 5.
+//! Owner commands for the managed ChatGPT sign-in and subscription model selection.
 //!
-//! [`chatgpt_settings_action`] is the owner's `chatgpt_connection` command (wired in its own
-//! PR). The `atexit` hook that closes each account's connection is the owner's call to
-//! [`close_all`] at shutdown. Python finds the runtime on `PATH` when each connection starts;
-//! `executable` here names it instead (tests), `None` keeping Python's lookup.
+//! [`chatgpt_settings_action`] is the owner's `chatgpt_connection` command; the owner calls
+//! [`close_all`] at shutdown. The runtime is found on `PATH` when each connection starts;
+//! `executable` names it instead (tests).
 
 use super::data::{from_json, reply_json};
 use super::provider_settings::{provider_settings, ConfigSources};
 use super::provider_writes::{refresh_subscription_reasoning, save_provider_settings, SaveProvider};
 use super::{ConfigFailure, Data};
-use crate::chatgpt_account::ChatGPTAccount;
-use crate::codex_rpc::{python_resolve, CodexConnection, CodexError};
+use crate::chatgpt::account::ChatGPTAccount;
+use crate::chatgpt::process::{CodexConnection, CodexError};
 use crate::json_value::text_of;
+use crate::runtime_process::resolve_path;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -51,10 +50,10 @@ fn accounts() -> &'static Mutex<BTreeMap<PathBuf, Arc<ChatGPTAccount>>> {
     ACCOUNTS.get_or_init(|| Mutex::new(BTreeMap::new()))
 }
 
-/// `_account(storage_root)`: one account controller per owner profile, never the user's
+/// One account controller per owner profile, never the user's
 /// ordinary Codex home.
 pub fn account(storage_root: &Path, executable: Option<&Path>) -> Arc<ChatGPTAccount> {
-    let home = python_resolve(storage_root).join("chatgpt-runtime");
+    let home = resolve_path(storage_root).join("chatgpt-runtime");
     let mut accounts = accounts().lock().expect("account lock");
     Arc::clone(accounts.entry(home.clone()).or_insert_with(|| {
         Arc::new(ChatGPTAccount::new(CodexConnection::new(&home, executable, BTreeSet::new())))
@@ -99,7 +98,7 @@ fn field<'a>(model: &'a JsonMap, key: &str) -> &'a Json {
     model.get(key).unwrap_or(&Json::Null)
 }
 
-/// A count Python holds as `int` (not `bool`).
+/// A count: an integer, not a boolean.
 fn int(value: &Json) -> Option<i64> {
     match value {
         Json::Number(number) if !number.is_f64() => number.as_i64().or(Some(i64::MAX)),

@@ -1,9 +1,9 @@
-//! What the model has been given (L2a): narration facts and transition results as the journal
-//! keeps them, and the campaign state as a keyframe followed by small updates.
+//! What the model has been given: narration facts and transition results as the journal keeps
+//! them, and the campaign state as a keyframe followed by small updates.
 //!
 //! Every comparison is JSON equality (mappings without regard to order), and removing a key keeps
-//! the order of the others, as a `dict` does. Values are read as the types Sylvia journals them
-//! (`sylvia_domain::json_read`); a damaged one is an internal fault (#628, `differences.md` VA1).
+//! the order of the others, because saved journals hash those bytes. A value that is not the type
+//! Sylvia journals is a damaged journal, an internal fault.
 
 use super::wire::{canonical_json, content_text, sha};
 use super::{
@@ -18,8 +18,7 @@ use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{has_items, list, member, optional_member, owned_text};
 
-/// The facts' JSON is read as Python's decoder reads it; a value Rust cannot hold (a non-finite
-/// number) is refused by the declared JSON limits rather than read differently.
+/// A non-finite number in the facts' JSON is refused rather than read differently.
 fn non_finite() -> DomainError {
     DomainError::uncaught(
         "ValueError",
@@ -34,8 +33,7 @@ fn byte_offset(text: &str, index: usize) -> usize {
 
 // ── facts and transition results ──────────────────────────────────────────────────────────
 
-/// `request_values(state)`: (entity id → entity, namespace name → value) the request's
-/// campaign state carries.
+/// (entity id → entity, namespace name → value) the request's campaign state carries.
 pub fn request_values(state: Option<&JsonMap>) -> DomainResult<(JsonMap, JsonMap)> {
     let empty = Json::Object(JsonMap::new());
     let campaign = state.and_then(|state| state.get("campaign_state")).filter(|value| has_items(value));
@@ -55,8 +53,7 @@ pub fn request_values(state: Option<&JsonMap>) -> DomainResult<(JsonMap, JsonMap
     Ok((entities, namespaces))
 }
 
-/// `_without_covered_entities(snapshot, entities)`: the entity snapshot minus every entity the
-/// campaign state carries with exactly that value.
+/// The entity snapshot minus every entity the campaign state carries with exactly that value.
 fn without_covered_entities(snapshot: &Json, entities: &JsonMap) -> Json {
     let Json::Object(snapshot) = snapshot else {
         return snapshot.clone();
@@ -84,9 +81,9 @@ fn slim_entities(fact: &mut JsonMap, entities: &JsonMap) {
     }
 }
 
-/// `slim_narration_facts(facts, entities)`: narration facts as the journal keeps them. Each
-/// entity of a fact's `current_entities` that the same request's campaign state carries with
-/// exactly that value is removed; every other key is the commit's own outcome and is kept.
+/// Narration facts as the journal keeps them. Each entity of a fact's `current_entities` that the
+/// same request's campaign state carries with exactly that value is removed; every other key is
+/// the commit's own outcome and is kept.
 pub fn slim_narration_facts(facts: &[Json], entities: &JsonMap) -> Vec<Json> {
     facts
         .iter()
@@ -101,8 +98,7 @@ pub fn slim_narration_facts(facts: &[Json], entities: &JsonMap) -> Vec<Json> {
         .collect()
 }
 
-/// `comparable_facts(facts)`: facts without their entity snapshots, to compare a journaled list
-/// with canonical.
+/// Facts without their entity snapshots, to compare a journaled list with canonical.
 pub fn comparable_facts(facts: &[Json]) -> Vec<Json> {
     facts
         .iter()
@@ -118,12 +114,11 @@ pub fn comparable_facts(facts: &[Json]) -> Vec<Json> {
         .collect()
 }
 
-/// `slim_transition_result(payload, entities, namespaces)`: an automatic engine transition
-/// result as the journal keeps it. Removed only where the same request's campaign state carries
-/// exactly the same value: `current_entities` per entity; in `result.context`, `actor` and
-/// `completed_actor` (copies of the entities `_actor_id` and `_completed_actor_id` name), and
-/// `lasting_state` and `time_stop_state` (copies of the Ruleset namespace `_lasting_state_id`
-/// and `_time_stop_state_id` name, found by its suffix).
+/// An automatic engine transition result as the journal keeps it. Removed only where the same
+/// request's campaign state carries exactly the same value: `current_entities` per entity; in
+/// `result.context`, `actor` and `completed_actor` (copies of the entities `_actor_id` and
+/// `_completed_actor_id` name), and `lasting_state` and `time_stop_state` (copies of the Ruleset
+/// namespace `_lasting_state_id` and `_time_stop_state_id` name, found by its suffix).
 pub fn slim_transition_result(payload: &JsonMap, entities: &JsonMap, namespaces: &JsonMap) -> JsonMap {
     let mut slimmed = payload.clone();
     slim_entities(&mut slimmed, entities);
@@ -164,7 +159,7 @@ pub fn slim_transition_result(payload: &JsonMap, entities: &JsonMap, namespaces:
     slimmed
 }
 
-/// A narration-facts record's parts (`split_narration_facts`).
+/// A narration-facts record's parts.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NarrationFactsRecord {
     /// The record adds to the facts already given since the last narration.
@@ -174,8 +169,7 @@ pub struct NarrationFactsRecord {
     pub rest: String,
 }
 
-/// `split_narration_facts(content)`: (adds to earlier facts?, facts, instruction text) of a
-/// narration-facts record, or `None` when it is not one.
+/// A narration-facts record's parts, or `None` when `content` is not one.
 pub fn split_narration_facts(content: &str) -> DomainResult<Option<NarrationFactsRecord>> {
     for (header, added) in [(facts_added_header(), true), (facts_header(), false)] {
         let Some(rest) = content.strip_prefix(header) else {
@@ -201,8 +195,8 @@ pub fn split_narration_facts(content: &str) -> DomainResult<Option<NarrationFact
     Ok(None)
 }
 
-/// `narration_facts_given(messages, seal)`: the narration facts the model has been given since
-/// the last player message, scanning back only to that message or to the last full list.
+/// The narration facts the model has been given since the last player message, scanning back only
+/// to that message or to the last full list.
 pub fn narration_facts_given(messages: &[JsonMap], seal: &str) -> DomainResult<Vec<Json>> {
     let prefix = seal_prefix(seal);
     let mut records: Vec<(bool, Vec<Json>)> = Vec::new();
@@ -237,7 +231,7 @@ pub fn narration_facts_given(messages: &[JsonMap], seal: &str) -> DomainResult<V
 
 // ── campaign state: keyframe plus updates ─────────────────────────────────────────────────
 
-/// `_parse_state(content)`: the JSON object after a state record's first line, else `None`.
+/// The JSON object after a state record's first line, else `None`.
 pub fn parse_state(content: &str) -> Option<JsonMap> {
     let body = content.split_once('\n').map_or("", |(_, body)| body);
     match json::loads(body) {
@@ -246,7 +240,7 @@ pub fn parse_state(content: &str) -> Option<JsonMap> {
     }
 }
 
-/// `_get(value, path)`: the value at `path`, `None` when a step is missing or not a mapping.
+/// The value at `path`, `None` when a step is missing or not a mapping.
 fn get_path<'a>(value: &'a JsonMap, path: &[&str]) -> Option<&'a Json> {
     let (first, rest) = path.split_first()?;
     let mut current = value.get(*first)?;
@@ -256,7 +250,7 @@ fn get_path<'a>(value: &'a JsonMap, path: &[&str]) -> Option<&'a Json> {
     Some(current)
 }
 
-/// `_set(value, path, item)`: missing or non-mapping steps become empty mappings.
+/// Sets the value at `path`; missing or non-mapping steps become empty mappings.
 fn set_path(value: &mut JsonMap, path: &[&str], item: Json) {
     let (last, steps) = path.split_last().expect("a non-empty path");
     let mut current = value;
@@ -269,7 +263,7 @@ fn set_path(value: &mut JsonMap, path: &[&str], item: Json) {
     current.insert((*last).to_owned(), item);
 }
 
-/// `_remove(value, path)`: nothing when a step is missing or not a mapping.
+/// Removes the value at `path`; nothing when a step is missing or not a mapping.
 fn remove_path(value: &mut JsonMap, path: &[&str]) {
     let Some((last, steps)) = path.split_last() else {
         return;
@@ -284,7 +278,7 @@ fn remove_path(value: &mut JsonMap, path: &[&str]) {
     current.shift_remove(*last);
 }
 
-/// `fact_key(fact)`: its `record_id`, else the SHA-256 of its canonical JSON.
+/// A fact's `record_id`, else the SHA-256 of its canonical JSON.
 pub fn fact_key(fact: &Json) -> String {
     match fact.get("record_id") {
         Some(Json::String(record_id)) if !record_id.is_empty() => record_id.clone(),
@@ -292,8 +286,8 @@ pub fn fact_key(fact: &Json) -> String {
     }
 }
 
-/// `_replace_depth(path)`: the depth at which a changed subtree is replaced whole; the longest
-/// configured prefix wins, the first of equal ones.
+/// The depth at which a changed subtree is replaced whole; the longest configured prefix wins,
+/// the first of equal ones.
 fn replace_depth(path: &[String]) -> usize {
     let mut best: Option<usize> = None;
     let mut depth = DEFAULT_REPLACE_DEPTH;
@@ -307,7 +301,7 @@ fn replace_depth(path: &[String]) -> usize {
     depth
 }
 
-/// `_active_for(active, path)`: the still-active record ids of a fact list, when given.
+/// The still-active record ids of a fact list, when given.
 fn active_for(active: Option<&JsonMap>, path: &[&str]) -> Option<HashSet<String>> {
     match active?.get(&path.join(".")) {
         Some(Json::Array(ids)) => Some(ids.iter().filter_map(Json::as_str).map(str::to_owned).collect()),
@@ -315,14 +309,13 @@ fn active_for(active: Option<&JsonMap>, path: &[&str]) -> Option<HashSet<String>
     }
 }
 
-/// `_retired(item, active)`: a held fact whose record is no longer active.
+/// A held fact whose record is no longer active.
 fn retired(item: &Json, active: Option<&HashSet<String>>) -> bool {
     let key = fact_key(item);
     active.is_some_and(|active| !key.starts_with("sha:") && !active.contains(&key))
 }
 
-/// `{fact_key(item): position for position, item in enumerate(items)}`: a repeated key keeps
-/// its last position.
+/// Each fact key's position; a repeated key keeps its last.
 fn positions(items: &[Json]) -> std::collections::HashMap<String, usize> {
     items.iter().enumerate().map(|(position, item)| (fact_key(item), position)).collect()
 }
@@ -343,9 +336,8 @@ fn upsert(merged: &mut Vec<Json>, items: &[Json]) {
     }
 }
 
-/// `state_target(view, canonical, active)`: what the model should hold, canonical state with
-/// its selection-derived parts kept additive. A held fact whose record left the active set is
-/// dropped instead of kept.
+/// What the model should hold, canonical state with its selection-derived parts kept additive. A
+/// held fact whose record left the active set is dropped instead of kept.
 pub fn state_target(view: Option<&JsonMap>, canonical: &JsonMap, active: Option<&JsonMap>) -> JsonMap {
     let mut target = canonical.clone();
     let Some(view) = view else {
@@ -396,8 +388,8 @@ pub fn state_target(view: Option<&JsonMap>, canonical: &JsonMap, active: Option<
     target
 }
 
-/// `_diff(old, new, path, sets, removes)`: a mapping is descended while its path is shallower
-/// than its replacement depth; any other changed value is set whole.
+/// A mapping is descended while its path is shallower than its replacement depth; any other
+/// changed value is set whole.
 fn diff(old: &Json, new: &Json, path: &mut Vec<String>, sets: &mut Vec<Json>, removes: &mut Vec<Json>) {
     if same_value(old, new) {
         return;
@@ -433,8 +425,8 @@ fn path_json(path: &[&str]) -> Json {
     Json::Array(path.iter().map(|step| Json::String((*step).to_owned())).collect())
 }
 
-/// `state_update(view, canonical, active)`: the smallest update, by the configured
-/// granularity, that brings `view` to the target; `None` when it already holds it.
+/// The smallest update, by the configured granularity, that brings `view` to the target; `None`
+/// when it already holds it.
 pub fn state_update(view: &JsonMap, canonical: &JsonMap, active: Option<&JsonMap>) -> Option<JsonMap> {
     let target = state_target(Some(view), canonical, active);
     let mut facts: Vec<Json> = Vec::new();
@@ -515,8 +507,7 @@ fn entries_of(update: &JsonMap, key: &str) -> DomainResult<Vec<Json>> {
     update.get(key).map_or(Ok(Vec::new()), |value| list(value).map(<[Json]>::to_vec))
 }
 
-/// `apply_state_update(view, update)`: `view` with an update's sets, removes and fact upserts
-/// applied in that order.
+/// `view` with an update's sets, removes and fact upserts applied in that order.
 pub fn apply_state_update(view: &JsonMap, update: &JsonMap) -> DomainResult<JsonMap> {
     let mut result = view.clone();
     for entry in entries_of(update, "set")? {
@@ -558,7 +549,7 @@ pub fn apply_state_update(view: &JsonMap, update: &JsonMap) -> DomainResult<Json
         };
         upsert(&mut merged, &upserts);
         if steps.is_empty() {
-            // `_set(result, [], merged)` indexes `path[-1]` of an empty path.
+            // A saved journal can hold this; it has always failed the request.
             return Err(DomainError::uncaught("IndexError", "list index out of range"));
         }
         set_path(&mut result, &steps, Json::Array(merged));
@@ -566,21 +557,20 @@ pub fn apply_state_update(view: &JsonMap, update: &JsonMap) -> DomainResult<Json
     Ok(result)
 }
 
-/// `state_covers(view, canonical, active)`: the model's view equals canonical state modulo the
-/// additive-facts rule.
+/// The model's view equals canonical state modulo the additive-facts rule.
 pub fn state_covers(view: Option<&JsonMap>, canonical: &JsonMap, active: Option<&JsonMap>) -> bool {
     view.is_some_and(|view| {
         same_value(&Json::Object(state_target(Some(view), canonical, active)), &Json::Object(view.clone()))
     })
 }
 
-/// `update_record_content(update)`: the update record's text.
+/// The update record's text.
 pub fn update_record_content(update: &JsonMap) -> String {
     format!("{}{}", update_header(), canonical_json(&Json::Object(update.clone())))
 }
 
-/// `reconstruct_state(entries, seal)`: what the model holds, rebuilt from journaled keyframes
-/// and updates. A keyframe that does not parse leaves nothing held until the next one.
+/// What the model holds, rebuilt from journaled keyframes and updates. A keyframe that does not
+/// parse leaves nothing held until the next one.
 pub fn reconstruct_state(entries: &[JsonMap], seal: &str) -> DomainResult<Option<JsonMap>> {
     let mut view: Option<JsonMap> = None;
     let prefix = seal_prefix(seal);

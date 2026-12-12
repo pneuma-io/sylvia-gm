@@ -1,4 +1,4 @@
-//! The ChatGPT account (`chatgpt_account`, `config::chatgpt_settings`) and Python's
+//! The ChatGPT account (`chatgpt::account`, `config::chatgpt_settings`) and Python's
 //! catalog timestamps (`timestamp`) against the frozen Python
 //! (`vectors/generate_chatgpt_vectors.py`).
 //!
@@ -15,13 +15,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
-use sylvia_provider::chatgpt_account::{subscription_model_facts, ChatGPTAccount};
-use sylvia_provider::codex_rpc::{self, python_resolve, CodexConnection, CodexError};
+use sylvia_provider::chatgpt::account::{subscription_model_facts, ChatGPTAccount};
+use sylvia_provider::chatgpt::process::{self, CodexConnection, CodexError};
 use sylvia_provider::config::chatgpt_settings::{self, ChatGPTSettingsError};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::config::protection::{self, Seal};
 use sylvia_provider::config::provider_settings::ConfigSources;
 use sylvia_provider::config::ConfigFailure;
+use sylvia_provider::runtime_process::resolve_path;
 use sylvia_provider::timestamp;
 
 fn vectors() -> Value {
@@ -36,7 +37,7 @@ fn folder(name: &str) -> PathBuf {
             .unwrap_or_else(|error| panic!("cannot clear {}: {error}", path.display()));
     }
     std::fs::create_dir_all(&path).unwrap();
-    python_resolve(&path)
+    resolve_path(&path)
 }
 
 // ── The stand-in app-server ──────────────────────────────────────────────────────────────
@@ -361,7 +362,7 @@ fn main() {
         println!("chatgpt_vectors: test");
         return;
     }
-    codex_rpc::add_account_change_listener(Arc::new(|_home: &Path| {
+    process::add_account_change_listener(Arc::new(|_home: &Path| {
         CHANGES.fetch_add(1, Ordering::SeqCst);
     }));
     let vectors = vectors();
