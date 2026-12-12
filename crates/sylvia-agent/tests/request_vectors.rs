@@ -10,6 +10,7 @@ use common::{map, maps, session_record, text, Recorded};
 use indexmap::IndexMap;
 use serde_json::Value as J;
 use std::sync::Arc;
+use sylvia_agent::context_ledger::Deferral;
 use sylvia_agent::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
 use sylvia_agent::owner_port::{OpeningReads, TurnOwner};
 use sylvia_agent::provider_session::context::ProviderSessionAdapter;
@@ -292,19 +293,19 @@ fn every_route_ships_the_ledger_and_one_list() {
     ] {
         let adapter = adapter_for(transport, provider_key, model_id, &[]);
         let name = format!("{transport} {provider_key} {model_id}");
-        assert_eq!(adapter.deferred_tool_list(), Some(deferral), "{name}");
+        assert_eq!(adapter.deferred_tool_list().map(Deferral::as_str), Some(deferral), "{name}");
         assert_eq!(adapter.loader_by_room(), by_room, "{name}");
-        assert!(adapter.fixed_tool_list() && adapter.one_tool_list(), "{name}");
+        assert!(adapter.fixed_tool_list(), "{name}");
     }
     // Named settings: the loader asked for is kept whatever the room; `fixed` declares the
     // whole catalog; `rounds` names no list and reads as naming none.
     let named = adapter_for("responses", "custom", "hosted/model-a", &[("SYLVIA_GM_TOOL_LIST", "deferred")]);
-    assert_eq!((named.deferred_tool_list(), named.loader_by_room()), (Some("loader"), false));
+    assert_eq!((named.deferred_tool_list(), named.loader_by_room()), (Some(Deferral::Loader), false));
     let fixed = adapter_for("responses", "custom", "hosted/model-a", &[("SYLVIA_GM_TOOL_LIST", "fixed")]);
     assert_eq!(fixed.deferred_tool_list(), None);
-    assert!(fixed.fixed_tool_list() && fixed.one_tool_list() && !fixed.loader_by_room());
+    assert!(fixed.fixed_tool_list() && !fixed.loader_by_room());
     let rounds = adapter_for("responses", "custom", "hosted/model-a", &[("SYLVIA_GM_TOOL_LIST", "rounds")]);
-    assert_eq!((rounds.deferred_tool_list(), rounds.loader_by_room()), (Some("loader"), true));
+    assert_eq!((rounds.deferred_tool_list(), rounds.loader_by_room()), (Some(Deferral::Loader), true));
 }
 
 /// Ruleset scenarios' scripted replies call tools directly: the `stable` list, never the loader,
@@ -312,13 +313,13 @@ fn every_route_ships_the_ledger_and_one_list() {
 #[test]
 fn direct_calls_fill_only_an_unnamed_list() {
     use sylvia_agent::context_ledger::{
-        deferred_tool_list, fixed_tool_list, tool_list_setting, with_direct_calls,
+        deferred_tool_list, fixed_tool_list, tool_list_setting, with_direct_calls, ToolList,
     };
     let unnamed = with_direct_calls(Environment::of(&[("SYLVIA_GM_TOOL_LIST", "something else")]));
-    assert_eq!(tool_list_setting(&unnamed, None, None), "stable");
+    assert_eq!(tool_list_setting(&unnamed), ToolList::Stable);
     assert!(!fixed_tool_list(&unnamed));
     assert_eq!(deferred_tool_list(&unnamed, None, None, None), None);
     let named = with_direct_calls(Environment::of(&[("SYLVIA_GM_TOOL_LIST", "deferred")]));
-    assert_eq!(tool_list_setting(&named, None, None), "deferred");
+    assert_eq!(tool_list_setting(&named), ToolList::Deferred);
     assert!(!fixed_tool_list(&named));
 }

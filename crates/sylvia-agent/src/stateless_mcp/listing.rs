@@ -1,27 +1,17 @@
-//! `agent/_stateless_mcp.py`'s tool listing: the server's `list_tools` handler and
-//! `StatelessMcpMechanics.list_tools`, which reads it back as [`ModelMechanicsTool`]s and records
+//! The tool listing: the server's `list_tools` handler, read back as [`ModelMechanicsTool`]s with
 //! the `mcp_list_tools` Full Audit entry.
 //!
-//! Python asks a fresh in-process MCP server and converts its `types.Tool`s; the port has no
-//! protocol layer, so [`list_tools`] builds the converted tools directly, with the values the
-//! conversion gives (every tool's `parameter_derivations` is a mapping, `category` defaults to
-//! `mechanic`, `model_behavior` to optional), and each input schema as the protocol's wire model
-//! carries it ([`wire_input_schema`]). The server turns an `AuthorityError` into an
-//! `MCPError` (its message, the code in `data`), and the SDK's in-process client hands that to
-//! the caller inside two `ExceptionGroup`s (anyio's task groups): the caller sees the class
-//! `ExceptionGroup` and the message `unhandled errors in a TaskGroup (1 sub-exception)`; an
-//! exception the handler does not catch reaches the caller the same way. That is
-//! no `AuthorityError`, so nothing turns it into a tool result, a Full Audit record or a coded
-//! reply: the owner answers its fixed `internal_error` text and local diagnostics records
-//! `error_code` `internal_error` with `error_type` `ExceptionGroup`. The Rust error is that
-//! internal fault: code `internal_error`, class `ExceptionGroup`, Python's message.
+//! There is no protocol layer: [`list_tools`] builds the tools directly (every tool's
+//! `parameter_derivations` a mapping, `category` `mechanic` and `model_behavior` optional unless
+//! set), each input schema as the protocol's wire model carries it ([`wire_input_schema`]). A
+//! refusal while listing is no tool result and leaves no Full Audit record: it reaches the caller
+//! as the internal fault [`listing_refusal`] gives.
 //!
-//! The fixed list (`fixed_tool_list`, the context ledger's catalog) is the whole catalog
-//! whatever the state exposes, with no current choice, compacted and sorted by name.
+//! The fixed list (the context ledger's catalog) is the whole catalog whatever the state exposes,
+//! with no current choice, compacted and sorted by name.
 //!
 //! The model-read texts and schemas (the reference tools, the Campaign File tool and its note
-//! types) are read from the Python source into `listing_texts.json` by
-//! `generate_listing_texts.py`; only the request-dependent parts are filled here.
+//! types) are data (`listing_texts.json`); only the request-dependent parts are filled here.
 
 use super::ModelMechanicsTool;
 pub use crate::owner_port::CatalogEntry;
@@ -37,16 +27,12 @@ use sylvia_domain::authority::{CampaignDisplaySnapshot, TurnStatus};
 use sylvia_domain::json_read::{is_set, python_text};
 use sylvia_provider::factory::PORT_PENDING;
 
-/// `_KNOWLEDGE_SEARCH_TOOL_NAME`.
 pub const KNOWLEDGE_SEARCH_TOOL_NAME: &str = "search_campaign_knowledge";
-/// `_REFERENCE_TOOL_NAME`.
 pub const REFERENCE_TOOL_NAME: &str = "read_campaign_reference";
-/// `_CAMPAIGN_FILE_UPDATE_TOOL_NAME`.
 pub const CAMPAIGN_FILE_UPDATE_TOOL_NAME: &str = "update_campaign_file";
-/// `_REFERENCE_PACKAGE_ID`: the application's own tools' package.
+/// The application's own tools' package.
 pub const REFERENCE_PACKAGE_ID: &str = "sylvia.application";
 
-/// `listing_texts.json`.
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
     TEXTS.get_or_init(|| {
@@ -100,8 +86,7 @@ pub fn model_guarantee_annotations(input: &mut JsonMap) -> bool {
     true
 }
 
-/// `_model_input_schema(schema, participant_ids=..., castable_spell_ids=..., fixed=...)`: the
-/// model's contract and the authority-owned argument derivations. The fixed list keeps no
+/// The model's contract and the authority-owned argument derivations. The fixed list keeps no
 /// current choice (participants, castable spells) and is compacted.
 pub fn model_input_schema(
     schema: &JsonMap,
@@ -191,8 +176,7 @@ fn string_items(value: &Json) -> Option<Vec<&str>> {
     value.as_array()?.iter().map(Json::as_str).collect()
 }
 
-/// `_castable_spell_ids(snapshot)`: the admitted characters' spellbooks and the prepared
-/// creatures' spells.
+/// The admitted characters' spellbooks and the prepared creatures' spells.
 pub fn castable_spell_ids(snapshot: &CampaignDisplaySnapshot) -> BTreeSet<String> {
     let texts = |value: Option<&Json>| -> Vec<String> {
         match value {
@@ -216,7 +200,7 @@ pub fn castable_spell_ids(snapshot: &CampaignDisplaySnapshot) -> BTreeSet<String
     choices
 }
 
-/// `_string_sequence(options.get(key, ()))`.
+/// The text items listed under `key`, none when absent.
 fn option_texts(options: &JsonMap, key: &str) -> CodedResult<Vec<String>> {
     match options.get(key) {
         None => Ok(Vec::new()),
@@ -230,7 +214,7 @@ fn texts_json(values: &[String]) -> Json {
     values.iter().cloned().map(Json::from).collect()
 }
 
-/// `_narrative_input_schema(operation, options)`: one Campaign File note type's item schema.
+/// One Campaign File note type's item schema.
 pub fn narrative_input_schema(operation: &str, options: &JsonMap) -> CodedResult<Json> {
     match operation {
         "update_character" => {
@@ -294,12 +278,11 @@ pub fn campaign_file_collections() -> Vec<(String, String)> {
         .collect()
 }
 
-/// `_campaign_file_update_description()`.
 pub fn campaign_file_update_description() -> &'static str {
     exported(&["campaign_file", "description"]).as_str().expect("the exported description")
 }
 
-/// `_campaign_file_update_schema(options)`: one batch over the note types offered.
+/// One batch over the note types offered.
 pub fn campaign_file_update_schema(options: &JsonMap) -> CodedResult<JsonMap> {
     let available: BTreeSet<String> = match options.get("operations") {
         None => BTreeSet::new(),
@@ -329,8 +312,8 @@ pub fn campaign_file_update_schema(options: &JsonMap) -> CodedResult<JsonMap> {
     Ok(schema)
 }
 
-/// `_fixed_campaign_file_schema(options)`: every narrative field, with no current identity;
-/// what can be chosen now travels in the callable record.
+/// Every narrative field, with no current identity; what can be chosen now travels in the
+/// callable record.
 pub fn fixed_campaign_file_schema(options: &JsonMap) -> CodedResult<JsonMap> {
     let mut stable = options.clone();
     // The options list their operations; the schema checks the items.
@@ -375,7 +358,7 @@ pub fn fixed_campaign_file_schema(options: &JsonMap) -> CodedResult<JsonMap> {
     Ok(schema)
 }
 
-/// One of the application's own tools, with `_meta`'s fixed package identity.
+/// One of the application's own tools, with the fixed package identity in its metadata.
 fn application_tool(
     name: &str,
     description: &str,
@@ -410,19 +393,17 @@ fn reference_tool(key: &str, sources: &[&str], capability: &str) -> ModelMechani
     )
 }
 
-/// Whether an owner refusal is Python's `CommandRejected` (`except CommandRejected`).
+/// Whether an owner failure is a plain refusal.
 fn is_command_rejected(error: &CodedError) -> bool {
     matches!(error.error_type, None | Some("CommandRejected")) && error.code != PORT_PENDING
 }
 
-/// `str()` of the exception group the in-process client raises around one `MCPError`.
+/// The message of a listing failure.
 pub const LISTING_REFUSAL_MESSAGE: &str = "unhandled errors in a TaskGroup (1 sub-exception)";
 
-/// An exception out of a server handler, as the in-process client raises it: the handler's
-/// `except AuthorityError: raise MCPError(...)`, or any other exception, which the SDK answers
-/// as an `MCPError` too (code -32603, its text). Either way the client raises the exception
-/// group, an internal fault (`sylvia_owner::dispatch::Failure::Internal`), not a refusal. A
-/// path not ported yet keeps its own error.
+/// A failure out of a server handler while listing: an internal fault
+/// (`sylvia_owner::dispatch::Failure::Internal`), not a refusal, under the class and message
+/// saved diagnostics have always recorded for it. A path not ported yet keeps its own error.
 pub fn listing_refusal(error: CodedError) -> CodedError {
     if error.code == PORT_PENDING {
         return error;
@@ -430,7 +411,7 @@ pub fn listing_refusal(error: CodedError) -> CodedError {
     CodedError::new("internal_error", LISTING_REFUSAL_MESSAGE).with_error_type("ExceptionGroup")
 }
 
-/// `build_stateless_mcp_server(owner)`'s `list_tools` for one request, as the client converts it.
+/// The server's `list_tools` for one request, as the client reads it back.
 pub(crate) async fn server_list_tools(
     owner: &dyn TurnOwner,
     campaign_id: &str,
@@ -439,7 +420,7 @@ pub(crate) async fn server_list_tools(
     server_list_tools_fixed(owner, campaign_id, session_id, false).await
 }
 
-/// [`server_list_tools`] with `_meta`'s `fixed_tool_list`: the whole catalog whatever the
+/// [`server_list_tools`] with the metadata's `fixed_tool_list`: the whole catalog whatever the
 /// current state exposes, with no current choice, sorted by name.
 pub(crate) async fn server_list_tools_fixed(
     owner: &dyn TurnOwner,
@@ -655,8 +636,8 @@ mod tests {
     use super::{model_input_schema, MEASURED_FACT_SENTENCE};
     use serde_json::json;
 
-    /// #291: a measured fact leaves the model's required list and says when to give it; roles
-    /// are Sylvia's own and never reach the model.
+    /// A measured fact leaves the model's required list and says when to give it; roles are
+    /// Sylvia's own and never reach the model.
     #[test]
     fn measured_facts_are_optional_for_the_model_and_annotations_are_stripped() {
         let schema = json!({"type": "object", "required": ["target", "target_distance"], "additionalProperties": false,

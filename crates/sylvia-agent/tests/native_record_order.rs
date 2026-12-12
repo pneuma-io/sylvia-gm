@@ -72,7 +72,7 @@ fn a_reopened_journal_replays_native_records_in_claude_codes_key_order() {
     let records = vec![record_one, record_two, reloaded];
     let (after, reset) = load_journal(&records, EPOCH, None, "seal").unwrap();
     assert_eq!(reset, None);
-    let inputs = native_inputs(&after).unwrap();
+    let inputs = native_inputs(&after);
     assert_eq!(wire(&Json::Array(inputs.records[&2].clone())), wire(&Json::Array(rounds)));
     assert_eq!(wire(&Json::Object(native_answers(&after)[&2].clone())), wire(&answer));
 }
@@ -101,10 +101,10 @@ fn older_or_mismatched_native_records_read_from_the_canonical_copy() {
     )
     .unwrap();
     let canonical = stored(&Json::Array(rounds.clone()));
-    assert_eq!(wire(&Json::Array(native_inputs(&state).unwrap().records[&2].clone())), wire(&canonical));
+    assert_eq!(wire(&Json::Array(native_inputs(&state).records[&2].clone())), wire(&canonical));
 
     saved.insert("records_text".into(), Json::String("[{\"type\":\"user\"}]".into()));
     let (state, _) =
         load_journal(&[record_one, record_two, stored(&Json::Object(saved))], EPOCH, None, "seal").unwrap();
-    assert_eq!(wire(&Json::Array(native_inputs(&state).unwrap().records[&2].clone())), wire(&canonical));
+    assert_eq!(wire(&Json::Array(native_inputs(&state).records[&2].clone())), wire(&canonical));
 }

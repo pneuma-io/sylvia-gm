@@ -17,7 +17,15 @@ use sylvia_agent::stateless_mcp::campaign_file::campaign_file_updates;
 use sylvia_agent::stateless_mcp::execute::validation_issues_from_payload;
 use sylvia_agent::stateless_mcp::listing::fixed_campaign_file_schema;
 use sylvia_agent::stateless_mcp::AuthorityFailure;
-use sylvia_agent::tool_exposure::{exposure_conditions, scoped_spell_choices, ExposureContext};
+use sylvia_agent::tool_exposure::{exposure_conditions, scoped_spell_choices, Condition, ExposureContext};
+
+/// A condition as the Ruleset declared it.
+fn condition_json(condition: &Condition) -> J {
+    match condition {
+        Condition::Spells(spells) => json!({"spells": spells}),
+        Condition::EntityField { path, op } => json!({"entity_field": path, "op": op.as_str()}),
+    }
+}
 use sylvia_base::testing::assert_same_json;
 use sylvia_base::JsonMap;
 use sylvia_domain::error::DomainError;
@@ -170,7 +178,7 @@ fn call(function: &str, arguments: &J) -> Result<J, J> {
             let schema = object(&arguments["schema"]);
             Ok(match exposure_conditions(&schema) {
                 None => J::Null,
-                Some(conditions) => J::Array(conditions.into_iter().map(|c| J::Object(c.clone())).collect()),
+                Some(conditions) => J::Array(conditions.iter().map(condition_json).collect()),
             })
         }
         "scoped_spell_choices" => {

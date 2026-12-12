@@ -1695,7 +1695,7 @@ the ledger resets. Builder and participant requests do not use it.
   replayed thinking block, while the ledger with one tool list ended every turn on the four current
   models.
 - **Tool list.** Every route sends one tool list for the session: `deferred` by default
-  (`DEFAULT_TOOL_LIST`), or the `stable` or `fixed` list `SYLVIA_GM_TOOL_LIST` names. 0.4.1's
+  (`ToolList::Deferred`), or the `stable` or `fixed` list `SYLVIA_GM_TOOL_LIST` names. 0.4.1's
   tool list of each round is gone (differences D43). `codex_app_server` (ChatGPT) ships `deferred` with Sylvia's
   loader: Codex fixes a thread's tools at `thread/start` and loads every tool in Sylvia's
   direct-only `sylvia` namespace whatever `deferLoading` says, so a list that grew cost a
