@@ -4,10 +4,10 @@
 
 # python-comments: comment lines naming Python or its libraries
 python-comments crates/sylvia-agent 440
-python-comments crates/sylvia-app 1204
-python-comments crates/sylvia-base 2
+python-comments crates/sylvia-app 1198
+python-comments crates/sylvia-base 0
 python-comments crates/sylvia-compare 0
-python-comments crates/sylvia-domain 78
+python-comments crates/sylvia-domain 77
 python-comments crates/sylvia-engine 87
 python-comments crates/sylvia-owner 767
 python-comments crates/sylvia-provider 485
@@ -21,7 +21,7 @@ history-comments crates/sylvia-app 187
 history-comments crates/sylvia-base 9
 history-comments crates/sylvia-compare 1
 history-comments crates/sylvia-domain 12
-history-comments crates/sylvia-engine 16
+history-comments crates/sylvia-engine 15
 history-comments crates/sylvia-owner 192
 history-comments crates/sylvia-provider 147
 history-comments crates/sylvia-store 53

@@ -3,7 +3,8 @@
 //! The corpus is every `.yaml`/`.yml` file in the repository and every YAML member of every
 //! `.sylvia-gm-package` archive in it, each distinct content once. For each, the snapshot
 //! (`vectors/yaml_corpus.json`) holds the SHA-256 of the canonical JSON of the loaded value in a
-//! typed form (`typed`), as both loaders read it when the snapshot was recorded.
+//! typed form (`typed`), as both of main's loaders read it when the snapshot was recorded
+//! (`pure` and `c`); the one reader must read every text as both did.
 //!
 //! The snapshot is matched by content, so a text keeps its check wherever it lives: after a
 //! package bump, 0.4.1's shipped texts are read from `tests/fixtures/shipped-0.4.1`. A text main
@@ -17,7 +18,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use sylvia_base::yaml::{self, Data, Hooks, Loader, NodeId, NodeKind, Value, YamlError};
+use sylvia_base::yaml::{self, Data, Keys, Options, YamlError};
 use sylvia_base::{json, Json};
 
 fn checkout() -> PathBuf {
@@ -135,10 +136,9 @@ fn typed(data: &Data) -> Json {
     }
 }
 
-/// The SHA-256 of the canonical JSON of the typed value `text` loads to with `loader`, or its
-/// error.
-fn loaded(text: &str, loader: Loader) -> String {
-    match yaml::load(text, loader, Hooks::default()) {
+/// The SHA-256 of the canonical JSON of the typed value `text` loads to, or its error.
+fn loaded(text: &str) -> String {
+    match yaml::load(text, Options::default()) {
         Ok(loaded) => match loaded.to_data() {
             Ok(Some(data)) => hex::encode(Sha256::digest(json::canonical_bytes(&typed(&data)))),
             Ok(None) => "empty".into(),
@@ -159,8 +159,9 @@ fn every_shipped_and_test_yaml_reads_to_main_values() {
         let text = yaml::read_text(bytes).unwrap_or_else(|error| panic!("{source}: {error}"));
         let mut entry = serde_json::Map::new();
         entry.insert("content_sha256".into(), hex::encode(Sha256::digest(bytes)).into());
-        entry.insert("pure".into(), loaded(&text, Loader::Pure).into());
-        entry.insert("c".into(), loaded(&text, Loader::C).into());
+        let value = loaded(&text);
+        entry.insert("pure".into(), value.clone().into());
+        entry.insert("c".into(), value.into());
         current.insert(source.clone(), Json::Object(entry));
     }
     if std::env::var_os("SYLVIA_YAML_CORPUS_WRITE").is_some() {
@@ -189,11 +190,9 @@ fn every_shipped_and_test_yaml_reads_to_main_values() {
         match recorded.get(content) {
             Some((_, expected)) if expected == entry => {}
             Some((_, expected)) => differences.push(format!("{source}: main {expected}, now {entry}")),
-            None if entry["pure"] == entry["c"]
-                && !entry["pure"].as_str().is_some_and(|v| v.starts_with("error: ") || v == "recursive") => {}
-            None => differences.push(format!(
-                "{source}: a new text that does not load, or that the two loaders read differently ({entry})"
-            )),
+            None if !entry["pure"].as_str().is_some_and(|v| v.starts_with("error: ") || v == "recursive") => {
+            }
+            None => differences.push(format!("{source}: a new text that does not load ({entry})")),
         }
     }
     for (content, (source, _)) in &recorded {
@@ -208,10 +207,10 @@ fn every_shipped_and_test_yaml_reads_to_main_values() {
 /// read, merge keys, repeated keys, aliases, scalar styles, documents and broken text. Each
 /// text's outcome is recorded in `vectors/yaml_edges.json` under every way Sylvia reads YAML:
 ///
-/// - `pure` and `c`: [`yaml::load`] with each [`Loader`] (they differ only in two error texts);
+/// - `load`: [`yaml::load`] with the default [`Options`];
 /// - `safe`: [`yaml::safe_load`], configuration and the provider settings file;
-/// - `runtime`: package runtimes as authored (every written key unique text, merges included);
-/// - `source`: Ruleset sources (every key unique text once merges are applied);
+/// - `runtime`: package runtimes as authored ([`Keys::UniqueWrittenText`]);
+/// - `source`: Ruleset sources ([`Keys::UniqueText`]);
 /// - `dump`: [`yaml::safe_dump`] of `safe`'s value, so shared containers and the text written
 ///   back are pinned too.
 ///
@@ -373,58 +372,6 @@ const EDGES: &[&str] = &[
     "a: &p !!pairs [x: 1]\nb: *p\n",
 ];
 
-/// `package_runtime`'s authoring loader: every key a mapping is written with is unique text
-/// (a merge key counts as `<<`), checked before its merges apply.
-fn runtime_flatten(constructor: &mut yaml::Constructor, node: NodeId) -> Result<(), YamlError> {
-    if !constructor.flagged.contains(&node) {
-        let NodeKind::Mapping(pairs) = constructor.graph.node(node).kind.clone() else {
-            unreachable!("flatten_mapping is called on mappings")
-        };
-        let mut seen: Vec<String> = Vec::new();
-        for (key_node, _) in pairs {
-            let key = if constructor.graph.node(key_node).tag == "tag:yaml.org,2002:merge" {
-                Value::Str("<<".into())
-            } else {
-                constructor.construct_object(key_node, false)?
-            };
-            match key {
-                Value::Str(text) if !seen.contains(&text) => seen.push(text),
-                _ => {
-                    return Err(YamlError::Python {
-                        class: "ValueError",
-                        message: "Runtime fields must be unique text keys".into(),
-                    })
-                }
-            }
-        }
-        constructor.flagged.insert(node);
-    }
-    constructor.base_flatten_mapping(node)
-}
-
-/// `ruleset_source`'s loader: unique text field names once merges are applied.
-fn source_mapping(
-    constructor: &mut yaml::Constructor,
-    node: NodeId,
-    deep: bool,
-) -> Result<Vec<(Value, Value)>, YamlError> {
-    constructor.flatten_mapping(node)?;
-    let pairs = constructor.construct_pairs(node, deep)?;
-    let mut seen = std::collections::HashSet::new();
-    for (key, _) in &pairs {
-        match key {
-            Value::Str(name) if seen.insert(name.clone()) => {}
-            _ => {
-                return Err(YamlError::Python {
-                    class: "ValueError",
-                    message: "Ruleset source requires unique text field names".into(),
-                })
-            }
-        }
-    }
-    Ok(pairs)
-}
-
 fn edge_outcome(loaded: Result<yaml::Loaded, YamlError>) -> String {
     match loaded {
         Ok(loaded) => match loaded.to_data() {
@@ -432,65 +379,54 @@ fn edge_outcome(loaded: Result<yaml::Loaded, YamlError>) -> String {
             Ok(None) => "empty".into(),
             Err(_) => "recursive".into(),
         },
-        Err(error) => format!("{}: {error}", error.class_name()),
+        Err(error) => describe(&error),
     }
+}
+
+fn describe(error: &YamlError) -> String {
+    let kind = match error {
+        YamlError::Syntax(_) => "syntax",
+        YamlError::Value(_) => "value",
+        YamlError::Dump(_) => "dump",
+    };
+    format!("{kind}: {error}")
 }
 
 #[test]
 fn decided_edge_cases_keep_their_outcomes() {
     let path = checkout().join("crates/sylvia-base/tests/vectors/yaml_edges.json");
     let mut texts: Vec<String> = EDGES.iter().map(|text| (*text).to_owned()).collect();
-    texts.push(format!(
-        "{}: 1
-",
-        "x".repeat(1100)
-    ));
+    texts.push(format!("{}: 1\n", "x".repeat(1100)));
     let mut current = Vec::new();
     for text in &texts {
-        let load = |loader, hooks| edge_outcome(yaml::load(text, loader, hooks));
-        let runtime = Hooks { flatten_mapping: Some(runtime_flatten), ..Hooks::default() };
-        let source = Hooks { construct_mapping: Some(source_mapping), ..Hooks::default() };
+        let load = |keys| edge_outcome(yaml::load(text, Options { keys, unread_types: false }));
         let safe = yaml::safe_load(text);
         let dump = match &safe {
             Ok(loaded) => match yaml::safe_dump(loaded) {
                 Ok(written) => written,
-                Err(error) => format!("{}: {error}", error.class_name()),
+                Err(error) => describe(&error),
             },
             Err(_) => "not read".into(),
         };
         current.push(serde_json::json!({
             "text": text,
-            "pure": load(Loader::Pure, Hooks::default()),
-            "c": load(Loader::C, Hooks::default()),
+            "load": load(Keys::LastWins),
             "safe": edge_outcome(safe),
-            "runtime": load(Loader::C, runtime),
-            "source": load(Loader::Pure, source),
+            "runtime": load(Keys::UniqueWrittenText),
+            "source": load(Keys::UniqueText),
             "dump": dump,
         }));
     }
     let current = Json::Array(current);
     if std::env::var_os("SYLVIA_YAML_CORPUS_WRITE").is_some() {
-        std::fs::write(
-            &path,
-            format!(
-                "{}
-",
-                serde_json::to_string_pretty(&current).unwrap()
-            ),
-        )
-        .unwrap();
+        std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&current).unwrap())).unwrap();
         return;
     }
     let recorded: Json = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let mut differences = Vec::new();
     for (now, then) in current.as_array().unwrap().iter().zip(recorded.as_array().unwrap()) {
         if now != then {
-            differences.push(format!(
-                "{:?}:
-  recorded {then}
-  now      {now}",
-                now["text"]
-            ));
+            differences.push(format!("{:?}:\n  recorded {then}\n  now      {now}", now["text"]));
         }
     }
     assert_eq!(current.as_array().unwrap().len(), recorded.as_array().unwrap().len());

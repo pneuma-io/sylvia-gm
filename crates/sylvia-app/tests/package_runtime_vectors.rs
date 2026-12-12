@@ -109,9 +109,19 @@ fn shipped_runtimes_validate_as_python() {
 /// non-JSON value"; the loader now refuses it first, as invalid YAML.
 fn holds_refused_yaml_type(bytes: &[u8]) -> bool {
     let Ok(text) = std::str::from_utf8(bytes) else { return false };
-    let hooks = sylvia_base::yaml::Hooks::default();
-    sylvia_base::yaml::load(text, sylvia_base::yaml::Loader::C, hooks)
+    sylvia_base::yaml::load(text, sylvia_base::yaml::Options::default())
         .is_err_and(|error| error.to_string().contains("quote the value to keep it as text"))
+}
+
+/// Whether the runtime holds a YAML value the reader can't build (D47): a wrongly spelled
+/// `!!bool`, `!!int` or `!!float`, or an integer outside i64.
+fn holds_unbuildable_yaml_value(bytes: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(bytes) else { return false };
+    let Ok(document) = sylvia_base::yaml::parse(text) else { return false };
+    matches!(
+        document.construct(sylvia_base::yaml::Options::default()),
+        Err(sylvia_base::yaml::YamlError::Value(_))
+    )
 }
 
 #[test]
@@ -124,15 +134,23 @@ fn every_case_validates_as_python() {
     assert!(cases.len() > 1900, "expected the full corpus");
     let mut failures = Vec::new();
     let mut refused_types = 0;
+    let mut unbuilt_values = 0;
     for (index, case) in cases.iter().enumerate() {
         let set = &sets[case["declarations"].as_u64().unwrap() as usize];
         let actual = outcome(package_id, set, &runtime_bytes(case));
         let refused_type = holds_refused_yaml_type(&runtime_bytes(case));
         refused_types += usize::from(refused_type);
+        // 0.4.1 refused every other such runtime itself (a graph limit first, or invalid YAML).
+        let unbuilt = holds_unbuildable_yaml_value(&runtime_bytes(case))
+            && !refused_type
+            && case["result"]["raise"] != "PackageRuntimeError";
+        unbuilt_values += usize::from(unbuilt && case.get("wide_int") != Some(&json!(true)));
+        let invalid = json!({"raise": "PackageRuntimeError", "message": "Package runtime YAML is invalid", "diagnostics": []});
         // `differences.md` row 5: the YAML loader refuses an integer outside i64; row Y2: and the
-        // YAML types Sylvia does not read.
-        let wanted = if case.get("wide_int") == Some(&json!(true)) || refused_type {
-            json!({"raise": "PackageRuntimeError", "message": "Package runtime YAML is invalid", "diagnostics": []})
+        // YAML types Sylvia does not read; D47: and a value it can't build, which 0.4.1 let escape
+        // as an internal error (`!!bool maybe`, a `KeyError`).
+        let wanted = if case.get("wide_int") == Some(&json!(true)) || refused_type || unbuilt {
+            invalid
         } else {
             case["result"].clone()
         };
@@ -146,7 +164,7 @@ fn every_case_validates_as_python() {
         }
         if let Some(python) = case.get("execution") {
             let actual = execution(package_id, &sets[0][0], &runtime_bytes(case));
-            let wanted = if case.get("wide_int") == Some(&json!(true)) || refused_type {
+            let wanted = if case.get("wide_int") == Some(&json!(true)) || refused_type || unbuilt {
                 wanted
             } else {
                 python.clone()
@@ -161,6 +179,8 @@ fn every_case_validates_as_python() {
     // A date (case 64), binary data (65) and a set (66), which 0.4.1 refused as non-JSON, and an
     // impossible `!!timestamp` (70), which it already refused as invalid YAML.
     assert_eq!(refused_types, 4, "runtimes holding a YAML type Sylvia refuses");
+    // Case 76's `!!bool maybe`.
+    assert_eq!(unbuilt_values, 1, "runtimes holding a YAML value Sylvia can't build");
     intended::assert_all_met("package_runtime", 0);
     assert!(
         failures.is_empty(),
@@ -276,12 +296,11 @@ fn permanently_refused_tools_match_python() {
     let vectors = vectors();
     for case in vectors["tables"].as_array().unwrap() {
         let text = serde_json::to_string(&case["document"]).unwrap();
-        let data =
-            sylvia_base::yaml::load(&text, sylvia_base::yaml::Loader::C, sylvia_base::yaml::Hooks::default())
-                .unwrap()
-                .to_data()
-                .unwrap()
-                .unwrap();
+        let data = sylvia_base::yaml::load(&text, sylvia_base::yaml::Options::default())
+            .unwrap()
+            .to_data()
+            .unwrap()
+            .unwrap();
         let tables = load_runtime_tables(data.as_dict().unwrap()).unwrap();
         let mut refused: Vec<String> =
             tables.permanently_refused.iter().map(|name| name.as_str().unwrap().to_owned()).collect();
@@ -332,7 +351,7 @@ fn a_runtime_at_the_node_cap_is_admitted_and_one_node_more_is_refused() {
     }
     let resolved_nodes = |bytes: &[u8]| {
         let text = std::str::from_utf8(bytes).unwrap();
-        let loaded = yaml::load(text, yaml::Loader::C, yaml::Hooks::default()).expect("valid YAML");
+        let loaded = yaml::load(text, yaml::Options::default()).expect("valid YAML");
         let Some(Data::Dict(pairs)) = loaded.to_data().expect("a tree") else { panic!("a mapping") };
         count(&Data::Dict(resolve_parameter_declarations(&pairs).expect("valid declarations")))
     };

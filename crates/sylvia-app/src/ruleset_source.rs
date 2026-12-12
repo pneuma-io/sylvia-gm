@@ -10,14 +10,12 @@
 
 use crate::package_materialization::{NormalizedPackageDraft, Payloads};
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::json::float_repr;
 use sylvia_base::text;
-use sylvia_base::yaml::{
-    self, Constructor, Hooks, Loaded, Loader, NodeId, Object, ObjectId, Value, YamlError,
-};
+use sylvia_base::yaml::{self, Keys, Loaded, Object, ObjectId, Options, Value};
 use sylvia_base::Json;
 use sylvia_domain::content::{validate_content_shape, RULESET_TESTS_PATH};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
@@ -337,49 +335,13 @@ fn to_loaded(root: &Py) -> Loaded {
 
 // ── Reading ────────────────────────────────────────────────────────────────────────────────
 
-fn python_error(class: &'static str, message: &str) -> YamlError {
-    YamlError::Python { class, message: message.to_owned() }
-}
-
-/// `_SourceLoader.construct_document`: bound the node graph before constructing it.
-fn bounded_document(constructor: &mut Constructor, root: NodeId) -> Result<Option<Value>, YamlError> {
-    let limits = YamlGraphLimits {
-        maximum_depth: SOURCE_DEPTH_LIMIT,
-        maximum_nodes: SOURCE_NODE_LIMIT,
-        maximum_object_members: None,
-        count_mapping_keys: true,
-    };
-    validate_yaml_graph(constructor.graph, root, limits)?;
-    constructor.base_construct_document(root)
-}
-
-/// `_SourceLoader.construct_mapping`: unique text field names only.
-fn unique_text_mapping(
-    constructor: &mut Constructor,
-    node: NodeId,
-    deep: bool,
-) -> Result<Vec<(Value, Value)>, YamlError> {
-    constructor.flatten_mapping(node)?;
-    let pairs = constructor.construct_pairs(node, deep)?;
-    let mut seen = HashSet::new();
-    for (key, _) in &pairs {
-        match key {
-            Value::Str(name) if seen.insert(name.clone()) => {}
-            _ => return Err(python_error("ValueError", "Ruleset source requires unique text field names")),
-        }
-    }
-    Ok(pairs)
-}
-
-/// The classes `compile_ruleset_source` turns into its YAML diagnostic: `yaml.YAMLError`,
-/// `ValueError` (and `YamlShapeError`), `UnicodeDecodeError` and `RecursionError`.
-fn caught(error: &YamlError) -> bool {
-    error.is_yaml_error()
-        || matches!(
-            error.class_name(),
-            "ValueError" | "YamlShapeError" | "UnicodeDecodeError" | "RecursionError"
-        )
-}
+/// The node graph's limits, checked before any alias expands.
+const SOURCE_GRAPH_LIMITS: YamlGraphLimits = YamlGraphLimits {
+    maximum_depth: SOURCE_DEPTH_LIMIT,
+    maximum_nodes: SOURCE_NODE_LIMIT,
+    maximum_object_members: None,
+    count_mapping_keys: true,
+};
 
 /// `_read_source(source_bytes)`'s walk: bound the tree (aliases counted at every occurrence)
 /// and refuse YAML-only values.
@@ -408,7 +370,7 @@ fn check_tree(loaded: &Loaded) -> bool {
     true
 }
 
-/// `_read_source`, then `compile_ruleset_source`'s refusal of anything it raises.
+/// Read a Ruleset source: any YAML failure, or a value a Ruleset source can't hold, is refused.
 fn read_source(source_bytes: &[u8]) -> DomainResult<Py> {
     let refused = || {
         diagnostic(
@@ -420,15 +382,14 @@ fn read_source(source_bytes: &[u8]) -> DomainResult<Py> {
         )
     };
     let Ok(text) = std::str::from_utf8(source_bytes) else { return Err(refused()) };
-    let hooks = Hooks {
-        construct_document: Some(bounded_document),
-        construct_mapping: Some(unique_text_mapping),
-        ..Hooks::default()
-    };
-    let loaded = match yaml::load(text, Loader::Pure, hooks) {
-        Ok(loaded) => loaded,
-        Err(error) if caught(&error) => return Err(refused()),
-        Err(error) => return Err(DomainError::uncaught(error.class_name(), error.to_string())),
+    let Ok(document) = yaml::parse(text) else { return Err(refused()) };
+    if let Some(root) = document.root {
+        if validate_yaml_graph(&document.graph, root, SOURCE_GRAPH_LIMITS).is_err() {
+            return Err(refused());
+        }
+    }
+    let Ok(loaded) = document.construct(Options { keys: Keys::UniqueText, unread_types: false }) else {
+        return Err(refused());
     };
     if !check_tree(&loaded) {
         return Err(refused());
@@ -1139,7 +1100,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         ("records".into(), list(support_records)),
     ]);
     let dumped = yaml::safe_dump(&to_loaded(&runtime))
-        .map_err(|error| DomainError::uncaught(error.class_name(), error.to_string()))?;
+        .map_err(|error| DomainError::uncaught("EmitterError", error.to_string()))?;
     let mut payloads: Payloads = vec![
         ("runtime/ruleset.yaml".into(), dumped.into_bytes()),
         ("support/gameplay-resolution.json".into(), json_bytes(&support)),
