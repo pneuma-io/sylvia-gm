@@ -1,23 +1,13 @@
-//! What the session command files share: the owner's session loop and a session's saved model
-//! settings as the replies show them.
+//! What the session command files share: a session's saved model settings as the replies show
+//! them, and the text limit.
 
 use crate::dispatch_types::DispatchContext;
-use std::sync::Arc;
-use sylvia_agent::session_loop::campaign::CampaignSessionLoop;
-use sylvia_base::{CodedError, CodedResult, Json};
+use sylvia_base::{CodedResult, Json};
 use sylvia_domain::session::SessionRecordFields;
 use sylvia_provider::config::Data;
 
 /// The steering and input text limit, in characters.
 pub(super) const MAX_USER_TEXT_CHARS: usize = 131_072;
-
-/// The owner's session loop. The owner builds one at launch; a context built without it (a unit
-/// test) has none.
-pub(crate) fn campaign_loop(ctx: &DispatchContext) -> CodedResult<&Arc<CampaignSessionLoop>> {
-    ctx.campaign_loop
-        .as_ref()
-        .ok_or_else(|| CodedError::new("internal_error", "The session loop is not running"))
-}
 
 /// A configuration value as the JSON the handlers return.
 pub(super) fn config_json(value: &Data) -> CodedResult<Json> {

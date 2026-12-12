@@ -1,6 +1,6 @@
 //! A session's model settings: the reasoning, speed and model switches, and the `/model` command.
 
-use super::common::{campaign_loop, config_json, once_pair, pending_once_model, session_fields};
+use super::common::{config_json, once_pair, pending_once_model, session_fields};
 use crate::commands::params::{params, protocol, store_error, Param};
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::text;
@@ -41,8 +41,8 @@ pub(crate) async fn handle_switch_session_reasoning(
 ) -> CodedResult<Json> {
     let (effort, session_id) = (&p.effort.0, p.session_id.clone());
     let mode = p.mode.clone().unwrap_or_else(|| "current".to_owned());
-    let choices = crate::commands::provider_config::model_choices(ctx).await?;
-    campaign_loop(ctx)?.assert_idle(&session_id)?;
+    let choices = ctx.providers.model_choices().await?;
+    ctx.campaign_loop.assert_idle(&session_id)?;
     if mode != "current" {
         return Err(protocol("Reasoning scope must be current chat"));
     }
@@ -102,8 +102,8 @@ pub(crate) async fn handle_switch_session_speed(
     p: SwitchSessionSpeed,
 ) -> CodedResult<Json> {
     let (speed, session_id) = (&p.speed.0, p.session_id.clone());
-    let choices = crate::commands::provider_config::model_choices(ctx).await?;
-    campaign_loop(ctx)?.assert_idle(&session_id)?;
+    let choices = ctx.providers.model_choices().await?;
+    ctx.campaign_loop.assert_idle(&session_id)?;
     let speed = match speed {
         Json::Null => None,
         Json::String(text) => Some(text.clone()),
@@ -226,7 +226,7 @@ pub(super) async fn switch_session_model(
     mode: &str,
     choices: &[Json],
 ) -> CodedResult<Json> {
-    campaign_loop(ctx)?.assert_idle(session_id)?;
+    ctx.campaign_loop.assert_idle(session_id)?;
     let path = crate::commands::provider_config::config_path(ctx);
     let selection = config_json(&crate::commands::provider_config::with_sources(|sources| {
         sylvia_provider::config::provider_settings::require_configured_model(
@@ -330,7 +330,7 @@ pub(crate) async fn handle_switch_session_model(
     p: SwitchSessionModel,
 ) -> CodedResult<Json> {
     let mode = p.mode.unwrap_or_else(|| "current".to_owned());
-    let choices = crate::commands::provider_config::model_choices(ctx).await?;
+    let choices = ctx.providers.model_choices().await?;
     switch_session_model(ctx, &p.session_id, &p.provider_id, &p.model_id, &mode, &choices).await
 }
 

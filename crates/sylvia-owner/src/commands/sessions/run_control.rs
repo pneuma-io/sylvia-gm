@@ -1,7 +1,7 @@
 //! Running a session: submitting input, starting the DM, steering, stopping and retrying a turn,
 //! and the narration stream commands.
 
-use super::common::{campaign_loop, config_json, take_next_reply_leftover, MAX_USER_TEXT_CHARS};
+use super::common::{config_json, take_next_reply_leftover, MAX_USER_TEXT_CHARS};
 use super::model_settings::{selection_from_reference, switch_session_model};
 use crate::commands::params::{field, params, protocol, store_error, Later, Param};
 use crate::dispatch_types::DispatchContext;
@@ -30,7 +30,7 @@ params! {
 /// One steering message for the session's live run. With no live run the loop refuses it
 /// (`Agent session has no active provider work`).
 pub(crate) async fn handle_steer_session(ctx: &DispatchContext, p: SteerSession) -> CodedResult<Json> {
-    campaign_loop(ctx)?.steer(&p.session_id, &p.text.0, &p.message_id).await?;
+    ctx.campaign_loop.steer(&p.session_id, &p.text.0, &p.message_id).await?;
     let mut reply = JsonMap::new();
     reply.insert("status".into(), "accepted".into());
     Ok(Json::Object(reply))
@@ -265,17 +265,15 @@ pub(crate) async fn handle_submit_session_input(
     };
     if let Some((reference, mode)) = model_command {
         let Some(reference) = reference else {
-            campaign_loop(ctx)?.assert_idle(&session_id)?;
+            ctx.campaign_loop.assert_idle(&session_id)?;
             let mut reply = JsonMap::new();
             reply.insert("status".into(), "model_picker_requested".into());
             reply.insert("mode".into(), mode.into());
             return Ok(Json::Object(reply));
         };
-        let (provider_id, model_id) = selection_from_reference(
-            &crate::commands::provider_config::model_choices(ctx).await?,
-            &reference,
-        )?;
-        let choices = crate::commands::provider_config::model_choices(ctx).await?;
+        let (provider_id, model_id) =
+            selection_from_reference(&ctx.providers.model_choices().await?, &reference)?;
+        let choices = ctx.providers.model_choices().await?;
         return Ok(switch_session_model(
             ctx,
             &session_id,
@@ -328,7 +326,7 @@ pub(crate) async fn handle_submit_session_input(
     let effective_fields = next_reply.fields;
     let effective_session = sylvia_domain::session::SessionRecord::new(effective_fields.clone())
         .map_err(|error| sylvia_app::authority::actions::ActionError::Domain(error).into_coded())?;
-    let resolver = crate::commands::provider_config::providers(ctx)?;
+    let resolver = &ctx.providers;
     let mut provider = resolver.resolve(&effective_session).await?;
     let reads = crate::owner_reads::OwnerReads::for_owner(ctx.store.clone(), ctx.owner_id.clone());
     let full_audit = {
@@ -399,7 +397,6 @@ pub(crate) async fn handle_submit_session_input(
                         None,
                         None,
                         None,
-                        None,
                         &sylvia_provider::config::env::Environment::current(),
                     )?;
                     let messages =
@@ -411,21 +408,17 @@ pub(crate) async fn handle_submit_session_input(
         let compact = sylvia_agent::working_context::compact_provider(Arc::clone(&provider), messages);
         return match field::<String>(params, "attempt_id") {
             Err(error) => Err(Failure::from(error)),
-            Ok(attempt_id) => match campaign_loop(ctx) {
-                Err(error) => Err(Failure::from(error)),
-                Ok(session_loop) => {
-                    match session_loop.run_compaction(&session_id, &attempt_id, compact).await {
-                        Ok(()) => {
-                            let mut reply = JsonMap::new();
-                            reply.insert("session_id".into(), Json::from(session_id.as_str()));
-                            reply.insert("status".into(), Json::from("context_compacted"));
-                            reply.insert("messages".into(), Json::Array(Vec::new()));
-                            reply.insert("interruption".into(), Json::Null);
-                            Ok(Json::Object(reply))
-                        }
-                        Err(error) => session_run_reply(Err(error)),
-                    }
+            Ok(attempt_id) => match ctx.campaign_loop.run_compaction(&session_id, &attempt_id, compact).await
+            {
+                Ok(()) => {
+                    let mut reply = JsonMap::new();
+                    reply.insert("session_id".into(), Json::from(session_id.as_str()));
+                    reply.insert("status".into(), Json::from("context_compacted"));
+                    reply.insert("messages".into(), Json::Array(Vec::new()));
+                    reply.insert("interruption".into(), Json::Null);
+                    Ok(Json::Object(reply))
                 }
+                Err(error) => session_run_reply(Err(error)),
             },
         };
     }
@@ -448,7 +441,7 @@ pub(crate) async fn handle_submit_session_input(
         };
         let submitted = sylvia_agent::builder::submit::submit_builder_input(
             owner,
-            campaign_loop(ctx)?,
+            &ctx.campaign_loop,
             provider,
             context,
             input,
@@ -481,7 +474,6 @@ pub(crate) async fn handle_submit_session_input(
             Arc::new(reads) as Arc<dyn sylvia_agent::owner_port::OpeningReads>,
             provider,
             &ctx.owner_id,
-            ctx.gm_system_prompt.as_deref().map(str::to_owned),
             Some(plan_text),
             plan,
             None,
@@ -515,7 +507,7 @@ pub(crate) async fn handle_submit_session_input(
     request.automatic_response = automatic_response;
     request.redirect_interruption_id = field(params, "redirect_interruption_id")?;
     request.discard_interruption = field(params, "discard_interruption")?;
-    let result = campaign_loop(ctx)?.run(request, adapter.for_turn(&turn_id)).await;
+    let result = ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await;
     session_run_reply(result)
 }
 
@@ -557,7 +549,7 @@ async fn session_provider(
     session: &sylvia_domain::session::SessionRecord,
     selection_mode: &str,
 ) -> CodedResult<Arc<dyn sylvia_provider::provider::Provider>> {
-    let provider = crate::commands::provider_config::providers(ctx)?.resolve(session).await?;
+    let provider = ctx.providers.resolve(session).await?;
     session_provider_from(ctx, session, provider, selection_mode)
 }
 
@@ -603,8 +595,8 @@ fn session_provider_from(
     Ok(Arc::new(sylvia_provider::context_fit::context_fitted_provider(Arc::new(bound))))
 }
 
-/// `ProviderSessionAdapter(application_owner, provider, owner_id=..., gm_system_prompt=...,
-/// record_warning=..., campaign_plan_text=..., campaign_plan=...)` for a DM turn.
+/// The provider session adapter for a DM turn, with the campaign's admitted Plan and the
+/// diagnostics warning recorder.
 fn dm_adapter(
     ctx: &DispatchContext,
     provider: Arc<dyn sylvia_provider::provider::Provider>,
@@ -617,7 +609,6 @@ fn dm_adapter(
             Arc::new(reads) as Arc<dyn sylvia_agent::owner_port::OpeningReads>,
             provider,
             &ctx.owner_id,
-            ctx.gm_system_prompt.as_deref().map(str::to_owned),
             Some(plan_text),
             plan,
             None,
@@ -688,7 +679,7 @@ pub(crate) async fn handle_start_dm_session(
         "",
     );
     request.input_kind = sylvia_agent::session_loop::SessionInputKind::CampaignStart;
-    session_run_reply(campaign_loop(ctx)?.run(request, adapter.for_turn(&turn_id)).await)
+    session_run_reply(ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await)
 }
 
 params! {
@@ -701,7 +692,7 @@ pub(crate) async fn handle_stop_agent_session(ctx: &DispatchContext, p: SessionI
     use sylvia_domain::authority::WriterRole;
     let session_id = p.session_id;
     let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
-    let stopped = campaign_loop(ctx)?.stop_agent_session(&session_id).await?;
+    let stopped = ctx.campaign_loop.stop_agent_session(&session_id).await?;
     if context.session.role() == WriterRole::Dm {
         let Some(campaign_id) = context.session.campaign_id() else {
             return Err(protocol("DM sessions require campaign authority"));
@@ -774,7 +765,7 @@ pub(crate) async fn handle_manual_retry_session(
     let effective = sylvia_domain::session::SessionRecord::new(fields.clone())
         .map_err(|error| sylvia_app::authority::actions::ActionError::Domain(error).into_coded())?;
     let selection_mode = if next_reply.model_applied { "once" } else { "session" };
-    let resolved = crate::commands::provider_config::providers(ctx)?.resolve(&effective).await?;
+    let resolved = ctx.providers.resolve(&effective).await?;
     let provider = session_provider_from(ctx, &effective, resolved, selection_mode)?;
     let control = Arc::new(sylvia_agent::session_loop::ProviderControl::new());
     let (mut plan_text, mut plan, mut knowledge) = (None, None, None);
@@ -796,7 +787,6 @@ pub(crate) async fn handle_manual_retry_session(
             Arc::new(reads.clone()) as Arc<dyn sylvia_agent::owner_port::OpeningReads>,
             provider,
             &ctx.owner_id,
-            ctx.gm_system_prompt.as_deref().map(str::to_owned),
             plan_text,
             plan,
             knowledge,
@@ -834,7 +824,7 @@ pub(crate) async fn handle_manual_retry_session(
         }),
         control: Some(Arc::clone(&control)),
     };
-    match campaign_loop(ctx)?.retry(&session_id, request).await {
+    match ctx.campaign_loop.retry(&session_id, request).await {
         Ok(result) => Ok(manual_retry_value(&result)?),
         Err(failure) => session_run_reply(Err(failure)),
     }

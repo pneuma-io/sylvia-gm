@@ -206,20 +206,14 @@ async fn lifecycle_commands_answer_as_pythons_runs() {
         sylvia_store::AuthorityStore::open_for_application_owner(&path, None)
     })
     .unwrap();
-    let context = crate::dispatch_types::DispatchContext {
-        owner_id: "lifecycle-test".into(),
-        storage_root: folder.clone(),
-        handshake_verified: true,
-        gm_system_prompt: None,
-        leases: crate::leases::Leases::with_defaults(store.clone()),
+    let context = crate::dispatch_types::DispatchContext::new(
+        "lifecycle-test".into(),
+        folder.clone(),
         store,
-        providers: None,
-        campaign_loop: None,
-        bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+        std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
         )),
-        record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-    };
+    );
     let mut answered = 0;
     for run in record["runs"].as_array().unwrap() {
         if run.get("fault").is_some() || run.get("busy").is_some() {
@@ -390,20 +384,14 @@ async fn purges_answer_and_leave_the_workspace_as_pythons_handler_does() {
         Ok(store)
     })
     .unwrap();
-    let context = crate::dispatch_types::DispatchContext {
-        owner_id: "purge-test".into(),
-        storage_root: folder.clone(),
-        handshake_verified: true,
-        gm_system_prompt: None,
-        leases: crate::leases::Leases::with_defaults(store.clone()),
+    let context = crate::dispatch_types::DispatchContext::new(
+        "purge-test".into(),
+        folder.clone(),
         store,
-        providers: None,
-        campaign_loop: None,
-        bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+        std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
         )),
-        record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-    };
+    );
     for (index, run) in record["runs"].as_array().unwrap().iter().enumerate() {
         let method = run["op"].as_str().unwrap();
         let label = format!("#{index} {method}");
@@ -533,20 +521,14 @@ async fn exports_answer_and_publish_as_pythons_handler_does() {
         sylvia_store::AuthorityStore::open_for_application_owner(&path, None)
     })
     .unwrap();
-    let context = crate::dispatch_types::DispatchContext {
-        owner_id: "export-test".into(),
-        storage_root: folder.clone(),
-        handshake_verified: true,
-        gm_system_prompt: None,
-        leases: crate::leases::Leases::with_defaults(store.clone()),
+    let context = crate::dispatch_types::DispatchContext::new(
+        "export-test".into(),
+        folder.clone(),
         store,
-        providers: None,
-        campaign_loop: None,
-        bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+        std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
         )),
-        record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-    };
+    );
     let root = resolve_strict(&folder).unwrap();
     for (index, run) in record["runs"].as_array().unwrap().iter().enumerate() {
         let method = run["op"].as_str().unwrap();
@@ -668,22 +650,16 @@ async fn recoveries_answer_and_store_as_pythons_handlers_do() {
             Ok(store)
         })
         .unwrap();
-        let context = crate::dispatch_types::DispatchContext {
-            owner_id: "recovery-test".into(),
-            storage_root: folder.clone(),
-            handshake_verified: true,
-            gm_system_prompt: None,
-            leases: crate::leases::Leases::with_defaults(store.clone()),
+        let context = crate::dispatch_types::DispatchContext::new(
+            "recovery-test".into(),
+            folder.clone(),
             store,
-            providers: None,
-            campaign_loop: None,
-            bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+            std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
                 sylvia_app::bundled_packages::BundledSources::from_repository_root(
                     &crate::util::source_root(),
                 ),
             )),
-            record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-        };
+        );
         let root = folder.to_string_lossy().replace('\\', "/");
         for (index, run) in record["roots"][name].as_array().unwrap().iter().enumerate() {
             let method = run["op"].as_str().unwrap();

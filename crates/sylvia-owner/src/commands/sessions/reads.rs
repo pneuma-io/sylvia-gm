@@ -1,7 +1,7 @@
 //! Session reads: resuming an agent session, its context and history pages, and the narration
 //! attempt status.
 
-use super::common::{campaign_loop, config_json, once_pair, pending_once_model};
+use super::common::{config_json, once_pair, pending_once_model};
 use super::run_control::SessionId;
 use crate::commands::params::{params, store_error, Param};
 use crate::dispatch_types::DispatchContext;
@@ -66,7 +66,7 @@ pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionR
         SessionRead::Context(p) => (p.session_id, None),
         SessionRead::HistoryPage(p) => (p.session_id, Some((p.before_sequence.0, p.limit.0))),
     };
-    let session_loop = campaign_loop(ctx)?;
+    let session_loop = &ctx.campaign_loop;
     let activity = session_loop.builder_activity(&session_id, None).await?;
     let mut page_fields = JsonMap::new();
     let (display_session, display_messages) = if let Some((before, limit)) = page {
@@ -159,7 +159,7 @@ pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionR
         "context_status_hint".into(),
         session_loop.context_status_hint(&session_id).map_or(Json::Null, Json::String),
     );
-    let choices = crate::commands::provider_config::model_choices(ctx).await?;
+    let choices = ctx.providers.model_choices().await?;
     reply.insert(
         "reasoning_state".into(),
         Json::Object(crate::session_reasoning::reasoning_state(
@@ -174,7 +174,7 @@ pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionR
             sylvia_provider::config::provider_settings::session_speed_settings(sources, &path, &session)
         })?)?
     };
-    let choices = crate::commands::provider_config::model_choices(ctx).await?;
+    let choices = ctx.providers.model_choices().await?;
     reply.insert(
         "speed_state".into(),
         Json::Object(crate::session_reasoning::speed_state(

@@ -5,17 +5,10 @@ use crate::commands::params::{params, store_error, ArtifactId};
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::{CodedResult, Json, JsonMap};
 
-/// The supervisor's view of the launch handshake.
-pub(crate) async fn handle_handshake_status(ctx: &DispatchContext) -> CodedResult<Json> {
-    let verified = ctx.handshake_verified;
-    let mut status = JsonMap::new();
-    status.insert("verified".into(), verified.into());
-    status.insert("role".into(), if verified { "owner" } else { "pending" }.into());
-    status.insert(
-        "reason".into(),
-        if verified { "launch handshake verified" } else { "handshake pending" }.into(),
-    );
-    Ok(Json::Object(status))
+/// The supervisor's view of the launch handshake. Commands run only after the launch handshake
+/// is verified.
+pub(crate) async fn handle_handshake_status() -> CodedResult<Json> {
+    Ok(serde_json::json!({"verified": true, "role": "owner", "reason": "launch handshake verified"}))
 }
 
 params! {

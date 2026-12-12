@@ -213,16 +213,12 @@ pub(crate) async fn handle_finalize_campaign_construction(
     // Settle the Game Master effort and speed before the handoff commits, so an unsupported
     // choice is refused while the Interview is still the active chat.
     let start = crate::chat_start::chat_start_for(ctx, "dm", &dm_provider_id, &dm_model_id, &choice).await?;
-    // The product always sets a provider resolver.
-    let resolver = ctx.providers.as_deref().ok_or_else(|| {
-        sylvia_base::CodedError::new("internal_error", "provider resolver is unavailable")
-            .with_error_type("AttributeError")
-    })?;
-    let reads: std::sync::Arc<dyn crate::preflight::PreflightReads> =
-        std::sync::Arc::new(crate::owner_reads::OwnerReads::new(ctx.store.clone()));
+    let reads: std::sync::Arc<dyn crate::preflight::PreflightReads> = std::sync::Arc::new(
+        crate::owner_reads::OwnerReads::for_owner(ctx.store.clone(), ctx.owner_id.clone()),
+    );
     crate::preflight::preflight_guided_start(
         reads,
-        resolver,
+        ctx.providers.as_ref(),
         crate::preflight::GuidedStartPreflight {
             owner_id: &ctx.owner_id,
             campaign_id: &campaign_id,
@@ -230,7 +226,6 @@ pub(crate) async fn handle_finalize_campaign_construction(
             model_id: &dm_model_id,
             plan_text: &plan_text,
             structured_plan: structured_plan.as_ref(),
-            gm_system_prompt: ctx.gm_system_prompt.as_deref(),
             reasoning_effort: start.reasoning_effort.as_deref(),
         },
         &crate::preflight::rank_references,

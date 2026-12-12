@@ -475,22 +475,16 @@ mod tests {
             sylvia_store::AuthorityStore::open_for_application_owner(&path, None)
         })
         .unwrap();
-        let context = crate::dispatch_types::DispatchContext {
-            owner_id: "package-export-test".into(),
-            storage_root: folder.clone(),
-            handshake_verified: true,
-            gm_system_prompt: None,
-            leases: crate::leases::Leases::with_defaults(store.clone()),
+        let context = crate::dispatch_types::DispatchContext::new(
+            "package-export-test".into(),
+            folder.clone(),
             store,
-            providers: None,
-            campaign_loop: None,
-            bundled: std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+            std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
                 sylvia_app::bundled_packages::BundledSources::from_repository_root(
                     &crate::util::source_root(),
                 ),
             )),
-            record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-        };
+        );
         let root = resolve_strict(&folder).unwrap();
         let mut failures = Vec::new();
         for (index, run) in record["runs"].as_array().unwrap().iter().enumerate() {
@@ -652,18 +646,12 @@ mod tests {
         let bundled = std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
         ));
-        let context = crate::dispatch_types::DispatchContext {
-            owner_id: "plan-bundle-test".into(),
-            storage_root: storage.clone(),
-            handshake_verified: true,
-            gm_system_prompt: None,
-            leases: crate::leases::Leases::with_defaults(store.clone()),
+        let context = crate::dispatch_types::DispatchContext::new(
+            "plan-bundle-test".into(),
+            storage.clone(),
             store,
-            providers: None,
-            campaign_loop: None,
-            bundled: std::sync::Arc::clone(&bundled),
-            record_provider_warning: std::sync::Arc::new(|_: &str| {}),
-        };
+            std::sync::Arc::clone(&bundled),
+        );
         let mut failures = Vec::new();
         for (index, run) in record["runs"].as_array().unwrap().iter().enumerate() {
             let mut params = run["params"].as_object().unwrap().clone();

@@ -2,7 +2,7 @@
 
 use crate::commands::params::store_error;
 use crate::commands::provider_config::{
-    catalog_model_info, config_path, explicit_effort, explicit_speed, model_choices, with_sources,
+    catalog_model_info, config_path, explicit_effort, explicit_speed, with_sources,
 };
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::yaml::Data;
@@ -82,7 +82,7 @@ pub async fn chat_start_for(
     let path = config_path(ctx);
     let settings = with_sources(|sources| provider_settings(sources, &path))?;
     let defaults = settings.get_str("chat_defaults").filter(|value| value.as_dict().is_some());
-    let choices = model_choices(ctx).await?;
+    let choices = ctx.providers.model_choices().await?;
     resolve_chat_start(&choices, defaults, role, provider_id, model_id, choice)
 }
 
