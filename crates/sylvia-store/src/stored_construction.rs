@@ -12,8 +12,8 @@
 
 use crate::campaigns::read_lock_record;
 use crate::error::{schema_identity, value_error, StoreError, StoreResult};
-use crate::json_text::{json_string, load_json, load_payload};
-use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
+use crate::json_text::{json_string, load_json, load_payload, object};
+use crate::rows::{named_rows, stored_int, stored_text, text_is, Named};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -177,14 +177,6 @@ pub(crate) fn operation_lock_payload(package_lock: &PackageLock) -> Json {
     )
 }
 
-fn object<const N: usize>(pairs: [(&str, Json); N]) -> Json {
-    Json::Object(pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect())
-}
-
-fn int(value: &Value) -> StoreResult<i64> {
-    value_int(value).ok_or_else(|| value_error("invalid literal for int() with base 10"))
-}
-
 /// `value != text` for a stored SQLite value and a Python `str`.
 fn differs(value: &Value, text: &str) -> bool {
     !matches!(value, Value::Text(stored) if stored == text)
@@ -265,8 +257,8 @@ fn check(connection: &Connection) -> StoreResult<()> {
                     != Some(&Json::String(format!("permanently purge {campaign_id}")))
                 || operation.get("basis_turn_id")? != &Value::Null
                 || operation.get("basis_lock_id")? != &Value::Null
-                || int(operation.get("resulting_revision")?)?
-                    != int(operation.get("basis_revision")?)?
+                || stored_int(operation.get("resulting_revision")?)?
+                    != stored_int(operation.get("basis_revision")?)?
                         .checked_add(1)
                         .ok_or_else(|| value_error("overflow"))?;
             if refused {
@@ -291,16 +283,16 @@ fn check(connection: &Connection) -> StoreResult<()> {
             && crate::packages::has_only_draft_lifecycle_history(
                 connection,
                 &campaign_id,
-                int(operation.get("resulting_revision")?)?,
+                stored_int(operation.get("resulting_revision")?)?,
             )?;
         if !draft_operation {
-            let basis = || int(operation.get("basis_revision")?);
+            let basis = || stored_int(operation.get("basis_revision")?);
             let refused = match (&turn, &lock) {
                 (Some(turn), Some(lock)) => {
                     !text_is(&lock[0], &campaign_id)
-                        || int(&turn[0])? > basis()?
-                        || int(&lock[1])? > basis()?
-                        || int(operation.get("resulting_revision")?)? < basis()?
+                        || stored_int(&turn[0])? > basis()?
+                        || stored_int(&lock[1])? > basis()?
+                        || stored_int(operation.get("resulting_revision")?)? < basis()?
                 }
                 _ => true,
             };
@@ -325,15 +317,15 @@ fn check(connection: &Connection) -> StoreResult<()> {
             let refused = match (&result, &record, &revision) {
                 (OperationResult::Continuity(receipt), Some(record), Some(revision)) => {
                     !text_is(&revision[0], operation_id)
-                        || int(operation.get("resulting_revision")?)?
-                            != int(operation.get("basis_revision")?)?
+                        || stored_int(operation.get("resulting_revision")?)?
+                            != stored_int(operation.get("basis_revision")?)?
                                 .checked_add(1)
                                 .ok_or_else(|| value_error("overflow"))?
                         || receipt.operation_id != *operation_id
                         || receipt.record_id != record.text("record_id")?
                         || receipt.kind != record.text("kind")?
                         || Json::Object(payload.clone())
-                            != object([
+                            != object::<Json>([
                                 ("operation_id", operation_id.as_str().into()),
                                 ("operation_kind", "commit_campaign_continuity".into()),
                                 ("campaign_id", campaign_id.as_str().into()),
@@ -533,7 +525,7 @@ fn check(connection: &Connection) -> StoreResult<()> {
                         || begin.int("resulting_revision")? != begin_revision
                         || Some(begin_revision) != confirmation_revision.checked_add(1)
                         || Json::Object(begin_payload)
-                            != object([
+                            != object::<Json>([
                                 ("operation_id", begin_id.as_str().into()),
                                 ("operation_kind", "begin_campaign_construction".into()),
                                 ("campaign_id", campaign_id.as_str().into()),
@@ -582,7 +574,7 @@ fn check(connection: &Connection) -> StoreResult<()> {
                         || completion.int("resulting_revision")? != completion_revision
                         || Some(completion_revision) != begin_revision.checked_add(1)
                         || Json::Object(completion_payload)
-                            != object([
+                            != object::<Json>([
                                 ("operation_id", completion_id.as_str().into()),
                                 ("operation_kind", "complete_campaign_construction".into()),
                                 ("campaign_id", campaign_id.as_str().into()),

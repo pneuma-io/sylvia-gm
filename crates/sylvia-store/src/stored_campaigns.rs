@@ -16,7 +16,7 @@
 
 use crate::campaigns::read_lock_record;
 use crate::error::{schema_identity, value_error, StoreError, StoreResult};
-use crate::json_text::{dump, load_json, load_payload};
+use crate::json_text::{dump, load_json, load_payload, object};
 use crate::rows::{named_rows, parse, stored_text, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
@@ -57,10 +57,6 @@ impl Table {
     fn named(&self) -> Vec<Named<'_>> {
         self.rows.iter().map(|values| Named { columns: &self.columns, values: values.clone() }).collect()
     }
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> Json {
-    Json::Object(pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect::<JsonMap>())
 }
 
 /// `{namespace: {key: value}}`, the shape Python checks state values in.
@@ -739,18 +735,18 @@ pub(crate) fn verify_campaign_authority(
             .iter()
             .map(|sequence| Json::Object(event_payloads.get(sequence).cloned().unwrap_or_default()))
             .collect();
-        let declared =
+        let declared: Json =
             object(vec![("action_id", action_id.as_str().into()), ("writer", writer.as_str().into())]);
-        let called = object(vec![
+        let called: Json = object(vec![
             ("package_id", package_id.as_str().into()),
             ("package_version", package_version.as_str().into()),
             ("package_sha256", package_sha256.as_str().into()),
             ("tool_name", tool_name.as_str().into()),
             ("parameters", Json::Object(parameters.clone())),
         ]);
-        let returned =
+        let returned: Json =
             object(vec![("status", status.as_str().into()), ("result", Json::Object(result.clone()))]);
-        let finished = object(vec![
+        let finished: Json = object(vec![
             ("status", status.as_str().into()),
             ("resulting_revision", resulting_revision.into()),
         ]);
@@ -772,7 +768,10 @@ pub(crate) fn verify_campaign_authority(
             if !canonical_payload_is_safe(&nested(&namespace, &key, before.clone()))
                 || !canonical_payload_is_safe(&nested(&namespace, &key, after.clone()))
                 || payloads[3 + ordinal]
-                    != object(vec![("namespace", namespace.as_str().into()), ("key", key.as_str().into())])
+                    != object::<Json>(vec![
+                        ("namespace", namespace.as_str().into()),
+                        ("key", key.as_str().into()),
+                    ])
                 || previous.is_some_and(|value| value != &before)
             {
                 return Err(invalid());

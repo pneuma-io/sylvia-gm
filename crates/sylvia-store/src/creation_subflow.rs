@@ -7,8 +7,8 @@
 //! result when the player uses it, and completes the child.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{StoreError, StoreResult};
-use crate::json_text::json_string;
+use crate::error::{authority, rejected, StoreResult};
+use crate::json_text::{json_string, object};
 use crate::rows::{named_rows, Named};
 use crate::sessions::{
     append_message, insert_session, message_from_row, read_messages, read_session, update_session_status,
@@ -18,18 +18,6 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, GuidedCreationSubflow, WriterRole};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionRecord, SessionStatus};
-
-fn coded(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
-
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
 
 /// `{**state, key: value, ...}`: existing keys keep their place, new ones follow.
 fn merged(mut state: JsonMap, changes: Vec<(&str, Json)>) -> JsonMap {
@@ -138,7 +126,7 @@ fn start(connection: &Connection, start: &SubflowStart<'_>) -> StoreResult<(Guid
                     && same(active.get("purpose"), &Json::from(start.purpose))
             });
         if conflict {
-            return Err(coded("IdempotencyConflict", "Creation Subflow identity payload does not match"));
+            return Err(authority("IdempotencyConflict", "Creation Subflow identity payload does not match"));
         }
         // Python rolls back here; nothing was written, so committing is the same.
         return Ok((result(revision_of(content)?), false));
@@ -151,7 +139,7 @@ fn start(connection: &Connection, start: &SubflowStart<'_>) -> StoreResult<(Guid
             .iter()
             .any(|message| message.message_id() == given && message.kind() == SessionMessageKind::User)
         {
-            return Err(coded("StaleRevision", "Creation Subflow trigger answer is unavailable"));
+            return Err(authority("StaleRevision", "Creation Subflow trigger answer is unavailable"));
         }
     }
     let current = interview_state(&messages).map(|message| message.content().clone());
@@ -166,7 +154,7 @@ fn start(connection: &Connection, start: &SubflowStart<'_>) -> StoreResult<(Guid
         || start.child_session.campaign_id() != Some(start.campaign_id)
         || !usable
     {
-        return Err(coded("StaleRevision", "Campaign Interview cannot open this Creation Subflow"));
+        return Err(authority("StaleRevision", "Campaign Interview cannot open this Creation Subflow"));
     }
     let current = current.expect("usable");
     let mut transcript: Vec<Json> = messages
@@ -194,7 +182,8 @@ fn start(connection: &Connection, start: &SubflowStart<'_>) -> StoreResult<(Guid
         ],
     );
     if start.trigger_message_id.is_none() {
-        let mut value = object(vec![("action", "create_new".into()), ("purpose", start.purpose.into())]);
+        let mut value: JsonMap =
+            object(vec![("action", "create_new".into()), ("purpose", start.purpose.into())]);
         if start.purpose == "campaign_customization" {
             value.insert("requests".into(), start.visible_answer.into());
         }
@@ -285,7 +274,7 @@ fn returned(
                     && last.get("used") == Some(&Json::Bool(request.use_result))
             });
         if conflict {
-            return Err(coded(
+            return Err(authority(
                 "IdempotencyConflict",
                 "Creation Subflow return identity payload does not match",
             ));
@@ -323,7 +312,7 @@ fn returned(
         .as_ref()
         .is_some_and(|active| same(active.get("child_session_id"), &Json::from(request.child_session_id)));
     if !usable || child.campaign_id() != Some(request.campaign_id) || child.role() != WriterRole::Builder {
-        return Err(coded("StaleRevision", "Creation Subflow is no longer active"));
+        return Err(authority("StaleRevision", "Creation Subflow is no longer active"));
     }
     let (current, active) = (current.expect("usable"), active.expect("usable"));
     let text = |key: &str| -> StoreResult<String> {
@@ -481,7 +470,7 @@ fn returned(
         ("interview_value", Json::Object(interview_value)),
     ]);
     let Some(Json::Object(answers_value)) = current.get("answers") else {
-        return Err(coded("SchemaIdentityError", "Campaign Interview answers are invalid"));
+        return Err(authority("SchemaIdentityError", "Campaign Interview answers are invalid"));
     };
     let mut answers: JsonMap = answers_value
         .iter()
@@ -499,7 +488,7 @@ fn returned(
         Some(Json::Array(items)) => items.clone(),
         _ => Vec::new(),
     };
-    let returned = object(vec![
+    let returned: JsonMap = object(vec![
         ("child_session_id", request.child_session_id.into()),
         ("purpose", purpose.as_str().into()),
         ("resume_step", resume_step.as_str().into()),

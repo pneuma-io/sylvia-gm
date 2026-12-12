@@ -14,8 +14,8 @@
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::current_package_ids;
 use crate::error::{rejected, value_error, StoreError, StoreResult};
-use crate::json_text::{dump, load_json, load_payload};
-use crate::rows::{named_rows, require_active_campaign, stored_text, text_is, value_int, Named};
+use crate::json_text::{dump, load_json, load_payload, object};
+use crate::rows::{named_rows, require_active_campaign, stored_int, stored_text, text_is, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use sylvia_base::{Json, JsonMap};
@@ -93,10 +93,6 @@ fn parse_enum<T>(value: &Value, parse: fn(&str) -> Option<T>, name: &str) -> Sto
     parse(&text).ok_or_else(|| value_error(format!("'{text}' is not a valid {name}")))
 }
 
-fn int(value: &Value) -> StoreResult<i64> {
-    value_int(value).ok_or_else(|| value_error("invalid literal for int() with base 10"))
-}
-
 /// The receipt Python builds from an `actions` or `idempotency_records` row.
 fn receipt_from(campaign_id: &str, row: &[Value]) -> StoreResult<ActionReceipt> {
     Ok(ActionReceipt {
@@ -104,7 +100,7 @@ fn receipt_from(campaign_id: &str, row: &[Value]) -> StoreResult<ActionReceipt> 
         action_id: stored_text(&row[0])?,
         status: parse_enum(&row[1], ActionStatus::parse, "ActionStatus")?,
         result: load_payload(&stored_text(&row[2])?)?,
-        resulting_revision: int(&row[3])?,
+        resulting_revision: stored_int(&row[3])?,
     })
 }
 
@@ -311,14 +307,6 @@ pub(crate) fn owner_for_mutation(
     Ok((command.package_id.to_owned(), true))
 }
 
-fn object(pairs: Vec<(&str, Json)>) -> Json {
-    let mut map = JsonMap::new();
-    for (key, value) in pairs {
-        map.insert(key.to_owned(), value);
-    }
-    Json::Object(map)
-}
-
 impl AuthorityStore {
     /// `commit_action`: one atomic action at the expected revision, or the stored receipt of
     /// an idempotent replay.
@@ -391,7 +379,7 @@ impl AuthorityStore {
         };
         let lifecycle = parse_enum(&campaign[0], LifecycleState::parse, "LifecycleState")?;
         let writer = parse_enum(&campaign[1], WriterRole::parse, "WriterRole")?;
-        let revision = int(&campaign[2])?;
+        let revision = stored_int(&campaign[2])?;
         if lifecycle != LifecycleState::Active {
             return Err(rejected("Campaign lifecycle blocks mutation", "lifecycle_inactive"));
         }
@@ -705,7 +693,7 @@ impl AuthorityStore {
             };
             match connection.execute(
                 "INSERT INTO turns(campaign_id, turn_id, status, created_revision) VALUES (?, ?, 'open', ?)",
-                params![campaign_id, turn_id, int(&revision[0])?],
+                params![campaign_id, turn_id, stored_int(&revision[0])?],
             ) {
                 Ok(_) => Ok(()),
                 Err(rusqlite::Error::SqliteFailure(error, _))

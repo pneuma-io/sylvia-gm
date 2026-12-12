@@ -24,7 +24,7 @@
 //! PDF, so no file can bring the owner down.
 
 use crate::builder_sources::SOURCE_DIRECTORY;
-use crate::error::{StoreError, StoreResult};
+use crate::error::{command_rejected, StoreError, StoreResult};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
@@ -48,10 +48,6 @@ pub const MAX_PDF_STREAM_BYTES: u64 = 75_000_000;
 pub const MAX_PDF_NESTING: usize = 100;
 
 const TEXT_EXTENSIONS: [&str; 6] = [".txt", ".md", ".json", ".yaml", ".yml", ".csv"];
-
-fn rejected(message: &str) -> StoreError {
-    crate::error::rejected(message, "command_rejected")
-}
 
 /// `IngestedBuilderSource`: one path-free source projection backed by an opaque workspace file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,8 +87,8 @@ pub struct IngestedBuilderSourceBatch {
 
 /// `_is_link_or_reparse(path)`, with its refusal for a path it cannot read.
 fn is_link_or_reparse(path: &Path) -> StoreResult<bool> {
-    let details =
-        std::fs::symlink_metadata(path).map_err(|_| rejected("Selected Builder source is unavailable"))?;
+    let details = std::fs::symlink_metadata(path)
+        .map_err(|_| command_rejected("Selected Builder source is unavailable"))?;
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -136,9 +132,9 @@ fn resolve(path: &Path) -> PathBuf {
 /// `_read_regular_source(path, remaining_bytes)`.
 fn read_regular_source(path: &Path, remaining: u64) -> StoreResult<Vec<u8>> {
     if is_link_or_reparse(path)? {
-        return Err(rejected("Selected Builder source cannot be a link or reparse point"));
+        return Err(command_rejected("Selected Builder source cannot be a link or reparse point"));
     }
-    let unavailable = || rejected("Selected Builder source is unavailable");
+    let unavailable = || command_rejected("Selected Builder source is unavailable");
     let mut file = std::fs::File::open(path).map_err(|_| unavailable())?;
     let details = file.metadata().map_err(|_| unavailable())?;
     // Python's `path.open("rb")` fails on a directory everywhere (`IsADirectoryError` on Linux,
@@ -147,9 +143,9 @@ fn read_regular_source(path: &Path, remaining: u64) -> StoreResult<Vec<u8>> {
         return Err(unavailable());
     }
     if !details.is_file() {
-        return Err(rejected("Selected Builder source is not a regular file"));
+        return Err(command_rejected("Selected Builder source is not a regular file"));
     }
-    let too_large = || rejected("Selected Builder sources exceed the import byte limit");
+    let too_large = || command_rejected("Selected Builder sources exceed the import byte limit");
     if details.len() > remaining {
         return Err(too_large());
     }
@@ -174,7 +170,7 @@ enum PdfRefusal {
 
 impl PdfRefusal {
     fn error(self) -> StoreError {
-        rejected(match self {
+        command_rejected(match self {
             Self::Encrypted => "Encrypted PDF sources are not supported",
             Self::PageBounds => "PDF source exceeds the supported page bounds",
             Self::TextLimit => "Builder sources exceed the extracted-text limit",
@@ -477,9 +473,9 @@ fn extract_source(path: &Path, payload: &[u8]) -> StoreResult<(String, &'static 
     let extension = suffix(path);
     if TEXT_EXTENSIONS.contains(&extension.as_str()) {
         let text = String::from_utf8(payload.to_vec())
-            .map_err(|_| rejected("Text Builder source is not valid UTF-8"))?;
+            .map_err(|_| command_rejected("Text Builder source is not valid UTF-8"))?;
         if sylvia_base::text::strip(&text).is_empty() {
-            return Err(rejected("Text Builder source is empty or unusable"));
+            return Err(command_rejected("Text Builder source is empty or unusable"));
         }
         return Ok((text, "text/plain; charset=utf-8", None));
     }
@@ -487,7 +483,7 @@ fn extract_source(path: &Path, payload: &[u8]) -> StoreResult<(String, &'static 
         let (text, pages) = extract_pdf(payload)?;
         return Ok((text, "application/pdf", Some(pages)));
     }
-    Err(rejected("Selected Builder source type is not supported"))
+    Err(command_rejected("Selected Builder source type is not supported"))
 }
 
 /// `_source_identity(media_type, payload)`: `source-<24 hex>` and the content's SHA-256.
@@ -529,18 +525,18 @@ pub fn ingest_builder_sources(
     batch_id: Option<&str>,
 ) -> StoreResult<IngestedBuilderSourceBatch> {
     if !(1..=MAX_SOURCE_FILES).contains(&source_paths.len()) {
-        return Err(rejected("Select between one and eight Builder source files"));
+        return Err(command_rejected("Select between one and eight Builder source files"));
     }
     let mut resolved_inputs = Vec::new();
     let mut seen_inputs = std::collections::HashSet::new();
     for source in source_paths {
         let selected = expand_user(source);
         if is_link_or_reparse(&selected)? {
-            return Err(rejected("Selected Builder source cannot be a link or reparse point"));
+            return Err(command_rejected("Selected Builder source cannot be a link or reparse point"));
         }
         let resolved = resolve(&selected);
         if !seen_inputs.insert(sylvia_base::text::casefold(&resolved.to_string_lossy())) {
-            return Err(rejected("Builder source selection contains a duplicate path"));
+            return Err(command_rejected("Builder source selection contains a duplicate path"));
         }
         resolved_inputs.push(resolved);
     }
@@ -563,11 +559,11 @@ pub fn ingest_builder_sources(
         let char_count = text.chars().count();
         extracted_chars += char_count;
         if extracted_chars > MAX_EXTRACTED_CHARS {
-            return Err(rejected("Builder sources exceed the extracted-text limit"));
+            return Err(command_rejected("Builder sources exceed the extracted-text limit"));
         }
         let (source_id, content_sha256) = source_identity(media_type, &payload);
         if !seen_source_ids.insert(source_id.clone()) {
-            return Err(rejected("Builder source selection contains duplicate content"));
+            return Err(command_rejected("Builder source selection contains duplicate content"));
         }
         extracted_sources.push(Extracted {
             source_id,
@@ -608,10 +604,10 @@ pub fn ingest_builder_sources(
         })
         .collect();
     let sources = || prepared.iter().map(|(source, _)| source.clone()).collect::<Vec<_>>();
-    let unavailable = || rejected("Builder source workspace is unavailable");
+    let unavailable = || command_rejected("Builder source workspace is unavailable");
     std::fs::create_dir_all(workspace).map_err(|_| unavailable())?;
     if is_link_or_reparse(workspace)? {
-        return Err(rejected("Builder workspace cannot be a link or reparse point"));
+        return Err(command_rejected("Builder workspace cannot be a link or reparse point"));
     }
     let workspace_root = resolve(workspace);
     let source_root = workspace_root.join(SOURCE_DIRECTORY);
@@ -620,11 +616,11 @@ pub fn ingest_builder_sources(
     let published = (|| -> StoreResult<bool> {
         std::fs::create_dir_all(&source_root).map_err(|_| unavailable())?;
         if is_link_or_reparse(&source_root)? {
-            return Err(rejected("Builder source workspace cannot be a link or reparse point"));
+            return Err(command_rejected("Builder source workspace cannot be a link or reparse point"));
         }
         if destination_root.exists() {
             if is_link_or_reparse(&destination_root)? || !destination_root.is_dir() {
-                return Err(rejected("Builder source batch identity is unsafe"));
+                return Err(command_rejected("Builder source batch identity is unsafe"));
             }
             let expected: std::collections::BTreeMap<String, &[u8]> = prepared
                 .iter()
@@ -659,7 +655,7 @@ pub fn ingest_builder_sources(
                 }
             }
             if differs {
-                return Err(rejected("Builder source ingestion identity was reused differently"));
+                return Err(command_rejected("Builder source ingestion identity was reused differently"));
             }
             return Ok(false);
         }
@@ -693,9 +689,9 @@ pub fn rollback_builder_source_batch(batch: &IngestedBuilderSourceBatch) -> Stor
         return Ok(());
     }
     if is_link_or_reparse(&batch.batch_path)? {
-        return Err(rejected("Builder source batch could not be rolled back safely"));
+        return Err(command_rejected("Builder source batch could not be rolled back safely"));
     }
-    let failed = || rejected("Builder source batch could not be rolled back");
+    let failed = || command_rejected("Builder source batch could not be rolled back");
     std::fs::remove_dir_all(&batch.batch_path).map_err(|_| failed())?;
     if let Some(source_root) = batch.batch_path.parent() {
         if source_root.exists() && std::fs::read_dir(source_root).map_err(|_| failed())?.next().is_none() {

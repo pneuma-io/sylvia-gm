@@ -126,6 +126,24 @@ pub(crate) fn rejected(message: &str, code: &str) -> StoreError {
     sylvia_domain::DomainError::command_rejected_with(message, code, Vec::new()).into()
 }
 
+/// `CommandRejected(message)` with the plain `command_rejected` code.
+pub(crate) fn command_rejected(message: &str) -> StoreError {
+    rejected(message, "command_rejected")
+}
+
+/// One of the domain's authority errors (`IdempotencyConflict`, `StaleRevision`, ...) as a store error.
+pub(crate) fn authority(kind: &'static str, message: &str) -> StoreError {
+    StoreError::Coded(authority_coded(kind, message))
+}
+
+pub(crate) fn idempotency_conflict(message: &str) -> StoreError {
+    authority("IdempotencyConflict", message)
+}
+
+pub(crate) fn stale_revision(message: &str) -> StoreError {
+    authority("StaleRevision", message)
+}
+
 /// `_BackupFailure`: a path-free failure, `backup_<phase>_<reason>`, with cleanup diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BackupFailure {

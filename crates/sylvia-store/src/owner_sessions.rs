@@ -2,7 +2,7 @@
 //! `session_context` and `update_agent_session_reasoning`, with `_session_campaign_work`.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::StoreResult;
+use crate::error::{command_rejected, StoreResult};
 use crate::handle::StoreHandle;
 use crate::json_text::json_string;
 use crate::lanes::builder_chat_lane;
@@ -13,10 +13,6 @@ use sylvia_domain::authority::{LifecycleState, WriterRole};
 use sylvia_domain::session::{
     SessionContext, SessionMessage, SessionMessageKind, SessionRecord, SessionStatus,
 };
-
-fn rejected(message: &str) -> crate::error::StoreError {
-    crate::error::rejected(message, "command_rejected")
-}
 
 impl AuthorityStore {
     /// The lifecycle `_begin_campaign_work` reads from the campaign's snapshot: a missing
@@ -29,7 +25,7 @@ impl AuthorityStore {
             &[&campaign_id],
         )?;
         let Some(values) = rows.into_iter().next() else {
-            return Err(rejected("Campaign is unavailable: missing or purged"));
+            return Err(command_rejected("Campaign is unavailable: missing or purged"));
         };
         parse(
             &Named { columns: &columns, values }.text("lifecycle")?,
@@ -77,7 +73,7 @@ impl StoreHandle {
         let (Some(Json::String(parent_session_id)), Some(Json::Array(transcript_ids))) =
             (link.content().get("parent_session_id"), link.content().get("transcript_message_ids"))
         else {
-            return Err(rejected("Creation Subflow transcript reference is invalid"));
+            return Err(command_rejected("Creation Subflow transcript reference is invalid"));
         };
         let parent = self.raw_context(parent_session_id).await?;
         let mut transcript = Vec::new();
@@ -87,7 +83,7 @@ impl StoreHandle {
             let Some(source) = source.filter(|source| {
                 matches!(source.kind(), SessionMessageKind::Talk | SessionMessageKind::User)
             }) else {
-                return Err(rejected("Creation Subflow transcript source is unavailable"));
+                return Err(command_rejected("Creation Subflow transcript source is unavailable"));
             };
             let content = match source.content().get("text") {
                 None => String::new(),
@@ -131,7 +127,7 @@ impl StoreHandle {
                 let guard = self.lanes().owner.acquire_reentrant(&builder_chat_lane(session_id)).await;
                 let current = self.raw_context(session_id).await?;
                 if current.session.campaign_id().is_some() {
-                    return Err(rejected("Builder chat campaign association changed"));
+                    return Err(command_rejected("Builder chat campaign association changed"));
                 }
                 Ok(SessionWork::BuilderChat(guard))
             }
@@ -147,7 +143,7 @@ impl StoreHandle {
                     .await?;
                 let current = self.raw_context(session_id).await?;
                 if current.session.campaign_id() != Some(campaign_id.as_str()) {
-                    return Err(rejected("Agent session campaign identity changed"));
+                    return Err(command_rejected("Agent session campaign identity changed"));
                 }
                 Ok(SessionWork::Campaign(guard))
             }
@@ -202,20 +198,20 @@ impl StoreHandle {
         let operation = self.operation()?;
         let initial = self.raw_context(session_id).await?;
         let Some(campaign_id) = initial.session.campaign_id().map(str::to_owned) else {
-            return Err(rejected("DM sessions require campaign authority"));
+            return Err(command_rejected("DM sessions require campaign authority"));
         };
         let work = self.campaign_work(&campaign_id).await?;
         let context = self.raw_context(session_id).await?;
         if context.session.campaign_id() != Some(campaign_id.as_str()) {
-            return Err(rejected("Agent session campaign identity changed"));
+            return Err(command_rejected("Agent session campaign identity changed"));
         }
         if context.session.fields().status != SessionStatus::Active {
-            return Err(rejected("Agent session is not active"));
+            return Err(command_rejected("Agent session is not active"));
         }
         let id = campaign_id.clone();
         let writer = self.call(move |store| store.snapshot(&id)).await?.state.writer;
         if writer != context.session.role() {
-            return Err(rejected("Agent session no longer holds campaign writer authority"));
+            return Err(command_rejected("Agent session no longer holds campaign writer authority"));
         }
         Ok(HeldSession { context, _work: SessionWork::Campaign(work), _operation: operation })
     }
@@ -228,10 +224,10 @@ impl StoreHandle {
         let initial = self.raw_context(session_id).await?;
         let check = |context: &SessionContext| -> StoreResult<()> {
             if context.session.fields().status != SessionStatus::Active {
-                return Err(rejected("Agent session is not active"));
+                return Err(command_rejected("Agent session is not active"));
             }
             if context.session.role() != WriterRole::Builder {
-                return Err(rejected("Full Builder tools require a Builder session"));
+                return Err(command_rejected("Full Builder tools require a Builder session"));
             }
             Ok(())
         };
@@ -240,7 +236,7 @@ impl StoreHandle {
                 let guard = self.lanes().owner.acquire_reentrant(&builder_chat_lane(session_id)).await;
                 let context = self.raw_context(session_id).await?;
                 if context.session.campaign_id().is_some() {
-                    return Err(rejected("Builder chat campaign association changed"));
+                    return Err(command_rejected("Builder chat campaign association changed"));
                 }
                 check(&context)?;
                 Ok(HeldSession { context, _work: SessionWork::BuilderChat(guard), _operation: operation })
@@ -249,7 +245,7 @@ impl StoreHandle {
                 let work = self.campaign_work(&campaign_id).await?;
                 let context = self.raw_context(session_id).await?;
                 if context.session.campaign_id() != Some(campaign_id.as_str()) {
-                    return Err(rejected("Agent session campaign identity changed"));
+                    return Err(command_rejected("Agent session campaign identity changed"));
                 }
                 check(&context)?;
                 Ok(HeldSession { context, _work: SessionWork::Campaign(work), _operation: operation })
@@ -279,10 +275,10 @@ impl StoreHandle {
         }
         let context = self.raw_context(session_id).await?;
         if context.session.fields().status != SessionStatus::Active {
-            return Err(rejected("Agent session is not active"));
+            return Err(command_rejected("Agent session is not active"));
         }
         if !matches!(context.session.role(), WriterRole::Builder | WriterRole::Dm) {
-            return Err(rejected("Live steering requires an agent writer session"));
+            return Err(command_rejected("Live steering requires an agent writer session"));
         }
         let _session = self.lanes().sessions.acquire(session_id).await;
         let (session_id, message_id, content) =
@@ -321,11 +317,11 @@ impl StoreHandle {
         let _operation = self.operation()?;
         let context = self.raw_context(session_id).await?;
         if context.session.campaign_id().is_some() {
-            return Err(rejected("Archive the campaign to archive its Interview or Builder"));
+            return Err(command_rejected("Archive the campaign to archive its Interview or Builder"));
         }
         let status = context.session.fields().status;
         if !matches!(status, SessionStatus::Active | SessionStatus::Stopped) {
-            return Err(rejected("Resolve this Builder's session state before archiving it"));
+            return Err(command_rejected("Resolve this Builder's session state before archiving it"));
         }
         let target = if archived { SessionStatus::Stopped } else { SessionStatus::Active };
         if status != target {

@@ -18,7 +18,7 @@
 use crate::campaigns::{current_lock_record, current_package_ids};
 use crate::error::{schema_identity, StoreError, StoreResult};
 use crate::json_text::{dump, load_json};
-use crate::rows::{named_rows, stored_text, text_is, value_int, value_text, Named};
+use crate::rows::{named_rows, stored_int, stored_text, text_is, value_text, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
 use sylvia_base::Json;
@@ -34,10 +34,6 @@ const UNBOUND_CAMPAIGN_LOCK_HASH: &str = "unbound";
 
 fn invalid() -> StoreError {
     schema_identity(CAMPAIGN_RECORDS_INVALID)
-}
-
-fn int(value: &Value) -> StoreResult<i64> {
-    value_int(value).ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
 }
 
 fn tables(connection: &Connection) -> StoreResult<Vec<String>> {
@@ -394,7 +390,7 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
             .map(|values| Named { columns: &dependency_columns, values })
             .collect();
         for (order, row) in dependency_rows.iter().enumerate() {
-            if int(row.get("dependency_order")?)? != order as i64 {
+            if stored_int(row.get("dependency_order")?)? != order as i64 {
                 return Err(invalid());
             }
         }
@@ -435,7 +431,7 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
                     && crate::packages::has_only_draft_lifecycle_history(
                         connection,
                         &campaign_id,
-                        int(campaign.get("revision")?)?,
+                        stored_int(campaign.get("revision")?)?,
                     )?
                     && matches!(
                         (campaign.text("lifecycle")?.as_str(), campaign.text("writer")?.as_str()),
@@ -474,7 +470,7 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
             &crate::stored_campaigns::CampaignAuthority {
                 campaign_id: &campaign_id,
                 current_lifecycle: &campaign.text("lifecycle")?,
-                current_revision: int(campaign.get("revision")?)?,
+                current_revision: stored_int(campaign.get("revision")?)?,
                 current_writer: &campaign.text("writer")?,
             },
         )?;

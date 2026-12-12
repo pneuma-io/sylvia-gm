@@ -8,7 +8,7 @@
 //! its migration evidence.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{rejected, value_error, StoreError, StoreResult};
+use crate::error::{authority, rejected, value_error, StoreError, StoreResult};
 use crate::json_text::json_int;
 use crate::sessions::{insert_builder_chat, read_messages, read_session, update_session_status};
 use std::path::{Path, PathBuf};
@@ -16,10 +16,6 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, WriterRole};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::session::{SessionContext, SessionMessageKind, SessionStatus};
-
-fn authority(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
 
 /// `CONTENT_PURPOSES`.
 pub const CONTENT_PURPOSES: [&str; 5] = ["ruleset", "setting", "plan", "player_character", "companion"];

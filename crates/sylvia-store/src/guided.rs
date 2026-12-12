@@ -4,6 +4,7 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{StoreError, StoreResult};
+use crate::json_text::object;
 use crate::rows::{named_rows, parse, Named};
 use crate::sessions::{append_message, insert_session, read_messages, read_session};
 use rusqlite::Connection;
@@ -14,10 +15,6 @@ use sylvia_domain::session::{SessionMessageKind, SessionRecord};
 
 /// `_UNBOUND_CAMPAIGN_LOCK_HASH`.
 const UNBOUND_CAMPAIGN_LOCK_HASH: &str = "unbound";
-
-fn object<const N: usize>(pairs: [(&str, Json); N]) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
 
 /// The first 24 hex digits of the SHA-256 of `text`: Python's `hexdigest()[:24]`.
 pub(crate) fn digest24(text: &str) -> String {

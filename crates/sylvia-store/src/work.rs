@@ -12,7 +12,7 @@
 //! ([`crate::authority_store::AuthorityStore::campaign_lifecycle`]): the same refusal for a missing
 //! campaign and the same lifecycle, without the snapshot's other reads.
 
-use crate::error::{StoreError, StoreResult};
+use crate::error::{rejected, StoreResult};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 use sylvia_domain::authority::{validate_authority_identity, LifecycleState};
@@ -81,10 +81,6 @@ impl Drop for TransitionGuard {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.transitions.remove(&self.campaign_id);
     }
-}
-
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
 }
 
 impl CampaignWork {

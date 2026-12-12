@@ -21,7 +21,7 @@ use crate::authority_store::AuthorityStore;
 use crate::campaigns::{
     manifest_from_identity, package_lock_from_memberships, parse_canonical, read_lock_record,
 };
-use crate::error::{rejected, schema_identity, StoreError, StoreResult};
+use crate::error::{idempotency_conflict, rejected, schema_identity, StoreError, StoreResult};
 use crate::json_text::dump;
 use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
 use rusqlite::types::Value;
@@ -57,10 +57,6 @@ fn chunks_sha(chunks: &[Vec<u8>]) -> String {
         digest.update(chunk);
     }
     format!("{:x}", digest.finalize())
-}
-
-fn idempotency_conflict(message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded("IdempotencyConflict", message))
 }
 
 /// The bytes of one admitted file in Python's 64 KiB reads.

@@ -16,7 +16,7 @@
 //! Python does. What is still not ported is refused in `sylvia_app::authority::guided`.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{StoreError, StoreResult};
+use crate::error::{authority, rejected, StoreError, StoreResult};
 use crate::handle::StoreHandle;
 use crate::json_text::{dump, load_payload};
 use crate::packages::verify_published_lock;
@@ -37,14 +37,6 @@ use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 /// `_UNBOUND_CAMPAIGN_LOCK_HASH`.
 const UNBOUND_CAMPAIGN_LOCK_HASH: &str = "unbound";
 
-fn coded(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
-
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
-}
-
 fn first<'a>(columns: &'a [String], rows: Vec<Vec<Value>>) -> Option<Named<'a>> {
     rows.into_iter().next().map(|values| Named { columns, values })
 }
@@ -62,7 +54,7 @@ pub(crate) fn campaign_operation_hit_on(
     let Some(row) = first(&columns, rows) else { return Ok(None) };
     if row.text("operation_kind")? != operation_kind || row.text("semantic_payload_sha256")? != payload_sha256
     {
-        return Err(coded("IdempotencyConflict", "Campaign operation identity payload does not match"));
+        return Err(authority("IdempotencyConflict", "Campaign operation identity payload does not match"));
     }
     operation_result(&row).map(Some)
 }
@@ -481,7 +473,7 @@ impl AuthorityStore {
             crate::verify::verify_exact_schema_identity(connection, Some(crate::schema::CAMPAIGN_SCHEMA_VERSION))?;
             match campaign_operation_hit_on(connection, bind.operation_id, "confirm_new_campaign", bind.payload_sha256)? {
                 Some(OperationResult::Confirmation(replay)) => return Ok(replay),
-                Some(_) => return Err(coded("IdempotencyConflict", "Campaign operation result kind does not match")),
+                Some(_) => return Err(authority("IdempotencyConflict", "Campaign operation result kind does not match")),
                 None => {}
             }
             let (campaign_columns, campaign_rows) =
@@ -655,7 +647,7 @@ impl AuthorityStore {
                 begin.payload_sha256,
             )? {
                 Some(OperationResult::Begun(replay)) => return Ok(replay),
-                Some(_) => return Err(coded("IdempotencyConflict", "Campaign operation result kind does not match")),
+                Some(_) => return Err(authority("IdempotencyConflict", "Campaign operation result kind does not match")),
                 None => {}
             }
             let rows = construction_basis(connection, begin.campaign_id)?;
@@ -668,10 +660,10 @@ impl AuthorityStore {
                 return Err(rejected("Campaign lifecycle blocks construction", "command_rejected"));
             }
             if campaign.text("writer")? != WriterRole::Builder.as_str() {
-                return Err(coded("WrongWriter", "Builder is not the authoritative campaign writer"));
+                return Err(authority("WrongWriter", "Builder is not the authoritative campaign writer"));
             }
             if campaign.int("revision")? != begin.expected_revision {
-                return Err(coded("StaleRevision", "Campaign construction expected revision is stale"));
+                return Err(authority("StaleRevision", "Campaign construction expected revision is stale"));
             }
             let authority_lock_id = construction.text("authority_lock_id")?;
             if begin.expected_revision != confirmation_revision
@@ -710,7 +702,7 @@ impl AuthorityStore {
                 params![resulting_revision, begin.campaign_id, confirmation_revision, authority_lock_id],
             )?;
             if updated != 1 {
-                return Err(coded("StaleRevision", "Campaign construction revision fence rejected admission"));
+                return Err(authority("StaleRevision", "Campaign construction revision fence rejected admission"));
             }
             connection.execute(
                 "UPDATE campaign_constructions SET lane = ?, canonical_input_json = ?, \

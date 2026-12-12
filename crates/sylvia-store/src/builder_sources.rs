@@ -13,7 +13,7 @@
 //! few spellings Python's `json.loads` accepts (see that module). Only a hand-edited marker can
 //! hold one, and either way it is refused as invalid or read the same.
 
-use crate::error::{StoreError, StoreResult};
+use crate::error::{command_rejected, StoreError, StoreResult};
 use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -37,10 +37,6 @@ pub struct BuilderSourcePurgeStage {
     pub sources_path: PathBuf,
     pub moved_this_call: bool,
     pub created_this_call: bool,
-}
-
-fn rejected(message: &str) -> StoreError {
-    crate::error::rejected(message, "command_rejected")
 }
 
 /// A failure inside one of Python's `try` blocks: a `CommandRejected` passes through, an
@@ -68,8 +64,8 @@ fn os_error(error: std::io::Error) -> StoreError {
 
 /// `_is_link_or_reparse(path)`: a symbolic link, or on Windows any reparse point.
 fn is_link_or_reparse(path: &Path) -> StoreResult<bool> {
-    let details =
-        std::fs::symlink_metadata(path).map_err(|_| rejected("Selected Builder source is unavailable"))?;
+    let details = std::fs::symlink_metadata(path)
+        .map_err(|_| command_rejected("Selected Builder source is unavailable"))?;
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -135,7 +131,7 @@ fn marker_bytes(campaign_id: &str, operation_id: &str) -> Vec<u8> {
 
 /// `_read_purge_marker(operation_path)`: the marker's campaign and operation identities.
 fn read_purge_marker(operation_path: &Path) -> StoreResult<(String, String)> {
-    let invalid = || rejected("Builder source purge marker is invalid");
+    let invalid = || command_rejected("Builder source purge marker is invalid");
     let bytes = std::fs::read(operation_path.join("purge.json")).map_err(|_| invalid())?;
     let text = String::from_utf8(bytes).map_err(|_| invalid())?;
     // `read_text` reads with universal newlines.
@@ -179,10 +175,10 @@ fn cleanup_abandoned_purge_journals(pending_root: &Path) -> Result<(), Failure> 
             continue;
         }
         if is_link_or_reparse(&entry)? || !entry.is_dir() {
-            return Err(rejected("Builder source purge temporary journal is unsafe").into());
+            return Err(command_rejected("Builder source purge temporary journal is unsafe").into());
         }
         std::fs::remove_dir_all(&entry)
-            .map_err(|_| rejected("Builder source purge journal could not be recovered"))?;
+            .map_err(|_| command_rejected("Builder source purge journal could not be recovered"))?;
     }
     Ok(())
 }
@@ -219,7 +215,7 @@ pub fn stage_builder_sources_for_purge(
 ) -> StoreResult<BuilderSourcePurgeStage> {
     std::fs::create_dir_all(workspace).map_err(os_error)?;
     if is_link_or_reparse(workspace)? {
-        return Err(rejected("Builder workspace cannot be purged safely"));
+        return Err(command_rejected("Builder workspace cannot be purged safely"));
     }
     let workspace_root = crate::authority_store::resolve(workspace);
     let source_root = workspace_root.join(SOURCE_DIRECTORY);
@@ -238,7 +234,7 @@ pub fn stage_builder_sources_for_purge(
             _ => {}
         }
         if is_link_or_reparse(&pending_root)? {
-            return Err(rejected("Builder source purge quarantine is unsafe").into());
+            return Err(command_rejected("Builder source purge quarantine is unsafe").into());
         }
         cleanup_abandoned_purge_journals(&pending_root)?;
         let mut others = false;
@@ -246,15 +242,15 @@ pub fn stage_builder_sources_for_purge(
             others |= entry?.path() != operation_path;
         }
         if others {
-            return Err(rejected("Another Builder source purge requires reconciliation").into());
+            return Err(command_rejected("Another Builder source purge requires reconciliation").into());
         }
         if operation_path.exists() {
             if is_link_or_reparse(&operation_path)? || !operation_path.is_dir() {
-                return Err(rejected("Builder source purge operation is unsafe").into());
+                return Err(command_rejected("Builder source purge operation is unsafe").into());
             }
             let (marker_campaign_id, marker_operation_id) = read_purge_marker(&operation_path)?;
             if marker_campaign_id != campaign_id || marker_operation_id != operation_id {
-                return Err(rejected("Builder source purge identity was reused differently").into());
+                return Err(command_rejected("Builder source purge identity was reused differently").into());
             }
         } else {
             let staging = make_temporary_directory(&pending_root, &format!(".{name}-"))?;
@@ -270,11 +266,11 @@ pub fn stage_builder_sources_for_purge(
             created_this_call = true;
         }
         if sources_path.exists() && source_root.exists() {
-            return Err(rejected("Builder source purge has conflicting filesystem state").into());
+            return Err(command_rejected("Builder source purge has conflicting filesystem state").into());
         }
         if source_root.exists() {
             if is_link_or_reparse(&source_root)? {
-                return Err(rejected("Builder source workspace cannot be purged safely").into());
+                return Err(command_rejected("Builder source workspace cannot be purged safely").into());
             }
             replace(&source_root, &sources_path)?;
             moved_this_call = true;
@@ -294,7 +290,7 @@ pub fn stage_builder_sources_for_purge(
             }
             return Err(match failure {
                 Failure::Rejected(error) => error,
-                Failure::Os => rejected("Builder source workspace could not be quarantined"),
+                Failure::Os => command_rejected("Builder source workspace could not be quarantined"),
             });
         }
     }
@@ -313,12 +309,12 @@ pub fn stage_builder_sources_for_purge(
 pub fn restore_builder_sources_after_failed_purge(stage: &BuilderSourcePurgeStage) -> StoreResult<()> {
     let source_root = stage.workspace.join(SOURCE_DIRECTORY);
     if stage.sources_path.exists() && source_root.exists() {
-        return Err(rejected("Builder source purge could not be rolled back safely"));
+        return Err(command_rejected("Builder source purge could not be rolled back safely"));
     }
     let attempt = || -> Result<(), Failure> {
         if stage.sources_path.exists() {
             if is_link_or_reparse(&stage.sources_path)? {
-                return Err(rejected("Builder source purge could not be rolled back safely").into());
+                return Err(command_rejected("Builder source purge could not be rolled back safely").into());
             }
             replace(&stage.sources_path, &source_root)?;
         }
@@ -330,7 +326,7 @@ pub fn restore_builder_sources_after_failed_purge(stage: &BuilderSourcePurgeStag
     };
     attempt().map_err(|failure| match failure {
         Failure::Rejected(error) => error,
-        Failure::Os => rejected("Builder source purge could not be rolled back"),
+        Failure::Os => command_rejected("Builder source purge could not be rolled back"),
     })
 }
 
@@ -340,11 +336,11 @@ pub fn finalize_builder_source_purge(stage: &BuilderSourcePurgeStage) -> StoreRe
         return Ok(());
     }
     if is_link_or_reparse(&stage.operation_path)? {
-        return Err(rejected("Builder source purge quarantine is unsafe"));
+        return Err(command_rejected("Builder source purge quarantine is unsafe"));
     }
     std::fs::remove_dir_all(&stage.operation_path)
         .and_then(|()| remove_empty_purge_parents(&stage.operation_path))
-        .map_err(|_| rejected("Builder source workspace could not be purged"))
+        .map_err(|_| command_rejected("Builder source workspace could not be purged"))
 }
 
 /// `finalize_existing_builder_source_purge`: finalize only this exact earlier purge's quarantine.
@@ -359,7 +355,7 @@ pub fn finalize_existing_builder_source_purge(
     }
     let (marker_campaign_id, marker_operation_id) = read_purge_marker(&operation_path)?;
     if marker_campaign_id != campaign_id || marker_operation_id != operation_id {
-        return Err(rejected("Builder source purge identity was reused differently"));
+        return Err(command_rejected("Builder source purge identity was reused differently"));
     }
     finalize_builder_source_purge(&BuilderSourcePurgeStage {
         workspace: workspace.to_path_buf(),
@@ -385,7 +381,7 @@ pub fn reconcile_builder_source_purges(
         return Ok(());
     }
     if is_link_or_reparse(&campaigns_root)? {
-        return Err(rejected("Campaign workspace root is unsafe"));
+        return Err(command_rejected("Campaign workspace root is unsafe"));
     }
     let workspaces: Vec<PathBuf> = std::fs::read_dir(&campaigns_root)
         .map_err(os_error)?
@@ -401,11 +397,11 @@ pub fn reconcile_builder_source_purges(
             continue;
         }
         if is_link_or_reparse(&pending_root)? {
-            return Err(rejected("Builder source purge quarantine is unsafe"));
+            return Err(command_rejected("Builder source purge quarantine is unsafe"));
         }
         cleanup_abandoned_purge_journals(&pending_root).map_err(|failure| match failure {
             Failure::Rejected(error) => error,
-            Failure::Os => rejected("Builder source purge journal could not be recovered"),
+            Failure::Os => command_rejected("Builder source purge journal could not be recovered"),
         })?;
         let operations: Vec<PathBuf> = std::fs::read_dir(&pending_root)
             .map_err(os_error)?
@@ -414,12 +410,12 @@ pub fn reconcile_builder_source_purges(
             .map_err(os_error)?;
         for operation_path in operations {
             if !operation_path.is_dir() || is_link_or_reparse(&operation_path)? {
-                return Err(rejected("Builder source purge operation is unsafe"));
+                return Err(command_rejected("Builder source purge operation is unsafe"));
             }
             let (campaign_id, operation_id) = read_purge_marker(&operation_path)?;
             let workspace_name = workspace.file_name().map(|name| name.to_string_lossy().into_owned());
             if workspace_name.as_deref() != Some(campaign_id.as_str()) {
-                return Err(rejected("Builder source purge marker names the wrong campaign"));
+                return Err(command_rejected("Builder source purge marker names the wrong campaign"));
             }
             let stage = BuilderSourcePurgeStage {
                 workspace: workspace.clone(),
@@ -435,7 +431,7 @@ pub fn reconcile_builder_source_purges(
             } else if live_campaign_ids.contains(&campaign_id) {
                 restore_builder_sources_after_failed_purge(&stage)?;
             } else {
-                return Err(rejected("Builder source purge outcome cannot be reconciled"));
+                return Err(command_rejected("Builder source purge outcome cannot be reconciled"));
             }
         }
     }

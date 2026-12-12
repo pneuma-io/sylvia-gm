@@ -14,7 +14,7 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::session_from_row;
-use crate::error::{rejected, value_error, StoreError, StoreResult};
+use crate::error::{authority, rejected, value_error, StoreError, StoreResult};
 use crate::json_text::{dump, field, json_string, session_payload};
 use crate::plans::{plan_from_row, read_plan};
 use crate::rows::{first, named_rows, parse, require_active_campaign, value_int, Named};
@@ -29,10 +29,6 @@ use sylvia_domain::session::{
     CampaignPlan, ChildEvidence, SessionActivityBasis, SessionContext, SessionHistoryPage, SessionMessage,
     SessionMessageKind, SessionRecord, SessionRecordFields, SessionStatus,
 };
-
-fn authority(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
 
 fn table_exists(connection: &Connection, name: &str) -> StoreResult<bool> {
     Ok(connection

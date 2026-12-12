@@ -4,7 +4,7 @@
 //! `commit_campaign_sequel`), on lane 1's `campaign_sequel`, and the store's
 //! `pending_player_response`, which only the sequel preview reads.
 
-use crate::error::{value_error, StoreError, StoreResult};
+use crate::error::{authority, value_error, StoreError, StoreResult};
 use crate::json_text::bind_json;
 use crate::json_text::{field, json_int, json_type, optional_field};
 use crate::plans::adventure_rows;
@@ -126,10 +126,6 @@ fn identity_mapping(value: &Json) -> Option<JsonMap> {
     value.as_object().cloned()
 }
 
-fn coded(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
-
 fn command_rejected(message: &str) -> StoreError {
     crate::error::rejected(message, "command_rejected")
 }
@@ -189,7 +185,7 @@ impl crate::authority_store::AuthorityStore {
         self.in_immediate(|connection| {
             if let Some(existing) = crate::plans::read_plan(connection, &fields.plan_id)? {
                 if existing.fields().payload_sha256 != fields.payload_sha256 {
-                    return Err(coded(
+                    return Err(authority(
                         "IdempotencyConflict",
                         "Campaign sequel request identity has different content",
                     ));
@@ -208,22 +204,22 @@ impl crate::authority_store::AuthorityStore {
                 return Err(command_rejected("Campaign lifecycle blocks appending an adventure"));
             };
             if campaign.text("writer")? != WriterRole::Dm.as_str() {
-                return Err(coded("WrongWriter", "Only a campaign in play can receive an adventure"));
+                return Err(authority("WrongWriter", "Only a campaign in play can receive an adventure"));
             }
             if &Json::from(campaign.int("revision")?) != field(basis, "expected_revision")? {
-                return Err(coded("StaleRevision", "Campaign changed; review the adventure again"));
+                return Err(authority("StaleRevision", "Campaign changed; review the adventure again"));
             }
             if campaign.optional_text("current_lock_id")?.as_deref() != Some(fields.package_lock_id.as_str())
             {
-                return Err(coded("StaleRevision", "Campaign content binding changed; review again"));
+                return Err(authority("StaleRevision", "Campaign content binding changed; review again"));
             }
             let rows = adventure_rows(connection, &fields.campaign_id)?;
             let last = match rows.last() {
                 Some(last) if &Json::from(last.plan_id()?) == field(&metadata, "previous_plan_id")? => last,
-                _ => return Err(coded("StaleRevision", "The accepted adventure changed; review again")),
+                _ => return Err(authority("StaleRevision", "The accepted adventure changed; review again")),
             };
             if (&Json::from(rows.len() as i64 + 1)) != field(basis, "number")? {
-                return Err(coded("StaleRevision", "The adventure sequence changed; review again"));
+                return Err(authority("StaleRevision", "The adventure sequence changed; review again"));
             }
             let previous = crate::plans::plan_from_row(&last.named())?;
             verify_sequel(plan, &previous)?;
@@ -242,7 +238,7 @@ impl crate::authority_store::AuthorityStore {
                 || session.fields().status != SessionStatus::Active
                 || handoff.as_deref() != Some(session.session_id())
             {
-                return Err(coded("WrongWriter", "The active GM session must own the adventure append"));
+                return Err(authority("WrongWriter", "The active GM session must own the adventure append"));
             }
             let sequence: i64 = connection.query_row(
                 "SELECT COALESCE(MAX(sequence), 0) FROM agent_session_messages WHERE session_id = ?",
@@ -250,7 +246,7 @@ impl crate::authority_store::AuthorityStore {
                 |row| row.get(0),
             )?;
             if &Json::from(sequence) != field(basis, "latest_message_sequence")? {
-                return Err(coded(
+                return Err(authority(
                     "StaleRevision",
                     "Campaign narration changed; review its ending and future again",
                 ));
@@ -314,7 +310,7 @@ impl crate::authority_store::AuthorityStore {
                 ],
             )?;
             if updated != 1 {
-                return Err(coded("StaleRevision", "Campaign sequel revision fence rejected admission"));
+                return Err(authority("StaleRevision", "Campaign sequel revision fence rejected admission"));
             }
             connection.execute(
                 "INSERT INTO campaign_revisions (campaign_id, revision, action_id, activation_id, plan_id) \

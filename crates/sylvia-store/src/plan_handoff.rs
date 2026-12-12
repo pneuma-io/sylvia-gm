@@ -12,14 +12,14 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::current_lock_record;
-use crate::error::{StoreError, StoreResult};
+use crate::error::{authority, rejected, StoreError, StoreResult};
 use crate::handle::StoreHandle;
 use crate::json_text::dump;
 use crate::packages::{primary_manifest_for_lock, read_candidate};
 use crate::plans::read_plan;
-use crate::rows::{named_rows, Named};
+use crate::rows::{exists, named_rows, Named};
 use crate::sessions::{append_message, insert_session, message_from_row, read_handoff, read_session};
-use rusqlite::{params, Connection};
+use rusqlite::params;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{LifecycleState, WriterRole};
 use sylvia_domain::model_capability::{
@@ -31,18 +31,6 @@ use sylvia_domain::session::{
     CampaignPlanRequest, PlanAcceptanceStatus, PlanValidationOutcome, SessionMessage, SessionMessageKind,
     SessionRecord, SessionRecordFields, SessionStatus,
 };
-
-fn coded(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
-
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
-}
-
-fn exists(connection: &Connection, query: &str, values: &[&dyn rusqlite::ToSql]) -> StoreResult<bool> {
-    Ok(!named_rows(connection, query, values)?.1.is_empty())
-}
 
 /// `commit_builder_dm_handoff`'s keyword arguments: the request whose identity
 /// `builder_dm_handoff_payload_sha256` hashes, the model guidance it hashes, and that hash.
@@ -63,7 +51,7 @@ impl AuthorityStore {
         self.in_immediate(|connection| {
             if let Some(existing) = read_plan(connection, &request.plan_id)? {
                 if existing.fields().payload_sha256 != payload_sha256 {
-                    return Err(coded(
+                    return Err(authority(
                         "IdempotencyConflict",
                         "Campaign Plan identity payload does not match",
                     ));
@@ -88,10 +76,10 @@ impl AuthorityStore {
                 ));
             }
             if campaign.text("writer")? != WriterRole::Builder.as_str() {
-                return Err(coded("WrongWriter", "Builder is not the authoritative campaign writer"));
+                return Err(authority("WrongWriter", "Builder is not the authoritative campaign writer"));
             }
             if campaign.int("revision")? != request.expected_revision {
-                return Err(coded("StaleRevision", "Campaign Plan expected revision is stale"));
+                return Err(authority("StaleRevision", "Campaign Plan expected revision is stale"));
             }
             if campaign.optional_text("current_lock_id")?.as_deref().unwrap_or("None")
                 != request.expected_package_lock_id
@@ -136,7 +124,10 @@ impl AuthorityStore {
                 return Err(rejected("Campaign Plan provenance evidence is unavailable", "command_rejected"));
             }
             if campaign_plan_payload_sha256(request)? != payload_sha256 {
-                return Err(coded("IdempotencyConflict", "Campaign Plan payload identity does not match"));
+                return Err(authority(
+                    "IdempotencyConflict",
+                    "Campaign Plan payload identity does not match",
+                ));
             }
             let plan_revision: i64 = connection.query_row(
                 "SELECT COALESCE(MAX(plan_revision), 0) + 1 FROM campaign_plans WHERE campaign_id = ?",
@@ -187,7 +178,7 @@ impl AuthorityStore {
                 params![resulting_revision, campaign_id, request.expected_revision],
             )?;
             if updated != 1 {
-                return Err(coded("StaleRevision", "Campaign Plan revision fence rejected admission"));
+                return Err(authority("StaleRevision", "Campaign Plan revision fence rejected admission"));
             }
             connection.execute(
                 "INSERT INTO campaign_revisions (campaign_id, revision, action_id, activation_id, plan_id) \
@@ -206,7 +197,7 @@ impl AuthorityStore {
         self.in_immediate(|connection| {
             if let Some(existing) = read_handoff(connection, &request.handoff_id)? {
                 if existing.fields().payload_sha256 != commit.payload_sha256 {
-                    return Err(coded("IdempotencyConflict", "Builder-to-DM handoff identity payload does not match"));
+                    return Err(authority("IdempotencyConflict", "Builder-to-DM handoff identity payload does not match"));
                 }
                 return Ok(existing);
             }
@@ -223,10 +214,10 @@ impl AuthorityStore {
             if campaign.text("writer")? != request.expected_writer.as_str()
                 || request.expected_writer != WriterRole::Builder
             {
-                return Err(coded("WrongWriter", "Builder is not the authoritative campaign writer"));
+                return Err(authority("WrongWriter", "Builder is not the authoritative campaign writer"));
             }
             if campaign.int("revision")? != request.expected_revision {
-                return Err(coded("StaleRevision", "Builder-to-DM handoff expected revision is stale"));
+                return Err(authority("StaleRevision", "Builder-to-DM handoff expected revision is stale"));
             }
             if campaign.optional_text("current_lock_id")?.as_deref().unwrap_or("None")
                 != request.expected_package_lock_id
@@ -260,7 +251,7 @@ impl AuthorityStore {
                 ));
             }
             if exists(connection, "SELECT handoff_id FROM builder_dm_handoffs WHERE campaign_id = ?", &[&campaign_id])? {
-                return Err(coded("IdempotencyConflict", "Campaign already has another Builder-to-DM handoff"));
+                return Err(authority("IdempotencyConflict", "Campaign already has another Builder-to-DM handoff"));
             }
             let plan = read_plan(connection, &request.plan_id)?;
             let latest_plan_revision: Option<i64> = connection.query_row(
@@ -380,12 +371,12 @@ impl AuthorityStore {
                 return Err(rejected("Builder-to-DM handoff requires a completed TURN", "handoff_turn_incomplete"));
             }
             if exists(connection, "SELECT 1 FROM agent_sessions WHERE session_id = ?", &[&request.dm_session_id])? {
-                return Err(coded("IdempotencyConflict", "DM session identity is already in use"));
+                return Err(authority("IdempotencyConflict", "DM session identity is already in use"));
             }
             let mut expected = request.clone();
             expected.model_guidance_sha256 = model_guidance_payload_sha256(commit.model_guidance);
             if builder_dm_handoff_payload_sha256(&expected) != commit.payload_sha256 {
-                return Err(coded("IdempotencyConflict", "Builder-to-DM handoff payload identity does not match"));
+                return Err(authority("IdempotencyConflict", "Builder-to-DM handoff payload identity does not match"));
             }
             let resulting_revision = request
                 .expected_revision
@@ -428,7 +419,7 @@ impl AuthorityStore {
                 params![resulting_revision, campaign_id, request.expected_revision, request.expected_package_lock_id],
             )?;
             if updated != 1 {
-                return Err(coded("StaleRevision", "Builder-to-DM handoff revision fence rejected transition"));
+                return Err(authority("StaleRevision", "Builder-to-DM handoff revision fence rejected transition"));
             }
             let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
             if version == crate::schema::CAMPAIGN_SCHEMA_VERSION {
