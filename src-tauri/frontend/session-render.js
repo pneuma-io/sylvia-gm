@@ -43,9 +43,6 @@
   );
   // ---- End of imports ----
   /**
-   * Session history pages, messages and their content, player projections, saved queue steps and the selected
-   * session's activity record (session-activity.js), as the owner and the other page scripts give them.
-   * @typedef {Record<string, any>} SessionJson
    * An element of the rendered chronology, with the data attributes its markup writes. The elements found from it
    * are chronology elements too.
    * @typedef {{ dataset: Record<string, string>, open: boolean,
@@ -99,11 +96,11 @@
         // All joined renderers wait for the replacement read, including a poll already in flight.
         if (generation !== history.generation) continue;
         // loadPage returns null only when this history is not current, and that case returned above.
-        const { page, incoming, cursor } = /** @type {SessionJson} */ (loaded);
+        const { page, incoming, cursor } = /** @type {JsonRecord} */ (loaded);
         const messages = new Map(
-          (history.context?.messages || []).map((/** @type {SessionJson} */ m) => [m.sequence, m]),
+          (history.context?.messages || []).map((/** @type {JsonRecord} */ m) => [m.sequence, m]),
         );
-        incoming.forEach((/** @type {SessionJson} */ m) => messages.set(m.sequence, m));
+        incoming.forEach((/** @type {JsonRecord} */ m) => messages.set(m.sequence, m));
         if (!history.context) history.cursor = cursor;
         history.context = { ...page, messages: [...messages.values()].sort((a, b) => a.sequence - b.sequence) };
         return history.context;
@@ -131,8 +128,8 @@
   }
   // Restore the viewport after prepending, rather than jumping to the newest message.
   /**
-   * @param {(context: SessionJson) => void} redraw  Redraws the loaded history; older pages load only after the first.
-   * @param {((context: SessionJson) => Promise<void>) | null} [enrich]
+   * @param {(context: JsonRecord) => void} redraw  Redraws the loaded history; older pages load only after the first.
+   * @param {((context: JsonRecord) => Promise<void>) | null} [enrich]
    */
   function wireHistoryLoader(redraw, enrich = null) {
     const history = state.displayHistory;
@@ -153,8 +150,8 @@
       try {
         const page = await state.bridge.session_history_page(history.sessionId, history.cursor);
         if (state.displayHistory !== history) return;
-        const merged = new Map(history.context.messages.map((/** @type {SessionJson} */ m) => [m.sequence, m]));
-        (page.messages || []).forEach((/** @type {SessionJson} */ m) => {
+        const merged = new Map(history.context.messages.map((/** @type {JsonRecord} */ m) => [m.sequence, m]));
+        (page.messages || []).forEach((/** @type {JsonRecord} */ m) => {
           if (!merged.has(m.sequence)) merged.set(m.sequence, m);
         });
         const nextContext = {
@@ -251,7 +248,7 @@
       return 'Saved character';
     return null;
   }
-  /** @param {SessionJson} content */
+  /** @param {JsonRecord} content */
   function activityTerminal(content) {
     if (content.kind === 'gm_turn_activity') return 'completed';
     if (!['builder_attempt_terminal', 'session_attempt_terminal'].includes(content.kind)) return null;
@@ -262,8 +259,8 @@
       : 'interrupted';
   }
   /**
-   * @param {SessionJson} result
-   * @param {SessionJson} [outer]
+   * @param {JsonRecord} result
+   * @param {JsonRecord} [outer]
    */
   function activityResultStatus(result, outer = {}) {
     const status = outer.status || result.status;
@@ -288,22 +285,22 @@
   // Correlation comes from saved ingress metadata, never arrival timing or narration text.
   // A request waiting to be tried again, named by the session's provider (its display name only:
   // provider IDs are internal). Stop stays available throughout the wait.
-  /** @param {string} reason @param {SessionJson | null} context */
+  /** @param {string} reason @param {JsonRecord | null} context */
   function retryWaitStatus(reason, context) {
     const providerId = context?.session?.provider_id;
     const choice = state.modelChoices.find(
-      (/** @type {SessionJson} */ candidate) => candidate.provider_id === providerId,
+      (/** @type {JsonRecord} */ candidate) => candidate.provider_id === providerId,
     );
     const provider = choice?.provider_name || 'the model provider';
     if (reason === 'rate_limited') return `${provider} asked Sylvia to slow down, retrying…`;
     return `Can't reach ${provider}, retrying…`;
   }
   /**
-   * @param {SessionJson[]} messages
+   * @param {JsonRecord[]} messages
    * @param {string[]} cards
-   * @param {SessionJson | null} context
+   * @param {JsonRecord | null} context
    * @param {string} role
-   * @param {SessionJson | null} [liveActivity]
+   * @param {JsonRecord | null} [liveActivity]
    */
   function groupedAgentActivity(messages, cards, context, role, liveActivity = null) {
     const groups = new Map();
@@ -362,7 +359,7 @@
         if (content.kind === 'gm_turn_activity') hidden.add(index);
       } else if (content.kind === 'provider_tool_results') {
         for (const result of content.results || []) {
-          /** @type {SessionJson} */
+          /** @type {JsonRecord} */
           let recorded = {};
           try {
             recorded = JSON.parse(result.content || '{}') || {};
@@ -476,8 +473,8 @@
       const elapsed = activityDuration(timing?.elapsed_ms);
       const quiet = live && timing?.quiet_ms >= 1000 ? activityDuration(timing.quiet_ms) : '';
       const entries = group.entries
-        .filter((/** @type {SessionJson} */ entry) => !entry.hidden)
-        .map((/** @type {SessionJson} */ entry) => ({
+        .filter((/** @type {JsonRecord} */ entry) => !entry.hidden)
+        .map((/** @type {JsonRecord} */ entry) => ({
           order: entry.order,
           html:
             `<div class="agent-operation" data-activity-entry="${escapeHtml(entry.key || '')}">` +
@@ -519,8 +516,8 @@
             : ''
         }</p>` +
         `${entries
-          .sort((/** @type {SessionJson} */ a, /** @type {SessionJson} */ b) => a.order - b.order)
-          .map((/** @type {SessionJson} */ entry) => entry.html)
+          .sort((/** @type {JsonRecord} */ a, /** @type {JsonRecord} */ b) => a.order - b.order)
+          .map((/** @type {JsonRecord} */ entry) => entry.html)
           .join('')}` +
         '</div></details>';
       additions.set(group.position, (additions.get(group.position) || '') + html);
@@ -590,7 +587,7 @@
   };
   /**
    * A Builder turn's stop. On the latest turn, a loop or limit stop asks: keep trying, or stop here?
-   * @param {SessionJson} content
+   * @param {JsonRecord} content
    * @param {string} key
    * @param {{ current: boolean, stoppedHere: boolean }} where
    */
@@ -626,8 +623,8 @@
   /**
    * Keep trying sends Builder its message; Stop here closes the question and leaves the box open.
    * @param {SessionElement} container
-   * @param {SessionJson} activity
-   * @param {SessionJson} context
+   * @param {JsonRecord} activity
+   * @param {JsonRecord} context
    */
   function wireBuilderStopCard(container, activity, context) {
     container.querySelectorAll('[data-action="builder-keep-trying"]').forEach((button) => {
@@ -644,7 +641,7 @@
       });
     });
   }
-  /** @param {SessionJson} activity @param {SessionJson} context */
+  /** @param {JsonRecord} activity @param {JsonRecord} context */
   function renderBuilderHistory(activity, context) {
     const sessionId = activity.sessionId;
     const container = $('chronology');
@@ -675,7 +672,7 @@
       if (
         !activity.campaignId &&
         state.builderChats.some(
-          (/** @type {SessionJson} */ chat) =>
+          (/** @type {JsonRecord} */ chat) =>
             chat.session?.session_id === sessionId && chat.display_name === 'New chat',
         )
       ) {
@@ -684,11 +681,11 @@
     }
     const launchMessages = context.launch_messages || messages;
     const subflowLink = launchMessages.find(
-      (/** @type {SessionJson} */ message) =>
+      (/** @type {JsonRecord} */ message) =>
         message.kind === 'evidence' && message.content && message.content.kind === 'creation_subflow_link',
     );
     const hasIndependentLaunch = launchMessages.some(
-      (/** @type {SessionJson} */ message) =>
+      (/** @type {JsonRecord} */ message) =>
         message.kind === 'evidence' && message.content && message.content.kind === 'builder_launch_context',
     );
     const hasActiveCampaignLink = context?.session?.campaign_id != null || !hasIndependentLaunch;
@@ -733,7 +730,7 @@
       )
         return;
       const seen = new Set();
-      const valid = content.answers.every((/** @type {SessionJson} */ answer) => {
+      const valid = content.answers.every((/** @type {JsonRecord} */ answer) => {
         if (
           !answer ||
           ['question_message_id', 'tool_call_id', 'widget_id', 'question', 'value', 'label'].some(
@@ -757,7 +754,7 @@
       });
       if (!valid) return;
       savedAnswers.set(message, content.answers);
-      content.answers.forEach((/** @type {SessionJson} */ answer) => {
+      content.answers.forEach((/** @type {JsonRecord} */ answer) => {
         const question = builderQuestions.find((item) => item?.key === answer.question_message_id);
         if (question && !question.answer) question.answer = answer;
       });
@@ -787,13 +784,13 @@
           const detached = savedAnswers
             .get(message)
             .filter(
-              (/** @type {SessionJson} */ answer) =>
+              (/** @type {JsonRecord} */ answer) =>
                 !builderQuestions.some((question) => question?.key === answer.question_message_id),
             );
           return detached.length
             ? `<div class="builder-answered-questions"${key}>` +
                 detached
-                  .map((/** @type {SessionJson} */ answer) =>
+                  .map((/** @type {JsonRecord} */ answer) =>
                     builderQuestionCardMarkup(
                       {
                         question: answer.question,
@@ -920,14 +917,14 @@
   }
   /**
    * @param {string} campaignId
-   * @param {SessionJson | null} context
+   * @param {JsonRecord | null} context
    * @param {string | null} [loadId]
    */
   function readDMProjection(campaignId, context, loadId = null) {
     if (!state.bridge.player_projection_page)
       return state.bridge.player_projection ? state.bridge.player_projection(campaignId, loadId) : [];
     const sequences = (context?.messages || [])
-      .map((/** @type {SessionJson} */ m) => m.canonical_sequence)
+      .map((/** @type {JsonRecord} */ m) => m.canonical_sequence)
       .filter(Number.isInteger);
     const after = sequences.length ? Math.min(...sequences) - 1 : null;
     return state.bridge.player_projection_page(campaignId, after, loadId);
@@ -935,7 +932,7 @@
   /**
    * @param {string} campaignId
    * @param {string} [sessionId]
-   * @param {{ opening?: SessionJson | null }} [options]
+   * @param {{ opening?: JsonRecord | null }} [options]
    */
   async function renderDMSession(campaignId, sessionId = state.activeSessionId, { opening = null } = {}) {
     if (!state.bridge || !state.bridge.session_context || !sessionId || state.activeSessionId !== sessionId) return;
@@ -986,9 +983,9 @@
   // Turn saved queue snapshots into durable Story outcomes. Commits accumulate through a run and
   // are reported once when it stops; a failed/stale run reports the owner's reason; a step still
   // `executing` in the newest snapshot is unconfirmed. Nothing here sends or repeats an action.
-  /** @param {SessionJson[]} messages */
+  /** @param {JsonRecord[]} messages */
   function actionSequenceOutcomes(messages) {
-    const queueAt = (/** @type {SessionJson} */ message) =>
+    const queueAt = (/** @type {JsonRecord} */ message) =>
       message.kind === 'evidence' && message.content?.kind === 'action_sequence' && message.content.sequence_id
         ? message.content
         : null;
@@ -1006,7 +1003,7 @@
       const run = runs.get(queue.sequence_id) || { status: null, statuses: new Map(), committed: [] };
       run.committed.push(
         ...steps.filter(
-          (/** @type {SessionJson} */ step) =>
+          (/** @type {JsonRecord} */ step) =>
             step.status === 'committed' && run.statuses.get(step.step_id) !== 'committed',
         ),
       );
@@ -1019,26 +1016,26 @@
           refused: refused
             ? {
                 reason: String(queue.error || ''),
-                steps: steps.filter((/** @type {SessionJson} */ step) => step.error),
+                steps: steps.filter((/** @type {JsonRecord} */ step) => step.error),
               }
             : null,
-          unconfirmed: newest ? steps.filter((/** @type {SessionJson} */ step) => step.status === 'executing') : [],
+          unconfirmed: newest ? steps.filter((/** @type {JsonRecord} */ step) => step.status === 'executing') : [],
         });
         run.committed = [];
       }
       run.status = queue.status;
-      run.statuses = new Map(steps.map((/** @type {SessionJson} */ step) => [step.step_id, step.status]));
+      run.statuses = new Map(steps.map((/** @type {JsonRecord} */ step) => [step.step_id, step.status]));
       runs.set(queue.sequence_id, run);
     });
     return outcomes;
   }
-  /** @param {SessionJson | undefined} outcome @param {string} key @param {string} sessionId */
+  /** @param {JsonRecord | undefined} outcome @param {string} key @param {string} sessionId */
   function actionOutcomeMarkup(outcome, key, sessionId) {
     if (!outcome) return '';
     const card = (
       /** @type {string} */ tone,
       /** @type {string} */ title,
-      /** @type {SessionJson[]} */ steps,
+      /** @type {JsonRecord[]} */ steps,
       /** @type {string} */ detail,
     ) =>
       `<div class="story-card action-outcome" ` +
@@ -1063,7 +1060,7 @@
         card('committed', outcome.committed.length === 1 ? 'Action saved' : 'Actions saved', outcome.committed, ''),
       );
       const notice = outcome.committed
-        .map((/** @type {SessionJson} */ step) =>
+        .map((/** @type {JsonRecord} */ step) =>
           narrationNotices.get(narrationNoticeKey(sessionId, step.receipt?.action_id || step.operation_id)),
         )
         .find(Boolean);
@@ -1103,9 +1100,9 @@
     return cards.length ? `<div class="action-outcomes"${key}>${cards.join('')}</div>` : '';
   }
   /**
-   * @param {SessionJson} activity
-   * @param {SessionJson | null} context
-   * @param {SessionJson[]} projections
+   * @param {JsonRecord} activity
+   * @param {JsonRecord | null} context
+   * @param {JsonRecord[]} projections
    * @param {string | null} [displayStatus]
    */
   function renderDMHistory(activity, context, projections, displayStatus = null) {
@@ -1250,7 +1247,7 @@
           messages,
           groupedAgentActivity(messages, committed, context, 'dm', activity),
           (context?.act_markers || []).filter(
-            (/** @type {SessionJson} */ marker) =>
+            (/** @type {JsonRecord} */ marker) =>
               !context?.campaign_ending ||
               marker.status !== 'complete' ||
               marker.act_number !== context.campaign_ending.act_number,
@@ -1302,16 +1299,16 @@
   }
   // The saved ending offers one real user choice after its closing narration, never private prose.
   /**
-   * @param {SessionJson[]} messages
+   * @param {JsonRecord[]} messages
    * @param {string[]} cards
-   * @param {SessionJson | SessionJson[] | null | undefined} ending
+   * @param {JsonRecord | JsonRecord[] | null | undefined} ending
    * @param {boolean} [busy]
    * @returns {string[]}
    */
   function withCampaignEnding(messages, cards, ending, busy = false) {
     if (Array.isArray(ending))
       return ending.reduce(
-        (/** @type {string[]} */ result, /** @type {SessionJson} */ item) =>
+        (/** @type {string[]} */ result, /** @type {JsonRecord} */ item) =>
           withCampaignEnding(messages, result, item, busy),
         cards,
       );
@@ -1361,7 +1358,7 @@
     return result;
   }
   // Separate beginnings introduce their saved narration; endings and combined transitions follow it.
-  /** @param {SessionJson[]} messages @param {string[]} cards @param {SessionJson[]} markers */
+  /** @param {JsonRecord[]} messages @param {string[]} cards @param {JsonRecord[]} markers */
   function withActMarkers(messages, cards, markers) {
     const result = [...cards];
     const anchors = new Map();
@@ -1383,11 +1380,11 @@
     }
     for (const [position, group] of anchors) {
       group.sort(
-        (/** @type {SessionJson} */ a, /** @type {SessionJson} */ b) =>
+        (/** @type {JsonRecord} */ a, /** @type {JsonRecord} */ b) =>
           a.act_number - b.act_number || (a.status === 'complete' ? -1 : 1),
       );
-      const labels = group.map((/** @type {SessionJson} */ marker) => `Act ${marker.act_number} ${marker.status}`);
-      const key = chronologyKeyAttribute(group.map((/** @type {SessionJson} */ marker) => marker.id).join('-'));
+      const labels = group.map((/** @type {JsonRecord} */ marker) => `Act ${marker.act_number} ${marker.status}`);
+      const key = chronologyKeyAttribute(group.map((/** @type {JsonRecord} */ marker) => marker.id).join('-'));
       const lines = labels
         .map((/** @type {string} */ label, /** @type {number} */ index) =>
           index === labels.length - 1 ? `<h3>${label}</h3>` : `<div class="act-transition-previous">${label}</div>`,
@@ -1399,7 +1396,7 @@
         lines +
         '</section>';
       const narration = result[position] || '';
-      result[position] = group.every((/** @type {SessionJson} */ marker) => marker.status === 'begins')
+      result[position] = group.every((/** @type {JsonRecord} */ marker) => marker.status === 'begins')
         ? chapter + narration
         : narration + chapter;
     }
@@ -1410,7 +1407,7 @@
   /**
    * @param {string} campaignId
    * @param {string} [sessionId]
-   * @param {{ loadPanels?: boolean, opening?: SessionJson | null }} [options]
+   * @param {{ loadPanels?: boolean, opening?: JsonRecord | null }} [options]
    */
   async function renderPlayerProjection(
     campaignId,
@@ -1442,9 +1439,9 @@
     if (state.activeSessionId !== sessionId || state.activeCampaignId !== campaignId) return;
     const canonicalSequences = projections
       .filter(
-        (/** @type {SessionJson} */ projection) => !projection.provisional && Number.isInteger(projection.sequence),
+        (/** @type {JsonRecord} */ projection) => !projection.provisional && Number.isInteger(projection.sequence),
       )
-      .map((/** @type {SessionJson} */ projection) => projection.sequence);
+      .map((/** @type {JsonRecord} */ projection) => projection.sequence);
     const activity = ensureSessionActivity({ sessionId, sessionRole, campaignId });
     activity.acknowledgedSequence = canonicalSequences.length ? Math.max(...canonicalSequences) : 0;
     activity.retryBasis = null;
@@ -1462,7 +1459,7 @@
     }
     updateChronology(
       container,
-      projections.map((/** @type {SessionJson} */ projection) => renderProjection(projection, activity)).join(''),
+      projections.map((/** @type {JsonRecord} */ projection) => renderProjection(projection, activity)).join(''),
       () => {
         // Wire controls explicitly so the CSP never depends on inline handlers.
         wireRetryCard(container, activity, campaignId);
@@ -1546,9 +1543,9 @@
   };
   /**
    * The interrupted turn's own question and choices.
-   * @param {SessionJson} payload
+   * @param {JsonRecord} payload
    * @param {string | null | undefined} interruptionId
-   * @param {SessionJson | null | undefined} activity
+   * @param {JsonRecord | null | undefined} activity
    */
   function retryCardContent(payload, interruptionId, activity) {
     /** @type {(action: string, label: string, primary?: boolean) => string} */
@@ -1589,7 +1586,7 @@
   /**
    * Retry, stop at, or discard the interrupted turn from its card.
    * @param {SessionElement} container
-   * @param {SessionJson} activity
+   * @param {JsonRecord} activity
    * @param {string} campaignId
    */
   function wireRetryCard(container, activity, campaignId) {
@@ -1618,7 +1615,7 @@
       });
     });
   }
-  /** @param {SessionJson} p */
+  /** @param {JsonRecord} p */
   function renderProjection(p, activity = selectedActivity()) {
     // p is a PlayerProjection-shaped object: {kind, sequence, text,
     // safe_payload, collapsed_by_default, provisional, action_id, attempt_id}
@@ -1662,7 +1659,7 @@
       const options = Array.isArray(payload.options) ? payload.options : [];
       const buttons = options
         .map(
-          (/** @type {SessionJson} */ option) =>
+          (/** @type {JsonRecord} */ option) =>
             `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ` +
             `data-action-id="${escapeHtml(payload.action_id || p.action_id || '')}" ` +
             `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +

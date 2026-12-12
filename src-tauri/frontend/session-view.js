@@ -242,7 +242,7 @@
       }
     }
   }
-  /** @param {Record<string, any> | null} indexEntry @param {any} snapshot */
+  /** @param {JsonRecord | null} indexEntry @param {any} snapshot */
   function updateLifecycleControls(indexEntry, snapshot) {
     const lifecycle = snapshot && ((snapshot.lifecycle && snapshot.lifecycle.value) || snapshot.lifecycle);
     const selected = Boolean(snapshot);
@@ -302,7 +302,7 @@
     state.panelProjectionKey = null;
     renderRulesetPanelProjection(null);
   }
-  /** @param {Record<string, any> | null | undefined} context */
+  /** @param {JsonRecord | null | undefined} context */
   function renderSessionModelState(context) {
     const modelState = context && context.model_state;
     state.sessionReasoning = {
@@ -518,7 +518,7 @@
       .replace(/\b\w/g, (letter) => letter.toUpperCase());
   }
   // Show bounded validator guidance, never submitted values, source text or tool arguments.
-  /** @param {Record<string, any>} result */
+  /** @param {JsonRecord} result */
   function participantRejectionDetail(result) {
     const text = (/** @type {unknown} */ value) => (typeof value === 'string' ? value.trim().slice(0, 500) : '');
     const diagnostics = Array.isArray(result.validation_errors) ? result.validation_errors : [];

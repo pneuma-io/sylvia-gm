@@ -17,8 +17,6 @@
   const { readableToolName } = lateBound('SylviaSessionView', ['readableToolName']);
   // ---- End of imports ----
   /**
-   * Provider settings, presets, models and account status as the owner reports them.
-   * @typedef {Record<string, any>} OwnerJson
    * @typedef {{ provider_id: string, model_id: string, model_name?: string }} SavedChoice
    * @typedef {ReturnType<typeof normalizeProviderCapacity>} ProviderCapacity
    */
@@ -193,7 +191,7 @@
     $('provider-credential').value = '';
     $('provider-headers').value = '';
   }
-  /** @param {OwnerJson} saved */
+  /** @param {JsonRecord} saved */
   function noteSavedModel(saved) {
     state.savedModelNotice = saved;
     // Say at once when the saved model's context limit is unknown, not only when a turn is refused.
@@ -206,7 +204,7 @@
       `${saved.name || 'Model'} saved. Your chats keep their current models.` + (contextNote ? ` ${contextNote}` : '');
     $('set-added-model-default-btn').hidden = !saved.provider_id || !saved.canonical_model_id;
   }
-  /** @param {OwnerJson | null} [saved] */
+  /** @param {JsonRecord | null} [saved] */
   function showModelsOverview(saved = null) {
     resetModelsPage();
     if (saved) noteSavedModel(saved);
@@ -221,7 +219,7 @@
     $('model-existing-connection').hidden = !providers.length;
     $('model-existing-provider').innerHTML = providers
       .map(
-        (/** @type {OwnerJson} */ provider) =>
+        (/** @type {JsonRecord} */ provider) =>
           `<option value="${escapeHtml(provider.provider_id)}">${escapeHtml(provider.name || provider.provider_id)}</option>`,
       )
       .join('');
@@ -231,7 +229,7 @@
   /** @param {string} route @param {string | null} [providerId] @param {string | null} [modelId] */
   function beginModelConnection(route, providerId = null, modelId = null) {
     const provider = state.providerSettings?.configured?.find(
-      (/** @type {OwnerJson} */ item) => item.provider_id === providerId,
+      (/** @type {JsonRecord} */ item) => item.provider_id === providerId,
     );
     if (provider?.preset_id === 'chatgpt_subscription') {
       state.pendingChatGPTModelId = modelId;
@@ -240,7 +238,7 @@
       return;
     }
     if (provider?.preset_id === CLAUDE_RUNTIME_PRESET) {
-      const saved = provider.models?.find((/** @type {OwnerJson} */ item) => item.id === modelId);
+      const saved = provider.models?.find((/** @type {JsonRecord} */ item) => item.id === modelId);
       state.pendingClaudeModel = { id: saved?.id || '', context_window: saved?.configured_context_window || null };
       state.accountView = 'claude';
       showSettingsTab('accounts');
@@ -251,14 +249,14 @@
     $('model-add-choices').hidden = true;
     $('provider-editor').hidden = false;
     const presets = (state.providerSettings?.presets || []).filter(
-      (/** @type {OwnerJson} */ preset) =>
+      (/** @type {JsonRecord} */ preset) =>
         preset.provider_id !== 'chatgpt_subscription' &&
         preset.provider_id !== CLAUDE_RUNTIME_PRESET &&
         (preset.provider_id === 'custom' || (route === 'local' ? preset.mode === 'local' : preset.mode !== 'local')),
     );
     $('provider-preset').innerHTML = presets
       .map(
-        (/** @type {OwnerJson} */ preset) =>
+        (/** @type {JsonRecord} */ preset) =>
           `<option value="${escapeHtml(preset.provider_id)}">${escapeHtml(preset.name)}</option>`,
       )
       .join('');
@@ -307,14 +305,14 @@
   }
   function useExistingModelConnection() {
     const provider = state.providerSettings?.configured?.find(
-      (/** @type {OwnerJson} */ item) => item.provider_id === $('model-existing-provider').value,
+      (/** @type {JsonRecord} */ item) => item.provider_id === $('model-existing-provider').value,
     );
     if (provider) beginModelConnection(provider.mode === 'local' ? 'local' : 'api', provider.provider_id);
   }
   // Model rows use their own identities, including when a connection has several saved models.
   // Ollama's models: Sylvia asks Ollama for the context window, sized for each campaign up to the model's
   // maximum, or the one set in Advanced model settings (D33).
-  /** @param {OwnerJson} provider @param {OwnerJson} model @param {ProviderCapacity} capacity */
+  /** @param {JsonRecord} provider @param {JsonRecord} model @param {ProviderCapacity} capacity */
   function ollamaWindowDetail(provider, model, capacity) {
     if (provider.preset_id !== 'ollama' || (model.transport || 'chat_completions') !== 'chat_completions') return '';
     if (capacity.configured !== null) return `${formatTokenCapacity(capacity.configured)} context, asked of Ollama`;
@@ -331,9 +329,9 @@
       return;
     }
     list.innerHTML = configured
-      .map((/** @type {OwnerJson} */ provider) => {
+      .map((/** @type {JsonRecord} */ provider) => {
         const models = (provider.models || [])
-          .map((/** @type {OwnerJson} */ model) => {
+          .map((/** @type {JsonRecord} */ model) => {
             const name = model.name || model.id;
             const capacity = normalizeProviderCapacity(model);
             const isDefault =
@@ -367,7 +365,7 @@
             : '') +
           (provider.unreadable_models || [])
             .map(
-              (/** @type {OwnerJson} */ model) =>
+              (/** @type {JsonRecord} */ model) =>
                 `<p class="settings-note settings-note-warn" role="status">${escapeHtml(model.message)}</p>`,
             )
             .join('') +
@@ -405,9 +403,9 @@
     };
     return labels[source] || labels.unknown;
   }
-  /** @param {OwnerJson | null} [model] */
+  /** @param {JsonRecord | null} [model] */
   function normalizeProviderCapacity(model = null) {
-    /** @type {OwnerJson} */
+    /** @type {JsonRecord} */
     const source = model || {};
     const hasDistinctFacts = [
       'declared_context_window',
@@ -471,7 +469,7 @@
       configuredDeclaredMismatch: configured !== null && declared !== null && configured > declared,
     };
   }
-  /** @param {OwnerJson | null} [model] */
+  /** @param {JsonRecord | null} [model] */
   function renderProviderCapacity(model = undefined) {
     if (model !== undefined) state.providerCapacity = normalizeProviderCapacity(model);
     if (!state.providerCapacity) state.providerCapacity = normalizeProviderCapacity();
@@ -615,7 +613,7 @@
     state.providerModelMetadata = null;
     renderProviderCapacity(null);
     const defaults = state.providerSettings?.model_defaults?.find(
-      (/** @type {OwnerJson} */ model) => model.preset_id === $('provider-preset').value && model.id === modelId,
+      (/** @type {JsonRecord} */ model) => model.preset_id === $('provider-preset').value && model.id === modelId,
     );
     if (defaults) applyDiscoveredProviderModel(defaults, null, null);
   }
@@ -623,9 +621,9 @@
     const settings = state.providerSettings;
     if (!settings) return;
     const providerId = $('provider-preset').value;
-    const preset = (settings.presets || []).find((/** @type {OwnerJson} */ item) => item.provider_id === providerId);
+    const preset = (settings.presets || []).find((/** @type {JsonRecord} */ item) => item.provider_id === providerId);
     const configured = (settings.configured || []).find(
-      (/** @type {OwnerJson} */ item) =>
+      (/** @type {JsonRecord} */ item) =>
         item.provider_id === (state.modelEditor.providerId || (providerId !== 'custom' ? providerId : null)),
     );
     if (!preset) return;
@@ -645,7 +643,7 @@
     renderProviderDataDisclosure(preset);
     $('provider-credential').value = '';
     $('provider-credential-optional').textContent = preset.credential_required ? '' : '(optional)';
-    const model = configured?.models?.find((/** @type {OwnerJson} */ item) => item.id === state.modelEditor.modelId);
+    const model = configured?.models?.find((/** @type {JsonRecord} */ item) => item.id === state.modelEditor.modelId);
     state.providerModelMetadata = model || null;
     $('provider-model-id').value = (model && model.id) || '';
     $('provider-model-id').readOnly = Boolean(state.modelEditor.modelId);
@@ -662,7 +660,7 @@
     renderDiscoveredProviderModels();
     renderProviderCapacity(model || null);
   }
-  /** @param {OwnerJson} preset */
+  /** @param {JsonRecord} preset */
   function renderProviderDataDisclosure(preset) {
     const disclosure = $('provider-data-disclosure');
     if (preset.mode === 'local') {
@@ -701,7 +699,7 @@
   let chatgptPageVisible = false;
   /** @type {any} */
   let chatgptStatusTimer = null;
-  /** @type {OwnerJson} */
+  /** @type {JsonRecord} */
   let chatgptAccountStatus = {};
   function chatgptAccountSnapshot() {
     return chatgptAccountStatus;
@@ -710,9 +708,9 @@
   function selectedChatGPTFacts() {
     const id = $('chatgpt-model-choice').value;
     const saved = state.providerSettings?.configured
-      ?.find((/** @type {OwnerJson} */ item) => item.preset_id === 'chatgpt_subscription')
-      ?.models?.find((/** @type {OwnerJson} */ item) => item.id === id);
-    const discovered = chatgptAccountStatus.models?.find((/** @type {OwnerJson} */ item) => item.id === id);
+      ?.find((/** @type {JsonRecord} */ item) => item.preset_id === 'chatgpt_subscription')
+      ?.models?.find((/** @type {JsonRecord} */ item) => item.id === id);
+    const discovered = chatgptAccountStatus.models?.find((/** @type {JsonRecord} */ item) => item.id === id);
     return {
       saved,
       context: discovered?.runtime_context_window || saved?.runtime_context_window,
@@ -815,7 +813,7 @@
           '<option value="">Choose a model</option>' +
           result.models
             .map(
-              (/** @type {OwnerJson} */ item) =>
+              (/** @type {JsonRecord} */ item) =>
                 `<option value="${escapeHtml(item.id)}"` +
                 `${item.unavailable_reason ? ' disabled' : ''}>` +
                 `${escapeHtml(item.name || item.id)}` +
@@ -874,7 +872,7 @@
   let claudePageVisible = false;
   /** @type {any} */
   let claudeStatusTimer = null;
-  /** @type {OwnerJson | null} */
+  /** @type {JsonRecord | null} */
   let claudeAccountStatus = null;
   let claudeInstallOutcome = false;
   // The Accounts page shows one subscription flow at a time. Opening the Claude view never starts
@@ -910,8 +908,8 @@
   /** @param {string} id */
   function savedClaudeModel(id) {
     return state.providerSettings?.configured
-      ?.find((/** @type {OwnerJson} */ item) => item.preset_id === CLAUDE_RUNTIME_PRESET)
-      ?.models?.find((/** @type {OwnerJson} */ item) => item.id === id);
+      ?.find((/** @type {JsonRecord} */ item) => item.preset_id === CLAUDE_RUNTIME_PRESET)
+      ?.models?.find((/** @type {JsonRecord} */ item) => item.id === id);
   }
   function selectClaudeModel() {
     const id = $('claude-model-id').value.trim();
@@ -956,11 +954,11 @@
     return ['Claude Code didn’t report how this sign-in is billed. Sign in again before relying on it.', true];
   }
   // True while Sylvia's own download of Claude Code is still running in the owner.
-  /** @param {OwnerJson | null | undefined} result */
+  /** @param {JsonRecord | null | undefined} result */
   function claudeInstalling(result) {
     return ['checking', 'downloading', 'verifying'].includes(result?.install?.state);
   }
-  /** @param {OwnerJson} install */
+  /** @param {JsonRecord} install */
   function claudeInstallLine(install) {
     const megabytes = (/** @type {unknown} */ value) => Math.round((Number(value) || 0) / 1048576);
     if (install.state === 'downloading') {
@@ -1084,7 +1082,7 @@
   /** @param {string} action @param {string | null} [account] */
   async function updateClaudeConnection(action, account = null) {
     const status = $(action === 'add_model' ? 'claude-model-status' : 'claude-connection-status');
-    /** @type {OwnerJson} */
+    /** @type {JsonRecord} */
     const options = {};
     if (action === 'login' && account) options.account_type = account;
     if (action === 'add_model') {
@@ -1197,7 +1195,7 @@
   /** @param {string} providerId */
   function editConfiguredProvider(providerId) {
     const configured = (state.providerSettings && state.providerSettings.configured) || [];
-    const provider = configured.find((/** @type {OwnerJson} */ item) => item.provider_id === providerId);
+    const provider = configured.find((/** @type {JsonRecord} */ item) => item.provider_id === providerId);
     if (!provider) return;
     beginModelConnection(provider.mode === 'local' ? 'local' : 'api', provider.provider_id, provider.models?.[0]?.id);
     if (provider.preset_id === 'chatgpt_subscription' || provider.preset_id === CLAUDE_RUNTIME_PRESET) return;
@@ -1230,7 +1228,7 @@
     if (count > maximum) throw new Error(label + ' allows ' + maximum + ' characters; you entered ' + count + '.');
     return value;
   }
-  /** @returns {OwnerJson} */
+  /** @returns {JsonRecord} */
   function providerEditorCommand() {
     const presetId = $('provider-preset').value;
     const capacity = state.providerCapacity || normalizeProviderCapacity();
@@ -1271,7 +1269,7 @@
   function renderDiscoveredProviderModels() {
     const select = $('provider-discovered-models');
     select.innerHTML = state.providerDiscovery.models
-      .map((/** @type {OwnerJson} */ model, /** @type {number} */ index) => {
+      .map((/** @type {JsonRecord} */ model, /** @type {number} */ index) => {
         const capacity = normalizeProviderCapacity(model);
         const detail =
           capacity.runtime !== null
@@ -1319,7 +1317,7 @@
       };
       renderDiscoveredProviderModels();
       const refreshedIndex = state.providerDiscovery.models.findIndex(
-        (/** @type {OwnerJson} */ model) => model.id === selectedModelId,
+        (/** @type {JsonRecord} */ model) => model.id === selectedModelId,
       );
       if (refreshedIndex >= 0) {
         $('provider-discovered-models').value = String(refreshedIndex);
@@ -1380,7 +1378,7 @@
       return 'Check the model’s context allowance and reply cap under Advanced, then save again.';
     }
     const preset = state.providerSettings?.presets?.find(
-      (/** @type {OwnerJson} */ item) => item.provider_id === $('provider-preset').value,
+      (/** @type {JsonRecord} */ item) => item.provider_id === $('provider-preset').value,
     );
     if (preset?.mode === 'local') {
       return 'Could not reach the model server. Start it, check its address and key, then try again.';
@@ -1394,7 +1392,7 @@
     applyDiscoveredProviderModel(model, null, null);
   }
   /**
-   * @param {OwnerJson} model @param {number | null} configuredContext @param {string | null} configuredObservedAt
+   * @param {JsonRecord} model @param {number | null} configuredContext @param {string | null} configuredObservedAt
    * @param {number | null} [configuredOutput] @param {number | null} [builderOutput]
    */
   function applyDiscoveredProviderModel(
@@ -1505,9 +1503,9 @@
     try {
       const results = (await state.bridge.detect_local_providers()) || [];
       if (editor !== state.modelEditor) return;
-      const detected = results.filter((/** @type {OwnerJson} */ item) => item.reachable);
+      const detected = results.filter((/** @type {JsonRecord} */ item) => item.reachable);
       status.textContent = detected.length
-        ? `Detected: ${detected.map((/** @type {OwnerJson} */ item) => item.name).join(', ')}.`
+        ? `Detected: ${detected.map((/** @type {JsonRecord} */ item) => item.name).join(', ')}.`
         : 'No local model service was found. Start one, or enter its address manually.';
       if (detected.length === 1) {
         state.modelEditor = { ...state.modelEditor, providerId: null, modelId: null };
@@ -1558,7 +1556,7 @@
     };
     return (descriptions[key] && descriptions[key][value]) || 'Not checked';
   }
-  /** @param {OwnerJson} report */
+  /** @param {JsonRecord} report */
   function renderProviderValidation(report) {
     const panel = $('provider-validation-report');
     const checks = [

@@ -25,18 +25,12 @@
     'updateOnePromptStart',
   ]);
   // ---- End of imports ----
-  /**
-   * Catalogue entries, Campaign Plans, party options and selections, Interview answers and the owner's replies, as
-   * the owner, saved drafts and the form give them.
-   * @typedef {Record<string, any>} ConstructionJson
-   */
-
   // ---- Campaign construction: confirm stable identity, then bind Builder lane ----
   function selectedCampaignPlan() {
     const planId = $('construction-template').value;
     return (
       state.campaignCreationCatalog.find(
-        (/** @type {ConstructionJson} */ item) => item.kind === 'campaign_plan' && item.id === planId,
+        (/** @type {JsonRecord} */ item) => item.kind === 'campaign_plan' && item.id === planId,
       ) || null
     );
   }
@@ -51,11 +45,11 @@
     $('export-campaign-plan-btn').hidden =
       !plan?.content_sha256 || (plan.ruleset == null && plan.campaign_setting == null);
     const player = (state.campaignPartyOptions?.player_archetypes || []).find(
-      (/** @type {ConstructionJson} */ item) => item.id === $('rift-archetype').value,
+      (/** @type {JsonRecord} */ item) => item.id === $('rift-archetype').value,
     );
     $('delete-reusable-player-btn').hidden = !(player?.reusable && player.content_sha256 && !player.builtin_starter);
   }
-  /** @param {ConstructionJson} item */
+  /** @param {JsonRecord} item */
   async function deleteReusableLibraryEntry(item) {
     if (!item?.reusable || !item.id || !item.content_sha256 || !state.bridge?.delete_reusable_library_entry) return;
     const typeLabel =
@@ -103,7 +97,7 @@
       const catalog = (await state.bridge.campaign_creation_catalog()) || [];
       state.campaignCreationCatalog = catalog;
       state.reusableCampaignPlans = catalog.filter(
-        (/** @type {ConstructionJson} */ entry) => entry.kind === 'campaign_plan' && entry.reusable === true,
+        (/** @type {JsonRecord} */ entry) => entry.kind === 'campaign_plan' && entry.reusable === true,
       );
       if (!stillViewingSetup()) return;
       updateConstructionPlans();
@@ -161,7 +155,7 @@
   function selectedPartySourceIdentity() {
     const plan = selectedCampaignPlan();
     if (!plan?.id || !plan.content_sha256) return null;
-    const binding = (/** @type {ConstructionJson | null | undefined} */ source) =>
+    const binding = (/** @type {JsonRecord | null | undefined} */ source) =>
       source && source.id && source.version && source.content_sha256
         ? { id: source.id, version: source.version, content_sha256: source.content_sha256 }
         : null;
@@ -177,12 +171,12 @@
     return JSON.stringify([campaignId, sessionId]);
   }
   // Persistence may reorder JSON keys; compare the exact identity values, not serialization order.
-  /** @param {ConstructionJson | null | undefined} left @param {ConstructionJson | null | undefined} right */
+  /** @param {JsonRecord | null | undefined} left @param {JsonRecord | null | undefined} right */
   function partySourceIdentityMatches(left, right) {
     if (!left || !right) return false;
     const bindingMatches = (
-      /** @type {ConstructionJson | null | undefined} */ a,
-      /** @type {ConstructionJson | null | undefined} */ b,
+      /** @type {JsonRecord | null | undefined} */ a,
+      /** @type {JsonRecord | null | undefined} */ b,
     ) => (!a || !b ? a === b : a.id === b.id && a.version === b.version && a.content_sha256 === b.content_sha256);
     return (
       left.plan_id === right.plan_id &&
@@ -206,8 +200,8 @@
    * @param {Storage} storage
    * @param {string} campaignId
    * @param {string} sessionId
-   * @param {ConstructionJson | null | undefined} source
-   * @param {ConstructionJson | null | undefined} selection
+   * @param {JsonRecord | null | undefined} source
+   * @param {JsonRecord | null | undefined} selection
    */
   function savePendingPartySelection(storage, campaignId, sessionId, source, selection) {
     if (!storage || !campaignId || !sessionId || !source || !selection) return;
@@ -229,7 +223,7 @@
    * @param {Storage} storage
    * @param {string} campaignId
    * @param {string} sessionId
-   * @param {ConstructionJson | null | undefined} source
+   * @param {JsonRecord | null | undefined} source
    */
   function loadPendingPartySelection(storage, campaignId, sessionId, source) {
     if (!storage || !campaignId || !sessionId || !source) return null;
@@ -285,14 +279,14 @@
     const options = state.campaignPartyOptions || {};
     const policy = selectedStartingPartyPolicy();
     const player = (options.player_archetypes || []).find(
-      (/** @type {ConstructionJson} */ item) => item.id === $('rift-archetype').value,
+      (/** @type {JsonRecord} */ item) => item.id === $('rift-archetype').value,
     );
     if (!player || player.campaign_ready === false) {
       return 'A campaign-ready Player Character is required';
     }
     const required = Array.isArray(policy.required_companions) ? policy.required_companions : [];
-    const missingRequired = required.some((/** @type {ConstructionJson} */ reference) => {
-      const item = (options.companions || []).find((/** @type {ConstructionJson} */ candidate) =>
+    const missingRequired = required.some((/** @type {JsonRecord} */ reference) => {
+      const item = (options.companions || []).find((/** @type {JsonRecord} */ candidate) =>
         referenceMatches(candidate.source_ref, reference),
       );
       return !item || item.campaign_ready === false;
@@ -337,7 +331,7 @@
     }
     updateCampaignPartyActionAvailability();
   }
-  /** @param {{ preserveSelection?: ConstructionJson | null, savedTarget?: ConstructionJson | null }} [options] */
+  /** @param {{ preserveSelection?: JsonRecord | null, savedTarget?: JsonRecord | null }} [options] */
   async function refreshCampaignPartyOptions({ preserveSelection = null, savedTarget = null } = {}) {
     if (state.constructionRestoreInProgress) return null;
     const key = campaignPartyRequestKey();
@@ -378,13 +372,13 @@
       const missingCompanions = (selection?.companion_ids || []).filter(
         (/** @type {string} */ id) =>
           !(options.companions || []).some(
-            (/** @type {ConstructionJson} */ item) => item.id === id && item.campaign_ready !== false,
+            (/** @type {JsonRecord} */ item) => item.id === id && item.campaign_ready !== false,
           ),
       );
       const missingPlayer =
         selection?.archetype_id &&
         !(options.player_archetypes || []).some(
-          (/** @type {ConstructionJson} */ item) => item.id === selection.archetype_id && item.campaign_ready !== false,
+          (/** @type {JsonRecord} */ item) => item.id === selection.archetype_id && item.campaign_ready !== false,
         );
       const targetChanged = savedTarget && !partySourceIdentityMatches(savedTarget, selectedPartySourceIdentity());
       if (targetChanged || missingCompanions.length || missingPlayer) {
@@ -418,18 +412,18 @@
     if (!select) return;
     const previous = select.value;
     const profiles = (state.campaignCreationCatalog || []).filter(
-      (/** @type {ConstructionJson} */ item) => item.kind === 'character_profile',
+      (/** @type {JsonRecord} */ item) => item.kind === 'character_profile',
     );
     select.innerHTML =
       '<option value="">Choose a Universal character card</option>' +
       profiles
         .map(
-          (/** @type {ConstructionJson} */ item) =>
+          (/** @type {JsonRecord} */ item) =>
             `<option value="${escapeHtml(item.id)}">` +
             `${escapeHtml(item.name)} · ${escapeHtml(item.id.slice(-8))} — Needs adaptation</option>`,
         )
         .join('');
-    select.value = profiles.some((/** @type {ConstructionJson} */ item) => item.id === previous) ? previous : '';
+    select.value = profiles.some((/** @type {JsonRecord} */ item) => item.id === previous) ? previous : '';
     updateCharacterProfileControls();
     // A card made or imported while the No Ruleset party step is open appears in its lists.
     if (isNoRuleset()) renderNoRulesetPartyOptions();
@@ -442,9 +436,9 @@
       summary = $('character-profile-summary');
     if (!group || !select || !button || !summary) return;
     const profiles = (state.campaignCreationCatalog || []).filter(
-      (/** @type {ConstructionJson} */ item) => item.kind === 'character_profile',
+      (/** @type {JsonRecord} */ item) => item.kind === 'character_profile',
     );
-    const profile = profiles.find((/** @type {ConstructionJson} */ item) => item.id === select.value);
+    const profile = profiles.find((/** @type {JsonRecord} */ item) => item.id === select.value);
     const maximum = Number(selectedStartingPartyPolicy().custom_companions?.maximum ?? 0);
     const allowed = campaignPartyOptionsReady() && maximum > selectedCustomCompanionInputs().length;
     const busy = state.builderLaunchPending.has(state.activeSessionId) || selectedSessionIsWorking();
@@ -462,7 +456,7 @@
     updateCharacterProfileControls();
     if ($('adapt-character-profile-btn').disabled) return;
     const profile = (state.campaignCreationCatalog || []).find(
-      (/** @type {ConstructionJson} */ item) =>
+      (/** @type {JsonRecord} */ item) =>
         item.kind === 'character_profile' && item.id === $('character-profile-select').value,
     );
     if (profile) await startCreationSubflow('companion', `Adapt ${profile.name} as Companion`, null, profile);
@@ -500,7 +494,7 @@
       }
     );
   }
-  /** @param {ConstructionJson | null | undefined} left @param {ConstructionJson | null | undefined} right */
+  /** @param {JsonRecord | null | undefined} left @param {JsonRecord | null | undefined} right */
   function referenceMatches(left, right) {
     return Boolean(left && right && left.id === right.id && left.path === right.path);
   }
@@ -537,7 +531,7 @@
     const playerPolicy = policy.player_character || { mode: 'compatible' };
     const archetypes = state.campaignPartyOptions.player_archetypes || [];
     if (playerPolicy.mode === 'fixed') {
-      const fixed = archetypes.find((/** @type {ConstructionJson} */ item) =>
+      const fixed = archetypes.find((/** @type {JsonRecord} */ item) =>
         referenceMatches(item.source_ref, playerPolicy.character),
       );
       [...$('rift-archetype').options].forEach((option) => {
@@ -552,7 +546,7 @@
       });
       $('rift-archetype').disabled = false;
       $('rift-create-player').hidden = false;
-      const current = archetypes.find((/** @type {ConstructionJson} */ item) => item.id === $('rift-archetype').value);
+      const current = archetypes.find((/** @type {JsonRecord} */ item) => item.id === $('rift-archetype').value);
       if (!current || current.campaign_ready === false) {
         $('rift-archetype').value = '';
       }
@@ -564,9 +558,9 @@
     const inputs = [...$('rift-companions').querySelectorAll('input[type="checkbox"]')];
     inputs.forEach((input) => {
       const item = (state.campaignPartyOptions.companions || []).find(
-        (/** @type {ConstructionJson} */ candidate) => candidate.id === input.value,
+        (/** @type {JsonRecord} */ candidate) => candidate.id === input.value,
       );
-      const isRequired = required.some((/** @type {ConstructionJson} */ reference) =>
+      const isRequired = required.some((/** @type {JsonRecord} */ reference) =>
         referenceMatches(item?.source_ref, reference),
       );
       input.dataset.required = isRequired ? 'true' : 'false';
@@ -613,7 +607,7 @@
     enforceCompanionMaximum();
     updateCampaignPartyActionAvailability();
   }
-  /** @param {ConstructionJson} entry @param {ConstructionJson} binding */
+  /** @param {JsonRecord} entry @param {JsonRecord} binding */
   function exactBindingMatches(entry, binding) {
     return Boolean(
       entry &&
@@ -623,7 +617,7 @@
       entry.sha256 === binding.content_sha256,
     );
   }
-  /** @param {ConstructionJson[]} catalog @param {string} rulesetSelection */
+  /** @param {JsonRecord[]} catalog @param {string} rulesetSelection */
   function resolveCampaignCreationOptions(catalog, rulesetSelection, settingId = '') {
     const rulesetChoice =
       catalog.find(
@@ -639,8 +633,7 @@
         }
       : null;
     const settings = rulesetChoice?.compatible_settings || [];
-    const setting =
-      settings.find((/** @type {ConstructionJson} */ item) => item.id === settingId) || settings[0] || null;
+    const setting = settings.find((/** @type {JsonRecord} */ item) => item.id === settingId) || settings[0] || null;
     const ruleset = setting?.ruleset || sourceRuleset;
     const plans = catalog.filter(
       (item) =>
@@ -749,13 +742,13 @@
   function updateConstructionCompatibility() {
     const catalogSettings = new Map(
       state.campaignCreationCatalog
-        .filter((/** @type {ConstructionJson} */ item) => item.kind === 'campaign_setting')
-        .map((/** @type {ConstructionJson} */ item) => [`${item.id}|${item.version}`, item]),
+        .filter((/** @type {JsonRecord} */ item) => item.kind === 'campaign_setting')
+        .map((/** @type {JsonRecord} */ item) => [`${item.id}|${item.version}`, item]),
     );
     const settings = selectedCandidateSettingBindings();
     $('construction-setting').innerHTML = settings.length
       ? settings
-          .map((/** @type {ConstructionJson} */ binding) => {
+          .map((/** @type {JsonRecord} */ binding) => {
             const item = catalogSettings.get(`${binding.id}|${binding.version}`);
             const label = item?.title || `${binding.id} ${binding.version}`;
             return `<option value="${escapeHtml(binding.id)}">${escapeHtml(label)}</option>`;
@@ -916,7 +909,7 @@
       const contribution = state.constructionContributions[stepId];
       if (!contribution) return false;
       const answers = contributionAnswer(stepId).value.answers;
-      const missing = contribution.questions.some((/** @type {ConstructionJson} */ question) => {
+      const missing = contribution.questions.some((/** @type {JsonRecord} */ question) => {
         const condition = question.condition;
         const active = !condition || answers[condition.question_id] === condition.equals;
         return active && question.required && !String(answers[question.id] ?? '').trim();
@@ -949,7 +942,7 @@
     /** @type {string[]} */
     const visible = [];
     if (!contribution) return { visible: '', value: { contribution_id: '', answers } };
-    contribution.questions.forEach((/** @type {ConstructionJson} */ question) => {
+    contribution.questions.forEach((/** @type {JsonRecord} */ question) => {
       const input = document.querySelector(
         `[data-contribution-step-id="${CSS.escape(stepId)}"]` +
           `[data-contribution-question-id="${CSS.escape(question.id)}"]`,
@@ -961,7 +954,7 @@
       answers[question.id] = value;
       const label =
         question.type === 'choice'
-          ? question.options.find((/** @type {ConstructionJson} */ option) => option.id === value)?.label || value
+          ? question.options.find((/** @type {JsonRecord} */ option) => option.id === value)?.label || value
           : value;
       visible.push(`${question.prompt} ${label}`);
     });
@@ -975,7 +968,7 @@
     const contribution = state.constructionContributions[stepId];
     if (!contribution) return false;
     const answers = captured.value.answers;
-    return contribution.questions.some((/** @type {ConstructionJson} */ question) => {
+    return contribution.questions.some((/** @type {JsonRecord} */ question) => {
       const condition = question.condition;
       const active = !condition || answers[condition.question_id] === condition.equals;
       return active && question.adaptive && Object.hasOwn(answers, question.id);
@@ -988,13 +981,13 @@
     const answers = contributionAnswer(stepId).value.answers;
     // A contribution step's section and its question labels are in the page once it has a contribution.
     const section = /** @type {Element} */ (document.querySelector(`[data-step-id="${stepId}"]`));
-    contribution.questions.forEach((/** @type {ConstructionJson} */ question) => {
+    contribution.questions.forEach((/** @type {JsonRecord} */ question) => {
       const wrapper = /** @type {Element} */ (section.querySelector(`[data-contribution-question="${question.id}"]`));
       const condition = question.condition;
       wrapper.hidden = Boolean(condition) && answers[condition.question_id] !== condition.equals;
     });
   }
-  /** @param {string} stepId @param {ConstructionJson} contribution */
+  /** @param {string} stepId @param {JsonRecord} contribution */
   function renderContribution(stepId, contribution) {
     state.constructionContributions[stepId] = contribution;
     // Each contribution step's section, with its title and question list, is in the page.
@@ -1002,7 +995,7 @@
     /** @type {Element} */ (section.querySelector('[data-contribution-title]')).textContent = contribution.title;
     const container = /** @type {Element} */ (section.querySelector('[data-contribution-questions]'));
     container.innerHTML = contribution.questions
-      .map((/** @type {ConstructionJson} */ question) => {
+      .map((/** @type {JsonRecord} */ question) => {
         const required = question.required ? ' required' : '';
         const control =
           question.type === 'choice'
@@ -1011,7 +1004,7 @@
               `<option value="">Choose…</option>` +
               question.options
                 .map(
-                  (/** @type {ConstructionJson} */ option) =>
+                  (/** @type {JsonRecord} */ option) =>
                     `<option value="${escapeHtml(option.id)}">${escapeHtml(option.label)}</option>`,
                 )
                 .join('') +
@@ -1069,7 +1062,7 @@
           setting_id: $('construction-setting').value || null,
           candidate_id:
             selectedCandidateSettingBindings().find(
-              (/** @type {ConstructionJson} */ item) => item.id === $('construction-setting').value,
+              (/** @type {JsonRecord} */ item) => item.id === $('construction-setting').value,
             )?.candidate_id || null,
         },
       };
@@ -1078,7 +1071,7 @@
       const choice = $('construction-template').value;
       const visible = $('construction-template').selectedOptions[0]?.textContent || choice;
       // A saved No Ruleset Plan is named by `saved_plan_id`: `plan_id` names a Ruleset's Plan.
-      if (savedNoRulesetPlans().some((/** @type {ConstructionJson} */ plan) => plan.id === choice)) {
+      if (savedNoRulesetPlans().some((/** @type {JsonRecord} */ plan) => plan.id === choice)) {
         return { visible, value: { plan_id: null, plan_mode: 'saved', saved_plan_id: choice } };
       }
       return { visible, value: { plan_id: null, plan_mode: NO_RULESET_PLAN_CHOICES[choice] || choice } };
@@ -1239,8 +1232,8 @@
    * @param {string} purpose
    * @param {string} visibleAnswer
    * @param {string | null} [triggerMessageId]
-   * @param {ConstructionJson | null} [profile]
-   * @param {ConstructionJson | null} [character]
+   * @param {JsonRecord | null} [profile]
+   * @param {JsonRecord | null} [character]
    */
   async function startCreationSubflow(
     purpose,
@@ -1406,7 +1399,7 @@
       const catalog = await state.bridge.campaign_creation_catalog();
       state.campaignCreationCatalog = catalog || [];
       state.reusableCampaignPlans = (catalog || []).filter(
-        (/** @type {ConstructionJson} */ item) => item.kind === 'campaign_plan' && item.reusable === true,
+        (/** @type {JsonRecord} */ item) => item.kind === 'campaign_plan' && item.reusable === true,
       );
       // The saved copy is offered in the No Ruleset Plan step at once; the choice stays as it was.
       if (isNoRuleset()) renderNoRulesetPlanChoices();
@@ -1470,19 +1463,19 @@
   /** @param {string} id @param {string} version */
   function settingDisplayLabel(id, version) {
     const settings = (state.campaignCreationCatalog || []).filter(
-      (/** @type {ConstructionJson} */ entry) => entry.kind === 'campaign_setting',
+      (/** @type {JsonRecord} */ entry) => entry.kind === 'campaign_setting',
     );
     const item =
-      settings.find((/** @type {ConstructionJson} */ entry) => entry.id === id && entry.version === version) ||
-      settings.find((/** @type {ConstructionJson} */ entry) => entry.id === id);
+      settings.find((/** @type {JsonRecord} */ entry) => entry.id === id && entry.version === version) ||
+      settings.find((/** @type {JsonRecord} */ entry) => entry.id === id);
     const name = item?.title || id;
     return version.includes('-') ? name : `${name} ${version}`;
   }
-  /** @param {ConstructionJson} item */
+  /** @param {JsonRecord} item */
   function reusableCharacterTargetLabel(item) {
     if (item?.reusable !== true) return '';
     /**
-     * @type {(label: string, value: ConstructionJson | undefined,
+     * @type {(label: string, value: JsonRecord | undefined,
      *   format: (id: string, version: string) => string) => string}
      */
     const binding = (label, value, format) =>
@@ -1497,8 +1490,8 @@
       .join(' · ');
   }
   /**
-   * @param {ConstructionJson | null} template
-   * @param {ConstructionJson | null} [selection]
+   * @param {JsonRecord | null} template
+   * @param {JsonRecord | null} [selection]
    * @param {string} [fallbackDescription]
    */
   function renderCampaignPartyOptions(template, selection = null, fallbackDescription = '') {
@@ -1511,7 +1504,7 @@
     $('rift-archetype').innerHTML =
       '<option value="">Choose a Player Character</option>' +
       (template?.player_archetypes || [])
-        .map((/** @type {ConstructionJson} */ item) => {
+        .map((/** @type {JsonRecord} */ item) => {
           const profileRequired = item.campaign_ready === false;
           const status = profileRequired
             ? ` — ${escapeHtml(item.unavailable_reason || 'Complete Character File first')}`
@@ -1524,7 +1517,7 @@
         })
         .join('');
     $('rift-companions').innerHTML = (template?.companions || [])
-      .map((/** @type {ConstructionJson} */ item, /** @type {number} */ index) => {
+      .map((/** @type {JsonRecord} */ item, /** @type {number} */ index) => {
         const profileRequired = item.campaign_ready === false;
         const status = profileRequired
           ? ` · ${escapeHtml(item.unavailable_reason || 'Complete Character File first')}`
@@ -1561,7 +1554,7 @@
     if (
       selection?.archetype_id &&
       (template?.player_archetypes || []).some(
-        (/** @type {ConstructionJson} */ item) => item.id === selection.archetype_id && item.campaign_ready !== false,
+        (/** @type {JsonRecord} */ item) => item.id === selection.archetype_id && item.campaign_ready !== false,
       )
     ) {
       $('rift-archetype').value = selection.archetype_id;
@@ -1580,8 +1573,7 @@
     const panel = $('starter-character-preview');
     if (!panel) return;
     const item = (state.campaignPartyOptions?.player_archetypes || []).find(
-      (/** @type {ConstructionJson} */ candidate) =>
-        candidate.id === $('rift-archetype').value && candidate.builtin_starter,
+      (/** @type {JsonRecord} */ candidate) => candidate.id === $('rift-archetype').value && candidate.builtin_starter,
     );
     const preview = item?.starter_preview;
     panel.hidden = !preview;
@@ -1618,7 +1610,7 @@
     $('rift-archetype').addEventListener('change', renderSelectedStarterCharacter);
     $('starter-edit-copy')?.addEventListener('click', () => {
       const item = (state.campaignPartyOptions?.player_archetypes || []).find(
-        (/** @type {ConstructionJson} */ candidate) =>
+        (/** @type {JsonRecord} */ candidate) =>
           candidate.id === $('rift-archetype').value && candidate.builtin_starter,
       );
       if (item) void startCreationSubflow('player_character', `Edit a copy of ${item.name}`, null, null, item);
@@ -1627,7 +1619,7 @@
   function selectedRiftPlayerName() {
     const archetypeId = $('rift-archetype').value;
     const selected = (state.campaignPartyOptions?.player_archetypes || []).find(
-      (/** @type {ConstructionJson} */ item) => item.id === archetypeId,
+      (/** @type {JsonRecord} */ item) => item.id === archetypeId,
     );
     return selected?.name || selected?.label || '';
   }
@@ -1643,13 +1635,13 @@
   }
   function characterCards() {
     return (state.campaignCreationCatalog || []).filter(
-      (/** @type {ConstructionJson} */ item) => item.kind === 'character_profile',
+      (/** @type {JsonRecord} */ item) => item.kind === 'character_profile',
     );
   }
   // An imported card's summary is the importer's placeholder (sylvia-app's IMPORTED_SUMMARY), about
   // Ruleset adaptation; a No Ruleset party uses cards as they are, so it shows none.
   const IMPORTED_CARD_SUMMARY = 'Imported character source; explicit target adaptation required.';
-  /** @param {ConstructionJson} card */
+  /** @param {JsonRecord} card */
   function cardSummary(card) {
     return card.summary && card.summary !== IMPORTED_CARD_SUMMARY ? card.summary : '';
   }
@@ -1686,9 +1678,7 @@
   }
   function noRulesetPartyName(party = noRulesetPartySelection()) {
     if (party.player_character) return party.player_character.name;
-    return (
-      characterCards().find((/** @type {ConstructionJson} */ card) => card.id === party.player_character_id)?.name || ''
-    );
+    return characterCards().find((/** @type {JsonRecord} */ card) => card.id === party.player_character_id)?.name || '';
   }
   /** Keep the typed fields, the Player Character's own card and the companion limit in step. */
   function updateNoRulesetParty() {
@@ -1714,7 +1704,7 @@
   }
   /**
    * Fill the No Ruleset party step from the character cards, keeping `selection` when given.
-   * @param {ConstructionJson | null} [selection]
+   * @param {JsonRecord | null} [selection]
    */
   function renderNoRulesetPartyOptions(selection = null) {
     const party = selection || noRulesetPartySelection();
@@ -1724,7 +1714,7 @@
       '<option value="">Choose your Player Character…</option>' +
       cards
         .map(
-          (/** @type {ConstructionJson} */ card) =>
+          (/** @type {JsonRecord} */ card) =>
             `<option value="${escapeHtml(card.id)}">${escapeHtml(card.name)}</option>`,
         )
         .join('') +
@@ -1739,7 +1729,7 @@
     const chosen = new Set(Array.isArray(party.companion_ids) ? party.companion_ids : []);
     $('no-ruleset-companions').innerHTML = cards
       .map(
-        (/** @type {ConstructionJson} */ card) =>
+        (/** @type {JsonRecord} */ card) =>
           `<label class="companion-choice">` +
           `<input type="checkbox" value="${escapeHtml(card.id)}"${chosen.has(card.id) ? ' checked' : ''}>` +
           `<strong>${escapeHtml(card.name)}</strong>` +
@@ -1758,7 +1748,7 @@
   }
   function savedNoRulesetPlans() {
     return (state.reusableCampaignPlans || []).filter(
-      (/** @type {ConstructionJson} */ plan) => plan.ruleset == null && plan.campaign_setting == null,
+      (/** @type {JsonRecord} */ plan) => plan.ruleset == null && plan.campaign_setting == null,
     );
   }
   /** The No Ruleset Plan step's choices: Open story, the Plan made in Builder, or make one. */
@@ -1773,7 +1763,7 @@
       '<option value="builder-plan">The Campaign Plan made in Builder</option>' +
       saved
         .map(
-          (/** @type {ConstructionJson} */ plan) =>
+          (/** @type {JsonRecord} */ plan) =>
             `<option value="${escapeHtml(plan.id)}">${escapeHtml(plan.title)}` +
             ` · ${escapeHtml(savedPlanCopyLabel(plan, saved))}</option>`,
         )
@@ -1782,7 +1772,7 @@
     // "Create New Campaign Plan" is the button below the list, as in a Ruleset Interview.
     // Keep only a No Ruleset choice; the ruleset path's "Create a new" default must not carry over,
     // or Continue would open a Builder chat the player didn't choose.
-    const kept = ['open-story', 'builder-plan', ...saved.map((/** @type {ConstructionJson} */ plan) => plan.id)];
+    const kept = ['open-story', 'builder-plan', ...saved.map((/** @type {JsonRecord} */ plan) => plan.id)];
     select.value =
       kept.includes(previous) && [...select.options].some((option) => option.value === previous) ? previous : '';
   }
@@ -1861,16 +1851,14 @@
         state.campaignCreationCatalog = catalog;
         renderCharacterProfiles();
         state.reusableCampaignPlans = catalog.filter(
-          (/** @type {ConstructionJson} */ item) => item.kind === 'campaign_plan' && item.reusable === true,
+          (/** @type {JsonRecord} */ item) => item.kind === 'campaign_plan' && item.reusable === true,
         );
-        const unavailable = catalog.filter(
-          (/** @type {ConstructionJson} */ item) => item.kind === 'unavailable_content',
-        );
+        const unavailable = catalog.filter((/** @type {JsonRecord} */ item) => item.kind === 'unavailable_content');
         $('construction-library-warnings').hidden = unavailable.length === 0;
         $('construction-library-warning-items').innerHTML = unavailable
-          .map((/** @type {ConstructionJson} */ item) => {
+          .map((/** @type {JsonRecord} */ item) => {
             const details = (item.validation_errors || [])
-              .map((/** @type {ConstructionJson} */ error) =>
+              .map((/** @type {JsonRecord} */ error) =>
                 [error.file, error.path, error.message].filter(Boolean).join(' · '),
               )
               .join('; ');
@@ -1893,16 +1881,16 @@
     try {
       const select = $('construction-package');
       const rulesets = state.campaignCreationCatalog.filter(
-        (/** @type {ConstructionJson} */ item) => item.kind === 'ruleset' && item.selection_id,
+        (/** @type {JsonRecord} */ item) => item.kind === 'ruleset' && item.selection_id,
       );
       const requestedPlan = state.campaignCreationCatalog.find(
-        (/** @type {ConstructionJson} */ item) => item.kind === 'campaign_plan' && item.id === mode,
+        (/** @type {JsonRecord} */ item) => item.kind === 'campaign_plan' && item.id === mode,
       );
       if (requestedPlan) updateConstructionNameSuggestion(requestedPlan);
       const requestedRuleset = rulesets.find(
-        (/** @type {ConstructionJson} */ item) =>
+        (/** @type {JsonRecord} */ item) =>
           item.compatible_settings?.some(
-            (/** @type {ConstructionJson} */ setting) =>
+            (/** @type {JsonRecord} */ setting) =>
               setting.ruleset?.id === requestedPlan?.ruleset?.id && setting.id === requestedPlan?.campaign_setting?.id,
           ) ||
           exactBindingMatches(
@@ -1915,7 +1903,7 @@
           ),
       );
       const requestedSetting = requestedRuleset?.compatible_settings?.find(
-        (/** @type {ConstructionJson} */ item) =>
+        (/** @type {JsonRecord} */ item) =>
           (item.ruleset && item.id === requestedPlan?.campaign_setting?.id) ||
           exactBindingMatches(
             {
@@ -1930,7 +1918,7 @@
         '<option value="">No Ruleset — narrative play</option>' +
         rulesets
           .map(
-            (/** @type {ConstructionJson} */ item) =>
+            (/** @type {JsonRecord} */ item) =>
               `<option value="${escapeHtml(item.selection_id)}">${escapeHtml(rulesetPackageName(item.id, item.title))}</option>`,
           )
           .join('');
@@ -1958,7 +1946,7 @@
       }
     }
   }
-  /** @param {string} stepId @param {ConstructionJson} content */
+  /** @param {string} stepId @param {JsonRecord} content */
   function restoreConstructionAnswer(stepId, content) {
     const value = (content && content.interview_value) || {};
     state.constructionAnswers[stepId] = {
@@ -2029,7 +2017,7 @@
       $('construction-premise').disabled = Boolean(value.no_additional_requests);
     }
   }
-  /** @param {ConstructionJson[]} messages */
+  /** @param {JsonRecord[]} messages */
   function latestCampaignInterviewState(messages) {
     const interviewStates = messages.filter(
       (message) =>
@@ -2043,7 +2031,7 @@
         return candidateRevision > selectedRevision ? candidate : selected;
       }
       return Number(candidate.sequence || 0) > Number(selected.sequence || 0) ? candidate : selected;
-    }, /** @type {ConstructionJson | null} */ (null));
+    }, /** @type {JsonRecord | null} */ (null));
     return latest ? latest.content : null;
   }
   /** @param {string} campaignId @param {string} sessionId */
@@ -2066,7 +2054,7 @@
       await openCampaign(campaignId, interviewState.active_subflow.child_session_id);
       return;
     }
-    const byId = new Map(messages.map((/** @type {ConstructionJson} */ message) => [message.message_id, message]));
+    const byId = new Map(messages.map((/** @type {JsonRecord} */ message) => [message.message_id, message]));
     state.constructionAnswers = {};
     state.campaignPartyRepair = null;
     const restoration = {};
@@ -2084,7 +2072,7 @@
       state.hasDerivedCampaignPlan =
         Array.isArray(interviewState.subflows) &&
         interviewState.subflows.some(
-          (/** @type {ConstructionJson} */ subflow) =>
+          (/** @type {JsonRecord} */ subflow) =>
             subflow && subflow.used && ['plan', 'campaign_customization'].includes(subflow.purpose),
         );
       for (const stepId of constructionStepIds.filter((id) => id.endsWith('_contribution'))) {
