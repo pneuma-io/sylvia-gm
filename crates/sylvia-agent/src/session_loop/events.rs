@@ -1,8 +1,7 @@
-//! `ProviderEvent` and its return channel, from `agent/_session_loop.py`.
+//! The events a provider turn sends the session loop, and a rejected action's return channel.
 //!
-//! Python's event is one frozen dataclass whose optional fields each kind fills through its
-//! class-method constructor. Here each kind is a variant holding exactly what its constructor
-//! sets, so the session loop's `action_command is None` branch cannot arise.
+//! Each kind is a variant holding exactly what it needs, so an action event always carries its
+//! command.
 
 use std::sync::{Arc, Mutex};
 use sylvia_base::json::{self, Dump};
@@ -38,13 +37,13 @@ impl ProviderEventKind {
 }
 
 /// `ProviderActionFeedback`: the mutable return channel for a privacy-safe rejected provider
-/// action. The session loop writes `rejection` while the turn waits for its next event; the
-/// turn reads it once resumed. Clones share the one channel, as Python's object is shared.
+/// action. The session loop writes `rejection` while the turn waits for its next event; the turn
+/// reads it once resumed. Clones share the one channel.
 #[derive(Debug, Clone, Default)]
 pub struct ProviderActionFeedback(Arc<Mutex<Option<JsonMap>>>);
 
 impl ProviderActionFeedback {
-    /// `ProviderActionFeedback()`: no rejection yet.
+    /// No rejection yet.
     pub fn new() -> Self {
         Self::default()
     }
@@ -68,8 +67,8 @@ impl PartialEq for ProviderActionFeedback {
     }
 }
 
-/// `_mechanics_rejection_feedback(error)`: the exact bounded correction facts a GM needs after
-/// mechanics reject. `code` and `reason` are the error's `code` and `str(error)`.
+/// The exact bounded correction facts a GM needs after mechanics reject. `code` and `reason` are
+/// the error's `code` and `str(error)`.
 pub fn mechanics_rejection_feedback(code: &str, reason: &str, details: &MechanicsDetails) -> JsonMap {
     let mut validation = JsonMap::new();
     validation.insert(
@@ -101,7 +100,7 @@ pub fn mechanics_rejection_feedback(code: &str, reason: &str, details: &Mechanic
     }
     feedback.insert("validation".into(), Json::Object(validation));
     feedback.insert("state_changed".into(), Json::Bool(details.state_changed));
-    // What Sylvia measured for the call (#291), so the GM sees the value that decided the refusal.
+    // What Sylvia measured for the call, so the GM sees the value that decided the refusal.
     if !details.derived_facts.is_empty() {
         feedback.insert("derived_facts".into(), Json::Array(details.derived_facts.clone()));
     }
@@ -120,26 +119,37 @@ pub fn mechanics_rejection_feedback(code: &str, reason: &str, details: &Mechanic
 /// `ProviderEvent`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ProviderEvent {
-    /// `private_reasoning(text, response_id=None)`.
-    PrivateReasoning { text: String, response_id: Option<String> },
-    /// `private_continuation(payload, response_id)`: native protocol data as JSON text, kept out
-    /// of public tool evidence.
-    PrivateContinuation { text: String, response_id: String },
-    /// `safe_think(text)`.
-    SafeThink { text: String },
-    /// `talk(text, response_blocks=None, response_id=None)`.
-    Talk { text: String, response_blocks: Option<Vec<JsonMap>>, response_id: Option<String> },
-    /// `action(command, feedback=None)`.
-    Action { command: ActionCommand, feedback: Option<ProviderActionFeedback> },
-    /// `tool_evidence(message_id, payload)`.
-    Evidence { message_id: String, payload: JsonMap },
-    /// `prose_complete()`.
+    PrivateReasoning {
+        text: String,
+        response_id: Option<String>,
+    },
+    /// Native protocol data as JSON text, kept out of public tool evidence.
+    PrivateContinuation {
+        text: String,
+        response_id: String,
+    },
+    SafeThink {
+        text: String,
+    },
+    Talk {
+        text: String,
+        response_blocks: Option<Vec<JsonMap>>,
+        response_id: Option<String>,
+    },
+    Action {
+        command: ActionCommand,
+        feedback: Option<ProviderActionFeedback>,
+    },
+    Evidence {
+        message_id: String,
+        payload: JsonMap,
+    },
     ProseComplete,
 }
 
 impl ProviderEvent {
-    /// `private_continuation(payload, response_id)`: `json.dumps(payload, ensure_ascii=False,
-    /// allow_nan=False)`; a JSON map cannot hold a non-finite number.
+    /// Native protocol data as JSON text, kept out of public tool evidence. A JSON map cannot
+    /// hold a non-finite number.
     pub fn private_continuation(payload: &JsonMap, response_id: &str) -> CodedResult<Self> {
         if response_id.is_empty() {
             return Err(CodedError::rejected("Native continuation requires a response identity")
@@ -193,7 +203,7 @@ mod tests {
     use serde_json::json;
     use sylvia_domain::error::MechanicsDetails;
 
-    /// #291: the GM's refusal feedback lists what Sylvia measured, and only when it measured.
+    /// The GM's refusal feedback lists what Sylvia measured, and only when it measured.
     #[test]
     fn rejection_feedback_lists_measured_facts() {
         let fact = json!({"input": "attack_distance", "value": 30, "given": 5, "source": "map"});

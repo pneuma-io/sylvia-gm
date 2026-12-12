@@ -71,11 +71,8 @@ pub struct Language {
 /// One `generate` result: `WhisperGenerationResult`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Generation {
-    /// `sequences_ids`.
     pub sequences_ids: Vec<Vec<usize>>,
-    /// `scores`.
     pub scores: Vec<f32>,
-    /// `no_speech_prob`.
     pub no_speech_prob: f32,
 }
 
@@ -104,7 +101,6 @@ impl Engine {
             .map_err(|e| EngineError::Engine(e.to_string()))
     }
 
-    /// `n_mels`.
     pub fn n_mels(&self) -> usize {
         self.whisper.n_mels()
     }

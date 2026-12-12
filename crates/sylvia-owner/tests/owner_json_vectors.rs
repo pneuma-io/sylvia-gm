@@ -1,7 +1,7 @@
-//! `sylvia_owner::owner_json::json_value` against the real `owner_process._json_value`
-//! (`tests/vectors/generate_owner_json_vectors.py`): 30 values covering the mapping kinds that
-//! never cross the wire as saved, nested and at the top, with the shapes Python tolerates and the
-//! `TypeError`s it raises. Compared as text, so key order counts.
+//! `sylvia_owner::owner_json::json_value` against the recorded vectors
+//! (`tests/vectors/owner_json_vectors.json`): 30 values covering the mapping kinds that never
+//! cross the wire as saved, nested and at the top, with the shapes that are accepted and the
+//! `TypeError`s that are refused. Compared as text, so key order counts.
 
 use sylvia_base::Json;
 
@@ -16,22 +16,21 @@ fn owner_json_matches_python() {
     let mut failures = Vec::new();
     for (index, case) in cases.iter().enumerate() {
         let got = sylvia_owner::owner_json::json_value(&case["value"]);
-        // Results that are a string or a mapping were iterated as a list; only a list is one now
-        // (#628; differences.md VO1), so they are the owner's internal fault. Likewise a journal's
-        // `entries` or a native record's `records` that is text, `0` or `false` (#16, #18, #19,
-        // #26): Python counted them; sylvia-agent reads a list (differences.md VA1).
+        // A result that is a string or a mapping is not a list, so it is the owner's internal
+        // fault, as is a journal's `entries` or a native record's `records` that is text, `0` or
+        // `false`; the vectors accepted these cases.
         let intended = serde_json::json!({"class": "TypeError"});
         let changed = [3, 4, 16, 18, 19, 26].contains(&index);
         let error = if changed { Some(&intended) } else { case.get("error") };
         let ok_value = if changed { None } else { case.get("ok") };
         let ok = match (&got, ok_value, error) {
-            // As text: `serde_json`'s equality ignores key order, which Python's projection fixes.
+            // As text: `serde_json`'s equality ignores key order, which the vectors fix.
             (Ok(value), Some(want), None) => {
                 let (value, want) = (value.to_string(), want.to_string());
                 value == want
             }
-            // An internal fault is compared by class: the owner replies with its fixed text, and the
-            // fault's own text is Sylvia's (#628).
+            // An internal fault is compared by class: the owner replies with its fixed text, and
+            // the fault's own text is Sylvia's.
             (Err(error), None, Some(want)) => {
                 error.code == "internal_error" && error.error_type == want["class"].as_str()
             }

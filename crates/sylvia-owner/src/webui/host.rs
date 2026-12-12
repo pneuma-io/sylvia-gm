@@ -1,9 +1,8 @@
-//! `LocalWebUI`: serve one local user's UI; the child owner remains the only application owner.
+//! Serves one local user's UI; the child owner remains the only application owner.
 //!
-//! An HTTP/1.1 server on `hyper`. Everything aiohttp did for the Python host is written out
-//! here so the responses match it: the request-framing refusals (a missing or repeated `Host`),
-//! the guard middleware and its security headers, aiohttp's routing (`405` with `Allow`) and its
-//! default error texts.
+//! An HTTP/1.1 server on `hyper`, with the request-framing refusals (a missing or repeated
+//! `Host`), the guard middleware and its security headers, routing (`405` with `Allow`) and the
+//! default error texts the browser journeys pin.
 
 use super::owner::OwnerProcess;
 use super::{
@@ -57,8 +56,7 @@ const SECURITY_HEADERS: &[(&str, &str)] = &[
     ),
 ];
 
-/// The `Server` header. Sylvia's Python host never set one; aiohttp named itself. The Rust host
-/// names Sylvia, as the provider's `User-Agent` does (`docs/rust-port/differences.md` row 11).
+/// The `Server` header names Sylvia, as the provider's `User-Agent` does.
 const SERVER: &str = concat!("SylviaGM/", env!("CARGO_PKG_VERSION"));
 
 /// An aiohttp `HTTPException`: status, text body and extra headers.
@@ -89,7 +87,7 @@ impl HttpError {
 enum Failure {
     Http(HttpError),
     WebUI(WebUIError),
-    /// An exception Python lets escape (`shutil.copyfile` failing in `export`, for example).
+    /// A failure the handler does not answer (a failed copy in `export`, for example).
     Unhandled,
 }
 
@@ -258,7 +256,7 @@ fn resolve(path: &Path) -> PathBuf {
             for part in rest.iter().rev() {
                 resolved.push(part);
             }
-            // Leftover `..` in the missing part are applied lexically, as Python does.
+            // Leftover `..` in the missing part are applied lexically.
             let mut normal = PathBuf::new();
             for component in resolved.components() {
                 match component {
@@ -290,7 +288,7 @@ struct Receipt {
 struct State {
     remote_sessions: HashMap<String, Instant>,
     login_attempts: Vec<Instant>,
-    /// Insertion order is Python's `OrderedDict` order.
+    /// In insertion order.
     requests: Vec<(String, Receipt)>,
     receipt_sizes: HashMap<String, usize>,
     downloads: Vec<(String, PathBuf)>,
@@ -313,7 +311,6 @@ pub struct LocalWebUI {
 }
 
 impl LocalWebUI {
-    /// `LocalWebUI(owner, frontend, origin, remote=)`.
     pub fn new(
         owner: Arc<OwnerProcess>,
         frontend: &Path,
@@ -407,7 +404,7 @@ impl LocalWebUI {
         state.remote_sessions.contains_key(&token)
     }
 
-    /// `guarded`: the boundary checks, in Python's order, then the route.
+    /// The boundary checks, in order, then the route.
     async fn guarded(self: &Arc<Self>, request: Request<Incoming>) -> Handled {
         // Raw Host only. Forwarded, X-Forwarded-* and Tailscale identity are never authority.
         if header_values(&request, "Host") != [self.authority.as_str()] {
@@ -478,7 +475,7 @@ impl LocalWebUI {
         };
         let post = request.method() == Method::POST;
         // Browser-test hook (the `browser-hooks` feature, never in a shipped build): the fixture
-        // route tests/test_webui_private_proxy.py adds, behind the same Origin and sign-in checks.
+        // route the private-proxy test adds, behind the same Origin and sign-in checks.
         #[cfg(feature = "browser-hooks")]
         if post && path == "/__test__/expire-session" {
             return Ok(self.expire_session_for_tests(&request));
@@ -753,7 +750,6 @@ impl LocalWebUI {
         }
     }
 
-    /// `invoke(method, raw)`.
     async fn invoke(self: &Arc<Self>, method: &str, raw: &Json) -> Outcome {
         let (method, params) = browser_command(method, raw)?;
         match method.as_str() {
@@ -817,7 +813,7 @@ impl LocalWebUI {
         let _guard = self.export_lock.lock().await;
         let owner_method = if method == "backup_authority" { "backup_database" } else { method };
         let result = self.owner.call(owner_method, params).await?;
-        // `tempfile.TemporaryDirectory` or `shutil.copyfile` failing escapes Python's handler.
+        // A failed temporary folder or copy is a bare 500.
         let failed = |_| WebUIError::unhandled();
         let directory = {
             let mut state = self.state.lock().expect("webui state");
@@ -1054,8 +1050,8 @@ impl LocalWebUI {
         Ok(ok_result(result))
     }
 
-    /// `_file_command`: an owner command over selected files. It runs to the end even if the
-    /// browser goes away, so its files are removed only once the owner is done with them.
+    /// An owner command over selected files. It runs to the end even if the browser goes away,
+    /// so its files are removed only once the owner is done with them.
     async fn file_command(&self, method: &str, params: JsonMap) -> Outcome {
         let owner = Arc::clone(&self.owner);
         let method = method.to_owned();
