@@ -7,7 +7,7 @@
 
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
-use crate::json_map::object;
+use crate::tool_reply::Reply;
 use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
@@ -120,8 +120,7 @@ fn card(owner: &Owner, params: &JsonMap, importing: bool) -> Result<Json, Stop> 
     }
     let preview = preview_character_card(&data)?;
     if !importing {
-        return Ok(Json::Object(object(vec![
-            ("success", Json::Bool(true)),
+        return Ok(Json::from(Reply::done(vec![
             ("published", Json::Bool(false)),
             ("version", version.into()),
             ("source_sha256", preview.source_sha256.clone().into()),
@@ -134,7 +133,7 @@ fn card(owner: &Owner, params: &JsonMap, importing: bool) -> Result<Json, Stop> 
     let Some(import_source) = &owner.import_source else {
         return Err(Stop::Invalid("Character card import storage is unavailable in this session".into()));
     };
-    let mut answer = object(vec![("success", Json::Bool(true)), ("published", Json::Bool(true))]);
+    let mut answer = Reply::done(vec![("published", Json::Bool(true))]).into_map();
     answer.extend(import_source(&data)?);
     Ok(Json::Object(answer))
 }
@@ -177,8 +176,7 @@ fn read_section(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
                 .into(),
         ));
     }
-    Ok(Json::Object(object(vec![
-        ("success", Json::Bool(true)),
+    Ok(Json::from(Reply::done(vec![
         ("present", Json::Bool(!value.is_null())),
         ("section", section.into()),
         ("content", value),
@@ -212,8 +210,7 @@ fn open_profile(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
     content.push('\n');
     let expected = params.get("expected_version").and_then(Json::as_str);
     let version = write_text(&path, &content, expected)?;
-    Ok(Json::Object(object(vec![
-        ("success", Json::Bool(true)),
+    Ok(Json::from(Reply::done(vec![
         ("published", Json::Bool(false)),
         ("path", workspace_path(&owner.guardrail, &path).into()),
         ("version", version.into()),
@@ -232,15 +229,14 @@ fn profile_draft(owner: &Owner, params: &JsonMap, publishing: bool) -> Result<Js
     }
     validate_character_profile(&data)?;
     if !publishing {
-        return Ok(Json::Object(object(vec![
-            ("success", Json::Bool(true)),
+        return Ok(Json::from(Reply::done(vec![
             ("valid", Json::Bool(true)),
             ("published", Json::Bool(false)),
             ("version", version.into()),
             ("validation_errors", Json::Array(Vec::new())),
         ])));
     }
-    let mut answer = object(vec![("success", Json::Bool(true)), ("published", Json::Bool(true))]);
+    let mut answer = Reply::done(vec![("published", Json::Bool(true))]).into_map();
     answer.extend((owner.save)(&data)?);
     Ok(Json::Object(answer))
 }
@@ -248,19 +244,14 @@ fn profile_draft(owner: &Owner, params: &JsonMap, publishing: bool) -> Result<Js
 /// `handle(params)`'s answer for what stopped an operation.
 fn stopped(name: &str, stop: Stop) -> Result<Json, String> {
     let refusal = |code: &str, message: &str| {
-        Ok(Json::Object(object(vec![
-            ("success", Json::Bool(false)),
-            ("code", code.into()),
-            ("message", message.into()),
-        ])))
+        Ok(Json::from(Reply::refused(vec![("code", code.into()), ("message", message.into())])))
     };
     let invalid = |correction: String, diagnostics: Vec<Json>| {
         let detailed = matches!(
             name,
             "preview_character_card_import" | "import_character_card" | "read_character_profile_section"
         );
-        Ok(Json::Object(object(vec![
-            ("success", Json::Bool(false)),
+        Ok(Json::from(Reply::refused(vec![
             ("valid", Json::Bool(false)),
             ("code", "character_profile_invalid".into()),
             (
@@ -283,8 +274,7 @@ fn stopped(name: &str, stop: Stop) -> Result<Json, String> {
         Stop::Stale => refusal("stale_file", "Read the file again and use its current version."),
         Stop::Invalid(message) => invalid(message, Vec::new()),
         Stop::Raised(error) => match py_family(&error) {
-            PyFamily::CommandRejected => Ok(Json::Object(object(vec![
-                ("success", Json::Bool(false)),
+            PyFamily::CommandRejected => Ok(Json::from(Reply::refused(vec![
                 ("code", error.code().unwrap_or("command_rejected").into()),
                 ("message", error.message().into()),
             ]))),
@@ -330,8 +320,7 @@ fn tool(
             || !params.keys().all(declared)
             || params.values().any(|value| value.as_str().is_none_or(str::is_empty))
         {
-            return Ok(Json::Object(object(vec![
-                ("success", Json::Bool(false)),
+            return Ok(Json::from(Reply::refused(vec![
                 ("code", "character_profile_invalid".into()),
                 ("message", "Supply the declared nonempty text parameters.".into()),
             ])));

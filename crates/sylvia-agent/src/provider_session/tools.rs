@@ -236,8 +236,8 @@ mod tests {
     use crate::stateless_mcp::ModelMechanicsTool;
     use serde_json::json;
 
-    /// #291: the provider tool list projects inputs as the MCP listing does. Roles never reach
-    /// the model, and a measured fact leaves the required list and says when to give it.
+    /// The provider tool list projects inputs as the MCP listing does. Roles never reach the
+    /// model, and a measured fact leaves the required list and says when to give it.
     #[test]
     fn provider_schemas_drop_guarantee_annotations() {
         let schema = json!({"type": "object", "required": ["target", "target_distance"],

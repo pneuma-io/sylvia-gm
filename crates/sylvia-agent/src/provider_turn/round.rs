@@ -124,7 +124,7 @@ pub async fn prepare_round_catalog(
 
 /// A required round's whole reply written as one call in JSON text (`{"name": ...,
 /// "arguments": {...}}`, optionally in a ```json fence) naming a tool offered this round, as
-/// that call (#231). Small local models often write a call this way instead of in their
+/// that call. Small local models often write a call this way instead of in their
 /// tool-call format. The call is then checked and admitted like any other; a reply that is
 /// anything else, or names a tool not offered now, stays prose.
 fn offered_text_call(

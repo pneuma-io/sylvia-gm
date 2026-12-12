@@ -18,8 +18,3 @@ pub(crate) fn truthy(value: &Json) -> bool {
         Json::Object(map) => !map.is_empty(),
     }
 }
-
-/// A tool's failed result: `{"success": false, "error": ...}`.
-pub(crate) fn failure(error: impl Into<String>) -> Json {
-    Json::Object(object(vec![("success", Json::Bool(false)), ("error", Json::String(error.into()))]))
-}

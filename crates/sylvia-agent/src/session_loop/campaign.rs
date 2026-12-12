@@ -180,7 +180,7 @@ fn owner_failure(error: AuthorityFailure) -> SessionFailure {
     failure(error.into_coded())
 }
 
-/// `message.content.get(key) == value`.
+/// The message's content holds `value` as text under `key`.
 fn content_is(message: &SessionMessage, key: &str, value: &str) -> bool {
     message.content().get(key).and_then(Json::as_str) == Some(value)
 }

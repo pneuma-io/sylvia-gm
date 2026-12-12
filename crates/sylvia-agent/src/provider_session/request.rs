@@ -351,10 +351,10 @@ impl ProviderSessionAdapter {
             let chat_metadata_required = chat_transport && required("chat_completion_required");
             let tool_calls = message.get("tool_calls").is_some_and(truthy);
             if tool_calls && transport == Some("claude_code") {
-                // #220: a fresh Claude Code process replays this exchange as a kept process sent
-                // it, thinking included, so its request still reads the kept process's cache.
-                // Here the blocks only save cost: missing, foreign or mismatched ones leave the
-                // saved message as it is.
+                // A fresh Claude Code process replays this exchange as a kept process sent it,
+                // thinking included, so its request still reads the kept process's cache. Here
+                // the blocks only save cost: missing, foreign or mismatched ones leave the saved
+                // message as it is.
                 let response_id = reference.get("response_id").ok_or_else(|| missing_key("response_id"))?;
                 let native = self
                     .turn_owner()?

@@ -23,10 +23,10 @@ use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk};
 use sylvia_provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use tokio::sync::{mpsc, oneshot};
 
-/// `CHECKPOINT_KIND`.
+/// The session message kind of a working-context checkpoint.
 pub const CHECKPOINT_KIND: &str = "working_context_checkpoint";
-/// `REBASE_SHARE`: ledger mode rebases when the wire's excess over the fixed term passes this
-/// share of the remaining budget.
+/// Ledger mode rebases when the wire's excess over the fixed term passes this share of the
+/// remaining budget.
 pub const REBASE_SHARE: f64 = 0.85;
 /// The window planned against when no source knows a model's window.
 pub const UNKNOWN_WINDOW: i64 = 65_536;
@@ -377,7 +377,7 @@ impl WorkingContextOptions {
     }
 }
 
-/// `uuid.uuid4().hex`.
+/// A random version-4 UUID as 32 lowercase hex digits.
 pub fn uuid4_hex() -> String {
     let mut bytes = [0u8; 16];
     getrandom::getrandom(&mut bytes).expect("the operating system's random source is available");
@@ -450,7 +450,7 @@ const CANNOT_SHORTEN: &str =
 /// unmodified source history.
 pub struct WorkingContextProvider {
     provider: Arc<dyn Provider>,
-    /// `records`: the valid checkpoints of this owner, oldest first.
+    /// The valid checkpoints of this owner, oldest first.
     records: Mutex<Vec<JsonMap>>,
     record_owner: Option<JsonMap>,
     save: SaveCheckpoint,
@@ -459,7 +459,7 @@ pub struct WorkingContextProvider {
     prepare_continuation: Option<PrepareContinuation>,
     /// The messages of the latest request.
     source: Mutex<Vec<JsonMap>>,
-    /// `history_retrieval_enabled`.
+    /// Whether history retrieval is allowed for the current request.
     history_retrieval_enabled: AtomicBool,
     request_context_id: Option<String>,
     pin_first_user: bool,
@@ -511,7 +511,7 @@ impl WorkingContextProvider {
         }
     }
 
-    /// `records`.
+    /// The valid checkpoints, oldest first.
     pub fn records(&self) -> Vec<JsonMap> {
         self.records.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
@@ -527,12 +527,12 @@ impl WorkingContextProvider {
             .extend(messages.iter().cloned());
     }
 
-    /// `history_retrieval_enabled = enabled`.
+    /// Allows or refuses history retrieval for the current request.
     pub fn set_history_retrieval_enabled(&self, enabled: bool) {
         self.history_retrieval_enabled.store(enabled, Ordering::SeqCst);
     }
 
-    /// `history_retrieval_enabled`.
+    /// Whether history retrieval is allowed for the current request.
     pub fn history_retrieval_enabled(&self) -> bool {
         self.history_retrieval_enabled.load(Ordering::SeqCst)
     }

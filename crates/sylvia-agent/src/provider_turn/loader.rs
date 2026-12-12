@@ -37,9 +37,9 @@ fn tool_name_of(tool: &JsonMap) -> String {
     source.get("name").map_or_else(String::new, sylvia_domain::json_read::python_text)
 }
 
-/// The session ledger's mechanic names when Sylvia's tool loader serves this request. The session's
-/// ledger decides, not the adapter: a catalog with room is sent whole where the loader is only the
-/// default (differences row 74).
+/// The session ledger's mechanic names when Sylvia's tool loader serves this request. The
+/// session's ledger decides, not the adapter: a catalog with room is sent whole where the loader
+/// is only the default.
 pub fn loader_mechanic_names(
     adapter: &ProviderSessionAdapter,
     input: &SessionProviderInput,
@@ -128,10 +128,10 @@ pub fn refuse_unread_mechanic(
     Ok(true)
 }
 
-/// On the loader, answer `read_tool_arguments` for an offered mechanic with its definition. A read
-/// with a value of a tool that keeps a selected value's inputs behind an argument contract (#65) is
-/// left to that contract's reader, unless the mechanic is still unread; its first read also gives
-/// the chosen value's own inputs.
+/// On the loader, answer `read_tool_arguments` for an offered mechanic with its definition. A
+/// read with a value of a tool that keeps a selected value's inputs behind an argument contract
+/// is left to that contract's reader, unless the mechanic is still unread; its first read also
+/// gives the chosen value's own inputs.
 pub fn read_loader_mechanic(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
@@ -170,8 +170,8 @@ pub fn read_loader_mechanic(
     };
     let mut result = read_result(&definition, &names.short(&alias)).map_err(|error| domain(&error))?;
     if contract_tool && chosen {
-        // The first read of a contract tool with a choice also gives that choice's own inputs
-        // (#65), so the model can call it without a second read.
+        // The first read of a contract tool with a choice also gives that choice's own inputs so
+        // the model can call it without a second read.
         let schema = model_tool_schema(&tool, false)?;
         if let Some(contract) = argument_contract(&schema)? {
             if let Some(selected) = selected_schema(&schema, &contract, &value)? {

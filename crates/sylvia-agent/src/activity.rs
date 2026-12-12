@@ -58,7 +58,7 @@ pub fn operation_category(name: Option<&str>) -> &'static str {
 /// A monotonic clock in seconds (`time.monotonic`).
 pub type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
 
-/// `time.monotonic`.
+/// Seconds since this clock was made, never going backwards.
 pub fn monotonic() -> Clock {
     let start = std::time::Instant::now();
     Arc::new(move || start.elapsed().as_secs_f64())
