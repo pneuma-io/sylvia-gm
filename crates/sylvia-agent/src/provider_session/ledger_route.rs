@@ -8,7 +8,7 @@ use super::context::{ProviderSessionAdapter, SessionProviderInput};
 use super::tagged::Tagged;
 use crate::context_ledger::journal::{native_answers, native_inputs, native_record};
 use crate::context_ledger::ledger::{ContextLedger, WireFrame};
-use crate::context_ledger::{JOURNAL_KIND, NATIVE_KIND};
+use crate::context_ledger::{Deferral, JOURNAL_KIND, NATIVE_KIND};
 use crate::stateless_mcp::{action_sequence_model_tools, listing, ModelMechanicsTool};
 use crate::working_context::{history_tool, CheckpointBridge, LedgerHooks, WorkingContextProvider};
 use serde_json::Value as Json;
@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::error::DomainError;
-use sylvia_domain::session::SessionMessageKind;
+use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 use sylvia_provider::claude::transcript::{set_native_route, NativeCollection, NativeRoute};
 use sylvia_provider::context_mode::set_ledger_request;
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
@@ -111,6 +111,99 @@ struct Measured {
     frame: WireFrame,
 }
 
+impl Measured {
+    /// Whether this plan is the one for `projected` with `tools` after `commits` commits.
+    fn plans(&self, projected: &[JsonMap], commits: u64, tools: Option<&[Json]>) -> bool {
+        self.projected == projected && self.commits == commits && self.tools.as_deref() == tools
+    }
+}
+
+impl SharedLedger {
+    /// Commits `frame` to the journal; how many frames are committed now.
+    fn commit(&mut self, frame: &WireFrame) -> u64 {
+        self.ledger.commit(frame);
+        self.commits += 1;
+        self.commits
+    }
+}
+
+/// What a session's shared ledger must match to serve this request.
+struct LedgerFit<'a> {
+    owner: &'a JsonMap,
+    transport: Option<&'a str>,
+    lifts_system: bool,
+    fixed_tool_list: bool,
+    deferral: Option<Deferral>,
+    loader_by_room: bool,
+}
+
+impl LedgerFit<'_> {
+    /// The same context owner, transport, system lift and tool lists; under the loader-by-room
+    /// rule, a ledger that started undeferred also fits.
+    fn fits(&self, ledger: &ContextLedger) -> bool {
+        ledger.context_owner.as_ref() == Some(self.owner)
+            && ledger.transport.as_deref() == self.transport
+            && ledger.lifts_system == self.lifts_system
+            && ledger.fixed_tools.is_some() == self.fixed_tool_list
+            && (ledger.deferral == self.deferral || self.loader_by_room && ledger.deferral.is_none())
+    }
+}
+
+/// A new ledger's deferral and always-loaded names under the loader-by-room rule: kept where the
+/// catalog needs the loader, dropped where it fits the window whole.
+fn by_room(
+    needs_loader: bool,
+    deferral: Option<Deferral>,
+    core: Option<BTreeSet<String>>,
+) -> (Option<Deferral>, Option<BTreeSet<String>>) {
+    if needs_loader {
+        (deferral, core)
+    } else {
+        (None, None)
+    }
+}
+
+/// Whether replayed thinking is held to the journal's thinking floor. Claude Messages on a model
+/// that binds thinking to the system prompt and tool set for every account moves the floor when
+/// either changes; Claude Code names its model by an alias, so it is always held.
+fn enforces_thinking(transport: Option<&str>, model_id: &str) -> bool {
+    transport == Some("claude_code")
+        || (transport == Some("anthropic_messages")
+            && sylvia_provider::anthropic::binds_thinking_for_every_account(model_id))
+}
+
+/// The journal and native records among a session's saved messages: evidence only.
+fn journal_records(messages: &[SessionMessage]) -> Vec<Json> {
+    messages
+        .iter()
+        .filter(|message| message.kind() == SessionMessageKind::Evidence)
+        .filter(|message| {
+            matches!(message.content().get("kind").and_then(Json::as_str), Some(JOURNAL_KIND | NATIVE_KIND))
+        })
+        .map(|message| Json::Object(message.content().clone()))
+        .collect()
+}
+
+/// What a committed request sets up for its transport before it leaves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TransportHook {
+    /// ChatGPT: an audit request id, so the runtime thread can be cleared.
+    AuditRequest,
+    /// Claude Code: the transcript route for its native records.
+    NativeRoute,
+    None,
+}
+
+impl TransportHook {
+    fn of(transport: Option<&str>) -> Self {
+        match transport {
+            Some("codex_app_server") => Self::AuditRequest,
+            Some("claude_code") => Self::NativeRoute,
+            _ => Self::None,
+        }
+    }
+}
+
 impl ProviderSessionAdapter {
     /// One ledger per session for each owner, shared by every adapter that owner runs, so one
     /// writer keeps the journal and saved evidence is read only when a journal starts. An adapter
@@ -200,15 +293,15 @@ impl ProviderSessionAdapter {
         let persistent = true;
         let ledgers = self.ledger_store();
         let previous = lock(&ledgers).get(&session_id).cloned();
-        let current = previous.clone().filter(|shared| {
-            let shared = lock(shared);
-            shared.ledger.context_owner.as_ref() == Some(&owner)
-                && shared.ledger.transport == transport
-                && shared.ledger.lifts_system == lifts_system
-                && shared.ledger.fixed_tools.is_some() == self.fixed_tool_list
-                && (shared.ledger.deferral == self.deferred_tool_list
-                    || self.loader_by_room && shared.ledger.deferral.is_none())
-        });
+        let wanted = LedgerFit {
+            owner: &owner,
+            transport: transport.as_deref(),
+            lifts_system,
+            fixed_tool_list: self.fixed_tool_list,
+            deferral: self.deferred_tool_list,
+            loader_by_room: self.loader_by_room,
+        };
+        let current = previous.clone().filter(|shared| wanted.fits(&lock(shared).ledger));
         let ledger = match current {
             Some(ledger) => ledger,
             None => {
@@ -228,9 +321,8 @@ impl ProviderSessionAdapter {
                     let messages: Vec<Json> =
                         originals.iter().map(|tagged| Json::Object(tagged.message.clone())).collect();
                     let window = room_window(self.provider.as_ref(), &saved, &messages, fixed, names);
-                    if !room_needs_loader(fixed, names, model, window) {
-                        (deferral, core) = (None, None);
-                    }
+                    let needs_loader = room_needs_loader(fixed, names, model, window);
+                    (deferral, core) = by_room(needs_loader, deferral, core);
                 }
                 let mut ledger = ContextLedger::new(
                     &session_id,
@@ -256,30 +348,15 @@ impl ProviderSessionAdapter {
         // and tool set, a change moves the journal's thinking floor before it is replayed.
         // Claude Code names its model by an alias, so its replayed thinking (#220) is always
         // held to the floor.
-        let thinking_enforced = transport.as_deref() == Some("claude_code")
-            || (transport.as_deref() == Some("anthropic_messages")
-                && sylvia_provider::anthropic::binds_thinking_for_every_account(
-                    model.map_or("", |model| model.wire_model_id()),
-                ));
+        let thinking_enforced =
+            enforces_thinking(transport.as_deref(), model.map_or("", |model| model.wire_model_id()));
         // The owner's saved session, not this request's history view: a Retry's view leaves out
         // the failed attempt's evidence, its journal records among them.
         let saved_messages = match self.turn_owner()?.session_context(&session_id).await {
             Ok(context) => context.messages,
             Err(_) => input.history.messages.clone(),
         };
-        let saved: Arc<Vec<Json>> = Arc::new(
-            saved_messages
-                .iter()
-                .filter(|message| message.kind() == SessionMessageKind::Evidence)
-                .filter(|message| {
-                    matches!(
-                        message.content().get("kind").and_then(Json::as_str),
-                        Some(JOURNAL_KIND | NATIVE_KIND)
-                    )
-                })
-                .map(|message| Json::Object(message.content().clone()))
-                .collect(),
-        );
+        let saved: Arc<Vec<Json>> = Arc::new(journal_records(&saved_messages));
         let originals = Arc::new(originals);
         let measured: Arc<Mutex<Option<Measured>>> = Arc::default();
 
@@ -364,13 +441,7 @@ impl ProviderSessionAdapter {
                     let held = lock(&measured).take();
                     let commits = lock(&ledger).commits;
                     let frame = match held {
-                        Some(held)
-                            if held.projected == projected
-                                && held.commits == commits
-                                && held.tools == tools =>
-                        {
-                            held.frame
-                        }
+                        Some(held) if held.plans(&projected, commits, tools.as_deref()) => held.frame,
                         _ => plan(&canonical(&projected)?, tools.as_deref())?.0,
                     };
                     if let (Some(record), true) = (&frame.record, persistent) {
@@ -378,18 +449,13 @@ impl ProviderSessionAdapter {
                         // the same journal, with native continuation still attached by reference.
                         bridge.save(record.clone()).await?;
                     }
-                    let committed = {
-                        let mut shared = lock(&ledger);
-                        shared.ledger.commit(&frame);
-                        shared.commits += 1;
-                        shared.commits
-                    };
-                    match transport.as_deref() {
+                    let committed = lock(&ledger).commit(&frame);
+                    match TransportHook::of(transport.as_deref()) {
                         // This request may keep a ChatGPT runtime thread; the provider clears it.
-                        Some("codex_app_server") => {
+                        TransportHook::AuditRequest => {
                             set_ledger_request(Some(format!("audit-{}", adapter.uuid_hex())))
                         }
-                        Some("claude_code") => {
+                        TransportHook::NativeRoute => {
                             let route = claude_native_route(
                                 &ledger,
                                 &frame,
@@ -401,7 +467,7 @@ impl ProviderSessionAdapter {
                             .map_err(|error| domain_failure(&rejection, &error))?;
                             set_native_route(Some(route));
                         }
-                        _ => {}
+                        TransportHook::None => {}
                     }
                     let thinking_before = frame
                         .prefix_len()
@@ -550,6 +616,189 @@ pub fn session_catalog(catalog: &[ModelMechanicsTool]) -> CodedResult<(Vec<JsonM
 mod tests {
     use super::*;
     use serde_json::json;
+
+    use crate::context_ledger::journal::JournalState;
+
+    fn object(pairs: &[(&str, Json)]) -> JsonMap {
+        pairs.iter().map(|(key, value)| ((*key).to_owned(), value.clone())).collect()
+    }
+
+    fn owner(name: &str) -> JsonMap {
+        object(&[("owner", json!(name))])
+    }
+
+    fn ledger(transport: &str, fixed: bool, deferral: Option<Deferral>) -> ContextLedger {
+        let fixed_tools = fixed.then(Vec::new);
+        let core = deferral.map(|_| BTreeSet::new());
+        let mut ledger = ContextLedger::new(
+            "session-1",
+            Some(owner("gm")),
+            Some(transport.to_owned()),
+            fixed_tools,
+            core,
+            deferral,
+            Arc::new(|| "id".to_owned()),
+        );
+        ledger.lifts_system = false;
+        ledger
+    }
+
+    fn message(text: &str) -> JsonMap {
+        object(&[("role", json!("user")), ("content", json!(text))])
+    }
+
+    /// Five wire messages: three before the journal's two entries.
+    fn frame() -> WireFrame {
+        let mut state = JournalState::fresh("epoch-1", json!(1));
+        state.entries = vec![message("a"), message("b")];
+        WireFrame {
+            wire: ["system", "host", "notes", "a", "b"].map(message).to_vec(),
+            state,
+            record: None,
+            prefix_sha256: String::new(),
+            tool_list: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_shared_ledger_serves_only_a_request_it_was_built_for() {
+        let gm = owner("gm");
+        let wanted = LedgerFit {
+            owner: &gm,
+            transport: Some("anthropic_messages"),
+            lifts_system: false,
+            fixed_tool_list: true,
+            deferral: Some(Deferral::Loader),
+            loader_by_room: false,
+        };
+        let built = ledger("anthropic_messages", true, Some(Deferral::Loader));
+        assert!(wanted.fits(&built));
+        let other = owner("builder");
+        assert!(!LedgerFit { owner: &other, ..wanted }.fits(&built));
+        assert!(!LedgerFit { transport: Some("chat_completions"), ..wanted }.fits(&built));
+        assert!(!LedgerFit { lifts_system: true, ..wanted }.fits(&built));
+        assert!(!LedgerFit { fixed_tool_list: false, ..wanted }.fits(&built));
+        assert!(!LedgerFit { deferral: Some(Deferral::Native), ..wanted }.fits(&built));
+        // The loader-by-room rule starts a ledger undeferred where the catalog fits whole.
+        let undeferred = ledger("anthropic_messages", true, None);
+        assert!(!wanted.fits(&undeferred));
+        assert!(LedgerFit { loader_by_room: true, ..wanted }.fits(&undeferred));
+        assert!(!LedgerFit { loader_by_room: true, ..wanted }.fits(&ledger(
+            "anthropic_messages",
+            true,
+            Some(Deferral::Native)
+        )));
+    }
+
+    #[test]
+    fn the_room_rule_keeps_the_deferral_only_where_the_loader_is_needed() {
+        let core = Some(BTreeSet::from(["roll".to_owned()]));
+        assert_eq!(
+            by_room(true, Some(Deferral::Loader), core.clone()),
+            (Some(Deferral::Loader), core.clone())
+        );
+        assert_eq!(by_room(false, Some(Deferral::Loader), core), (None, None));
+    }
+
+    #[test]
+    fn replayed_thinking_is_held_for_claude_code_and_binding_claude_models() {
+        assert!(enforces_thinking(Some("claude_code"), "opus"));
+        assert!(enforces_thinking(Some("anthropic_messages"), "claude-opus-5-5"));
+        assert!(!enforces_thinking(Some("anthropic_messages"), "claude-haiku-4-5"));
+        assert!(!enforces_thinking(Some("chat_completions"), "claude-opus-5-5"));
+        assert!(!enforces_thinking(None, "claude-opus-5-5"));
+    }
+
+    #[test]
+    fn only_saved_evidence_of_the_journal_kinds_is_read() {
+        let saved = |sequence: i64, kind: SessionMessageKind, record_kind: &str| {
+            sylvia_domain::session::SessionMessage::new(
+                "session-1",
+                sequence,
+                format!("message-{sequence}"),
+                kind,
+                &json!({"kind": record_kind}),
+                None,
+            )
+            .unwrap()
+        };
+        let messages = [
+            saved(1, SessionMessageKind::Evidence, JOURNAL_KIND),
+            saved(2, SessionMessageKind::Evidence, NATIVE_KIND),
+            saved(3, SessionMessageKind::Evidence, "working_context_checkpoint"),
+            saved(4, SessionMessageKind::Talk, JOURNAL_KIND),
+        ];
+        let read: Vec<Json> = journal_records(&messages);
+        assert_eq!(read, vec![json!({"kind": JOURNAL_KIND}), json!({"kind": NATIVE_KIND})]);
+    }
+
+    #[test]
+    fn a_measured_plan_is_reused_only_for_the_same_request() {
+        let projected = vec![message("a")];
+        let tools = vec![json!({"name": "roll"})];
+        let held =
+            Measured { projected: projected.clone(), commits: 2, tools: Some(tools.clone()), frame: frame() };
+        assert!(held.plans(&projected, 2, Some(&tools)));
+        assert!(!held.plans(&[message("b")], 2, Some(&tools)));
+        assert!(!held.plans(&projected, 3, Some(&tools)));
+        assert!(!held.plans(&projected, 2, None));
+    }
+
+    #[test]
+    fn each_commit_counts_once() {
+        let mut shared = SharedLedger { ledger: ledger("claude_code", false, None), commits: 0 };
+        assert_eq!(shared.commit(&frame()), 1);
+        assert_eq!(shared.commit(&frame()), 2);
+        assert_eq!(shared.ledger.state, Some(frame().state));
+    }
+
+    #[test]
+    fn chatgpt_and_claude_code_requests_get_their_own_hooks() {
+        assert_eq!(TransportHook::of(Some("codex_app_server")), TransportHook::AuditRequest);
+        assert_eq!(TransportHook::of(Some("claude_code")), TransportHook::NativeRoute);
+        assert_eq!(TransportHook::of(Some("anthropic_messages")), TransportHook::None);
+        assert_eq!(TransportHook::of(None), TransportHook::None);
+    }
+
+    /// Claude Code's route for a frame, and what its collection callback leaves in the journal
+    /// when the ledger has made `commits` commits by the time the CLI's records arrive.
+    async fn collected(commits: u64) -> (NativeRoute, Option<JsonMap>) {
+        let mut built = ledger("claude_code", false, None);
+        built.state = Some(frame().state);
+        let shared: SessionLedger = Arc::new(Mutex::new(SharedLedger { ledger: built, commits }));
+        let bridge = Arc::new(CheckpointBridge::new());
+        let ids: Arc<dyn Fn() -> String + Send + Sync> = Arc::new(|| "native-1".to_owned());
+        let route = claude_native_route(&shared, &frame(), &bridge, 1, &owner("gm"), &ids).unwrap();
+        let collect = route.on_collected.clone().unwrap();
+        let run = tokio::spawn(collect(NativeCollection {
+            status: "collected",
+            records: vec![json!({"type": "assistant"})],
+            reason: None,
+            answer: None,
+        }));
+        // The owner never accepts the save, so the callback ends once the write is dropped.
+        let write = loop {
+            if let Some(write) = bridge.take() {
+                break write;
+            }
+            tokio::task::yield_now().await;
+        };
+        assert_eq!(write.payload["kind"], json!(NATIVE_KIND));
+        drop(write);
+        run.await.unwrap();
+        let native = lock(&shared).ledger.state.as_ref().unwrap().native.get(&2).cloned();
+        (route, native)
+    }
+
+    #[tokio::test]
+    async fn claude_codes_route_starts_after_the_prefix_and_keeps_only_current_records() {
+        let (route, native) = collected(1).await;
+        assert_eq!((route.stable_count, route.entry_count), (3, 2));
+        assert_eq!(native.as_ref().map(|native| native["status"].clone()), Some(json!("collected")));
+        // A later commit made the collection stale: the journal keeps what it has.
+        let (_, stale) = collected(2).await;
+        assert_eq!(stale, None);
+    }
 
     #[test]
     fn only_a_non_empty_tool_list_offers_tools() {
