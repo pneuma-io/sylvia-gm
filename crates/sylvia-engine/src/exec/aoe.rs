@@ -1,5 +1,5 @@
-//! `runtime/_effect_executor.py`'s `_handle_aoe` and `runtime/_aoe_resolver.py`: which entities
-//! an area of effect reaches, by distance bands or grid squares, and its sub-effects for each.
+//! Area-of-effect effects: which entities an area reaches, by distance bands or grid squares,
+//! and its sub-effects for each.
 
 use super::context::ExecutionContext;
 use super::effects::{execute_effect, iterate};
@@ -14,7 +14,6 @@ fn lookup(table: &[(&str, i64)], key: &str) -> Option<i64> {
     table.iter().find(|(name, _)| *name == key).map(|(_, value)| *value)
 }
 
-/// `AoESpec`.
 struct Spec {
     shape: String,
     size: Value,
@@ -22,9 +21,9 @@ struct Spec {
     filter: Value,
 }
 
-/// `int(value)` as `resolve_aoe` reads a grid coordinate: `Ok(None)` for the `ValueError` and
-/// `TypeError` it suppresses; an infinite float's `OverflowError` and the integer-range refusal
-/// (differences row 5) are raised.
+/// A grid coordinate as an integer: `Ok(None)` for the `ValueError` and `TypeError` that are
+/// suppressed; an infinite float's `OverflowError` and the integer-range refusal
+/// (`differences.md` row 5) are raised.
 fn grid_int(value: &Value) -> Result<Option<i64>, ExecError> {
     Ok(match value {
         Value::Int(number) => Some(*number),
@@ -40,7 +39,7 @@ fn grid_int(value: &Value) -> Result<Option<i64>, ExecError> {
     })
 }
 
-/// `int(size)` for a number, as both resolvers read a numeric size.
+/// A numeric size as an integer, as both resolvers read it.
 fn size_int(value: &Value) -> Result<Option<i64>, ExecError> {
     Ok(match value {
         Value::Int(number) => Some(*number),
@@ -61,8 +60,7 @@ fn lower(value: &Value) -> Result<String, ExecError> {
     }
 }
 
-/// `_resolve_origin(origin, ctx)`: `self` is the `attacker` parameter, by itself or its
-/// `id`/`entity_id`.
+/// `self` is the `attacker` parameter, by itself or its `id`/`entity_id`.
 fn resolve_origin(origin: &str, ctx: &ExecutionContext<'_>) -> Option<Value> {
     if origin != "self" {
         return Some(Value::str(origin));
@@ -76,7 +74,7 @@ fn resolve_origin(origin: &str, ctx: &ExecutionContext<'_>) -> Option<Value> {
     }
 }
 
-/// `state_bridge.get_position(entity_id)`: only a text identity can name an entity.
+/// An entity's position; only a text identity can name an entity.
 fn position(ctx: &ExecutionContext<'_>, id: &Value) -> Option<Dict> {
     let (Some(bridge), Value::Str(id)) = (ctx.state_bridge.as_deref(), id) else { return None };
     match bridge.get_position(id) {
@@ -85,13 +83,12 @@ fn position(ctx: &ExecutionContext<'_>, id: &Value) -> Option<Dict> {
     }
 }
 
-/// `int(x), int(y)` in order: `y` is not read when `x` is suppressed.
+/// `x` then `y` as integers: `y` is not read when `x` is suppressed.
 fn grid_pair(x: &Value, y: &Value) -> Result<Option<(i64, i64)>, ExecError> {
     let Some(x) = grid_int(x)? else { return Ok(None) };
     Ok(grid_int(y)?.map(|y| (x, y)))
 }
 
-/// `resolve_aoe_bands(...)`.
 fn resolve_bands(
     origin_id: &Option<Value>,
     origin_band: &Value,
@@ -125,7 +122,7 @@ fn resolve_bands(
     Ok(hits)
 }
 
-/// `resolve_aoe_grid(...)`: five feet a square.
+/// Five feet a square.
 fn resolve_grid(
     origin_x: i64,
     origin_y: i64,
@@ -163,8 +160,8 @@ fn resolve_grid(
     Ok(hits)
 }
 
-/// `_apply_filter(entity_ids, filter_expr, ctx)`: each entity's fields and `_aoe_target` are
-/// put into the context variables for the filter, then put back.
+/// Each entity's fields and `_aoe_target` are put into the context variables for the filter,
+/// then put back.
 fn apply_filter(
     ids: Vec<String>,
     filter: &Value,
@@ -228,8 +225,8 @@ fn apply_filter(
     Ok(kept)
 }
 
-/// `resolve_aoe(spec, ctx)`: grid squares when most positioned entities have grid coordinates,
-/// otherwise distance bands.
+/// Grid squares when most positioned entities have grid coordinates, otherwise distance
+/// bands.
 fn resolve(spec: &Spec, ctx: &mut ExecutionContext<'_>) -> Result<Vec<String>, ExecError> {
     let origin_id = resolve_origin(&spec.origin, ctx);
     let candidates: Vec<String> = ctx
@@ -253,7 +250,7 @@ fn resolve(spec: &Spec, ctx: &mut ExecutionContext<'_>) -> Result<Vec<String>, E
         positioned.push((id, place));
     }
     if grid.len() as f64 >= positioned.len() as f64 * 0.5 && grid.len() >= 2 {
-        // `_get_origin_grid`.
+        // The origin's grid square.
         let origin = match &origin_id {
             Some(origin) if ctx.state_bridge.is_some() => position(ctx, origin),
             _ => None,
@@ -266,7 +263,7 @@ fn resolve(spec: &Spec, ctx: &mut ExecutionContext<'_>) -> Result<Vec<String>, E
         let hits = resolve_grid(x, y, &spec.shape, &spec.size, &grid)?;
         return apply_filter(hits, &spec.filter, ctx);
     }
-    // `_get_origin_band`.
+    // The origin's band position.
     let (band, band_origin) = match &origin_id {
         Some(origin) if ctx.state_bridge.is_some() => {
             let band = match position(ctx, origin) {
@@ -283,8 +280,8 @@ fn resolve(spec: &Spec, ctx: &mut ExecutionContext<'_>) -> Result<Vec<String>, E
     apply_filter(hits, &spec.filter, ctx)
 }
 
-/// `_handle_aoe`: resolve the area's targets, then run the `do` effects once per target with
-/// the target in the loop variable.
+/// Resolves the area's targets, then runs the `do` effects once per target with the target
+/// in the loop variable.
 pub(crate) fn handle_aoe(
     body: &Value,
     effect: &Dict,
@@ -319,7 +316,7 @@ pub(crate) fn handle_aoe(
     let targets = resolve(&spec, ctx)?;
     for target in targets {
         ctx.vars.insert(as_var.clone(), Value::str(target.as_str()));
-        // Python iterates the sub-effects afresh for each target.
+        // The sub-effects are read afresh for each target.
         for sub in &iterate(&sub_effects)? {
             execute_effect(sub, ctx, host)?;
         }

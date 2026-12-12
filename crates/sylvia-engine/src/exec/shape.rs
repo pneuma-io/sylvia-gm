@@ -1,6 +1,5 @@
-//! `application/package_runtime.py`'s `_validate_shape` over an execution value (the check
-//! `create_entity` runs on a new entity's state). `sylvia_app::package_runtime` has the same
-//! check over loaded YAML.
+//! The shape check `create_entity` runs on a new entity's state. `sylvia_app::package_runtime`
+//! has the same check over loaded YAML.
 
 use super::error::ExecError;
 use crate::expr::value::Value;
@@ -9,8 +8,8 @@ const MAX_RUNTIME_DEPTH: usize = 64;
 const MAX_RUNTIME_NODES: usize = 501_000;
 const MAX_OBJECT_MEMBERS: usize = 25_000;
 
-/// `_validate_shape(value)`: depth, node count, member count and JSON values, in Python's
-/// visiting order. Values are trees, so the recursive-alias case cannot arise.
+/// Depth, node count, member count and JSON values, in the recorded visiting order. Values
+/// are trees, so the recursive-alias case cannot arise.
 pub fn validate_shape(value: &Value) -> Result<(), ExecError> {
     fn visit(item: &Value, depth: usize, nodes: &mut usize) -> Result<(), ExecError> {
         if depth > MAX_RUNTIME_DEPTH {

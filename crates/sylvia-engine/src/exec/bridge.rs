@@ -1,5 +1,5 @@
-//! `application/package_runtime.py`'s `AuthorityMemoryStateBridge`, the non-spatial part: the
-//! mutable package-local view of state one mechanic execution reads and writes.
+//! The authority state bridge, its non-spatial part: the mutable package-local view of state
+//! one mechanic execution reads and writes.
 //!
 //! It lives here, below the application layer, because it is pure in-memory; `sylvia-app`
 //! re-exports it. The spatial methods (`spatial_*`, `record_shot_effect`, the player's
@@ -11,35 +11,26 @@ use std::sync::Arc;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{ParticipantMutation, StateMutation};
 
-/// What the effect handlers and the tool executor ask of state (Python's duck-typed
-/// `state_bridge`).
+/// What the effect handlers and the tool executor ask of state.
 pub trait StateBridge {
-    /// `entity_exists(entity_id)`: `"state"` always exists.
+    /// `"state"` always exists.
     fn entity_exists(&self, entity_id: &str) -> bool;
-    /// `get_entity(entity_id)`: a detached copy; `KeyError` for an unknown ID.
+    /// A detached copy; `KeyError` for an unknown ID.
     fn get_entity(&self, entity_id: &str) -> Result<Value, ExecError>;
-    /// `participant_exists(participant_id)`.
     fn participant_exists(&self, participant_id: &str) -> bool;
-    /// `get_participant(participant_id)`: a detached copy; `KeyError` for an unknown ID.
+    /// A detached copy; `KeyError` for an unknown ID.
     fn get_participant(&self, participant_id: &str) -> Result<Value, ExecError>;
-    /// `get_position(entity_id)`.
     fn get_position(&self, entity_id: &str) -> Option<Value>;
-    /// `read_field(entity_id, field_path)`.
     fn read_field(&self, entity_id: &str, field_path: &str) -> Result<Value, ExecError>;
-    /// `write_field(entity_id, field_path, value)`.
     fn write_field(&mut self, entity_id: &str, field_path: &str, value: Value) -> Result<(), ExecError>;
-    /// `modify_field(entity_id, field_path, delta)`.
     fn modify_field(&mut self, entity_id: &str, field_path: &str, delta: i64) -> Result<i64, ExecError>;
-    /// `create_entity(entity_id, value)`.
     fn create_entity(&mut self, entity_id: &Value, value: &Value) -> Result<(), ExecError>;
-    /// `write_participant_field(participant_id, field_path, value)`.
     fn write_participant_field(
         &mut self,
         participant_id: &str,
         field_path: &str,
         value: Value,
     ) -> Result<(), ExecError>;
-    /// `take_damage(entity_id, amount)`.
     fn take_damage(&mut self, entity_id: &str, amount: i64) -> Result<i64, ExecError> {
         let amount = amount.max(0);
         let Value::Int(hp) = self.read_field(entity_id, "hp")? else {
@@ -50,7 +41,6 @@ pub trait StateBridge {
         Ok(replacement)
     }
 
-    /// `heal(entity_id, amount)`.
     fn heal(&mut self, entity_id: &str, amount: i64) -> Result<i64, ExecError> {
         let (hp, maximum) = (self.read_field(entity_id, "hp")?, self.read_field(entity_id, "max_hp")?);
         let (Value::Int(hp), Value::Int(maximum)) = (hp, maximum) else {
@@ -61,7 +51,6 @@ pub trait StateBridge {
         Ok(replacement)
     }
 
-    /// `add_condition(entity_id, condition)`.
     fn add_condition(&mut self, entity_id: &str, condition: &str) -> Result<(), ExecError> {
         let mut values = match self.read_field(entity_id, "conditions")? {
             Value::List(items) => (*items).clone(),
@@ -74,7 +63,6 @@ pub trait StateBridge {
         self.write_field(entity_id, "conditions", Value::list(values))
     }
 
-    /// `remove_condition(entity_id, condition)`.
     fn remove_condition(&mut self, entity_id: &str, condition: &str) -> Result<(), ExecError> {
         let mut values = match self.read_field(entity_id, "conditions")? {
             Value::List(items) => (*items).clone(),
@@ -87,7 +75,6 @@ pub trait StateBridge {
         self.write_field(entity_id, "conditions", Value::list(values))
     }
 
-    /// `damage_ability(entity_id, ability, amount)`.
     fn damage_ability(&mut self, entity_id: &str, ability: &str, amount: i64) -> Result<i64, ExecError> {
         let path = format!("abilities.{ability}.score");
         let Value::Int(score) = self.read_field(entity_id, &path)? else {
@@ -98,20 +85,18 @@ pub trait StateBridge {
         Ok(replacement)
     }
 
-    /// The live combat dict (`combat_state`), which Python hands to tools by reference.
+    /// The live combat dict, which tools are handed by reference.
     fn combat_mut(&mut self) -> &mut Dict;
-    /// `combat_state`, read only.
+    /// The combat dict, read only.
     fn combat(&self) -> &Dict;
 
-    /// `hasattr(bridge, "spatial_snapshot")`: whether this bridge owns spatial scenes.
+    /// Whether this bridge owns spatial scenes.
     fn supports_spatial(&self) -> bool {
         false
     }
-    /// `spatial_snapshot(scene_path)`.
     fn spatial_snapshot(&mut self, _scene_path: &str) -> Result<Value, ExecError> {
         Err(ExecError::Python { class: "AttributeError", message: "spatial_snapshot".into() })
     }
-    /// `spatial_query(scene_path, operation=..., query=..., snapshot=...)`.
     fn spatial_query(
         &mut self,
         _scene_path: &str,
@@ -121,24 +106,20 @@ pub trait StateBridge {
     ) -> Result<Value, ExecError> {
         Err(ExecError::Python { class: "AttributeError", message: "spatial_query".into() })
     }
-    /// `spatial_mutation(scene_path, request)`.
     fn spatial_mutation(&mut self, _scene_path: &str, _request: &Value) -> Result<Value, ExecError> {
         Err(ExecError::Python { class: "AttributeError", message: "spatial_mutation".into() })
     }
-    /// `register_spatial_private_variable(name)`.
     fn register_spatial_private_variable(&mut self, _name: &str) {}
-    /// `register_state_parameter(name, source)`.
     fn register_state_parameter(&mut self, _name: &str, _source: &str) {}
-    /// `register_spatial_aggregate(name, source)`.
     fn register_spatial_aggregate(&mut self, _name: &str, _source: &Value) {}
-    /// `record_shot_effect(request)`; a bridge without one ignores shots.
+    /// Records a shot effect; a bridge without one ignores shots.
     fn record_shot_effect(&mut self, _request: &Value) -> Result<(), ExecError> {
         Ok(())
     }
 }
 
-/// `_mutable_json(value)`: mappings to `dict` with `str` keys, sequences to `list`, the rest
-/// as is. Dice results stay objects.
+/// Mappings to dicts with text keys, sequences to lists, the rest as is. Dice results stay
+/// objects.
 pub fn mutable_json(value: &Value) -> Value {
     match value {
         Value::Dict(map) => {
@@ -149,8 +130,8 @@ pub fn mutable_json(value: &Value) -> Value {
     }
 }
 
-/// `_json_safe(value)` as `mutations()` applies it: dataclasses as their fields, finite numbers,
-/// text keys. A failure is Python's `PackageRuntimeError`.
+/// A value made JSON-safe as `mutations()` applies it: dataclass objects as their fields,
+/// finite numbers, text keys. A failure is a `PackageRuntimeError`.
 pub fn json_safe(value: &Value) -> Result<Json, ExecError> {
     Ok(match value {
         Value::None => Json::Null,
@@ -182,7 +163,7 @@ pub fn json_safe(value: &Value) -> Result<Json, ExecError> {
     })
 }
 
-/// `dataclasses.asdict(object)`.
+/// An object as a dict of its fields.
 fn object_as_dict(object: &Object) -> Value {
     Value::dict(
         object
@@ -205,7 +186,6 @@ fn object_as_dict(object: &Object) -> Value {
     )
 }
 
-/// `_nested_get(value, path)`.
 pub fn nested_get(value: &Value, path: &str) -> Value {
     if path.is_empty() {
         return value.clone();
@@ -220,7 +200,7 @@ pub fn nested_get(value: &Value, path: &str) -> Value {
     current
 }
 
-/// `_nested_set(value, path, replacement)`: missing or non-dict steps become new dicts.
+/// Sets a nested value; missing or non-dict steps become new dicts.
 pub fn nested_set(value: &mut Dict, path: &str, replacement: Value) -> Result<(), ExecError> {
     if path.is_empty() {
         return Err(ExecError::package_runtime("Runtime state writes require a field path"));
@@ -239,7 +219,6 @@ pub fn nested_set(value: &mut Dict, path: &str, replacement: Value) -> Result<()
     Ok(())
 }
 
-/// `AuthorityMemoryStateBridge(namespace, authority_state, participants)`.
 #[derive(Debug)]
 pub struct MemoryStateBridge {
     pub namespace: String,
@@ -255,7 +234,7 @@ pub struct MemoryStateBridge {
 }
 
 impl MemoryStateBridge {
-    /// `authority_state` holds `"{namespace}.state"`, `".entities"` and `".combat"`.
+    /// Holds `"{namespace}.state"`, `".entities"` and `".combat"`.
     pub fn new(
         namespace: &str,
         authority_state: &Dict,
@@ -324,13 +303,13 @@ impl MemoryStateBridge {
         &mut self.spatial
     }
 
-    /// `_spatial_engine(scene_path)`'s read: the scene's field in package state, as a mapping.
+    /// The scene's field in package state, as a mapping.
     pub fn scene_at(&self, scene_path: &str) -> Result<Json, ExecError> {
         let field = super::spatial_bridge::scene_field(scene_path)?;
         super::spatial_bridge::scene_value(&self.read_field("state", field)?)
     }
 
-    /// `mutations()`: each changed root as one `StateMutation`, in state, entities, combat order.
+    /// Each changed root as one `StateMutation`, in state, entities, combat order.
     pub fn mutations(&self) -> Result<Vec<StateMutation>, ExecError> {
         let mut changed = Vec::new();
         for (key, before, after) in [
@@ -350,7 +329,7 @@ impl MemoryStateBridge {
         Ok(changed)
     }
 
-    /// `participant_mutations()`: each changed participant's `data`.
+    /// Each changed participant's `data`.
     pub fn participant_mutations(&self) -> Result<Vec<ParticipantMutation>, ExecError> {
         let mut changed = Vec::new();
         for (participant_id, participant) in &self.participants {
@@ -373,7 +352,7 @@ impl MemoryStateBridge {
     }
 }
 
-/// `re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", entity_id)`.
+/// An ASCII letter or digit, then up to 127 letters, digits, `_`, `.`, `:` or `-`.
 fn entity_identity(text: &str) -> bool {
     let mut chars = text.chars();
     chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
@@ -434,7 +413,7 @@ impl StateBridge for MemoryStateBridge {
             _ => return Err(ExecError::package_runtime("Runtime numeric mutation targeted a non-number")),
         };
         self.write_field(entity_id, field_path, replacement.clone())?;
-        // `int(replacement)`.
+        // Truncated to an integer.
         match replacement {
             Value::Int(value) => Ok(value),
             Value::Float(value) => super::error::float_to_int(value),
@@ -517,7 +496,7 @@ impl StateBridge for MemoryStateBridge {
         let query = super::spatial_bridge::input_json(query)?;
         let scene = self.scene_at(scene_path)?;
         let Json::Object(query) = query else { unreachable!("a dict") };
-        // Python checks the snapshot reference after opening the scene's engine.
+        // The snapshot reference is checked after the scene's engine opens.
         let snapshot = match snapshot {
             Value::None => Json::Null,
             Value::Dict(_) => super::spatial_bridge::input_json(snapshot)?,

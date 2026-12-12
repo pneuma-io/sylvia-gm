@@ -1,9 +1,9 @@
-//! `runtime/_procedure_executor.py`: running the procedures a trigger names.
+//! Running the procedures a trigger names.
 //!
 //! As the package runtime runs them: a trigger from a tool starts at depth 0 against the
 //! bridge's combat state; a trigger from a procedure step goes one level deeper against that
 //! procedure's combat state. Tools a procedure calls get a copy of its combat state and no
-//! package choice control, as `_make_nested_executor` gives them.
+//! package choice control.
 
 use super::bridge::StateBridge;
 use super::context::{Combat, ExecutionContext, Extras, NestedMode, ProcedureExecutor};
@@ -15,10 +15,8 @@ use crate::expr::value::{py_eq, Dict, Object, Value};
 use crate::expr::ExecutionBudget;
 use std::sync::Arc;
 
-/// `MAX_PROCEDURE_DEPTH`.
 pub const MAX_PROCEDURE_DEPTH: usize = 10;
 
-/// `ProcedureResult`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProcedureResult {
     pub procedure_name: String,
@@ -43,7 +41,7 @@ impl ProcedureResult {
         }
     }
 
-    /// The dataclass as a value, for `store_as`.
+    /// The result as a value, for `store_as`.
     pub fn to_value(&self) -> Value {
         Value::Object(Arc::new(Object {
             class: "ProcedureResult",
@@ -103,7 +101,7 @@ fn contains(step: &Value, name: &str) -> Result<bool, ExecError> {
     }
 }
 
-/// `_step_references_missing_entity(step, ctx, state_bridge)`.
+/// Whether a step names an entity the context cannot find.
 fn references_missing_entity(step: &Value, ctx: &ExecutionContext<'_>) -> Result<bool, ExecError> {
     let bridge = ctx.state_bridge.as_deref();
     if contains(step, "set")? {
@@ -146,7 +144,7 @@ fn references_missing_entity(step: &Value, ctx: &ExecutionContext<'_>) -> Result
     Ok(false)
 }
 
-/// `_inject_flags_into_context(ctx, state_bridge)`: active `_campaign` flags, any failure ignored.
+/// Active `_campaign` flags into the context, any failure ignored.
 fn inject_flags(ctx: &mut ExecutionContext<'_>) {
     let Some(bridge) = ctx.state_bridge.as_deref() else { return };
     if let Ok(Value::Dict(flags)) = bridge.read_field("_campaign", "flags") {
@@ -158,7 +156,7 @@ fn inject_flags(ctx: &mut ExecutionContext<'_>) {
     }
 }
 
-/// `combat_state or {}`: an empty combat dict is replaced by a new one.
+/// An empty or absent combat dict is replaced by a new one.
 fn combat_or_new(combat: &Combat, bridge: Option<&dyn StateBridge>) -> (Combat, bool) {
     let current = match (combat, bridge) {
         (Combat::Own(map), _) => map.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
@@ -182,7 +180,7 @@ pub struct TriggerCall<'a, 'b> {
     pub depth: usize,
 }
 
-/// `trigger_procedure(trigger_name, ..., context=..., combat_state=..., budget=..., _depth=...)`.
+/// Runs a trigger's procedures.
 pub fn trigger_procedure(
     trigger_name: &str,
     context: &Dict,

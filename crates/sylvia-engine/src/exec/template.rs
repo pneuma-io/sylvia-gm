@@ -1,10 +1,10 @@
-//! `runtime/_template_resolver.py`: `{field.path}` interpolation against the context.
+//! `{field.path}` interpolation against the context.
 
 use super::context::ExecutionContext;
 use crate::expr::value::{Dict, Value};
 
 /// A placeholder's path, `[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*`, if `text` is
-/// exactly one (the `re.fullmatch` of `resolve_params`).
+/// exactly one.
 fn placeholder_path(text: &str) -> bool {
     !text.is_empty()
         && text.split('.').all(|part| {
@@ -14,8 +14,8 @@ fn placeholder_path(text: &str) -> bool {
         })
 }
 
-/// `str(value)` as a template shows it: scalar sequences as comma-separated text (`"none"` when
-/// empty), everything else as Python's `str()`.
+/// A value as a template shows it: scalar sequences as comma-separated text (`"none"` when
+/// empty), everything else as its display text.
 fn shown(value: &Value) -> String {
     if let Some(items) = value.sequence() {
         if items.iter().all(|item| {
@@ -28,9 +28,9 @@ fn shown(value: &Value) -> String {
     value.to_str()
 }
 
-/// `resolve_template(template, context)`: each `{path}` replaced by its value, left as is when
-/// the value is `None`. Python's `re.sub` scans left to right without overlaps, so a `{` that
-/// opens no valid placeholder is skipped one character at a time.
+/// Each `{path}` replaced by its value, left as is when the value is `None`. Matches are
+/// found left to right without overlaps, so a `{` that opens no valid placeholder is skipped
+/// one character at a time.
 pub fn resolve_template(template: &str, context: &ExecutionContext<'_>) -> String {
     let mut out = String::with_capacity(template.len());
     let mut rest = template;
@@ -60,8 +60,8 @@ pub fn resolve_template(template: &str, context: &ExecutionContext<'_>) -> Strin
     out
 }
 
-/// `resolve_params(params, context)`: an exact `{path}` keeps the value's type, other text is
-/// interpolated, and non-text values pass through.
+/// An exact `{path}` keeps the value's type, other text is interpolated, and non-text values
+/// pass through.
 pub fn resolve_params(params: &Dict, context: &ExecutionContext<'_>) -> Dict {
     params
         .iter()
