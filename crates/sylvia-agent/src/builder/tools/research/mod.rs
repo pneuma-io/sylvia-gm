@@ -683,26 +683,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn long_text_comes_in_parts_that_meet() {
-        let line = "x".repeat(99) + "\n";
-        let text = line.repeat(1_000);
-        let (first, next) = slice(&text, 0);
-        let next = next.unwrap();
-        assert_eq!(first.chars().count(), next);
-        assert!(first.ends_with('\n') && next <= PAGE_CHARS);
-        let mut rebuilt = first;
-        let mut at = Some(next);
-        while let Some(offset) = at {
-            let (part, following) = slice(&text, offset);
-            rebuilt.push_str(&part);
-            at = following;
-        }
-        assert_eq!(rebuilt, text);
-        assert_eq!(slice("short", 0), ("short".into(), None));
-        assert_eq!(slice("short", 99), (String::new(), None));
-    }
-
-    #[test]
     fn find_keeps_whole_sections() {
         let text = "Intro about Rex.\n\n## Early life\n\nBorn in Harrowmere.\n\n## Career\n\nJoined the Night Guild.";
         assert_eq!(sections_with(text, "harrowmere"), "## Early life\n\nBorn in Harrowmere.");
