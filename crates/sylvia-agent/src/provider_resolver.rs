@@ -1,14 +1,12 @@
-//! `agent/_provider_resolver.py`: durable session identities resolved to configured providers
-//! inside the owner.
+//! Durable session identities resolved to configured providers inside the owner.
 //!
 //! Credentials never cross the owner protocol. The ordinary configuration is loaded with dotenv
 //! discovery off and credentials sealed, and only the provider the session record names is built.
 //! There is no fallback chain and no guessed substitute model.
 //!
-//! Two pieces live in services not ported yet, so the caller supplies them as [`RuntimeHooks`]:
-//! the ChatGPT account's saved-model refresh (`refresh_saved_subscription_reasoning`) and local
-//! model discovery (`discover_provider_models`). Providers are built through the registry's
-//! [`ProviderFactory`].
+//! Two pieces live in other services, so the caller supplies them as [`RuntimeHooks`]: the
+//! ChatGPT account's saved-model refresh and local model discovery. Providers are built through
+//! the registry's [`ProviderFactory`].
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -40,7 +38,7 @@ use sylvia_provider::types::{transport, ModelInfo};
 const LOCAL_PROVIDER_MODES: [&str; 2] = ["local", "ollama"];
 const OPENCODE_PRESETS: [&str; 2] = ["opencode_go", "opencode_zen"];
 
-/// `_MODEL_FIELDS`.
+/// The fields a configured model row may hold.
 const MODEL_FIELDS: [&str; 30] = [
     "id",
     "name",
@@ -122,8 +120,8 @@ impl From<DomainError> for ResolverError {
 }
 
 impl ResolverError {
-    /// The owner's reply: `ConfigError` and `ValueError` are `command_rejected`; any other
-    /// exception is `internal_error` with its class.
+    /// The owner's reply: a configuration or value refusal is `command_rejected`; any other
+    /// failure is `internal_error` with its class.
     pub fn into_coded(self) -> CodedError {
         match self {
             Self::Config(failure) => failure.coded(),
@@ -137,8 +135,7 @@ fn config_error(message: impl Into<String>) -> ResolverError {
     ResolverError::Config(ConfigFailure::Config(message.into()))
 }
 
-/// `discover_provider_models(config_path, provider_id=..., preset_id=..., base_url=...,
-/// credential=None, query=..., limit=100)`.
+/// One local model discovery request, made without a credential.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalDiscovery<'a> {
     pub config_path: &'a Path,
@@ -151,11 +148,11 @@ pub struct LocalDiscovery<'a> {
 
 /// The services the resolver calls that live elsewhere.
 pub trait RuntimeHooks: Send + Sync {
-    /// `refresh_saved_subscription_reasoning(storage_root)`: whether the ChatGPT account's
-    /// saved models were refreshed (the configuration is then read again).
+    /// Whether the ChatGPT account's saved models were refreshed (the configuration is then read
+    /// again).
     fn refresh_subscription_reasoning(&self, storage_root: &Path) -> bool;
 
-    /// `discover_provider_models(...)`: the reply (a `dict` with `models`), or its failure.
+    /// The discovery reply (a map with `models`), or its failure.
     fn discover_local_models<'a>(
         &'a self,
         request: LocalDiscovery<'a>,
@@ -163,7 +160,7 @@ pub trait RuntimeHooks: Send + Sync {
 }
 
 /// Where the configuration comes from: the shipped defaults, this platform's credential
-/// protection, and `os.environ`.
+/// protection, and the process environment.
 #[derive(Clone)]
 pub struct ResolverSources {
     pub default_config: PathBuf,
@@ -171,7 +168,7 @@ pub struct ResolverSources {
     pub env: Environment,
 }
 
-/// `Path(path).resolve()` for a settings file: links followed, without Windows' `\\?\`.
+/// A settings file's absolute path: links followed, without Windows' `\\?\`.
 fn resolve_path(path: &Path) -> PathBuf {
     let canonical = std::fs::canonicalize(path).ok().or_else(|| {
         let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
@@ -186,17 +183,17 @@ fn resolve_path(path: &Path) -> PathBuf {
     }
 }
 
-/// `row.get(key)`: `None` when the key is absent.
+/// A row's field; `None` when the key is absent.
 fn field<'a>(row: &'a Data, key: &str) -> Option<&'a Data> {
     row.get_str(key)
 }
 
-/// `value` is a Python `None` (or absent).
+/// The value is absent or null.
 fn is_none(value: Option<&Data>) -> bool {
     matches!(value, None | Some(Data::None))
 }
 
-/// `_required_model_text(value, field=..., limit=...)`.
+/// A required text field: non-empty, trimmed, at most `limit` characters, no control characters.
 fn required_model_text(value: Option<&Data>, name: &str, limit: usize) -> Result<String, ResolverError> {
     let text = match value {
         Some(Data::Str(text)) if !text.is_empty() && text::strip(text) == text.as_str() => text,
@@ -208,7 +205,7 @@ fn required_model_text(value: Option<&Data>, name: &str, limit: usize) -> Result
     Ok(text.clone())
 }
 
-/// `_bounded_model_integer(value, field=..., minimum=..., maximum=...)`.
+/// A required integer field within `minimum..=maximum`.
 fn bounded_model_integer(
     value: Option<&Data>,
     name: &str,
@@ -224,7 +221,8 @@ fn bounded_model_integer(
     Ok(*value)
 }
 
-/// `_optional_model_integer(value, field=..., minimum=..., maximum=...)`.
+/// An optional integer field: absent, null or empty text is unset; otherwise within
+/// `minimum..=maximum`.
 fn optional_model_integer(
     value: Option<&Data>,
     name: &str,
@@ -242,7 +240,7 @@ fn optional_window(value: Option<&Data>, name: &str) -> Result<Option<i64>, Reso
     optional_model_integer(value, name, 512, 10_000_000)
 }
 
-/// `_capacity_source(value, fallback=...)`.
+/// A known context-capacity source, or `fallback`.
 fn capacity_source<'a>(value: Option<&'a Data>, fallback: &'a str) -> &'a str {
     match value.and_then(Data::as_str) {
         Some(text) if CONTEXT_CAPACITY_SOURCES.contains(&text) => text,
@@ -250,7 +248,7 @@ fn capacity_source<'a>(value: Option<&'a Data>, fallback: &'a str) -> &'a str {
     }
 }
 
-/// `row.get("transport") not in ("codex_app_server", "claude_code")`.
+/// The row's transport is not a runtime Sylvia drives (the ChatGPT or Claude Code runtime).
 fn not_runtime_managed(row: &Data) -> bool {
     !matches!(
         field(row, "transport").and_then(Data::as_str),
@@ -273,7 +271,8 @@ fn observed(value: Option<&Data>) -> Option<&str> {
     value.and_then(Data::as_str)
 }
 
-/// `_configured_provider_models(provider_key, definition, known_catalog)`.
+/// The models one enabled provider offers: its configured rows, or the built-in catalogue's
+/// entries for it.
 pub fn configured_provider_models(
     provider_key: &str,
     definition: &ProviderDef,
@@ -478,25 +477,24 @@ pub fn configured_provider_models(
 /// What one configuration offers.
 struct State {
     registry: ProviderRegistry,
-    /// `_configured_providers`.
+    /// The providers whose connection is already unlocked.
     configured: HashSet<String>,
 }
 
-/// `ConfiguredProviderResolver`: one session resolved through enabled, owner-local provider
-/// configuration.
+/// One session resolved through enabled, owner-local provider configuration.
 pub struct ConfiguredProviderResolver {
     state: Mutex<State>,
     enabled: Vec<String>,
     model_providers: Vec<(String, String)>,
-    /// `subscription_models`: the ChatGPT subscription models offered, by runtime model id.
+    /// The ChatGPT subscription models offered, by runtime model id.
     pub subscription_models: HashSet<String>,
-    /// `claude_code_models`: the same for the Claude subscription.
+    /// The same for the Claude subscription.
     pub claude_code_models: HashSet<String>,
     definitions: Vec<(String, ProviderDef)>,
     user_config_path: Option<PathBuf>,
     capability_registry: ModelCapabilityRegistry,
     seal: Arc<dyn Seal + Send + Sync>,
-    /// `os.environ` for `${VAR}` references inside sealed credentials.
+    /// The environment for `${VAR}` references inside sealed credentials.
     env: Environment,
     hooks: Arc<dyn RuntimeHooks>,
 }
@@ -506,8 +504,8 @@ fn load(sources: &ResolverSources, path: Option<&Path>) -> Result<SylviaGMConfig
 }
 
 impl ConfiguredProviderResolver {
-    /// `ConfiguredProviderResolver(user_config_path, model_capability_registry=...)`. `None`
-    /// for the registry is `EMPTY_MODEL_CAPABILITY_REGISTRY`.
+    /// A resolver over the shipped defaults and `user_config_path`. With no registry, no model
+    /// has recorded capabilities.
     pub fn new(
         sources: &ResolverSources,
         user_config_path: Option<&Path>,
@@ -551,7 +549,7 @@ impl ConfiguredProviderResolver {
                 enabled.push(provider_key.clone());
             }
         }
-        // `{model.id: model.provider_key ...}`: the last entry for an id wins.
+        // Each model id's provider: the last entry for an id wins.
         let mut model_providers: Vec<(String, String)> = Vec::new();
         for model in &catalog {
             match model_providers.iter_mut().find(|(id, _)| *id == model.id) {
@@ -568,7 +566,6 @@ impl ConfiguredProviderResolver {
         };
         let subscription_models = runtime_ids(transport::CODEX_APP_SERVER);
         let claude_code_models = runtime_ids(transport::CLAUDE_CODE);
-        // `ProviderRegistry(catalog=[])` would fall back to the built-in catalogue.
         let registry = ProviderRegistry::new(catalog, factory);
         Ok(Self {
             state: Mutex::new(State { registry, configured: HashSet::new() }),
@@ -593,8 +590,7 @@ impl ConfiguredProviderResolver {
         self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// `_configure_selected_provider(provider_key)`: unlock a selected connection once; a
-    /// failure does not disable other connections.
+    /// Unlocks a selected connection once; a failure does not disable other connections.
     fn configure_selected_provider(
         &self,
         state: &mut State,
@@ -630,8 +626,7 @@ impl ConfiguredProviderResolver {
         Ok(())
     }
 
-    /// `_refresh_local_runtime_capacity(model, definition)`: a fresh local runtime observation
-    /// for this GM admission, written into the catalogue entry.
+    /// A fresh local runtime observation for this GM admission, written into the catalogue entry.
     async fn refresh_local_runtime_capacity(
         &self,
         model: &ModelInfo,
@@ -727,7 +722,7 @@ impl ConfiguredProviderResolver {
         Ok(declared_max)
     }
 
-    /// `model_choices()`: configured catalogue choices without connection details or credentials.
+    /// The configured catalogue choices, without connection details or credentials.
     pub fn model_choices(&self) -> Result<Vec<Json>, ResolverError> {
         let state = self.lock();
         let mut enabled: Vec<&str> = self.enabled.iter().map(String::as_str).collect();
@@ -810,7 +805,7 @@ impl ConfiguredProviderResolver {
         Ok(Json::Object(pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()))
     }
 
-    /// `__call__(session)`: exactly the configured provider and model the session names.
+    /// Exactly the configured provider and model the session names.
     pub async fn resolve(&self, session: &SessionRecord) -> Result<Arc<dyn Provider>, ResolverError> {
         let fields = session.fields();
         let rejected = |message: &str| {

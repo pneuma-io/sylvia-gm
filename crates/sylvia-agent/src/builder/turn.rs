@@ -21,7 +21,6 @@ use super::plan_tools::{
     campaign_plan_tools, creation_subflow_completion_tool, OwnerCheck, PlanAuthoritySource, PlanPublisher,
 };
 use super::prompt::{builder_prompt, creation_subflow_purpose, effective_tracked_skill};
-use super::rejected;
 use super::ruleset_tools::{ruleset_draft_check_tool, ruleset_test_tool, Cancelled};
 use super::runner::{AgentRunner, RunnerOptions, StreamEvent, StreamEventKind, TurnError};
 use super::skills::{builder_skill_references, load_builder_skill};
@@ -33,8 +32,10 @@ use super::source_tools::{
 use super::title::{title_instruction, FirstReplyTitle};
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use crate::native_continuation::requires_reasoning_with_tools;
+use crate::refusals::rejected;
 use crate::session_loop::provider::{SessionEvents, SessionProviderError};
 use crate::session_loop::{ProviderControl, ProviderEvent};
+use crate::tool_reply::Reply;
 use crate::working_context::{history_tool, CheckpointBridge, WorkingContextOptions, WorkingContextProvider};
 use indexmap::IndexMap;
 use std::future::Future;
@@ -48,30 +49,20 @@ use sylvia_domain::package_library::ParticipantArtifactDeclaration;
 use sylvia_domain::session::{SessionContext, SessionMessageKind, SessionStatus, BUILDER_SKILLS};
 use sylvia_provider::Provider;
 
-/// A tool's exact definition with a stand-in handler that answers `rust_port_pending`.
-fn pending_tool(definition: &Json) -> CodedResult<ToolSpec> {
-    let name = definition["function"]["name"].as_str().unwrap_or_default().to_owned();
-    let handler: ToolHandler = Arc::new(move |_params: &JsonMap| {
-        Ok(serde_json::json!({
-            "success": false, "error_code": "rust_port_pending", "error": format!("not yet ported: {name}"),
-        }))
-    });
-    ToolSpec::from_openai_schema(definition, handler, &[ToolsetName::BUILDER_TOOLS])
-}
-
-/// An exported tool with a stand-in handler, for tests that need only its definition.
+/// An exported tool's exact definition with a handler that refuses every call, for tests that
+/// need only the definition.
 pub fn exported_tool(name: &str) -> CodedResult<ToolSpec> {
-    pending(name)
-}
-
-fn pending(name: &str) -> CodedResult<ToolSpec> {
-    pending_tool(definition(name))
+    let refusal = format!("{name} is offered by definition only");
+    let handler: ToolHandler = Arc::new(move |_params: &JsonMap| Ok(Reply::error(refusal.clone()).into()));
+    ToolSpec::from_openai_schema(definition(name), handler, &[ToolsetName::BUILDER_TOOLS])
 }
 
 /// A tracked skill's full instructions, only after Builder selects one by name.
 pub fn builder_skill_loader_tool() -> CodedResult<ToolSpec> {
     let handler: ToolHandler = Arc::new(|params: &JsonMap| {
-        let refused = |code: &str| serde_json::json!({"success": false, "status": "rejected", "code": code});
+        let refused = |code: &str| {
+            Json::from(Reply::refused(vec![("status", "rejected".into()), ("code", code.into())]))
+        };
         let keys_ok =
             params.contains_key("name") && params.keys().all(|key| key == "name" || key == "reference");
         let name = params.get("name").and_then(Json::as_str).filter(|name| BUILDER_SKILLS.contains(name));
@@ -91,7 +82,6 @@ pub fn builder_skill_loader_tool() -> CodedResult<ToolSpec> {
             return Ok(refused("skill_reference_unavailable"));
         };
         let mut result = JsonMap::new();
-        result.insert("success".into(), Json::Bool(true));
         result.insert("status".into(), Json::from("loaded"));
         result.insert("name".into(), Json::from(name));
         result.insert("sha256".into(), Json::from(sha256_hex(loaded.text.as_bytes())));
@@ -101,7 +91,7 @@ pub fn builder_skill_loader_tool() -> CodedResult<ToolSpec> {
         if let Some(reference) = reference {
             result.insert("reference".into(), Json::from(reference));
         }
-        Ok(Json::Object(result))
+        Ok(Reply::Done(result).into())
     });
     ToolSpec::from_openai_schema(definition("load_builder_skill"), handler, &[ToolsetName::BUILDER_TOOLS])
 }
