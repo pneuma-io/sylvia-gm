@@ -1,76 +1,94 @@
 //! Running a session: submitting input, starting the DM, steering, stopping and retrying a turn,
-//! and the narration stream commands. Python: `interfaces/commands/sessions.py`.
+//! and the narration stream commands.
 
-use super::common::{campaign_loop, config_json, protocol, take_next_reply_leftover, MAX_USER_TEXT_CHARS};
+use super::common::{campaign_loop, config_json, take_next_reply_leftover, MAX_USER_TEXT_CHARS};
 use super::model_settings::{selection_from_reference, switch_session_model};
-use crate::commands::params::optional_nonnegative_int;
+use crate::commands::params::{field, params, protocol, store_error, Later, Param};
 use crate::dispatch_types::DispatchContext;
 use crate::leases::StreamAttachment;
 use std::sync::Arc;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_provider::config::Data;
 
-/// `handle_steer_session`: one steering message for the session's live run. With no live run
-/// the loop refuses it (`Agent session has no active provider work`).
-pub async fn handle_steer_session(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let steering_text = crate::commands::params::required(params, "text")?;
-    if sylvia_base::text::len(&steering_text) > MAX_USER_TEXT_CHARS {
-        return Err(protocol("text exceeds the session steering limit"));
+/// Steering text within the session input limit.
+pub(crate) struct SteeringText(String);
+
+impl Param for SteeringText {
+    fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
+        let text = String::read(value, key)?;
+        if sylvia_base::text::len(&text) > MAX_USER_TEXT_CHARS {
+            return Err(protocol(&format!("{key} exceeds the session steering limit")));
+        }
+        Ok(Self(text))
     }
-    let session_id = crate::commands::params::required(params, "session_id")?;
-    let message_id = crate::commands::params::required(params, "message_id")?;
-    campaign_loop(ctx)?.steer(&session_id, &steering_text, &message_id).await?;
+}
+
+params! {
+    pub(crate) struct SteerSession { text: SteeringText, session_id: String, message_id: String }
+}
+
+/// One steering message for the session's live run. With no live run the loop refuses it
+/// (`Agent session has no active provider work`).
+pub(crate) async fn handle_steer_session(ctx: &DispatchContext, p: SteerSession) -> CodedResult<Json> {
+    campaign_loop(ctx)?.steer(&p.session_id, &p.text.0, &p.message_id).await?;
     let mut reply = JsonMap::new();
     reply.insert("status".into(), "accepted".into());
     Ok(Json::Object(reply))
 }
 
-/// `handle_interrupt_stream`: `ctx.bus.interrupt_stream(campaign_id, attempt_id)`, which is the
-/// supervisor's `interrupt_narration` (the owner interrupts the attempt, then the lease is
-/// released). The owner process registers no stream sinks, so none is dropped.
-pub async fn handle_interrupt_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
-    let interruption = ctx.leases.interrupt_narration(&campaign_id, &attempt_id).await?;
+params! {
+    pub(crate) struct InterruptStream { campaign_id: String, attempt_id: String }
+}
+
+/// Interrupt the attempt, then release its lease.
+pub(crate) async fn handle_interrupt_stream(ctx: &DispatchContext, p: InterruptStream) -> CodedResult<Json> {
+    let interruption = ctx.leases.interrupt_narration(&p.campaign_id, &p.attempt_id).await?;
     Ok(crate::owner_json::interruption_value(&interruption))
 }
 
-/// `handle_disconnect_stream`: `{"disconnect_deadline": supervisor.signal_disconnect(...,
-/// expected_generation=...)}`, the generation required.
-pub async fn handle_disconnect_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
-    let generation = crate::commands::params::required_nonnegative_int(params, "attachment_generation")?;
-    let deadline = ctx.leases.signal_disconnect(&campaign_id, &attempt_id, Some(generation)).await?;
+params! {
+    pub(crate) struct DisconnectStream { campaign_id: String, attempt_id: String, attachment_generation: i64 }
+}
+
+/// `{"disconnect_deadline"}` for the given attachment generation.
+pub(crate) async fn handle_disconnect_stream(
+    ctx: &DispatchContext,
+    p: DisconnectStream,
+) -> CodedResult<Json> {
+    let deadline =
+        ctx.leases.signal_disconnect(&p.campaign_id, &p.attempt_id, Some(p.attachment_generation)).await?;
     let mut reply = JsonMap::new();
     reply.insert("disconnect_deadline".into(), crate::owner_json::float_value(deadline)?);
     Ok(Json::Object(reply))
 }
 
-/// `handle_stream_heartbeat`: the supervisor's `heartbeat_narration`, which renews a tracked
-/// renderer attachment lease. A beat before the attempt is admitted or after it has ended is
-/// answered with its [`unattached_value`].
-pub async fn handle_stream_heartbeat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
-    let generation = optional_nonnegative_int(params, "attachment_generation")?;
-    match ctx.leases.heartbeat_narration(&campaign_id, &attempt_id, generation).await? {
+params! {
+    pub(crate) struct StreamHeartbeat {
+        campaign_id: String, attempt_id: String, attachment_generation: Option<i64>,
+    }
+}
+
+/// Renew a tracked renderer attachment lease. A beat before the attempt is admitted or after it
+/// has ended is answered with its [`unattached_value`].
+pub(crate) async fn handle_stream_heartbeat(ctx: &DispatchContext, p: StreamHeartbeat) -> CodedResult<Json> {
+    match ctx.leases.heartbeat_narration(&p.campaign_id, &p.attempt_id, p.attachment_generation).await? {
         StreamAttachment::Attached((deadline, generation)) => attachment_value(deadline, generation),
         StreamAttachment::Pending => Ok(unattached_value(None)),
         StreamAttachment::Ended(outcome) => Ok(unattached_value(Some(&outcome))),
     }
 }
 
-/// `handle_reconnect_stream`: `bus.reconnect_stream(...)`, the supervisor's
-/// `reconnect_narration` as a `ReconnectedStream` (the canonical replay and the next attachment
-/// generation). Its listener ignores the replayed provisional tokens. A reconnect after the
-/// attempt has ended is answered with its [`unattached_value`].
-pub async fn handle_reconnect_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
-    let acknowledged = crate::commands::params::required_nonnegative_int(params, "acknowledged_sequence")?;
-    let generation = crate::commands::params::required_nonnegative_int(params, "attachment_generation")?;
-    match ctx.leases.reconnect_narration(&campaign_id, &attempt_id, acknowledged, Some(generation)).await? {
+params! {
+    pub(crate) struct ReconnectStream {
+        campaign_id: String, attempt_id: String, acknowledged_sequence: i64, attachment_generation: i64,
+    }
+}
+
+/// The canonical replay and the next attachment generation. The replayed provisional tokens are
+/// ignored. A reconnect after the attempt has ended is answered with its [`unattached_value`].
+pub(crate) async fn handle_reconnect_stream(ctx: &DispatchContext, p: ReconnectStream) -> CodedResult<Json> {
+    let (generation, acknowledged) = (Some(p.attachment_generation), p.acknowledged_sequence);
+    match ctx.leases.reconnect_narration(&p.campaign_id, &p.attempt_id, acknowledged, generation).await? {
         StreamAttachment::Attached((replay, generation)) => {
             crate::owner_json::reconnected_stream_value(&replay, generation)
         }
@@ -96,8 +114,8 @@ pub(crate) fn unattached_value(ended: Option<&str>) -> Json {
     }
 }
 
-/// `_admitted_dm_campaign_plan(owner, campaign_id=..., session_id=...)`: the DM session's
-/// admitted Plan text and structured Plan, from the latest adventure descended from its handoff.
+/// The DM session's admitted Plan text and structured Plan, from the latest adventure descended from its
+/// handoff.
 async fn admitted_dm_campaign_plan(
     ctx: &DispatchContext,
     campaign_id: &str,
@@ -106,22 +124,13 @@ async fn admitted_dm_campaign_plan(
     let suffix = &sylvia_base::hash::sha256_hex(campaign_id.as_bytes())[..24];
     let (plan_id, handoff_id) = (format!("campaign-plan-{suffix}"), format!("builder-dm-handoff-{suffix}"));
     let admitted = || CodedError::rejected("DM session requires an admitted Builder campaign plan");
-    // `owner.campaign_plan`, `owner.builder_dm_handoff` and `owner.campaign_adventures`: each
-    // its own operation.
+    // The Plan, the handoff and the adventures: each its own operation.
     let operation = crate::commands::operation(ctx)?;
-    let plan = ctx
-        .store
-        .call(move |store| store.campaign_plan_hit(&plan_id))
-        .await
-        .map_err(crate::commands::params::store_error)?;
+    let plan = ctx.store.call(move |store| store.campaign_plan_hit(&plan_id)).await.map_err(store_error)?;
     drop(operation);
     let Some(plan) = plan else { return Err(admitted()) };
     let operation = crate::commands::operation(ctx)?;
-    let handoff = ctx
-        .store
-        .call(move |store| store.handoff_hit(&handoff_id))
-        .await
-        .map_err(crate::commands::params::store_error)?;
+    let handoff = ctx.store.call(move |store| store.handoff_hit(&handoff_id)).await.map_err(store_error)?;
     drop(operation);
     let Some(handoff) = handoff else { return Err(admitted()) };
     let (plan_fields, handoff_fields) = (plan.fields(), handoff.fields());
@@ -134,11 +143,8 @@ async fn admitted_dm_campaign_plan(
     }
     let id = campaign_id.to_owned();
     let operation = crate::commands::operation(ctx)?;
-    let adventures = ctx
-        .store
-        .call(move |store| store.campaign_adventures(&id))
-        .await
-        .map_err(crate::commands::params::store_error)?;
+    let adventures =
+        ctx.store.call(move |store| store.campaign_adventures(&id)).await.map_err(store_error)?;
     drop(operation);
     if adventures.first().is_none_or(|first| first.fields().plan_id != plan_fields.plan_id) {
         return Err(CodedError::rejected("Current adventure is not descended from the admitted handoff"));
@@ -189,20 +195,18 @@ fn ending_choice(params: &JsonMap) -> CodedResult<Option<JsonMap>> {
     Ok(value.as_object().cloned())
 }
 
-/// `handle_submit_session_input`: one player input to a DM session or a Builder chat. Every check
-/// before the loop runs is Python's, in Python's order; the run itself (lane 4's
-/// `CampaignSessionLoop.run`, `run_compaction`, and lane 1's Builder branch) answers
-/// `rust_port_pending` until those land. A provider failure keeps Python's provider-error reply.
-pub async fn handle_submit_session_input(
+/// One player input to a DM session or a Builder chat. Its parameters are read as its checks
+/// reach them, before the loop runs. A provider failure keeps the provider-error reply.
+pub(crate) async fn handle_submit_session_input(
     ctx: &DispatchContext,
     params: &JsonMap,
 ) -> crate::dispatch_types::DispatchResult {
     use crate::dispatch_types::Failure;
     use sylvia_domain::authority::WriterRole;
     let ending = ending_choice(params)?;
-    let builder_start = crate::commands::params::optional_bool(params, "builder_start")?;
-    let player_action_id = crate::commands::params::optional_text(params, "player_action_id")?;
-    let automatic_response = crate::commands::params::optional_bool(params, "automatic_response")?;
+    let builder_start: bool = field(params, "builder_start")?;
+    let player_action_id: Option<String> = field(params, "player_action_id")?;
+    let automatic_response: bool = field(params, "automatic_response")?;
     if automatic_response && player_action_id.is_none() {
         return Err(protocol("Automatic response requires its saved player action").into());
     }
@@ -237,10 +241,9 @@ pub async fn handle_submit_session_input(
     if ooc_text.as_deref().is_some_and(|text| sylvia_base::text::len(text) > MAX_USER_TEXT_CHARS) {
         return Err(protocol("ooc_text exceeds the session input limit").into());
     }
-    let session_id = crate::commands::params::required(params, "session_id")?;
+    let session_id: String = field(params, "session_id")?;
     let question_answers = params.get("builder_question_answers").filter(|value| !value.is_null());
-    let context =
-        ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
+    let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
     let redirect_given = redirect_requested(params.get("redirect_interruption_id"));
     if let Some(answers) = question_answers {
         if builder_start
@@ -301,8 +304,8 @@ pub async fn handle_submit_session_input(
         return Err(protocol("ooc_text is available only to DM sessions").into());
     }
     let turn_id = match context.session.campaign_id() {
-        Some(_) => crate::commands::params::required(params, "turn_id")?,
-        None => crate::commands::params::optional_text(params, "turn_id")?
+        Some(_) => field(params, "turn_id")?,
+        None => field::<Option<String>>(params, "turn_id")?
             .unwrap_or_else(|| format!("builder-chat-{session_id}")),
     };
     if let Some(action_id) = &player_action_id {
@@ -313,7 +316,7 @@ pub async fn handle_submit_session_input(
             automatic_response,
         )
         .await
-        .map_err(crate::commands::params::store_error)?;
+        .map_err(store_error)?;
         // `response_basis["turn_id"] != turn_id`.
         if response_basis.get("turn_id") != Some(&Json::String(turn_id.clone())) {
             return Err(protocol("The saved player action belongs to another turn").into());
@@ -364,7 +367,7 @@ pub async fn handle_submit_session_input(
                 let basis =
                     sylvia_app::authority::guided::campaign_construction_basis(&ctx.store, campaign_id)
                         .await
-                        .map_err(crate::commands::params::store_error)?;
+                        .map_err(store_error)?;
                 if basis.builder_session_id == session_id && basis.completion_revision.is_none() {
                     return Err(protocol(
                         "The campaign Interview keeps its exact transcript. Compaction is unavailable.",
@@ -382,7 +385,7 @@ pub async fn handle_submit_session_input(
                 )
             })
         } else {
-            // Built when the provider runs, inside `run_compaction`, as Python builds it.
+            // Built when the provider runs, inside the compaction.
             let (store, owner_id, adapter_provider) =
                 (ctx.store.clone(), ctx.owner_id.clone(), Arc::clone(&provider));
             Arc::new(move |input: sylvia_agent::session_loop::SessionProviderInput| {
@@ -406,8 +409,7 @@ pub async fn handle_submit_session_input(
             })
         };
         let compact = sylvia_agent::working_context::compact_provider(Arc::clone(&provider), messages);
-        // `run_compaction(session_id, attempt_id, compact_provider)`.
-        return match crate::commands::params::required(params, "attempt_id") {
+        return match field::<String>(params, "attempt_id") {
             Err(error) => Err(Failure::from(error)),
             Ok(attempt_id) => match campaign_loop(ctx) {
                 Err(error) => Err(Failure::from(error)),
@@ -428,7 +430,7 @@ pub async fn handle_submit_session_input(
         };
     }
     if role == WriterRole::Builder {
-        // Lane 1's B3b: the rest of the Builder branch.
+        // The rest of the Builder branch.
         let owner: Arc<dyn sylvia_agent::builder::turn::BuilderOwner> =
             Arc::new(crate::builder_owner::DispatchBuilderOwner::new(ctx));
         let answers = question_answers.map(|answers| {
@@ -467,7 +469,7 @@ pub async fn handle_submit_session_input(
             Err(failure) => session_failure_reply(failure),
         };
     }
-    if crate::commands::params::optional_bool(params, "allow_public_web")? {
+    if field::<bool>(params, "allow_public_web")? {
         return Err(protocol("allow_public_web is available only to Builder sessions").into());
     }
     let Some(campaign_id) = context.session.campaign_id() else {
@@ -493,8 +495,8 @@ pub async fn handle_submit_session_input(
             Arc::new(crate::preflight::rank_references),
         ),
     );
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
-    let message_id = crate::commands::params::required(params, "message_id")?;
+    let attempt_id: String = field(params, "attempt_id")?;
+    let message_id: String = field(params, "message_id")?;
     let mut request = sylvia_agent::session_loop::SessionRunRequest::new(
         session_id.clone(),
         turn_id.clone(),
@@ -511,9 +513,8 @@ pub async fn handle_submit_session_input(
     };
     request.player_action_id = player_action_id.clone();
     request.automatic_response = automatic_response;
-    request.redirect_interruption_id =
-        crate::commands::params::optional_text(params, "redirect_interruption_id")?;
-    request.discard_interruption = crate::commands::params::optional_bool(params, "discard_interruption")?;
+    request.redirect_interruption_id = field(params, "redirect_interruption_id")?;
+    request.discard_interruption = field(params, "discard_interruption")?;
     let result = campaign_loop(ctx)?.run(request, adapter.for_turn(&turn_id)).await;
     session_run_reply(result)
 }
@@ -532,8 +533,8 @@ fn session_failure_reply(
     }
 }
 
-/// A loop run's result as the owner replies: the run's payload, or its failure in Python's
-/// class (`AgentLoopError` is an uncaught `RuntimeError`, the fixed internal-error reply).
+/// A loop run's result as the owner replies: the run's payload, or its failure (a loop error is
+/// the fixed internal-error reply).
 fn session_run_reply(
     result: Result<sylvia_agent::session_loop::SessionRunResult, sylvia_agent::session_loop::SessionFailure>,
 ) -> crate::dispatch_types::DispatchResult {
@@ -632,20 +633,20 @@ fn dm_adapter(
     ))
 }
 
-/// `handle_start_dm_session`: the campaign's opening GM turn, once. A session whose start event
-/// and opening narration are both saved answers `already_started`; otherwise the opening runs
-/// through lane 4's loop (`rust_port_pending` until T5a).
-pub async fn handle_start_dm_session(
+params! {
+    pub(crate) struct StartDmSession { campaign_id: String, session_id: String, turn_id: String }
+}
+
+/// The campaign's opening GM turn, once. A session whose start event and opening narration are
+/// both saved answers `already_started`; otherwise the opening runs through the loop.
+pub(crate) async fn handle_start_dm_session(
     ctx: &DispatchContext,
-    params: &JsonMap,
+    p: StartDmSession,
 ) -> crate::dispatch_types::DispatchResult {
     use sylvia_domain::authority::WriterRole;
     use sylvia_domain::session::SessionMessageKind;
-    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
-    let session_id = crate::commands::params::required(params, "session_id")?;
-    let turn_id = crate::commands::params::required(params, "turn_id")?;
-    let context =
-        ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
+    let StartDmSession { campaign_id, session_id, turn_id } = p;
+    let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
     let mismatch = || CodedError::rejected("Campaign start session authority does not match");
     if context.session.role() != WriterRole::Dm || context.session.campaign_id() != Some(campaign_id.as_str())
     {
@@ -653,7 +654,7 @@ pub async fn handle_start_dm_session(
     }
     let open_turn = sylvia_app::authority::turns::current_open_turn(&ctx.store, &campaign_id)
         .await
-        .map_err(crate::commands::params::store_error)?;
+        .map_err(store_error)?;
     if open_turn.as_deref() != Some(turn_id.as_str()) {
         return Err(mismatch().into());
     }
@@ -690,14 +691,16 @@ pub async fn handle_start_dm_session(
     session_run_reply(campaign_loop(ctx)?.run(request, adapter.for_turn(&turn_id)).await)
 }
 
-/// `handle_stop_agent_session`: stop the session's live provider work through the loop; a DM
-/// session's open TURN is then completed, settling any stopped attempt that follows a committed
-/// action on it (#779).
-pub async fn handle_stop_agent_session(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+params! {
+    pub(crate) struct SessionId { session_id: String }
+}
+
+/// Stop the session's live provider work through the loop; a DM session's open TURN is then
+/// completed, settling any stopped attempt that follows a committed action on it.
+pub(crate) async fn handle_stop_agent_session(ctx: &DispatchContext, p: SessionId) -> CodedResult<Json> {
     use sylvia_domain::authority::WriterRole;
-    let session_id = crate::commands::params::required(params, "session_id")?;
-    let context =
-        ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
+    let session_id = p.session_id;
+    let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
     let stopped = campaign_loop(ctx)?.stop_agent_session(&session_id).await?;
     if context.session.role() == WriterRole::Dm {
         let Some(campaign_id) = context.session.campaign_id() else {
@@ -705,18 +708,18 @@ pub async fn handle_stop_agent_session(ctx: &DispatchContext, params: &JsonMap) 
         };
         let open_turn = sylvia_app::authority::turns::current_open_turn(&ctx.store, campaign_id)
             .await
-            .map_err(crate::commands::params::store_error)?;
+            .map_err(store_error)?;
         if let Some(open_turn) = open_turn {
             sylvia_app::authority::turns::stop_turn(&ctx.store, campaign_id, &open_turn)
                 .await
-                .map_err(crate::commands::params::store_error)?;
+                .map_err(store_error)?;
         }
     }
     Ok(crate::commands::builder::session_record_value(&stopped))
 }
 
-/// `_json_value(ManualRetryResult)`: `{input, canonical, replayed}`, the input's dataclass
-/// fields in order with its action receipt.
+/// A manual retry's reply: `{input, canonical, replayed}`, the input's fields in order with its
+/// action receipt.
 fn manual_retry_value(result: &sylvia_domain::authority::ManualRetryResult) -> CodedResult<Json> {
     let input = &result.input;
     let mut value = JsonMap::new();
@@ -751,16 +754,21 @@ fn manual_retry_value(result: &sylvia_domain::authority::ManualRetryResult) -> C
     Ok(Json::Object(reply))
 }
 
-/// `handle_manual_retry_session`: one explicit retry of an interrupted narration, through lane
-/// 4's loop. Like a submit, it takes a next-reply choice a 0.4.1 profile left.
-pub async fn handle_manual_retry_session(
+params! {
+    pub(crate) struct ManualRetrySession {
+        session_id: String, interruption_id: Later<String>, retry_id: Later<String>,
+    }
+}
+
+/// One explicit retry of an interrupted narration, through the loop. Like a submit, it takes a
+/// next-reply choice a 0.4.1 profile left.
+pub(crate) async fn handle_manual_retry_session(
     ctx: &DispatchContext,
-    params: &JsonMap,
+    p: ManualRetrySession,
 ) -> crate::dispatch_types::DispatchResult {
     use sylvia_domain::authority::WriterRole;
-    let session_id = crate::commands::params::required(params, "session_id")?;
-    let context =
-        ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
+    let session_id = p.session_id.clone();
+    let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
     let next_reply = take_next_reply_leftover(ctx, context.session.fields(), true).await?;
     let fields = next_reply.fields;
     let effective = sylvia_domain::session::SessionRecord::new(fields.clone())
@@ -812,8 +820,8 @@ pub async fn handle_manual_retry_session(
         catalog,
         Arc::clone(&control),
     );
-    let interruption_id = crate::commands::params::required(params, "interruption_id")?;
-    let retry_id = crate::commands::params::required(params, "retry_id")?;
+    let interruption_id = p.interruption_id.get()?;
+    let retry_id = p.retry_id.get()?;
     let factory_adapter = Arc::clone(&adapter);
     let cancel_control = Arc::clone(&control);
     let request = sylvia_agent::session_loop::campaign::RetryRequest {
@@ -833,8 +841,8 @@ pub async fn handle_manual_retry_session(
 }
 
 /// Whether a request asks to redirect an interruption: its `redirect_interruption_id` holds
-/// anything but null or empty text. Python's truthiness also took `0`, `false`, `[]` and `{}` as
-/// not asking (#628, VO5); those now ask, and the redirect's own checks refuse them.
+/// anything but null or empty text: `0`, `false`, `[]` and `{}` ask, and the redirect's own
+/// checks refuse them.
 fn redirect_requested(value: Option<&Json>) -> bool {
     match value {
         None | Some(Json::Null) => false,

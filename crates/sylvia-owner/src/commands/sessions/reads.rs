@@ -1,30 +1,26 @@
 //! Session reads: resuming an agent session, its context and history pages, and the narration
-//! attempt status. Python: `interfaces/commands/sessions.py`.
+//! attempt status.
 
 use super::common::{campaign_loop, config_json, once_pair, pending_once_model};
+use super::run_control::SessionId;
+use crate::commands::params::{params, store_error, Param};
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_provider::config::Data;
 
-/// `handle_resume_agent_session`: `ctx.bus.resume_agent_session(session_id)`, through the
-/// supervisor's verified owner (`LocalOwnerSupervisor.resume_agent_session`) to
-/// `AuthorityOwner.resume_agent_session`: one explicitly selected stopped writer session is
-/// active again.
-pub async fn handle_resume_agent_session(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let session_id = crate::commands::params::required(params, "session_id")?;
+/// One explicitly selected stopped writer session made active again.
+pub(crate) async fn handle_resume_agent_session(ctx: &DispatchContext, p: SessionId) -> CodedResult<Json> {
+    let session_id = p.session_id;
     let _operation = crate::commands::operation(ctx)?;
-    let record = ctx
-        .store
-        .call(move |store| store.resume_agent_session(&session_id))
-        .await
-        .map_err(crate::commands::params::store_error)?;
+    let record =
+        ctx.store.call(move |store| store.resume_agent_session(&session_id)).await.map_err(store_error)?;
     Ok(crate::commands::builder::session_record_value(&record))
 }
 
 /// A history page's `before_sequence` or `limit`, as the store reads it: an integer (not a
-/// bool) passes as itself; anything else is given a value the store refuses with Python's
-/// `ValueError` text. An integer beyond 64 bits keeps its sign: a positive cursor past
-/// every sequence reads from the end, a limit past 200 is refused.
+/// bool) passes as itself; anything else is given a value the store refuses. An integer beyond
+/// 64 bits keeps its sign: a positive cursor past every sequence reads from the end, a limit past
+/// 200 is refused.
 fn page_integer(value: &Json, refused: i64) -> i64 {
     match value {
         Json::Number(number) if number.is_i64() => number.as_i64().unwrap_or(refused),
@@ -33,33 +29,54 @@ fn page_integer(value: &Json, refused: i64) -> i64 {
     }
 }
 
-/// `handle_session_context`, for `session_context` and `session_history_page`: the chat's
-/// display history (a page of it for `session_history_page`, read after the activity basis so
-/// a completed result includes its final prose), its private-thinking index, the loop's live
+/// A history page's `before_sequence`: none when absent or null.
+pub(crate) struct PageCursor(Option<i64>);
+
+impl Param for PageCursor {
+    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
+        Ok(Self(value.filter(|value| !value.is_null()).map(|value| page_integer(value, 0))))
+    }
+}
+
+/// A history page's `limit`: 50 when absent.
+pub(crate) struct PageLimit(i64);
+
+impl Param for PageLimit {
+    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
+        Ok(Self(value.map_or(50, |value| page_integer(value, 0))))
+    }
+}
+
+params! {
+    pub(crate) struct SessionHistoryPage { session_id: String, before_sequence: PageCursor, limit: PageLimit }
+}
+
+/// Which session read: the whole context, or a page of its history.
+pub(crate) enum SessionRead {
+    Context(SessionId),
+    HistoryPage(SessionHistoryPage),
+}
+
+/// The chat's display history (a page of it for a history page, read after the activity basis
+/// so a completed result includes its final prose), its private-thinking index, the loop's live
 /// projections, and its reasoning, speed and model state.
-pub async fn handle_session_context(
-    ctx: &DispatchContext,
-    method: crate::method::Method,
-    params: &JsonMap,
-) -> CodedResult<Json> {
+pub(crate) async fn handle_session_context(ctx: &DispatchContext, read: SessionRead) -> CodedResult<Json> {
     use crate::owner_json::{json_value, session_messages_value};
-    let session_id = crate::commands::params::required(params, "session_id")?;
+    let (session_id, page) = match read {
+        SessionRead::Context(p) => (p.session_id, None),
+        SessionRead::HistoryPage(p) => (p.session_id, Some((p.before_sequence.0, p.limit.0))),
+    };
     let session_loop = campaign_loop(ctx)?;
     let activity = session_loop.builder_activity(&session_id, None).await?;
     let mut page_fields = JsonMap::new();
-    let (display_session, display_messages) = if method == crate::method::Method::SessionHistoryPage {
-        let before = match params.get("before_sequence") {
-            None | Some(Json::Null) => None,
-            Some(value) => Some(page_integer(value, 0)),
-        };
-        let limit = params.get("limit").map_or(50, |value| page_integer(value, 0));
+    let (display_session, display_messages) = if let Some((before, limit)) = page {
         let id = session_id.clone();
         let _operation = crate::commands::operation(ctx)?;
         let page = ctx
             .store
             .call(move |store| store.session_history_page(&id, before, limit))
             .await
-            .map_err(crate::commands::params::store_error)?;
+            .map_err(store_error)?;
         let number = |value: Option<i64>| value.map_or(Json::Null, Json::from);
         let records = |records: &[JsonMap]| -> CodedResult<Json> {
             Ok(Json::Array(
@@ -94,8 +111,7 @@ pub async fn handle_session_context(
         page_fields.insert("builder_question_messages".into(), session_messages_value(&questions)?);
         (page.session, page.messages)
     } else {
-        let context =
-            ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
+        let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
         (context.session, context.messages)
     };
     let path = crate::commands::provider_config::config_path(ctx);
@@ -180,14 +196,19 @@ pub async fn handle_session_context(
     Ok(Json::Object(reply))
 }
 
-/// `handle_narration_attempt_status`: `{"status": owner.narration_attempt_status(...)}`.
-pub async fn handle_narration_attempt_status(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
-    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+params! {
+    pub(crate) struct NarrationAttemptStatus { campaign_id: String, attempt_id: String }
+}
+
+/// `{"status"}` of one narration attempt.
+pub(crate) async fn handle_narration_attempt_status(
+    ctx: &DispatchContext,
+    p: NarrationAttemptStatus,
+) -> CodedResult<Json> {
     let status = sylvia_app::authority::narration_attempts::narration_attempt_status(
         &ctx.store,
-        &campaign_id,
-        &attempt_id,
+        &p.campaign_id,
+        &p.attempt_id,
     )
     .await
     .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;

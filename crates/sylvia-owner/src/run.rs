@@ -12,6 +12,7 @@
 //! ownership lock before migrations. An interrupted update with a native update context starts
 //! the recovery-only owner instead.
 
+use crate::commands::params::field;
 use crate::commands::sessions::model_settings::model_slash_command;
 use crate::desktop_update::drafts::DraftStore;
 use crate::desktop_update::launch::Installation;
@@ -20,7 +21,7 @@ use crate::desktop_update::startup::{owner_startup_context, AuthorizedStartup};
 use crate::desktop_update::storage::operation_id;
 use crate::diagnostics::{Fields, LocalDiagnostics};
 use crate::dispatch;
-use crate::dispatch_types::{required_text, DispatchContext, DispatchResult, Failure};
+use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use crate::display_reads::DisplayReads;
 use crate::method::Method;
 use crate::protocol::{self, Frame};
@@ -147,7 +148,7 @@ pub fn generation_session(method: Method, params: &JsonMap) -> CodedResult<Optio
             }
         }
     }
-    crate::commands::params::required(params, "session_id").map(Some)
+    field(params, "session_id").map(Some)
 }
 
 /// The fixed reply text of an internal error.
@@ -870,12 +871,14 @@ async fn execute_request(
                 )
                 .map_err(Failure::from)
         }
-        Some(Method::CancelLocalReport) => required_text(params, "preview_id").map(|preview_id| {
-            owner.diagnostics.cancel(&preview_id);
-            let mut result = JsonMap::new();
-            result.insert("status".into(), "cancelled".into());
-            Json::Object(result)
-        }),
+        Some(Method::CancelLocalReport) => {
+            field::<String>(params, "preview_id").map_err(Failure::from).map(|preview_id| {
+                owner.diagnostics.cancel(&preview_id);
+                let mut result = JsonMap::new();
+                result.insert("status".into(), "cancelled".into());
+                Json::Object(result)
+            })
+        }
         Some(Method::SaveLocalReport) => save_local_report(owner, params),
         Some(method) => {
             // A task of its own, so a handler's panic is an internal error, not a dead owner.
@@ -985,11 +988,11 @@ fn drafts(owner: &Owner, request: Drafts<'_>) -> DispatchResult {
 
 /// The destination must be an absolute file path.
 fn save_local_report(owner: &Owner, params: &JsonMap) -> DispatchResult {
-    let destination = PathBuf::from(required_text(params, "destination_path")?);
+    let destination = PathBuf::from(field::<String>(params, "destination_path")?);
     if !destination.is_absolute() || crate::util::path_name(&destination).is_empty() {
         return Err(Failure::protocol("Choose a local report file."));
     }
-    let preview_id = required_text(params, "preview_id")?;
+    let preview_id: String = field(params, "preview_id")?;
     owner.diagnostics.save(&preview_id, &destination).map_err(Failure::from)
 }
 

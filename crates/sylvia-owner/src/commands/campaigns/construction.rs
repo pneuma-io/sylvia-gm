@@ -1,44 +1,77 @@
 //! Campaign construction: confirming a new campaign, beginning, completing and finalizing its
-//! construction. Python: `interfaces/commands/campaigns.py`.
+//! construction.
 
 use super::common::{campaign_plan_payload, campaign_plan_text};
-use crate::commands::params::{optional_text, protocol, required, required_nonnegative_int, store_error};
+use crate::chat_start::ChatChoice;
+use crate::commands::params::{params, protocol, store_error, Later, Param};
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::{CodedResult, Json, JsonMap};
 
-/// `handle_confirm_new_campaign`: a new campaign with its owner-assigned Builder session (the
-/// Builder chat's effort and speed settled first, saved only when this is not a replay), from
-/// no packages or one installed candidate's exact lock (`_candidate_package_lock`).
-pub async fn handle_confirm_new_campaign(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    if params.contains_key("builder_session_id") {
-        return Err(protocol("builder_session_id is owner-assigned"));
+/// A key the owner assigns: a request must not send it.
+pub(crate) struct OwnerAssigned;
+
+impl Param for OwnerAssigned {
+    fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
+        match value {
+            None => Ok(Self),
+            Some(_) => Err(protocol(&format!("{key} is owner-assigned"))),
+        }
     }
-    let operation_id = required(params, "operation_id")?;
+}
+
+/// An installed candidate's id, or none.
+pub(crate) struct CandidateId(Option<String>);
+
+impl Param for CandidateId {
+    fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
+        match value {
+            None | Some(Json::Null) => Ok(Self(None)),
+            Some(Json::String(id)) if !id.is_empty() => Ok(Self(Some(id.clone()))),
+            Some(_) => Err(protocol(&format!("{key} must be a nonempty string or null"))),
+        }
+    }
+}
+
+params! {
+    pub(crate) struct ConfirmNewCampaign {
+        builder_session_id: OwnerAssigned, operation_id: String, candidate_id: CandidateId,
+        provider_id: Later<String>, model_id: Later<String>, display_name: Later<String>,
+        turn_id: Later<String>, builder_skill: Later<Option<String>>,
+    }
+}
+
+/// A new campaign with its owner-assigned Builder session (the Builder chat's effort and speed
+/// settled first, saved only when this is not a replay), from no packages or one installed
+/// candidate's exact lock.
+pub(crate) async fn handle_confirm_new_campaign(
+    ctx: &DispatchContext,
+    p: ConfirmNewCampaign,
+    choice: ChatChoice,
+) -> CodedResult<Json> {
+    // Checked absent when parsed: the owner assigns the Builder session.
+    let OwnerAssigned = p.builder_session_id;
+    let operation_id = p.operation_id;
     let builder_session_id =
         format!("session-builder-{}", &sylvia_base::hash::sha256_hex(operation_id.as_bytes())[..24]);
-    let (candidate_id, package_lock) = match params.get("candidate_id") {
-        None | Some(Json::Null) => (
-            None,
-            sylvia_domain::authority::PackageLock::new(Vec::new())
-                .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?,
-        ),
-        Some(Json::String(id)) if !id.is_empty() => {
+    let candidate_id = p.candidate_id.0;
+    let package_lock = match &candidate_id {
+        None => sylvia_domain::authority::PackageLock::new(Vec::new())
+            .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?,
+        Some(id) => {
             let owned = id.clone();
             let _operation = crate::commands::operation(ctx)?;
             let candidate =
                 ctx.store.call(move |store| store.package_candidate(&owned)).await.map_err(store_error)?;
-            (Some(id.clone()), candidate.package_lock().clone())
+            candidate.package_lock().clone()
         }
-        Some(_) => return Err(protocol("candidate_id must be a nonempty string or null")),
     };
-    let provider_id = required(params, "provider_id")?;
-    let model_id = required(params, "model_id")?;
-    let start = crate::chat_start::chat_start_for(ctx, "builder", &provider_id, &model_id, params).await?;
+    let provider_id = p.provider_id.get()?;
+    let model_id = p.model_id.get()?;
+    let start = crate::chat_start::chat_start_for(ctx, "builder", &provider_id, &model_id, &choice).await?;
     let replayed = crate::chat_start::session_exists(ctx, &builder_session_id).await?;
-    let display_name = required(params, "display_name")?;
-    let turn_id = required(params, "turn_id")?;
-    // `_optional_text(params, "builder_skill") or "BUILD CAMPAIGN PLAN"`.
-    let skill = optional_text(params, "builder_skill")?.unwrap_or_else(|| "BUILD CAMPAIGN PLAN".to_owned());
+    let display_name = p.display_name.get()?;
+    let turn_id = p.turn_id.get()?;
+    let skill = p.builder_skill.get()?.unwrap_or_else(|| "BUILD CAMPAIGN PLAN".to_owned());
     let request = sylvia_app::authority::campaign_creation::ConfirmRequest {
         operation_id: &operation_id,
         display_name: &display_name,
@@ -66,24 +99,23 @@ pub async fn handle_confirm_new_campaign(ctx: &DispatchContext, params: &JsonMap
     Ok(Json::Object(reply))
 }
 
-/// `handle_complete_campaign_construction`: `canonical_plan` must be an object, then the
-/// lane's construction completes (`CampaignConstructionCompleted`, field by field).
-pub async fn handle_complete_campaign_construction(
+params! {
+    pub(crate) struct CompleteCampaignConstruction {
+        canonical_plan: JsonMap, operation_id: String, campaign_id: String, expected_revision: i64,
+    }
+}
+
+/// Complete a construction lane with its canonical plan.
+pub(crate) async fn handle_complete_campaign_construction(
     ctx: &DispatchContext,
-    params: &JsonMap,
+    p: CompleteCampaignConstruction,
 ) -> CodedResult<Json> {
-    let Some(Json::Object(canonical_plan)) = params.get("canonical_plan") else {
-        return Err(protocol("canonical_plan must be an object"));
-    };
-    let operation_id = required(params, "operation_id")?;
-    let campaign_id = required(params, "campaign_id")?;
-    let expected_revision = required_nonnegative_int(params, "expected_revision")?;
     let completed = sylvia_app::authority::campaign_creation::complete_campaign_construction(
         &ctx.store,
-        &operation_id,
-        &campaign_id,
-        expected_revision,
-        &Json::Object(canonical_plan.clone()),
+        &p.operation_id,
+        &p.campaign_id,
+        p.expected_revision,
+        &Json::Object(p.canonical_plan),
     )
     .await
     .map_err(store_error)?;
@@ -95,25 +127,32 @@ pub async fn handle_complete_campaign_construction(
     Ok(Json::Object(reply))
 }
 
-/// `next(...)` over an empty iterable: Python's `StopIteration` escapes the handler.
+/// A campaign or Builder session missing from the index just written: an internal error.
 fn stop_iteration() -> sylvia_base::CodedError {
     sylvia_base::CodedError::new("internal_error", "").with_error_type("StopIteration")
 }
 
-/// `handle_begin_campaign_construction`: begin a lane's construction, then record its brief
-/// (`{kind: campaign_construction_brief, lane, input}`) as evidence in the campaign's Builder
-/// session, under a message id from the operation.
-pub async fn handle_begin_campaign_construction(
+params! {
+    pub(crate) struct BeginCampaignConstruction {
+        canonical_input: JsonMap, operation_id: String, campaign_id: String, lane: String,
+        expected_revision: i64,
+    }
+}
+
+/// Begin a lane's construction, then record its brief (`{kind: campaign_construction_brief,
+/// lane, input}`) as evidence in the campaign's Builder session, under a message id from the
+/// operation.
+pub(crate) async fn handle_begin_campaign_construction(
     ctx: &DispatchContext,
-    params: &JsonMap,
+    p: BeginCampaignConstruction,
 ) -> CodedResult<Json> {
-    let Some(Json::Object(construction_input)) = params.get("canonical_input") else {
-        return Err(protocol("canonical_input must be an object"));
-    };
-    let operation_id = required(params, "operation_id")?;
-    let campaign_id = required(params, "campaign_id")?;
-    let lane = required(params, "lane")?;
-    let expected_revision = required_nonnegative_int(params, "expected_revision")?;
+    let BeginCampaignConstruction {
+        canonical_input: construction_input,
+        operation_id,
+        campaign_id,
+        lane,
+        expected_revision,
+    } = p;
     let begun = sylvia_app::authority::guided::begin_campaign_construction(
         &ctx.store,
         &operation_id,
@@ -151,26 +190,30 @@ pub async fn handle_begin_campaign_construction(
     Ok(Json::Object(reply))
 }
 
-/// `handle_finalize_campaign_construction`: the guided Interview's Campaign Plan finalized and
-/// handed to the Game Master, after the Game Master's effort and speed are settled and the
-/// mandatory opening request is measured (lane 4's `preflight_guided_start`), then the DM TURN
-/// opened. It answers the owner's [`Failure`](crate::dispatch_types::Failure), so a provider error
-/// keeps Python's provider-error reply.
-pub async fn handle_finalize_campaign_construction(
+params! {
+    pub(crate) struct FinalizeCampaignConstruction {
+        campaign_id: String, dm_provider_id: String, dm_model_id: String,
+    }
+}
+
+/// The guided Interview's Campaign Plan finalized and handed to the Game Master, after the Game
+/// Master's effort and speed are settled and the mandatory opening request is measured, then the
+/// DM TURN opened. It answers the owner's [`Failure`](crate::dispatch_types::Failure), so a
+/// provider error keeps the provider-error reply.
+pub(crate) async fn handle_finalize_campaign_construction(
     ctx: &DispatchContext,
-    params: &JsonMap,
+    p: FinalizeCampaignConstruction,
+    choice: ChatChoice,
 ) -> crate::dispatch_types::DispatchResult {
-    let campaign_id = required(params, "campaign_id")?;
-    let dm_provider_id = required(params, "dm_provider_id")?;
-    let dm_model_id = required(params, "dm_model_id")?;
+    let FinalizeCampaignConstruction { campaign_id, dm_provider_id, dm_model_id } = p;
     let plan_text = campaign_plan_text(&ctx.storage_root, &campaign_id)?;
     let structured_plan = campaign_plan_payload(&ctx.storage_root, &campaign_id)?;
-    // A No Ruleset Plan's world file beside it (#722), seeded with the Plan's world.
+    // A No Ruleset Plan's world file beside it, seeded with the Plan's world.
     let world = super::one_prompt::workspace_world(&ctx.storage_root, &campaign_id)?;
     // Settle the Game Master effort and speed before the handoff commits, so an unsupported
     // choice is refused while the Interview is still the active chat.
-    let start = crate::chat_start::chat_start_for(ctx, "dm", &dm_provider_id, &dm_model_id, params).await?;
-    // `ctx.provider_resolver` is always set in the product; without one Python's call fails.
+    let start = crate::chat_start::chat_start_for(ctx, "dm", &dm_provider_id, &dm_model_id, &choice).await?;
+    // The product always sets a provider resolver.
     let resolver = ctx.providers.as_deref().ok_or_else(|| {
         sylvia_base::CodedError::new("internal_error", "provider resolver is unavailable")
             .with_error_type("AttributeError")
@@ -233,7 +276,7 @@ pub async fn handle_finalize_campaign_construction(
     Ok(Json::Object(reply))
 }
 
-/// `_json_value(CampaignConstructionCompleted)`: its fields in order.
+/// A completed construction's reply: its fields in order.
 fn construction_json(construction: &sylvia_domain::authority::CampaignConstructionCompleted) -> Json {
     let mut value = JsonMap::new();
     value.insert("campaign_id".into(), construction.campaign_id.as_str().into());
@@ -246,7 +289,7 @@ fn construction_json(construction: &sylvia_domain::authority::CampaignConstructi
     Json::Object(value)
 }
 
-/// `_json_value(CampaignPlan)`: its fields in order, each enum as its value.
+/// A Campaign Plan's reply: its fields in order, each enum as its value.
 fn plan_json(plan: &sylvia_domain::session::CampaignPlan) -> Json {
     let fields = plan.fields();
     let mut value = JsonMap::new();
@@ -268,7 +311,8 @@ fn plan_json(plan: &sylvia_domain::session::CampaignPlan) -> Json {
     Json::Object(value)
 }
 
-/// `_json_value(BuilderDMHandoff)`: its fields in order, with its model guidance decision.
+/// A Builder to Game Master handoff's reply: its fields in order, with its model guidance
+/// decision.
 fn handoff_json(handoff: &sylvia_domain::session::BuilderDMHandoff) -> Json {
     let fields = handoff.fields();
     let text = |value: &Option<String>| value.as_deref().map_or(Json::Null, Json::from);

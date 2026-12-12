@@ -7,7 +7,7 @@
 use crate::services::ProviderResolver;
 use std::path::PathBuf;
 use std::sync::Arc;
-use sylvia_base::{CodedError, Json, JsonMap};
+use sylvia_base::{CodedError, Json};
 use sylvia_provider::error::ProviderError;
 use sylvia_store::{StoreError, StoreHandle};
 
@@ -81,7 +81,7 @@ impl From<StoreError> for Failure {
 impl Failure {
     /// A malformed request: code `command_rejected`.
     pub fn protocol(message: impl Into<String>) -> Self {
-        Self::Rejected(CodedError::rejected(message).with_error_type("OwnerProtocolError"))
+        Self::Rejected(crate::commands::params::protocol(&message.into()))
     }
 }
 
@@ -98,11 +98,3 @@ impl From<CodedError> for Failure {
 
 /// The outcome of one command.
 pub type DispatchResult = Result<Json, Failure>;
-
-/// A parameter that must be a nonempty string.
-pub fn required_text(params: &JsonMap, key: &str) -> Result<String, Failure> {
-    match params.get(key) {
-        Some(Json::String(value)) if !value.is_empty() => Ok(value.clone()),
-        _ => Err(Failure::protocol(format!("{key} must be a nonempty string"))),
-    }
-}

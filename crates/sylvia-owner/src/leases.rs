@@ -109,9 +109,7 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-pub(crate) fn rejected(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("CommandRejected")
-}
+use crate::commands::params::{refused, rejected};
 
 /// `except CommandRejected`: an owner refusal, as opposed to an internal failure.
 fn is_rejection(error: &ActionError) -> bool {
@@ -250,11 +248,7 @@ impl Leases {
         // `except Exception: logger.warning(...)`: a Rust callback cannot raise.
         cancel();
         if blocked_for_update {
-            return Err(CodedError::new(
-                "update_in_progress",
-                "Update preparation blocks narration-work admission",
-            )
-            .with_error_type("CommandRejected"));
+            return Err(refused("update_in_progress", "Update preparation blocks narration-work admission"));
         }
         Err(rejected("Owner shutdown blocks narration-work admission"))
     }
@@ -581,11 +575,7 @@ impl Leases {
             return Err(rejected("Owner shutdown blocks provider-work admission"));
         }
         if lifecycle.update_operation.is_some() {
-            return Err(CodedError::new(
-                "update_in_progress",
-                "Update preparation blocks provider-work admission",
-            )
-            .with_error_type("CommandRejected"));
+            return Err(refused("update_in_progress", "Update preparation blocks provider-work admission"));
         }
         let mut lease = self.new_lease(cancel);
         let mut leases = locked(&self.inner.provider);
