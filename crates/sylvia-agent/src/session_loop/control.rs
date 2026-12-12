@@ -1,9 +1,9 @@
 //! `ProviderControl`: injected cancellation and steering control, holding no persistence handle.
 //!
-//! Python's control is shared by the session loop's thread and the provider's worker, with
-//! `threading.Event`s for cancellation and queued steering. Here the two events are watch
-//! channels, so a wait can be awaited with a timeout, and the steering queue is behind an async
-//! lock because admitting steering persists it first (`persist` is the owner's write).
+//! The control is shared by the session loop and the provider's turn. Cancellation and queued
+//! steering are watch channels, so a wait can be awaited with a timeout, and the steering queue
+//! is behind an async lock because admitting steering persists it first (`persist` is the owner's
+//! write).
 
 use crate::activity::{monotonic, AttemptProgress, Clock};
 use std::future::Future;
@@ -25,10 +25,8 @@ struct Steering {
 /// `ProviderControl`.
 #[derive(Debug)]
 pub struct ProviderControl {
-    /// `progress`.
     pub progress: AttemptProgress,
     cancelled: watch::Sender<bool>,
-    /// `_cancel_lock` and `_cancel_count`.
     cancel_count: Mutex<i64>,
     steering: tokio::sync::Mutex<Steering>,
     steering_ready: watch::Sender<bool>,
@@ -52,7 +50,6 @@ async fn wait_set(event: &watch::Sender<bool>, timeout: Option<Duration>) -> boo
 }
 
 impl ProviderControl {
-    /// `ProviderControl()`.
     pub fn new() -> Self {
         Self::with_clock(monotonic())
     }
@@ -69,7 +66,7 @@ impl ProviderControl {
         }
     }
 
-    /// `set_status_hint(text)`: application progress only, never model-generated text.
+    /// Application progress only, never model-generated text.
     pub fn set_status_hint(&self, text: Option<&str>) -> CodedResult<()> {
         *self.status_hint.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = text.map(str::to_owned);
         let phase = if text.is_some_and(|text| !text.is_empty()) { "compacting" } else { "working" };
@@ -91,7 +88,7 @@ impl ProviderControl {
         *self.cancel_count.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// `admit(start)`: one non-blocking provider admission, linearised against cancellation.
+    /// One non-blocking provider admission, linearised against cancellation.
     pub fn admit<R>(&self, start: impl FnOnce() -> R) -> CodedResult<R> {
         let _count = self.cancel_count.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if self.cancelled() {
@@ -100,7 +97,6 @@ impl ProviderControl {
         Ok(start())
     }
 
-    /// `cancel()`.
     pub fn cancel(&self) -> CodedResult<()> {
         let mut count = self.cancel_count.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if self.cancelled() {
@@ -111,18 +107,15 @@ impl ProviderControl {
         self.progress.update("stopping", None)
     }
 
-    /// `wait_cancelled(timeout=None)`.
     pub async fn wait_cancelled(&self, timeout: Option<Duration>) -> bool {
         wait_set(&self.cancelled, timeout).await
     }
 
-    /// `add_steering(text)`.
     pub async fn add_steering(&self, text: &str) -> CodedResult<()> {
         self.admit_steering(text, || async { Ok(()) }).await
     }
 
-    /// `admit_steering(text, persist)`: persist and queue steering atomically while the
-    /// provider still accepts it.
+    /// Persist and queue steering atomically while the provider still accepts it.
     pub async fn admit_steering<F, Fut>(&self, text: &str, persist: F) -> CodedResult<()>
     where
         F: FnOnce() -> Fut,
@@ -138,7 +131,6 @@ impl ProviderControl {
         Ok(())
     }
 
-    /// `take_steering()`.
     pub async fn take_steering(&self) -> Vec<String> {
         let mut steering = self.steering.lock().await;
         let result = std::mem::take(&mut steering.queued);
@@ -146,7 +138,6 @@ impl ProviderControl {
         result
     }
 
-    /// `wait_for_steering(timeout=None)`.
     pub async fn wait_for_steering(&self, timeout: Option<Duration>) -> Vec<String> {
         if !wait_set(&self.steering_ready, timeout).await {
             return Vec::new();
@@ -154,7 +145,7 @@ impl ProviderControl {
         self.take_steering().await
     }
 
-    /// `take_steering_or_close()`: queued steering, or close the live steering window.
+    /// Queued steering, or close the live steering window.
     pub async fn take_steering_or_close(&self) -> Vec<String> {
         let mut steering = self.steering.lock().await;
         if !steering.queued.is_empty() {

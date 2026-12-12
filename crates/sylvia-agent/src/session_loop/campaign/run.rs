@@ -1,6 +1,5 @@
-//! The DM run (T5a-2): `run` admits one DM input (or a campaign's opening) and drives its
-//! provider, with its event sink ([`DmEvents`]), the attempt's unwinding and its activity
-//! records.
+//! The DM run: `run` admits one DM input (or a campaign's opening) and drives its provider, with
+//! its event sink ([`DmEvents`]), the attempt's unwinding and its activity records.
 
 use super::*;
 
@@ -12,8 +11,7 @@ struct Outcome {
     early: Option<SessionRunResult>,
 }
 
-/// `_run_dm_provider`'s `for source_order, event in enumerate(stream)` body, as the provider's
-/// event sink.
+/// The DM provider's event sink: each event, in order.
 struct DmEvents<'a> {
     run: &'a CampaignSessionLoop,
     request: &'a SessionRunRequest,
@@ -201,7 +199,7 @@ impl SessionEvents for DmEvents<'_> {
 }
 
 impl CampaignSessionLoop {
-    /// `run(request, provider)`: one DM turn (or a campaign's opening) to its end.
+    /// One DM turn (or a campaign's opening) to its end.
     pub async fn run(
         &self,
         request: SessionRunRequest,
@@ -222,7 +220,6 @@ impl CampaignSessionLoop {
         outcome
     }
 
-    /// `_run_with_session_work(request, provider, context)`.
     async fn run_with_session_work(
         &self,
         mut request: SessionRunRequest,
@@ -432,8 +429,7 @@ impl CampaignSessionLoop {
         }));
     }
 
-    /// `_append_dm_input(request, application_event, initial_high_water)`: the exact ordinary
-    /// player input or application response request.
+    /// The exact ordinary player input or application response request.
     async fn append_dm_input(
         &self,
         request: &SessionRunRequest,
@@ -496,7 +492,6 @@ impl CampaignSessionLoop {
         Ok(self.owner.canonical_replay(campaign_id, initial_high_water).await.map_err(failure)?.canonical)
     }
 
-    /// `_run_dm_provider(request, provider, provider_input, initial_high_water, redirection)`.
     async fn run_dm_provider(
         &self,
         request: &SessionRunRequest,
@@ -554,7 +549,7 @@ impl CampaignSessionLoop {
         outcome
     }
 
-    /// `_run_dm_provider`'s `try` body: the attempt, the provider's events, and the completion.
+    /// The attempt, the provider's events, and the completion.
     #[allow(clippy::too_many_arguments)]
     async fn provider_attempt(
         &self,
@@ -634,8 +629,8 @@ impl CampaignSessionLoop {
         Ok(SessionRunResult { canonical, receipts: std::mem::take(receipts), interruption: None })
     }
 
-    /// `_run_dm_provider`'s `except BaseException` branch: interrupt the attempt, record its
-    /// terminal and committed results, then answer a cancelled run or raise.
+    /// A failed or cancelled attempt: interrupt it, record its terminal and committed results,
+    /// then answer a cancelled run or return the failure.
     async fn unwind(
         &self,
         request: &SessionRunRequest,
@@ -706,8 +701,7 @@ impl CampaignSessionLoop {
         Err(error)
     }
 
-    /// `_record_interrupted_terminal(session_id, interruption, failure_category=..., active=...)`:
-    /// the recoverable terminal, saved once whichever of Stop and the run's unwind comes first.
+    /// The recoverable terminal, saved once whichever of Stop and the run's unwind comes first.
     pub(super) async fn record_interrupted_terminal(
         &self,
         session_id: &str,
@@ -765,7 +759,7 @@ impl CampaignSessionLoop {
         Ok(())
     }
 
-    /// `_finish_activity(session_id, attempt_id, status, active=None)`: the timing frozen once.
+    /// The timing frozen once.
     pub(super) fn finish_activity(
         &self,
         session_id: &str,
@@ -789,7 +783,7 @@ impl CampaignSessionLoop {
         }
     }
 
-    /// `_record_gm_turn_activity(...)`: one spoiler-safe card for a completed GM turn.
+    /// One spoiler-safe card for a completed GM turn.
     pub(super) async fn record_gm_turn_activity(
         &self,
         ids: AttemptIds<'_>,
@@ -821,7 +815,7 @@ impl CampaignSessionLoop {
         Ok(())
     }
 
-    /// `_record_mechanics_activity(...)`: execution-time correlation beside canonical mechanics.
+    /// Execution-time correlation beside canonical mechanics.
     pub(super) async fn record_mechanics_activity(
         &self,
         ids: AttemptIds<'_>,

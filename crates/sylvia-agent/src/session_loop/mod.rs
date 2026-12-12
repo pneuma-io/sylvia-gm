@@ -1,12 +1,10 @@
-//! `agent/_session_loop.py`, the campaign session loop, ported in parts.
+//! The campaign session loop: the owner's session commands run GM and Builder turns through it.
 //!
-//! - [`events`] holds `ProviderEvent`, `ProviderEventKind`, `ProviderActionFeedback` and
-//!   `_mechanics_rejection_feedback`.
-//! - [`control`] holds `ProviderControl`.
-//! - [`provider`] holds `SessionProvider`, the provider turn the loop runs, with its event sink
-//!   and error.
-//! - This module holds `SessionInputKind`, `SessionRunRequest`, `SessionProviderInput` and the
-//!   run results.
+//! - [`events`]: the events a provider turn sends, and a rejected action's feedback.
+//! - [`control`]: cancellation and steering for one run.
+//! - [`provider`]: the provider turn the loop runs, with its event sink and error.
+//! - [`campaign`]: the loop itself.
+//! - This module: a run's request, its input, and its results.
 
 pub mod campaign;
 pub mod control;
@@ -46,7 +44,7 @@ impl SessionInputKind {
         }
     }
 
-    /// `SessionInputKind(value)`, without the exception.
+    /// The kind a stored name names, if any.
     pub fn parse(value: &str) -> Option<Self> {
         Some(match value {
             "user" => Self::User,
@@ -104,18 +102,16 @@ impl SessionRunRequest {
     }
 }
 
-/// `catalog_supplier(catalog_request_id)`: the current MCP surface.
+/// The current MCP surface.
 pub type CatalogSupplier =
     Arc<dyn Fn(String) -> BoxFuture<'static, CodedResult<Vec<ModelMechanicsTool>>> + Send + Sync>;
-/// `knowledge_searcher(query, sources, limit, offset)`.
 pub type KnowledgeSearcher = Arc<
     dyn Fn(String, Option<Vec<String>>, i64, i64) -> BoxFuture<'static, CodedResult<JsonMap>> + Send + Sync,
 >;
-/// `reference_reader(source, path)`.
 pub type ReferenceReader =
     Arc<dyn Fn(String, String) -> BoxFuture<'static, CodedResult<JsonMap>> + Send + Sync>;
-/// `narrative_writer(parameters)`. A refusal keeps its class and a `MechanicsRejected`'s fields,
-/// which the Campaign File rejection reports.
+/// A refusal keeps its class and a `MechanicsRejected`'s fields, which the Campaign File
+/// rejection reports.
 pub type NarrativeWriter = Arc<
     dyn Fn(JsonMap) -> BoxFuture<'static, Result<JsonMap, crate::owner_port::AuthorityFailure>> + Send + Sync,
 >;
@@ -155,7 +151,6 @@ impl std::fmt::Debug for SessionProviderInput {
 }
 
 impl SessionProviderInput {
-    /// `SessionProviderInput(session, history, catalog, control)`.
     pub fn new(
         session: SessionRecord,
         history: SessionContext,
@@ -177,8 +172,7 @@ impl SessionProviderInput {
         }
     }
 
-    /// `current_catalog(catalog_request_id="static-fixture")`: the current MCP surface, else the
-    /// static catalog adapter tests give.
+    /// The current MCP surface, else the static catalog adapter tests give.
     pub async fn current_catalog(&self, catalog_request_id: &str) -> CodedResult<Vec<ModelMechanicsTool>> {
         match &self.catalog_supplier {
             Some(supplier) => supplier(catalog_request_id.to_owned()).await,
