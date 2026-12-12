@@ -1,24 +1,12 @@
-//! Validating one portable campaign archive, from `campaign_archive.py`:
-//! `validate_campaign_archive` with the ZIP envelope checks (`_safe_member_name`,
-//! `_validate_zip_metadata`, `_read_member`, `_stream_member_digest`), the manifest
-//! (`_decode_json`, `_validate_manifest_shape_and_bytes`), the streamed authority member
-//! (`_scan_authority_member`, `_record_authority_summary`, `_record_manifest_summary`,
-//! `_iter_manifest_relation_rows`), its closure (`_validate_streamed_authority`,
-//! `_validate_owned_memberships`, `_validate_handoff_package_basis`, `_streamed_closure_index`)
-//! and the private provider member (`private_records::decode`).
+//! Validating one portable campaign archive: the ZIP envelope, the manifest, the streamed
+//! authority member and its closure, and the private provider member.
 //!
-//! The archive is read by position from its file (`ZipArchive::open_file`), member by member in
-//! 64 KiB chunks as Python's `iter_bounded_chunks` reads, so only the manifest, the private member
-//! and one authority line are ever held whole, as in Python.
+//! The archive is read by position from its file, member by member in 64 KiB chunks, so only the
+//! manifest, the private member and one authority line are ever held whole.
 //!
-//! Python turns every failure that is not a `CommandRejected` into
-//! `portable_export_invalid_archive` (`portable_export_invalid_zip` when the archive does not
-//! open). Python's values keep its semantics here: set members compare as Python's do
-//! (`1 == 1.0 == True`), a list or object in a set is its `TypeError`, and key tuples order as
-//! Python's tuples (mixed types are its `TypeError`).
-//!
-//! Declared difference (`docs/rust-port/differences.md`): a manifest or authority line holding
-//! an integer past 64 bits, which Python reads, is refused here with the refusal of its framing.
+//! A refusal names its code; any other failure is `portable_export_invalid_archive`
+//! (`portable_export_invalid_zip` when the archive does not open). Identities are compared as
+//! [`Key`]s, and table keys must ascend ([`tuple_less_equal`]).
 
 use crate::campaign_archive::{
     self, authority_columns, canonical_authority_record, checked_archive_ledger, failure, limit, FORMAT_ID,
@@ -39,7 +27,7 @@ use sylvia_domain::package_library::{
 use sylvia_domain::state_ownership::owner_matches_package_lock;
 use unicode_normalization::UnicodeNormalization;
 
-/// `hashlib.sha256()`: `update`, then `hexdigest`.
+/// A SHA-256 fed in pieces, read as lower-case hex.
 #[derive(Clone, Default)]
 struct Hasher(sha2::Sha256);
 
@@ -55,10 +43,8 @@ impl Hasher {
     }
 }
 
-/// `STREAM_CHUNK_BYTES`.
 const STREAM_CHUNK_BYTES: u64 = 65_536;
 
-/// `CLOSURE_INDEX_FIELDS`.
 const CLOSURE_INDEX_FIELDS: [&str; 8] = [
     "lock_ids",
     "action_ids",
@@ -69,11 +55,8 @@ const CLOSURE_INDEX_FIELDS: [&str; 8] = [
     "handoff_ids",
     "session_ids",
 ];
-/// `PACKAGE_IDENTITY_FIELDS`.
 const PACKAGE_IDENTITY_FIELDS: [&str; 3] = ["package_id", "version", "content_sha256"];
-/// `NON_MANIFEST_MEMBER_FIELDS`.
 const NON_MANIFEST_MEMBER_FIELDS: [&str; 3] = ["name", "byte_count", "sha256"];
-/// `_PACKAGE_RELATION_TABLES`.
 const PACKAGE_RELATION_TABLES: [&str; 10] = [
     "packages",
     "package_dependencies",
@@ -86,7 +69,7 @@ const PACKAGE_RELATION_TABLES: [&str; 10] = [
     "package_ui_surfaces",
     "package_participant_artifacts",
 ];
-/// `_new_parent_summary()`'s parents.
+/// The identities other rows may refer to, by kind.
 const PARENTS: [&str; 13] = [
     "operations",
     "turns",
@@ -103,7 +86,7 @@ const PARENTS: [&str; 13] = [
     "attempts",
 ];
 
-/// `_REFERENCE_SUMMARIES`: each table's referring columns and the parent each names.
+/// Each table's referring columns and the parent kind each names.
 fn reference_summaries(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
         "campaigns" => &[("current_lock_id", "locks")],
@@ -164,8 +147,8 @@ fn reference_summaries(table: &str) -> &'static [(&'static str, &'static str)] {
     }
 }
 
-/// A failure inside validation: a `CommandRejected`, which passes through, or anything else,
-/// which Python reports as `portable_export_invalid_archive`.
+/// A failure inside validation: a coded refusal, which passes through, or anything else, which is
+/// reported as `portable_export_invalid_archive`.
 enum Fail {
     Rejected(StoreError),
     Fault,
@@ -188,8 +171,9 @@ impl From<StoreError> for Fail {
     }
 }
 
-/// A value as a member of a Python set: numbers compare across `bool`, `int` and `float`; a
-/// list or object is unhashable.
+/// A scalar archive value as an identity. A bool, an integer and an integral float of the same
+/// number are one key, so a reference written `3.0` or `true` still finds the row it names; a
+/// list or object is no identity and refuses the archive.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Key {
     None,
@@ -217,7 +201,7 @@ fn key(value: &Json) -> Checked<Key> {
 }
 
 /// `a < b` for two unequal values: text by text, arrays item by item, numbers by value. Values
-/// of different kinds are not ordered and are refused.
+/// of different kinds (bools included) are not ordered and are refused.
 fn less(a: &Json, b: &Json) -> Checked<bool> {
     match (a, b) {
         (Json::String(left), Json::String(right)) => Ok(left < right),
@@ -235,7 +219,7 @@ fn less(a: &Json, b: &Json) -> Checked<bool> {
     }
 }
 
-/// `tuple(a) <= tuple(b)`: the first unequal items decide; with none, the shorter is smaller.
+/// `a <= b` for two keys: the first unequal items decide; with none, the shorter is smaller.
 fn tuple_less_equal(a: &[Json], b: &[Json]) -> Checked<bool> {
     for (left, right) in a.iter().zip(b) {
         if left != right {
@@ -250,7 +234,7 @@ fn int_of(value: &Json) -> Checked<i64> {
     json_int(value).ok_or(Fail::Fault)
 }
 
-/// `_decode_json(data, code)`: strict UTF-8 without a byte order mark, no duplicate members, no
+/// A member's JSON: strict UTF-8 without a byte order mark, no duplicate members, no
 /// `NaN`/`Infinity` and no number beyond the float range.
 fn decode_json(data: &[u8], code: &str) -> Checked<Json> {
     if data.starts_with(b"\xef\xbb\xbf") {
@@ -263,12 +247,10 @@ fn decode_json(data: &[u8], code: &str) -> Checked<Json> {
     }
 }
 
-/// `_safe_member_name(name)`.
 fn safe_member_name(name: &str) -> bool {
     if name.is_empty() || name.contains('\\') || name.contains('\0') || name.starts_with('/') {
         return false;
     }
-    // `PurePosixPath(name).parts` drops empty and `.` components; `..` stays.
     if name.split('/').any(|part| part == "..") {
         return false;
     }
@@ -276,7 +258,7 @@ fn safe_member_name(name: &str) -> bool {
     !(bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':')
 }
 
-/// `re.fullmatch(r"blobs/[0-9a-f]{64}", name)`.
+/// `blobs/` and 64 lower-case hex digits.
 fn blob_member_name(name: &str) -> bool {
     name.strip_prefix("blobs/").is_some_and(|digest| {
         digest.len() == 64
@@ -284,7 +266,6 @@ fn blob_member_name(name: &str) -> bool {
     })
 }
 
-/// `_validate_zip_metadata(info)`.
 fn validate_zip_metadata(info: &ZipInfo) -> Checked<()> {
     if info.date_time != (1980, 1, 1, 0, 0, 0)
         || info.compress_type != ZIP_STORED
@@ -300,9 +281,8 @@ fn validate_zip_metadata(info: &ZipInfo) -> Checked<()> {
     Ok(())
 }
 
-/// One member read as `iter_bounded_chunks(member, limit=info.file_size)` reads it: at most
-/// `file_size` bytes go to `sink`, then a further byte is Python's
-/// `portable_export_limit_total_uncompressed_bytes`.
+/// One member read in chunks: at most its declared `file_size` bytes go to `sink`, and a further
+/// byte is `portable_export_limit_total_uncompressed_bytes`.
 fn read_bounded(
     archive: &ZipArchive<'_>,
     info: &ZipInfo,
@@ -328,7 +308,6 @@ fn read_bounded(
     }
 }
 
-/// `_read_member(archive, info)`.
 fn read_member(archive: &ZipArchive<'_>, info: &ZipInfo) -> Checked<Vec<u8>> {
     let mut buffer = Vec::new();
     read_bounded(archive, info, |chunk| {
@@ -341,7 +320,6 @@ fn read_member(archive: &ZipArchive<'_>, info: &ZipInfo) -> Checked<Vec<u8>> {
     Ok(buffer)
 }
 
-/// `_stream_member_digest(archive, info)`.
 fn stream_member_digest(archive: &ZipArchive<'_>, info: &ZipInfo) -> Checked<(u64, String)> {
     let mut digest = Hasher::new();
     let count = read_bounded(archive, info, |chunk| {
@@ -360,7 +338,8 @@ fn keys_are(object: &JsonMap, fields: &[&str], ordered: bool) -> bool {
         && (!ordered || object.keys().zip(fields).all(|(key, field)| key == field))
 }
 
-/// `_validate_manifest_shape_and_bytes(manifest, encoded, enforce_declared_order_bytes=...)`.
+/// The manifest's members and nested shapes; with `enforce`, also their declared order and the
+/// manifest's exact canonical bytes.
 fn validate_manifest_shape_and_bytes(manifest: &Json, encoded: &[u8], enforce: bool) -> Checked<JsonMap> {
     let invalid = || fail("portable_export_invalid_manifest");
     let canonical = || fail("portable_export_invalid_manifest_canonical_bytes");
@@ -413,7 +392,7 @@ fn validate_manifest_shape_and_bytes(manifest: &Json, encoded: &[u8], enforce: b
     Ok(manifest.clone())
 }
 
-/// `(str(row["package_id"]), str(row["version"]), str(row[sha_column]))`.
+/// A package's identity: id, version and content SHA-256.
 type Identity = (String, String, String);
 
 fn package_identity(row: &JsonMap, sha_column: &str) -> Checked<Identity> {
@@ -425,7 +404,6 @@ fn json_text(value: &Json) -> Checked<String> {
     value.as_str().map(str::to_owned).ok_or(Fail::Fault)
 }
 
-/// `_PackageSummary`.
 struct PackageSummary {
     graph: PackageGraphNode,
     tool_names: HashSet<String>,
@@ -434,14 +412,13 @@ struct PackageSummary {
     requires_state_ownership: bool,
 }
 
-/// `_StagingSummary`.
 struct StagingSummary {
     status: String,
     report_sha256: String,
     packages: Vec<(Identity, String)>,
 }
 
-/// `_AuthorityScanSummary`.
+/// What one pass over the authority member gathers for the closure checks.
 #[derive(Default)]
 struct Summary {
     byte_count: u64,
@@ -513,13 +490,11 @@ impl Summary {
     }
 }
 
-/// `_canonical_package_json(value)`.
 fn canonical_package_json(value: &Json) -> String {
     String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8")
 }
 
-/// `_iter_manifest_relation_rows(manifest)`: every relation row the manifest implies, in
-/// Python's order and with Python's members.
+/// Every relation row a package manifest implies, in the order the exporter writes them.
 fn manifest_relation_rows(manifest: &PackageManifest) -> Vec<(&'static str, JsonMap)> {
     let (package_id, version, content_sha256) = manifest.identity();
     let id = || Json::from(package_id);
@@ -687,7 +662,8 @@ fn manifest_relation_rows(manifest: &PackageManifest) -> Vec<(&'static str, Json
     rows
 }
 
-/// `_record_manifest_summary(summary, row)`.
+/// One `package_manifests` row: its manifest must be canonical and parse, and it adds the relation
+/// rows it implies to the expected digests.
 fn record_manifest_summary(summary: &mut Summary, row: &JsonMap) -> Checked<()> {
     let graph_failure = || fail("portable_export_invalid_package_graph");
     let canonical = json_text(&row["canonical_json"])?;
@@ -703,8 +679,7 @@ fn record_manifest_summary(summary: &mut Summary, row: &JsonMap) -> Checked<()> 
     }
     let manifest = match manifest_from_record(&decoded, None) {
         Ok(manifest) => manifest,
-        // Only `KeyError`, `TypeError`, `ValueError` and `RecursionError` are Python's graph
-        // failure; a `CommandRejected` passes through.
+        // A coded refusal passes through; any other failure is a package graph failure.
         Err(error) => {
             let store: StoreError = error.into();
             return Err(match store.rejection() {
@@ -756,7 +731,8 @@ fn optional_text(value: &Json) -> Checked<Option<String>> {
     }
 }
 
-/// `_record_authority_summary(summary, raw_line, expected_campaign_id=..., source_schema_version=...)`.
+/// One authority line: its framing, table order, canonical bytes, limits, and what it adds to the
+/// closure summary.
 fn record_authority_summary(
     summary: &mut Summary,
     raw_line: &[u8],
@@ -803,7 +779,7 @@ fn record_authority_summary(
     }
     let key_values: Vec<Json> = table.keys.iter().map(|column| materialized[*column].clone()).collect();
     if let Some(previous) = summary.last_keys.get(table_name) {
-        // `key <= previous`; values Python cannot order are its `TypeError`, the same refusal.
+        // Keys must ascend; keys that cannot be ordered are refused the same way.
         match tuple_less_equal(&key_values, previous) {
             Ok(false) => {}
             _ => return Err(fail("portable_export_invalid_authority_order")),
@@ -984,7 +960,7 @@ fn record_authority_summary(
     Ok(())
 }
 
-/// The `package_staging` branch of `_record_authority_summary`.
+/// One `package_staging` row: its canonical manifest and the packages it stages.
 fn record_staging(summary: &mut Summary, row: &JsonMap) -> Checked<()> {
     let graph_failure = || fail("portable_export_invalid_package_graph");
     let (
@@ -1036,7 +1012,7 @@ fn record_staging(summary: &mut Summary, row: &JsonMap) -> Checked<()> {
     Ok(())
 }
 
-/// `_scan_authority_member(archive, info, expected_campaign_id=..., source_schema_version=...)`.
+/// The authority member streamed line by line into its summary.
 fn scan_authority_member(
     archive: &ZipArchive<'_>,
     info: &ZipInfo,
@@ -1076,7 +1052,7 @@ fn scan_authority_member(
     Ok(summary)
 }
 
-/// `_validate_owned_memberships(summary, memberships, roles=...)`.
+/// Each lock's or candidate's packages resolve as a graph, with the roles the lock records.
 fn validate_owned_memberships(
     summary: &Summary,
     memberships: &HashMap<String, Vec<Identity>>,
@@ -1113,7 +1089,7 @@ fn validate_owned_memberships(
     Ok(())
 }
 
-/// The `streamed_closure_digest(selected, roles, orders)` of one lock or candidate.
+/// The closure digest of one lock's or candidate's packages, in load order.
 fn streamed_closure_digest(selected: &[Identity], roles: &[String], orders: &[i64]) -> Checked<String> {
     if orders.iter().copied().ne(0..selected.len() as i64) || roles.len() != selected.len() {
         return Err(fail("portable_export_invalid_package_graph"));
@@ -1135,7 +1111,8 @@ fn streamed_closure_digest(selected: &[Identity], roles: &[String], orders: &[i6
     Ok(sha256_hex(canonical_json_bytes(&Json::Array(representation))))
 }
 
-/// `_validate_streamed_authority(summary, expected_campaign_id=...)`.
+/// The closure checks over the whole authority member: one campaign, every reference resolved,
+/// every package reachable and bound as its locks, candidates and staging say.
 fn validate_streamed_authority(summary: &Summary, expected_campaign_id: &str) -> Checked<()> {
     let closure = || fail("portable_export_invalid_authority_closure");
     let graph_failure = || fail("portable_export_invalid_package_graph");
@@ -1260,7 +1237,7 @@ fn validate_streamed_authority(summary: &Summary, expected_campaign_id: &str) ->
             return Err(graph_failure());
         }
     }
-    // `_validate_handoff_package_basis(handoffs=..., locks=..., candidates=...)`.
+    // Each Builder handoff names an available lock, and its candidate holds the same closure.
     for (lock_id, candidate_id) in &summary.handoff_package_bases {
         if !summary.closure_lock_ids.contains(lock_id) || summary.lock_availability[lock_id] != "available" {
             return Err(graph_failure());
@@ -1346,7 +1323,7 @@ fn validate_streamed_authority(summary: &Summary, expected_campaign_id: &str) ->
     Ok(())
 }
 
-/// `_streamed_closure_index(summary)`.
+/// The manifest's closure index as the summary rebuilds it.
 fn streamed_closure_index(summary: &Summary) -> Json {
     let sorted = |set: &HashSet<String>| {
         Json::Array(set.iter().cloned().collect::<BTreeSet<_>>().into_iter().map(Json::String).collect())
@@ -1378,15 +1355,13 @@ fn streamed_closure_index(summary: &Summary) -> Json {
     ]))
 }
 
-/// `validate_campaign_archive(path, expected_campaign_id=...)`: the archive's manifest, or the
-/// refusal Python gives.
+/// The archive's manifest, or its refusal.
 pub fn validate_campaign_archive(path: &Path, expected_campaign_id: &str) -> Result<JsonMap, StoreError> {
     let Ok(file) = std::fs::File::open(path) else { return Err(failure("portable_export_invalid_zip")) };
     validate_campaign_archive_file(&file, expected_campaign_id)
 }
 
-/// `validate_campaign_archive(raw, expected_campaign_id=...)` on an open file, as recovery passes
-/// its sealed spool.
+/// [`validate_campaign_archive`] on an open file, as recovery passes its sealed spool.
 pub fn validate_campaign_archive_file(
     file: &std::fs::File,
     expected_campaign_id: &str,
@@ -1401,7 +1376,7 @@ pub fn validate_campaign_archive_file(
     }
 }
 
-/// Whether `_validate_zip_metadata(info)` accepts the member.
+/// Whether a member's ZIP metadata is the exact metadata the exporter writes.
 pub(crate) fn zip_metadata_is_exact(info: &ZipInfo) -> bool {
     validate_zip_metadata(info).is_ok()
 }
@@ -1591,4 +1566,24 @@ fn validate_open_archive(archive: &ZipArchive<'_>, expected_campaign_id: &str) -
         return Err(closure());
     }
     Ok(manifest)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{key, Key};
+    use serde_json::json;
+
+    /// Archives written before typed rows hold `1`, `1.0` and `true` for the same identity; all
+    /// three must keep finding one another.
+    #[test]
+    fn a_bool_an_integer_and_an_integral_float_are_one_key() {
+        let keys: Vec<Key> =
+            [json!(1), json!(1.0), json!(true)].iter().map(|value| key(value).ok().unwrap()).collect();
+        assert!(keys.iter().all(|other| *other == keys[0]));
+        assert_ne!(key(&json!(0.5)).ok(), key(&json!(0)).ok());
+        assert_eq!(key(&json!(0.5)).ok(), key(&json!(0.5)).ok());
+        assert_ne!(key(&json!("1")).ok(), keys.first().cloned());
+        assert!(key(&json!([1])).is_err());
+        assert!(key(&json!({"a": 1})).is_err());
+    }
 }

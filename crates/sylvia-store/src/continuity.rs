@@ -1,23 +1,13 @@
-//! Campaign continuity, part 1: the Campaign State records, their view, their verifier, the
-//! legacy-evidence backfill of migration 9 and the revision-fenced commit batch.
-//!
-//! Python: `sqlite_continuity.py` (`append_record`, `read_view`, `verify_authority`,
-//! `_backfill_legacy_messages`, `_load_mapping`, `_next_sequence`) and
-//! `SQLiteAuthorityStore.commit_campaign_continuity(_batch)` with the campaign-operation
-//! receipt helpers it uses (`_campaign_operation_hit`, `_insert_campaign_operation`, the
-//! continuity branch of `_campaign_operation_result`).
-//!
-//! Sessions part 2 adds what reads accepted Campaign Plans: `read_act_markers` (with
-//! `_act_marker_anchor`), `read_campaign_ending(s)`, `seed_initial_state` (with
-//! `_initial_entry_id`) and the seeding step of `apply_migration`, on lane 1's
-//! `campaign_ending` and `no_ruleset_plan`.
+//! Campaign continuity: the Campaign State records, the view they leave, their verifier, the
+//! backfill of DM evidence saved before continuity existed, the revision-fenced commit batch,
+//! and what accepted Campaign Plans give it (chapter markers, endings and the initial state).
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{authority, rejected, schema_identity, value_error, StoreError, StoreResult};
-use crate::json_text::{bind_json, dump, json_loads, json_string, load_payload};
+use crate::json_text::{bind_json, dump, json_int, json_loads, json_string, load_payload};
 use crate::json_text::{field, optional_field};
 use crate::plans::{adventure_rows, PlanRow};
-use crate::rows::{named_rows, stored_int, stored_text, value_text, Named};
+use crate::rows::{first as first_row, named_rows, stored_int, stored_text, value_text, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -34,7 +24,7 @@ use sylvia_domain::no_ruleset_plan::{is_no_ruleset_plan, no_ruleset_world_record
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::session::SessionStatus;
 
-/// `_load_mapping`: plain `json.loads`, `None` for anything that is not a JSON object.
+/// The stored text as a JSON object; `None` for anything else.
 fn load_mapping(text: &str) -> Option<JsonMap> {
     match sylvia_base::json::loads(text) {
         Ok(Json::Object(map)) => Some(map),
@@ -42,12 +32,63 @@ fn load_mapping(text: &str) -> Option<JsonMap> {
     }
 }
 
-/// `_dump` of `sqlite_continuity`: canonical text.
-fn continuity_dump(value: &Json) -> String {
-    dump(value)
+/// The kind of a continuity record, stored as its text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RecordKind {
+    Scene,
+    Fact,
+    Entity,
+    Reveal,
+    PlanProgress,
 }
 
-/// `_next_sequence`.
+impl RecordKind {
+    fn parse(text: &str) -> Option<Self> {
+        Some(match text {
+            "scene" => Self::Scene,
+            "fact" => Self::Fact,
+            "entity" => Self::Entity,
+            "reveal" => Self::Reveal,
+            "plan_progress" => Self::PlanProgress,
+            _ => return None,
+        })
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Scene => "scene",
+            Self::Fact => "fact",
+            Self::Entity => "entity",
+            Self::Reveal => "reveal",
+            Self::PlanProgress => "plan_progress",
+        }
+    }
+}
+
+/// Whether a record is in force (`active`) or withdrawn (`retired`), stored as its text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RecordStatus {
+    Active,
+    Retired,
+}
+
+impl RecordStatus {
+    fn parse(text: &str) -> Option<Self> {
+        match text {
+            "active" => Some(Self::Active),
+            "retired" => Some(Self::Retired),
+            _ => None,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Retired => "retired",
+        }
+    }
+}
+
 fn next_sequence(connection: &Connection, campaign_id: &str) -> StoreResult<i64> {
     Ok(connection.query_row(
         "SELECT COALESCE(MAX(sequence), 0) + 1 FROM campaign_continuity_records WHERE campaign_id = ?",
@@ -56,20 +97,20 @@ fn next_sequence(connection: &Connection, campaign_id: &str) -> StoreResult<i64>
     )?)
 }
 
-/// One `append_record` call.
+/// One continuity record to append.
 pub(crate) struct ContinuityAppend<'a> {
     pub campaign_id: &'a str,
     pub entry_id: &'a str,
     pub record_id: &'a str,
-    pub kind: &'a str,
-    pub status: &'a str,
+    pub kind: RecordKind,
+    pub status: RecordStatus,
     pub payload: &'a JsonMap,
     pub basis_message_ids: &'a [String],
     pub operation_id: Option<&'a str>,
     pub admitted_revision: i64,
 }
 
-/// `append_record`: one immutable continuity change inside the caller's transaction.
+/// One immutable continuity change, inside the caller's transaction.
 pub(crate) fn append_record(connection: &Connection, record: &ContinuityAppend<'_>) -> StoreResult<()> {
     let basis = Json::Array(record.basis_message_ids.iter().cloned().map(Json::String).collect());
     connection.execute(
@@ -82,10 +123,10 @@ pub(crate) fn append_record(connection: &Connection, record: &ContinuityAppend<'
             next_sequence(connection, record.campaign_id)?,
             record.entry_id,
             record.record_id,
-            record.kind,
-            record.status,
-            continuity_dump(&Json::Object(record.payload.clone())),
-            continuity_dump(&basis),
+            record.kind.as_str(),
+            record.status.as_str(),
+            dump(&Json::Object(record.payload.clone())),
+            dump(&basis),
             record.operation_id,
             record.admitted_revision,
         ],
@@ -93,16 +134,21 @@ pub(crate) fn append_record(connection: &Connection, record: &ContinuityAppend<'
     Ok(())
 }
 
-/// `{**payload, "record_id": ..., "record_kind": ..., "admitted_revision": ...}`.
-fn with_record_fields(payload: &JsonMap, record_id: &str, kind: &str, revision: i64) -> StoreResult<JsonMap> {
+/// The payload with the record's identity, kind and admitted revision added.
+fn with_record_fields(
+    payload: &JsonMap,
+    record_id: &str,
+    kind: RecordKind,
+    revision: i64,
+) -> StoreResult<JsonMap> {
     let mut merged = payload.clone();
     merged.insert("record_id".into(), record_id.into());
-    merged.insert("record_kind".into(), kind.into());
+    merged.insert("record_kind".into(), kind.as_str().into());
     merged.insert("admitted_revision".into(), revision.into());
     Ok(owned_payload(&Json::Object(merged))?)
 }
 
-/// `read_view`: every record in order and the current Campaign State they leave.
+/// Every record of a campaign in order, and the current Campaign State they leave.
 pub(crate) fn read_view(connection: &Connection, campaign_id: &str) -> StoreResult<CampaignContinuityView> {
     let (columns, rows) = named_rows(
         connection,
@@ -142,21 +188,21 @@ pub(crate) fn read_view(connection: &Connection, campaign_id: &str) -> StoreResu
             admitted_revision: revision,
             operation_id: row.optional_text("operation_id")?,
         });
-        let active = status == "active";
-        match kind.as_str() {
-            "scene" => current_scene = active.then_some(payload),
-            "fact" | "entity" => {
-                let target = if kind == "fact" { &mut facts } else { &mut entities };
+        let active = status == RecordStatus::Active.as_str();
+        match RecordKind::parse(&kind) {
+            Some(RecordKind::Scene) => current_scene = active.then_some(payload),
+            Some(kind @ (RecordKind::Fact | RecordKind::Entity)) => {
+                let target = if kind == RecordKind::Fact { &mut facts } else { &mut entities };
                 if active {
                     target.insert(
                         record_id.clone(),
-                        with_record_fields(&payload_raw, &record_id, &kind, revision)?,
+                        with_record_fields(&payload_raw, &record_id, kind, revision)?,
                     );
                 } else {
                     target.remove(&record_id);
                 }
             }
-            "plan_progress" => {
+            Some(RecordKind::PlanProgress) => {
                 if active {
                     let mut merged = JsonMap::new();
                     merged.insert("record_id".into(), record_id.clone().into());
@@ -168,14 +214,14 @@ pub(crate) fn read_view(connection: &Connection, campaign_id: &str) -> StoreResu
                     progress.remove(&record_id);
                 }
             }
-            "reveal" if active => {
+            Some(RecordKind::Reveal) if active => {
                 if let Some(Json::Array(audience)) = payload_raw.get("audience") {
                     reveals
                         .entry(record_id.clone())
                         .or_default()
                         .extend(audience.iter().filter_map(Json::as_str).map(str::to_owned));
                 } else if !payload_raw.contains_key("audience") {
-                    // `payload_raw.get("audience", [])`: an empty list, the reveal is kept.
+                    // A reveal without an audience is kept, revealed to no one yet.
                     reveals.entry(record_id.clone()).or_default();
                 }
             }
@@ -195,7 +241,7 @@ pub(crate) fn read_view(connection: &Connection, campaign_id: &str) -> StoreResu
     })
 }
 
-/// `verify_authority`: fail closed on malformed records or broken operation ownership.
+/// Fail closed on malformed records or broken operation ownership.
 pub(crate) fn verify_authority(connection: &Connection) -> StoreResult<()> {
     let (_, campaigns) = named_rows(
         connection,
@@ -235,7 +281,7 @@ pub(crate) fn verify_authority(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
-/// `_backfill_legacy_messages`: DM evidence saved before migration 9 becomes continuity.
+/// DM evidence saved before migration 9 becomes continuity.
 pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<()> {
     let (_, rows) = named_rows(
         connection,
@@ -257,7 +303,7 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
                 payload.insert("location_id".into(), get("location_id"));
                 payload.insert("summary".into(), get("summary"));
                 payload.insert("origin".into(), "legacy_session_evidence".into());
-                ("scene", "current_scene".to_owned())
+                (RecordKind::Scene, "current_scene".to_owned())
             }
             Some("campaign_memory") if text_of("fact_id").is_some() => {
                 payload.insert("category".into(), get("category"));
@@ -272,7 +318,7 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
                     content.get("subjects").cloned().unwrap_or_else(|| Json::Array(Vec::new())),
                 );
                 payload.insert("origin".into(), "legacy_session_evidence".into());
-                ("fact", text_of("fact_id").unwrap_or_default())
+                (RecordKind::Fact, text_of("fact_id").unwrap_or_default())
             }
             Some("campaign_secret_reveal") if text_of("secret_id").is_some() => {
                 let secret = text_of("secret_id").unwrap_or_default();
@@ -282,7 +328,7 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
                     content.get("audience").cloned().unwrap_or_else(|| Json::Array(Vec::new())),
                 );
                 payload.insert("origin".into(), "legacy_session_evidence".into());
-                ("reveal", secret)
+                (RecordKind::Reveal, secret)
             }
             _ => continue,
         };
@@ -305,7 +351,7 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
                 entry_id: &entry_id,
                 record_id: &record_id,
                 kind,
-                status: "active",
+                status: RecordStatus::Active,
                 payload: &payload,
                 basis_message_ids: &basis,
                 operation_id: None,
@@ -316,15 +362,16 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
     Ok(())
 }
 
-/// The continuity branch of `_campaign_operation_result`.
+/// The receipt a committed continuity operation stored. Its result must name the operation row's
+/// campaign and revision; the revision is compared as an integer, so a stored `5.0` or `true` is
+/// refused.
 fn continuity_receipt_from(row: &Named<'_>) -> StoreResult<CampaignContinuityReceipt> {
     let result = load_payload(&row.text("result_json")?)?;
     let campaign_id = row.text("campaign_id")?;
     let resulting_revision = row.int("resulting_revision")?;
-    // Python's `!=`: a stored `5.0` (or `true` for 1) equals the integer revision.
-    let revision_matches =
-        result.get("resulting_revision").is_some_and(|value| value == &Json::from(resulting_revision));
-    if result.get("campaign_id") != Some(&Json::String(campaign_id.clone())) || !revision_matches {
+    if result.get("campaign_id").and_then(Json::as_str) != Some(campaign_id.as_str())
+        || result.get("resulting_revision").and_then(json_int) != Some(resulting_revision)
+    {
         return Err(schema_identity("Campaign operation result authority is invalid"));
     }
     let keys: BTreeSet<&str> = result.keys().map(String::as_str).collect();
@@ -343,7 +390,8 @@ fn continuity_receipt_from(row: &Named<'_>) -> StoreResult<CampaignContinuityRec
     })
 }
 
-/// `_campaign_operation_hit` for continuity operations.
+/// The receipt of a continuity operation already committed with this identity, or `None`; the
+/// same identity with another kind or payload is an `IdempotencyConflict`.
 fn continuity_operation_hit(
     connection: &Connection,
     operation_id: &str,
@@ -364,7 +412,6 @@ fn continuity_operation_hit(
 }
 
 impl AuthorityStore {
-    /// `commit_campaign_continuity`.
     pub fn commit_campaign_continuity(
         &self,
         command: &CampaignContinuityCommand,
@@ -372,7 +419,7 @@ impl AuthorityStore {
         Ok(self.commit_campaign_continuity_batch(std::slice::from_ref(command))?.remove(0))
     }
 
-    /// `commit_campaign_continuity_batch`: a complete Campaign File update in one transaction.
+    /// A complete Campaign File update in one transaction.
     pub fn commit_campaign_continuity_batch(
         &self,
         commands: &[CampaignContinuityCommand],
@@ -389,9 +436,8 @@ impl AuthorityStore {
         result
     }
 
-    /// `commit_campaign_continuity_batch(commands, _connection=connection)`: the batch inside the
-    /// caller's transaction (`commit_action`'s Campaign File mechanics), which commits or rolls
-    /// back with the caller's own work.
+    /// The batch inside the caller's transaction (an action's Campaign File mechanics), which
+    /// commits or rolls back with the caller's own work.
     pub(crate) fn commit_campaign_continuity_batch_in(
         &self,
         connection: &rusqlite::Connection,
@@ -406,17 +452,15 @@ impl AuthorityStore {
     fn batch_on(
         &self,
         connection: &rusqlite::Connection,
-        prepared: &[(&CampaignContinuityCommand, Json, String)],
+        prepared: &[Prepared<'_>],
         own_transaction: bool,
     ) -> StoreResult<Vec<CampaignContinuityReceipt>> {
-        let first = prepared[0].0;
+        let first = prepared[0].command;
         (|| -> StoreResult<Vec<CampaignContinuityReceipt>> {
             self.ensure_campaign_schema(connection)?;
             let hits = prepared
                 .iter()
-                .map(|(command, _, sha256)| {
-                    continuity_operation_hit(connection, &command.operation_id, sha256)
-                })
+                .map(|item| continuity_operation_hit(connection, &item.command.operation_id, &item.sha256))
                 .collect::<StoreResult<Vec<_>>>()?;
             if hits.iter().any(Option::is_some) {
                 if !hits.iter().all(Option::is_some) {
@@ -430,12 +474,12 @@ impl AuthorityStore {
             let campaign = first_row(
                 connection,
                 "SELECT lifecycle, writer, revision, current_lock_id FROM campaigns WHERE campaign_id = ?",
-                &first.campaign_id,
+                &[&first.campaign_id],
             )?;
             let session = first_row(
                 connection,
                 "SELECT campaign_id, role, status FROM agent_sessions WHERE session_id = ?",
-                &first.session_id,
+                &[&first.session_id],
             )?;
             let turn = connection
                 .query_row(
@@ -475,7 +519,7 @@ impl AuthorityStore {
                 ));
             };
             let mut receipts = Vec::with_capacity(prepared.len());
-            for (command, semantic, sha256) in prepared {
+            for Prepared { command, kind, status, semantic, sha256 } in prepared {
                 let resulting_revision = command
                     .expected_revision
                     .checked_add(1)
@@ -510,8 +554,8 @@ impl AuthorityStore {
                         campaign_id: &command.campaign_id,
                         entry_id: &command.operation_id,
                         record_id: &command.record_id,
-                        kind: &command.kind,
-                        status: &command.status,
+                        kind: *kind,
+                        status: *status,
                         payload: &command.payload,
                         basis_message_ids: &command.basis_message_ids,
                         operation_id: Some(&command.operation_id),
@@ -555,23 +599,12 @@ impl AuthorityStore {
         })()
     }
 
-    /// The current continuity view of one campaign (`sqlite_continuity.read_view`, read alone).
+    /// The current continuity view of one campaign.
     pub fn campaign_continuity_view(&self, campaign_id: &str) -> StoreResult<CampaignContinuityView> {
         let connection = self.connect()?;
         read_view(&connection, campaign_id)
     }
 }
-
-fn first_row(
-    connection: &Connection,
-    query: &str,
-    key: &str,
-) -> StoreResult<Option<(Vec<String>, Vec<Value>)>> {
-    let (columns, mut rows) = named_rows(connection, query, &[&key])?;
-    Ok(if rows.is_empty() { None } else { Some((columns, rows.swap_remove(0))) })
-}
-
-// ---- Plan-derived continuity: chapter markers, endings and the accepted initial state ----
 
 /// The number of acts in a Plan's structure; a structure that is not a list has none.
 fn structure_len(value: &Json) -> StoreResult<i64> {
@@ -579,19 +612,18 @@ fn structure_len(value: &Json) -> StoreResult<i64> {
     i64::try_from(length).map_err(|_| StoreError::Other("Stored plan structure is too long".into()))
 }
 
-/// A Plan's structure: `campaign_plan.structure` of its content, a list. A Plan without one, or
-/// with one that is not a list, has no structure.
-fn plan_structure(row: &PlanRow) -> StoreResult<Json> {
+/// A Plan's acts: `campaign_plan.structure` of its content. A Plan without one, or with one that
+/// is not a list, has none.
+fn plan_structure(row: &PlanRow) -> StoreResult<Vec<Json>> {
     let content = row.content()?;
-    let empty = Json::Object(JsonMap::new());
-    let plan = optional_field(&content, "campaign_plan")?.unwrap_or(&empty);
+    let Some(plan) = optional_field(&content, "campaign_plan")? else { return Ok(Vec::new()) };
     Ok(match optional_field(plan, "structure")? {
-        Some(Json::Array(items)) => Json::Array(items.clone()),
-        _ => Json::Array(Vec::new()),
+        Some(Json::Array(items)) => items.clone(),
+        _ => Vec::new(),
     })
 }
 
-/// A SQLite result value as the JSON value Python's `sqlite3` gives it.
+/// A stored value as JSON; bytes have no JSON form.
 fn sql_json(value: &Value) -> StoreResult<Json> {
     Ok(match value {
         Value::Null => Json::Null,
@@ -604,7 +636,7 @@ fn sql_json(value: &Value) -> StoreResult<Json> {
     })
 }
 
-/// `_act_marker_anchor`: the saved narration after a committed response basis, if any.
+/// The saved narration after a committed response basis, if any.
 fn act_marker_anchor(
     connection: &Connection,
     session_id: &str,
@@ -640,8 +672,7 @@ fn act_marker_anchor(
     anchor.map(|value| stored_text(&value)).transpose()
 }
 
-/// `read_act_markers`: saved chapter boundaries as ordinals, never private Plan titles or
-/// summaries. Completion needs an explicit resolved act; beginning needs a saved scene in it.
+/// Saved chapter boundaries as ordinals, never private Plan titles or summaries. Completion needs an explicit resolved act; beginning needs a saved scene in it.
 pub fn read_act_markers(
     connection: &Connection,
     session_id: &str,
@@ -649,11 +680,9 @@ pub fn read_act_markers(
 ) -> StoreResult<Vec<JsonMap>> {
     let mut structure = Vec::new();
     for row in adventure_rows(connection, campaign_id)? {
-        if let Json::Array(items) = plan_structure(&row)? {
-            structure.extend(items);
-        }
+        structure.extend(plan_structure(&row)?);
     }
-    // A dict comprehension: a repeated act id keeps its last ordinal.
+    // A repeated act id keeps its last ordinal.
     let mut ordinals: HashMap<String, i64> = HashMap::new();
     for (index, act) in structure.iter().enumerate() {
         if let Json::Object(map) = act {
@@ -717,8 +746,8 @@ pub fn read_act_markers(
     Ok(markers)
 }
 
-/// `read_campaign_ending` for one adventure (`plan_row`, `act_offset`): the earned ending and
-/// the player's choice, without private ending prose.
+/// One adventure's earned ending and the player's choice, without private ending prose; its
+/// acts are numbered after `act_offset`.
 fn campaign_ending(
     connection: &Connection,
     session_id: &str,
@@ -729,7 +758,7 @@ fn campaign_ending(
     let content = plan_row.content()?;
     let Some(Json::Object(plan)) = optional_field(&content, "campaign_plan")? else { return Ok(None) };
     let plan_json = Json::Object(plan.clone());
-    // A dict comprehension: a repeated progress id keeps its first position and last ending.
+    // A repeated progress id keeps its first position and its last ending.
     let mut endings: Vec<(String, JsonMap)> = Vec::new();
     for item in intended_endings(plan) {
         let key = ending_progress_id(item)?;
@@ -778,8 +807,9 @@ fn campaign_ending(
             }
         }
     }
-    // `next()` over an exhausted generator raises a bare `StopIteration`.
-    let Some(first) = first else { return Err(StoreError::Other(String::new())) };
+    let Some(first) = first else {
+        return Err(StoreError::Other("The reached ending has no resolved progress".into()));
+    };
     let Some(anchor) =
         act_marker_anchor(connection, session_id, &stored_text(first.get("basis_message_ids_json")?)?)?
     else {
@@ -822,8 +852,7 @@ fn campaign_ending(
     Ok(Some(owned_payload(&Json::Object(result))?))
 }
 
-/// `read_campaign_ending`: the current adventure's ending, its acts numbered after the earlier
-/// adventures'.
+/// The current adventure's ending, its acts numbered after the earlier adventures'.
 pub fn read_campaign_ending(
     connection: &Connection,
     session_id: &str,
@@ -834,14 +863,13 @@ pub fn read_campaign_ending(
     let mut offset: i64 = 0;
     for row in earlier {
         offset = offset
-            .checked_add(structure_len(&plan_structure(row)?)?)
+            .checked_add(structure_len(&Json::Array(plan_structure(row)?))?)
             .ok_or_else(|| StoreError::Other("act offset overflow".into()))?;
     }
     campaign_ending(connection, session_id, campaign_id, current, offset)
 }
 
-/// `read_campaign_endings`: earlier adventures' completion cards (marked `historical`) and the
-/// current one's.
+/// Earlier adventures' completion cards (marked `historical`) and the current one's.
 pub fn read_campaign_endings(
     connection: &Connection,
     session_id: &str,
@@ -858,13 +886,12 @@ pub fn read_campaign_endings(
             result.push(owned_payload(&Json::Object(ending))?);
         }
         offset = offset
-            .checked_add(structure_len(&plan_structure(row)?)?)
+            .checked_add(structure_len(&Json::Array(plan_structure(row)?))?)
             .ok_or_else(|| StoreError::Other("act offset overflow".into()))?;
     }
     Ok(result)
 }
 
-/// `_initial_entry_id`.
 fn initial_entry_id(campaign_id: &str, record_id: &str, kind: &str) -> String {
     let digest = sha256_hex(format!("{campaign_id}\0{kind}\0{record_id}").as_bytes());
     format!("initial-{}", &digest[..32])
@@ -874,7 +901,7 @@ fn append_initial(
     connection: &Connection,
     campaign_id: &str,
     record_id: &str,
-    kind: &str,
+    kind: RecordKind,
     payload: &JsonMap,
     admitted_revision: i64,
 ) -> StoreResult<()> {
@@ -882,10 +909,10 @@ fn append_initial(
         connection,
         &ContinuityAppend {
             campaign_id,
-            entry_id: &initial_entry_id(campaign_id, record_id, kind),
+            entry_id: &initial_entry_id(campaign_id, record_id, kind.as_str()),
             record_id,
             kind,
-            status: "active",
+            status: RecordStatus::Active,
             payload,
             basis_message_ids: &[],
             operation_id: None,
@@ -911,23 +938,17 @@ pub fn seed_initial_records(
     admitted_revision: i64,
 ) -> StoreResult<()> {
     for record in records {
-        if !matches!(record.kind, "entity" | "fact") {
-            return Err(value_error("An initial record must be an entity or a fact"));
-        }
-        append_initial(
-            connection,
-            campaign_id,
-            &record.record_id,
-            record.kind,
-            &record.payload,
-            admitted_revision,
-        )?;
+        let kind = match record.kind {
+            "entity" => RecordKind::Entity,
+            "fact" => RecordKind::Fact,
+            _ => return Err(value_error("An initial record must be an entity or a fact")),
+        };
+        append_initial(connection, campaign_id, &record.record_id, kind, &record.payload, admitted_revision)?;
     }
     Ok(())
 }
 
-/// `seed_initial_state`: materialise the accepted Plan's initial facts without promoting future
-/// preparation. A campaign that already has continuity is left as it is.
+/// Materialise the accepted Plan's initial facts without promoting future preparation. A campaign that already has continuity is left as it is.
 pub fn seed_initial_state(
     connection: &Connection,
     campaign_id: &str,
@@ -960,11 +981,25 @@ pub fn seed_initial_state(
         payload.insert("starting_location".into(), Json::Object(start.clone()));
         payload.insert("summary".into(), Json::Null);
         payload.insert("origin".into(), "accepted_initial_state".into());
-        append_initial(connection, campaign_id, "current_scene", "scene", &payload, admitted_revision)?;
+        append_initial(
+            connection,
+            campaign_id,
+            "current_scene",
+            RecordKind::Scene,
+            &payload,
+            admitted_revision,
+        )?;
     }
     if is_no_ruleset_plan(plan) {
         for (record_id, payload) in no_ruleset_world_records(plan)? {
-            append_initial(connection, campaign_id, &record_id, "entity", &payload, admitted_revision)?;
+            append_initial(
+                connection,
+                campaign_id,
+                &record_id,
+                RecordKind::Entity,
+                &payload,
+                admitted_revision,
+            )?;
         }
     }
     let facts = match plan.get("initial_state") {
@@ -1003,13 +1038,13 @@ pub fn seed_initial_state(
         payload.insert("known_by".into(), Json::Array(known_by.into_iter().map(Json::String).collect()));
         payload.insert("subjects".into(), Json::Array(Vec::new()));
         payload.insert("origin".into(), "accepted_initial_state".into());
-        append_initial(connection, campaign_id, &record_id, "fact", &payload, admitted_revision)?;
+        append_initial(connection, campaign_id, &record_id, RecordKind::Fact, &payload, admitted_revision)?;
     }
     Ok(())
 }
 
-/// The seeding step of `apply_migration`: each campaign's latest accepted Plan, if its content
-/// holds a structured `campaign_plan`.
+/// Migration 9's seeding step: each campaign's latest accepted Plan, if its content holds a
+/// structured `campaign_plan`.
 pub(crate) fn seed_accepted_plans(connection: &Connection) -> StoreResult<()> {
     let (columns, rows) = named_rows(
         connection,
@@ -1036,11 +1071,19 @@ pub(crate) fn seed_accepted_plans(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
-/// `commit_campaign_continuity_batch`'s checks before any connection: each command's identities,
-/// kind, status, payload and shared basis, with its semantic payload and digest.
-fn prepare_batch(
-    commands: &[CampaignContinuityCommand],
-) -> StoreResult<Vec<(&CampaignContinuityCommand, Json, String)>> {
+/// One checked command of a batch, with its parsed kind and status and its semantic payload and
+/// that payload's SHA-256.
+struct Prepared<'a> {
+    command: &'a CampaignContinuityCommand,
+    kind: RecordKind,
+    status: RecordStatus,
+    semantic: Json,
+    sha256: String,
+}
+
+/// A batch's checks before any connection: each command's identities, kind, status, payload and
+/// shared basis.
+fn prepare_batch(commands: &[CampaignContinuityCommand]) -> StoreResult<Vec<Prepared<'_>>> {
     let Some(first) = commands.first() else {
         return Err(rejected("Campaign continuity batch is empty", "command_rejected"));
     };
@@ -1062,12 +1105,12 @@ fn prepare_batch(
         for message_id in &command.basis_message_ids {
             validate_authority_identity(message_id, "Campaign continuity basis message", false)?;
         }
-        if !["scene", "fact", "entity", "reveal", "plan_progress"].contains(&command.kind.as_str()) {
+        let Some(kind) = RecordKind::parse(&command.kind) else {
             return Err(rejected("Campaign continuity kind is unsupported", "command_rejected"));
-        }
-        if !["active", "retired"].contains(&command.status.as_str()) {
+        };
+        let Some(status) = RecordStatus::parse(&command.status) else {
             return Err(rejected("Campaign continuity status is unsupported", "command_rejected"));
-        }
+        };
         if command.expected_revision < 0 || !canonical_payload_is_safe(&Json::Object(command.payload.clone()))
         {
             return Err(rejected("Campaign continuity payload is invalid", "command_rejected"));
@@ -1099,7 +1142,7 @@ fn prepare_batch(
         );
         let semantic = Json::Object(owned_payload(&Json::Object(semantic))?);
         let sha256 = sha256_hex(canonical_json_bytes(&semantic));
-        prepared.push((command, semantic, sha256));
+        prepared.push(Prepared { command, kind, status, semantic, sha256 });
     }
     Ok(prepared)
 }
