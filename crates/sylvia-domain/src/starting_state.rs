@@ -1,14 +1,11 @@
-//! `domain/starting_state.py`: data-only declarations for checking authored starting mechanics.
+//! Data-only declarations for checking authored starting mechanics.
 
 use crate::authority::{owned_payload, validate_authority_identity_value};
 use crate::error::{DomainError, DomainResult};
 use sylvia_base::{text, Json, JsonMap};
 
-/// `STARTING_STATE_FEATURE`.
 pub const STARTING_STATE_FEATURE: &str = "starting_state_validation.v1";
-/// `REQUIRED_STARTING_STATE_FEATURE`.
 pub const REQUIRED_STARTING_STATE_FEATURE: &str = "required_starting_state.v1";
-/// `PRIVATE_STATE_FEATURE`.
 pub const PRIVATE_STATE_FEATURE: &str = "private_state.v1";
 
 /// One reference from a starting-state source path to a target key and path.
@@ -26,11 +23,11 @@ pub struct StateSchema {
     pub schema: JsonMap,
     pub references: Vec<StateReference>,
     pub required: bool,
-    /// `"public"` (Python's default) or `"engine"`.
+    /// `"public"` (the default) or `"engine"`.
     pub visibility: String,
 }
 
-/// `_BINDING.fullmatch(part)`: `\$[a-zA-Z_][a-zA-Z0-9_]{0,63}\Z`.
+/// Whether `part` is a binding: `\$[a-zA-Z_][a-zA-Z0-9_]{0,63}`, whole.
 fn is_binding(part: &str) -> bool {
     let Some(rest) = part.strip_prefix('$') else { return false };
     let mut chars = rest.chars();
@@ -39,7 +36,7 @@ fn is_binding(part: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// `_path(value)`: bounded selectors, not expressions or executable package code.
+/// Bounded selectors, not expressions or executable package code.
 fn path(value: &Json) -> DomainResult<Vec<String>> {
     let parts = match value {
         Json::Array(parts) if (1..=16).contains(&parts.len()) => parts,
@@ -130,7 +127,7 @@ pub fn parse_state_schemas(value: &Json) -> DomainResult<Vec<StateSchema>> {
             )?;
             parsed.push(StateReference { source, target_key: target_key.to_owned(), target });
         }
-        // `visibility` is "public" or "engine" here; Python keeps the value it was given.
+        // `visibility` is "public" or "engine" here; the value is kept as given.
         let visibility = visibility.as_str().map(str::to_owned).unwrap_or_default();
         declarations.push(StateSchema {
             key,

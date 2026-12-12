@@ -1,14 +1,11 @@
-//! `domain/authority.py`: ruleset-neutral campaign authority contracts.
+//! Ruleset-neutral campaign authority contracts.
 //!
-//! Python's frozen dataclasses validate in `__post_init__`. Here the types with validation keep
-//! their fields private and are built through `new`, which runs the same checks in the same
-//! order with the same messages, so an invalid value cannot exist. Plain records without
-//! validation keep public fields.
+//! The types with validation keep their fields private and are built through `new`, which runs
+//! the checks in a fixed order and fails with the first message, so an invalid value cannot
+//! exist. Plain records without validation keep public fields.
 //!
-//! Python's `FrozenJsonDict` and `FrozenJsonList` are immutable JSON trees. A Rust
-//! [`Json`] is already owned and only changed through `&mut`, and it can only hold finite
-//! numbers and string keys, so `owned_json_value` and `thaw_json_value` have nothing left to
-//! check for a [`Json`]; [`owned_payload`] keeps the one check that can fail.
+//! A [`Json`] is owned, changed only through `&mut`, and holds only finite numbers and string
+//! keys, so [`owned_payload`] has only one check left that can fail.
 
 use crate::error::{DomainError, DomainResult};
 use std::collections::HashSet;
@@ -17,7 +14,7 @@ use sylvia_base::{text, Json, JsonMap};
 mod records;
 pub use records::*;
 
-/// Python `StrEnum`: `as_str` is the value, `parse` is `Enum(value)` without the exception.
+/// A text enum: `as_str` is the value, `parse` reads one back.
 macro_rules! str_enum {
     ($(#[$meta:meta])* $name:ident { $($(#[$vmeta:meta])* $variant:ident = $value:literal,)+ }) => {
         $(#[$meta])*
@@ -37,7 +34,7 @@ macro_rules! str_enum {
                 }
             }
 
-            /// `Enum(value)`; `None` where Python raises `ValueError`.
+            /// The member with this value, or `None`.
             pub fn parse(value: &str) -> Option<Self> {
                 match value {
                     $($value => Some($name::$variant),)+
@@ -55,9 +52,9 @@ macro_rules! str_enum {
 }
 pub(crate) use str_enum;
 
-/// `validate_authority_identity(value, label, sha256=...)` for a value already known to be text.
+/// Checks an authority identity already known to be text.
 ///
-/// Whitespace is Python's `str.strip()` set and the SHA-256 length counts code points.
+/// Whitespace is `sylvia_base::text::strip`'s set, and the SHA-256 length counts code points.
 pub fn validate_authority_identity<'a>(value: &'a str, label: &str, sha256: bool) -> DomainResult<&'a str> {
     let stripped = text::strip(value);
     if stripped.is_empty() {
@@ -118,7 +115,6 @@ str_enum! {
     }
 }
 
-/// `lifecycle_writer_is_legal(lifecycle, writer)`.
 pub fn lifecycle_writer_is_legal(lifecycle: LifecycleState, writer: WriterRole) -> bool {
     if lifecycle == LifecycleState::Active {
         return matches!(writer, WriterRole::Builder | WriterRole::Dm);
@@ -235,10 +231,9 @@ pub struct PackageDependency {
 }
 
 impl PackageDependency {
-    /// Python's default namespace when none is given.
+    /// The namespace when none is given.
     pub const LEGACY_NAMESPACE: &'static str = "legacy";
 
-    /// `PackageDependency(package_id, version, sha256, kind, namespace)`.
     pub fn new(
         package_id: impl Into<String>,
         version: impl Into<String>,
@@ -296,7 +291,7 @@ pub struct PackageLockEntry {
 }
 
 impl PackageLockEntry {
-    /// `PackageLockEntry(...)` with Python's checks, in Python's order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn new(
         package_id: impl Into<String>,
         version: impl Into<String>,
@@ -355,7 +350,7 @@ impl PackageLockEntry {
         &self.capabilities
     }
 
-    /// `(package_id, version, sha256)`.
+    /// The entry's identity: id, version and SHA-256.
     pub fn identity(&self) -> (&str, &str, &str) {
         (&self.package_id, &self.version, &self.sha256)
     }
@@ -368,7 +363,7 @@ pub struct PackageLock {
 }
 
 impl PackageLock {
-    /// `PackageLock(entries)` with Python's checks, in Python's order.
+    /// Checks the entries in a fixed order and fails with the first error.
     pub fn new(entries: Vec<PackageLockEntry>) -> DomainResult<Self> {
         if !entries.is_empty()
             && entries.iter().filter(|entry| entry.role == PackageRole::Primary).count() != 1
@@ -421,7 +416,7 @@ fn all_unique<T: Eq + std::hash::Hash>(items: impl Iterator<Item = T>) -> bool {
     items.into_iter().all(|item| seen.insert(item))
 }
 
-/// The fields of a [`Participant`], in Python's order, before validation.
+/// The fields of a [`Participant`], before validation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParticipantFields {
     pub participant_id: String,
@@ -432,8 +427,8 @@ pub struct ParticipantFields {
     pub package_sha256: Option<String>,
     pub schema_id: Option<String>,
     pub schema_sha256: Option<String>,
-    /// Text, because Python converts and checks it in the middle of the other checks.
-    /// Python's default is `"quarantined"`.
+    /// Text, because it is converted and checked in the middle of the other checks. Defaults to
+    /// `"quarantined"`.
     pub validation_status: String,
     pub adaptation_id: Option<String>,
 }
@@ -445,11 +440,11 @@ pub struct Participant {
     status: ParticipantValidationStatus,
 }
 
-/// Python's explicit F5 name for the same type.
+/// The same type under its artifact name.
 pub type ParticipantArtifact = Participant;
 
 impl Participant {
-    /// `Participant(...)` with Python's checks, in Python's order.
+    /// Checks the fields in a fixed order and fails with the first error.
     pub fn new(fields: ParticipantFields) -> DomainResult<Self> {
         validate_authority_identity(&fields.participant_id, "Participant identity", false)?;
         validate_authority_identity(&fields.kind, "Participant kind", false)?;
@@ -528,7 +523,6 @@ pub struct StateValue {
 }
 
 impl StateValue {
-    /// `StateValue(namespace, key, value)`.
     pub fn new(namespace: impl Into<String>, key: impl Into<String>, value: Json) -> DomainResult<Self> {
         let state = Self { namespace: namespace.into(), key: key.into(), value };
         validate_authority_identity(&state.namespace, "State namespace", false)?;
@@ -546,7 +540,7 @@ impl StateValue {
     }
 }
 
-/// One state write produced by a mechanic (`StateMutation`; no validation in Python).
+/// One state write produced by a mechanic, without validation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StateMutation {
     pub namespace: String,
@@ -606,8 +600,8 @@ pub struct MechanicContext {
     pub choice_resolution: Option<MechanicsChoiceResolution>,
 }
 
-/// `ResolveMechanicsChoiceCommand`: one answer to a pending mechanics choice. Plain data, as
-/// Python's frozen dataclass has no `__post_init__`; `_resolve_mechanics_choice` checks it.
+/// One answer to a pending mechanics choice. Plain data; the owner checks it when it resolves
+/// the choice.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolveMechanicsChoiceCommand {
     pub campaign_id: String,
@@ -623,10 +617,10 @@ pub struct ResolveMechanicsChoiceCommand {
     pub choice_sequence: i64,
 }
 
-/// `application/authority.ActionCommand`: one requested mechanic execution.
+/// One requested mechanic execution.
 ///
-/// Plain data, as Python's frozen dataclass has no `__post_init__`; the owner's
-/// `_execute_action` checks it (a bool or negative `expected_revision` is refused there).
+/// Plain data; the owner checks it when it executes the action (a boolean or negative
+/// `expected_revision` is refused there).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActionCommand {
     pub campaign_id: String,
@@ -653,10 +647,9 @@ pub struct MechanicOutcome {
     pub participant_mutations: Vec<ParticipantMutation>,
 }
 
-/// `_is_reserved_canonical_channel(name)`: private channel families after separator and
-/// camel-case normalisation.
+/// Whether `name` is a private channel family after separator and camel-case normalisation.
 ///
-/// Python inserts spaces at camel-case boundaries, case-folds, splits on `[^a-z0-9]+` and
+/// Normalising inserts spaces at camel-case boundaries, case-folds, splits on `[^a-z0-9]+` and
 /// joins the tokens again. The spaces and separators all vanish in the join, so the compact
 /// form is the ASCII lowercase letters and digits of the case-folded name, in order.
 pub fn is_reserved_canonical_channel(name: &str) -> bool {
@@ -708,8 +701,7 @@ fn map_is_safe(map: &JsonMap) -> bool {
     map.iter().all(|(key, item)| !is_reserved_canonical_channel(key) && canonical_payload_is_safe(item))
 }
 
-/// `mechanic_outcome_is_safe(outcome)`: validate every successful mechanic output before any
-/// canonical write. Python's `isinstance` checks are guaranteed by the Rust types.
+/// Validates every successful mechanic output before any canonical write.
 pub fn mechanic_outcome_is_safe(outcome: &MechanicOutcome) -> bool {
     if outcome.result.contains_key("mechanics_choice_answers") {
         return false;
