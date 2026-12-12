@@ -1,6 +1,7 @@
 //! `application/compatible_character_copy.py`: explicitly copy one unchanged character to a
 //! compatible exact Setting binding.
 
+use crate::common::canonical;
 use crate::initial_character_state::verify_initial_character_state;
 use crate::reusable_participants::{save_reusable_participant, ReusableParticipant};
 use crate::setting_character_requirements::validate_setting_character_data;
@@ -10,7 +11,7 @@ use sylvia_domain::authority::PackageLockEntry;
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::json_read::same_value;
-use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration};
+use sylvia_domain::package_library::ParticipantArtifactDeclaration;
 
 use sylvia_domain::schema_admission::{validate_json_schema, validate_parameters};
 
@@ -72,12 +73,6 @@ fn adaptation_required(error: Option<&DomainError>, path: &str, message: &str) -
         "character_adaptation_required",
         diagnostics,
     )
-}
-
-/// `json.loads(canonical_json_bytes(value))`.
-fn canonical(value: &Json) -> Json {
-    let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    sylvia_base::json::loads(&text).expect("canonical JSON reads back")
 }
 
 /// `authored_character_state(complete, declaration)`: calculated leaves omitted before the

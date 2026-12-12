@@ -2,6 +2,7 @@
 //! `AuthorityOwner.recover_campaign`. The store halves are `sylvia_store::export_writer`,
 //! `sylvia_store::recovery_staging` and `sylvia_store::recovery_graph`.
 
+use crate::common::rejected_with;
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_domain::authority::{validate_authority_identity, CampaignExportResult};
@@ -99,7 +100,7 @@ fn export_drafts(
             JsonShapeLimits::NONE,
         )?;
         let Json::Object(mut record) = parsed else {
-            return Err(rejected("Installed package manifest is unavailable", "command_rejected"));
+            return Err(rejected_with("Installed package manifest is unavailable", "command_rejected"));
         };
         record.shift_remove("files");
         record.shift_remove("content_sha256");
@@ -113,7 +114,10 @@ fn export_drafts(
                 file.byte_count(),
             )?;
             let Some(value) = value else {
-                return Err(rejected("Installed package file is unavailable", "package_file_unavailable"));
+                return Err(rejected_with(
+                    "Installed package file is unavailable",
+                    "package_file_unavailable",
+                ));
             };
             payloads.push((file.path().to_owned(), value));
         }
@@ -137,7 +141,10 @@ fn write_export(
     if materialized.package_lock != *candidate.package_lock()
         || materialized.closure_sha256 != candidate.closure_sha256()
     {
-        return Err(rejected("Installed package closure could not be reproduced", "package_export_inexact"));
+        return Err(rejected_with(
+            "Installed package closure could not be reproduced",
+            "package_export_inexact",
+        ));
     }
     let uncaught = |error: std::io::Error| {
         StoreError::from(sylvia_domain::DomainError::uncaught("OSError", error.to_string()))
@@ -151,9 +158,4 @@ fn write_export(
     result.insert("archive_sha256".into(), sylvia_base::hash::sha256_hex(&materialized.archive).into());
     result.insert("byte_count".into(), (materialized.archive.len() as i64).into());
     Ok(result)
-}
-
-/// `CommandRejected(message, code=code)`.
-fn rejected(message: &str, code: &str) -> StoreError {
-    sylvia_base::CodedError::new(code, message).with_error_type("CommandRejected").into()
 }

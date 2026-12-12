@@ -5,7 +5,7 @@
 //! replay, conflicting replays, a missing Builder session and a reused one. A second run
 //! (`generate_guided_advance_runs.py`) answers a Draft's Interview with
 //! `advance_guided_campaign_draft`. Each outcome must be Python's, and the database afterwards
-//! must match Python's. Steps that need an Interview Contribution are refused as not yet ported.
+//! must match Python's.
 
 mod installed_base;
 
@@ -174,13 +174,6 @@ async fn guided_interview_answers_match_python() {
             continue;
         }
         let outcome = advance(&handle, op, &campaign_id).await;
-        if op["not_ported"].as_bool().unwrap() {
-            assert!(
-                matches!(outcome, Err(sylvia_store::StoreError::NotPorted(_))),
-                "{label}: a Contribution step must be refused as not yet ported, got {outcome:?}"
-            );
-            continue;
-        }
         check(&label, outcome, want);
     }
     drop(handle);

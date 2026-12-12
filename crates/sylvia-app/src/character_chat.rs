@@ -15,6 +15,7 @@
 use crate::character_profiles::{
     character_profile_catalog, is_profile_id, load_character_profile, CharacterProfile,
 };
+use crate::common::rejected_with;
 use crate::reusable_library_deletion::is_link_or_reparse;
 use crate::workspace_files::os_error;
 use serde_json::{json, Value as Json};
@@ -116,10 +117,6 @@ pub struct SendMessage<'a> {
     pub expected_message_count: Option<&'a Json>,
 }
 
-fn rejected(message: impl Into<String>, code: &str) -> DomainError {
-    DomainError::command_rejected_with(message, code, Vec::new())
-}
-
 fn texts() -> &'static JsonMap {
     static TEXTS: OnceLock<JsonMap> = OnceLock::new();
     TEXTS.get_or_init(|| match serde_json::from_str(include_str!("character_chat_texts.json")) {
@@ -181,7 +178,7 @@ fn root(storage_root: &Path) -> DomainResult<PathBuf> {
 /// `_chat_path(storage_root, chat_id)`.
 fn chat_path(storage_root: &Path, chat_id: &str) -> DomainResult<PathBuf> {
     if !is_chat_id(chat_id) {
-        return Err(rejected("Choose a saved character chat", "character_chat_invalid"));
+        return Err(rejected_with("Choose a saved character chat", "character_chat_invalid"));
     }
     let path = root(storage_root)?.join(format!("{chat_id}.json"));
     if lexists(&path) && (is_link_or_reparse(&path)? || !path.is_file()) {
@@ -394,13 +391,13 @@ fn write(storage_root: &Path, chat: &CharacterChat) -> DomainResult<()> {
     let data = encode(chat);
     if data.len() > MAX_FILE_BYTES {
         // Refuse rather than save a file that could no longer be read back.
-        return Err(rejected(
+        return Err(rejected_with(
             "This chat is too large to save more. Start a new chat to continue",
             "character_chat_limit",
         ));
     }
     let unsaveable = || {
-        rejected(
+        rejected_with(
             "This message could not be saved in a form the chat can reopen. Nothing was saved",
             "character_chat_unsaveable",
         )
@@ -441,7 +438,7 @@ pub fn load_chat(storage_root: &Path, chat_id: &str) -> DomainResult<CharacterCh
     let _guard = store_lock();
     let path = chat_path(storage_root, chat_id)?;
     if !path.exists() {
-        return Err(rejected("That character chat is no longer saved", "character_chat_unavailable"));
+        return Err(rejected_with("That character chat is no longer saved", "character_chat_unavailable"));
     }
     read(&path)
 }
@@ -640,7 +637,7 @@ fn user_name(value: Option<&str>) -> DomainResult<String> {
     let Some(value) = value else { return Ok(DEFAULT_USER_NAME.to_owned()) };
     let stripped = text::strip(value);
     if stripped.is_empty() || text::len(stripped) > MAX_USER_NAME || value.chars().any(|c| (c as u32) < 32) {
-        return Err(rejected(
+        return Err(rejected_with(
             format!("Use a name of 1 to {MAX_USER_NAME} characters"),
             "character_chat_user_name",
         ));
@@ -660,7 +657,7 @@ pub fn create_chat_at(
     now: &str,
 ) -> DomainResult<CharacterChat> {
     if !valid_operation(request.operation_id) {
-        return Err(rejected("A chat start identity is required", "character_chat_invalid"));
+        return Err(rejected_with("A chat start identity is required", "character_chat_invalid"));
     }
     let name = user_name(request.user_name)?;
     let chat_id = format!("{CHAT_PREFIX}{}", &sha256_hex(request.operation_id.as_bytes())[..24]);
@@ -672,7 +669,7 @@ pub fn create_chat_at(
     if path.exists() {
         let existing = read(&path)?;
         if existing.artifact_id != request.artifact_id {
-            return Err(rejected(
+            return Err(rejected_with(
                 "This chat start was already used for another character",
                 "character_chat_conflict",
             ));
@@ -681,7 +678,7 @@ pub fn create_chat_at(
     }
     let root = root(storage_root)?;
     if root.exists() && chat_file_names(&root)?.len() >= MAX_CHATS {
-        return Err(rejected(
+        return Err(rejected_with(
             format!("Character chats have reached the {MAX_CHATS}-chat limit"),
             "character_chat_limit",
         ));
@@ -901,7 +898,10 @@ impl ReplySlot {
         let _guard = store_lock();
         let mut busy = BUSY.lock().unwrap_or_else(PoisonError::into_inner);
         if !busy.insert(chat_id.to_owned()) {
-            return Err(rejected("A reply is already being written in this chat", "character_chat_busy"));
+            return Err(rejected_with(
+                "A reply is already being written in this chat",
+                "character_chat_busy",
+            ));
         }
         Ok(Self(chat_id.to_owned()))
     }
@@ -930,27 +930,26 @@ pub async fn send_message_at<E>(
     now: &str,
 ) -> Result<CharacterChat, ChatFailure<E>> {
     if !valid_operation(request.operation_id) {
-        return Err(rejected("A message identity is required", "character_chat_invalid").into());
+        return Err(rejected_with("A message identity is required", "character_chat_invalid"));
     }
     let invalid_text = || {
-        rejected(
+        rejected_with(
             format!("Write a message of 1 to {} characters", grouped(MAX_USER_TEXT)),
             "character_chat_message_invalid",
         )
     };
-    let Some(Json::String(text)) = request.text else { return Err(invalid_text().into()) };
+    let Some(Json::String(text)) = request.text else { return Err(invalid_text()) };
     if text::strip(text).is_empty() || text::len(text) > MAX_USER_TEXT {
-        return Err(invalid_text().into());
+        return Err(invalid_text());
     }
     if text.contains('\0') {
-        return Err(rejected(
+        return Err(rejected_with(
             "Your message contains characters that can't be saved. Remove them and send again",
             "character_chat_message_invalid",
-        )
-        .into());
+        ));
     }
     if !is_int(request.expected_message_count) {
-        return Err(rejected("Refresh this chat and try again", "character_chat_invalid").into());
+        return Err(rejected_with("Refresh this chat and try again", "character_chat_invalid"));
     }
     let expected = request.expected_message_count.and_then(Json::as_i64);
     let operation = sha256_hex(request.operation_id.as_bytes());
@@ -960,43 +959,38 @@ pub async fn send_message_at<E>(
         return Ok(chat);
     }
     if expected != i64::try_from(chat.messages.len()).ok() {
-        return Err(rejected(
+        return Err(rejected_with(
             "This chat changed elsewhere. Reopen it to see the latest messages",
             "character_chat_stale",
-        )
-        .into());
+        ));
     }
     if chat.messages.len() + 2 > MAX_MESSAGES {
-        return Err(rejected(
+        return Err(rejected_with(
             format!("This chat has reached {} messages. Start a new chat to continue", grouped(MAX_MESSAGES)),
             "character_chat_limit",
-        )
-        .into());
+        ));
     }
     let Some(profile) = chat_profile(storage_root, &chat)? else {
-        return Err(rejected(
+        return Err(rejected_with(
             "This character card is no longer in your library, so the chat is read-only",
             "character_card_unavailable",
-        )
-        .into());
+        ));
     };
     let message = text::strip(text).to_owned();
     let messages = request_messages(&chat, &profile.profile, &message);
     let generated = generate(&chat, &profile, messages).await.map_err(ChatFailure::Reply)?;
     let reply = clean_reply(&generated, &chat.character_name);
     if reply.is_empty() {
-        return Err(rejected(
+        return Err(rejected_with(
             "The model returned an empty reply. Try sending again",
             "character_chat_empty_reply",
-        )
-        .into());
+        ));
     }
     if text::len(&reply) > MAX_REPLY_TEXT {
-        return Err(rejected(
+        return Err(rejected_with(
             "The model's reply was too long to save. Try sending again",
             "character_chat_reply_too_long",
-        )
-        .into());
+        ));
     }
     let sequence = chat.messages.len();
     let mut updated = chat;
@@ -1060,7 +1054,7 @@ pub fn validate_model_choice(
             return Ok((provider_id.to_owned(), model_id.to_owned()));
         }
     }
-    Err(rejected(
+    Err(rejected_with(
         "Choose a configured model before starting a character chat",
         "character_chat_model_unavailable",
     ))
