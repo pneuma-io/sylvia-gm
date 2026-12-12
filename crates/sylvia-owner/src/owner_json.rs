@@ -1,6 +1,6 @@
-//! `owner_process._json_value`: an authority projection as the strict JSON the owner replies
-//! with, for the values that are already JSON (a message's content, a history page's records).
-//! Dataclasses are projected field by field by their own helpers (`session_message_value`, ...).
+//! An authority projection as the strict JSON the owner replies with, for the values that are
+//! already JSON (a message's content, a history page's records). Records are projected field by
+//! field by their own helpers (`session_message_value`, ...).
 //!
 //! A few mapping kinds never cross the wire as saved:
 //! - `provider_tool_results`: a `read_session_history` result's content becomes
@@ -9,13 +9,13 @@
 //! - `working_context_checkpoint`: only its marker (the continuation notes stay private);
 //! - `gm_wire_journal` and `gm_native_records`: only the context ledger's markers
 //!   (`journal_marker` and `native_marker`, with `_stub_marker`, from
-//!   `sylvia_agent::context_ledger`, #510).
+//!   `sylvia_agent::context_ledger`).
 
 use sylvia_agent::context_ledger::{journal_marker, native_marker, JOURNAL_KIND, NATIVE_KIND};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::session::SessionMessage;
 
-/// A Python exception the owner does not catch: its internal-error reply, with the class.
+/// A failure the owner does not catch: its internal-error reply, with the class.
 fn internal(class: &'static str, message: String) -> CodedError {
     CodedError::new("internal_error", message).with_error_type(class)
 }
@@ -51,7 +51,6 @@ fn with(mapping: &JsonMap, key: &str, value: Json) -> JsonMap {
     copy
 }
 
-/// `_json_value(mapping)`.
 fn mapping_value(value: &JsonMap) -> CodedResult<Json> {
     let kind = value.get("kind");
     let is = |name: &str| kind == Some(&Json::String(name.into()));
@@ -116,7 +115,6 @@ fn mapping_value(value: &JsonMap) -> CodedResult<Json> {
     Ok(Json::Object(projected))
 }
 
-/// `{key: _json_value(item) for key, item in marker.items()}`.
 fn project_marker(marker: JsonMap) -> CodedResult<Json> {
     let mut projected = JsonMap::new();
     for (key, item) in marker {
@@ -126,7 +124,7 @@ fn project_marker(marker: JsonMap) -> CodedResult<Json> {
     Ok(Json::Object(projected))
 }
 
-/// `_json_value(value)` for a JSON value.
+/// A JSON value as strict reply JSON.
 pub fn json_value(value: &Json) -> CodedResult<Json> {
     Ok(match value {
         Json::Object(map) => mapping_value(map)?,
@@ -135,7 +133,7 @@ pub fn json_value(value: &Json) -> CodedResult<Json> {
     })
 }
 
-/// `_json_value(SessionMessage)`: the dataclass fields in declaration order, the kind by value.
+/// A session message: its fields in declaration order, the kind by value.
 pub fn session_message_value(message: &SessionMessage) -> CodedResult<Json> {
     let mut value = JsonMap::new();
     value.insert("session_id".into(), message.session_id().into());
@@ -152,7 +150,7 @@ pub fn session_messages_value(messages: &[SessionMessage]) -> CodedResult<Json> 
     Ok(Json::Array(messages.iter().map(session_message_value).collect::<CodedResult<_>>()?))
 }
 
-/// `_json_value(NarrationInterruption)`: the dataclass fields in declaration order.
+/// A narration interruption: its fields in declaration order.
 pub fn interruption_value(interruption: &sylvia_domain::authority::NarrationInterruption) -> Json {
     let text = |value: &Option<String>| value.clone().map_or(Json::Null, Json::String);
     let mut value = JsonMap::new();
@@ -167,14 +165,13 @@ pub fn interruption_value(interruption: &sylvia_domain::authority::NarrationInte
     Json::Object(value)
 }
 
-/// A Python `float` in a reply; a monotonic deadline is always finite.
+/// A float in a reply; a monotonic deadline is always finite.
 pub fn float_value(value: f64) -> CodedResult<Json> {
     serde_json::Number::from_f64(value).map(Json::Number).ok_or_else(|| {
         sylvia_base::CodedError::new("internal_error", "Out of range float values are not JSON compliant")
     })
 }
 
-/// `_json_value(PlayerProjection)`.
 pub fn player_projection_value(item: &sylvia_domain::authority::PlayerProjection) -> Json {
     let mut value = JsonMap::new();
     value.insert("kind".into(), item.kind.as_str().into());
@@ -188,7 +185,6 @@ pub fn player_projection_value(item: &sylvia_domain::authority::PlayerProjection
     Json::Object(value)
 }
 
-/// `_json_value(ReconnectedStream(canonical, provisional, high_water, attachment_generation))`.
 pub fn reconnected_stream_value(
     replay: &sylvia_domain::authority::CanonicalReplay,
     attachment_generation: i64,
@@ -207,7 +203,6 @@ pub fn reconnected_stream_value(
     json_value(&Json::Object(value))
 }
 
-/// `_json_value(CanonicalEvent)`.
 pub fn canonical_event_value(event: &sylvia_domain::authority::CanonicalEvent) -> CodedResult<Json> {
     let text = |value: &Option<String>| value.clone().map_or(Json::Null, Json::String);
     let mut value = JsonMap::new();
@@ -222,8 +217,8 @@ pub fn canonical_event_value(event: &sylvia_domain::authority::CanonicalEvent) -
     Ok(Json::Object(value))
 }
 
-/// `_json_value(ActionReceipt | AwaitingChoiceReceipt)`. An awaiting receipt's `status` is a
-/// property, not a field, so it is not projected.
+/// An action or awaiting-choice receipt. An awaiting receipt's `status` is derived, not a
+/// field, so it is not projected.
 pub fn receipt_value(receipt: &sylvia_domain::authority::MechanicsExecutionReceipt) -> CodedResult<Json> {
     use sylvia_domain::authority::MechanicsExecutionReceipt;
     let mut value = JsonMap::new();
@@ -262,7 +257,7 @@ pub fn receipt_value(receipt: &sylvia_domain::authority::MechanicsExecutionRecei
     Ok(Json::Object(value))
 }
 
-/// `_json_value(SessionRunResult)`: `{canonical, receipts, interruption}`.
+/// A session run's result: `{canonical, receipts, interruption}`.
 pub fn session_run_value(result: &sylvia_agent::session_loop::SessionRunResult) -> CodedResult<Json> {
     let mut value = JsonMap::new();
     value.insert(
@@ -281,7 +276,7 @@ fn optional_text(value: &Option<String>) -> Json {
     value.clone().map_or(Json::Null, Json::String)
 }
 
-/// `_json_value(Participant)`: the dataclass fields in declaration order.
+/// A participant: its fields in declaration order.
 fn participant_value(participant: &sylvia_domain::authority::Participant) -> CodedResult<Json> {
     let fields = participant.fields();
     let mut value = JsonMap::new();
@@ -298,7 +293,6 @@ fn participant_value(participant: &sylvia_domain::authority::Participant) -> Cod
     Ok(Json::Object(value))
 }
 
-/// `_json_value(ActionRecord)`.
 fn action_record_value(action: &sylvia_domain::authority::ActionRecord) -> CodedResult<Json> {
     let mut value = JsonMap::new();
     value.insert("action_id".into(), action.action_id.clone().into());
@@ -320,7 +314,7 @@ fn mappings_value(items: &[JsonMap]) -> CodedResult<Json> {
     Ok(Json::Array(items.iter().map(mapping_value).collect::<CodedResult<_>>()?))
 }
 
-/// `_json_value(CampaignContinuityView)`, with its records.
+/// A campaign continuity view, with its records.
 fn continuity_value(view: &sylvia_domain::authority::CampaignContinuityView) -> CodedResult<Json> {
     let mut records = Vec::with_capacity(view.records.len());
     for record in &view.records {
@@ -394,7 +388,6 @@ fn turns_value(turns: &[(String, sylvia_domain::authority::TurnStatus)]) -> Json
     Json::Object(turns.iter().map(|(turn_id, status)| (turn_id.clone(), status.as_str().into())).collect())
 }
 
-/// `_json_value(CampaignDisplaySnapshot)`.
 pub fn display_snapshot_value(
     snapshot: &sylvia_domain::authority::CampaignDisplaySnapshot,
 ) -> CodedResult<Json> {
@@ -405,7 +398,7 @@ pub fn display_snapshot_value(
     Ok(Json::Object(value))
 }
 
-/// `_json_value(CampaignSnapshot)`: mutations and consequences come after the events.
+/// A campaign snapshot: mutations and consequences come after the events.
 pub fn snapshot_value(snapshot: &sylvia_domain::authority::CampaignSnapshot) -> CodedResult<Json> {
     let mut value = campaign_state_fields(&snapshot.state)?;
     history_fields(&mut value, &snapshot.actions, &snapshot.events)?;

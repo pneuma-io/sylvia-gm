@@ -1,29 +1,18 @@
-//! The owner's run loop: `owner_process.run` in Python.
+//! The owner's run loop.
 //!
-//! Concurrency model for the whole owner (see `docs/rust-port/README.md`):
-//! - one tokio runtime;
-//! - one blocking thread reads stdin and hands frames to the loop over a channel;
-//! - one task owns stdout, so replies never interleave (Python's `write_lock`).
+//! - One tokio runtime.
+//! - One blocking thread reads stdin and hands frames to the loop over a channel.
+//! - One task owns stdout, so replies never interleave.
 //!
-//! Requests run where Python runs them:
-//! - ordinary commands run in the loop itself, one after another, so the next request is read
-//!   only once the previous one is answered;
-//! - the four display reads go to [`DisplayReads`], two at a time;
-//! - the seven commands that can wait on a model run as their own tasks and answer whenever
-//!   they finish.
+//! Ordinary commands run in the loop itself, one after another, so the next request is read
+//! only once the previous one is answered. Display reads go to [`DisplayReads`], two at a time.
+//! Commands that can wait on a model run as their own tasks and answer whenever they finish.
 //!
-//! A model-bound command reserves provider work for its session before it starts, as Python's
-//! `provider_request_work` does, and releases it before its reply is written.
-//!
-//! The desktop update: the startup check before any saved data opens (and again under the
-//! ownership lock, before migrations), the `desktop_update_*` methods, the update reservation
-//! and both update gates. Not ported yet: the recovery-only owner Python starts when an
-//! interrupted update meets a native update context, and confirming an update restart; both
-//! need update preparation. Also not ported: the provider resolver and session loop (lane 4).
-//!
-//! At launch a profile holding former campaign-creation content chats has them migrated
-//! (`migrate_legacy_builder_chats`, lane 1) against the owner's campaign creation catalog.
+//! The desktop update's startup check runs before any saved data opens, and again under the
+//! ownership lock before migrations. An interrupted update with a native update context starts
+//! the recovery-only owner instead.
 
+use crate::commands::params::field;
 use crate::commands::sessions::model_settings::model_slash_command;
 use crate::desktop_update::drafts::DraftStore;
 use crate::desktop_update::launch::Installation;
@@ -32,93 +21,108 @@ use crate::desktop_update::startup::{owner_startup_context, AuthorizedStartup};
 use crate::desktop_update::storage::operation_id;
 use crate::diagnostics::{Fields, LocalDiagnostics};
 use crate::dispatch;
-use crate::dispatch_types::{required_text, DispatchContext, DispatchResult, Failure};
+use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use crate::display_reads::DisplayReads;
+use crate::method::Method;
 use crate::protocol::{self, Frame};
-use crate::services::WorkGuard;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_store::launch::{acquire_owner, derive_owner_response};
 use sylvia_store::{StoreError, StoreThread};
 use tokio::sync::mpsc;
 
-/// `_DISPLAY_READ_METHODS`.
-const DISPLAY_READ_METHODS: &[&str] =
-    &["display_snapshot", "player_projection", "player_projection_page", "campaign_panels"];
+/// Read two at a time by [`DisplayReads`], beside other commands.
+fn is_display_read(method: Method) -> bool {
+    matches!(
+        method,
+        Method::DisplaySnapshot
+            | Method::PlayerProjection
+            | Method::PlayerProjectionPage
+            | Method::CampaignPanels
+    )
+}
 
-/// The commands Python runs on their own worker thread: each may wait on a model.
-const WORKER_METHODS: &[&str] = &[
-    "start_dm_session",
-    "submit_session_input",
-    "manual_retry_session",
-    "ready_campaign_catalog",
-    "start_ready_campaign",
-    "customize_ready_campaign",
-    "send_character_chat_message",
-];
+/// Commands that may wait on a model: each runs as its own task and answers when it finishes.
+fn is_worker(method: Method) -> bool {
+    matches!(
+        method,
+        Method::StartDmSession
+            | Method::SubmitSessionInput
+            | Method::ManualRetrySession
+            | Method::ReadyCampaignCatalog
+            | Method::StartReadyCampaign
+            | Method::CustomizeReadyCampaign
+            | Method::SendCharacterChatMessage
+    )
+}
 
-/// The methods an unconfirmed updated application still answers (`update_startup` is set and
-/// `desktop_update_confirm_startup` has not succeeded).
-const UNCONFIRMED_STARTUP_METHODS: &[&str] = &[
-    "desktop_update_confirm_startup",
-    "desktop_update_state",
-    "shutdown",
-    "load_desktop_drafts",
-    "save_desktop_drafts",
-    "campaign_index",
-    "builder_chat_index",
-    "provider_settings",
-    "model_choices",
-    "display_snapshot",
-    "player_projection",
-    "player_projection_page",
-    "campaign_panels",
-    "cancel_display_load",
-    "record_local_fault",
-];
+/// What an updated application answers before its startup is confirmed.
+fn answered_unconfirmed(method: Method) -> bool {
+    matches!(
+        method,
+        Method::DesktopUpdateConfirmStartup
+            | Method::DesktopUpdateState
+            | Method::Shutdown
+            | Method::LoadDesktopDrafts
+            | Method::SaveDesktopDrafts
+            | Method::CampaignIndex
+            | Method::BuilderChatIndex
+            | Method::ProviderSettings
+            | Method::ModelChoices
+            | Method::DisplaySnapshot
+            | Method::PlayerProjection
+            | Method::PlayerProjectionPage
+            | Method::CampaignPanels
+            | Method::CancelDisplayLoad
+            | Method::RecordLocalFault
+    )
+}
 
-/// The methods answered while update preparation has reserved the app.
-const UPDATE_RESERVED_METHODS: &[&str] = &[
-    "shutdown",
-    "desktop_update_state",
-    "desktop_update_abort",
-    "desktop_update_reserve",
-    "desktop_update_shutdown",
-    "desktop_update_prepare",
-    "desktop_update_defer",
-    "desktop_update_handoff",
-    "load_desktop_drafts",
-    "save_desktop_drafts",
-    "cancel_display_load",
-    "campaign_index",
-    "builder_chat_index",
-];
+/// What the owner answers while update preparation has reserved the app.
+fn answered_reserved(method: Method) -> bool {
+    matches!(
+        method,
+        Method::Shutdown
+            | Method::DesktopUpdateState
+            | Method::DesktopUpdateAbort
+            | Method::DesktopUpdateReserve
+            | Method::DesktopUpdateShutdown
+            | Method::DesktopUpdatePrepare
+            | Method::DesktopUpdateDefer
+            | Method::DesktopUpdateHandoff
+            | Method::LoadDesktopDrafts
+            | Method::SaveDesktopDrafts
+            | Method::CancelDisplayLoad
+            | Method::CampaignIndex
+            | Method::BuilderChatIndex
+    )
+}
 
 /// The desktop update state the run loop's gates read, taken before each request.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpdateGates {
-    /// `update_startup is not None and not update_start_confirmed`.
+    /// This owner was started to confirm an update restart, and hasn't yet.
     pub startup_unconfirmed: bool,
-    /// `supervisor.desktop_update_operation()`.
+    /// The update operation that has reserved the app.
     pub reserved_operation: Option<String>,
 }
 
 impl UpdateGates {
-    /// The refusal Python writes before admitting `method`, if any. The startup gate is checked
-    /// first.
-    pub fn refusal(&self, request_id: &str, method: &str) -> Option<Json> {
-        if self.startup_unconfirmed && !UNCONFIRMED_STARTUP_METHODS.contains(&method) {
+    /// The refusal written before admitting `method`, if any; an unknown method is refused too.
+    /// The startup gate is checked first.
+    pub fn refusal(&self, request_id: &str, method: Option<Method>) -> Option<Json> {
+        if self.startup_unconfirmed && !method.is_some_and(answered_unconfirmed) {
             let error = protocol::plain_error(
                 "update_startup_unconfirmed",
                 "Wait for the updated application to confirm startup.",
             );
             return Some(protocol::error_reply(Some(request_id), error));
         }
-        if self.reserved_operation.is_some() && !UPDATE_RESERVED_METHODS.contains(&method) {
+        if self.reserved_operation.is_some() && !method.is_some_and(answered_reserved) {
             let error = protocol::plain_error(
                 "update_in_progress",
                 "Update preparation has reserved this app. Finish or cancel it before changing saved work.",
@@ -129,36 +133,34 @@ impl UpdateGates {
     }
 }
 
-/// `_generation_session(method, params)`: the session whose provider work a command reserves.
-/// `/model` is only a settings command.
-pub fn generation_session(method: &str, params: &JsonMap) -> Result<Option<String>, Failure> {
-    if !matches!(method, "submit_session_input" | "manual_retry_session" | "start_dm_session") {
+/// The session a model-bound command generates for, checked before it runs as a task. `/model`
+/// is only a settings command.
+pub fn generation_session(method: Method, params: &JsonMap) -> CodedResult<Option<String>> {
+    if !matches!(method, Method::SubmitSessionInput | Method::ManualRetrySession | Method::StartDmSession) {
         return Ok(None);
     }
-    if method == "submit_session_input" {
+    if method == Method::SubmitSessionInput {
         if let (Some(Json::String(user_text)), Some(Json::Null) | None) =
             (params.get("user_text"), params.get("ooc_text"))
         {
-            // Python reads `params.get("ooc_text") is None`: missing and null are the same.
             if model_slash_command(user_text)?.is_some() {
                 return Ok(None);
             }
         }
     }
-    required_text(params, "session_id").map(Some)
+    field(params, "session_id").map(Some)
 }
 
-/// The fixed reply text of Python's `except Exception` branch.
+/// The fixed reply text of an internal error.
 const INTERNAL_ERROR_MESSAGE: &str = "Sylvia encountered an internal error, not a confirmed provider failure. \
 Previously saved work is kept. Try the action again; if it repeats, report this error with the action you were taking.";
 
 /// Exit code of a clean shutdown.
 pub const EXIT_OK: i32 = 0;
-/// Exit code Python's `main` returns when startup fails.
+/// Exit code when startup fails.
 pub const EXIT_STARTUP_FAILED: i32 = 2;
 
-/// Where replies go. Once the owner is closing nothing more is written (Python's
-/// `write_reply` checks `closing`).
+/// Where replies go. Once the owner is closing nothing more is written.
 #[derive(Clone)]
 pub struct Replies {
     sender: mpsc::UnboundedSender<Json>,
@@ -198,8 +200,8 @@ where
     code
 }
 
-/// How the stdin thread reads after the launch envelope: owner messages, or the raw lines of
-/// the recovery-only owner (`run_recovery` reads its own bounded requests).
+/// How the stdin thread reads after the launch envelope: owner messages, or the raw lines the
+/// recovery-only owner reads as its own bounded requests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum InputMode {
     Owner,
@@ -245,21 +247,20 @@ fn write_replies(mut output: impl Write, mut replies: mpsc::UnboundedReceiver<Js
     }
 }
 
-/// The owner's shared state while it serves: Python's closure variables in `run`.
+/// The owner's shared state while it serves.
 struct Owner {
     context: DispatchContext,
     diagnostics: Arc<LocalDiagnostics>,
-    /// `desktop_drafts`, opened on first use.
+    /// Opened on first use.
     drafts: Mutex<Option<Arc<DraftStore>>>,
-    /// `desktop_updates`, made on first use.
+    /// Made on first use.
     updates: Mutex<Option<Arc<DesktopUpdateService>>>,
-    /// `update_installation`: the native update context, when the launch gave a valid one.
+    /// The native update context, when the launch gave a valid one.
     update_installation: Option<Installation>,
-    /// `update_startup`: the update restart this owner was started to confirm.
+    /// The update restart this owner was started to confirm.
     update_startup: Mutex<Option<AuthorizedStartup>>,
-    /// `update_start_confirmed`.
     update_start_confirmed: AtomicBool,
-    /// Python's `closing` event, for the updater's `reserved` check.
+    /// Set once the owner is closing; the updater's reservation check reads it.
     closing: Arc<AtomicBool>,
 }
 
@@ -273,7 +274,7 @@ impl Owner {
         }
     }
 
-    /// `desktop_updates`, made on first use with the run loop's reservation callbacks.
+    /// The update service, made on first use with the run loop's reservation callbacks.
     fn updates(&self) -> Arc<DesktopUpdateService> {
         let mut slot = self.updates.lock().expect("updates lock");
         if let Some(service) = &*slot {
@@ -286,8 +287,8 @@ impl Owner {
         let leases = self.context.leases.clone();
         let release: crate::desktop_update::service::Release =
             Arc::new(move |identity: &str| leases.abort_desktop_update(identity));
-        // `bus.backup_database`: the store's coherent online backup, called from the update
-        // controller's blocking worker.
+        // The store's coherent online backup, called from the update controller's blocking
+        // worker.
         let store = self.context.store.clone();
         let backup: crate::desktop_update::service::Backup = Arc::new(move |target: &Path| {
             let target = target.to_path_buf();
@@ -307,9 +308,9 @@ impl Owner {
     }
 }
 
-/// `run_recovery(launch, ...)`: an interrupted update met a native update context, so this
-/// owner serves only update recovery. It opens no authority, migrates nothing and reads no
-/// campaign. An exception Python lets escape ends it without a reply (exit code 2).
+/// An interrupted update met a native update context, so this owner serves only update
+/// recovery. It opens no store, migrates nothing and reads no campaign. A failure ends it
+/// without a reply.
 async fn serve_recovery(
     frames: &mut mpsc::UnboundedReceiver<Frame>,
     replies: &Replies,
@@ -341,7 +342,7 @@ async fn serve_recovery(
     }
 }
 
-/// Python's fixed refusal when the update startup check fails.
+/// The fixed refusal when the update startup check fails.
 fn update_recovery_refusal() -> Json {
     let mut error = JsonMap::new();
     error.insert("code".into(), "update_recovery_required".into());
@@ -356,7 +357,7 @@ fn update_recovery_refusal() -> Json {
     Json::Object(reply)
 }
 
-/// #575: after `ready`, warm the package runtimes a player is likely to open first (the active
+/// After `ready`, warm the package runtimes a player is likely to open first (the active
 /// campaigns' Rulesets and the bundled SRD Lite), so the first campaign open doesn't wait for a
 /// cold parse. Neither `ready` nor any command waits for it: the store thread only reads the
 /// bytes, a short job per package queued like any command's, and the parses run one at a time on
@@ -400,8 +401,8 @@ async fn serve(
     replies: &Replies,
     mode: &std::sync::mpsc::Sender<InputMode>,
 ) -> i32 {
-    // Launch: the first message must be a valid launch envelope. Any failure here ends the
-    // owner without a reply, as Python does ("Sylvia GM owner startup failed" on stderr).
+    // The first message must be a valid launch envelope. Any failure here ends the owner
+    // without a reply ("Sylvia GM owner startup failed" on stderr).
     let launching: Instant;
     let launched = match frames.recv().await {
         Some(Frame::Message(envelope)) => {
@@ -420,7 +421,7 @@ async fn serve(
                 }
                 _ => {
                     // An existing profile on a drive the store refuses fails its pre-migration
-                    // backup here; say which kind of drive (#658).
+                    // backup here; say which kind of drive.
                     let database = envelope
                         .get("database_path")
                         .and_then(Json::as_str)
@@ -452,10 +453,9 @@ async fn serve(
         update_start_confirmed: AtomicBool::new(false),
         closing: Arc::clone(&replies.closing),
     });
-    // Python's `application_owner.prepare_new_campaign_storage()`, after diagnostics opened, then
-    // `_preinstall_bundled_srd(bus)` and `_preinstall_bundled_riichi(bus)`, then
-    // `if application_owner.legacy_builder_contexts(): migrate_legacy_builder_chats(...)`.
-    // Each step's duration goes to the local diagnostics (#668), including a failed step's.
+    // Prepare storage, preinstall the bundled SRD and Riichi packages, then migrate any former
+    // campaign-creation content chats. Each step's duration goes to local diagnostics, a failed
+    // step's included.
     let bundled = Arc::clone(&owner.context.bundled);
     let storage_root = owner.context.storage_root.clone();
     let step_diagnostics = Arc::clone(&owner.diagnostics);
@@ -494,7 +494,7 @@ async fn serve(
     if let Err(error) = prepared {
         let not_ported = matches!(error, StoreError::NotPorted(_));
         // A new profile on a drive the store refuses fails its first pre-migration backup here:
-        // recorded and reported as that kind of drive, not as an internal error (#658).
+        // recorded and reported as that kind of drive, not as an internal error.
         let refusal = if not_ported {
             None
         } else {
@@ -524,16 +524,12 @@ async fn serve(
         }
         return startup_failed();
     }
-    // Python's `if os.environ.get("SYLVIA_GM_TEST_FULL_AUDIT") == "1":
-    // application_owner.set_admin_full_audit(True)`: a testing launch records Full Audit for
-    // this process from the start (memory only, as the command does).
+    // A testing launch records Full Audit from the start, in memory only, as the command does.
     if std::env::var_os("SYLVIA_GM_TEST_FULL_AUDIT").is_some_and(|value| value == "1") {
         owner.context.store.narration().set_admin_full_audit(true);
     }
-    // Python's `reconcile_builder_source_purges(storage_root, live campaign ids,
-    // application_owner.campaign_purge_receipt_exists)`, after storage preparation and the bundled
-    // preinstalls and where the legacy Builder chat migration would run (a profile that needs it
-    // is refused there until it is ported). A failure ends the launch as the preparation's does.
+    // Finish Builder source purges a crash interrupted. A failure ends the launch as the
+    // preparation's does.
     let storage_root = owner.context.storage_root.clone();
     let reconciling = Instant::now();
     let reconciled = owner
@@ -613,65 +609,66 @@ async fn serve(
             Some(Frame::Raw(_)) => continue,
         };
         let id = request.get("id").and_then(Json::as_str).filter(|id| !id.is_empty());
-        let (id, method, params, load_id) = match validate(&request, id) {
-            Ok(parts) => parts,
+        let Request { id, name, method, params, load_id } = match validate(&request, id) {
+            Ok(request) => request,
             Err(message) => {
                 send_invalid(replies, id, &message);
                 continue;
             }
         };
 
-        if let Some(refusal) = owner.gates().refusal(&id, &method) {
+        if let Some(refusal) = owner.gates().refusal(&id, method) {
             replies.send(refusal);
             continue;
         }
-        if matches!(
-            method.as_str(),
-            "desktop_update_reserve" | "desktop_update_abort" | "desktop_update_shutdown"
-        ) {
-            // Workers still running count as admitted work, as Python's live threads do.
-            while workers.try_join_next().is_some() {}
-            let busy = !workers.is_empty() || !display_reads.idle();
-            let (reply, closed) = update_lifecycle(&owner, &id, &method, &params, busy);
+        let Some(method) = method else {
+            let reply = execute_request(&owner, &id, &name, None, &params).await;
             replies.send(reply);
-            if closed {
-                // An idle owner closes; no provider cancellation or replay.
+            continue;
+        };
+        match method {
+            Method::DesktopUpdateReserve | Method::DesktopUpdateAbort | Method::DesktopUpdateShutdown => {
+                // Workers still running count as admitted work.
+                while workers.try_join_next().is_some() {}
+                let busy = !workers.is_empty() || !display_reads.idle();
+                let (reply, closed) = update_lifecycle(&owner, &id, method, &params, busy);
+                replies.send(reply);
+                if closed {
+                    // An idle owner closes; no provider cancellation or replay.
+                    break EXIT_OK;
+                }
+            }
+            Method::Shutdown => {
+                let mut result = JsonMap::new();
+                result.insert("status".into(), Json::String("closed".into()));
+                replies.send(protocol::ok_reply(&id, Json::Object(result)));
                 break EXIT_OK;
             }
-            continue;
-        }
-        if method == "shutdown" {
-            let mut result = JsonMap::new();
-            result.insert("status".into(), Json::String("closed".into()));
-            replies.send(protocol::ok_reply(&id, Json::Object(result)));
-            break EXIT_OK;
-        }
-        if method == "cancel_display_load" {
-            display_reads.cancel(load_id.as_deref().expect("validated"));
-            let mut result = JsonMap::new();
-            result.insert("status".into(), Json::String("cancelled".into()));
-            replies.send(protocol::ok_reply(&id, Json::Object(result)));
-            continue;
-        }
-        if DISPLAY_READ_METHODS.contains(&method.as_str()) {
-            let owner = Arc::clone(&owner);
-            let request_id = id.clone();
-            display_reads.submit(
-                id,
-                load_id,
-                Box::pin(async move { execute_request(&owner, &request_id, &method, &params, None).await }),
-            );
-            continue;
-        }
-        if WORKER_METHODS.contains(&method.as_str()) {
-            let reservation = match reserve(&owner, &method, &params) {
-                Ok(reservation) => reservation,
-                Err(error) => {
-                    // Python records `request_rejected` and replies with code and message only.
+            Method::CancelDisplayLoad => {
+                display_reads.cancel(load_id.as_deref().expect("validated"));
+                let mut result = JsonMap::new();
+                result.insert("status".into(), Json::String("cancelled".into()));
+                replies.send(protocol::ok_reply(&id, Json::Object(result)));
+            }
+            _ if is_display_read(method) => {
+                let owner = Arc::clone(&owner);
+                let request_id = id.clone();
+                display_reads.submit(
+                    id,
+                    load_id,
+                    Box::pin(async move {
+                        execute_request(&owner, &request_id, &name, Some(method), &params).await
+                    }),
+                );
+            }
+            _ if is_worker(method) => {
+                if let Err(error) = generation_session(method, &params) {
+                    // Refused before it runs: a `request_rejected` record, and a reply with
+                    // only code and message.
                     owner.diagnostics.record(
                         "request_rejected",
                         Fields {
-                            operation: Some(&method),
+                            operation: Some(&name),
                             outcome: Some("error"),
                             error_code: Some("command_rejected"),
                             error_type: Some(error.error_type.unwrap_or("CommandRejected")),
@@ -684,37 +681,35 @@ async fn serve(
                     ));
                     continue;
                 }
-            };
-            let owner = Arc::clone(&owner);
-            let replies = replies.clone();
-            workers.spawn(async move {
-                let reply = execute_request(&owner, &id, &method, &params, reservation).await;
+                let owner = Arc::clone(&owner);
+                let replies = replies.clone();
+                workers.spawn(async move {
+                    let reply = execute_request(&owner, &id, &name, Some(method), &params).await;
+                    replies.send(reply);
+                });
+            }
+            _ => {
+                let reply = execute_request(&owner, &id, &name, Some(method), &params).await;
                 replies.send(reply);
-            });
-            continue;
+            }
         }
-        let reply = execute_request(&owner, &id, &method, &params, None).await;
-        replies.send(reply);
     };
 
-    // Python's `finally`: stop writing, let running display reads finish, give workers five
-    // seconds, then the last diagnostics write.
+    // Stop writing, let running display reads finish, give workers five seconds, then the
+    // last diagnostics write.
     replies.closing.store(true, Ordering::SeqCst);
     let updates = owner.updates.lock().expect("updates lock").clone();
     if let Some(updates) = updates {
         updates.close().await;
     }
     display_reads.close().await;
-    // `supervisor.shutdown()`: refuse new work, cancel each provider stream and interrupt each
-    // tracked narration, then `owner.close()` (lane 3's `close_owner`) drains the running
-    // operations, interrupts every live narration attempt, clears the owner's memory and closes
-    // the store. It runs here, outside any held operation, before the workers are joined, as in
-    // Python.
+    // Refuse new work, cancel each provider stream and interrupt each tracked narration, then
+    // drain the running operations, interrupt every live narration attempt, clear the owner's
+    // memory and close the store. It runs outside any held operation, before the workers are
+    // joined.
     owner.context.leases.shutdown().await;
-    if let Err(error) = sylvia_app::authority::owner_close::close_owner(&owner.context.store).await {
-        // `except Exception: logger.warning("Owner close raised during shutdown")`.
-        let _ = error;
-    }
+    // Shutdown continues whatever closing the store answers.
+    let _ = sylvia_app::authority::owner_close::close_owner(&owner.context.store).await;
     let deadline = tokio::time::sleep(Duration::from_secs(5));
     tokio::pin!(deadline);
     while !workers.is_empty() {
@@ -723,16 +718,15 @@ async fn serve(
             () = &mut deadline => break,
         }
     }
-    // Workers still running after five seconds are abandoned, as Python's daemon threads are.
+    // Workers still running after five seconds are abandoned.
     workers.abort_all();
     while workers.join_next().await.is_some() {}
     close_owner(owner, store_thread).await;
     code
 }
 
-/// Python's `finally`, after the loop: close the store (the supervisor and bus), then write
-/// diagnostics for the last time. The store thread ends once every handle is dropped; a
-/// handler task still holding one gets five seconds, as Python's workers do.
+/// Close the store, then write diagnostics for the last time. The store thread ends once every
+/// handle is dropped; a handler task still holding one gets five seconds.
 async fn close_owner(owner: Arc<Owner>, store_thread: StoreThread) {
     let diagnostics = Arc::clone(&owner.diagnostics);
     drop(owner);
@@ -741,13 +735,13 @@ async fn close_owner(owner: Arc<Owner>, store_thread: StoreThread) {
     let _ = blocking(move || diagnostics.close()).await;
 }
 
-/// `desktop_update_reserve`, `desktop_update_abort` and `desktop_update_shutdown`, which
-/// Python answers in the run loop itself, without a diagnostics record. Returns the reply and
-/// whether the owner now closes. `busy` is Python's `workers or not display_reads.idle()`.
+/// `desktop_update_reserve`, `desktop_update_abort` and `desktop_update_shutdown`, answered
+/// without a diagnostics record. Returns the reply and whether the owner now closes. `busy`:
+/// a worker or display read is still running.
 fn update_lifecycle(
     owner: &Owner,
     request_id: &str,
-    method: &str,
+    method: Method,
     params: &JsonMap,
     busy: bool,
 ) -> (Json, bool) {
@@ -757,7 +751,7 @@ fn update_lifecycle(
         }
         let identity = operation_id(&params["operation_id"])?;
         let updates = owner.updates.lock().expect("updates lock").clone();
-        if method == "desktop_update_abort" {
+        if method == Method::DesktopUpdateAbort {
             if let Some(updates) = &updates {
                 updates.abort_preparation(&identity)?;
             }
@@ -770,7 +764,7 @@ fn update_lifecycle(
                 "Finish admitted work and loading before updating",
             ));
         }
-        if method == "desktop_update_reserve" {
+        if method == Method::DesktopUpdateReserve {
             owner.context.leases.begin_desktop_update(&identity)?;
             return Ok("reserved");
         }
@@ -796,7 +790,7 @@ fn update_lifecycle(
     }
 }
 
-/// `desktop_update_confirm_startup`: only an owner started to confirm an update restart
+/// Only an owner started to confirm an update restart
 /// answers it. The native host must name the same version, target and distribution. The
 /// first confirmation discards the updater's boot-time recovery projection.
 async fn confirm_update_startup(owner: &Owner, params: &JsonMap) -> DispatchResult {
@@ -827,53 +821,46 @@ async fn confirm_update_startup(owner: &Owner, params: &JsonMap) -> DispatchResu
     Ok(Json::Object(result))
 }
 
-/// The provider-work reservation of a model-bound command, taken before it runs as a task.
-fn reserve(
-    owner: &Owner,
-    method: &str,
-    params: &JsonMap,
-) -> Result<Option<WorkGuard>, sylvia_base::CodedError> {
-    let rejected = |failure: Failure| match failure {
-        Failure::Rejected(error) => error,
-        _ => sylvia_base::CodedError::rejected("Owner request could not be reserved"),
-    };
-    let Some(session_id) = generation_session(method, params).map_err(rejected)? else {
-        return Ok(None);
-    };
-    match &owner.context.session_loop {
-        Some(session_loop) => session_loop.provider_request_work(&session_id).map(Some),
-        // Lane 4's session loop is not in the owner yet, so there is nothing to reserve.
-        None => Ok(None),
-    }
-}
-
-/// `execute_request`: run one command and build its reply. Every reply is recorded in local
-/// diagnostics, and an error reply carries the record's identity as `diagnostic_id`.
+/// Run one command and build its reply. Every reply is recorded in local diagnostics, and an
+/// error reply carries the record's identity as `diagnostic_id`. `method` is `None` for a name
+/// the owner doesn't know.
 async fn execute_request(
     owner: &Arc<Owner>,
     request_id: &str,
-    method: &str,
+    name: &str,
+    method: Option<Method>,
     params: &JsonMap,
-    reservation: Option<WorkGuard>,
 ) -> Json {
     let started = Instant::now();
     let outcome = match method {
-        "desktop_update_confirm_startup" => confirm_update_startup(owner, params).await,
-        "desktop_update_state"
-        | "desktop_update_check"
-        | "desktop_update_download"
-        | "desktop_update_cancel"
-        | "desktop_update_defer"
-        | "desktop_update_prepare"
-        | "desktop_update_handoff" => {
-            let action = method.trim_start_matches("desktop_update_");
+        None => Err(dispatch::unsupported(name)),
+        Some(Method::DesktopUpdateConfirmStartup) => confirm_update_startup(owner, params).await,
+        Some(
+            method @ (Method::DesktopUpdateState
+            | Method::DesktopUpdateCheck
+            | Method::DesktopUpdateDownload
+            | Method::DesktopUpdateCancel
+            | Method::DesktopUpdateDefer
+            | Method::DesktopUpdatePrepare
+            | Method::DesktopUpdateHandoff),
+        ) => {
+            let action = method.name().trim_start_matches("desktop_update_");
             owner.updates().handle(action, params).map(Json::Object).map_err(Failure::from)
         }
-        "load_desktop_drafts" | "save_desktop_drafts" => drafts(owner, method, params),
-        "record_local_fault" => {
+        Some(Method::LoadDesktopDrafts) => {
+            drafts(owner, if params.is_empty() { Drafts::Load } else { Drafts::Unsupported })
+        }
+        Some(Method::SaveDesktopDrafts) => drafts(
+            owner,
+            match params.get("drafts") {
+                Some(drafts) if params.len() == 1 => Drafts::Save(drafts),
+                _ => Drafts::Unsupported,
+            },
+        ),
+        Some(Method::RecordLocalFault) => {
             owner.diagnostics.client_fault(params.get("category"), params.get("delta")).map_err(Failure::from)
         }
-        "preview_local_report" => {
+        Some(Method::PreviewLocalReport) => {
             let empty = Json::String(String::new());
             owner
                 .diagnostics
@@ -884,36 +871,35 @@ async fn execute_request(
                 )
                 .map_err(Failure::from)
         }
-        "cancel_local_report" => required_text(params, "preview_id").map(|preview_id| {
-            owner.diagnostics.cancel(&preview_id);
-            let mut result = JsonMap::new();
-            result.insert("status".into(), "cancelled".into());
-            Json::Object(result)
-        }),
-        "save_local_report" => save_local_report(owner, params),
-        _ => {
+        Some(Method::CancelLocalReport) => {
+            field::<String>(params, "preview_id").map_err(Failure::from).map(|preview_id| {
+                owner.diagnostics.cancel(&preview_id);
+                let mut result = JsonMap::new();
+                result.insert("status".into(), "cancelled".into());
+                Json::Object(result)
+            })
+        }
+        Some(Method::SaveLocalReport) => save_local_report(owner, params),
+        Some(method) => {
             // A task of its own, so a handler's panic is an internal error, not a dead owner.
             let mut context = owner.context.clone();
-            context.method = method.to_owned();
-            // `record_provider_warning`: a `provider_warning` record for this command.
-            let (warned, operation) = (Arc::clone(owner), method.to_owned());
+            let warned = Arc::clone(owner);
             context.record_provider_warning = Arc::new(move |code: &str| {
                 warned.diagnostics.record(
                     "provider_warning",
-                    Fields { operation: Some(&operation), error_code: Some(code), ..Fields::default() },
+                    Fields { operation: Some(method.name()), error_code: Some(code), ..Fields::default() },
                 );
             });
-            let (method, params) = (method.to_owned(), params.clone());
-            match tokio::spawn(async move { dispatch::dispatch(&context, &method, &params).await }).await {
+            let params = params.clone();
+            match tokio::spawn(async move { dispatch::dispatch(&context, method, &params).await }).await {
                 Ok(outcome) => outcome,
                 Err(_) => Err(Failure::Internal { error_type: "RuntimeError" }),
             }
         }
     };
-    // Python closes the reservation in `finally`, before the reply is recorded and written.
-    drop(reservation);
-    let submitted =
-        (method == "submit_session_input").then(|| params.get("message_id").and_then(Json::as_str)).flatten();
+    let submitted = (method == Some(Method::SubmitSessionInput))
+        .then(|| params.get("message_id").and_then(Json::as_str))
+        .flatten();
     let (mut reply, error) = reply_for(request_id, outcome, submitted);
     let duration_ms = started.elapsed().as_secs_f64() * 1000.0;
     let (error_code, error_type) = match &error {
@@ -923,7 +909,7 @@ async fn execute_request(
     let diagnostic_id = owner.diagnostics.record(
         "command_completed",
         Fields {
-            operation: Some(method),
+            operation: Some(name),
             outcome: Some(if error.is_some() { "error" } else { "ok" }),
             error_code,
             error_type,
@@ -954,7 +940,7 @@ fn reply_for(
         Err(Failure::Provider(error)) => {
             let reply = sylvia_provider::reply::provider_error_reply(&error, submitted_message_id);
             if reply.code == "internal_error" {
-                // An internal error that escaped a provider is Python's `except Exception`.
+                // An internal error that escaped a provider is the owner's internal error.
                 return internal(error.kind.class_name());
             }
             let error_reply = sylvia_base::CodedError::new(reply.code, reply.message).to_reply_error();
@@ -973,8 +959,15 @@ fn reply_for(
     }
 }
 
-/// `load_desktop_drafts` and `save_desktop_drafts`.
-fn drafts(owner: &Owner, method: &str, params: &JsonMap) -> DispatchResult {
+enum Drafts<'a> {
+    Load,
+    Save(&'a Json),
+    /// Parameters other than none (load) or only `drafts` (save).
+    Unsupported,
+}
+
+/// The draft store opens on first use, before the request's parameters are checked.
+fn drafts(owner: &Owner, request: Drafts<'_>) -> DispatchResult {
     let store = {
         let mut slot = owner.drafts.lock().expect("drafts lock");
         match &*slot {
@@ -986,23 +979,20 @@ fn drafts(owner: &Owner, method: &str, params: &JsonMap) -> DispatchResult {
             }
         }
     };
-    let updated = |result: sylvia_base::CodedResult<Json>| result.map_err(Failure::from);
-    if method == "load_desktop_drafts" && params.is_empty() {
-        updated(store.load())
-    } else if method == "save_desktop_drafts" && params.len() == 1 && params.contains_key("drafts") {
-        updated(store.save(&params["drafts"]))
-    } else {
-        Err(Failure::protocol("Unsupported draft storage request"))
+    match request {
+        Drafts::Load => store.load().map_err(Failure::from),
+        Drafts::Save(drafts) => store.save(drafts).map_err(Failure::from),
+        Drafts::Unsupported => Err(Failure::protocol("Unsupported draft storage request")),
     }
 }
 
-/// `save_local_report`: the destination must be an absolute file path.
+/// The destination must be an absolute file path.
 fn save_local_report(owner: &Owner, params: &JsonMap) -> DispatchResult {
-    let destination = PathBuf::from(required_text(params, "destination_path")?);
+    let destination = PathBuf::from(field::<String>(params, "destination_path")?);
     if !destination.is_absolute() || crate::util::path_name(&destination).is_empty() {
         return Err(Failure::protocol("Choose a local report file."));
     }
-    let preview_id = required_text(params, "preview_id")?;
+    let preview_id: String = field(params, "preview_id")?;
     owner.diagnostics.save(&preview_id, &destination).map_err(Failure::from)
 }
 
@@ -1012,17 +1002,14 @@ fn startup_failed() -> i32 {
     EXIT_STARTUP_FAILED
 }
 
-/// `_launch`, as far as it is ported, in Python's order: validate the envelope, derive the
-/// external handshake reply, acquire the application owner (lane 3's `acquire_owner`: the store
-/// opens on its thread, taking the owner lock and running the migrations, then the internal
-/// handshake is issued) and complete the internal handshake. A failure after the store opened
-/// closes it again, as `supervisor.shutdown()` does.
+/// Validate the envelope, derive the external handshake reply, open the store (it takes the
+/// owner lock and runs the migrations on its thread, then issues the internal handshake) and
+/// complete the internal handshake. A failure after the store opened closes it again.
 ///
-/// Before any of that, the desktop update's startup check (`owner_startup_context`) reads the
-/// update folder only; it runs again under the ownership lock, before migrations, as Python's
-/// `before_migration` hook. The second run's context is the one kept, as in Python.
+/// Before any of that, the desktop update's startup check reads the update folder only. It runs
+/// again under the ownership lock, before migrations; the second run's context is the one kept.
 fn launch(envelope: &JsonMap) -> Result<Launched, LaunchFailure> {
-    // A context Python's recovery-only owner would serve (`run_recovery`).
+    // A context the recovery-only owner serves.
     let recovery = envelope.get("desktop_update_context").is_some_and(|context| !context.is_null());
     let update_refused = |error: &sylvia_base::CodedError| LaunchFailure::Update {
         recovery: recovery && error.code == "update_recovery_required",
@@ -1056,7 +1043,6 @@ fn launch(envelope: &JsonMap) -> Result<Launched, LaunchFailure> {
     })?;
     let opened = opening.elapsed();
     let (store, store_thread, mut handshake) = (acquired.store, acquired.thread, acquired.handshake);
-    // `supervisor.complete_handshake(derive_owner_response(internal.secret_hex))`.
     let verified = derive_owner_response(&acquired.credential.secret_hex)
         .and_then(|internal| handshake.verify(&internal));
     if verified.is_err() {
@@ -1064,38 +1050,14 @@ fn launch(envelope: &JsonMap) -> Result<Launched, LaunchFailure> {
         store_thread.join();
         return Err(LaunchFailure::Other);
     }
-    let providers: Arc<dyn crate::services::ProviderResolver> =
-        Arc::new(crate::providers::OwnerProviders::new(&storage_root));
-    // `AuthorityOwner(..., disconnect_grace_seconds=...)`: the supervisor's narration
-    // disconnect grace (`DEFAULT_DISCONNECT_GRACE_SECONDS`), without which starting or
-    // disconnecting an attempt is refused.
+    // Without a disconnect grace, starting or disconnecting a narration attempt is refused.
     if store.narration().set_disconnect_grace(crate::leases::DEFAULT_DISCONNECT_GRACE_SECONDS).is_err() {
         return Err(LaunchFailure::Other);
     }
-    // `CampaignSessionLoop(owner, on_narration_started=supervisor.track_narration_attempt, ...)`:
-    // the GM turn's owner reads, which also execute its mechanics, with the supervisor's leases
-    // as its lifecycle hooks.
-    let leases = crate::leases::Leases::with_defaults(store.clone());
-    let campaign_loop = Arc::new(sylvia_agent::session_loop::campaign::CampaignSessionLoop::new(
-        Arc::new(crate::owner_reads::OwnerReads::for_owner(store.clone(), owner_id.clone())),
-        leases.loop_hooks(),
+    let bundled = Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+        sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::bundled_root()),
     ));
-    let context = DispatchContext {
-        owner_id,
-        storage_root,
-        handshake_verified: true,
-        method: String::new(),
-        gm_system_prompt: None,
-        leases,
-        store,
-        providers: Some(providers),
-        session_loop: None,
-        campaign_loop: Some(campaign_loop),
-        bundled: Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
-            sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::bundled_root()),
-        )),
-        record_provider_warning: Arc::new(|_: &str| {}),
-    };
+    let context = DispatchContext::new(owner_id, storage_root, store, bundled);
     let (installation, startup) = std::mem::take(&mut *checked.lock().expect("startup context lock"));
     Ok(Launched { context, response_hex, store_thread, installation, startup, opened })
 }
@@ -1113,15 +1075,15 @@ struct Launched {
 
 /// Why a launch failed.
 enum LaunchFailure {
-    /// The update startup check refused (an `UpdateError`). `recovery` says Python would now
-    /// serve its recovery-only owner instead of replying with the refusal.
+    /// The update startup check refused. `recovery`: serve the recovery-only owner instead of
+    /// replying with the refusal.
     Update { recovery: bool },
-    /// Anything else: Python's "Sylvia GM owner startup failed", with no reply.
+    /// Anything else: "Sylvia GM owner startup failed", with no reply.
     Other,
 }
 
-/// `Path(text).expanduser().resolve()`: `~` becomes the home folder, then the path is made
-/// absolute with links resolved as far as it exists (Python's non-strict `resolve`).
+/// `~` becomes the home folder, then the path is made absolute with links resolved as far as
+/// it exists.
 fn resolve_database_path(path: &Path) -> Option<PathBuf> {
     let text = path.to_string_lossy();
     let expanded = match text.strip_prefix('~') {
@@ -1149,7 +1111,7 @@ fn resolve_database_path(path: &Path) -> Option<PathBuf> {
     }
 }
 
-/// A path without Windows' `\\?\` prefix, as Python prints it.
+/// A path without Windows' `\\?\` prefix.
 fn plain(path: &Path) -> String {
     let text = path.to_string_lossy().into_owned();
     if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
@@ -1159,13 +1121,22 @@ fn plain(path: &Path) -> String {
     }
 }
 
-/// A validated request: its id, method, parameters and display load identity.
-type Admitted = (String, String, JsonMap, Option<String>);
+/// An admitted request. `method` is `None` for a name the owner doesn't know, which is
+/// answered "Unsupported owner method" like any command's refusal.
+struct Request {
+    id: String,
+    name: String,
+    method: Option<Method>,
+    params: JsonMap,
+    /// The display load identity of a display read or `cancel_display_load`.
+    load_id: Option<String>,
+}
 
-/// The request checks `run` makes before admitting a request. Messages are Python's.
-fn validate(request: &JsonMap, id: Option<&str>) -> Result<Admitted, String> {
+/// The checks made before admitting a request, with the messages of the
+/// `invalid_owner_request` reply.
+fn validate(request: &JsonMap, id: Option<&str>) -> Result<Request, String> {
     let id = id.ok_or("Owner request id must be a nonempty string")?.to_owned();
-    let method = request
+    let name = request
         .get("method")
         .and_then(Json::as_str)
         .filter(|method| !method.is_empty())
@@ -1176,23 +1147,26 @@ fn validate(request: &JsonMap, id: Option<&str>) -> Result<Admitted, String> {
         Some(Json::Object(params)) => params.clone(),
         Some(_) => return Err("Owner request params must be an object".into()),
     };
-    let load_id = if method == "cancel_display_load" {
-        match params.get("load_id").and_then(Json::as_str).filter(|value| !value.is_empty()) {
-            Some(load_id) => Some(Json::String(load_id.to_owned())),
-            None => return Err("load_id must be a nonempty string".into()),
+    let method = Method::parse(&name);
+    let load_id = match method {
+        Some(Method::CancelDisplayLoad) => {
+            match params.get("load_id").and_then(Json::as_str).filter(|value| !value.is_empty()) {
+                Some(load_id) => Some(Json::String(load_id.to_owned())),
+                None => return Err("load_id must be a nonempty string".into()),
+            }
         }
-    } else if DISPLAY_READ_METHODS.contains(&method.as_str()) {
-        params.get("load_id").filter(|value| !value.is_null()).cloned()
-    } else {
-        None
+        Some(method) if is_display_read(method) => {
+            params.get("load_id").filter(|value| !value.is_null()).cloned()
+        }
+        _ => None,
     };
     let load_id = match load_id {
         None => None,
-        // Python measures the identity in characters, not bytes.
+        // Measured in characters, not bytes.
         Some(Json::String(text)) if (1..=128).contains(&text.chars().count()) => Some(text),
         Some(_) => return Err("Display load identity must be a bounded string".into()),
     };
-    Ok((id, method, params, load_id))
+    Ok(Request { id, name, method, params, load_id })
 }
 
 fn send_invalid(replies: &Replies, id: Option<&str>, message: &str) {
@@ -1271,7 +1245,7 @@ mod tests {
         (session.fields().reasoning_effort.clone(), session.fields().reasoning_effort_once.clone())
     }
 
-    /// #605: a 0.4.1 profile can hold a next-reply model (in `config.yaml`'s
+    /// A 0.4.1 profile can hold a next-reply model (in `config.yaml`'s
     /// `session_model_once`) and a next-reply effort (the session row's `reasoning_effort_once`).
     /// Nothing sets either any more. The next reply uses both, and they are cleared before it runs,
     /// so the reply after it uses the chat's own model and effort. Each reply here is refused at
@@ -1292,24 +1266,12 @@ mod tests {
         .unwrap();
         let saved = store.session_context(session_id).await.unwrap().session.fields().clone();
         let resolved = Resolved::default();
-        let context = DispatchContext {
-            owner_id: "next-reply-leftover".into(),
-            storage_root: folder.clone(),
-            handshake_verified: true,
-            method: "submit_session_input".into(),
-            gm_system_prompt: None,
-            leases: crate::leases::Leases::with_defaults(store.clone()),
-            store: store.clone(),
-            providers: Some(Arc::new(RecordingResolver(Arc::clone(&resolved)))),
-            session_loop: None,
-            campaign_loop: None,
-            bundled: Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
-                sylvia_app::bundled_packages::BundledSources::from_repository_root(
-                    &crate::util::source_root(),
-                ),
-            )),
-            record_provider_warning: Arc::new(|_: &str| {}),
-        };
+        let bundled = Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+            sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
+        ));
+        let mut context =
+            DispatchContext::new("next-reply-leftover".into(), folder.clone(), store.clone(), bundled);
+        context.providers = Arc::new(RecordingResolver(Arc::clone(&resolved)));
         let request = |message_id: &str| {
             params(
                 json!({"session_id": session_id, "user_text": "Look around.", "message_id": message_id, "turn_id": "t-1"}),
@@ -1317,7 +1279,8 @@ mod tests {
         };
         let (low, high) = (Some("low".to_owned()), Some("high".to_owned()));
 
-        let reply = dispatch::dispatch(&context, "submit_session_input", &request("m-1")).await;
+        let reply =
+            dispatch::dispatch(&context, crate::method::Method::SubmitSessionInput, &request("m-1")).await;
         assert!(reply.is_err(), "refused at resolution: {reply:?}");
         assert_eq!(
             resolved.lock().unwrap().clone(),
@@ -1328,7 +1291,8 @@ mod tests {
         let config_text = std::fs::read_to_string(&config).unwrap();
         assert!(!config_text.contains("session_model_once"), "the model is cleared:\n{config_text}");
 
-        let _ = dispatch::dispatch(&context, "submit_session_input", &request("m-2")).await;
+        let _ =
+            dispatch::dispatch(&context, crate::method::Method::SubmitSessionInput, &request("m-2")).await;
         assert_eq!(
             resolved.lock().unwrap()[1],
             (saved.provider_id.clone(), saved.model_id.clone(), low.clone(), None),
@@ -1344,15 +1308,12 @@ mod tests {
         value.as_object().cloned().unwrap()
     }
 
-    fn message(failure: Failure) -> String {
-        match failure {
-            Failure::Rejected(error) => error.message,
-            other => panic!("expected a rejection, got {other:?}"),
-        }
+    fn message(error: sylvia_base::CodedError) -> String {
+        error.message
     }
 
     #[test]
-    fn model_commands_parse_like_python() {
+    fn model_commands_parse() {
         assert_eq!(model_slash_command("/MODEL gpt --global").unwrap(), Some((Some("gpt".into()), "global")));
         assert_eq!(model_slash_command("  /model\u{1c}").unwrap(), Some((None, "current")));
         assert_eq!(model_slash_command("/models x").unwrap(), None);
@@ -1366,7 +1327,7 @@ mod tests {
             message(model_slash_command("/model --soon").unwrap_err()),
             "Model command mode is unsupported"
         );
-        // #605: the next-reply mode is gone.
+        // The next-reply mode is gone.
         assert_eq!(
             message(model_slash_command("/model gpt --once").unwrap_err()),
             "Model command mode is unsupported"
@@ -1376,34 +1337,42 @@ mod tests {
     #[test]
     fn only_model_bound_commands_reserve_their_session() {
         let submit = params(json!({"session_id": "s", "user_text": "hello", "ooc_text": null}));
-        assert_eq!(generation_session("submit_session_input", &submit).unwrap(), Some("s".into()));
+        assert_eq!(generation_session(Method::SubmitSessionInput, &submit).unwrap(), Some("s".into()));
         let slash = params(json!({"session_id": "s", "user_text": "/model x"}));
-        assert_eq!(generation_session("submit_session_input", &slash).unwrap(), None);
+        assert_eq!(generation_session(Method::SubmitSessionInput, &slash).unwrap(), None);
         let slash_with_ooc = params(json!({"session_id": "s", "user_text": "/model x", "ooc_text": "aside"}));
-        assert_eq!(generation_session("submit_session_input", &slash_with_ooc).unwrap(), Some("s".into()));
-        assert_eq!(generation_session("ready_campaign_catalog", &JsonMap::new()).unwrap(), None);
         assert_eq!(
-            message(generation_session("start_dm_session", &JsonMap::new()).unwrap_err()),
+            generation_session(Method::SubmitSessionInput, &slash_with_ooc).unwrap(),
+            Some("s".into())
+        );
+        assert_eq!(generation_session(Method::ReadyCampaignCatalog, &JsonMap::new()).unwrap(), None);
+        assert_eq!(
+            message(generation_session(Method::StartDmSession, &JsonMap::new()).unwrap_err()),
             "session_id must be a nonempty string"
         );
     }
 
     #[test]
-    fn update_gates_refuse_with_pythons_replies() {
-        assert_eq!(UpdateGates::default().refusal("r", "submit_session_input"), None);
+    fn update_gates_refuse_outside_their_methods() {
+        assert_eq!(UpdateGates::default().refusal("r", Some(Method::SubmitSessionInput)), None);
         let startup = UpdateGates { startup_unconfirmed: true, reserved_operation: None };
-        assert_eq!(startup.refusal("r", "campaign_index"), None);
+        assert_eq!(startup.refusal("r", Some(Method::CampaignIndex)), None);
         assert_eq!(
-            startup.refusal("r", "submit_session_input").unwrap().to_string(),
+            startup.refusal("r", Some(Method::SubmitSessionInput)).unwrap().to_string(),
             r#"{"id":"r","ok":false,"error":{"code":"update_startup_unconfirmed","message":"Wait for the updated application to confirm startup."}}"#
         );
         let reserved = UpdateGates { startup_unconfirmed: false, reserved_operation: Some("op".into()) };
-        assert_eq!(reserved.refusal("r", "builder_chat_index"), None);
-        assert_eq!(reserved.refusal("r", "model_choices").unwrap()["error"]["code"], "update_in_progress");
+        assert_eq!(reserved.refusal("r", Some(Method::BuilderChatIndex)), None);
+        assert_eq!(
+            reserved.refusal("r", Some(Method::ModelChoices)).unwrap()["error"]["code"],
+            "update_in_progress"
+        );
+        assert_eq!(startup.refusal("r", None).unwrap()["error"]["code"], "update_startup_unconfirmed");
+        assert_eq!(reserved.refusal("r", None).unwrap()["error"]["code"], "update_in_progress");
     }
 
     #[test]
-    fn provider_errors_take_lane_4s_sentence_and_record_their_class() {
+    fn provider_errors_take_the_provider_sentence_and_record_their_class() {
         let error = ProviderError::connection("refused", None).with_accepted_message_id("m1");
         let (reply, recorded) = reply_for("r", Err(Failure::Provider(error.clone())), Some("m1"));
         assert_eq!(reply["error"]["code"], "provider_error");
@@ -1423,7 +1392,7 @@ mod tests {
     }
 
     #[test]
-    fn an_internal_error_from_a_provider_is_pythons_except_exception() {
+    fn an_internal_error_from_a_provider_is_the_internal_reply() {
         let escaped = ProviderError::new(ErrorKind::Internal, "unexpected keyword argument 'reasoning'");
         let (reply, recorded) = reply_for("r", Err(Failure::Provider(escaped)), Some("m1"));
         assert_eq!(reply["error"], json!({"code": "internal_error", "message": INTERNAL_ERROR_MESSAGE}));

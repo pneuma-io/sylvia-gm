@@ -1,6 +1,6 @@
-//! The owner's `--ruleset-test-worker` mode against Python's `interfaces/ruleset_test_worker.py`
-//! (`vectors/generate_ruleset_worker_vectors.py`): the result file's exact text, and lane 1's
-//! parent (`sylvia_app::ruleset_testing`) admitting it from the real owner executable.
+//! The owner's `--ruleset-test-worker` mode against the recorded vectors
+//! (`tests/vectors/ruleset_worker_vectors.json`): the result file's exact text, and the parent
+//! (`sylvia_app::ruleset_testing`) admitting it from the real owner executable.
 
 use std::path::PathBuf;
 use std::process::Command;

@@ -1,4 +1,4 @@
-//! #658: the built owner, launched with its data folder on a drive the store refuses, replies
+//! The built owner, launched with its data folder on a drive the store refuses, replies
 //! `startup_refused` with the kind of drive instead of exiting without a word, and records that
 //! kind in its diagnostics instead of `internal_error`. Linux's `/dev/shm` is tmpfs, the one
 //! refused kind every test machine has; the other kinds are unit tests in `startup_refusal`.

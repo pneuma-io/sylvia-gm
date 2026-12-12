@@ -1,8 +1,7 @@
 //! The OpenBLAS that NumPy ships (scipy-openblas 0.3.34, `libscipy_openblas64_`), for the one
 //! NumPy step of faster-whisper's features that runs in BLAS: `mel_filters @ magnitudes`.
 //!
-//! Rule 9 module (approved by the rewrite manager, 22 Nov 2026), Windows only, behind the
-//! `dictation` feature. Calls:
+//! Rule 9 module, Windows only, behind the `dictation` feature. Calls:
 //! - `LoadLibraryExW` with the library's full path and `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
 //!   LOAD_LIBRARY_SEARCH_SYSTEM32`; the library stays loaded for the life of the process.
 //! - `GetProcAddress` for `scipy_openblas_get_config64_` (the version gate: "OpenBLAS 0.3.34"),
@@ -11,9 +10,8 @@
 //!
 //! OpenBLAS picks its thread count when it loads, from `OPENBLAS_NUM_THREADS`, then
 //! `GOTO_NUM_THREADS`, then `OMP_NUM_THREADS`, as it does under NumPy. The desktop starts the
-//! speech worker with `OMP_NUM_THREADS=2`; nothing here sets the count, because Python never
-//! does. The thread partition decides which kernel path computes each value, so the bits follow
-//! the variable exactly as in Python.
+//! speech worker with `OMP_NUM_THREADS=2`; nothing here sets the count. The thread partition
+//! decides which kernel path computes each value, so the bits follow the variable exactly.
 #![allow(unsafe_code)]
 
 use std::ffi::{c_char, CStr, OsStr};
