@@ -115,7 +115,7 @@ fn run(function: &str, args: &[Json], kwargs: &JsonMap, record_id: &str) -> Resu
         }
         "native_gap" => json!(native_gap(&journal(&args[0]), arg(1, "end").as_u64().unwrap() as usize)),
         "native_inputs" => {
-            let inputs = native_inputs(&journal(&args[0])).map_err(raised)?;
+            let inputs = native_inputs(&journal(&args[0]));
             json!([inputs.boundaries, keyed(&inputs.records)])
         }
         "native_answers" => keyed(&native_answers(&journal(&args[0]))),

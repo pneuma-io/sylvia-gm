@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use sylvia_base::Json;
-use sylvia_provider::claude_install::{self, ClaudeInstaller, InstallSystem};
+use sylvia_provider::claude::install::{self, ClaudeInstaller, InstallSystem};
 use sylvia_provider::http::{
     HttpRequest, HttpResponse, HttpTransport, Piece, ScriptedReply, ScriptedTransport, TransportError,
 };
@@ -139,7 +139,7 @@ fn run_case(case: &Value) {
             (Some(build), None) => Ok(build.clone()),
             _ => unreachable!(),
         }),
-        executable_name: sylvia_provider::claude_runtime::executable_name(),
+        executable_name: sylvia_provider::claude::process::executable_name(),
         runtime_version: Arc::new(move |path: &Path, _: &Path| {
             let content = std::fs::read(path).unwrap();
             version_checks
@@ -204,7 +204,7 @@ fn run_case(case: &Value) {
 
 #[test]
 fn installs_match_python() {
-    let mine = sylvia_provider::claude_runtime::executable_name();
+    let mine = sylvia_provider::claude::process::executable_name();
     let mut ran = 0;
     for case in vectors()["installs"].as_array().unwrap() {
         if case["executable"].as_str() == Some(mine) || case["build"].is_null() {
@@ -219,7 +219,7 @@ fn installs_match_python() {
 fn versions_and_armor_match_python() {
     let vectors = vectors();
     for (text, expected) in vectors["versions"].as_object().unwrap() {
-        match claude_install::release_version(text) {
+        match install::release_version(text) {
             Ok(parts) => {
                 let numbers: Vec<Value> =
                     parts.iter().map(|part| json!(part.parse::<u64>().unwrap())).collect();
@@ -229,7 +229,7 @@ fn versions_and_armor_match_python() {
         }
     }
     for (name, case) in vectors["dearmor"].as_object().unwrap() {
-        let ours = claude_install::dearmor(case["text"].as_str().unwrap().as_bytes());
+        let ours = install::dearmor(case["text"].as_str().unwrap().as_bytes());
         match (ours, case.get("value")) {
             (Ok(bytes), Some(value)) => {
                 assert_eq!(sylvia_base::b64::b64encode(&bytes), value.as_str().unwrap(), "{name}")
@@ -263,13 +263,13 @@ fn signature_verdicts_match_python() {
             }
         }
     };
-    check(&vectors["gpgv"], claude_install::gpgv_verdict);
-    check(&vectors["publisher"], claude_install::publisher_verdict);
+    check(&vectors["gpgv"], install::gpgv_verdict);
+    check(&vectors["publisher"], install::publisher_verdict);
 }
 
 #[test]
 fn the_release_platform_names_the_published_builds() {
-    use claude_install::release_platform_for as build;
+    use install::release_platform_for as build;
     assert_eq!(build("AMD64", true, false, false).unwrap(), "win32-x64");
     assert_eq!(build("ARM64", true, false, false).unwrap(), "win32-arm64");
     assert_eq!(build("x86_64", false, true, false).unwrap(), "linux-x64");
@@ -282,7 +282,7 @@ fn the_release_platform_names_the_published_builds() {
         build("x86_64", false, false, false).unwrap_err().kind.class_name(),
         "ProviderConnectionError"
     );
-    let ours = claude_install::release_platform().unwrap();
+    let ours = install::release_platform().unwrap();
     assert!(ours == if cfg!(windows) { "win32-x64" } else { "linux-x64" }, "{ours}");
     let _: PathBuf = PathBuf::new();
 }

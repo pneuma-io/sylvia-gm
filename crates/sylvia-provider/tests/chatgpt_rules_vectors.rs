@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
-use sylvia_provider::chatgpt::{self, KeptThread, KeptThreads, PendingCall, ThreadState};
-use sylvia_provider::codex_rpc::CodexConnection;
+use sylvia_provider::chatgpt::process::CodexConnection;
+use sylvia_provider::chatgpt::thread::{self, KeptThread, KeptThreads, PendingCall, ThreadState};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::error::ErrorKind;
 use sylvia_provider::hooks::LateUsageListener;
@@ -40,7 +40,7 @@ fn thread_setting_matches_python() {
             .collect();
         let environment = Environment::of(&pairs);
         let expected = if legacy_alone { "answer" } else { case["setting"].as_str().unwrap() };
-        assert_eq!(chatgpt::thread_setting(&environment), expected, "{}", case["environ"]);
+        assert_eq!(thread::thread_setting(&environment), expected, "{}", case["environ"]);
     }
 }
 
@@ -54,12 +54,12 @@ fn usage_view(usage: &TokenUsage, cache: &CacheUsage) -> Value {
 #[test]
 fn reported_usage_matches_python() {
     for case in vectors()["usages"].as_array().unwrap() {
-        let parsed = chatgpt::reported_usage(&case["params"]);
+        let parsed = thread::reported_usage(&case["params"]);
         let view = parsed.as_ref().map_or(Value::Null, |(usage, cache)| usage_view(usage, cache));
         assert_eq!(dumps(&view), dumps(&case["parsed"]), "{}", case["params"]);
         if let Some((usage, cache)) = parsed {
             assert_eq!(
-                dumps(&Json::Object(chatgpt::usage_figures(&usage, &cache))),
+                dumps(&Json::Object(thread::usage_figures(&usage, &cache))),
                 dumps(&case["figures"]),
                 "{}",
                 case["params"]
@@ -73,7 +73,7 @@ fn app_server_request_matches_python() {
     for case in vectors()["requests"].as_array().unwrap() {
         let tools = case["tools"].as_array().cloned();
         let request =
-            chatgpt::app_server_request("gpt-6-sol", case["messages"].as_array().unwrap(), tools.as_deref())
+            thread::app_server_request("gpt-6-sol", case["messages"].as_array().unwrap(), tools.as_deref())
                 .unwrap_or_else(|error| panic!("{error:?}"));
         assert_eq!(
             dumps(&Json::Array(request.dynamic_tools)),
@@ -91,7 +91,7 @@ fn app_server_request_matches_python() {
     }
 }
 
-fn mismatch(error: &chatgpt::KeptThreadMismatch) -> Value {
+fn mismatch(error: &thread::KeptThreadMismatch) -> Value {
     let class = if error.in_place { "_AnswerInPlaceError" } else { "_KeptThreadMismatchError" };
     json!({"error": [class, error.reason, error.message]})
 }
@@ -103,12 +103,12 @@ fn call_tails_match_python() {
         let tail = case["tail"].as_array().unwrap();
         let spoken = case["spoken"].as_str().unwrap();
         let dropped = case["dropped_draft_ok"].as_bool().unwrap();
-        let ours = match chatgpt::call_tail(tail, "call_1", spoken, false, dropped) {
+        let ours = match thread::call_tail(tail, "call_1", spoken, false, dropped) {
             Ok((call, output, rest)) => json!({"call": call, "output": output, "rest": rest}),
             Err(error) => mismatch(&error),
         };
         assert_eq!(dumps(&ours), dumps(&case["call_tail"]), "call tail {name}");
-        let ours = match chatgpt::in_place_answer(tail, "call_1", spoken, dropped) {
+        let ours = match thread::in_place_answer(tail, "call_1", spoken, dropped) {
             Ok((result, texts)) => json!({"result": result, "texts": texts}),
             Err(error) => mismatch(&error),
         };
@@ -174,7 +174,7 @@ fn continuation_failures_match_python() {
         };
         let error = ProviderError::new(kind, "x");
         assert_eq!(
-            chatgpt::continuation_failed(&error),
+            thread::continuation_failed(&error),
             case["failed"].as_bool().unwrap(),
             "{}",
             case["class"]

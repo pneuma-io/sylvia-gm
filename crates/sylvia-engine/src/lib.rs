@@ -4,6 +4,8 @@
 //! A mechanic takes an in-memory view of campaign state and returns proposed changes. Nothing here
 //! touches SQLite or an async runtime. Seeded rolls repeat exactly (`dice_stream`).
 
+#![warn(unreachable_pub)]
+
 pub mod dice;
 pub mod dice_expr;
 pub mod dice_stream;

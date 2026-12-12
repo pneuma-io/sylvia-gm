@@ -1,5 +1,5 @@
 //! Rebind the bundled SRD Lite Campaign Plans to the current SRD Lite, through the Builder's
-//! ordinary snapshot path, as the retired `scripts/refresh_public_lite_plans.py` did.
+//! ordinary snapshot path.
 //!
 //! Each Lite Plan in `campaign-plans/` (the public catalogue's, plus the retained
 //! `the-rift-awakening`) whose ruleset binding is not the bundled SRD Lite is rebuilt in a
@@ -36,7 +36,7 @@ const RETAINED_RIFT: &str = "the-rift-awakening";
 
 /// One Plan's identities before and after a refresh.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Rebound {
+pub(super) struct Rebound {
     pub id: String,
     pub before_plan_sha256: String,
     pub after_plan_sha256: String,
@@ -91,7 +91,7 @@ fn setting(snapshot: &[u8]) -> Result<(Value, BTreeMap<String, Vec<u8>>)> {
     Ok((record, files))
 }
 
-/// `_install_source`: reuse an installed candidate with the same closure, or install it.
+/// Reuses an installed candidate with the same closure, or installs it.
 fn install(store: &AuthorityStore, snapshot: &[u8]) -> Result<PackageCandidate> {
     let admitted = admit_package_archive(snapshot).map_err(domain_error("admitting a snapshot"))?;
     let closure = closure_sha256(&admitted.package_lock);
@@ -124,7 +124,7 @@ fn lite_plans(root: &Path) -> Result<Vec<(String, Value)>> {
 
 /// Rebind every stale Lite Plan. With `check`, nothing is written and each stale Plan is only
 /// reported.
-pub fn refresh(root: &Path, check: bool) -> Result<Vec<Rebound>> {
+pub(super) fn refresh(root: &Path, check: bool) -> Result<Vec<Rebound>> {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(root));
     let current_archive = bundled.bundled_srd_archive().map_err(domain_error("the bundled SRD Lite"))?;
     let current_record: Value =

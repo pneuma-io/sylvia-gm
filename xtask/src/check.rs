@@ -11,7 +11,7 @@
 //! payload beside the owner, notices, and no private names or build-machine paths in what ships.
 //! `--dictation-model` (a folder with the pinned speech model, which does not ship) also
 //! transcribes a synthesised clip with the shipped owner in the portable and installed layouts.
-//! A Windows release must also trust an update key, carried by its owner (#615). `public` checks
+//! A Windows release must also trust an update key, carried by its owner. `public` checks
 //! a staged GitHub release (`public-release verify`): its files and sums, and its two signed
 //! update manifests, which must be present, verify under the trust list and match the release's
 //! files. Each check prints one line; the command exits 1 if any fails.
@@ -35,16 +35,16 @@ use std::time::Duration;
 const NO_WEBVIEW2_REQUIREMENT: [&str; 1] = ["README.md"];
 
 /// One check's name, whether it passed, and its detail.
-pub type Results = Vec<(String, bool, String)>;
+pub(crate) type Results = Vec<(String, bool, String)>;
 
-pub fn run(results: &mut Results, name: &str, check: impl FnOnce() -> Result<String>) {
+pub(crate) fn run(results: &mut Results, name: &str, check: impl FnOnce() -> Result<String>) {
     match check() {
         Ok(detail) => results.push((name.to_owned(), true, detail)),
         Err(e) => results.push((name.to_owned(), false, e.0)),
     }
 }
 
-pub fn print(results: &Results) {
+pub(crate) fn print(results: &Results) {
     for (name, passed, detail) in results {
         let separator = if detail.is_empty() { String::new() } else { format!(": {detail}") };
         println!("{} {name}{separator}", if *passed { "ok  " } else { "FAIL" });
@@ -133,7 +133,7 @@ fn check_tutorial_assets(root: &Path) -> Result<String> {
     Ok(format!("{} sheets, {} crops", sheets.len(), sprites.len()))
 }
 
-pub fn webui_inventory(root: &Path) -> Result<Vec<String>> {
+pub(crate) fn webui_inventory(root: &Path) -> Result<Vec<String>> {
     let inventory = read_json(&root.join("src-tauri/webui-data-files.json"))?;
     let keys: BTreeSet<&str> = inventory.as_object().into_iter().flatten().map(|(k, _)| k.as_str()).collect();
     if inventory["format"] != json!(1) || keys != BTreeSet::from(["files", "format"]) {
@@ -228,7 +228,7 @@ fn check_no_webview2_requirement(root: &Path) -> Result<String> {
 }
 
 /// Where an identity scan looks: the checkout's own files, or every file under a folder.
-pub enum Scanned {
+pub(crate) enum Scanned {
     Source,
     Files(PathBuf),
 }
@@ -263,7 +263,7 @@ fn check_builder_skills(root: &Path) -> Result<String> {
     Ok(format!("{count} files match app-data/skills"))
 }
 
-/// The update trust list parses: format, derived key ids, no key twice (#615). An empty list
+/// The update trust list parses: format, derived key ids, no key twice. An empty list
 /// passes here; a release build refuses it (`check_trusts_update_key`).
 fn check_trust_list(root: &Path) -> Result<String> {
     let keys = update_key::trust_list(root)?;
@@ -298,11 +298,11 @@ fn check_trusts_update_key(root: &Path, owner: &[u8]) -> Result<String> {
 }
 
 /// Whether `needle` occurs in `haystack`.
-pub fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+pub(crate) fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     !needle.is_empty() && haystack.windows(needle.len()).any(|window| window == needle)
 }
 
-pub fn source_checks(root: &Path, name_file: Option<&Path>) -> Results {
+pub(crate) fn source_checks(root: &Path, name_file: Option<&Path>) -> Results {
     let mut results = Results::new();
     run(&mut results, "update trust list is well formed", || check_trust_list(root));
     run(&mut results, "version sources agree", || check_versions(root));
@@ -327,7 +327,7 @@ pub fn source_checks(root: &Path, name_file: Option<&Path>) -> Results {
 // Artifact checks
 
 /// Strings that would leak the build machine: the checkout, home, cargo and rustup paths.
-pub fn build_path_needles(root: &Path) -> Vec<Vec<u8>> {
+pub(crate) fn build_path_needles(root: &Path) -> Vec<Vec<u8>> {
     let home = util::home();
     let mut texts: BTreeSet<String> = BTreeSet::new();
     for path in [root.to_path_buf(), home.clone()] {
@@ -378,7 +378,11 @@ fn scan_build_paths(root: &Path, files: &BTreeMap<String, Vec<u8>>) -> Result<St
 
 /// The shipped resources are exactly this build's stage, and the WebUI and natives complete.
 /// `files` are the shipped files by install-folder path (`resources/...`, `licenses/...`).
-pub fn check_payload(root: &Path, files: &BTreeMap<String, Vec<u8>>, platform: &str) -> Result<String> {
+pub(crate) fn check_payload(
+    root: &Path,
+    files: &BTreeMap<String, Vec<u8>>,
+    platform: &str,
+) -> Result<String> {
     let expected = layout::tauri_resources(root, platform, true)?;
     for (name, path) in &expected {
         let Some(shipped) = files.get(name) else { fail!("{name} is missing") };
@@ -471,8 +475,8 @@ $speaker.Dispose()
 ";
 
 /// A WAV's `fmt ` fields and samples, rewritten with the 16-byte `fmt ` chunk the speech worker
-/// reads (SAPI writes WAVEFORMATEX's 18 bytes). `wave` in Python did the same copy.
-pub fn plain_wav(raw: &[u8]) -> Result<Vec<u8>> {
+/// reads (SAPI writes WAVEFORMATEX's 18 bytes).
+pub(crate) fn plain_wav(raw: &[u8]) -> Result<Vec<u8>> {
     if raw.len() < 12 || &raw[..4] != b"RIFF" || &raw[8..12] != b"WAVE" {
         fail!("not a RIFF WAVE file");
     }
@@ -544,7 +548,7 @@ fn output_within(command: &mut Command, limit: Duration) -> Result<Option<std::p
     }
 }
 
-/// The shipped owner transcribes a clip in the packaged layout (#611). `files` are one layout's
+/// The shipped owner transcribes a clip in the packaged layout. `files` are one layout's
 /// files by install-folder path. They are written to a fresh folder and the owner runs
 /// `--dictation-check` there with the environment the desktop gives its speech worker, except
 /// that `PATH` holds only Windows' own folders and nothing else is passed: no `SYLVIA_*`
@@ -621,7 +625,7 @@ fn dictation_check(files: &BTreeMap<String, Vec<u8>>, model: Option<&Path>) -> R
 /// The files an NSIS installer installs, as 7-Zip opens it: paths relative to the install folder,
 /// without NSIS's own `$PLUGINSDIR` and other `$` folders. The uninstaller is written at install
 /// time, so it is not among them.
-pub fn installer_payload(installer: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
+pub(crate) fn installer_payload(installer: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     let Some(seven) = seven_zip() else {
         fail!("7-Zip is needed to open the installer's payload");
     };
@@ -665,7 +669,7 @@ fn is_checkout_at(root: &Path, commit: &str) -> bool {
         && util::git(root, &["rev-parse", "HEAD"]).is_ok_and(|head| head.trim() == commit)
 }
 
-pub fn check_windows(
+pub(crate) fn check_windows(
     root: &Path,
     folder: &Path,
     name_file: Option<&Path>,
@@ -781,7 +785,7 @@ pub fn check_windows(
     Ok(results)
 }
 
-pub fn check_linux(root: &Path, folder: &Path, name_file: Option<&Path>) -> Result<Results> {
+pub(crate) fn check_linux(root: &Path, folder: &Path, name_file: Option<&Path>) -> Result<Results> {
     let mut results = Results::new();
     let version = layout::release_version(root)?;
     let mut manifest = Value::Null;
@@ -863,7 +867,7 @@ pub fn check_linux(root: &Path, folder: &Path, name_file: Option<&Path>) -> Resu
     Ok(results)
 }
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let usage = "usage: cargo xtask check-release source|windows|linux|public [FOLDER] [--forbidden-name-file F] [--dictation-model M]";
     // Re-recording rewrites the vectors the tests compare against; a release check never does it.
     if std::env::var_os("SYLVIA_RERECORD_VECTORS").is_some_and(|value| !value.is_empty()) {
