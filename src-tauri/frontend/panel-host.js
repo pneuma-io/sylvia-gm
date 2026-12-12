@@ -3,7 +3,29 @@
 (() => {
   'use strict';
 
+  /**
+   * The projection, its surfaces, saved layout trees and window messages, as the owner and the layout store send them.
+   * @typedef {Record<string, any>} HostJson
+   * @typedef {{ campaign_id: string, session_id: string, generation: string }} PanelContext
+   * @typedef {{ presentation_sequence: number, playback_sequence: number }} EffectsSequence
+   * Shot effects waiting for every panel window that draws them; preparePendingEffects fills in the sequences and
+   * window sets before anything reads them.
+   * @typedef {{ context: PanelContext, revision: number, records: HostJson[], start: () => void, playback: number,
+   *   workspace: number, required: Set<string>, ready: Set<string> }} PendingEffects
+   * @typedef {{ id: string, context: PanelContext, panelId: string, container: HTMLElement, preview?: HTMLElement,
+   *   ended?: boolean }} PanelDrag
+   * @typedef {{ element: HTMLElement, label: HTMLElement, target: Element, position: string }} DropPreview
+   * @typedef {{ left: number, top: number, width: number, height: number, minimized?: boolean }} WindowFrame
+   * @typedef {{ windowId: string, pointerId: number, context: PanelContext, dx: number, dy: number,
+   *   frame: WindowFrame }} FrameDrag
+   * A rendered window, tab or control; the markup below always writes the data attributes its handlers read.
+   * @typedef {HTMLElement & { dataset: Record<string, string> }} DataElement
+   * The panel container: its queries find only the rendered windows, tabs and controls.
+   * @typedef {{ querySelectorAll(selectors: string): NodeListOf<DataElement> } & HTMLElement} PanelContainer
+   */
+
   // The desktop host rejects with "owner_code: message"; show only the owner's words.
+  /** @param {any} error */
   function ownerWords(error) {
     return String(error?.message || error || '')
       .replace(/^Error:\s*/, '')
@@ -19,55 +41,76 @@
     const store = window.SylviaPanelWorkspace.createStore(localStorage);
     const effects = window.SylviaShotPlayback.create({ storage: localStorage });
     const child = window.__sylviaPanelContext || null;
+    /** @type {Map<string, { resolve: (value: unknown) => void, reject: (reason: unknown) => void, timer: ReturnType<typeof setTimeout> }>} */
     const pending = new Map();
     let context = child?.context || null;
+    // The layout store's arrangement (SylviaPanelWorkspace), or null outside a session.
+    /** @type {any} */
     let layout = null;
     let nativeQueue = Promise.resolve();
+    /** @type {PanelContext | null} */
     let registeredContext = null;
     let initialized = false;
     let restoreWindows = false;
+    /** @type {PendingEffects | null} */
     let pendingEffects = null;
     let presentationSequence = 0;
     let workspaceSequence = 0;
     let playbackSequence = 0;
+    /** @type {string | null} */
     let presentationMarker = null;
+    /** @type {ReturnType<typeof setTimeout> | null} */
     let readinessTimer = null;
     let childPresentationSequence = -1;
+    /** @type {string | null} */
     let childPresentationMarker = null;
+    /** @type {EffectsSequence | null} */
     let childPrepared = null;
+    /** @type {EffectsSequence | null} */
     let childReady = null;
+    /** @type {(() => void) | null} */
     let childStart = null;
     let loadingLayout = false;
+    /** @type {PanelDrag | null} */
     let activeDrag = null;
+    /** @type {DropPreview | null} */
     let dropPreview = null;
+    /** @type {string[]} */
     let stack = [];
+    /** @type {FrameDrag | null} */
     let frameDrag = null;
+    /** @type {ResizeObserver | null} */
     let frameObserver = null;
     let viewFocusWired = false;
     const EFFECTS_READY_TIMEOUT_MS = 2000;
     const FLOATING_BASE_Z = 400;
-    const escape = (value) =>
-      String(value ?? '').replace(
-        /[&<>"']/g,
-        (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character],
-      );
-    const sameContext = (value) =>
+    /** @type {Record<string, string>} */
+    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    const escape = (/** @type {unknown} */ value) =>
+      String(value ?? '').replace(/[&<>"']/g, (character) => entities[character]);
+    const sameContext = (/** @type {PanelContext | null | undefined} */ value) =>
       context &&
       value &&
       value.generation === context.generation &&
       value.campaign_id === context.campaign_id &&
       value.session_id === context.session_id;
-    const native = (command, args) => window.SylviaHost.using(window.__TAURI__.core.invoke)(command, args);
+    const native = (/** @type {string} */ command, /** @type {HostJson} */ args) =>
+      window.SylviaHost.using(window.__TAURI__.core.invoke)(command, args);
+    /** @type {(tree: HostJson | null | undefined) => string[]} */
     const panelIds = (tree) =>
       !tree ? [] : tree.kind === 'tabs' ? tree.panels : [...panelIds(tree.first), ...panelIds(tree.second)];
-    const ownerTree = (windowId) =>
-      windowId === 'sidebar' ? layout?.sidebar : layout?.windows.find((item) => item.id === windowId)?.tree;
-    const owns = (windowId, panelId) => panelIds(ownerTree(windowId)).includes(panelId);
+    const ownerTree = (/** @type {string} */ windowId) =>
+      windowId === 'sidebar'
+        ? layout?.sidebar
+        : layout?.windows.find((/** @type {HostJson} */ item) => item.id === windowId)?.tree;
+    const owns = (/** @type {string} */ windowId, /** @type {string} */ panelId) =>
+      panelIds(ownerTree(windowId)).includes(panelId);
     // The browser WebUI manages detached panels as in-page windows; the native host keeps its own path.
     const browserWindows = () => !child && !window.__TAURI__ && Boolean(window.__sylviaBrowserInvoke);
     const floatingShown = () => browserWindows() && !window.matchMedia?.('(max-width: 760px)').matches;
-    const frameOf = (windowId) => layout?.windows.find((item) => item.id === windowId)?.frame || null;
-    const minimized = (windowId) => Boolean(frameOf(windowId)?.minimized);
+    const frameOf = (/** @type {string} */ windowId) =>
+      layout?.windows.find((/** @type {HostJson} */ item) => item.id === windowId)?.frame || null;
+    const minimized = (/** @type {string} */ windowId) => Boolean(frameOf(windowId)?.minimized);
 
     // The visible game area below the WebUI bar and above the window dock.
     function workArea() {
@@ -95,6 +138,7 @@
     }
 
     // Keep the title bar reachable: on screen vertically and at least partly on screen horizontally.
+    /** @param {WindowFrame} frame */
     function clampFrame(frame) {
       const area = workArea();
       const width = Math.min(frame.width, Math.max(240, area.width - 16));
@@ -110,10 +154,10 @@
 
     // Window order, back to front. 'main' is the game view; windows behind it are fully covered.
     function syncStack() {
-      const ids = (layout?.windows || []).map((item) => item.id);
+      const ids = (layout?.windows || []).map((/** @type {HostJson} */ item) => item.id);
       stack = stack.filter((id) => id === 'main' || ids.includes(id));
       if (!stack.includes('main')) stack.unshift('main');
-      ids.forEach((id) => {
+      ids.forEach((/** @type {string} */ id) => {
         if (!stack.includes(id)) stack.push(id);
       });
     }
@@ -124,6 +168,7 @@
       return 'main';
     }
 
+    /** @param {string} windowId */
     function windowState(windowId) {
       if (windowId === 'main') return frontView() === 'main' ? 'front' : 'open';
       if (minimized(windowId)) return 'minimized';
@@ -131,13 +176,14 @@
       return stack.indexOf(windowId) < stack.indexOf('main') ? 'covered' : 'open';
     }
 
+    /** @type {Record<string, string>} */
     const stateLabels = { front: 'in front', open: 'open', covered: 'behind the game view', minimized: 'minimized' };
 
     // Restack the rendered windows and dock without re-rendering, so the click that raised a
     // window still reaches the control under the pointer.
     function applyStack() {
       syncStack();
-      /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-floating-window]')).forEach(
+      /** @type {NodeListOf<DataElement>} */ (document.querySelectorAll('[data-floating-window]')).forEach(
         (element) => {
           const id = element.dataset.floatingWindow,
             current = windowState(id);
@@ -146,16 +192,19 @@
           element.inert = current === 'covered';
         },
       );
-      document.querySelectorAll('[data-floating-dock-view]').forEach((button) => {
-        const current = windowState(button.dataset.floatingDockView);
-        button.dataset.windowState = current;
-        button.setAttribute('aria-pressed', String(current === 'front'));
-        button.setAttribute('aria-label', `${button.dataset.floatingDockTitle} · ${stateLabels[current]}`);
-      });
+      /** @type {NodeListOf<DataElement>} */ (document.querySelectorAll('[data-floating-dock-view]')).forEach(
+        (button) => {
+          const current = windowState(button.dataset.floatingDockView);
+          button.dataset.windowState = current;
+          button.setAttribute('aria-pressed', String(current === 'front'));
+          button.setAttribute('aria-label', `${button.dataset.floatingDockTitle} · ${stateLabels[current]}`);
+        },
+      );
     }
 
+    /** @param {string} windowId @param {HostJson} patch */
     function setFrame(windowId, patch, rerender = true) {
-      const index = layout?.windows.findIndex((item) => item.id === windowId);
+      const index = layout?.windows.findIndex((/** @type {HostJson} */ item) => item.id === windowId);
       if (!context || loadingLayout || index == null || index < 0) return;
       layout = store.change({
         type: 'frame',
@@ -166,6 +215,7 @@
     }
 
     // Bring a window (restoring it if minimized) or the game view to the front.
+    /** @param {string} view */
     function raise(view) {
       if (!floatingShown() || !context) return;
       syncStack();
@@ -176,11 +226,13 @@
     }
 
     // Taskbar behaviour: the front window minimizes; any other window comes forward.
+    /** @param {string} view */
     function dockSelect(view) {
       if (view !== 'main' && windowState(view) === 'front') setFrame(view, { minimized: true });
       else raise(view);
     }
 
+    /** @param {string} panelId */
     function detach(panelId) {
       void changed({ type: 'move', panelId, destination: { windowId: 'new', frame: defaultFrame() } });
     }
@@ -190,6 +242,7 @@
       readinessTimer = null;
     }
 
+    /** @param {HostJson} packet */
     function receiveEffects(packet) {
       const currentRevision = effects.snapshot().revision;
       if (!packet || packet.revision < currentRevision) return false;
@@ -203,6 +256,7 @@
         childReady.playback_sequence === childPrepared.playback_sequence);
 
     // Only small presentation state is compared; the projection itself advances at render boundaries.
+    /** @param {HostJson} value */
     function presentationKey(value) {
       const preferences = value.effects?.preferences || effects.preferences();
       return JSON.stringify([
@@ -218,6 +272,7 @@
       ]);
     }
 
+    /** @returns {HostJson} */
     function workspacePayload() {
       if (!child && layout && state.characterInspection && !state.panelProjection?.loading) {
         layout = store.change({ type: 'inspection', value: state.characterInspection });
@@ -235,6 +290,7 @@
       };
     }
 
+    /** @param {HostJson[]} records */
     function childEffectOwners(records) {
       // In-page windows draw in this document, so no separate window has to report readiness.
       if (browserWindows()) return new Set();
@@ -248,24 +304,27 @@
       const effectPanels = new Set(
         surfaces
           .filter(
-            (surface) =>
+            (/** @type {HostJson} */ surface) =>
               ['tactical_grid', 'coordinate_map'].includes(surface.renderer) && mapIds.has(surface.data?.map?.id),
           )
-          .map((surface) => surface.id),
+          .map((/** @type {HostJson} */ surface) => surface.id),
       );
+      /** @type {(tree: HostJson | null | undefined) => string[]} */
       const renderedPanels = (tree) => {
         if (!tree) return [];
         if (tree.kind === 'split') return [...renderedPanels(tree.first), ...renderedPanels(tree.second)];
-        const available = tree.panels.filter((id) => {
-          const surface = surfaces.find((item) => item.id === id);
+        const available = tree.panels.filter((/** @type {string} */ id) => {
+          const surface = surfaces.find((/** @type {HostJson} */ item) => item.id === id);
           return surface && visible(surface);
         });
         return available.length ? [available.includes(tree.active) ? tree.active : available[0]] : [];
       };
       return new Set(
         (layout?.windows || [])
-          .filter((item) => renderedPanels(item.tree).some((panelId) => effectPanels.has(panelId)))
-          .map((item) => item.id),
+          .filter((/** @type {HostJson} */ item) =>
+            renderedPanels(item.tree).some((panelId) => effectPanels.has(panelId)),
+          )
+          .map((/** @type {HostJson} */ item) => item.id),
       );
     }
 
@@ -291,6 +350,7 @@
       if (timedOut) status('A panel window was not ready for shot effects.');
     }
 
+    /** @param {PendingEffects} pendingEffect */
     function armReadiness(pendingEffect) {
       if (readinessTimer !== null || pendingEffects !== pendingEffect) return;
       readinessTimer = setTimeout(() => {
@@ -299,6 +359,7 @@
       }, EFFECTS_READY_TIMEOUT_MS);
     }
 
+    /** @param {PendingEffects} pendingEffect */
     async function preparePendingEffects(pendingEffect) {
       if (pendingEffects !== pendingEffect || !sameContext(pendingEffect.context)) return;
       const currentRevision = effects.snapshot().revision;
@@ -327,7 +388,8 @@
         .catch(() => {})
         .then(async () => {
           if (captured ? !sameContext(captured) : context !== null) return;
-          const windows = layout?.windows.map(({ id, title, placement }) => ({ id, title, placement })) || [];
+          const windows =
+            layout?.windows.map((/** @type {HostJson} */ { id, title, placement }) => ({ id, title, placement })) || [];
           const result = await native('sync_panel_windows', {
             context: captured,
             windows: captured ? windows : [],
@@ -382,6 +444,7 @@
     }
 
     // Loading carries saved layout identifiers, never stale game data or old effects.
+    /** @param {string} campaignId @param {string} sessionId */
     function loading(campaignId, sessionId, phase = 'loading') {
       if (child) return null;
       if (context?.campaign_id !== campaignId || context?.session_id !== sessionId) {
@@ -396,11 +459,17 @@
       return {
         campaign_id: campaignId,
         loading: phase,
-        surfaces: (layout?.known || []).map((id) => ({ id, title: 'Game panel', loading: phase, actions: [] })),
+        surfaces: (layout?.known || []).map((/** @type {string} */ id) => ({
+          id,
+          title: 'Game panel',
+          loading: phase,
+          actions: [],
+        })),
         shot_effects: [],
       };
     }
 
+    /** @param {HostJson} projection */
     function activate(projection) {
       if (child) return layout;
       if (!projection || !state.activeSessionId || state.activeSessionRole !== 'dm') {
@@ -432,14 +501,17 @@
       });
       if (!browserWindows()) returnWindowsInline();
       else
-        layout.windows.forEach((item, index) => {
+        layout.windows.forEach((/** @type {HostJson} */ item, /** @type {number} */ index) => {
           if (!item.frame) layout = store.change({ type: 'frame', windowId: item.id, frame: defaultFrame(index) });
         });
       state.characterInspection ||= layout.inspection;
       state.tacticalViewScenes ||= {};
       projection.surfaces
-        .filter((surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer) && surface.data?.map)
-        .forEach((surface) => {
+        .filter(
+          (/** @type {HostJson} */ surface) =>
+            ['tactical_grid', 'coordinate_map'].includes(surface.renderer) && surface.data?.map,
+        )
+        .forEach((/** @type {HostJson} */ surface) => {
           const scene = `${surface.id}:${surface.data.map.id || surface.id}`;
           if (state.tacticalViewScenes[surface.id] !== scene) {
             state.tacticalViews[surface.id] = {
@@ -460,6 +532,7 @@
     }
 
     // Start fresh effects after replacement panels have had a paint opportunity.
+    /** @param {HostJson} projection @param {() => void} start */
     function presentEffects(projection, start) {
       if (projection?.loading) return false;
       if (child) {
@@ -479,14 +552,19 @@
       if (pendingEffects && sameContext(pendingEffects.context)) {
         const actions = new Map(pendingEffects.records.map((record) => [record?.action_id, record]));
         records.forEach((record) => actions.set(record?.action_id, record));
-        pendingEffects = {
+        pendingEffects = /** @type {PendingEffects} */ ({
           context: captured,
           revision: Math.max(pendingEffects.revision, projection.revision),
           records: Array.from(actions.values()),
           start,
-        };
+        });
       } else {
-        pendingEffects = { context: captured, revision: projection.revision, records, start };
+        pendingEffects = /** @type {PendingEffects} */ ({
+          context: captured,
+          revision: projection.revision,
+          records,
+          start,
+        });
       }
       clearReadiness();
       workspaceSequence += 1;
@@ -504,6 +582,7 @@
       return true;
     }
 
+    /** @param {{ effectsOnly?: EffectsSequence | null }} [options] */
     async function publishRegistered({ effectsOnly = null } = {}) {
       if (child || !context || !initialized || !window.__TAURI__ || !layout) return;
       if (effectsOnly) {
@@ -540,6 +619,7 @@
     }
 
     // A new presentation context must exist in the native registry before it can receive a publish.
+    /** @param {{ effectsOnly?: EffectsSequence | null }} [options] */
     async function publish(options = {}) {
       if (child || !context || !initialized || !window.__TAURI__ || !layout) return;
       const captured = { ...context };
@@ -548,6 +628,7 @@
       await publishRegistered(options);
     }
 
+    /** @param {HostJson} command */
     function changed(command) {
       if (child) return request('layout', command);
       if (!context) return;
@@ -564,6 +645,7 @@
       render();
     }
 
+    /** @param {HostJson} patch */
     function configureEffects(patch) {
       if (child) return request('effects-configure', patch);
       effects.configure(patch);
@@ -586,6 +668,7 @@
       void publish().catch(status);
     }
 
+    /** @param {HostJson} surface @param {HostJson} view */
     function saveView(surface, view) {
       const mapId = `${surface.id}:${surface.data.map.id || surface.id}`;
       const safe = {
@@ -603,6 +686,7 @@
       }
     }
 
+    /** @param {string} surfaceId @param {HostJson} patch */
     function choose(surfaceId, patch) {
       if (child) {
         void request('selection', { surfaceId, patch }).catch(status);
@@ -612,9 +696,12 @@
       }
     }
 
+    /** @param {string} surfaceId */
     function reveal(surfaceId) {
       if (child) return request('reveal', { surfaceId, focus: state.crossSurfaceFocus });
-      if (!context || !state.panelProjection.surfaces.some((item) => item.id === surfaceId)) return;
+      if (!context || !state.panelProjection.surfaces.some((/** @type {HostJson} */ item) => item.id === surfaceId))
+        return;
+      /** @type {(tree: HostJson | null | undefined) => string | null} */
       const find = (tree) =>
         !tree
           ? null
@@ -624,7 +711,7 @@
               : null
             : find(tree.first) || find(tree.second);
       if (layout.hidden.includes(surfaceId)) layout = store.change({ type: 'show', panelId: surfaceId });
-      const windowId = layout.windows.find((item) => owns(item.id, surfaceId))?.id || 'sidebar';
+      const windowId = layout.windows.find((/** @type {HostJson} */ item) => owns(item.id, surfaceId))?.id || 'sidebar';
       const groupId = find(ownerTree(windowId));
       if (groupId) changed({ type: 'tab', groupId, panelId: surfaceId });
       if (windowId !== 'sidebar') raise(windowId);
@@ -637,6 +724,7 @@
           .catch(status);
     }
 
+    /** @param {string} method @param {HostJson} args */
     function request(method, args) {
       if (!child) throw new Error('Only panel windows forward requests.');
       const requestId = crypto.randomUUID();
@@ -649,7 +737,7 @@
         native('panel_window_message', {
           context,
           payload: { type: 'rpc', request_id: requestId, method, args },
-        }).catch((error) => {
+        }).catch((/** @type {any} */ error) => {
           clearTimeout(timer);
           pending.delete(requestId);
           reject(error);
@@ -657,6 +745,7 @@
       });
     }
 
+    /** @param {HostJson} message */
     async function handleMessage(message) {
       if (!sameContext(message.context)) return;
       const payload = message.payload;
@@ -682,7 +771,7 @@
       let result = null,
         error = null;
       try {
-        if (!layout?.windows.some((item) => item.id === message.window_id)) {
+        if (!layout?.windows.some((/** @type {HostJson} */ item) => item.id === message.window_id)) {
           throw new Error('This panel window is no longer active.');
         }
         const args = payload.args;
@@ -694,17 +783,21 @@
           // A drop may originate in a different window of this same active workspace.
           changed(args);
         } else if (payload.method === 'reveal') {
-          const physical = state.panelProjection.surfaces.find((item) => item.id === args.focus?.surfaceId);
+          const physical = state.panelProjection.surfaces.find(
+            (/** @type {HostJson} */ item) => item.id === args.focus?.surfaceId,
+          );
           if (
             ['tactical_grid', 'coordinate_map'].includes(physical?.renderer) &&
-            physical.data.entities.some((item) => item.id === args.focus.entityId)
+            physical.data.entities.some((/** @type {HostJson} */ item) => item.id === args.focus.entityId)
           ) {
             state.crossSurfaceFocus = { surfaceId: physical.id, entityId: args.focus.entityId };
           }
           reveal(args.surfaceId);
         } else if (payload.method === 'selection' || payload.method === 'view') {
           if (!owns(message.window_id, args.surfaceId)) throw new Error('This panel has moved.');
-          const surface = state.panelProjection.surfaces.find((item) => item.id === args.surfaceId);
+          const surface = state.panelProjection.surfaces.find(
+            (/** @type {HostJson} */ item) => item.id === args.surfaceId,
+          );
           if (!surface) throw new Error('The panel is unavailable.');
           if (payload.method === 'view') {
             if (!['tactical_grid', 'coordinate_map'].includes(surface.renderer))
@@ -717,11 +810,11 @@
         } else {
           result = await dispatch(payload.method, args, {
             ...context,
-            owns: (id) => owns(message.window_id, id),
+            owns: (/** @type {string} */ id) => owns(message.window_id, id),
             current: () => sameContext(message.context),
           });
         }
-      } catch (failure) {
+      } catch (/** @type {any} */ failure) {
         error = String(failure?.message || failure);
       }
       if (sameContext(message.context)) {
@@ -740,7 +833,7 @@
       initialized = true;
       const listen = window.__TAURI__.event.listen;
       if (child) {
-        await listen('panel-window-reply', ({ payload }) => {
+        await listen('panel-window-reply', (/** @type {{ payload: HostJson }} */ { payload }) => {
           if (!sameContext(payload.context)) return;
           const waiter = pending.get(payload.request_id);
           if (!waiter) return;
@@ -749,7 +842,7 @@
           if (payload.error) waiter.reject(new Error(payload.error));
           else waiter.resolve(payload.result);
         });
-        await listen('panel-workspace', ({ payload }) => {
+        await listen('panel-workspace', (/** @type {{ payload: HostJson }} */ { payload }) => {
           if (!sameContext(payload.context) || payload.window_id !== child.window_id) return;
           const value = payload.payload;
           if (value.effects_update) {
@@ -793,8 +886,8 @@
           status(value.busy ? 'Sylvia is working…' : '');
           state.tacticalViewScenes ||= {};
           value.projection.surfaces
-            .filter((surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
-            .forEach((surface) => {
+            .filter((/** @type {HostJson} */ surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
+            .forEach((/** @type {HostJson} */ surface) => {
               const scene = `${surface.id}:${surface.data.map.id || surface.id}`;
               if (state.tacticalViewScenes[surface.id] !== scene) {
                 state.tacticalViews[surface.id] = {
@@ -851,13 +944,13 @@
         });
         await native('panel_window_message', { context, payload: { type: 'ready' } });
       } else {
-        await listen('panel-window-message', ({ payload }) => {
+        await listen('panel-window-message', (/** @type {{ payload: HostJson }} */ { payload }) => {
           void handleMessage(payload).catch(status);
         });
-        await listen('panel-window-closed', ({ payload }) => {
+        await listen('panel-window-closed', (/** @type {{ payload: HostJson }} */ { payload }) => {
           if (sameContext(payload.context)) changed({ type: 'close-window', windowId: payload.window_id });
         });
-        await listen('panel-window-placement', ({ payload }) => {
+        await listen('panel-window-placement', (/** @type {{ payload: HostJson }} */ { payload }) => {
           if (sameContext(payload.context)) {
             layout = store.change({ type: 'placement', windowId: payload.window_id, placement: payload.placement });
           }
@@ -866,6 +959,7 @@
       }
     }
 
+    /** @param {HostJson | null | undefined} tree @param {HostJson[]} surfaces @returns {string} */
     function treeMarkup(tree, surfaces, floatable = false) {
       if (!tree) return '';
       if (tree.kind === 'split') {
@@ -884,13 +978,13 @@
         );
       }
       const available = tree.panels
-        .map((id) => surfaces.find((item) => item.id === id))
-        .filter((surface) => surface && visible(surface));
+        .map((/** @type {string} */ id) => surfaces.find((item) => item.id === id))
+        .filter((/** @type {HostJson} */ surface) => surface && visible(surface));
       if (!available.length) return '';
-      const selected = available.find((item) => item.id === tree.active) || available[0];
+      const selected = available.find((/** @type {HostJson} */ item) => item.id === tree.active) || available[0];
       const tabs = available
         .map(
-          (surface) =>
+          (/** @type {HostJson} */ surface) =>
             `<button type="button" class="ruleset-panel-tab" ` +
             `role="tab" aria-controls="panel-${escape(surface.id)}" tabindex="${surface.id === selected.id ? '0' : '-1'}" ` +
             `draggable="true" data-workspace-panel="${escape(surface.id)}" data-workspace-tab="${escape(tree.id)}" ` +
@@ -915,9 +1009,10 @@
     }
 
     // One chip per declared panel with its real placement; choosing a chip reveals that panel.
+    /** @param {HostJson} current @param {HostJson[]} surfaces */
     function stripMarkup(current, surfaces) {
       const shown = new Set();
-      (function collect(tree) {
+      (function collect(/** @type {HostJson | null | undefined} */ tree) {
         if (!tree) return;
         if (tree.kind === 'split') {
           collect(tree.first);
@@ -925,11 +1020,12 @@
           return;
         }
         const available = tree.panels
-          .map((id) => surfaces.find((item) => item.id === id))
-          .filter((surface) => surface && visible(surface));
-        const selected = available.find((item) => item.id === tree.active) || available[0];
+          .map((/** @type {string} */ id) => surfaces.find((item) => item.id === id))
+          .filter((/** @type {HostJson} */ surface) => surface && visible(surface));
+        const selected = available.find((/** @type {HostJson} */ item) => item.id === tree.active) || available[0];
         if (selected) shown.add(selected.id);
       })(ownerTree('sidebar'));
+      /** @type {Record<string, string>} */
       const labels = {
         shown: 'showing',
         tab: 'behind a tab',
@@ -946,7 +1042,7 @@
           .map((surface) => {
             const placement = current.hidden.includes(surface.id)
               ? 'hidden'
-              : current.windows.some((item) => owns(item.id, surface.id))
+              : current.windows.some((/** @type {HostJson} */ item) => owns(item.id, surface.id))
                 ? 'window'
                 : shown.has(surface.id)
                   ? 'shown'
@@ -963,6 +1059,7 @@
       );
     }
 
+    /** @param {HostJson} projection */
     function markup(projection) {
       clearDropPreview();
       const current = activate(projection);
@@ -990,14 +1087,14 @@
           `<button type="button" data-panel-preference="original">Use Ruleset's original layout</button>` +
           current.windows
             .map(
-              (item) =>
+              (/** @type {HostJson} */ item) =>
                 `<button type="button" data-panel-close-window="${escape(item.id)}">` +
                 `${escape(item.title)}: return panels to sidebar</button>`,
             )
             .join('') +
           current.hidden
-            .map((id) => {
-              const surface = projection.surfaces.find((item) => item.id === id);
+            .map((/** @type {string} */ id) => {
+              const surface = projection.surfaces.find((/** @type {HostJson} */ item) => item.id === id);
               return surface
                 ? `<button type="button" data-panel-show="${escape(id)}">Show ${escape(surface.title || id)}</button>`
                 : '';
@@ -1009,7 +1106,7 @@
         browserWindows() && !floatingShown()
           ? current.windows
               .map(
-                (item) =>
+                (/** @type {HostJson} */ item) =>
                   `<div class="floating-panel-inline" data-floating-inline="${escape(item.id)}">` +
                   `${treeMarkup(item.tree, projection.surfaces)}</div>`,
               )
@@ -1030,14 +1127,19 @@
       );
     }
 
+    /** @param {HostJson} item @param {HostJson[]} surfaces */
     function windowTitle(item, surfaces) {
-      const shown = panelIds(item.tree)
-        .map((id) => surfaces.find((surface) => surface.id === id))
-        .filter((surface) => surface && visible(surface));
+      // The filter drops panels missing from the projection.
+      const shown = /** @type {HostJson[]} */ (
+        panelIds(item.tree)
+          .map((id) => surfaces.find((surface) => surface.id === id))
+          .filter((surface) => surface && visible(surface))
+      );
       return shown.length === 1 ? shown[0].title || shown[0].id : item.title;
     }
 
     // In-page windows plus the dock that keeps every one of them reachable over the game view.
+    /** @param {HostJson} current @param {HostJson[]} surfaces */
     function floatingMarkup(current, surfaces) {
       if (!current.windows.length) return '';
       syncStack();
@@ -1048,12 +1150,14 @@
           `title="Bring the game view to the front">Game view</button>`,
       ];
       const windows = current.windows
-        .map((item, index) => {
+        .map((/** @type {HostJson} */ item, /** @type {number} */ index) => {
           const title = windowTitle(item, surfaces),
             id = escape(item.id),
             state = windowState(item.id);
-          const only =
-            panelIds(item.tree).length === 1 && surfaces.find((surface) => surface.id === panelIds(item.tree)[0]);
+          // The window's one panel, if it holds exactly one (false or undefined otherwise: no icon).
+          const only = /** @type {HostJson | undefined} */ (
+            panelIds(item.tree).length === 1 && surfaces.find((surface) => surface.id === panelIds(item.tree)[0])
+          );
           dock.push(
             `<button type="button" class="floating-dock-item" data-floating-dock-view="${id}" ` +
               `data-floating-dock-title="${escape(title)}" data-window-state="${state}" aria-pressed="${state === 'front'}" ` +
@@ -1063,7 +1167,9 @@
           );
           if (state === 'minimized') return '';
           const frame = clampFrame(
-            frameDrag?.windowId === item.id ? frameDrag.frame : item.frame || defaultFrame(index),
+            frameDrag?.windowId === item.id
+              ? /** @type {FrameDrag} */ (frameDrag).frame
+              : item.frame || defaultFrame(index),
           );
           const contents =
             treeMarkup(item.tree, surfaces, panelIds(item.tree).length > 1) ||
@@ -1090,18 +1196,23 @@
       );
     }
 
+    /** @param {string} panelId */
     function menu(panelId) {
       const surfaces = state.panelProjection.surfaces;
-      const surface = surfaces.find((item) => item.id === panelId);
+      const surface = surfaces.find((/** @type {HostJson} */ item) => item.id === panelId);
       if (!surface) return;
       const menuContext = { ...context };
+      /** @type {Array<[string, HostJson]>} */
       const destinations = [
         ['Return to sidebar', { windowId: 'sidebar' }],
-        ...(floatingShown() ? [['Float in its own window', { windowId: 'new' }]] : []),
+        ...(floatingShown()
+          ? /** @type {Array<[string, HostJson]>} */ ([['Float in its own window', { windowId: 'new' }]])
+          : []),
       ];
       for (const item of surfaces) {
         if (item.id === panelId || layout.hidden.includes(item.id)) continue;
-        const windowId = layout.windows.find((entry) => owns(entry.id, item.id))?.id || 'sidebar';
+        const windowId =
+          layout.windows.find((/** @type {HostJson} */ entry) => owns(entry.id, item.id))?.id || 'sidebar';
         for (const [position, label] of [
           ['tab', 'Tab with'],
           ['left', 'Left of'],
@@ -1129,7 +1240,10 @@
       dialog.addEventListener(
         'close',
         () => {
-          const destination = destinations[Number(dialog.querySelector('[data-panel-destination]').value)]?.[1];
+          const destination =
+            destinations[
+              Number(/** @type {HTMLSelectElement} */ (dialog.querySelector('[data-panel-destination]')).value)
+            ]?.[1];
           const choice = dialog.returnValue;
           dialog.remove();
           if (!sameContext(menuContext)) return;
@@ -1143,8 +1257,9 @@
 
     // Render a real panel preview for the browser's native drag image. It is visible while
     // captured, then removed on the next task; no duplicate panel receives events or state.
+    /** @param {DragEvent} event @param {Element} button @param {HostJson} surface */
     function dragPreview(event, button, surface) {
-      const rect = button.closest('.panel-tab-group').getBoundingClientRect();
+      const rect = /** @type {Element} */ (button.closest('.panel-tab-group')).getBoundingClientRect();
       const preview = document.createElement('div');
       preview.className = 'panel-drag-preview';
       preview.setAttribute('aria-hidden', 'true');
@@ -1156,7 +1271,7 @@
         renderPanel(surface, false);
       preview.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
       document.body.appendChild(preview);
-      event.dataTransfer.setDragImage(preview, 32, 20);
+      /** @type {DataTransfer} */ (event.dataTransfer).setDragImage(preview, 32, 20);
       setTimeout(() => preview.remove(), 0);
       return { preview, width: rect.width, height: rect.height };
     }
@@ -1167,6 +1282,7 @@
     }
 
     // Preview and commit share one destination; corners follow the closest relative edge.
+    /** @param {Element} target @param {MouseEvent} event */
     function panelDropPosition(target, event) {
       const rect = target.getBoundingClientRect();
       const x = (event.clientX - rect.left) / rect.width;
@@ -1188,6 +1304,7 @@
     }
 
     // A fixed, non-interactive overlay leaves both the grabbed tab and drop target in place.
+    /** @param {Element} target @param {string} position */
     function showDropPreview(target, position) {
       if (dropPreview?.target !== target) {
         clearDropPreview();
@@ -1217,16 +1334,17 @@
         width: `${width}px`,
         height: `${height}px`,
       });
-      dropPreview.label.textContent = {
+      dropPreview.label.textContent = /** @type {Record<string, string>} */ ({
         above: 'Stack above',
         below: 'Stack below',
         left: 'Split left',
         right: 'Split right',
         tab: 'Group as tabs',
-      }[position];
+      })[position];
     }
 
     // Finish an in-workspace panel drag without starting a native window operation.
+    /** @param {PanelDrag} drag */
     async function finishDrag(drag) {
       if (drag.ended) return;
       drag.ended = true;
@@ -1237,9 +1355,10 @@
     }
 
     // Title-bar moves follow window-level pointer events, so a re-render mid-drag cannot strand them.
+    /** @param {PointerEvent} event @param {DataElement} bar */
     function startFrameDrag(event, bar) {
       const element = bar.closest('[data-floating-window]');
-      if (event.button !== 0 || event.target.closest('button') || !element || !context) return;
+      if (event.button !== 0 || /** @type {Element} */ (event.target).closest('button') || !element || !context) return;
       event.preventDefault();
       endFrameDrag();
       const rect = element.getBoundingClientRect();
@@ -1264,6 +1383,7 @@
       window.addEventListener('pointercancel', endFrameDrag);
     }
 
+    /** @param {PointerEvent} event */
     function moveFrameDrag(event) {
       if (!frameDrag || event.pointerId !== frameDrag.pointerId) return;
       const next = clampFrame({
@@ -1278,6 +1398,7 @@
       if (element) Object.assign(element.style, { left: `${next.left}px`, top: `${next.top}px` });
     }
 
+    /** @param {PointerEvent} [event] */
     function endFrameDrag(event) {
       if (!frameDrag || (event && event.pointerId !== frameDrag.pointerId)) return;
       const drag = frameDrag;
@@ -1300,7 +1421,9 @@
       document.addEventListener(
         'pointerdown',
         (event) => {
-          const element = /** @type {HTMLElement} */ (event.target).closest?.('[data-floating-window]');
+          const element = /** @type {DataElement | null} */ (
+            /** @type {HTMLElement} */ (event.target).closest?.('[data-floating-window]')
+          );
           if (element && floatingShown() && windowState(element.dataset.floatingWindow) !== 'front')
             raise(element.dataset.floatingWindow);
         },
@@ -1324,10 +1447,13 @@
       );
       // Keyboard focus entering a window behind another brings it forward, like a press does.
       document.addEventListener('focusin', (event) => {
-        const element = /** @type {HTMLElement} */ (event.target).closest?.('[data-floating-window]');
+        const element = /** @type {DataElement | null} */ (
+          /** @type {HTMLElement} */ (event.target).closest?.('[data-floating-window]')
+        );
         if (element && floatingShown() && windowState(element.dataset.floatingWindow) === 'open')
           raise(element.dataset.floatingWindow);
       });
+      /** @type {number | null} */
       let resizeFrame = null;
       window.addEventListener('resize', () => {
         if (resizeFrame !== null) return;
@@ -1347,13 +1473,15 @@
         return;
       }
       if (frameDrag) return;
-      /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-floating-window]')).forEach(
+      /** @type {NodeListOf<DataElement>} */ (document.querySelectorAll('[data-floating-window]')).forEach(
         (element) => {
-          const index = layout.windows.findIndex((item) => item.id === element.dataset.floatingWindow);
+          const index = layout.windows.findIndex(
+            (/** @type {HostJson} */ item) => item.id === element.dataset.floatingWindow,
+          );
           if (index < 0) return;
           const frame = clampFrame(layout.windows[index].frame || defaultFrame(index));
-          element.dataset.frameWidth = frame.width;
-          element.dataset.frameHeight = frame.height;
+          element.dataset.frameWidth = String(frame.width);
+          element.dataset.frameHeight = String(frame.height);
           Object.assign(element.style, {
             left: `${frame.left}px`,
             top: `${frame.top}px`,
@@ -1365,16 +1493,18 @@
     }
 
     // Window controls re-render; keep keyboard focus on the control that now represents the window.
+    /** @param {string} selector */
     function refocus(selector) {
       document.querySelector(selector)?.focus({ preventScroll: true });
     }
 
+    /** @param {PanelContainer} container */
     function wireFloating(container) {
       frameObserver?.disconnect();
       frameObserver = null;
       if (browserWindows()) wireViewFocus();
       if (!floatingShown()) return;
-      const css = (value) => CSS.escape(value);
+      const css = (/** @type {string} */ value) => CSS.escape(value);
       container.querySelectorAll('[data-panel-float]').forEach((button) =>
         button.addEventListener('click', () => {
           const panelId = button.dataset.panelFloat;
@@ -1411,7 +1541,7 @@
       if (!window.ResizeObserver) return;
       frameObserver = new ResizeObserver((entries) =>
         entries.forEach((entry) => {
-          const target = /** @type {HTMLElement} */ (entry.target);
+          const target = /** @type {DataElement} */ (entry.target);
           const width = Math.round(target.offsetWidth),
             height = Math.round(target.offsetHeight);
           if (
@@ -1426,17 +1556,20 @@
           setFrame(target.dataset.floatingWindow, { width, height }, false);
         }),
       );
-      container.querySelectorAll('[data-floating-window]').forEach((element) => frameObserver.observe(element));
+      container
+        .querySelectorAll('[data-floating-window]')
+        .forEach((element) => /** @type {ResizeObserver} */ (frameObserver).observe(element));
     }
 
+    /** @param {PanelContainer} container */
     function wire(container) {
       if (state.panelProjection?.loading) return;
       // wire() runs after each render; properties replace listeners on the persistent container.
       container.ondragleave = (event) => {
-        if (!container.contains(event.relatedTarget)) clearDropPreview();
+        if (!container.contains(/** @type {Node | null} */ (event.relatedTarget))) clearDropPreview();
       };
       container.ondragover = (event) => {
-        if (!event.target.closest('[data-panel-drop]')) clearDropPreview();
+        if (!(/** @type {Element} */ (event.target).closest('[data-panel-drop]'))) clearDropPreview();
       };
       container
         .querySelectorAll('[data-panel-menu]')
@@ -1447,7 +1580,9 @@
         });
         button.addEventListener('keydown', (event) => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-          const tabs = Array.from(button.parentElement.querySelectorAll('[data-workspace-tab]'));
+          const tabs = /** @type {DataElement[]} */ (
+            Array.from(/** @type {HTMLElement} */ (button.parentElement).querySelectorAll('[data-workspace-tab]'))
+          );
           const index = tabs.indexOf(button);
           const next =
             event.key === 'Home'
@@ -1472,25 +1607,28 @@
             .catch((error) => status(`Panel tab could not be selected: ${ownerWords(error)}`));
         });
         button.addEventListener('dragstart', (event) => {
-          const surface = state.panelProjection.surfaces.find((item) => item.id === button.dataset.workspacePanel);
+          const surface = state.panelProjection.surfaces.find(
+            (/** @type {HostJson} */ item) => item.id === button.dataset.workspacePanel,
+          );
           if (!context || !surface) {
             event.preventDefault();
             return;
           }
           cancelDrag();
           container.classList.add('panel-workspace-dragging');
+          /** @type {PanelDrag} */
           const drag = { id: crypto.randomUUID(), context: { ...context }, panelId: surface.id, container };
           activeDrag = drag;
           const preview = dragPreview(event, button, surface);
           drag.preview = preview.preview;
-          event.dataTransfer.setData(
+          /** @type {DataTransfer} */ (event.dataTransfer).setData(
             'application/x-sylvia-panel',
             JSON.stringify({
               context,
               panelId: drag.panelId,
             }),
           );
-          event.dataTransfer.effectAllowed = 'move';
+          /** @type {DataTransfer} */ (event.dataTransfer).effectAllowed = 'move';
         });
         button.addEventListener('dragend', () => {
           if (activeDrag?.panelId === button.dataset.workspacePanel) void finishDrag(activeDrag);
@@ -1500,27 +1638,27 @@
       container.querySelectorAll('[data-panel-drop]').forEach((target) => {
         target.addEventListener('dragover', (event) => {
           if (
-            !event.dataTransfer.types.includes('application/x-sylvia-panel') ||
+            !(/** @type {DataTransfer} */ (event.dataTransfer).types.includes('application/x-sylvia-panel')) ||
             activeDrag?.panelId === target.dataset.panelDrop
           ) {
             clearDropPreview();
             return;
           }
           event.preventDefault();
-          event.dataTransfer.dropEffect = 'move';
+          /** @type {DataTransfer} */ (event.dataTransfer).dropEffect = 'move';
           showDropPreview(target, panelDropPosition(target, event));
         });
         target.addEventListener('dragleave', (event) => {
-          if (!target.contains(event.relatedTarget)) clearDropPreview();
+          if (!target.contains(/** @type {Node | null} */ (event.relatedTarget))) clearDropPreview();
         });
         target.addEventListener('drop', (event) => {
           event.preventDefault();
-          event.dataTransfer.dropEffect = 'move';
+          /** @type {DataTransfer} */ (event.dataTransfer).dropEffect = 'move';
           const position = dropPreview?.target === target ? dropPreview.position : panelDropPosition(target, event);
           clearDropPreview();
           let value;
           try {
-            value = JSON.parse(event.dataTransfer.getData('application/x-sylvia-panel'));
+            value = JSON.parse(/** @type {DataTransfer} */ (event.dataTransfer).getData('application/x-sylvia-panel'));
           } catch {
             return;
           }
@@ -1546,17 +1684,17 @@
       });
       container.querySelectorAll('[data-panel-workspace-destination]').forEach((target) => {
         target.addEventListener('dragover', (event) => {
-          if (!event.dataTransfer.types.includes('application/x-sylvia-panel')) return;
+          if (!(/** @type {DataTransfer} */ (event.dataTransfer).types.includes('application/x-sylvia-panel'))) return;
           event.preventDefault();
-          event.dataTransfer.dropEffect = 'move';
+          /** @type {DataTransfer} */ (event.dataTransfer).dropEffect = 'move';
         });
         target.addEventListener('drop', (event) => {
           event.preventDefault();
-          event.dataTransfer.dropEffect = 'move';
+          /** @type {DataTransfer} */ (event.dataTransfer).dropEffect = 'move';
           clearDropPreview();
           let value;
           try {
-            value = JSON.parse(event.dataTransfer.getData('application/x-sylvia-panel'));
+            value = JSON.parse(/** @type {DataTransfer} */ (event.dataTransfer).getData('application/x-sylvia-panel'));
           } catch {
             return;
           }
@@ -1593,7 +1731,7 @@
         );
       wireFloating(container);
       container.querySelectorAll('[data-panel-split]').forEach((split) => {
-        const handle = split.querySelector(':scope > .panel-split-handle');
+        const handle = /** @type {HTMLElement} */ (split.querySelector(':scope > .panel-split-handle'));
         let dragging = false,
           ratio = Number(split.style.getPropertyValue('--panel-ratio')) || 0.5;
         const commit = () => {
@@ -1617,8 +1755,8 @@
                 : (event.clientY - rect.top) / rect.height,
             ),
           );
-          split.style.setProperty('--panel-ratio', ratio);
-          handle.setAttribute('aria-valuenow', Math.round(ratio * 100));
+          split.style.setProperty('--panel-ratio', String(ratio));
+          handle.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
         });
         handle.addEventListener('pointerup', () => {
           if (dragging) {
@@ -1659,7 +1797,7 @@
       skipEffects,
       effectRevision: () => (context && !loadingLayout ? effects.snapshot().revision : null),
       isChild: Boolean(child),
-      ownsPanel: (id) => owns(child?.window_id || 'sidebar', id),
+      ownsPanel: (/** @type {string} */ id) => owns(child?.window_id || 'sidebar', id),
       snapshot: () => layout,
     };
   }

@@ -12,6 +12,9 @@ interface Window {
   __sylviaGMBridge?: any;
 }
 
+// panel-looks.js publishes its table on globalThis, so the page and the node tests read it there.
+declare var SylviaPanelLooks: any;
+
 // The page reads these from querySelector and querySelectorAll results, which are always the
 // page's own HTML controls and panels here.
 interface Element {
