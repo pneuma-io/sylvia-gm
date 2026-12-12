@@ -5,11 +5,7 @@
 //! (`sylvia_engine::exec::MemoryStateBridge`) and returns a `MechanicOutcome`; it never touches
 //! storage. `materialize_player_action_checker` and `materialize_player_action_previewer`
 //! check and preview a player's direct action on copied state, the previewer through the
-//! player-known scene boundary. Spatial effects (`spatial_query`, `spatial_mutation`,
-//! `shot_effect`, `aoe`) and the player controls' spatial queries, preflight path and map
-//! preview answer `PortPending` until lane 2's spatial effect handlers land. Without them
-//! no spatial engine is ever opened, so the bridge's spatial private variables, evidence and
-//! shot presentation are empty, and the result carries none of them, as in Python.
+//! player-known scene boundary.
 
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
 use crate::player_actions::PlayerControls;
@@ -45,9 +41,6 @@ pub enum MechanicFailure {
     /// Any other exception: its class, `str(error)` and `str(error.__cause__)`, which the owner
     /// records in its `ruleset_execution_defect` audit.
     Failed { class: &'static str, message: String, cause: Option<String> },
-    /// Code the port has not reached yet, named (`not yet ported: ...`); the owner answers
-    /// `rust_port_pending`.
-    PortPending(String),
 }
 
 impl MechanicFailure {
@@ -59,10 +52,7 @@ impl MechanicFailure {
 impl From<ExecError> for MechanicFailure {
     /// An exception leaving the mechanic as it was raised (no `__cause__`).
     fn from(error: ExecError) -> Self {
-        match error {
-            ExecError::PortPending(message) => Self::PortPending(message),
-            other => Self::Failed { class: other.class_name(), message: other.message(), cause: None },
-        }
+        Self::Failed { class: error.class_name(), message: error.message(), cause: None }
     }
 }
 
@@ -602,26 +592,16 @@ impl PackageMechanic {
 
 // ── Player-action checks and previews ──────────────────────────────────────────────────────
 
-/// Code the port has not reached yet, named (`not yet ported: ...`): a player check or preview
-/// that reaches a spatial query, effect or projection. The owner answers `rust_port_pending`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PortPending(pub String);
-
-/// How a check or preview stopped: a Ruleset refusal Python returns as its reason, code not
-/// yet ported, or any other exception, which Python's catch-all turns into the generic reason
-/// (a check) or no preview.
+/// How a check or preview stopped: a Ruleset refusal, returned as its reason, or any other
+/// failure, which gives the generic reason (a check) or no preview.
 enum ControlError {
     Rejected(String),
-    PortPending(String),
     Other,
 }
 
 impl From<ExecError> for ControlError {
-    fn from(error: ExecError) -> Self {
-        match error {
-            ExecError::PortPending(message) => Self::PortPending(message),
-            _ => Self::Other,
-        }
+    fn from(_: ExecError) -> Self {
+        Self::Other
     }
 }
 
@@ -913,7 +893,7 @@ fn prepare_player_control_values(
 
 /// `_player_preflight(runtime, policy, parameters, bridge)`: the policy's deterministic owners
 /// on the disposable bridge, without rolls, relocation, commit or choices; their scalar results.
-/// Only the player view projects a preflight path, which is spatial and not yet ported.
+/// Only the player view projects a preflight path.
 fn player_preflight(
     host: &PackageHost,
     policy: &PlayerControls,
@@ -1073,21 +1053,15 @@ pub fn materialize_player_action_previewer(
 impl PlayerActionChecker {
     /// `check(parameters, state, participants)`: `None` when the action is available, or the
     /// reason it is not.
-    pub fn check(
-        &self,
-        parameters: &JsonMap,
-        state: &JsonMap,
-        participants: &JsonMap,
-    ) -> Result<Option<String>, PortPending> {
+    pub fn check(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Option<String> {
         if !self.0.policy.available {
-            return Ok(Some("This Ruleset's player controls are unavailable".into()));
+            return Some("This Ruleset's player controls are unavailable".into());
         }
         match self.run(parameters, state, participants) {
-            Ok(reason) => Ok(reason),
-            Err(ControlError::Rejected(reason)) => Ok(Some(reason)),
-            Err(ControlError::PortPending(message)) => Err(PortPending(message)),
+            Ok(reason) => reason,
+            Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
-            Err(ControlError::Other) => Ok(Some("This action's availability could not be determined".into())),
+            Err(ControlError::Other) => Some("This action's availability could not be determined".into()),
         }
     }
 
@@ -1142,24 +1116,15 @@ fn card_value(value: &Value) -> Json {
 impl PlayerActionPreviewer {
     /// `preview(parameters, state, participants)`: `{"preview": card, "map_preview": ...}`, or
     /// `None` when there is nothing to preview or the selection cannot be previewed.
-    pub fn preview(
-        &self,
-        parameters: &JsonMap,
-        state: &JsonMap,
-        participants: &JsonMap,
-    ) -> Result<Option<JsonMap>, PortPending> {
+    pub fn preview(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Option<JsonMap> {
         let policy = &self.0.policy;
         if !policy.available
             || (policy.map_preview.is_none() && policy.preview.is_none() && policy.preflight_path.is_none())
         {
-            return Ok(None);
+            return None;
         }
-        match self.run(parameters, state, participants) {
-            Ok(preview) => Ok(preview),
-            Err(ControlError::PortPending(message)) => Err(PortPending(message)),
-            // Selection changes and unsupported declarations cannot expose a private exception.
-            Err(_) => Ok(None),
-        }
+        // Selection changes and unsupported declarations cannot expose a private exception.
+        self.run(parameters, state, participants).ok().flatten()
     }
 
     fn run(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Control<Option<JsonMap>> {

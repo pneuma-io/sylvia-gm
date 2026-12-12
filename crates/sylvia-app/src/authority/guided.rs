@@ -24,9 +24,10 @@
 pub use super::common::FinalizeConstruction;
 use super::common::{
     campaign_work, canonical_sha256, coded, model_guidance_for_lock, operation_payload, package_lock_payload,
-    rejected, validate_campaign_inputs, validate_required_plan_state,
+    validate_campaign_inputs, validate_required_plan_state,
 };
 use crate::bundled_packages::BundledPackages;
+use crate::common::rejected_with;
 use crate::interview_content::resolve_interview_content;
 use crate::no_ruleset_party::{check_party_against_plan, party_records, PARTY_INPUT_KEY};
 use std::collections::BTreeSet;
@@ -130,7 +131,7 @@ fn binding(entry: &sylvia_domain::authority::PackageLockEntry) -> Json {
 
 /// `CommandRejected("Guided Campaign Draft authority is invalid", code=...)`.
 fn invalid_draft_identity() -> StoreError {
-    rejected("Guided Campaign Draft authority is invalid", "invalid_authority_identity")
+    rejected_with("Guided Campaign Draft authority is invalid", "invalid_authority_identity")
 }
 
 /// The application's arguments: `AuthorityOwner.advance_guided_campaign_draft`'s keywords.
@@ -370,7 +371,7 @@ async fn package_interview_contribution(
         })
         .await?;
     let Some(raw) = raw else {
-        return Err(rejected(
+        return Err(rejected_with(
             "Selected artifact Interview Contribution is unavailable",
             "interview_contribution_unavailable",
         ));
@@ -379,8 +380,8 @@ async fn package_interview_contribution(
         Ok(contribution) => Ok(Some(contribution)),
         // Python catches `ValueError` here, `ContentShapeError` among them.
         Err(error) if error.rejection().is_some_and(|coded| coded.error_type != Some("CommandRejected")) => {
-            Err(rejected(
-                &format!("Selected {} Interview Contribution is invalid", owner_kind.replace('_', " ")),
+            Err(rejected_with(
+                format!("Selected {} Interview Contribution is invalid", owner_kind.replace('_', " ")),
                 "invalid_interview_contribution",
             ))
         }
@@ -398,7 +399,7 @@ pub async fn guided_campaign_contribution(
     overrides: Option<&JsonMap>,
 ) -> StoreResult<Option<Json>> {
     if !GUIDED_CONTRIBUTION_STEPS.contains(&contribution_step) {
-        return Err(rejected("Campaign Interview Contribution step is unsupported", "command_rejected"));
+        return Err(rejected_with("Campaign Interview Contribution step is unsupported", "command_rejected"));
     }
     let owner_kind = contribution_owner_kind(contribution_step);
     let mut selections = JsonMap::new();
@@ -465,7 +466,7 @@ pub async fn advance_guided_campaign_draft(
 ) -> StoreResult<GuidedCampaignDraft> {
     let _operation = store.operation()?;
     let _work = campaign_work(store, advance.campaign_id).await?;
-    let invalid = || rejected("Guided Campaign answer is invalid", "invalid_campaign_interview_answer");
+    let invalid = || rejected_with("Guided Campaign answer is invalid", "invalid_campaign_interview_answer");
     for (value, label) in [
         (advance.operation_id, "Campaign operation identity"),
         (advance.campaign_id, "Campaign identity"),
@@ -494,14 +495,14 @@ pub async fn advance_guided_campaign_draft(
         )
         .await?
         else {
-            return Err(rejected(
+            return Err(rejected_with(
                 "Selected artifact has no Interview Contribution",
                 "interview_contribution_unavailable",
             ));
         };
         let mut answers = validate_interview_contribution_answers(&contribution, &Json::Object(captured))
             .map_err(|_| {
-                rejected(
+                rejected_with::<DomainError>(
                     "Campaign Interview Contribution answer is invalid",
                     "invalid_interview_contribution_answer",
                 )
@@ -567,7 +568,8 @@ pub async fn bind_guided_campaign_basis(
     let _operation = store.operation()?;
     let campaign_id = bind.campaign_id.to_owned();
     let _work = campaign_work(store, &campaign_id).await?;
-    let invalid = || rejected("Guided Campaign binding authority is invalid", "invalid_authority_identity");
+    let invalid =
+        || rejected_with("Guided Campaign binding authority is invalid", "invalid_authority_identity");
     for (value, label) in [
         (bind.operation_id, "Campaign operation identity"),
         (bind.campaign_id, "Campaign identity"),
@@ -689,7 +691,7 @@ pub async fn begin_campaign_construction(
     canonical_input: &Json,
 ) -> StoreResult<CampaignConstructionBegun> {
     let _operation = store.operation()?;
-    let invalid = || rejected("Campaign construction input is invalid", "construction_input_invalid");
+    let invalid = || rejected_with("Campaign construction input is invalid", "construction_input_invalid");
     if validate_authority_identity(operation_id, "Campaign operation identity", false).is_err()
         || validate_authority_identity(campaign_id, "Campaign identity", false).is_err()
         || !matches!(lane, "quick_start" | "customize")
@@ -699,7 +701,7 @@ pub async fn begin_campaign_construction(
     }
     let captured = owned_payload(canonical_input).map_err(|_| invalid())?;
     if !canonical_payload_is_safe(&Json::Object(captured.clone())) {
-        return Err(rejected(
+        return Err(rejected_with(
             "Campaign construction input contains a reserved canonical channel",
             "unsafe_canonical_payload",
         ));
@@ -761,11 +763,14 @@ pub async fn finalize_campaign_construction(
         store.call(move |store| current_lock_record(&store.connect()?, &campaign_id)).await?
     };
     if lock.lock_id != basis.package_lock_id {
-        return Err(rejected("Campaign construction package lock basis has drifted", "command_rejected"));
+        return Err(rejected_with(
+            "Campaign construction package lock basis has drifted",
+            "command_rejected",
+        ));
     }
     if !lock.package_lock.entries().is_empty() {
         let Some(candidate_id) = basis.package_candidate_id.clone() else {
-            return Err(rejected(
+            return Err(rejected_with(
                 "Campaign construction package candidate basis is unavailable",
                 "command_rejected",
             ));
@@ -773,19 +778,22 @@ pub async fn finalize_campaign_construction(
         let candidate = store.call(move |store| store.package_candidate(&candidate_id)).await?;
         if candidate.package_lock() != &lock.package_lock || candidate.closure_sha256() != lock.closure_sha256
         {
-            return Err(rejected(
+            return Err(rejected_with(
                 "Campaign construction package candidate basis is inexact",
                 "command_rejected",
             ));
         }
     } else if basis.package_candidate_id.is_some() {
-        return Err(rejected("No-rules construction cannot bind a package candidate", "command_rejected"));
+        return Err(rejected_with(
+            "No-rules construction cannot bind a package candidate",
+            "command_rejected",
+        ));
     }
     if sylvia_base::text::strip(finalize.plan_artifact_text).is_empty() {
-        return Err(rejected("Campaign plan file is empty or unusable", "command_rejected"));
+        return Err(rejected_with("Campaign plan file is empty or unusable", "command_rejected"));
     }
     if finalize.world.is_some() && finalize.structured_plan.is_none() {
-        return Err(rejected(
+        return Err(rejected_with(
             "A world file needs the structured Campaign Plan beside it",
             "command_rejected",
         ));
@@ -804,7 +812,7 @@ pub async fn finalize_campaign_construction(
                     .get("format_version")
                     .is_some_and(|version| same_value(version, &Json::from(CAMPAIGN_PLAN_FORMAT_VERSION)));
             let Some(Json::Object(bindings)) = captured.get("bindings").filter(|_| format_ok) else {
-                return Err(rejected("Structured Campaign Plan format is invalid", "command_rejected"));
+                return Err(rejected_with("Structured Campaign Plan format is invalid", "command_rejected"));
             };
             let primary =
                 lock.package_lock.entries().iter().find(|entry| entry.role() == PackageRole::Primary);
@@ -816,7 +824,7 @@ pub async fn finalize_campaign_construction(
                 || !same_value(&bound("campaign_setting"), &expected_setting)
                 || !same_value(&bound("package_closure_sha256"), &Json::from(lock.closure_sha256.as_str()))
             {
-                return Err(rejected(
+                return Err(rejected_with(
                     "Structured Campaign Plan package bindings are stale",
                     "command_rejected",
                 ));
@@ -832,7 +840,7 @@ pub async fn finalize_campaign_construction(
                         };
                         crate::no_ruleset_workspace::check_no_ruleset_workspace(&files, &lock.closure_sha256)
                             .map_err(|error| {
-                                rejected(
+                                rejected_with::<DomainError>(
                                     &format!("No Ruleset Campaign Plan is invalid: {}", error.message()),
                                     "invalid_campaign_plan",
                                 )
@@ -845,7 +853,7 @@ pub async fn finalize_campaign_construction(
                     )?,
                 }
             } else if finalize.world.is_some() {
-                return Err(rejected("A Ruleset campaign has no world file", "command_rejected"));
+                return Err(rejected_with("A Ruleset campaign has no world file", "command_rejected"));
             }
             let mut content = JsonMap::new();
             content.insert(
@@ -966,7 +974,10 @@ pub async fn finalize_campaign_construction(
                     .collect()
             }
             Some(_) => {
-                return Err(rejected("A Ruleset campaign cannot seed a No Ruleset party", "command_rejected"))
+                return Err(rejected_with(
+                    "A Ruleset campaign cannot seed a No Ruleset party",
+                    "command_rejected",
+                ))
             }
             None => Vec::new(),
         };
@@ -1026,7 +1037,7 @@ pub async fn navigate_guided_campaign_draft(
 ) -> StoreResult<GuidedCampaignDraft> {
     let _operation = store.operation()?;
     let _work = campaign_work(store, request.campaign_id).await?;
-    let invalid = || rejected("Campaign Interview navigation is invalid", "command_rejected");
+    let invalid = || rejected_with("Campaign Interview navigation is invalid", "command_rejected");
     for (value, label) in [
         (request.operation_id, "Campaign operation identity"),
         (request.campaign_id, "Campaign identity"),
@@ -1116,7 +1127,7 @@ pub async fn start_interview_builder_chat(
         || sylvia_base::text::strip(launch.visible_answer).is_empty()
         || launch.visible_answer.chars().count() > MAX_GUIDED_VISIBLE_ANSWER_CHARS
     {
-        return Err(rejected("Builder launch context is invalid", "command_rejected"));
+        return Err(rejected_with("Builder launch context is invalid", "command_rejected"));
     }
     let parent_id = launch.parent_session_id.to_owned();
     let context = store.call(move |store| store.session_context(&parent_id)).await?;
@@ -1125,7 +1136,7 @@ pub async fn start_interview_builder_chat(
         || parent.role() != WriterRole::Builder
         || parent.fields().status != SessionStatus::Active
     {
-        return Err(rejected("Campaign Interview session is unavailable", "command_rejected"));
+        return Err(rejected_with("Campaign Interview session is unavailable", "command_rejected"));
     }
     let mut expected_step = guided_subflow_step(launch.purpose).expect("a launch purpose");
     let current_step = context
@@ -1150,7 +1161,7 @@ pub async fn start_interview_builder_chat(
             _ => false,
         };
         if !matches {
-            return Err(rejected(
+            return Err(rejected_with(
                 "Character completion needs the selected Campaign Plan",
                 "command_rejected",
             ));
@@ -1172,7 +1183,7 @@ pub async fn start_interview_builder_chat(
     let no_ruleset_plan =
         launch.purpose == "plan" && is_structured_no_ruleset_draft(store, launch.parent_session_id).await?;
     if launch.one_prompt.is_some() && !no_ruleset_plan {
-        return Err(rejected(
+        return Err(rejected_with(
             "A one-prompt build makes the Plan of a No Ruleset campaign Interview",
             "command_rejected",
         ));
@@ -1257,7 +1268,7 @@ pub async fn start_guided_creation_subflow(
 ) -> StoreResult<sylvia_domain::authority::GuidedCreationSubflow> {
     let _operation = store.operation()?;
     let _work = campaign_work(store, start.campaign_id).await?;
-    let invalid = || rejected("Creation Subflow authority is invalid", "invalid_creation_subflow");
+    let invalid = || rejected_with("Creation Subflow authority is invalid", "invalid_creation_subflow");
     let value = |message: &str| -> StoreError { DomainError::value(message).into() };
     // Python's `try:` block, in order; its `ValueError` and `TypeError` become `invalid`.
     let checked = async {
@@ -1434,8 +1445,8 @@ pub fn validate_no_ruleset_plan(plan: &Json, markdown: &str, closure_sha256: &st
     )
     .map(|_| ())
     .map_err(|error| {
-        rejected(
-            &format!("No Ruleset Campaign Plan is invalid: {}", error.message()),
+        rejected_with(
+            format!("No Ruleset Campaign Plan is invalid: {}", error.message()),
             "invalid_campaign_plan",
         )
     })
@@ -1481,14 +1492,14 @@ pub async fn return_guided_creation_subflow(
         (request.child_session_id, "Creation Subflow session identity"),
     ] {
         if validate_authority_identity(identity, label, false).is_err() {
-            return Err(rejected(
+            return Err(rejected_with(
                 "Creation Subflow return authority is invalid",
                 "invalid_creation_subflow_return",
             ));
         }
     }
     if request.expected_construction_revision < 0 {
-        return Err(rejected(
+        return Err(rejected_with(
             "Creation Subflow return authority is invalid",
             "invalid_creation_subflow_return",
         ));

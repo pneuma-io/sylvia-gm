@@ -4,6 +4,7 @@
 //! Also `AuthorityOwner.create_agent_session`, a campaign's own session (lane 1, for the Ruleset
 //! test runner); its store half is `sylvia_store::sessions`.
 
+use crate::common::rejected_with;
 use sylvia_domain::authority::{validate_authority_identity, WriterRole};
 use sylvia_domain::session::{SessionRecord, SessionRecordFields, SessionStatus};
 use sylvia_store::{StoreHandle, StoreResult};
@@ -28,10 +29,7 @@ pub async fn open_turn(store: &StoreHandle, campaign_id: &str, turn_id: &str) ->
     let _work = super::common::campaign_work(store, campaign_id).await?;
     let owned = campaign_id.to_owned();
     if store.call(move |store| store.mechanics_choice_is_pending(&owned)).await? {
-        return Err(super::common::rejected(
-            "Campaign is awaiting a mechanics choice",
-            "mechanics_choice_pending",
-        ));
+        return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
     }
     let (campaign_id, turn_id) = (campaign_id.to_owned(), turn_id.to_owned());
     store.call(move |store| store.open_turn(&campaign_id, &turn_id)).await

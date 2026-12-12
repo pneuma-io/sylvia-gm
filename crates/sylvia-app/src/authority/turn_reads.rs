@@ -7,6 +7,7 @@
 use super::content_reads::{
     campaign_secret_catalog, catalog_on, optional_dm_structured_plan, retained_preparation,
 };
+use crate::common::rejected;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::ModelDecisionBoundary;
 use sylvia_domain::campaign_ending::{ending_progress_id, intended_endings};
@@ -14,10 +15,6 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{PackageLockRecord, ToolDeclaration};
 
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
-
-fn rejected(message: &str) -> StoreError {
-    sylvia_domain::DomainError::command_rejected(message.to_owned()).into()
-}
 
 fn key_error(key: &str) -> StoreError {
     StoreError::from(sylvia_domain::DomainError::uncaught("KeyError", format!("'{key}'")))

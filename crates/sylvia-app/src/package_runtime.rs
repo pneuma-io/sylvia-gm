@@ -1239,7 +1239,7 @@ pub(crate) fn tool_metadata_of(runtime: &RuntimeTables, name: &str) -> Outcome<J
 
 pub use crate::package_mechanic::{
     materialize_package_mechanic, materialize_player_action_checker, materialize_player_action_previewer,
-    MechanicFailure, PackageMechanic, PlayerActionChecker, PlayerActionPreviewer, PortPending,
+    MechanicFailure, PackageMechanic, PlayerActionChecker, PlayerActionPreviewer,
 };
 
 #[cfg(test)]
