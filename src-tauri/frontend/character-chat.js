@@ -4,8 +4,20 @@
   'use strict';
 
   const MAX_TEXT = 8000;
+  /**
+   * @typedef {{ artifact_id: string, name: string, summary?: string, has_greeting?: boolean, content_sha256: string }} CharacterCard
+   * @typedef {{ provider_id: string, model_id: string, provider_name?: string, model_name?: string }} ChatModel
+   * @typedef {{ chat_id: string, character_name: string, preview?: string }} SavedChat
+   * @typedef {{ chat_id: string, provider_id: string, user_name: string, card_available: boolean,
+   *   character: { name: string, summary?: string }, messages: { role: string, text: string }[] }} CharacterChatRecord
+   * @typedef {{ basis: string, operation_id: string }} PendingOperation
+   * @typedef {{ chat_id: string, operation_id: string, stopping: boolean }} Reply
+   * @typedef {{ document: Document, uuid: () => string, bridge: () => any, models: () => ChatModel[] | null | undefined,
+   *   defaultModel: () => ChatModel | null | undefined, error: (fallback: string, error: unknown) => string }} CharacterChatOptions
+   */
 
   // Build the dialog once; all card and model text is set with textContent, never as HTML.
+  /** @param {Document} document */
   function markup(document) {
     const dialog = document.createElement('dialog');
     dialog.id = 'character-chat-dialog';
@@ -57,6 +69,7 @@
   }
 
   // Show *actions* in italics, the common card convention, without interpreting any markup.
+  /** @param {Document} document @param {Element} parent @param {string} text */
   function appendText(document, parent, text) {
     const pattern = /\*([^*\n]+)\*/g;
     let last = 0;
@@ -70,26 +83,38 @@
     if (last < text.length) parent.append(document.createTextNode(text.slice(last)));
   }
 
+  /** @param {CharacterChatOptions} options */
   function create(options) {
     const document = options.document;
-    const dialog = document.getElementById('character-chat-dialog') || markup(document);
+    const dialog = /** @type {HTMLDialogElement} */ (
+      document.getElementById('character-chat-dialog') || markup(document)
+    );
+    /** @type {(id: string) => any} */
     const node = (id) => document.getElementById(id);
+    /** @type {CharacterCard[]} */
     let cards = [];
+    /** @type {SavedChat[]} */
     let chats = [];
+    /** @type {CharacterChatRecord | null} */
     let chat = null;
     let busy = false;
+    /** @type {PendingOperation | null} */
     let pendingStart = null;
+    /** @type {PendingOperation | null} */
     let pendingSend = null;
     // The reply in progress: its message's identity, so its status and Stop name only it.
+    /** @type {Reply | null} */
     let replying = null;
 
-    const status = (text, kind = '') => {
+    const status = (/** @type {string} */ text, kind = '') => {
       node('character-chat-status').textContent = text;
       node('character-chat-status').dataset.kind = kind;
     };
-    const fail = (fallback, error) => status(options.error(fallback, error), 'error');
+    const fail = (/** @type {string} */ fallback, /** @type {unknown} */ error) =>
+      status(options.error(fallback, error), 'error');
     // WebUI errors carry a code; desktop errors arrive as "code: message" text.
-    const errorCode = (error) => error?.code || (/^(?:Error:\s*)?([a-z][a-z0-9_]*):\s/.exec(String(error))?.[1] ?? '');
+    const errorCode = (/** @type {any} */ error) =>
+      error?.code || (/^(?:Error:\s*)?([a-z][a-z0-9_]*):\s/.exec(String(error))?.[1] ?? '');
     const bridge = () => {
       const value = options.bridge();
       if (!value?.character_chat) throw new Error('Character chat is not available in this window');
@@ -186,29 +211,35 @@
       }
     }
 
+    /** @param {string} role @param {string} text */
     function messageItem(role, text, extraClass = '') {
       const item = document.createElement('li');
       item.className = `cc-message cc-${role}${extraClass ? ` ${extraClass}` : ''}`;
       const speaker = document.createElement('span');
       speaker.className = 'cc-speaker';
-      speaker.textContent = role === 'character' ? chat.character.name : chat.user_name;
+      speaker.textContent =
+        role === 'character'
+          ? /** @type {CharacterChatRecord} */ (chat).character.name
+          : /** @type {CharacterChatRecord} */ (chat).user_name;
       const body = document.createElement('p');
       appendText(document, body, text);
       item.append(speaker, body);
       return item;
     }
 
+    // Shown only while a chat is open.
     function renderChat() {
-      node('character-chat-name').textContent = chat.character.name;
-      node('character-chat-summary').textContent = chat.card_available
-        ? chat.character.summary || ''
+      const current = /** @type {CharacterChatRecord} */ (chat);
+      node('character-chat-name').textContent = current.character.name;
+      node('character-chat-summary').textContent = current.card_available
+        ? current.character.summary || ''
         : 'This character card is no longer in your library. You can read this chat, but not continue it.';
       const log = node('character-chat-log');
-      log.replaceChildren(...chat.messages.map((message) => messageItem(message.role, message.text)));
-      if (!chat.messages.length) {
+      log.replaceChildren(...current.messages.map((message) => messageItem(message.role, message.text)));
+      if (!current.messages.length) {
         const hint = document.createElement('li');
         hint.className = 'cc-hint';
-        hint.textContent = `Say hello to ${chat.character.name}.`;
+        hint.textContent = `Say hello to ${current.character.name}.`;
         log.append(hint);
       }
       log.scrollTop = log.scrollHeight;
@@ -228,6 +259,7 @@
       }
     }
 
+    /** @param {string} chatId */
     async function openChat(chatId) {
       if (busy) return;
       busy = true;
@@ -298,15 +330,18 @@
 
     // While a reply runs, show whether it is waiting to be tried again (the provider by its
     // display name only; its ID is internal).
+    /** @param {string | null | undefined} retrying */
     function typingText(retrying) {
-      if (!retrying) return `${chat.character.name} is writing…`;
-      const choice = models().find((candidate) => candidate.provider_id === chat.provider_id);
+      const current = /** @type {CharacterChatRecord} */ (chat);
+      if (!retrying) return `${current.character.name} is writing…`;
+      const choice = models().find((candidate) => candidate.provider_id === current.provider_id);
       const provider = choice?.provider_name || 'the model provider';
       return retrying === 'rate_limited'
         ? `${provider} asked Sylvia to slow down, retrying…`
         : `Can't reach ${provider}, retrying…`;
     }
 
+    /** @param {Reply} reply */
     function watchReply(reply) {
       root.setTimeout(async () => {
         if (replying !== reply || reply.stopping) return;
@@ -376,9 +411,9 @@
         });
         pendingSend = null;
         input.value = '';
-        const row = chats.find((item) => item.chat_id === chat.chat_id);
+        const row = chats.find((item) => item.chat_id === /** @type {CharacterChatRecord} */ (chat).chat_id);
         if (row) {
-          row.preview = chat.messages.at(-1)?.text.slice(0, 140) || '';
+          row.preview = /** @type {CharacterChatRecord} */ (chat).messages.at(-1)?.text.slice(0, 140) || '';
           chats = [row, ...chats.filter((item) => item !== row)];
         }
         renderChat();
@@ -394,7 +429,10 @@
         } else if (code === 'character_chat_stale' || code === 'character_card_unavailable') {
           pendingSend = null;
           try {
-            chat = await bridge().character_chat({ action: 'open', chat_id: chat.chat_id });
+            chat = await bridge().character_chat({
+              action: 'open',
+              chat_id: /** @type {CharacterChatRecord} */ (chat).chat_id,
+            });
             renderChat();
           } catch {
             /* The message below still says what to do. */
@@ -463,11 +501,11 @@
     node('character-chat-stop').addEventListener('click', () => {
       void stopReply();
     });
-    node('character-chat-form').addEventListener('submit', (event) => {
+    node('character-chat-form').addEventListener('submit', (/** @type {Event} */ event) => {
       event.preventDefault();
       void send();
     });
-    node('character-chat-input').addEventListener('keydown', (event) => {
+    node('character-chat-input').addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         void send();

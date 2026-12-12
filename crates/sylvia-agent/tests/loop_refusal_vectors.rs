@@ -151,3 +151,41 @@ async fn refused_starts_match_python() {
         session_loop.assert_idle("session-1").unwrap_or_else(|error| panic!("{name}: {error:?}"));
     }
 }
+
+/// A repeat of a failed Retry's identity keeps the first run's terminal, whose timing differs,
+/// and ends with its own refusal: the case `retry_update` with that terminal already saved, so
+/// its append is not made.
+#[tokio::test]
+async fn a_repeated_retry_keeps_the_first_terminal() {
+    let vectors: J = serde_json::from_str(include_str!("vectors/loop_refusal_vectors.json"))
+        .expect("vector file is valid JSON");
+    let case =
+        vectors["cases"].as_array().unwrap().iter().find(|case| case["name"] == "retry_update").unwrap();
+    let mut calls = case["calls"].as_array().unwrap().clone();
+    let append = calls
+        .iter()
+        .position(|call| call["name"] == "append_agent_message" && call["args"][1] == "terminal-retry-1")
+        .expect("the first run saves its terminal");
+    let mut first = calls.remove(append)["result"].clone();
+    first["content"]["activity_timing"]["elapsed_ms"] = 1234.into();
+    for call in &mut calls {
+        if matches!(call["name"].as_str(), Some("agent_session_work" | "session_context")) {
+            call["result"]["messages"].as_array_mut().unwrap().push(first.clone());
+        }
+    }
+    let owner = Arc::new(Recorded::with_fixed_timing(&calls));
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let session_loop = CampaignSessionLoop::new(owner.clone(), hooks(case, &log));
+    let retry = RetryRequest {
+        retry_id: "retry-1".into(),
+        interruption_id: Some("interruption-attempt-0".into()),
+        narrator: Arc::new(Unreached),
+        provider_factory: None,
+        cancel: Arc::new(|| {}),
+        control: None,
+    };
+    let found = raised("repeat", session_loop.retry("session-1", retry).await);
+    owner.check("repeat");
+    assert_same_json(&found, &case["raised"], "repeat");
+    session_loop.assert_idle("session-1").unwrap();
+}

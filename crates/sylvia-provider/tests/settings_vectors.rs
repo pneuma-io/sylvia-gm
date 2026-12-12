@@ -49,10 +49,7 @@ fn json_inner(text: &str) -> String {
 
 fn reply(result: Result<Data, ConfigFailure>) -> J {
     let failure = |error: ConfigFailure| {
-        let class = match &error {
-            ConfigFailure::Config(_) => "ConfigError",
-            ConfigFailure::Python { class, .. } => class,
-        };
+        let class = error.class_name();
         json!({"error": {"class": class, "message": error.to_string()}})
     };
     match result.and_then(|value| reply_json(&value)) {

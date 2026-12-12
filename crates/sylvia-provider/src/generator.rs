@@ -13,13 +13,13 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
 /// The body's handle for yielding items.
-pub struct Co<T> {
+pub(crate) struct Co<T> {
     slot: Arc<Mutex<Option<T>>>,
 }
 
 impl<T> Co<T> {
     /// `yield item`: suspend until the consumer has taken it.
-    pub async fn yield_item(&self, item: T) {
+    pub(crate) async fn yield_item(&self, item: T) {
         *self.slot.lock().expect("generator slot") = Some(item);
         Suspend { suspended: false }.await;
     }
@@ -65,7 +65,7 @@ impl<T> Stream for Generator<'_, T> {
 }
 
 /// The stream of what `body` yields.
-pub fn generator<'a, T, F>(body: impl FnOnce(Co<T>) -> F) -> Pin<Box<dyn Stream<Item = T> + Send + 'a>>
+pub(crate) fn generator<'a, T, F>(body: impl FnOnce(Co<T>) -> F) -> Pin<Box<dyn Stream<Item = T> + Send + 'a>>
 where
     T: Send + 'a,
     F: Future<Output = ()> + Send + 'a,
