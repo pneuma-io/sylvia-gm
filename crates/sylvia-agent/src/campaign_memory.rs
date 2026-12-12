@@ -1,22 +1,20 @@
-//! `agent/_campaign_memory.py`: bounded working memory selected from authoritative campaign
-//! records.
+//! Bounded working memory selected from authoritative campaign records.
 //!
-//! Recency and relevance each get a turn, so neither unrelated recent events nor many older
-//! name matches can starve the other; each cue is ranked on its own. The ranking is
-//! `application/knowledge_search.rank_references`, lane 3's port; [`select_with`] takes it as a
-//! function so the selection is proven on its own.
+//! Recency and relevance each get a turn, so neither unrelated recent events nor many older name
+//! matches can starve the other; each cue is ranked on its own. The ranking is `sylvia_app`'s
+//! knowledge search; [`select_with`] takes it as a function so the selection is proven on its
+//! own.
 
 use serde_json::{json, Value as Json};
 use std::collections::HashSet;
 use sylvia_base::{json, text, CodedResult, JsonMap};
 
-/// `rank_references(query, references)`: the matched references' `result`s in rank order.
+/// The matched references' `result`s in rank order.
 pub type RankReferences = dyn Fn(&str, &[KnowledgeReference]) -> CodedResult<Vec<JsonMap>> + Sync;
 
 const MAX_MEMORY_RECORDS: usize = 128;
 const MAX_MEMORY_BYTES: usize = 48 * 1024;
 
-/// `KnowledgeReference(result=..., identity=..., body=...)`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KnowledgeReference {
     pub result: JsonMap,
@@ -24,17 +22,16 @@ pub struct KnowledgeReference {
     pub body: String,
 }
 
-/// `_is_entity(record)`.
 fn is_entity(record: &JsonMap) -> bool {
     record.get("record_kind").and_then(Json::as_str) == Some("entity") || record.contains_key("entity_kind")
 }
 
-/// `_revision(record)`: the admitted chronology, or 0.
+/// The admitted chronology, or 0.
 fn revision(record: &JsonMap) -> i64 {
     record.get("admitted_revision").filter(|value| !value.is_boolean()).and_then(Json::as_i64).unwrap_or(0)
 }
 
-/// `str(value)` for a JSON value.
+/// A JSON value as text.
 fn python_text(value: &Json) -> String {
     match value {
         Json::String(text) => text.clone(),
@@ -42,18 +39,18 @@ fn python_text(value: &Json) -> String {
     }
 }
 
-/// `record.get(key, default)` as `str`.
+/// A record's field as text, or `default`'s.
 fn text_or(record: &JsonMap, key: &str, default: &Json) -> String {
     python_text(record.get(key).unwrap_or(default))
 }
 
-/// `zip_longest(*groups)` flattened, skipping the fill values.
+/// The groups interleaved, one from each in turn, until all are used.
 fn interleave(groups: &[Vec<usize>]) -> Vec<usize> {
     let longest = groups.iter().map(Vec::len).max().unwrap_or(0);
     (0..longest).flat_map(|row| groups.iter().filter_map(move |group| group.get(row).copied())).collect()
 }
 
-/// `select_campaign_memory(facts, queries=...)` with the given ranking.
+/// Working memory selected with the given ranking.
 pub fn select_with(
     facts: &[JsonMap],
     queries: &[String],

@@ -2,14 +2,14 @@
 //!
 //! The loop is built once per owner process and held as `Arc<CampaignSessionLoop>`.
 //!
-//! - **The DM run** (T5a-2): `run` admits one DM input (or a campaign's opening) and drives its
-//!   provider. Each event goes to the owner as Python's loop takes it (private records,
-//!   narration tokens, mechanics through the stateless MCP client, evidence). The narration
+//! - **The DM run:** `run` admits one DM input (or a campaign's opening) and drives its
+//!   provider. Each event goes to the owner as it arrives (private records, narration tokens,
+//!   mechanics through the stateless MCP client, evidence). The narration
 //!   attempt then completes, or is interrupted with its terminal saved.
 //! - **The live calls on a run:** `steer`, `stop`, `stop_agent_session`, `expire`, `disconnect`,
-//!   `reconnect`, and the idle, hint, progress and provisional reads, over the same active-run
-//!   registry Python keeps.
-//! - **The Builder run and compaction** (T5b): `run_builder` drives a Builder chat's provider
+//!   `reconnect`, and the idle, hint, progress and provisional reads, over one active-run
+//!   registry.
+//! - **The Builder run and compaction:** `run_builder` drives a Builder chat's provider
 //!   with provisional prose, private records and its terminal; `run_compaction` runs `/compact`,
 //!   admitting only working-context checkpoints.
 //! - **Retry** (T6a): `retry` runs the owner's `manual_retry` with the loop's narrator: a
@@ -50,14 +50,13 @@ mod run;
 
 /// `NarrationStarted` / `ProviderWorkStarted`: `(campaign_id, attempt_id, cancel)`. The
 /// supervisor refuses new work while it shuts down or an update reserves it, and the refusal
-/// leaves the run as Python's `CommandRejected` does.
+/// leaves the run as a `CommandRejected` does.
 pub type LifecycleStarted =
     Arc<dyn Fn(&str, &str, Arc<dyn Fn() + Send + Sync>) -> CodedResult<()> + Send + Sync>;
 /// `NarrationFinished` / `ProviderWorkFinished`: `(campaign_id, attempt_id)`.
 pub type LifecycleFinished = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
-/// `CampaignSessionLoop(owner, on_narration_started=..., on_narration_finished=...,
-/// on_provider_work_started=..., on_provider_work_finished=...)`: each `None` by default.
+/// The loop's lifecycle callbacks; each `None` by default.
 #[derive(Clone, Default)]
 pub struct LoopHooks {
     pub on_narration_started: Option<LifecycleStarted>,
@@ -73,7 +72,7 @@ pub type BuilderPersist =
 /// `provider_factory`: a session provider for one turn id (`adapter.for_turn`).
 pub type ProviderFactory = Arc<dyn Fn(&str) -> Arc<dyn SessionProvider> + Send + Sync>;
 
-/// `narrator(retry_input, stream)`: one manual retry's narration (`adapter.for_retry`).
+/// One manual retry's narration (`adapter.for_retry`).
 pub trait RetryNarrator: Send + Sync {
     fn narrate<'a>(
         &'a self,
@@ -82,8 +81,7 @@ pub trait RetryNarrator: Send + Sync {
     ) -> BoxFuture<'a, Result<(), SessionFailure>>;
 }
 
-/// `retry(session_id, retry_id=..., narrator=..., provider_factory=..., interruption_id=...,
-/// cancel=..., control=...)`'s keyword arguments.
+/// A manual Retry's arguments.
 pub struct RetryRequest {
     pub retry_id: String,
     pub interruption_id: Option<String>,
@@ -93,7 +91,7 @@ pub struct RetryRequest {
     pub control: Option<Arc<ProviderControl>>,
 }
 
-/// `_ActiveRun`: one admitted run's identity, control and provisional prose.
+/// One admitted run's identity, control and provisional prose.
 struct ActiveRun {
     campaign_id: String,
     attempt_id: String,
@@ -102,7 +100,7 @@ struct ActiveRun {
     provisional: Mutex<Provisional>,
 }
 
-/// `_provisional` and `_segment_ordinal`, under `_projection_lock`.
+/// A run's provisional prose segments.
 #[derive(Default)]
 struct Provisional {
     items: Vec<JsonMap>,
@@ -114,7 +112,7 @@ impl ActiveRun {
         self.provisional.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// `take_completed_provisional()`: each non-empty provisional segment with its identity.
+    /// Each non-empty provisional segment with its identity.
     fn take_completed_provisional(&self) -> CodedResult<Vec<(String, SessionMessageKind, JsonMap)>> {
         let mut provisional = self.provisional();
         let items = std::mem::take(&mut provisional.items);
@@ -142,8 +140,8 @@ impl ActiveRun {
     }
 }
 
-/// The loop's registry: `_active`, `_pending`, `_preparing`, `_stop_requested` and
-/// `_last_interruption`, under `_active_lock`.
+/// The loop's registry of active, pending and preparing runs, Stop requests and each session's
+/// last interruption.
 #[derive(Default)]
 struct LoopState {
     active: HashMap<String, Arc<ActiveRun>>,
@@ -153,16 +151,15 @@ struct LoopState {
     last_interruption: HashMap<String, NarrationInterruption>,
 }
 
-/// `CampaignSessionLoop`.
 pub struct CampaignSessionLoop {
     owner: Arc<dyn TurnOwner>,
     hooks: LoopHooks,
     state: Mutex<LoopState>,
-    /// `uuid4().hex` for the stateless MCP client's identities.
+    /// The stateless MCP client's identities: random hex by default.
     ids: Arc<dyn Fn() -> String + Send + Sync>,
 }
 
-/// `mapping[key]` on a saved record without it: Python's `KeyError`, an internal fault.
+/// A saved record missing a key it must have: an internal fault.
 fn key_error(key: &str) -> CodedError {
     CodedError::new("internal_error", format!("'{key}'")).with_error_type("KeyError")
 }
@@ -175,7 +172,7 @@ fn type_error(message: &str) -> CodedError {
     CodedError::new("internal_error", message).with_error_type("TypeError")
 }
 
-/// `_active_run(session_id)` with no live run: Python's refusal.
+/// The refusal when the session has no live run.
 fn no_active_run() -> CodedError {
     rejected("Agent session has no active provider work")
 }
@@ -199,13 +196,12 @@ fn content_is(message: &SessionMessage, key: &str, value: &str) -> bool {
     message.content().get(key).and_then(Json::as_str) == Some(value)
 }
 
-/// Whether Python's `isinstance(error, CommandRejected)` holds (subclasses included).
+/// Whether the error is a `CommandRejected` or one of its subclasses.
 fn is_command_rejected(error: &CodedError) -> bool {
     AuthorityFailure::Coded(error.clone()).is_command_rejected()
 }
 
-/// `resolve_retry_basis_message(context, failed_attempt_id)`: the one durable player input or
-/// opening message a retry chain resolves to.
+/// The one durable player input or opening message a retry chain resolves to.
 pub fn resolve_retry_basis_message(
     context: &SessionContext,
     failed_attempt_id: &str,
@@ -257,8 +253,7 @@ pub fn resolve_retry_basis_message(
     Ok(original[0].clone())
 }
 
-/// `_pending_campaign_file_checkpoint(context, basis_message_id=...)`: held prose of this input
-/// that still needs its GM-screen write.
+/// Held prose of this input that still needs its GM-screen write.
 fn pending_campaign_file_checkpoint(context: &SessionContext, basis_message_id: &str) -> bool {
     let latest_held = context
         .messages
@@ -277,8 +272,7 @@ fn pending_campaign_file_checkpoint(context: &SessionContext, basis_message_id: 
         .any(|message| message.kind() == SessionMessageKind::Talk && message.sequence() > latest_held)
 }
 
-/// `resolve_interruption_basis(context, interruption)`: the accepted replacement input, or the
-/// failed attempt's own.
+/// The accepted replacement input, or the failed attempt's own.
 pub fn resolve_interruption_basis(
     context: &SessionContext,
     interruption: &NarrationInterruption,
@@ -295,7 +289,7 @@ pub fn resolve_interruption_basis(
     }
 }
 
-/// `_recovery_kind(context, basis, interruption)`: the phase an interrupted GM turn resumes from.
+/// The phase an interrupted GM turn resumes from.
 fn recovery_kind(
     context: &SessionContext,
     basis: &SessionMessage,
@@ -312,8 +306,7 @@ fn recovery_kind(
     }
 }
 
-/// `_failure_category(error, cancelled=...)`: one safe stable category for a recoverable
-/// terminal attempt.
+/// One safe stable category for a recoverable terminal attempt.
 fn failure_category(error: &SessionFailure, cancelled: bool) -> String {
     if cancelled {
         return "user_cancelled".into();
@@ -365,7 +358,7 @@ impl SessionRunRequest {
     }
 }
 
-/// Clears the run's reservation (`_pending`, `_stop_requested`) when `run` ends.
+/// Clears the run's reservation (pending, Stop requested) when `run` ends.
 struct Reservation<'a> {
     state: &'a Mutex<LoopState>,
     session_id: String,
@@ -380,7 +373,7 @@ impl Drop for Reservation<'_> {
 }
 
 impl ActiveRun {
-    /// `emit_provisional(kind, text)`: safe prose held until it completes.
+    /// Safe prose held until it completes.
     fn emit_provisional(&self, kind: SessionMessageKind, text: &str) -> CodedResult<()> {
         if !matches!(kind, SessionMessageKind::SafeThink | SessionMessageKind::Talk) {
             return Err(type_error("Only safe prose can enter a provisional session projection"));
@@ -405,7 +398,7 @@ impl ActiveRun {
         Ok(())
     }
 
-    /// `provisional_kind()`: the kind of the latest provisional segment.
+    /// The kind of the latest provisional segment.
     fn provisional_kind(&self) -> Option<String> {
         self.provisional()
             .items
@@ -420,7 +413,6 @@ fn provider_failure(error: CodedError) -> SessionProviderError {
 }
 
 impl CampaignSessionLoop {
-    /// `CampaignSessionLoop(owner, ...)`.
     pub fn new(owner: Arc<dyn TurnOwner>, hooks: LoopHooks) -> Self {
         Self {
             owner,
@@ -430,7 +422,7 @@ impl CampaignSessionLoop {
         }
     }
 
-    /// The stateless MCP client's identity source (tests pin Python's values).
+    /// The stateless MCP client's identity source (tests pin it).
     pub fn with_ids(mut self, ids: Arc<dyn Fn() -> String + Send + Sync>) -> Self {
         self.ids = ids;
         self
@@ -444,13 +436,12 @@ impl CampaignSessionLoop {
         self.state().active.get(session_id).cloned()
     }
 
-    /// `_active_run(session_id)`.
     fn active_run(&self, session_id: &str) -> CodedResult<Arc<ActiveRun>> {
         self.active(session_id).ok_or_else(no_active_run)
     }
 
-    /// `steer(session_id, text, message_id=...)`: persist the run's completed provisional
-    /// segments and the steering, then queue it while the provider still accepts it.
+    /// Persist the run's completed provisional segments and the steering, then queue it while the
+    /// provider still accepts it.
     pub async fn steer(&self, session_id: &str, text: &str, message_id: &str) -> CodedResult<()> {
         let active = self.active_run(session_id)?;
         let owner = Arc::clone(&self.owner);
@@ -479,11 +470,10 @@ impl CampaignSessionLoop {
             .await
     }
 
-    /// `set_builder_chat_archived(session_id, archived=...)`'s exclusion, Python's `_active_lock`
-    /// region: refuse while the session has admitted or queued provider work (`_active`,
-    /// `_pending`; not `_preparing`), else run `write` with the loop's state held, so no work is
-    /// admitted in between. `write` runs under a std mutex, so it must not await: the owner calls
-    /// it on a blocking thread.
+    /// Archiving a Builder chat: refuse while the session has admitted or queued provider work
+    /// (not while it is only preparing), else run `write` with the loop's state held, so no work
+    /// is admitted in between. `write` runs under a std mutex, so it must not await: the owner
+    /// calls it on a blocking thread.
     pub fn excluding_admitted_work<T>(
         &self,
         session_id: &str,
@@ -492,7 +482,7 @@ impl CampaignSessionLoop {
         excluding_admitted_work(&self.state(), session_id, write)
     }
 
-    /// `assert_idle(session_id)`: no run is pending, preparing or active.
+    /// No run is pending, preparing or active.
     pub fn assert_idle(&self, session_id: &str) -> CodedResult<()> {
         let state = self.state();
         if state.active.contains_key(session_id)
@@ -506,8 +496,7 @@ impl CampaignSessionLoop {
         Ok(())
     }
 
-    /// `stop_agent_session(session_id)`: Stop Session, linearised against pending and active
-    /// provider work.
+    /// Stop Session, linearised against pending and active provider work.
     pub async fn stop_agent_session(&self, session_id: &str) -> CodedResult<SessionRecord> {
         let active = {
             let mut state = self.state();
@@ -548,7 +537,7 @@ impl CampaignSessionLoop {
         self.owner.stop_agent_session(session_id).await.map_err(AuthorityFailure::into_coded)
     }
 
-    /// `stop(session_id)`: stop one active provider call through the interruption path.
+    /// Stop one active provider call through the interruption path.
     pub async fn stop(&self, session_id: &str) -> CodedResult<SessionStopResult> {
         let active = self.active_run(session_id)?;
         let interruption = self
@@ -564,7 +553,6 @@ impl CampaignSessionLoop {
         Ok(SessionStopResult { interruption, cancellation_count: active.control.cancellation_count() })
     }
 
-    /// `expire(session_id, now=...)`.
     pub async fn expire(&self, session_id: &str, now: f64) -> CodedResult<SessionStopResult> {
         let active = self.active_run(session_id)?;
         let interruption = self
@@ -576,7 +564,7 @@ impl CampaignSessionLoop {
         Ok(SessionStopResult { interruption, cancellation_count: active.control.cancellation_count() })
     }
 
-    /// `builder_activity(session_id, attempt_id=...)`: live work, or its saved outcome.
+    /// Live work, or its saved outcome.
     pub async fn builder_activity(
         &self,
         session_id: &str,
@@ -623,7 +611,7 @@ impl CampaignSessionLoop {
         Ok(Some(activity))
     }
 
-    /// `activity_progress(session_id)`: live owner observations of the active run.
+    /// Live owner observations of the active run.
     pub async fn activity_progress(&self, session_id: &str) -> CodedResult<Option<JsonMap>> {
         let Some(active) = self.active(session_id) else { return Ok(None) };
         let mut progress = object(vec![
@@ -634,17 +622,16 @@ impl CampaignSessionLoop {
         Ok(Some(progress))
     }
 
-    /// `context_status_hint(session_id)`: private-data-free progress of the active run.
+    /// Private-data-free progress of the active run.
     pub fn context_status_hint(&self, session_id: &str) -> Option<String> {
         self.active(session_id).and_then(|active| active.control.status_hint())
     }
 
-    /// `provisional_session_projection(session_id)`: the active run's provisional prose.
+    /// The active run's provisional prose.
     pub fn provisional_session_projection(&self, session_id: &str) -> Vec<JsonMap> {
         self.active(session_id).map(|active| active.provisional().items.clone()).unwrap_or_default()
     }
 
-    /// `disconnect(session_id, now=...)`.
     pub async fn disconnect(&self, session_id: &str, now: f64) -> CodedResult<f64> {
         let active = self.active_run(session_id)?;
         self.owner
@@ -653,7 +640,6 @@ impl CampaignSessionLoop {
             .map_err(AuthorityFailure::into_coded)
     }
 
-    /// `reconnect(session_id, now=..., acknowledged_sequence=...)`.
     pub async fn reconnect(
         &self,
         session_id: &str,
@@ -739,7 +725,7 @@ mod tests {
     fn an_idle_session_writes_and_preparing_work_does_not_refuse() {
         let mut state = LoopState::default();
         assert_eq!(excluding_admitted_work(&state, "session-1", || Ok(1)).unwrap(), 1);
-        // Python checks `_active` and `_pending` only.
+        // Only active and pending work refuse.
         state.preparing.insert("session-1".into());
         assert_eq!(excluding_admitted_work(&state, "session-1", || Ok(2)).unwrap(), 2);
         // Another session's work does not matter, and the write's own refusal passes through.
