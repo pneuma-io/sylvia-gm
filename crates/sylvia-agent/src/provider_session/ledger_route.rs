@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::session::SessionMessageKind;
-use sylvia_provider::claude_native::{set_native_route, NativeCollection, NativeRoute};
+use sylvia_provider::claude::transcript::{set_native_route, NativeCollection, NativeRoute};
 use sylvia_provider::context_mode::set_ledger_request;
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
 

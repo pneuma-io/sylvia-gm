@@ -92,10 +92,10 @@ fn write_json(value: &Data, ensure_ascii: bool, out: &mut String) -> Result<(), 
                     Data::Int(number) => number.to_string(),
                     Data::None => "null".into(),
                     other => {
-                        return Err(ConfigFailure::python(
-                            "TypeError",
-                            format!("keys must be str, int, float, bool or None, not {}", type_name(other)),
-                        ))
+                        return Err(ConfigFailure::WrongType(format!(
+                            "keys must be str, int, float, bool or None, not {}",
+                            type_name(other)
+                        )))
                     }
                 };
                 out.push_str(&json_string(&key_text, ensure_ascii));
@@ -105,10 +105,10 @@ fn write_json(value: &Data, ensure_ascii: bool, out: &mut String) -> Result<(), 
             out.push('}');
         }
         other => {
-            return Err(ConfigFailure::python(
-                "TypeError",
-                format!("Object of type {} is not JSON serializable", type_name(other)),
-            ))
+            return Err(ConfigFailure::WrongType(format!(
+                "Object of type {} is not JSON serializable",
+                type_name(other)
+            )))
         }
     }
     Ok(())
@@ -122,18 +122,16 @@ pub fn from_json(value: &Json) -> Result<Data, ConfigFailure> {
         Json::Bool(flag) => Data::Bool(*flag),
         Json::Number(number) => match (number.as_i64(), number.as_f64()) {
             (Some(int), _) if !number.is_f64() => Data::Int(int),
-            (None, _) if number.is_u64() => {
-                return Err(ConfigFailure::python("ValueError", INT_RANGE_MESSAGE))
-            }
+            (None, _) if number.is_u64() => return Err(ConfigFailure::Invalid(INT_RANGE_MESSAGE.into())),
             (_, Some(float)) => Data::Float(float),
-            _ => return Err(ConfigFailure::python("ValueError", INT_RANGE_MESSAGE)),
+            _ => return Err(ConfigFailure::Invalid(INT_RANGE_MESSAGE.into())),
         },
         Json::String(text) => Data::Str(text.clone()),
         Json::Array(items) => Data::List(items.iter().map(from_json).collect::<Result<_, _>>()?),
         Json::Object(map) => Data::Dict(
             map.iter()
                 .map(|(key, item)| Ok((Data::Str(key.clone()), from_json(item)?)))
-                .collect::<Result<_, _>>()?,
+                .collect::<Result<_, ConfigFailure>>()?,
         ),
     })
 }
@@ -164,19 +162,19 @@ fn key_text(key: &Data) -> String {
     }
 }
 
-/// A settings value as the JSON the owner replies with: keys as [`key_text`], sets as lists sorted
-/// by their compact sorted JSON, tuples as lists; a value JSON cannot hold, or a float that is not
-/// finite, is refused.
+/// A settings value as the JSON the owner replies with: keys as `key_text` writes them, sets as
+/// lists sorted by their compact sorted JSON, tuples as lists; a value JSON cannot hold, or a
+/// float that is not finite, is refused.
 pub fn reply_json(value: &Data) -> Result<Json, ConfigFailure> {
     Ok(match value {
         Data::None => Json::Null,
         Data::Bool(flag) => Json::Bool(*flag),
         Data::Int(number) => Json::from(*number),
         Data::Float(number) => serde_json::Number::from_f64(*number).map(Json::Number).ok_or_else(|| {
-            ConfigFailure::python(
-                "ValueError",
-                format!("Out of range float values are not JSON compliant: {}", float_text(*number)),
-            )
+            ConfigFailure::Invalid(format!(
+                "Out of range float values are not JSON compliant: {}",
+                float_text(*number)
+            ))
         })?,
         Data::Str(text) => Json::String(text.clone()),
         Data::List(items) | Data::Tuple(items) => {
@@ -196,10 +194,10 @@ pub fn reply_json(value: &Data) -> Result<Json, ConfigFailure> {
             Json::Object(map)
         }
         other => {
-            return Err(ConfigFailure::python(
-                "TypeError",
-                format!("Owner projection type is not JSON-compatible: {}", type_name(other)),
-            ))
+            return Err(ConfigFailure::WrongType(format!(
+                "Owner projection type is not JSON-compatible: {}",
+                type_name(other)
+            )))
         }
     })
 }

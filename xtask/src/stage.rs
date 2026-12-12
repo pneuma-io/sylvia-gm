@@ -44,7 +44,7 @@ const DATA_ROOTS: [&str; 5] = [
 const COMPILED_IN_ROOTS: [&str; 1] = ["app-data/skills"];
 
 /// `Path.resolve()`: the real path, without Windows' `\\?\` prefix.
-pub fn resolved(path: &Path) -> PathBuf {
+pub(crate) fn resolved(path: &Path) -> PathBuf {
     match std::fs::canonicalize(path) {
         Ok(real) => {
             let text = real.to_string_lossy();
@@ -60,8 +60,8 @@ pub fn resolved(path: &Path) -> PathBuf {
     }
 }
 
-/// `shlex.quote`.
-pub fn shell_quote(text: &str) -> String {
+/// `text` quoted for a POSIX shell: as is when every character is safe, else in single quotes.
+pub(crate) fn shell_quote(text: &str) -> String {
     let safe = !text.is_empty()
         && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || "@%+=:,./-".contains(c));
     if safe {
@@ -113,7 +113,7 @@ fn inventory(path: &Path, what: &str) -> Result<Vec<String>> {
 }
 
 /// The declared data files to stage, as (source, path under resources/).
-pub fn sidecar_data_files(root: &Path) -> Result<Vec<(PathBuf, String)>> {
+pub(crate) fn sidecar_data_files(root: &Path) -> Result<Vec<(PathBuf, String)>> {
     let list = contained_data_file(root, &root.join("src-tauri/sidecar-data-files.json"))?;
     let mut selected = Vec::new();
     let mut covered = BTreeSet::new();
@@ -138,7 +138,7 @@ pub fn sidecar_data_files(root: &Path) -> Result<Vec<(PathBuf, String)>> {
 }
 
 /// The selected public Plans, never unrelated drafts or working directories.
-pub fn campaign_plan_files(root: &Path) -> Result<Vec<(PathBuf, String)>> {
+pub(crate) fn campaign_plan_files(root: &Path) -> Result<Vec<(PathBuf, String)>> {
     let plans = root.join("campaign-plans");
     let files = sylvia_app::bundled_campaign_plans::bundled_plan_files(&plans)
         .map_err(|e| error(format!("bundled Plans: {}", e.message())))?;
@@ -152,7 +152,7 @@ pub fn campaign_plan_files(root: &Path) -> Result<Vec<(PathBuf, String)>> {
 }
 
 /// The declared browser assets, with containment checked before reads.
-pub fn webui_files(root: &Path) -> Result<Vec<(PathBuf, String)>> {
+pub(crate) fn webui_files(root: &Path) -> Result<Vec<(PathBuf, String)>> {
     let list = contained_data_file(root, &root.join("src-tauri/webui-data-files.json"))?;
     let names = inventory(&list, "WebUI data")?;
     if !names.iter().any(|n| util::casefold(n) == "app.html") {
@@ -165,7 +165,7 @@ pub fn webui_files(root: &Path) -> Result<Vec<(PathBuf, String)>> {
         .collect()
 }
 
-/// `json.dumps(value, indent=1) + "\n"`.
+/// JSON indented by one, with a final newline.
 fn json_indent_one(value: &Value) -> Vec<u8> {
     use serde::Serialize;
     let mut out = Vec::new();
@@ -177,7 +177,7 @@ fn json_indent_one(value: &Value) -> Vec<u8> {
 }
 
 /// Copy each file to its path under a fresh staging folder and write the marker.
-pub fn stage_resources(staging: &Path, files: &[(PathBuf, String)]) -> Result<Vec<String>> {
+pub(crate) fn stage_resources(staging: &Path, files: &[(PathBuf, String)]) -> Result<Vec<String>> {
     std::fs::create_dir(staging).context(staging.display())?;
     let mut staged = Vec::new();
     let mut seen = BTreeSet::new();
@@ -329,7 +329,7 @@ impl Workspace {
     }
 }
 
-pub fn stage_owner(root: &Path) -> Result<()> {
+pub(crate) fn stage_owner(root: &Path) -> Result<()> {
     let tauri_root = root.join("src-tauri");
     let triple = match std::env::var("TAURI_ENV_TARGET_TRIPLE") {
         Ok(value) if !value.is_empty() => value,
@@ -380,7 +380,7 @@ pub fn stage_owner(root: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     if !arguments.is_empty() {
         eprintln!("usage: cargo xtask stage-owner");
         return 2;

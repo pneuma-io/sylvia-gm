@@ -353,9 +353,9 @@ fn streams(events: &[J]) -> Vec<Vec<J>> {
 }
 
 /// A recorded `NativeCollection`.
-fn native_collection(value: &J) -> sylvia_provider::claude_native::NativeCollection {
+fn native_collection(value: &J) -> sylvia_provider::claude::transcript::NativeCollection {
     let leak = |text: &str| -> &'static str { Box::leak(text.to_owned().into_boxed_str()) };
-    sylvia_provider::claude_native::NativeCollection {
+    sylvia_provider::claude::transcript::NativeCollection {
         status: leak(value["status"].as_str().unwrap()),
         records: value["records"].as_array().cloned().unwrap_or_default(),
         reason: value["reason"].as_str().map(leak),
@@ -564,7 +564,7 @@ impl Provider for Scripted {
         let route = chunks
             .iter()
             .any(|row| row["event"] == "native_collected")
-            .then(sylvia_provider::claude_native::take_native_route)
+            .then(sylvia_provider::claude::transcript::take_native_route)
             .flatten();
         use futures_util::StreamExt as _;
         let control = self.control.lock().unwrap().clone();

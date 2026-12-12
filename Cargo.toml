@@ -15,7 +15,7 @@ members = [
     "crates/sylvia-agent",
     "crates/sylvia-owner",
     "crates/sylvia-compare",
-    # Update signing (#615): the release key file and manifest signing, for `cargo xtask` and the
+    # Update signing: the release key file and manifest signing, for `cargo xtask` and the
     # owner's tests. Nothing in it ships.
     "crates/sylvia-update-signing",
     # Maintainer tooling (`cargo xtask`, .cargo/config.toml): owner staging, release builds and
@@ -163,11 +163,12 @@ tokio-rustls = { version = "=0.26.6", default-features = false, features = ["rin
 # Tests only (lane 5's urllib comparison harness): the test-only certificate authority and
 # server certificates, made from fixed seeds inside the test, so no key is committed.
 rcgen = { version = "=0.14.10", default-features = false, features = ["ring", "pem"] }
-# Lane 4: the HTTP client for provider APIs. HTTP/1.1 only (httpx without h2), rustls with the
-# bundled webpki roots (like certifi), a cookie jar (httpx keeps one per client). Proxies come
-# from Sylvia's own port of httpx's environment rules, not reqwest's.
 # HTTP dates in `Retry-After` (sylvia-provider `retry`); already in the build through hyper.
 httpdate = "1.0"
+# Lane 4: the HTTP client for provider APIs. HTTP/1.1 only (httpx without h2), rustls with the
+# bundled webpki roots (like certifi), a cookie jar (httpx keeps one per client). Proxies are
+# reqwest's: `sylvia_provider::proxy` reads the proxy variables and, on Windows, Internet
+# Settings, and hands each URL to reqwest's own matcher (hyper-util) through `Proxy::custom`.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "cookies"] }
 # Downloads outside the providers (the desktop updater and the dictation model, #627): this
 # machine's trust, as before. Windows and macOS verify with the operating system (its chain building

@@ -8,7 +8,7 @@ use crate::error::{DomainError, DomainResult};
 use std::collections::{HashMap, HashSet};
 use sylvia_base::{json, Json};
 
-/// `(package_id, version, content_sha256)`.
+/// A package's identity: id, version and content SHA-256.
 pub type PackageIdentity = (String, String, String);
 
 /// Exact dependency semantics without package schemas or content (`PackageGraphNode`).
@@ -17,13 +17,12 @@ pub struct PackageGraphNode {
     pub identity: PackageIdentity,
     pub role: PackageRole,
     pub format_version: i64,
-    /// `content_kind` of a format-4 record, as stored (Python compares it with `==`).
+    /// `content_kind` of a format-4 record, as stored.
     pub content_kind: Option<Json>,
     pub dependencies: Vec<ExactPackageDependency>,
 }
 
 impl PackageGraphNode {
-    /// `PackageGraphNode.from_manifest(manifest)`.
     pub fn from_manifest(manifest: &PackageManifest) -> Self {
         let content_kind = (manifest.format_version == 4).then(|| {
             json::loads(&manifest.canonical_json).expect("a manifest's canonical JSON parses")["content_kind"]
@@ -184,7 +183,7 @@ pub fn resolve_exact_closure(manifests: &[PackageManifest]) -> DomainResult<Pack
     let identities = resolve_package_graph(&nodes)?;
     let mut entries = Vec::with_capacity(identities.len());
     for (order, identity) in identities.iter().enumerate() {
-        // `{item.identity: item}`: a later manifest with the same identity wins, as in Python.
+        // A later manifest with the same identity wins.
         let item = manifests
             .iter()
             .rev()

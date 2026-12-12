@@ -7,8 +7,8 @@
 //! runs on distributions that old) writes the AppImage and LINUX-BUNDLED-LIBRARIES.txt. Both then
 //! write the release layout (layout.rs) and run `check-release` over it; the build fails if any
 //! check fails. A Windows build needs `--dictation-model`, the pinned speech model's folder (it
-//! does not ship): the checks transcribe a clip with the built owner in its packaged layouts
-//! (#611). Tauri's beforeBuildCommand builds the owner and stages its resources
+//! does not ship): the checks transcribe a clip with the built owner in its packaged layouts.
+//! Tauri's beforeBuildCommand builds the owner and stages its resources
 //! (`cargo xtask stage-owner`). The work folder (Cargo target, bundling tools) is kept on
 //! failure and removed on success unless --keep-work.
 //!
@@ -47,7 +47,7 @@ const MEDIA_PLUGINS: [&str; 12] = [
     "volume",
 ];
 
-pub struct Options {
+pub(crate) struct Options {
     pub platform: &'static Platform,
     pub output: PathBuf,
     pub name_file: PathBuf,
@@ -177,7 +177,7 @@ fn tools_digest(folder: &Path) -> Result<String> {
     Ok(hex::encode(digest.finalize()))
 }
 
-pub fn build(root: &Path, options: &Options) -> Result<()> {
+pub(crate) fn build(root: &Path, options: &Options) -> Result<()> {
     let platform = options.platform;
     let version = layout::release_version(root)?;
     if platform.name == "windows" && options.dictation_model.is_none() {
@@ -353,7 +353,7 @@ pub fn build(root: &Path, options: &Options) -> Result<()> {
     Ok(())
 }
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let usage = "usage: cargo xtask build-release windows|linux --output DIR --forbidden-name-file F [--dictation-model M] \
 [--keep-work] [--allow-newer-glibc] [--qualification STATE] [--appimage-tools DIR --appimage-tools-sha256 HEX]";
     let mut platform = None;

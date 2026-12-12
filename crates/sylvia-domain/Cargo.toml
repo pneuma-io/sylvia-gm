@@ -1,6 +1,6 @@
 [package]
 name = "sylvia-domain"
-description = "Lane 1: identities, canonical formats, package locks, archive admission, content schemas"
+description = "Identities, canonical formats, package locks, archive admission, content schemas"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -21,7 +21,9 @@ libz-sys.workspace = true
 sha2.workspace = true
 hex.workspace = true
 
-[dev-dependencies]
-
 [lints]
 workspace = true
+
+[package.metadata.cargo-machete]
+# Depended on only to enable its `static` feature (see above); no code names it.
+ignored = ["libz-sys"]

@@ -1,4 +1,4 @@
-//! `ExecutionContext` from `runtime/_types.py`: the mutable context one tool invocation carries.
+//! The mutable context one tool invocation carries.
 
 use super::bridge::StateBridge;
 use crate::dice::Dice;
@@ -9,19 +9,19 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-/// A list value's shared storage (its Python identity).
+/// A list value's shared storage (its identity).
 pub type ListRef = Arc<Vec<Value>>;
 use sylvia_domain::authority::MechanicsChoiceRequest;
 
-/// Where `ctx.combat_state` lives. Python hands a tool the bridge's own combat dict, so writes
-/// through the context change state; a caller without a bridge passes its own dict.
+/// Where the context's combat state lives. A tool is handed the bridge's own combat dict, so
+/// writes through the context change state; a caller without a bridge passes its own dict.
 ///
-/// Cloning a `Combat` shares the dict, as Python shares the object: a procedure whose combat
-/// state is its own dict passes that same dict to the procedures it triggers, and their writes
-/// reach it. [`Combat::own`] makes a new dict (`dict(...)` or `{}`).
+/// Cloning a `Combat` shares the dict: a procedure whose combat state is its own dict passes
+/// that same dict to the procedures it triggers, and their writes reach it. [`Combat::own`]
+/// makes a new dict.
 #[derive(Debug, Clone)]
 pub enum Combat {
-    /// The bridge's combat dict (`state_bridge.combat_state`).
+    /// The bridge's combat dict.
     Bridge,
     /// A dict of the caller's, shared by every clone.
     Own(Arc<Mutex<Dict>>),
@@ -38,22 +38,18 @@ fn locked(map: &Mutex<Dict>) -> std::sync::MutexGuard<'_, Dict> {
     map.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// `ctx.extras`: the runtime managers and per-call bookkeeping Python keeps in a free dict.
+/// The runtime's per-call bookkeeping.
 #[derive(Debug, Clone, Default)]
 pub struct Extras {
-    /// `extras["published_result"]`.
     pub published_result: Option<Value>,
-    /// `extras["entity_parameter_names"]`.
     pub entity_parameter_names: BTreeSet<String>,
-    /// `extras["participant_parameter_names"]`.
     pub participant_parameter_names: BTreeSet<String>,
 }
 
-/// How a nested `call` runs: as the package runtime's `nested` executor (the bridge's combat
-/// state, the choice control, prepared parameters), as a procedure's `_make_nested_executor`
-/// (a copy of the combat state, no choice control), or as a player preflight's `nested`
-/// executor (`_player_preflight`: the parent's combat state itself, parameters as passed, no
-/// choice control or procedures).
+/// How a nested `call` runs: as the package runtime's nested executor (the bridge's combat
+/// state, the choice control, prepared parameters), as a procedure's nested executor (a copy
+/// of the combat state, no choice control), or as a player preflight's nested executor (the
+/// parent's combat state itself, parameters as passed, no choice control or procedures).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NestedMode {
     Package,
@@ -61,15 +57,15 @@ pub enum NestedMode {
     Preflight,
 }
 
-/// `ctx.procedure_executor`: a trigger's depth and the combat state its procedures run against.
+/// A trigger's depth and the combat state its procedures run against.
 #[derive(Debug, Clone)]
 pub struct ProcedureExecutor {
     pub depth: usize,
     pub combat: Combat,
 }
 
-/// `ChoiceResolutionControl`: the owner's authorized answer for one suspended package choice,
-/// and the answers already given earlier in the same action. Shared by every nested call.
+/// The owner's authorized answer for one suspended package choice, and the answers already
+/// given earlier in the same action. Shared by every nested call.
 #[derive(Debug)]
 pub struct ChoiceControl {
     pub choice_id: String,
@@ -80,7 +76,6 @@ pub struct ChoiceControl {
     pub replayed_answers: Cell<usize>,
 }
 
-/// `ExecutionContext`.
 pub struct ExecutionContext<'a> {
     pub params: Dict,
     pub vars: Dict,
@@ -92,20 +87,19 @@ pub struct ExecutionContext<'a> {
     pub current_tool: String,
     pub extras: Extras,
     pub budget: &'a ExecutionBudget,
-    /// The seeded roll stream (`dice`'s module state in Python).
+    /// The seeded roll stream.
     pub dice: &'a mut Dice,
-    /// `extras["mechanics_choice_resolution"]`.
+    /// The owner's answers to suspended package choices.
     pub choice: Option<&'a ChoiceControl>,
     /// Lists changed in place so far, each old list with the one that replaced it (kept alive so
     /// their addresses stay unique while the call runs).
     pub list_history: Vec<(ListRef, ListRef)>,
-    /// `ctx.procedure_executor`.
     pub procedure_executor: Option<ProcedureExecutor>,
     /// How nested calls run.
     pub nested_mode: NestedMode,
 }
 
-/// `copy.deepcopy(value)` for execution values: every container rebuilt, so nothing aliases the
+/// A deep copy of an execution value: every container rebuilt, so nothing aliases the
 /// original.
 pub fn deep_copy(value: &Value) -> Value {
     match value {
@@ -155,7 +149,7 @@ fn repoint_dict(value: &mut Value, old: &Arc<Dict>, new: &Arc<Dict>) {
     }
 }
 
-/// Point every reference to `old` at `new` (Python's aliases of a list changed in place).
+/// Point every reference to `old` at `new` (every alias of a list changed in place).
 fn repoint(value: &mut Value, old: &Arc<Vec<Value>>, new: &Arc<Vec<Value>>) {
     if !holds(value, old) {
         return;
@@ -175,7 +169,7 @@ fn repoint(value: &mut Value, old: &Arc<Vec<Value>>, new: &Arc<Vec<Value>>) {
 
 impl<'a> ExecutionContext<'a> {
     /// A list changed in place: the new contents replace `old` everywhere the context holds it,
-    /// as every Python name bound to that list object sees the change.
+    /// so every alias of that list sees the change.
     pub fn replace_list(&mut self, old: &Arc<Vec<Value>>, items: Vec<Value>) -> Arc<Vec<Value>> {
         let new = Arc::new(items);
         for map in [&mut self.params, &mut self.vars, &mut self.entities] {
@@ -211,7 +205,7 @@ impl<'a> ExecutionContext<'a> {
         current
     }
 
-    /// `ctx.combat_state`.
+    /// The combat state.
     pub fn combat_state(&self) -> Dict {
         match (&self.combat, &self.state_bridge) {
             (Combat::Own(map), _) => locked(map).clone(),
@@ -220,7 +214,7 @@ impl<'a> ExecutionContext<'a> {
         }
     }
 
-    /// `ctx.combat_state[key] = value`.
+    /// Sets one combat state field.
     pub fn set_combat(&mut self, key: &str, value: Value) {
         match (&mut self.combat, &mut self.state_bridge) {
             (Combat::Own(map), _) => {
@@ -249,9 +243,9 @@ impl<'a> ExecutionContext<'a> {
         f(&eval)
     }
 
-    /// `resolve_field(path)`: parameters (a context variable of the same name wins), context
-    /// variables, `combat.*`, `combatants` and `party_members` (through the parameters),
-    /// entity snapshots, `ruleset.*` and `definitions.*`.
+    /// Parameters (a context variable of the same name wins), context variables, `combat.*`,
+    /// `combatants` and `party_members` (through the parameters), entity snapshots, `ruleset.*`
+    /// and `definitions.*`.
     pub fn resolve_field(&self, path: &str) -> Value {
         let parts: Vec<&str> = path.split('.').collect();
         let root = parts[0];

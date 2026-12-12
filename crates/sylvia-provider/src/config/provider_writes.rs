@@ -1,10 +1,9 @@
-//! `config/provider_settings.py`, the writes (C4): saving and removing a connection, the default
-//! model and new-chat defaults, per-chat speed, the one-turn model choice, and the ChatGPT
-//! saved-model refresh.
+//! Settings writes: saving and removing a connection, the default model and new-chat defaults,
+//! per-chat speed, the one-turn model choice, and the ChatGPT saved-model refresh.
 //!
-//! Each runs under `CONFIG_LOCK` (`_serialized_settings_write`) and reads, changes and
-//! atomically rewrites the owner-local settings file. Python's `object` arguments are [`Data`]
-//! (`Data::None` where the caller passed nothing).
+//! Each runs under [`CONFIG_LOCK`] and reads, changes and atomically rewrites the owner-local
+//! settings file. Arguments are the owner request's [`Data`] (`Data::None` where it gave
+//! nothing).
 
 use super::data::from_json;
 use super::presets::{preset, Preset};
@@ -55,7 +54,7 @@ fn set(mapping: &mut Data, key: &str, value: Data) {
     }
 }
 
-/// `mapping.pop(key, None)`.
+/// Remove `key` from a mapping, returning its value.
 fn pop(mapping: &mut Data, key: &Data) -> Option<Data> {
     let pairs = mapping.as_dict_mut()?;
     let index = pairs.iter().position(|(existing, _)| data_key_eq(existing, key))?;
@@ -72,7 +71,7 @@ fn get_mut<'a>(mapping: &'a mut Data, key: &str) -> Option<&'a mut Data> {
         .map(|(_, value)| value)
 }
 
-/// `document.setdefault(key, {})`.
+/// The value under `key`, an empty mapping added first if missing.
 fn setdefault_dict<'a>(document: &'a mut Data, key: &str) -> &'a mut Data {
     if document.get_str(key).is_none() {
         set(document, key, Data::Dict(Vec::new()));
@@ -85,7 +84,7 @@ fn missing(value: &Data) -> bool {
     matches!(value, Data::None) || matches!(value, Data::Str(text) if text.is_empty())
 }
 
-/// `_optional_model_integer(value, field, minimum=...)`.
+/// A model figure of at least `minimum`, `None` when not given.
 fn optional_integer(value: &Data, field: &str, minimum: i64) -> Result<Option<i64>, ConfigFailure> {
     if missing(value) {
         return Ok(None);
@@ -98,12 +97,12 @@ fn has_control(value: &str) -> bool {
     value.chars().any(|c| (c as u32) < 32)
 }
 
-/// `_preset(preset_id)`.
+/// The shipped preset named, or the refusal.
 pub(super) fn known_preset(preset_id: &Data) -> Result<&'static Preset, ConfigFailure> {
     preset_id.as_str().and_then(preset).ok_or_else(|| config("Provider preset is unsupported"))
 }
 
-/// `_base_url(preset_id, preset, value)`. `Err` may be Python's `ValueError` from `urlsplit`.
+/// The connection's address: the preset's own unless it lets the person edit it.
 pub(super) fn base_url(preset: &Preset, value: &Data) -> Result<String, ConfigFailure> {
     let expected = preset.base_url;
     let mut candidate =
@@ -124,16 +123,14 @@ pub(super) fn base_url(preset: &Preset, value: &Data) -> Result<String, ConfigFa
     }
     match plain_base_url(&candidate) {
         Ok(()) => Ok(candidate),
-        Err(BaseUrlRefusal::Unreadable(error)) => {
-            Err(ConfigFailure::Python { class: "ValueError", message: error.0 })
-        }
+        Err(BaseUrlRefusal::Unreadable(error)) => Err(ConfigFailure::Invalid(error.0)),
         Err(BaseUrlRefusal::NotPlain) => {
             Err(config("Provider endpoint must be a plain HTTP(S) API base URL"))
         }
     }
 }
 
-/// `_display_name(value, fallback)`.
+/// The connection's display name, `fallback` when none is given.
 fn display_name(value: &Data, fallback: &str) -> Result<String, ConfigFailure> {
     let mut candidate = value.as_str().map(|value| text::strip(value).to_owned()).unwrap_or_default();
     if candidate.is_empty() {
@@ -145,7 +142,8 @@ fn display_name(value: &Data, fallback: &str) -> Result<String, ConfigFailure> {
     Ok(candidate)
 }
 
-/// `_provider_profile_id(provider_id, preset_id=..., display_name=..., base_url=..., document=...)`.
+/// The id for a connection being saved: the one given, else the preset's, else for a custom
+/// connection `custom_` and a hash of its name and address.
 fn provider_profile_id(
     provider_id: &Data,
     preset_id: &str,
@@ -171,7 +169,7 @@ fn provider_profile_id(
     Ok(identity)
 }
 
-/// `_model_text(value, field, limit)`.
+/// A model text field: trimmed, nonempty, at most `limit` characters.
 fn model_text(value: &Data, field: &str, limit: usize) -> Result<String, ConfigFailure> {
     let result = match value {
         Data::Str(text) if !text::strip(text).is_empty() => text::strip(text).to_owned(),
@@ -183,7 +181,7 @@ fn model_text(value: &Data, field: &str, limit: usize) -> Result<String, ConfigF
     Ok(result)
 }
 
-/// `_transport(value, fallback=...)`.
+/// A model's transport, `fallback` when none is given.
 fn transport(value: &Data, fallback: &str) -> Result<String, ConfigFailure> {
     let candidate = match value {
         Data::Str(text) if !text.is_empty() => text.as_str(),
@@ -195,13 +193,14 @@ fn transport(value: &Data, fallback: &str) -> Result<String, ConfigFailure> {
     Ok(candidate.to_owned())
 }
 
-/// `_HEADER_NAME.fullmatch(name)`: 1 to 80 of ``[A-Za-z0-9!#$%&'*+.^_`|~-]``.
+/// A header name: 1 to 80 of ``[A-Za-z0-9!#$%&'*+.^_`|~-]``.
 fn is_header_name(name: &str) -> bool {
     (1..=80).contains(&name.len())
         && name.chars().all(|c| c.is_ascii_alphanumeric() || "!#$%&'*+.^_`|~-".contains(c))
 }
 
-/// `_private_headers(value)`.
+/// The private headers given: a bounded mapping of valid names to text, no name twice in
+/// any case.
 pub(super) fn private_headers(value: &Data) -> Result<Vec<(String, String)>, ConfigFailure> {
     if matches!(value, Data::None) {
         return Ok(Vec::new());
@@ -249,8 +248,8 @@ fn opt_str(value: Option<&str>) -> Data {
     value.map_or(Data::None, text)
 }
 
-/// `save_provider_settings(...)`'s arguments, each as Python receives it ([`SaveProvider::default`]
-/// is every argument `None`).
+/// What [`save_provider_settings`] is asked, each field as the owner request gave it
+/// ([`SaveProvider::default`] is every field `None`).
 #[derive(Debug, Clone)]
 pub struct SaveProvider {
     pub provider_id: Data,
@@ -624,7 +623,7 @@ pub fn save_provider_settings(
     ]))
 }
 
-/// `set_default_model_settings(config_path, provider_id=..., model_id=...)`.
+/// Save the default model.
 pub fn set_default_model_settings(
     sources: ConfigSources<'_>,
     config_path: &Path,
@@ -847,7 +846,7 @@ pub fn refresh_subscription_reasoning(
             &Advertised::from_data(advertised.get_str("supported_reasoning_efforts")),
             suggested_from_data(advertised.get_str("default_reasoning_effort")),
         )
-        .map_err(|message| ConfigFailure::Python { class: "ValueError", message })?;
+        .map_err(ConfigFailure::Invalid)?;
         let tiers =
             speed_options(&AdvertisedTiers::from_data(advertised.get_str("service_tiers"))).unwrap_or(None);
         let projected: Result<Vec<Data>, ConfigFailure> =

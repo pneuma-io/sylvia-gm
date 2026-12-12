@@ -1,7 +1,6 @@
-//! Running a Ruleset's tools: `runtime/_tool_executor.py`, `_effect_executor.py`,
-//! `_template_resolver.py`, `_types.py`'s `ExecutionContext` and `ToolResult`, and the
-//! in-memory state bridge (`AuthorityMemoryStateBridge`). A mechanic reads an in-memory view of
-//! state and returns proposed changes; nothing here touches storage.
+//! Running a Ruleset's tools: the tool executor, the effect handlers, templates, the
+//! execution context and tool result, and the in-memory state bridge. A mechanic reads an
+//! in-memory view of state and returns proposed changes; nothing here touches storage.
 
 pub mod aoe;
 pub mod bridge;

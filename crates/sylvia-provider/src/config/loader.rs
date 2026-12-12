@@ -1,13 +1,11 @@
-//! `config/loader.py`: `load_config` and the frozen configuration model.
+//! [`load_config`] and the configuration model.
 //!
 //! Load order (last wins): the shipped defaults (`config/config.yaml`), the owner-local user
-//! file, then `SYLVIA_GM_` environment overrides. Every Sylvia caller passes
-//! `load_dotenv_file=False, decrypt_credentials=False`, which is the path ported here: no
-//! `.env` file is read, and protected credentials stay sealed until
-//! [`provider_credentials`] opens the one selected connection.
+//! file, then `SYLVIA_GM_` environment overrides. No `.env` file is read, and protected
+//! credentials stay sealed until [`provider_credentials`] opens the one selected connection.
 //!
-//! The model is validated as pydantic 2 validates it in lax mode: text fields take `str` (or
-//! UTF-8 `bytes`), booleans take `bool`, `0`/`1`, `0.0`/`1.0` and the words
+//! The model is read leniently, as 0.4.1 read it: text fields take text (or UTF-8 bytes),
+//! booleans take `bool`, `0`/`1`, `0.0`/`1.0` and the words
 //! `0 off f false n no 1 on t true y yes` in any case, lists take a list, tuple or set, and
 //! unknown fields are ignored. Any failure is the one `ConfigError`.
 
@@ -42,7 +40,7 @@ impl std::fmt::Debug for Secret {
     }
 }
 
-/// `AppConfig`.
+/// The `app` section.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AppConfig {
     pub name: String,
@@ -51,7 +49,7 @@ pub struct AppConfig {
     pub campaigns_dir: String,
 }
 
-/// `LoggingConfig`.
+/// The `logging` section.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LoggingConfig {
     pub level: String,
@@ -76,14 +74,14 @@ pub struct ProviderDef {
     pub models: Vec<Data>,
 }
 
-/// `RulesetConfig`.
+/// The `ruleset` section.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RulesetConfig {
     pub default: String,
     pub path: String,
 }
 
-/// `TTSConfig`.
+/// The `tts` section.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TtsConfig {
     pub provider: String,
@@ -92,7 +90,7 @@ pub struct TtsConfig {
     pub voices: Vec<(String, String)>,
 }
 
-/// `SylviaGMConfig`.
+/// The whole configuration.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SylviaGMConfig {
     pub app: AppConfig,
@@ -112,7 +110,7 @@ impl SylviaGMConfig {
 
 // ── Lax validation ────────────────────────────────────────────────────────────────────────
 
-/// A validation failure; pydantic's details are never shown.
+/// A validation failure; its details are never shown.
 struct Invalid;
 
 type Valid<T> = Result<T, Invalid>;
@@ -165,7 +163,7 @@ fn lax_dict<T>(value: &Data, item: impl Fn(&Data) -> Valid<T>) -> Valid<Vec<(Str
     Ok(out)
 }
 
-/// `list[dict[str, Any]]`.
+/// A list of mappings with text keys.
 fn lax_model_rows(value: &Data) -> Valid<Vec<Data>> {
     let items = match value {
         Data::List(items) | Data::Tuple(items) | Data::Set(items) => items,
@@ -278,7 +276,7 @@ fn sylvia_config(document: &Data) -> Valid<SylviaGMConfig> {
         return Err(Invalid);
     }
     let fields = Fields(pairs);
-    // A field given as None fails, as a model or dict field does in pydantic.
+    // A section given as None fails.
     let present = |name: &str| fields.get(name);
     Ok(SylviaGMConfig {
         app: app_config(present("app"))?,
@@ -291,23 +289,21 @@ fn sylvia_config(document: &Data) -> Valid<SylviaGMConfig> {
 
 // ── Loading ───────────────────────────────────────────────────────────────────────────────
 
-/// `_load_yaml(path)`: a YAML file read as a text stream, `{}` for an empty file.
+/// A YAML file's mapping, an empty one for an empty file.
 fn load_yaml_file(path: &Path) -> Result<Data, ConfigFailure> {
     let shown = path.display().to_string();
     let bytes = std::fs::read(path).map_err(|error| match error.kind() {
-        std::io::ErrorKind::NotFound => ConfigFailure::python(
-            "FileNotFoundError",
-            format!("[Errno 2] No such file or directory: {}", sylvia_base::text::repr(&shown)),
-        ),
-        _ => ConfigFailure::python("OSError", error.to_string()),
+        std::io::ErrorKind::NotFound => ConfigFailure::Missing(format!(
+            "[Errno 2] No such file or directory: {}",
+            sylvia_base::text::repr(&shown)
+        )),
+        _ => ConfigFailure::Unreadable(error.to_string()),
     })?;
-    let text =
-        yaml::read_text(&bytes).map_err(|message| ConfigFailure::python("UnicodeDecodeError", message))?;
-    let loaded = yaml::safe_load_stream(&text, &shown)
-        .map_err(|error| ConfigFailure::python(error.class_name(), error.to_string()))?;
+    let text = yaml::read_text(&bytes).map_err(ConfigFailure::NotUtf8File)?;
+    let loaded = yaml::safe_load_stream(&text, &shown).map_err(ConfigFailure::Yaml)?;
     let data = loaded
         .to_data()
-        .map_err(|_| ConfigFailure::python("RecursionError", "maximum recursion depth exceeded"))?;
+        .map_err(|_| ConfigFailure::SelfContaining("maximum recursion depth exceeded".into()))?;
     match data {
         None | Some(Data::None) => Ok(Data::Dict(Vec::new())),
         Some(document @ Data::Dict(_)) => Ok(document),
@@ -331,9 +327,9 @@ fn assign(pairs: &mut Vec<(Data, Data)>, name: &str, value: Data) {
     }
 }
 
-/// `_DEFAULT_CONFIG_PATH`: the shipped defaults. A packaged app keeps them in
-/// `config/config.yaml` of its staged resources folder ([`sylvia_base::resources`], Python's
-/// bundle folder), or beside the executable; a checkout has them at its root.
+/// The shipped defaults. A packaged app keeps them in `config/config.yaml` of its staged
+/// resources folder ([`sylvia_base::resources`]) or beside the executable; a checkout has them
+/// at its root.
 pub fn default_config_path() -> PathBuf {
     let staged = sylvia_base::resources::packaged_root()
         .map(|root| root.join("config").join("config.yaml"))
@@ -361,9 +357,8 @@ fn unstaged_config_path() -> PathBuf {
     sylvia_base::resources::expected_root().join("config").join("config.yaml")
 }
 
-/// `load_config(user_config_path, load_dotenv_file=False, decrypt_credentials=False)`.
-///
-/// `default_config` is the shipped `config/config.yaml`; `env` is `os.environ`.
+/// The configuration: `default_config` (the shipped `config/config.yaml`), then the user file,
+/// then `${VAR}` references and `SYLVIA_GM_` overrides from `env`.
 pub fn load_config(
     default_config: &Path,
     user_config_path: Option<&Path>,
@@ -390,10 +385,9 @@ pub fn load_config(
     if providers_present && merged.get(&providers_key).and_then(Data::as_dict).is_none() {
         return Err(ConfigFailure::config("Provider settings must contain a mapping"));
     }
-    let environment_providers = apply_env_overrides(&Data::Dict(Vec::new()), env, "SYLVIA_GM_")?
-        .get(&providers_key)
-        .cloned()
-        .unwrap_or(Data::Dict(Vec::new()));
+    // The `SYLVIA_GM_PROVIDERS__…` overrides alone, for the credentials they replace.
+    let environment_providers =
+        apply_env_overrides(&Data::Dict(Vec::new()), env, "SYLVIA_GM_")?.get_str("providers").cloned();
     if providers_present {
         let pairs = merged.as_dict_mut().expect("a mapping");
         let providers =
@@ -409,20 +403,11 @@ pub fn load_config(
             };
             assign(fields, "api_key", Data::Str(String::new()));
             assign(fields, "headers", Data::Dict(Vec::new()));
-            let environment = match &environment_providers {
-                Data::Dict(_) => {
-                    environment_providers.get(provider_id).cloned().unwrap_or(Data::Dict(Vec::new()))
-                }
-                _ => Data::Dict(Vec::new()),
-            };
-            let mut overrides: Vec<(Data, Data)> = Vec::new();
-            if environment.as_dict().is_some() {
-                for name in ["api_key", "headers"] {
-                    if let Some(value) = environment.get_str(name) {
-                        overrides.push((str_key(name), value.clone()));
-                    }
-                }
-            }
+            let environment = environment_providers.as_ref().and_then(|providers| providers.get(provider_id));
+            let overrides: Vec<(Data, Data)> = ["api_key", "headers"]
+                .into_iter()
+                .filter_map(|name| Some((str_key(name), environment?.get_str(name)?.clone())))
+                .collect();
             let overrides = Data::Dict(overrides);
             let key_ok = overrides.get_str("api_key").is_none_or(|value| matches!(value, Data::Str(_)));
             let headers_ok = overrides.get_str("headers").is_none_or(|value| {
@@ -467,7 +452,7 @@ pub fn provider_credentials(
         let (mut key, mut headers) = unprotect_credentials(seal, &envelope, true, env)?;
         if let Some(overrides) = &definition.credential_overrides {
             let overrides = sylvia_base::json::loads(overrides.expose())
-                .map_err(|error| ConfigFailure::python("JSONDecodeError", error.to_string()))
+                .map_err(|error| ConfigFailure::NotJson(error.to_string()))
                 .and_then(|json| from_json(&json))?;
             if let Some(Data::Str(text)) = overrides.get_str("api_key") {
                 key = text.clone();

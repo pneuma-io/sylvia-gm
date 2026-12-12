@@ -1,6 +1,5 @@
-//! `os.startfile(url)` as `webbrowser.WindowsDefault.open` calls it: `ShellExecuteW` with no
-//! verb, no parameters and no folder, shown normally. A result above 32 is success; anything
-//! else is the `OSError` Python turns into `False`.
+//! `ShellExecuteW` with no verb, no parameters and no folder, shown normally. A result above 32
+//! is success; anything else means no browser was started.
 //!
 //! The only unsafe code is the inner `ffi` module (approved under rule 9 of
 //! `docs/rust-port/README.md`).
@@ -34,11 +33,11 @@ mod ffi {
     }
 }
 
-/// The address as `os.startfile` passes it: UTF-16 and NUL-terminated. An interior NUL is
-/// Python's `ValueError("embedded null character")`.
+/// The address as UTF-16, NUL-terminated. An interior NUL is refused (`embedded null
+/// character`).
 fn wide(url: &str) -> Result<Vec<u16>, ConfigFailure> {
     if url.contains('\0') {
-        return Err(ConfigFailure::python("ValueError", "embedded null character"));
+        return Err(ConfigFailure::Invalid("embedded null character".into()));
     }
     Ok(url.encode_utf16().chain(std::iter::once(0)).collect())
 }

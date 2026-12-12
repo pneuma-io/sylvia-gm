@@ -4,25 +4,23 @@
 //! characters, and the set of a list holding a list or object fails; `.get` on a value that is
 //! not an object fails. Where a parser recovers from one of those failures, or reports it as an
 //! internal error, it does so at the same point as 0.4.1, so these helpers return
-//! [`ValueFault`] instead of guessing. Each function is named after the Python operator it
-//! matches (`py_eq` is `==`, `py_in` is `in`), since the record formats were defined by it.
+//! [`ValueFault`] instead of guessing. Each function is named after the operator of the
+//! language that defined the record formats (`py_eq` is `==`, `py_in` is `in`).
 
 use sylvia_base::Json;
 
-/// The exception a Python operator would raise.
+/// The fault an operator reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ValueFault {
-    /// `KeyError`.
     Key,
     /// `TypeError` (unhashable, not subscriptable, not iterable).
     Type,
     /// `AttributeError` (for example `.get` on a `list`).
     Attribute,
-    /// `IndexError`.
     Index,
 }
 
-/// Python `a == b` for JSON values: booleans are the integers 0 and 1, integers equal floats
+/// `a == b` for JSON values: booleans are the integers 0 and 1, integers equal floats of the
 /// of the same value, containers compare element-wise and `dict` order does not matter.
 pub fn py_eq(a: &Json, b: &Json) -> bool {
     match (numeric(a), numeric(b)) {
@@ -42,7 +40,7 @@ pub fn py_eq(a: &Json, b: &Json) -> bool {
     }
 }
 
-/// A JSON number or boolean as the number Python compares with `==`.
+/// A JSON number or boolean as the number `==` compares.
 fn numeric(value: &Json) -> Option<NumericValue> {
     match value {
         Json::Bool(flag) => Some(NumericValue::Int(i128::from(*flag))),
@@ -55,7 +53,7 @@ fn numeric(value: &Json) -> Option<NumericValue> {
     }
 }
 
-/// A number as Python compares it: exact for integers, IEEE for floats, and exact between the
+/// A number as `==` compares it: exact for integers, IEEE for floats, and exact between the
 /// two (an integer equals a float only when the float is exactly that integer).
 #[derive(Debug, Clone, Copy)]
 enum NumericValue {
@@ -76,7 +74,7 @@ impl PartialEq for NumericValue {
     }
 }
 
-/// Python's ordering of two numbers (`int` or `float`, never `bool`), exact between the two.
+/// The ordering of two numbers (integer or float, never boolean), exact between the two.
 /// `None` unless both are numbers.
 pub fn py_number_cmp(a: &Json, b: &Json) -> Option<std::cmp::Ordering> {
     let (Json::Number(_), Json::Number(_)) = (a, b) else { return None };
@@ -104,12 +102,12 @@ fn int_float(int: i128, float: f64) -> std::cmp::Ordering {
     }
 }
 
-/// `data.decode("utf-8")`: the text, or the `str(UnicodeDecodeError)` Python gives.
+/// The bytes as UTF-8 text, or the decoding error's message.
 pub fn py_utf8_decode(data: &[u8]) -> Result<String, String> {
     sylvia_base::text::utf8_decode(data)
 }
 
-/// `repr(data)` for Python `bytes`.
+/// The `repr` of a byte string: `b'...'` with escapes.
 pub fn py_bytes_repr(data: &[u8]) -> String {
     let quote = if data.contains(&b'\'') && !data.contains(&b'"') { '"' } else { '\'' };
     let mut out = String::from("b");
@@ -145,7 +143,7 @@ pub fn py_type_name(value: &Json) -> &'static str {
     }
 }
 
-/// The `TypeError` Python raises when hashing `value` (for `set()` or a set membership test).
+/// The `TypeError` hashing `value` reports (for a set or a set membership test).
 pub fn py_unhashable(value: &Json) -> crate::error::DomainError {
     crate::error::DomainError::type_error(format!("unhashable type: '{}'", py_type_name(value)))
 }
@@ -176,7 +174,7 @@ pub fn py_iter(value: &Json) -> crate::error::DomainResult<Vec<Json>> {
     }
 }
 
-/// `value.get(key)`, with Python's `AttributeError` for a value that is not a `dict`.
+/// `value.get(key)`, with an `AttributeError` for a value that is not an object.
 pub fn py_get_attr<'a>(value: &'a Json, key: &str) -> crate::error::DomainResult<Option<&'a Json>> {
     match value {
         Json::Object(map) => Ok(map.get(key)),
@@ -187,7 +185,7 @@ pub fn py_get_attr<'a>(value: &'a Json, key: &str) -> crate::error::DomainResult
     }
 }
 
-/// `value[key]` with a `str` key, with Python's `KeyError` or `TypeError` and its text.
+/// `value[key]` with a text key, with the `KeyError` or `TypeError` and its text.
 pub fn py_item<'a>(value: &'a Json, key: &str) -> crate::error::DomainResult<&'a Json> {
     use crate::error::DomainError;
     match value {
@@ -202,7 +200,7 @@ pub fn py_item<'a>(value: &'a Json, key: &str) -> crate::error::DomainResult<&'a
     }
 }
 
-/// `value[-1]`, with Python's `IndexError`, `KeyError` or `TypeError` and its text.
+/// `value[-1]`, with the `IndexError`, `KeyError` or `TypeError` and its text.
 pub fn py_last(value: &Json) -> crate::error::DomainResult<Json> {
     use crate::error::DomainError;
     match value {
@@ -222,7 +220,7 @@ pub fn py_last(value: &Json) -> crate::error::DomainResult<Json> {
     }
 }
 
-/// `item in container`, with the `TypeError` Python raises and its text.
+/// `item in container`, with the `TypeError` and its text.
 pub fn py_contains(item: &Json, container: &Json) -> crate::error::DomainResult<bool> {
     use crate::error::DomainError;
     match container {
@@ -254,7 +252,7 @@ pub fn py_require_hashable(value: &Json) -> crate::error::DomainResult<()> {
     }
 }
 
-/// `bool(value)`.
+/// Truthiness: `null`, `false`, a number equal to 0, and empty text, lists and objects are false.
 pub fn py_truthy(value: &Json) -> bool {
     match value {
         Json::Null => false,
@@ -266,7 +264,7 @@ pub fn py_truthy(value: &Json) -> bool {
     }
 }
 
-/// Whether `value` is hashable in Python (`list` and `dict` are not).
+/// Whether `value` is hashable (a list or object is not).
 pub fn py_hashable(value: &Json) -> bool {
     !matches!(value, Json::Array(_) | Json::Object(_))
 }
@@ -300,7 +298,6 @@ pub fn py_set_equals(value: &Json, names: &[&str]) -> Result<bool, ValueFault> {
         && names.iter().all(|name| members.iter().any(|member| member.as_str() == Some(*name))))
 }
 
-/// `item in container`.
 pub fn py_in(item: &Json, container: &Json) -> Result<bool, ValueFault> {
     match container {
         Json::Object(map) => {
@@ -335,7 +332,7 @@ pub fn py_index<'a>(value: &'a Json, key: &str) -> Result<&'a Json, ValueFault> 
     }
 }
 
-/// `container[key]` for any JSON key, as Python subscripts a `dict` or a `list`.
+/// `container[key]` for any JSON key, as an object or a list is subscripted.
 ///
 /// A `list` takes an integer (or boolean) index, negative from the end. Subscripting text or
 /// a scalar is refused as a `TypeError`: no caller relies on indexing text.

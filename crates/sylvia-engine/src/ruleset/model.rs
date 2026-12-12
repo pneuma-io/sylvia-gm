@@ -1,41 +1,39 @@
-//! `ruleset/schema.py` (`RulesetFile.model_validate`, pydantic 2 in lax mode) and
-//! `ruleset/validator.py` (`RulesetFile.validate`), over the JSON a package runtime holds once
-//! its shape is checked.
+//! The Ruleset model check over the JSON a package runtime holds once its shape is checked:
+//! whether the document converts to the model (pydantic 2's lax mode, which the recorded
+//! vectors come from) and whether the model's own validation reports an error.
 //!
-//! The package runtime asks two questions: does pydantic accept the document, and does
-//! `validate()` report an issue of severity `error`. Only those answers are kept here; the
-//! coerced model itself is not needed. Pydantic's lax conversions are reproduced for the JSON
-//! inputs that can reach it (`coerce_*`, checked value by value against pydantic in the vectors).
+//! Only those two answers are kept here; the converted model itself is not needed. The lax
+//! conversions are reproduced for the JSON inputs that can reach them (`coerce_*`, checked value
+//! by value in the vectors).
 //!
-//! `validate()` can report an error for three things only: a skill naming an undefined ability,
-//! two skills with the same lower-case name, and two conditions with the same lower-case name.
-//! Its modifier-formula check imports `sylvia_gm.core.expression_eval`, which the snapshot does
-//! not have, so it never runs.
+//! The model's validation can report an error for three things only: a skill naming an
+//! undefined ability, two skills with the same lower-case name, and two conditions with the
+//! same lower-case name. Its modifier-formula check never runs.
 
 use sylvia_base::{Json, JsonMap};
 
-/// Why `RulesetFile.model_validate` refused, or the error `validate()` found.
+/// Why the model conversion refused, or the error the model's validation found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelRefusal {
-    /// `pydantic.ValidationError`.
+    /// The document does not convert.
     Invalid,
-    /// `any(issue.severity == "error" for issue in model.validate())`.
+    /// The model's validation reported an error.
     CrossReference,
 }
 
-// ── Pydantic's lax conversions ─────────────────────────────────────────────────────────────
+// ── Lax conversions ────────────────────────────────────────────────────────────────────────
 
-/// `str`: only a string.
+/// Text: only a string.
 pub fn coerce_str(value: &Json) -> Option<&str> {
     value.as_str()
 }
 
-/// `bool`: a bool, the numbers 0 and 1, or one of pydantic's words in any case (untrimmed).
+/// A bool: a bool, the numbers 0 and 1, or one of the accepted words in any case (untrimmed).
 pub fn coerce_bool(value: &Json) -> Option<bool> {
     match value {
         Json::Bool(flag) => Some(*flag),
         Json::Number(number) => {
-            // `-0.0 == 0.0`, as pydantic accepts it.
+            // `-0.0 == 0.0`, so it is accepted.
             let x = number.as_f64()?;
             if x == 0.0 {
                 Some(false)
@@ -54,7 +52,7 @@ pub fn coerce_bool(value: &Json) -> Option<bool> {
     }
 }
 
-/// An integer of any size, as pydantic's `int` produces it, ordered as Python orders `int`s.
+/// An integer of any size, as the lax `int` conversion produces it, ordered by value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PyInt {
     negative: bool,
@@ -78,7 +76,7 @@ impl PyInt {
 }
 
 impl std::fmt::Display for PyInt {
-    /// `str(int)`.
+    /// The decimal text.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.negative {
             f.write_str("-")?;
@@ -107,9 +105,9 @@ impl PartialOrd for PyInt {
     }
 }
 
-/// `int`: a bool, an integer, a whole finite float inside `i64`, or a string that is (after
-/// Rust's `str::trim`, which pydantic uses) an optional sign, digits with single underscores
-/// between them, and an optional `.` followed by zeros only.
+/// An integer: a bool, an integer, a whole finite float inside `i64`, or a string that is
+/// (after `str::trim`) an optional sign, digits with single underscores between them, and an
+/// optional `.` followed by zeros only.
 pub fn coerce_int(value: &Json) -> Option<PyInt> {
     match value {
         Json::Bool(flag) => Some(PyInt::from_i128(i128::from(*flag))),
@@ -121,7 +119,7 @@ pub fn coerce_int(value: &Json) -> Option<PyInt> {
                 return Some(PyInt::from_i128(i128::from(int)));
             }
             let x = number.as_f64()?;
-            // Pydantic converts a float only when it is whole and strictly inside +-2**63.
+            // A float converts only when it is whole and strictly inside +-2**63.
             const BOUND: f64 = 9.223_372_036_854_776e18;
             if x.is_finite() && x.fract() == 0.0 && -BOUND < x && x < BOUND {
                 Some(PyInt::from_i128(x as i128))
@@ -174,8 +172,8 @@ fn underscored_digits(text: &str) -> Option<String> {
     Some(digits)
 }
 
-/// `int | float | None` (smart union): `None`, a bool, any number, or a string that `int`
-/// accepts or that pydantic reads as a float.
+/// `int | float | None` (a smart union): `None`, a bool, any number, or a string that the
+/// integer conversion accepts or that reads as a float.
 pub fn coerce_int_or_float_or_none(value: &Json) -> bool {
     match value {
         Json::Null | Json::Bool(_) | Json::Number(_) => true,
@@ -184,7 +182,7 @@ pub fn coerce_int_or_float_or_none(value: &Json) -> bool {
     }
 }
 
-/// Pydantic's float from text: Rust's `f64` syntax (`inf`, `infinity` and `nan` in any case),
+/// A float from text: `f64` syntax (`inf`, `infinity` and `nan` in any case),
 /// with underscores removed where each one follows a digit or a sign and precedes a digit
 /// (`+_1` and `1e5_0` are read, `_1`, `1_` and `1__0` are not).
 fn float_text(text: &str) -> bool {
@@ -208,7 +206,7 @@ fn float_text(text: &str) -> bool {
 
 // ── The models ─────────────────────────────────────────────────────────────────────────────
 
-/// A model field's check: `true` when pydantic accepts the value.
+/// A model field's check: `true` when the conversion accepts the value.
 type Check = fn(&Json) -> bool;
 
 fn is_str(value: &Json) -> bool {
@@ -240,7 +238,7 @@ fn is_optional_object(value: &Json) -> bool {
 }
 
 /// One model: required fields, optional fields, each with its check. Unknown fields are
-/// ignored (pydantic's default) or kept (`extra="allow"`); neither refuses.
+/// ignored or kept; neither refuses.
 fn model<'a>(value: &'a Json, required: &[(&str, Check)], optional: &[(&str, Check)]) -> Option<&'a JsonMap> {
     let Json::Object(object) = value else {
         return None;
@@ -268,7 +266,7 @@ fn meta(value: &Json) -> bool {
     ) else {
         return false;
     };
-    // `re.match(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", id)`; `$` also matches before a final newline.
+    // `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`; `$` also matches before a final newline.
     let id = object["id"].as_str().unwrap_or_default();
     let id = id.strip_suffix('\n').unwrap_or(id);
     let mut chars = id.chars();
@@ -323,7 +321,7 @@ fn ability(value: &Json) -> bool {
     };
     let one = PyInt::from_i128(1);
     let hundred = PyInt::from_i128(100);
-    // `default_min: int | None = Field(ge=1)`; a refused value is absent from `info.data`.
+    // A positive integer or absent; a refused value is absent from the later checks.
     let minimum = match object.get("default_min") {
         None | Some(Json::Null) => None,
         Some(value) => match coerce_int(value) {
@@ -334,7 +332,7 @@ fn ability(value: &Json) -> bool {
     match object.get("default_max") {
         None | Some(Json::Null) => true,
         Some(value) => match coerce_int(value) {
-            // `le=100`, then `min_less_than_max`.
+            // At most 100, then the minimum must be less than the maximum.
             Some(int) if int <= hundred => minimum.is_none_or(|minimum| minimum < int),
             _ => false,
         },
@@ -426,7 +424,7 @@ fn dict_of(value: &Json, item: Check) -> bool {
     matches!(value, Json::Object(object) if object.values().all(item))
 }
 
-/// `RulesetFile.model_validate(raw)` and then `validate()`'s errors.
+/// The model conversion, then the model validation's errors.
 pub fn check_ruleset_file(raw: &Json) -> Result<(), ModelRefusal> {
     let accepted = model(
         raw,
