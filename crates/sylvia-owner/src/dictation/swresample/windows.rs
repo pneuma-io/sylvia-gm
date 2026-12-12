@@ -25,11 +25,8 @@ use windows_sys::Win32::System::LibraryLoader::{
 /// The library's file name in the shipped LGPL build.
 pub const LIBRARY: &str = "swresample-6.dll";
 
-/// `AV_SAMPLE_FMT_S16`.
 const AV_SAMPLE_FMT_S16: c_int = 1;
-/// `AV_CHANNEL_ORDER_NATIVE`.
 const AV_CHANNEL_ORDER_NATIVE: c_int = 1;
-/// `AV_CH_FRONT_CENTER`.
 const AV_CH_FRONT_CENTER: u64 = 0x4;
 
 /// FFmpeg 8's `AVChannelLayout`: `enum AVChannelOrder order; int nb_channels; union { uint64_t
@@ -47,7 +44,6 @@ const _: () = assert!(std::mem::size_of::<AVChannelLayout>() == 24);
 const _: () = assert!(std::mem::align_of::<AVChannelLayout>() == 8);
 
 impl AVChannelLayout {
-    /// `AV_CHANNEL_LAYOUT_MONO`.
     fn mono() -> Self {
         Self {
             order: AV_CHANNEL_ORDER_NATIVE,
