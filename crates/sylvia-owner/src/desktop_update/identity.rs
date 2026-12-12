@@ -1,11 +1,11 @@
-//! `application/desktop_update/identity.py`: the packaged owner's public identity, reported
-//! before any storage, provider or migration is opened (`--desktop-update-identity`).
+//! The packaged owner's public identity, reported before any storage, provider or migration
+//! is opened (`--desktop-update-identity`).
 
 use super::checkpoint::STORAGE_COMPATIBILITY;
 use super::manifest::APP_VERSION;
 use sylvia_base::{Json, JsonMap};
 
-/// `platform.machine()` mapped as Python maps it.
+/// The machine architecture as the release names it.
 fn architecture() -> &'static str {
     match std::env::consts::ARCH {
         "x86_64" => "x86_64",
@@ -22,7 +22,6 @@ fn system() -> &'static str {
     }
 }
 
-/// `runtime_identity()`.
 pub fn runtime_identity() -> Json {
     let mut identity = JsonMap::new();
     identity.insert("format_version".into(), 1.into());
@@ -39,8 +38,7 @@ pub fn runtime_target() -> String {
     format!("{}-{}", system(), architecture())
 }
 
-/// `main()`: `print(json.dumps(runtime_identity(), separators=(",", ":")))`. Python's
-/// standard output writes `\r\n` for the newline on Windows.
+/// The runtime identity as one compact JSON line, ending `\r\n` on Windows.
 pub fn identity_line() -> String {
     let mut line = sylvia_base::json::dumps(&runtime_identity(), sylvia_base::json::Dump::WIRE);
     line.push_str(if cfg!(windows) { "\r\n" } else { "\n" });

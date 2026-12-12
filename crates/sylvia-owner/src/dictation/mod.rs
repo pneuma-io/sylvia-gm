@@ -1,13 +1,11 @@
-//! Local dictation: `sylvia_gm/local_dictation.py`.
+//! Local dictation.
 //!
 //! The verified model cache and its download, the recogniser's segment gate, the input-device
 //! list and the bounded in-memory recording. The speech engine, the audio library and the
-//! network sit behind traits ([`ModelFactory`], [`Sound`], [`Fetch`]), the parts of Python's
-//! `faster_whisper`, `sounddevice` and `urllib` this file calls. A build without them behaves
-//! as Python's owner does where the PyInstaller build excludes the speech runtime (everywhere
-//! but Windows): [`Absent`].
+//! network sit behind traits ([`ModelFactory`], [`Sound`], [`Fetch`]). A build without the
+//! speech runtime (everywhere but Windows) uses [`Absent`].
 //!
-//! [`worker`] is `local_dictation_process.py`, the line protocol the desktop drives.
+//! [`worker`] is the line protocol the desktop drives.
 
 pub mod audio;
 pub mod download;
@@ -56,21 +54,18 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use sylvia_base::Json;
 
-/// `MODEL_ID`.
 pub const MODEL_ID: &str = "Systran/faster-whisper-base";
-/// `MODEL_REVISION`.
 pub const MODEL_REVISION: &str = "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66";
-/// `MODEL_FILES`: name, size and SHA-256, in Python's order.
+/// The model files: name, size and SHA-256.
 pub const MODEL_FILES: [(&str, u64, &str); 4] = [
     ("config.json", 2309, "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a"),
     ("model.bin", 145_217_532, "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9"),
     ("tokenizer.json", 2_203_239, "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"),
     ("vocabulary.txt", 459_861, "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"),
 ];
-/// `MAX_SECONDS`.
 pub const MAX_SECONDS: i64 = 120;
 
-/// How a Python call in this file ends when it does not return.
+/// How a call into the speech runtime ends when it does not return.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Failure {
     /// `SpeechError(code)`: a renderer-known code.
@@ -89,7 +84,7 @@ impl Failure {
     }
 }
 
-/// An exception a library call raised, whatever its class; the caller maps it as Python does.
+/// A failure a library call raised, whatever its kind; the caller maps it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Raised;
 
@@ -113,13 +108,12 @@ impl ModelSpec {
         Self { files: MODEL_FILES.iter().map(|(n, s, h)| ((*n).to_string(), *s, (*h).to_string())).collect() }
     }
 
-    /// `sum(size for size, _ in MODEL_FILES.values())`.
     pub fn download_bytes(&self) -> u64 {
         self.files.iter().map(|(_, size, _)| size).sum()
     }
 }
 
-/// `_verified(path, expected)`: a regular file (not a link) of the expected size and digest.
+/// A regular file (not a link) of the expected size and digest.
 fn verified(path: &Path, size: u64, digest: &str) -> bool {
     let Ok(metadata) = fs::symlink_metadata(path) else { return false };
     if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() != size {
@@ -139,7 +133,6 @@ fn verified(path: &Path, size: u64, digest: &str) -> bool {
     hex::encode(hasher.finalize()) == digest
 }
 
-/// `model_ready(directory)`.
 pub fn model_ready(directory: &Path, spec: &ModelSpec) -> bool {
     spec.files.iter().all(|(name, size, digest)| verified(&directory.join(name), *size, digest))
 }
@@ -159,7 +152,6 @@ pub trait Response {
     fn read(&mut self, limit: usize) -> Result<Vec<u8>, FetchError>;
 }
 
-/// `urllib.request.urlopen(Request(url, headers={"User-Agent": ...}), timeout=...)`.
 pub trait Fetch {
     /// Open one fixed model-file address.
     fn open(&mut self, url: &str, user_agent: &str, timeout_s: u64) -> Result<Box<dyn Response>, FetchError>;
@@ -181,7 +173,7 @@ impl Fetch for NoNetwork {
     }
 }
 
-/// `_download_lock(directory)`: an OS-owned lock, released when the file closes.
+/// An OS-owned lock, released when the file closes.
 fn download_lock(directory: &Path) -> Outcome<File> {
     fs::create_dir_all(directory).map_err(|_| Failure::Speech("download"))?;
     let mut lock = OpenOptions::new()
@@ -278,7 +270,7 @@ fn download_one(
 pub struct LoadOptions;
 
 impl LoadOptions {
-    /// Python's keyword arguments, in order.
+    /// The load options as recorded, in order.
     pub fn to_json() -> Json {
         serde_json::json!({
             "device": "cpu", "compute_type": "int8", "cpu_threads": 2, "num_workers": 1,
@@ -295,7 +287,7 @@ pub struct DecodeOptions {
 }
 
 impl DecodeOptions {
-    /// Python's options dictionary, in its insertion order.
+    /// The transcription options as recorded, in order.
     pub fn to_json(&self) -> Json {
         let mut options = serde_json::json!({
             "beam_size": 5,
@@ -315,11 +307,8 @@ impl DecodeOptions {
 /// One decoded segment.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Segment {
-    /// `segment.text`.
     pub text: String,
-    /// `segment.no_speech_prob`.
     pub no_speech_prob: f64,
-    /// `segment.avg_logprob`.
     pub avg_logprob: f64,
 }
 
@@ -328,15 +317,14 @@ pub type Segments<'a> = Box<dyn Iterator<Item = Result<Segment, Raised>> + 'a>;
 
 /// A loaded `WhisperModel`.
 pub trait Model {
-    /// `language in model.supported_languages`.
     fn supports(&self, language: &str) -> bool;
     /// `model.transcribe(audio, **options)`; `Err` is an exception raised by the call itself.
     fn transcribe<'a>(&'a mut self, audio: &'a [u8], options: &DecodeOptions)
         -> Result<Segments<'a>, Raised>;
 }
 
-/// `WhisperModel(str(directory), **LoadOptions)`; `Err` is any exception, including a failed
-/// `from faster_whisper import WhisperModel`.
+/// Builds the speech model from its folder; `Err` is any failure, including a runtime that is
+/// not there.
 pub trait ModelFactory {
     /// Load the model from its verified folder.
     fn load(&mut self, directory: &Path) -> Result<Box<dyn Model>, Raised>;
@@ -349,7 +337,6 @@ pub struct Recognizer {
 }
 
 impl Recognizer {
-    /// `Recognizer(directory)`.
     pub fn new(directory: &Path) -> Self {
         Self { directory: directory.to_path_buf(), model: None }
     }
@@ -397,7 +384,7 @@ impl Recognizer {
         let mut text = Vec::new();
         for segment in segments {
             let segment = segment.map_err(|Raised| Failure::Speech("provider"))?;
-            // `float(...)` never fails on the engine's numbers; NaN compares false, as in Python.
+            // NaN compares false, so a segment with NaN numbers is never silence.
             let silence = segment.no_speech_prob > 0.6 && segment.avg_logprob < -1.0;
             if !silence {
                 text.push(sylvia_base::text::strip(&segment.text).to_string());
@@ -428,13 +415,11 @@ pub fn transcribe(
 /// One row of `sounddevice.query_devices()`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceRow {
-    /// `name`.
     pub name: String,
-    /// `max_input_channels`.
     pub max_input_channels: i64,
     /// `hostapi`: an index into `query_hostapis()`.
     pub hostapi: i64,
-    /// `default_samplerate`, a Python int or float.
+    /// The device's default sample rate, an integer or a float.
     pub default_samplerate: serde_json::Number,
 }
 
@@ -443,21 +428,19 @@ pub struct DeviceRow {
 pub struct Device {
     /// `id`: `default` or `d-<index>-<hash>`.
     pub id: String,
-    /// `label`.
     pub label: String,
     /// `index`: PortAudio's device index.
     pub index: i64,
     /// `rate`: `int(default_samplerate)`.
     pub rate: i64,
-    /// The identity hashes a saved id from the Python worker's PortAudio list may carry for
-    /// this device ([`Sound::previous_identities`]); empty under PortAudio itself.
+    /// The identity hashes a saved id from the earlier PortAudio list may carry for this device
+    /// ([`Sound::previous_identities`]); empty under PortAudio itself.
     pub previous: Vec<String>,
 }
 
 /// What a stream open or start raised.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StreamError {
-    /// `PermissionError`.
     Permission,
     /// Anything else.
     Other,
@@ -465,30 +448,20 @@ pub enum StreamError {
 
 /// An open `sounddevice.InputStream`. `Err(Raised)` is any exception.
 pub trait Stream: Send {
-    /// `stream.start()`.
     fn start(&mut self) -> Result<(), StreamError>;
-    /// `stream.stop()`.
     fn stop(&mut self) -> Result<(), Raised>;
-    /// `stream.abort()`.
     fn abort(&mut self) -> Result<(), Raised>;
-    /// `stream.close()`.
     fn close(&mut self) -> Result<(), Raised>;
 }
 
-/// The `sounddevice` module (PortAudio) as `local_dictation.py` uses it. `Err(Raised)` is any
-/// exception.
+/// The audio library: devices, host APIs and input streams. `Err(Raised)` is any failure.
 pub trait Sound {
-    /// `bool(sound._initialized)`.
     fn initialized(&self) -> bool;
-    /// `sound._terminate()`.
     fn terminate(&mut self) -> Result<(), Raised>;
-    /// `sound._initialize()`.
     fn initialize(&mut self) -> Result<(), Raised>;
-    /// `sound.query_devices()`.
     fn query_devices(&mut self) -> Result<Vec<DeviceRow>, Raised>;
     /// The `name` of each `sound.query_hostapis()` entry.
     fn query_hostapis(&mut self) -> Result<Vec<String>, Raised>;
-    /// `int(sound.default.device[0])`.
     fn default_input(&mut self) -> Result<i64, Raised>;
     /// `sound.InputStream(device=, samplerate=, channels=1, dtype="float32", callback=)`: the
     /// stream hands each block of mono samples to `sink`.
@@ -509,14 +482,13 @@ pub trait Sound {
     }
 }
 
-/// `_device_id(index, row, host)`.
 pub fn device_id(index: usize, name: &str, samplerate: &serde_json::Number, host: &str) -> String {
     let rate = python_number_text(samplerate);
     let identity = hex::encode(Sha256::digest(format!("{host}\n{name}\n{rate}").as_bytes()));
     format!("d-{index}-{}", &identity[..16])
 }
 
-/// `str(number)` for a Python int or float.
+/// An integer or float as the device list's text shows it.
 fn python_number_text(number: &serde_json::Number) -> String {
     if number.is_i64() || number.is_u64() {
         number.to_string()
@@ -525,7 +497,6 @@ fn python_number_text(number: &serde_json::Number) -> String {
     }
 }
 
-/// `int(number)`.
 fn python_int(number: &serde_json::Number) -> Result<i64, Raised> {
     if let Some(value) = number.as_i64() {
         return Ok(value);
@@ -554,7 +525,7 @@ fn list_devices(sound: &mut dyn Sound) -> Result<Vec<Device>, Raised> {
     let mut devices = Vec::new();
     for (index, row) in rows.iter().enumerate() {
         if row.max_input_channels > 0 {
-            // A Python list index: negative counts from the end.
+            // A negative host index counts from the end.
             let position = if row.hostapi < 0 { row.hostapi + hosts.len() as i64 } else { row.hostapi };
             let host = usize::try_from(position).ok().and_then(|at| hosts.get(at)).ok_or(Raised)?;
             devices.push(Device {
@@ -625,7 +596,6 @@ impl CaptureSink {
         }
     }
 
-    /// `recording.frames`.
     pub fn frames(&self) -> i64 {
         self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).frames
     }
@@ -641,9 +611,7 @@ impl CaptureSink {
 pub struct Recording {
     sink: Arc<CaptureSink>,
     stream: Option<Box<dyn Stream>>,
-    /// `recording.rate`.
     pub rate: i64,
-    /// `recording.device`.
     pub device: i64,
 }
 
@@ -678,7 +646,6 @@ impl Recording {
         self.stream.is_some()
     }
 
-    /// `recording.start()`.
     pub fn start(&mut self, sound: &mut dyn Sound) -> Outcome<()> {
         let opened = sound.open_stream(self.device, self.rate, Arc::clone(&self.sink));
         let started = match opened {
@@ -741,9 +708,9 @@ impl Recording {
     }
 }
 
-/// The listed device a saved id from another audio library's list names (difference row 38):
-/// `d-<index>-<hash>` whose hash exactly one listed device had there. The index is that list's
-/// own and is ignored.
+/// The listed device a saved id from another audio library's list names: `d-<index>-<hash>`
+/// whose hash exactly one listed device had there. The index is that list's own and is
+/// ignored.
 pub fn migrated<'a>(options: &'a [Device], saved: &str) -> Option<&'a Device> {
     let mut parts = saved.splitn(3, '-');
     let (Some("d"), Some(index), Some(hash)) = (parts.next(), parts.next(), parts.next()) else {
@@ -767,7 +734,7 @@ pub fn pcm16(samples: &[f32]) -> Vec<i16> {
     samples.iter().map(|sample| (sample.clamp(-1.0, 1.0) * 32767.0_f32) as i16).collect()
 }
 
-/// A mono 16-bit WAV file as Python's `wave` module writes it.
+/// A mono 16-bit PCM WAV file.
 pub fn wav_bytes(samples: &[f32], rate: i64) -> Option<Vec<u8>> {
     let rate = u32::try_from(rate).ok()?;
     let data: Vec<u8> = pcm16(samples).iter().flat_map(|sample| sample.to_le_bytes()).collect();
@@ -789,18 +756,15 @@ pub fn wav_bytes(samples: &[f32], rate: i64) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The speech runtime a worker uses: Python's `sounddevice` and `faster_whisper` imports, the
-/// network and `shutil.disk_usage`.
+/// The speech runtime a worker uses: the audio library, the speech model, the network and the
+/// disk's free space.
 pub trait Runtime {
     /// `import sounddevice`; `None` when the import fails.
     fn sound(&mut self) -> Option<&mut dyn Sound>;
     /// `from faster_whisper.tokenizer import _LANGUAGE_CODES`; `None` when the import fails.
     fn languages(&self) -> Option<&'static [&'static str]>;
-    /// `WhisperModel`.
     fn model_factory(&mut self) -> &mut dyn ModelFactory;
-    /// `urllib.request.urlopen`.
     fn fetch(&mut self) -> &mut dyn Fetch;
-    /// `shutil.disk_usage(path).free`.
     fn disk_free(&mut self, path: &Path) -> std::io::Result<u64>;
 }
 
@@ -814,9 +778,9 @@ pub const LANGUAGE_CODES: [&str; 100] = [
     "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yo", "zh", "yue",
 ];
 
-/// The owner built without the speech runtime, as Python's PyInstaller owner is everywhere but
-/// Windows: `sounddevice` and `faster_whisper` fail to import. The model download works, as
-/// the downloads' HTTPS client does there (`download::ModelDownload`).
+/// The owner built without the speech runtime (everywhere but Windows): the audio library and
+/// the speech model are unavailable. The model download works, on the downloads' HTTPS client
+/// (`download::ModelDownload`).
 pub struct Absent {
     model: AbsentModel,
     fetch: Box<dyn Fetch>,
