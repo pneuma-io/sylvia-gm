@@ -1,5 +1,5 @@
-//! `application/character_chat.py`'s `collect_reply`: the one provider call of a character
-//! chat. The chat itself (its files, persona and history) is `sylvia_app::character_chat`.
+//! [`collect_reply`]: the one provider call of a character chat. The chat itself (its files,
+//! persona and history) is `sylvia_app::character_chat`.
 
 use futures_util::StreamExt;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -33,13 +33,12 @@ impl ReplyControl {
     }
 }
 
-/// `collect_reply(provider, messages, request_options=...)`: stream one plain completion and
-/// join its visible text; reasoning is never shown. No tools are offered. The reply may take as
-/// long as it keeps streaming; a [`SILENCE_SECONDS`](sylvia_provider::types::SILENCE_SECONDS)
-/// silence ends it. A reply that fails before its first chunk is tried again under the one retry
-/// policy, each wait shown through `control`; a failure after it ends the reply. `control`'s Stop
-/// ends it at once with a [`Cancelled`](ErrorKind::Cancelled) error. Dropping the stream closes
-/// it, as Python's `aclose`.
+/// Stream one plain completion and join its visible text; reasoning is never shown. No tools are
+/// offered. The reply may take as long as it keeps streaming; a
+/// [`SILENCE_SECONDS`](sylvia_provider::types::SILENCE_SECONDS) silence ends it. A reply that
+/// fails before its first chunk is tried again under the one retry policy, each wait shown
+/// through `control`; a failure after it ends the reply. `control`'s Stop ends it at once with a
+/// [`Cancelled`](ErrorKind::Cancelled) error. Dropping the stream closes it.
 pub async fn collect_reply(
     provider: Arc<dyn Provider>,
     messages: Vec<JsonMap>,

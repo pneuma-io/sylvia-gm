@@ -3607,7 +3607,6 @@ dependencies = [
  "sylvia-engine",
  "sylvia-provider",
  "sylvia-store",
- "thiserror 2.0.21",
  "tokio",
  "unicode-normalization",
  "url",

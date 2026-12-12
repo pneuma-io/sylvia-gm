@@ -1,5 +1,4 @@
-//! `agent/_native_continuation.py`: the selected provider's native continuation requirements,
-//! apart from inspection policy.
+//! The selected provider's native continuation requirements, apart from inspection policy.
 
 use sylvia_base::{json, text, CodedError, CodedResult, Json, JsonMap};
 use sylvia_provider::types::ModelInfo;
@@ -8,8 +7,7 @@ fn mismatch(message: &str) -> CodedError {
     CodedError::new("provider_native_continuation_mismatch", message).with_error_type("CommandRejected")
 }
 
-/// `requires_reasoning_with_tools(model, has_tools=True)`: provider-required reasoning for
-/// DeepSeek, Kimi and GLM tool continuations.
+/// Provider-required reasoning for DeepSeek, Kimi and GLM tool continuations.
 pub fn requires_reasoning_with_tools(model: Option<&ModelInfo>, has_tools: bool) -> bool {
     let Some(model) = model.filter(|model| model.transport == "chat_completions") else { return false };
     let folded = text::casefold(model.wire_model_id());
@@ -20,7 +18,7 @@ pub fn requires_reasoning_with_tools(model: Option<&ModelInfo>, has_tools: bool)
     ["deepseek", "kimi", "glm"].iter().any(|prefix| identity.starts_with(prefix))
 }
 
-/// Python `==` of two decoded JSON values: numbers compare by value (`1 == 1.0`, `True == 1`).
+/// Equality of two decoded JSON values, numbers by value (`1 == 1.0`, `true == 1`).
 pub(crate) fn python_equal(a: &Json, b: &Json) -> bool {
     let number = |value: &Json| match value {
         Json::Bool(flag) => Some(f64::from(u8::from(*flag))),
@@ -44,8 +42,8 @@ pub(crate) fn python_equal(a: &Json, b: &Json) -> bool {
     }
 }
 
-/// `json.loads(value)` for the native-call comparisons: a non-string or invalid argument text is
-/// Python's `TypeError`/`ValueError` (`None` here).
+/// Argument text read as JSON for the native-call comparisons; `None` for a non-string or invalid
+/// text.
 fn loads(value: Option<&Json>, default: &str) -> Option<Json> {
     match value {
         None => json::loads(default).ok(),
@@ -58,8 +56,7 @@ fn function_of(call: &Json) -> JsonMap {
     call.get("function").and_then(Json::as_object).cloned().unwrap_or_default()
 }
 
-/// `attach_chat_metadata(message, metadata, required=False)`: private chat extensions attached
-/// to the same saved tool identities only.
+/// Private chat extensions attached to the same saved tool identities only.
 pub fn attach_chat_metadata(
     message: &JsonMap,
     metadata: Option<&Json>,
