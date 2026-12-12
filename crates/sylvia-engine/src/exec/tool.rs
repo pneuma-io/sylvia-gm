@@ -1,4 +1,4 @@
-//! `runtime/_tool_executor.py`: one tool invocation, from parameters to `ToolResult`.
+//! One tool invocation, from parameters to `ToolResult`.
 
 use super::bridge::StateBridge;
 use super::context::{ChoiceControl, Combat, ExecutionContext, Extras, NestedMode, ProcedureExecutor};
@@ -11,7 +11,6 @@ use crate::expr::ExecutionBudget;
 use crate::ruleset::runtime_tables::{ToolDef, ToolParameter};
 use sylvia_base::yaml::Data;
 
-/// `ToolResult`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolResult {
     pub tool_name: String,
@@ -59,7 +58,7 @@ impl ToolResult {
         }
     }
 
-    /// The `ToolResult` dataclass as a value, for `store_as` (`ctx.vars[store_as] = result`).
+    /// The result as a value, for `store_as`.
     pub fn to_value(&self) -> Value {
         let text = |item: &Option<String>| item.as_deref().map_or(Value::None, Value::str);
         let strings = |items: &[String]| Value::tuple(items.iter().map(|s| Value::str(s.as_str())).collect());
@@ -194,8 +193,8 @@ fn is_text(value: &Value, text: &str) -> bool {
     matches!(value, Value::Str(value) if &**value == text)
 }
 
-/// `value < bound` (`<` or `>`) for a numeric parameter value, with Python's `TypeError` for
-/// a bound that is not a number.
+/// `value < bound` (`<` or `>`) for a numeric parameter value, with a `TypeError` for a bound
+/// that is not a number.
 fn below(value: &Value, bound: &Value, less: bool) -> Result<bool, ExecError> {
     let (Some(a), Some(b)) = (crate::expr::value::numeric(value), crate::expr::value::numeric(bound)) else {
         let op = if less { "<" } else { ">" };
@@ -226,7 +225,6 @@ fn count_bound(bound: &Value) -> Option<i64> {
     }
 }
 
-/// `_validate_params(tool_def, params, state_bridge, unknown_references)`.
 fn validate_params(
     tool: &ExecTool,
     params: &Dict,
@@ -292,7 +290,7 @@ fn validate_params(
                 Value::Int(_) => {}
                 Value::Float(x) => {
                     if x.fract() != 0.0 || !x.is_finite() {
-                        // `value != int(value)`; JSON parameters are finite.
+                        // Not a whole number; JSON parameters are finite.
                         errors.push(format!("Parameter '{name}' must be an integer, got float"));
                     }
                 }
@@ -396,13 +394,12 @@ fn validate_params(
     Ok(errors)
 }
 
-/// Entity snapshots fetched by these parameter names even without a `resolve` (Python's set
-/// literal; the order they are fetched in is not observable).
+/// Entity snapshots fetched by these parameter names even without a `resolve` (the order
+/// they are fetched in is not observable).
 const NAMED_ENTITY_PARAMETERS: [&str; 8] =
     ["actor", "against_target", "ally", "attacker", "caster", "entity", "helper", "target"];
 
-/// `_build_context(...)`.
-// The arguments are Python's own (`execute_tool`'s and `prepare_tool_context`'s parameter lists).
+// The arguments are the runtime's own parameter lists.
 #[allow(clippy::too_many_arguments)]
 fn build_context<'a>(
     tool: &ExecTool,
@@ -502,7 +499,7 @@ fn build_context<'a>(
     ctx
 }
 
-/// `_inject_distance_vars(tool_def, params, ctx, state_bridge)`.
+/// Puts the distances between the tool's entities into context variables.
 fn inject_distance_vars(tool: &ExecTool, params: &Dict, ctx: &mut ExecutionContext<'_>) {
     if !tool.range.truthy() {
         return;
@@ -527,7 +524,7 @@ fn inject_distance_vars(tool: &ExecTool, params: &Dict, ctx: &mut ExecutionConte
     ctx.vars.insert("target_band".into(), Value::None);
 }
 
-/// `_collect_narrative(ctx)`: every `_narrative_*` variable as text.
+/// Every `_narrative_*` variable as text.
 fn collect_narrative(ctx: &ExecutionContext<'_>) -> Dict {
     ctx.vars
         .iter()
@@ -539,7 +536,7 @@ fn collect_narrative(ctx: &ExecutionContext<'_>) -> Dict {
         .collect()
 }
 
-/// `_collect_narrative_directives(ctx)`: `list(...)` of the directives variable.
+/// The narrative directives variable's items.
 fn collect_directives(ctx: &ExecutionContext<'_>) -> Result<Vec<Value>, ExecError> {
     match ctx.vars.get("_narrative_directives") {
         None => Ok(Vec::new()),
@@ -575,9 +572,8 @@ pub enum Prepared<'a> {
     Result(Box<ToolResult>),
 }
 
-/// `prepare_tool_context(...)`: bind the context and check prerequisites without running
-/// effects.
-// The arguments are Python's own (`execute_tool`'s and `prepare_tool_context`'s parameter lists).
+/// Binds the context and checks prerequisites without running effects.
+// The arguments are the runtime's own parameter lists.
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_tool_context<'a>(
     tool_name: &str,
@@ -685,9 +681,8 @@ pub fn prepare_tool_context<'a>(
     Ok(Prepared::Context(Box::new(ctx)))
 }
 
-/// `execute_tool(...)`. A suspended choice is the only exception that leaves it, besides code
-/// not yet ported.
-// The arguments are Python's own (`execute_tool`'s and `prepare_tool_context`'s parameter lists).
+/// Runs one tool. A suspended choice is the only exception that leaves it.
+// The arguments are the runtime's own parameter lists.
 #[allow(clippy::too_many_arguments)]
 pub fn execute_tool(
     tool_name: &str,

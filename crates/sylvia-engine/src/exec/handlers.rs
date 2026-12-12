@@ -1,6 +1,6 @@
-//! `runtime/_effect_executor.py`, the second batch of handlers: dice and rolls, damage, healing
-//! and conditions, saves, rerolls, hunger pools, table lookups, random tables, iteration,
-//! sorting, context lists, hidden shuffles and package choices.
+//! The effect handlers for dice and rolls, damage, healing and conditions, saves, rerolls,
+//! hunger pools, table lookups, random tables, iteration, sorting, context lists, hidden
+//! shuffles and package choices.
 
 use super::context::{ExecutionContext, ListRef};
 use super::effects::{
@@ -32,19 +32,19 @@ fn text(value: &str) -> Value {
     Value::str(value)
 }
 
-/// `evaluate_expression(str(expr), ctx)`.
+/// Evaluates the text of `expr` as an expression.
 fn evaluate(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, ExecError> {
     let source = expr.to_str();
     Ok(ctx.with_eval(|eval| crate::expr::evaluate_expression(&source, eval))?)
 }
 
-/// `evaluate_condition(str(expr), ctx)`.
+/// Evaluates the text of `expr` as a condition.
 fn condition(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<bool, ExecError> {
     let source = expr.to_str();
     Ok(ctx.with_eval(|eval| crate::expr::evaluate_condition(&source, eval))?)
 }
 
-/// `int(mod_val) if mod_val is not None else 0` after evaluating a truthy modifier expression.
+/// A truthy modifier expression's value as an integer, or 0.
 fn modifier(map: &Dict, ctx: &ExecutionContext<'_>) -> Result<i64, ExecError> {
     match map.get("modifier") {
         Some(expr) if expr.truthy() => match evaluate(expr, ctx)? {
@@ -55,7 +55,7 @@ fn modifier(map: &Dict, ctx: &ExecutionContext<'_>) -> Result<i64, ExecError> {
     }
 }
 
-/// `_resolve_entity_ref(target_ref, ctx)` for a body's `target`, which Python calls `.strip` on.
+/// A body's `target` resolved to an entity; a target that is not text fails as `strip` would.
 fn target(map: &Dict, ctx: &ExecutionContext<'_>, effect_type: &str) -> Result<String, ExecError> {
     let reference = get(map, "target", text(""));
     let Value::Str(reference_text) = &reference else {
@@ -72,7 +72,6 @@ fn store(ctx: &mut ExecutionContext<'_>, name: &Value, value: Value) {
     ctx.vars.insert(name.to_str(), value);
 }
 
-/// `_handle_dice`.
 pub(crate) fn handle_dice(
     body: &Value,
     effect: &Dict,
@@ -124,7 +123,7 @@ pub(crate) fn handle_dice(
     Ok(())
 }
 
-/// `_handle_save_throw`: a d20 check against the DC with the target's ability modifier.
+/// A d20 check against the DC with the target's ability modifier.
 pub(crate) fn handle_save_throw(
     body: &Value,
     effect: &Dict,
@@ -169,7 +168,6 @@ pub(crate) fn handle_save_throw(
     Ok(())
 }
 
-/// `_handle_apply_damage`.
 pub(crate) fn handle_apply_damage(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let map = body_dict(body, "apply_damage", "body must be a dict")?;
     let target_id = target(map, ctx, "apply_damage")?;
@@ -182,7 +180,6 @@ pub(crate) fn handle_apply_damage(body: &Value, ctx: &mut ExecutionContext<'_>) 
     Ok(())
 }
 
-/// `_handle_heal`.
 pub(crate) fn handle_heal(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let map = body_dict(body, "heal", "body must be a dict")?;
     let target_id = target(map, ctx, "heal")?;
@@ -194,7 +191,6 @@ pub(crate) fn handle_heal(body: &Value, ctx: &mut ExecutionContext<'_>) -> Resul
     Ok(())
 }
 
-/// `_handle_apply_condition` and `_handle_remove_condition`.
 pub(crate) fn handle_condition_change(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -215,7 +211,7 @@ pub(crate) fn handle_condition_change(
     Ok(())
 }
 
-/// `_handle_apply_ability_damage` (no snapshot refresh, as in Python).
+/// Ability damage, without refreshing the entity snapshots.
 pub(crate) fn handle_apply_ability_damage(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -230,7 +226,6 @@ pub(crate) fn handle_apply_ability_damage(
     Ok(())
 }
 
-/// `_handle_count_successes`.
 pub(crate) fn handle_count_successes(
     body: &Value,
     effect: &Dict,
@@ -288,7 +283,7 @@ fn roll_result(value: &Value, source: &Value) -> Result<RollResult, ExecError> {
     })
 }
 
-/// `_handle_reroll`: reroll a stored result, then run its consequences.
+/// Rerolls a stored result, then runs its consequences.
 pub(crate) fn handle_reroll(
     body: &Value,
     effect: &Dict,
@@ -325,7 +320,6 @@ pub(crate) fn handle_reroll(
     Ok(())
 }
 
-/// `_handle_hunger_dice`.
 pub(crate) fn handle_hunger_dice(
     body: &Value,
     effect: &Dict,
@@ -343,7 +337,7 @@ pub(crate) fn handle_hunger_dice(
     Ok(())
 }
 
-/// `_resolve_table(path, ctx)`: a `definitions.*` mapping.
+/// A `definitions.*` mapping named by `path`.
 fn resolve_table(path: &Value, ctx: &ExecutionContext<'_>) -> Result<Option<Dict>, ExecError> {
     let Value::Str(path) = path else {
         return Err(ExecError::Python {
@@ -368,7 +362,7 @@ fn resolve_table(path: &Value, ctx: &ExecutionContext<'_>) -> Result<Option<Dict
     })
 }
 
-/// `table.get(key)` for a text-keyed table: only text finds a row; an unhashable key raises.
+/// A text-keyed table's row: only text finds a row, and an unhashable key raises.
 fn table_get(table: &Dict, key: &Value) -> Result<Value, ExecError> {
     match key {
         Value::Str(text) => Ok(table.get(&**text).cloned().unwrap_or(Value::None)),
@@ -379,7 +373,6 @@ fn table_get(table: &Dict, key: &Value) -> Result<Value, ExecError> {
     }
 }
 
-/// `_handle_table_lookup`.
 pub(crate) fn handle_table_lookup(
     body: &Value,
     effect: &Dict,
@@ -436,7 +429,7 @@ pub(crate) fn handle_table_lookup(
     Ok(())
 }
 
-/// `_handle_random_table`: a weighted pick, optionally driven by a roll.
+/// A weighted pick, optionally driven by a roll.
 pub(crate) fn handle_random_table(
     body: &Value,
     effect: &Dict,
@@ -540,8 +533,8 @@ pub fn write_path_refusal(key: &str) -> String {
     )
 }
 
-/// `_resolve_collection(ref, ctx)`: the list object itself (`live`), or a sequence's members
-/// copied into a new list, or `None`. A path's list is a copy ([`is_path`]).
+/// The list itself (`live`), or a sequence's members copied into a new list, or `None`. A
+/// path's list is a copy ([`is_path`]).
 pub(crate) fn resolve_collection(
     reference: &Value,
     ctx: &ExecutionContext<'_>,
@@ -565,7 +558,7 @@ pub(crate) fn resolve_collection(
     })
 }
 
-/// `_handle_for_each`: the body's effects once per item, the item in `as`.
+/// The body's effects once per item, the item in `as`.
 pub(crate) fn handle_for_each(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -577,7 +570,7 @@ pub(crate) fn handle_for_each(
     let Some((mut list, _)) = resolve_collection(&get(map, "collection", text("")), ctx)? else {
         return Ok(());
     };
-    // Python iterates the list object by index, so items the body adds to it are visited too.
+    // The list is walked by index, so items the body adds to it are visited too.
     let mut index = 0;
     loop {
         list = ctx.current_list(&list);
@@ -592,7 +585,7 @@ pub(crate) fn handle_for_each(
     Ok(())
 }
 
-/// `item.get(by, 0)`, `getattr(item, by)` or `0`.
+/// The item's `by` field or attribute, or `0`.
 fn sort_key(item: &Value, by: &str) -> Value {
     match item {
         Value::Dict(map) => map.get(by).cloned().unwrap_or(Value::Int(0)),
@@ -606,8 +599,8 @@ fn sort_key(item: &Value, by: &str) -> Value {
     }
 }
 
-/// `list.sort(key=..., reverse=...)` with CPython's comparisons: reverse, a stable sort by key
-/// (one `count_run` and one `binarysort` below 64 items), reverse again.
+/// A stable sort by key with the recorded comparisons: reverse, sort (one run count and one
+/// binary insertion sort below 64 items), reverse again.
 pub(crate) fn sort_by_key(
     items: &mut Vec<Value>,
     keys: Vec<Value>,
@@ -668,7 +661,7 @@ pub(crate) fn sort_by_key(
     Ok(())
 }
 
-/// `_handle_sort`: sort the collection in place by a field; an unorderable sort leaves it.
+/// Sorts the collection in place by a field; an unorderable sort leaves it as it was.
 pub(crate) fn handle_sort(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let Value::Dict(map) = body else {
         return Ok(());
@@ -703,8 +696,8 @@ pub(crate) fn handle_sort(body: &Value, ctx: &mut ExecutionContext<'_>) -> Resul
     Ok(())
 }
 
-/// `ctx.vars.get(name, [])` as the list handlers read it: the list object itself, or a tuple's
-/// members (a new list), or a new empty list.
+/// A context list as the list handlers read it: the list itself, or a tuple's members (a new
+/// list), or a new empty list.
 fn context_list(ctx: &ExecutionContext<'_>, name: &str) -> (Arc<Vec<Value>>, bool) {
     match ctx.vars.get(name) {
         Some(Value::List(items)) => (items.clone(), true),
@@ -713,7 +706,7 @@ fn context_list(ctx: &ExecutionContext<'_>, name: &str) -> (Arc<Vec<Value>>, boo
     }
 }
 
-/// `_handle_list_push`: append to a context list (in place when it is one) and store it.
+/// Appends to a context list (in place when it is one) and stores it.
 pub(crate) fn handle_list_push(
     body: &Value,
     effect: &Dict,
@@ -749,7 +742,7 @@ pub(crate) fn handle_list_push(
     Ok(())
 }
 
-/// `_handle_list_pop`: take the last item of a context list.
+/// Takes the last item of a context list.
 pub(crate) fn handle_list_pop(
     body: &Value,
     effect: &Dict,
@@ -780,7 +773,7 @@ pub(crate) fn handle_list_pop(
     Ok(())
 }
 
-/// `re.fullmatch(r"_[A-Za-z0-9_]+", name)`.
+/// `_` followed by one or more ASCII letters, digits or underscores.
 fn private_name(name: &str) -> bool {
     name.len() > 1 && name.starts_with('_') && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
@@ -791,7 +784,7 @@ thread_local! {
 }
 
 /// Vector tooling only: run `body` with `shuffle` leaving its collection in order, as the
-/// generators replace Python's `SystemRandom.shuffle`, so outcomes that store a shuffled
+/// generators replace the random shuffle, so outcomes that store a shuffled
 /// collection compare exactly. Only the `vector-hooks` feature, which only the vector tests
 /// enable, compiles it: no product build contains it (`docs/rust-port/check.sh` checks the owner).
 #[cfg(feature = "vector-hooks")]
@@ -815,7 +808,7 @@ pub fn set_identity_shuffle_everywhere_for_vectors(enabled: bool) {
     IDENTITY_SHUFFLE_EVERYWHERE.store(enabled, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// `_handle_shuffle`: an unguessable permutation (OS randomness, as in Python), kept as state.
+/// An unguessable permutation from OS randomness, kept as state.
 pub(crate) fn handle_shuffle(
     body: &Value,
     effect: &Dict,
@@ -833,7 +826,7 @@ pub(crate) fn handle_shuffle(
         .iter()
         .map(super::context::deep_copy)
         .collect();
-    // `secrets.SystemRandom().shuffle(values)`: OS randomness, as in Python.
+    // OS randomness.
     #[cfg(feature = "vector-hooks")]
     let identity = IDENTITY_SHUFFLE.with(std::cell::Cell::get)
         || IDENTITY_SHUFFLE_EVERYWHERE.load(std::sync::atomic::Ordering::Relaxed);
@@ -847,14 +840,14 @@ pub(crate) fn handle_shuffle(
     Ok(())
 }
 
-/// `re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]*", option_id)`.
+/// An ASCII letter or digit, then letters, digits, `.`, `_`, `:` or `-`.
 fn option_identity(text: &str) -> bool {
     let mut chars = text.chars();
     chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
 }
 
-/// `_handle_request_choice`: suspend until the owner answers, or replay and consume the answer.
+/// Suspends until the owner answers, or replays and consumes the answer.
 pub(crate) fn handle_request_choice(
     body: &Value,
     effect: &Dict,

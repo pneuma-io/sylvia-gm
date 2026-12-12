@@ -1,7 +1,7 @@
-//! `runtime/_effect_executor.py`, the handlers for procedures, time, flags, initiative, scenes,
-//! deferral and clocks, as the live package path runs them: no clock manager, deferred queue,
-//! flag store, initiative-trigger manager or scene manager is ever present there (those modules
-//! are retired), so each handler takes Python's "manager absent" branch.
+//! The handlers for procedures, time, flags, initiative, scenes, deferral and clocks, as the
+//! live package path runs them: there is no clock manager, deferred queue, flag store,
+//! initiative-trigger manager or scene manager, so each handler keeps its state in the
+//! context.
 
 use super::context::ExecutionContext;
 use super::effects::{resolve_value, to_int};
@@ -28,7 +28,7 @@ fn body_dict<'v>(body: &'v Value, effect_type: &str, message: &str) -> Result<&'
     }
 }
 
-/// `_handle_trigger_procedure`: run the named trigger's procedures.
+/// Runs the named trigger's procedures.
 pub(crate) fn handle_trigger(
     body: &Value,
     effect: &Dict,
@@ -90,7 +90,7 @@ trait NonEmpty {
 }
 
 impl NonEmpty for Value {
-    /// Text that is non-empty, else `None` (`not isinstance(name, str) or not name`).
+    /// Non-empty text, else `None`.
     fn filter_nonempty(self) -> Value {
         match &self {
             Value::Str(text) if !text.is_empty() => self,
@@ -99,7 +99,7 @@ impl NonEmpty for Value {
     }
 }
 
-/// `_handle_set_flag` without a flag store: the flag lives in the context only.
+/// Without a flag store, the flag lives in the context only.
 pub(crate) fn handle_set_flag(
     body: &Value,
     effect: &Dict,
@@ -134,9 +134,9 @@ const TIME_UNITS: [(&str, i64); 12] = [
     ("years", 5_184_000),
 ];
 
-/// `parse_duration(duration_str)`: `^\s*(\d+(?:\.\d+)?)\s+(\w+)\s*$` with Python's Unicode
-/// classes (`$` also matches before a final newline, which `\s*` covers), the amount read by
-/// `float()`, the rounds `int(amount * multiplier)`.
+/// A duration: `^\s*(\d+(?:\.\d+)?)\s+(\w+)\s*$` with Unicode classes (`$` also matches
+/// before a final newline, which `\s*` covers), the amount read as a float, the rounds
+/// `amount * multiplier` truncated.
 fn parse_duration(duration: &str) -> Result<i64, ExecError> {
     let invalid = || {
         ExecError::value_error(format!(
@@ -182,9 +182,8 @@ fn parse_duration(duration: &str) -> Result<i64, ExecError> {
     super::error::float_to_int(amount * *multiplier as f64)
 }
 
-/// `_handle_advance_time`: the combat round advances; the package bridge keeps no campaign
-/// clock (its missing `_ensure_campaign_entity` is swallowed) and `on_time_advanced` cannot be
-/// called with the package's executor (a swallowed `TypeError`), so nothing else changes.
+/// The combat round advances; the package bridge keeps no campaign clock and no
+/// time-advanced hook runs with the package's executor, so nothing else changes.
 pub(crate) fn handle_advance_time(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let duration = match body {
         Value::Str(text) => text.to_string(),
@@ -216,7 +215,7 @@ fn nested_field(entity: &Value, path: &str) -> Value {
     current
 }
 
-/// `_handle_initiative`: roll each combatant's initiative and set the order.
+/// Rolls each combatant's initiative and sets the order.
 pub(crate) fn handle_initiative(
     body: &Value,
     effect: &Dict,
@@ -359,7 +358,7 @@ pub(crate) fn handle_initiative(
     Ok(())
 }
 
-/// `_initiative.advance_turn`: move the combat state's turn on, wrapping into a new round.
+/// Moves the combat state's turn on, wrapping into a new round.
 fn advance_turn(ctx: &mut ExecutionContext<'_>) -> Result<Value, ExecError> {
     let combat = ctx.combat_state();
     let order = match combat.get("order") {
@@ -424,7 +423,6 @@ fn advance_turn(ctx: &mut ExecutionContext<'_>) -> Result<Value, ExecError> {
     Ok(current)
 }
 
-/// `_handle_advance_initiative`.
 pub(crate) fn handle_advance_initiative(
     body: &Value,
     effect: &Dict,
@@ -481,7 +479,7 @@ pub(crate) fn handle_advance_initiative(
     Ok(())
 }
 
-/// `_handle_transition_scene` without a scene manager: the scene lives in the context only.
+/// Without a scene manager, the scene lives in the context only.
 pub(crate) fn handle_transition_scene(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let scene = match body {
         Value::Str(text) => text.to_string(),
@@ -500,19 +498,19 @@ pub(crate) fn handle_transition_scene(body: &Value, ctx: &mut ExecutionContext<'
     Ok(())
 }
 
-/// Append to a context list in place (`ctx.vars.setdefault(name, []).append(item)`).
+/// Appends to a context list in place, creating it when absent.
 fn append(ctx: &mut ExecutionContext<'_>, name: &str, item: Value) -> Result<(), ExecError> {
     super::effects::append_var(ctx, name, item)
 }
 
-/// `str(uuid.uuid4())[:8]`: eight random lowercase hex digits.
+/// Eight random lowercase hex digits.
 fn short_uuid() -> String {
     let mut bytes = [0u8; 4];
     getrandom::getrandom(&mut bytes).expect("the operating system supplies random bytes");
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// `_handle_defer` without a deferred queue: the call is recorded in the context.
+/// Without a deferred queue, the call is recorded in the context.
 pub(crate) fn handle_defer(
     body: &Value,
     effect: &Dict,
@@ -530,7 +528,7 @@ pub(crate) fn handle_defer(
         }
     };
     let call_id = short_uuid();
-    // `ctx.vars["_deferred_calls"] = ctx.vars.get("_deferred_calls", [])`.
+    // An absent `_deferred_calls` starts as an empty list.
     if !ctx.vars.contains_key("_deferred_calls") {
         ctx.vars.insert("_deferred_calls".into(), Value::list(Vec::new()));
     }
@@ -545,7 +543,7 @@ pub(crate) fn handle_defer(
     Ok(())
 }
 
-/// `int(value)` for these handlers' counts, with Python's fallback on `ValueError`/`TypeError`.
+/// These handlers' counts as integers, falling back on a `ValueError` or `TypeError`.
 fn int_or(value: &Value, fallback: i64) -> Result<i64, ExecError> {
     match to_int(value) {
         Ok(n) => Ok(n),
@@ -558,7 +556,7 @@ fn int_or(value: &Value, fallback: i64) -> Result<i64, ExecError> {
     }
 }
 
-/// `_handle_register_initiative_trigger` without its manager: recorded in the context.
+/// Without its manager, the trigger is recorded in the context.
 pub(crate) fn handle_register_initiative_trigger(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -583,7 +581,7 @@ pub(crate) fn handle_register_initiative_trigger(
     append(ctx, "_initiative_triggers", Value::dict(entry))
 }
 
-/// `_handle_clock_create` without a clock manager: the clock lives in the context.
+/// Without a clock manager, the clock lives in the context.
 pub(crate) fn handle_clock_create(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let map = body_dict(body, "clock_create", "body must be a dict")?;
     let clock_id = map.get("clock_id").or_else(|| map.get("id")).cloned().unwrap_or_else(|| text(""));
@@ -639,7 +637,7 @@ pub(crate) fn handle_clock_create(body: &Value, ctx: &mut ExecutionContext<'_>) 
     Ok(())
 }
 
-/// `_handle_clock_tick` without a clock manager: fills the context clock in place.
+/// Without a clock manager, fills the context clock in place.
 pub(crate) fn handle_clock_tick(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let (clock_id, segments) = match body {
         Value::Str(text) => (text.to_string(), 1),

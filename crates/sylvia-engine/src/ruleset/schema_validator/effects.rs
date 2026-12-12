@@ -8,7 +8,7 @@ use sylvia_base::yaml::Data;
 use super::common::*;
 use super::spatial::{validate_spatial_mutation_effect, validate_spatial_query_effect};
 
-/// `_validate_effects(tool_name, effects)`: each effect, recursively.
+/// Each effect, recursively.
 pub fn validate_effects(tool_name: &str, effects: &[Data]) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     for (i, effect) in effects.iter().enumerate() {
@@ -21,7 +21,6 @@ pub fn validate_effects(tool_name: &str, effects: &[Data]) -> EngineResult<Error
     Ok(errors)
 }
 
-/// `_validate_single_effect(tool_name, effect, path)`.
 fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let Data::Dict(effect_pairs) = effect else { unreachable!("callers pass dicts") };
@@ -133,10 +132,9 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
             _ => {}
         }
         for branch in BRANCHES {
-            // `nested is not effect.get(branch)`: the flat form's body holds the effect's own
-            // `on_true`/`on_false` lists, which Python skips here by identity. `Data` has no
-            // identity, so a YAML alias between a handler body and its effect is not skipped
-            // (`differences.md` row 24).
+            // The flat form's body holds the effect's own `on_true`/`on_false` lists, which the
+            // recorded rules skip here by identity. `Data` has no identity, so a YAML alias between a
+            // handler body and its effect is not skipped (`differences.md` row 24).
             if flat_conditional && matches!(branch, "on_true" | "on_false") && contains(effect_pairs, branch)
             {
                 continue;
@@ -149,7 +147,6 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
     Ok(errors)
 }
 
-/// `_validate_request_choice_effect(...)`.
 fn validate_request_choice_effect(
     tool_name: &str,
     effect: &Data,
@@ -206,7 +203,6 @@ fn validate_request_choice_effect(
 
 // ── Procedures ─────────────────────────────────────────────────────────────────
 
-/// `_validate_procedures(procedures, all_tool_names)`.
 pub(super) fn validate_procedures(
     procedures: &[(Data, Data)],
     all_tool_names: &[Data],
