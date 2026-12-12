@@ -15,19 +15,17 @@ use sylvia_base::Json;
 /// The largest integer the fast paths add: 64 bits on every platform.
 const C_LONG_MAX: i128 = i64::MAX as i128;
 const C_LONG_MIN: i128 = -C_LONG_MAX - 1;
-/// `_PyLong_IsCompact`: one 30-bit digit, read without the `long` conversion.
+/// Integers below this magnitude always take the integer fast path.
 const COMPACT_LIMIT: i128 = 1 << 30;
 
-/// A Python `int` (within `i128`) or `float`.
+/// A number in a sum: an integer (a boolean counts as 0 or 1) or a float.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum JsonNumber {
-    /// `int` (and `bool`, which Python adds as an `int`).
     Int(i128),
-    /// `float`.
     Float(f64),
 }
 
-/// A JSON value as Python sees it when adding: a number, or the type name `+` reports.
+/// A JSON value as a number, or the type name an addition refuses.
 fn operand(value: &Json) -> Result<JsonNumber, &'static str> {
     match value {
         Json::Bool(flag) => Ok(JsonNumber::Int(i128::from(*flag))),
@@ -48,7 +46,6 @@ fn operand(value: &Json) -> Result<JsonNumber, &'static str> {
 }
 
 impl JsonNumber {
-    /// `type(x).__name__`.
     pub fn type_name(self) -> &'static str {
         match self {
             Self::Int(_) => "int",
@@ -56,13 +53,13 @@ impl JsonNumber {
         }
     }
 
-    /// `self + value` for a JSON value, with Python's `TypeError` for a non-number.
+    /// `self + value`, refused for a value that is not a number.
     pub fn add_json(self, value: &Json) -> EngineResult<Self> {
         let right = operand(value).map_err(|right| unsupported(self.type_name(), right))?;
         Ok(self.plus(right))
     }
 
-    /// `self + other`. An `int` meeting a `float` becomes the nearest `float`, as in Python.
+    /// `self + other`. An integer meeting a float becomes the nearest float.
     #[allow(clippy::cast_precision_loss)]
     pub fn plus(self, other: Self) -> Self {
         match (self, other) {
@@ -73,7 +70,6 @@ impl JsonNumber {
         }
     }
 
-    /// `self == 0`.
     pub fn is_zero(self) -> bool {
         match self {
             Self::Int(value) => value == 0,
@@ -81,7 +77,7 @@ impl JsonNumber {
         }
     }
 
-    /// `left <= self` for an integer `left`, compared exactly as Python compares int and float.
+    /// `left <= self`, comparing an integer with a float exactly.
     pub fn int_at_most(self, left: i128) -> bool {
         match self {
             Self::Int(value) => left <= value,
@@ -89,7 +85,7 @@ impl JsonNumber {
         }
     }
 
-    /// The JSON number Python's `json` module would write for this value.
+    /// This value as a JSON number.
     pub fn to_json(self) -> Json {
         match self {
             Self::Int(value) => i64::try_from(value)
@@ -127,17 +123,18 @@ fn unsupported(left: &str, right: &str) -> EngineError {
     EngineError::type_error(format!("unsupported operand type(s) for +: '{left}' and '{right}'"))
 }
 
-/// `sum(values)` with the default start `0`.
+/// The sum of JSON values, starting from 0.
 pub fn sum_json<'a>(values: impl IntoIterator<Item = &'a Json>) -> EngineResult<JsonNumber> {
     sum_operands(values.into_iter().map(operand))
 }
 
-/// `sum(values)` over numbers that need not be JSON (a float may be infinite or NaN).
+/// The sum of numbers that need not be JSON (a float may be infinite or NaN).
 pub fn sum_numbers(values: impl IntoIterator<Item = JsonNumber>) -> JsonNumber {
     sum_operands(values.into_iter().map(Ok)).expect("numbers always add")
 }
 
-/// The phases of `builtin_sum_impl` over operands: a number, or the type name `+` reports.
+/// The module documentation's three phases over operands: a number, or the type name an
+/// addition refuses.
 fn sum_operands(
     values: impl IntoIterator<Item = Result<JsonNumber, &'static str>>,
 ) -> EngineResult<JsonNumber> {
@@ -154,7 +151,6 @@ fn sum_operands(
             Phase::IntFast(total) => {
                 let right = item.map_err(|right| unsupported("int", right))?;
                 match right {
-                    // Py_ssize_t is 64 bits on every supported platform.
                     JsonNumber::Int(b) if fits_long(b) && i64::try_from(total + b).is_ok() => {
                         Phase::IntFast(total + b)
                     }
@@ -168,7 +164,7 @@ fn sum_operands(
             Phase::FloatFast { sum, compensation } => {
                 match item {
                     Ok(JsonNumber::Float(x)) => {
-                        // Neumaier's improvement of Kahan-Babuska summation, as CPython has it.
+                        // Neumaier's improvement of Kahan-Babuska summation.
                         let t = sum + x;
                         let compensation = if sum.abs() >= x.abs() {
                             compensation + ((sum - t) + x)
@@ -201,7 +197,7 @@ fn sum_operands(
     })
 }
 
-/// Add the compensation unless it is zero or not finite (CPython's guard).
+/// Add the compensation unless it is zero or not finite.
 fn settle(sum: f64, compensation: f64) -> f64 {
     if compensation != 0.0 && compensation.is_finite() {
         sum + compensation

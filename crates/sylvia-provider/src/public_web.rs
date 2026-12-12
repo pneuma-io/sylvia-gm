@@ -11,8 +11,8 @@
 //!
 //! No cookies, no stored credentials, no request body; ports 80 and 443 only.
 
-use crate::net::{ClientSettings, TrustSource};
-use crate::proxy::{ProxyMap, ProxySource};
+use crate::net::TrustSource;
+use crate::proxy::{Proxies, ProxySettings};
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -62,7 +62,7 @@ impl FetchLimits {
 pub struct PublicWeb {
     pub resolution: Resolution,
     /// The player's proxy settings; `None` reads the system's at each fetch.
-    pub proxies: Option<ProxySource>,
+    pub proxies: Option<ProxySettings>,
 }
 
 /// A fetched response.
@@ -230,7 +230,7 @@ pub fn check_url(url: &Url, resolution: &Resolution) -> Result<(), PublicFetchEr
 fn client(
     web: &PublicWeb,
     limits: &FetchLimits,
-    proxy: Option<&crate::proxy::ProxyTarget>,
+    proxy: Option<&Url>,
 ) -> Result<reqwest::Client, PublicFetchError> {
     let trust = TrustSource::from_environment();
     let roots = crate::net::trust_roots(&trust).map_err(|error| failed(format!("{error:?}")))?;
@@ -243,12 +243,7 @@ fn client(
         .timeout(limits.timeout)
         .use_preconfigured_tls(tls);
     match proxy {
-        Some(target) => {
-            let mut proxy_url = Url::parse(&target.url).map_err(|error| failed(error.to_string()))?;
-            if let Some((user, password)) = &target.auth {
-                let _ = proxy_url.set_username(user);
-                let _ = proxy_url.set_password(Some(password));
-            }
+        Some(proxy_url) => {
             let proxy = reqwest::Proxy::all(proxy_url.as_str()).map_err(|error| failed(error.to_string()))?;
             builder = builder.proxy(proxy);
         }
@@ -266,17 +261,14 @@ pub async fn public_get(
     limits: &FetchLimits,
     url: &str,
 ) -> Result<PublicResponse, PublicFetchError> {
-    let proxies = match &web.proxies {
-        Some(source) => ProxyMap::from_source(source),
-        None => ProxyMap::from_source(&ClientSettings::plain(1.0).proxies),
-    }
-    .map_err(|error| failed(format!("The proxy settings could not be read: {error:?}")))?;
+    let settings = web.proxies.clone().unwrap_or_else(ProxySettings::system);
+    let proxies = Proxies::new(&settings).map_err(|error| failed(error.to_string()))?;
     let mut current = Url::parse(url.trim()).map_err(|_| refused("The address is not a valid URL"))?;
     current.set_fragment(None);
     for _hop in 0..=limits.max_redirects {
         check_url(&current, &web.resolution)?;
         let proxy = match web.resolution {
-            Resolution::System => proxies.proxy_for(&current).cloned(),
+            Resolution::System => proxies.for_url(&current),
             Resolution::Fixed(_) => None,
         };
         if proxy.is_some() {

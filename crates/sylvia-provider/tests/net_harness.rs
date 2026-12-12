@@ -15,9 +15,9 @@ use std::thread;
 use sylvia_base::JsonMap;
 use sylvia_provider::net::{ClientSettings, NetworkTransport, TrustSource};
 use sylvia_provider::openai_compat::{sylvia_user_agent, OpenAICompatProvider, SdkEnvironment};
-use sylvia_provider::proxy::ProxySource;
+use sylvia_provider::proxy::ProxySettings;
 use sylvia_provider::types::{ModelInfo, RetryConfig, TimeoutConfig};
-use sylvia_provider::{ErrorKind, Provider, ProviderRequest};
+use sylvia_provider::{Provider, ProviderRequest};
 
 const SSE_OK: &str =
     "data: {\"choices\":[{\"delta\":{\"content\":\"Hi\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
@@ -134,7 +134,9 @@ fn sse_reply(extra: &[(&str, &[u8])]) -> Vec<u8> {
 fn transport(environment: Vec<(String, String)>) -> Arc<NetworkTransport> {
     let settings = ClientSettings {
         timeouts: TimeoutConfig::default(),
-        proxies: ProxySource { environment, windows: false, registry: None },
+        proxies: ProxySettings::from_environment(|wanted| {
+            environment.iter().find(|(name, _)| name == wanted).map(|(_, value)| value.clone())
+        }),
         trust: TrustSource::System,
         follow_redirects: true,
     };
@@ -260,19 +262,12 @@ async fn excluded_hosts_skip_the_proxy() {
     assert_eq!(server.seen()[0].request_line(), "POST /v1/chat/completions HTTP/1.1");
 }
 
-#[tokio::test]
-async fn utf8_header_values_decode_as_httpx_does() {
-    let digit = "\u{665}".as_bytes();
-    let server = Server::start(vec![reply("429 Too Many Requests", &[("retry-after", digit)], "{}")]);
-    let provider = provider(&format!("http://127.0.0.1:{}/v1", server.port), "m", transport(Vec::new()));
-    let items = stream_all(
-        &provider,
-        ProviderRequest::new(vec![serde_json::json!({"role": "user", "content": "x"})]),
-    )
-    .await;
-    let error = items[0].as_ref().unwrap_err();
-    assert_eq!(error.kind, ErrorKind::RateLimit);
-    assert_eq!(error.retry_after, Some(5.0));
+#[test]
+fn header_values_decode_as_utf8_else_latin1() {
+    let utf8 = vec![(b"x-note".to_vec(), "\u{665}".as_bytes().to_vec())];
+    assert_eq!(sylvia_provider::net::decode_headers(&utf8), [("x-note".to_owned(), "\u{665}".to_owned())]);
+    let latin1 = vec![(b"x-note".to_vec(), vec![0xE9])];
+    assert_eq!(sylvia_provider::net::decode_headers(&latin1), [("x-note".to_owned(), "\u{e9}".to_owned())]);
 }
 
 #[tokio::test]
