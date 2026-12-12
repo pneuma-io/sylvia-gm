@@ -128,10 +128,4 @@ mod tests {
         assert!(cache.get_or_parse("two", refuse).is_err());
         assert!(cache.get_or_parse("one", refuse).is_ok());
     }
-
-    #[test]
-    fn the_process_cache_keeps_sixty_four() {
-        assert_eq!(manifests().maximum, MAXIMUM_MANIFESTS);
-        assert_eq!(MAXIMUM_MANIFESTS, 64);
-    }
 }

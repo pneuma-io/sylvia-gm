@@ -11,6 +11,8 @@
 //! operations to [`AuthorityStore`] in its own `impl` block. The open path ([`store`], with
 //! [`migrations`] and the verifiers) uses the families. `cargo xtask cycles` keeps it that way.
 
+#![warn(unreachable_pub)]
+
 pub mod action_execution;
 pub mod actions;
 pub mod activation;
