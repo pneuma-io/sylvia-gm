@@ -14,6 +14,7 @@
 use super::mistakes::CORRECTIONS;
 use super::state::ProviderTurnState;
 use super::{TurnEvents, TurnResult};
+use crate::json_map::object;
 use crate::provider_session::tagged::Tagged;
 use crate::session_loop::{ProviderEvent, SessionProviderInput};
 use serde_json::{json, Value as Json};
@@ -35,10 +36,6 @@ fn control_text(key: &str, values: &[(&str, i64)]) -> String {
     }
     debug_assert!(!text.contains('{'), "every field of {key} is filled");
     text
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
 fn system(text: String) -> JsonMap {

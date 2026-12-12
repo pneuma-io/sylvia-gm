@@ -1,7 +1,8 @@
 //! A small, private-content-free snapshot of one admitted response attempt.
 
+use crate::refusals::value_error;
 use std::sync::{Arc, Mutex};
-use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
+use sylvia_base::{CodedResult, Json, JsonMap};
 
 /// The tool-name prefix `operation_category` strips: `^tool_[a-f0-9]{12}_`.
 fn strip_tool_prefix(name: &str) -> &str {
@@ -87,10 +88,6 @@ impl std::fmt::Debug for AttemptProgress {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("AttemptProgress").field("state", &self.state).finish_non_exhaustive()
     }
-}
-
-fn value_error(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("ValueError")
 }
 
 impl AttemptProgress {

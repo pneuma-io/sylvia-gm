@@ -10,6 +10,7 @@
 use super::glob::rglob;
 use super::pattern::SearchPattern;
 use super::spec::{ToolHandler, ToolSpec, ToolsetName};
+use crate::json_map::failure;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_app::builder_tools::{
@@ -52,10 +53,6 @@ impl Workspace {
 
 fn map(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect())
-}
-
-fn failure(error: String) -> Json {
-    map(vec![("success", Json::Bool(false)), ("error", Json::from(error))])
 }
 
 fn coded(code: &str, error: String) -> Json {
@@ -256,9 +253,9 @@ fn exists(path: &str) -> bool {
 pub fn tool_write_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, String> {
     let file = resolved(paths)?;
     let content = match params.get("content") {
-        None | Some(Json::Null) => return Ok(failure("content must be a non-empty string, got null".into())),
+        None | Some(Json::Null) => return Ok(failure("content must be a non-empty string, got null")),
         Some(Json::String(content)) if !content.is_empty() => content,
-        Some(_) => return Ok(failure("content must be a non-empty string".into())),
+        Some(_) => return Ok(failure("content must be a non-empty string")),
     };
     if exists(file) && is_dir(file) {
         return Ok(failure(format!("Cannot write to a directory: {file}")));
@@ -471,7 +468,7 @@ pub fn tool_ask_question(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json
         let label = get(params, "action_label", &Json::from("Choose")).clone();
         let style = get(params, "action_style", &Json::from("primary")).clone();
         if !is_set(&question) {
-            return Ok(failure("question is required for cascade widget type".into()));
+            return Ok(failure("question is required for cascade widget type"));
         }
         let options = if is_set(&options) { options } else { Json::Array(Vec::new()) };
         let data = map(vec![
@@ -497,7 +494,7 @@ pub fn tool_ask_question(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json
     }
     let question = get(params, "question", &empty).clone();
     if !is_set(&question) {
-        return Ok(failure("question is required for select/text/confirm widget types".into()));
+        return Ok(failure("question is required for select/text/confirm widget types"));
     }
     let mut data = vec![("question", question), ("id", id)];
     if kind == "select" || kind == "confirm" {

@@ -9,6 +9,8 @@ use super::context::exported_definition;
 use super::skills::load_builder_skill;
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
+use crate::json_map::object;
+use crate::json_map::truthy;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -61,10 +63,6 @@ type PlanOperation = Arc<dyn Fn(&PlanAuthority, &JsonMap) -> Result<Json, String
 
 /// `checker()` and the import repair `checker()`/`publisher()`: one owner operation's result.
 pub type OwnerCheck = Arc<dyn Fn() -> Result<JsonMap, DomainError> + Send + Sync>;
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
 
 fn rejected(code: &str) -> Json {
     Json::Object(object(vec![
@@ -312,18 +310,6 @@ pub fn campaign_plan_example(authority: &PlanAuthority) -> Result<String, Domain
         "unsupported_mechanics": [],
     });
     Ok(canonical_text(&payload))
-}
-
-/// Whether a JSON value is set: not null, false, zero or empty.
-fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null => false,
-        Json::Bool(flag) => *flag,
-        Json::Number(number) => number.as_f64().is_some_and(|value| value != 0.0),
-        Json::String(text) => !text.is_empty(),
-        Json::Array(items) => !items.is_empty(),
-        Json::Object(map) => !map.is_empty(),
-    }
 }
 
 /// `params.get(key, default)` as a page bound: an integer (never a boolean).

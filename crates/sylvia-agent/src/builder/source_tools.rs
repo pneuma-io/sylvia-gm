@@ -9,6 +9,7 @@
 use super::context::exported_definition;
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
+use crate::json_map::object;
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
@@ -69,10 +70,6 @@ impl CampaignContent {
 /// The package reasons a reference failure reports.
 const REFERENCE_REASONS: [&str; 4] =
     ["package_file_oversized", "package_unavailable", "package_file_unavailable", "package_corrupt"];
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
 
 fn failure(code: &str) -> Json {
     Json::Object(object(vec![("success", Json::Bool(false)), ("code", code.into())]))

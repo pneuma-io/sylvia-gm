@@ -5,16 +5,13 @@
 //! entity-state inputs (`initial_character_input_schema`).
 
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
+use crate::json_map::object;
 use std::sync::Arc;
 use sylvia_app::initial_character_state::initial_character_input_schema;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, text, CodedResult, Json, JsonMap};
 use sylvia_domain::content::catalog::{get_content_definition, list_content_definitions};
 use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration};
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
 
 fn refused(code: &str) -> Json {
     Json::Object(object(vec![("success", Json::Bool(false)), ("code", code.into())]))

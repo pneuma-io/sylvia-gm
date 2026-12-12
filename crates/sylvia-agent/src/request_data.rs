@@ -1,5 +1,6 @@
 //! Fixed authority instructions kept apart from fresh application data on the wire.
 
+use crate::json_map::truthy;
 use crate::working_context::text;
 use sylvia_base::json::{self, Dump, HookFailure};
 use sylvia_base::{text, CodedError, CodedResult, Json, JsonMap};
@@ -54,17 +55,6 @@ fn content_text(message: &JsonMap) -> String {
         None => String::new(),
         Some(Json::String(text)) => text.clone(),
         Some(other) => text::repr_json(other),
-    }
-}
-
-fn truthy(value: Option<&Json>) -> bool {
-    match value {
-        None | Some(Json::Null) => false,
-        Some(Json::Bool(flag)) => *flag,
-        Some(Json::Number(number)) => number.as_f64() != Some(0.0),
-        Some(Json::String(text)) => !text.is_empty(),
-        Some(Json::Array(items)) => !items.is_empty(),
-        Some(Json::Object(map)) => !map.is_empty(),
     }
 }
 
@@ -144,7 +134,7 @@ pub fn application_data_after_history(messages: &[JsonMap]) -> CodedResult<Vec<J
             message.insert("_application_data".into(), Json::Bool(true));
             message.insert("_fresh_application_data".into(), Json::Bool(true));
         }
-        if truthy(message.get("_fresh_application_data")) {
+        if message.get("_fresh_application_data").is_some_and(truthy) {
             if content.starts_with(CURRENT_STATE) { &mut current } else { &mut data }.push(message);
         } else if message.get("role").and_then(Json::as_str) == Some("system") {
             instructions.push(message);

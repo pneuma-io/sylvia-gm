@@ -7,6 +7,7 @@
 
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
+use crate::json_map::object;
 use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
@@ -81,10 +82,6 @@ fn os_error(error: &std::io::Error) -> Stop {
 
 fn text<'a>(params: &'a JsonMap, key: &str) -> &'a str {
     params.get(key).and_then(Json::as_str).unwrap_or_default()
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
 fn read_capped(path: &Path, limit: usize) -> Result<Vec<u8>, Stop> {

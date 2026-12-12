@@ -272,7 +272,7 @@ impl CampaignSessionLoop {
                 .player_action_response_basis(&request.session_id, &action_id, request.automatic_response)
                 .await
                 .map_err(owner_failure)?;
-            let turn_id = basis.get("turn_id").ok_or_else(|| failure(key_error("turn_id")))?;
+            let turn_id = basis.get("turn_id").ok_or_else(|| failure(missing_key("turn_id")))?;
             if turn_id != &json!(request.turn_id) {
                 return Err(failure(rejected("The saved player action belongs to another turn")));
             }
@@ -449,7 +449,7 @@ impl CampaignSessionLoop {
                 let mut ids = Vec::new();
                 for record in records {
                     ids.push(
-                        record.get("action_id").cloned().ok_or_else(|| failure(key_error("action_id")))?,
+                        record.get("action_id").cloned().ok_or_else(|| failure(missing_key("action_id")))?,
                     );
                 }
                 content.insert("player_action_id".into(), json!(request.player_action_id));

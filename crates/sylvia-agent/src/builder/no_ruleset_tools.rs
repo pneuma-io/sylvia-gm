@@ -6,6 +6,7 @@
 //! ([`sylvia_domain::no_ruleset_world`]); the proposal is `campaign-setup-proposal.json`.
 
 use super::tools::spec::{ToolHandler, ToolSpec, ToolsetName};
+use crate::json_map::failure;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,10 +26,6 @@ pub const PROPOSAL_FORMAT: &str = "sylvia-gm-one-prompt-proposal";
 pub const MAX_BATCH: usize = 50;
 /// The most alternative Player Characters a proposal offers.
 pub const MAX_ALTERNATIVES: usize = 3;
-
-fn failure(message: &str) -> Json {
-    json!({"success": false, "error": message})
-}
 
 fn closure() -> Result<String, String> {
     sylvia_app::authority::guided::no_ruleset_closure_sha256().map_err(|error| error.to_string())
@@ -103,14 +100,14 @@ fn add_records(workspace: &Path, params: &JsonMap) -> Json {
                 added += items.len();
                 batch.push((key, items.clone()));
             }
-            Some(_) => return failure(&format!("{key} must be a list")),
+            Some(_) => return failure(format!("{key} must be a list")),
         }
     }
     if added == 0 {
         return failure("Give sources, entities or facts to add");
     }
     if added > MAX_BATCH {
-        return failure(&format!("Add at most {MAX_BATCH} records per call; split the rest into more calls"));
+        return failure(format!("Add at most {MAX_BATCH} records per call; split the rest into more calls"));
     }
     let path = workspace.join(WORLD_FILE);
     let mut world = match std::fs::read(&path) {
@@ -130,7 +127,7 @@ fn add_records(workspace: &Path, params: &JsonMap) -> Json {
     };
     let ids = match validate_world(&world, &plan) {
         Ok(ids) => ids,
-        Err(error) => return failure(&format!("Nothing was added. {}", error.message())),
+        Err(error) => return failure(format!("Nothing was added. {}", error.message())),
     };
     if let Err(message) = write_json(&path, &Json::Object(world.clone())) {
         return failure(&message);

@@ -1,6 +1,6 @@
 //! A completed tool result saved with the original call needed to resume its typed pair.
 
-use super::rejected;
+use crate::refusals::rejected;
 use crate::working_context::durable_tool_result;
 use indexmap::IndexMap;
 use sylvia_base::{json, CodedResult, Json, JsonMap};

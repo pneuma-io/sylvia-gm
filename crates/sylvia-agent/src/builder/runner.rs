@@ -6,8 +6,8 @@ use super::mode::AgentMode;
 use super::tools::handlers::{builder_workspace_tools, Workspace};
 use super::tools::registry::execute_tool;
 use super::tools::{ToolRegistry, ToolSpec, ToolsetName};
-use super::{type_error, value_error};
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
+use crate::refusals::{type_error, value_error};
 use futures_util::StreamExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -90,8 +90,8 @@ impl From<ProviderError> for TurnError {
 /// as the tool's error has always reported it.
 fn plain_in(value: Option<&Json>, names: &[&str]) -> Result<bool, CodedError> {
     match value {
-        Some(Json::Array(_)) => Err(type_error("unhashable type: 'list'".into())),
-        Some(Json::Object(_)) => Err(type_error("unhashable type: 'dict'".into())),
+        Some(Json::Array(_)) => Err(type_error("unhashable type: 'list'")),
+        Some(Json::Object(_)) => Err(type_error("unhashable type: 'dict'")),
         Some(value) => Ok(names.iter().any(|name| value == &Json::from(*name))),
         None => Ok(false),
     }

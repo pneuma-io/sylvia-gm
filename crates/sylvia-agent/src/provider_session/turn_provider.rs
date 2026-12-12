@@ -15,6 +15,7 @@ use crate::owner_port::{AuthorityFailure, NarrationStream};
 use crate::provider_turn::mistakes::{ask_player, AfterMistake, Mistake, Mistakes};
 use crate::provider_turn::turn::turn_events;
 use crate::provider_turn::{TurnEvents, TurnFailure, TurnResult};
+use crate::refusals::rejected_with;
 use crate::session_loop::campaign::resolve_retry_basis_message;
 use crate::session_loop::campaign::RetryNarrator;
 use crate::session_loop::{
@@ -121,10 +122,6 @@ fn retry_text(key: &str) -> &'static str {
     retry_texts()[key].as_str().expect("an exported Retry control")
 }
 
-fn rejected(message: &str, code: &str) -> CodedError {
-    CodedError::new(code, message).with_error_type("CommandRejected")
-}
-
 fn system(content: String) -> Tagged {
     let mut message = JsonMap::new();
     message.insert("role".into(), "system".into());
@@ -152,7 +149,7 @@ impl RetryProvider {
         let opening = basis.kind() == SessionMessageKind::Evidence
             && basis.content().get("kind").and_then(Json::as_str) == Some("campaign_start");
         if basis.kind() == SessionMessageKind::User && receipt.is_none() {
-            return Err(failure(rejected(
+            return Err(failure(rejected_with(
                 "Uncommitted player action requires a full mechanics-capable retry",
                 "command_rejected",
             )));
@@ -235,14 +232,14 @@ impl RetryProvider {
             messages.extend(self.refused_exchange(reply, &ids, order).await.map_err(failure)?);
         };
         if contains_serialized_tool_call(&narration) {
-            return Err(failure(rejected(
+            return Err(failure(rejected_with(
                 "Provider returned serialized tool syntax as narration",
                 "provider_serialized_tool_call",
             )));
         }
         let narration = adapter.filter_private_deliberation(&narration);
         if narration.is_empty() {
-            return Err(failure(rejected(
+            return Err(failure(rejected_with(
                 "Provider completed Retry without player-visible narration",
                 "provider_empty_completion",
             )));
