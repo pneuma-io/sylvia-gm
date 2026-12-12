@@ -3,6 +3,12 @@
 //! `generate_context_ledger_vectors.py`): each method call real ledger-mode GM requests make,
 //! with every tool list. Each case rebuilds the ledger from the fields the call found, makes
 //! the call, and compares its result and the ledger's fields after it.
+//!
+//! Every route sends one tool list for the session, so the traced calls Python made with a
+//! per-round list (a ledger built with `one_tool_list` false and no fixed catalog) are not
+//! replayed; the same calls with one tool list are. A frame keeps only what the request and the
+//! next commit read, so its `appended`, `base_count`, `reset` and `observation` are not compared
+//! (the record and state hold the same facts).
 
 mod common;
 
@@ -12,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use sylvia_agent::context_ledger::journal::JournalState;
 use sylvia_agent::context_ledger::ledger::{ContextLedger, WireFrame};
-use sylvia_agent::context_ledger::Tagged;
+use sylvia_agent::context_ledger::{Deferral, Tagged};
 use sylvia_base::testing::assert_same_json;
 use sylvia_base::JsonMap;
 
@@ -108,20 +114,56 @@ fn constructed(fields: &Json, record_id: &str) -> ContextLedger {
         text(&fields["session_id"]),
         fields["context_owner"].as_object().cloned(),
         optional_text(&fields["transport"]),
-        fields["one_tool_list"].as_bool().unwrap(),
         tools(&fields["fixed_tools"]),
         core,
-        fields["deferral"].as_str(),
+        fields["deferral"].as_str().and_then(deferral),
         Arc::new(move || id.clone()),
     )
+}
+
+fn deferral(name: &str) -> Option<Deferral> {
+    [Deferral::Native, Deferral::Provider, Deferral::Loader].into_iter().find(|kind| kind.as_str() == name)
+}
+
+/// A per-round ledger: built without one tool list and without a fixed catalog.
+fn per_round(fields: &Json) -> bool {
+    fields["one_tool_list"] == json!(false) && fields["fixed_tools"].is_null()
+}
+
+/// `value` without the frame fields Rust no longer keeps.
+fn without_dropped_frame_fields(value: &Json) -> Json {
+    match value {
+        Json::Object(map) => Json::Object(
+            map.iter()
+                .map(|(key, item)| {
+                    let item = match (key.as_str(), item) {
+                        ("__frame__", Json::Object(frame)) => Json::Object(
+                            frame
+                                .iter()
+                                .filter(|(field, _)| {
+                                    !["appended", "base_count", "reset", "observation"]
+                                        .contains(&field.as_str())
+                                })
+                                .map(|(field, inner)| (field.clone(), inner.clone()))
+                                .collect(),
+                        ),
+                        _ => item.clone(),
+                    };
+                    (key.clone(), without_dropped_frame_fields(&item))
+                })
+                .collect(),
+        ),
+        Json::Array(items) => Json::Array(items.iter().map(without_dropped_frame_fields).collect()),
+        other => other.clone(),
+    }
 }
 
 fn ledger_json(context: &ContextLedger) -> Json {
     json!({ "__ledger__": {
         "session_id": context.session_id, "context_owner": context.context_owner, "transport": context.transport,
-        "one_tool_list": context.one_tool_list, "fixed_tools": context.fixed_tools,
+        "one_tool_list": true, "fixed_tools": context.fixed_tools,
         "core_tools": context.core_tools.as_ref().map(|core| json!({"__set__": core})),
-        "deferral": context.deferral, "tool_list": context.tool_list,
+        "deferral": context.deferral.map(Deferral::as_str), "tool_list": context.tool_list,
         "state": context.state.as_ref().map(journal_json), "prefix_sha256": context.prefix_sha256,
         "pending_reset": context.pending_reset.as_ref().map(|(reason, epoch)| json!([reason, epoch])),
         "pending_strip": context.pending_strip,
@@ -134,20 +176,15 @@ fn frame(value: &Json) -> WireFrame {
         wire: tools(&fields["wire"]).unwrap(),
         state: journal(&fields["state"]).unwrap(),
         record: fields["record"].as_object().cloned(),
-        appended: tools(&fields["appended"]).unwrap(),
-        base_count: fields["base_count"].as_u64().unwrap() as usize,
         prefix_sha256: text(&fields["prefix_sha256"]).to_owned(),
-        reset: optional_text(&fields["reset"]),
-        observation: object(&fields["observation"]),
-        tool_list: tools(&fields["tool_list"]),
+        tool_list: tools(&fields["tool_list"]).unwrap(),
     }
 }
 
 fn frame_json(frame: &WireFrame) -> Json {
     json!({ "__frame__": {
-        "wire": frame.wire, "state": journal_json(&frame.state), "record": frame.record, "appended": frame.appended,
-        "base_count": frame.base_count, "prefix_sha256": frame.prefix_sha256, "reset": frame.reset,
-        "observation": frame.observation, "tool_list": frame.tool_list,
+        "wire": frame.wire, "state": journal_json(&frame.state), "record": frame.record,
+        "prefix_sha256": frame.prefix_sha256, "tool_list": frame.tool_list,
     }})
 }
 
@@ -240,10 +277,16 @@ fn traced_ledger_calls_match_python() {
     let record_id = text(&top["record_id"]).to_owned();
     let cases = common::replay::cases(text_vectors);
     assert!(cases.len() >= 150, "{} cases", cases.len());
+    let mut replayed = 0;
     for (index, case) in cases.iter().enumerate() {
         let function = text(&case["function"]);
         let method = function.split_once('.').unwrap().1;
         let args = case["args"].as_array().unwrap();
+        let fields = if method == "__init__" { &case["kwargs"] } else { &args[0]["__ledger__"] };
+        if per_round(fields) {
+            continue;
+        }
+        replayed += 1;
         let (context, outcome) = if method == "__init__" {
             (constructed(&case["kwargs"], &record_id), Ok(Json::Null))
         } else {
@@ -265,6 +308,7 @@ fn traced_ledger_calls_match_python() {
                 json!({ "result": sorted_sets(&case["result"]), "ledger_after": sorted_sets(&case["ledger_after"]) })
             }
         };
-        assert_same_json(&found, &expected, format!("#{index} {function}"));
+        assert_same_json(&found, &without_dropped_frame_fields(&expected), format!("#{index} {function}"));
     }
+    assert!(replayed >= 450, "{replayed} cases replayed");
 }

@@ -206,7 +206,7 @@ impl ProviderSessionAdapter {
                 && shared.ledger.transport == transport
                 && shared.ledger.lifts_system == lifts_system
                 && shared.ledger.fixed_tools.is_some() == self.fixed_tool_list
-                && (shared.ledger.deferral.as_deref() == self.deferred_tool_list
+                && (shared.ledger.deferral == self.deferred_tool_list
                     || self.loader_by_room && shared.ledger.deferral.is_none())
         });
         let ledger = match current {
@@ -236,7 +236,6 @@ impl ProviderSessionAdapter {
                     &session_id,
                     Some(owner.clone()),
                     transport.clone(),
-                    self.one_tool_list,
                     fixed_tools,
                     core,
                     deferral,
@@ -465,7 +464,7 @@ fn claude_native_route(
     ids: &Arc<dyn Fn() -> String + Send + Sync>,
 ) -> Result<NativeRoute, DomainError> {
     let state = frame.state.clone();
-    let inputs = native_inputs(&state)?;
+    let inputs = native_inputs(&state);
     let boundary = state.entries.len();
     let native_records: BTreeMap<usize, Vec<Json>> = inputs
         .records
