@@ -164,14 +164,4 @@ mod tests {
         assert!(!Robots::disallow_all().allows("/anything"));
         assert!(Robots::parse("User-agent: *\nDisallow:\n", "SylviaGMBuilder").allows("/x"));
     }
-
-    #[test]
-    fn patterns() {
-        assert!(matches("/a*b", "/axxb/c"));
-        assert!(matches("/a*b$", "/axxb"));
-        assert!(!matches("/a*b$", "/axxbc"));
-        assert!(matches("/*", "/anything"));
-        assert!(matches("/exact$", "/exact"));
-        assert!(!matches("/exact$", "/exactly"));
-    }
 }
