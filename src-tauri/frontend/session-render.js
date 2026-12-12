@@ -42,9 +42,20 @@
     ['clearAcceptedInput', 'renderResponseBlocks', 'respondToPlayerAction', 'retry', 'submitInput'],
   );
   // ---- End of imports ----
+  /**
+   * Session history pages, messages and their content, player projections, saved queue steps and the selected
+   * session's activity record (session-activity.js), as the owner and the other page scripts give them.
+   * @typedef {Record<string, any>} SessionJson
+   * An element of the rendered chronology, with the data attributes its markup writes. The elements found from it
+   * are chronology elements too.
+   * @typedef {{ dataset: Record<string, string>, open: boolean,
+   *   querySelector(selectors: string): SessionElement | null,
+   *   querySelectorAll(selectors: string): NodeListOf<SessionElement> } & HTMLElement} SessionElement
+   */
 
   // ---- Render the authoritative selected-session projection ----
   // Display pages never replace model context; completion invalidates pre-terminal reads.
+  /** @param {string} sessionId */
   async function readDisplayHistory(sessionId) {
     if (!state.bridge.session_history_page) return state.bridge.session_context(sessionId);
     let history = state.displayHistory;
@@ -87,9 +98,12 @@
         if (!current()) return null;
         // All joined renderers wait for the replacement read, including a poll already in flight.
         if (generation !== history.generation) continue;
-        const { page, incoming, cursor } = loaded;
-        const messages = new Map((history.context?.messages || []).map((m) => [m.sequence, m]));
-        incoming.forEach((m) => messages.set(m.sequence, m));
+        // loadPage returns null only when this history is not current, and that case returned above.
+        const { page, incoming, cursor } = /** @type {SessionJson} */ (loaded);
+        const messages = new Map(
+          (history.context?.messages || []).map((/** @type {SessionJson} */ m) => [m.sequence, m]),
+        );
+        incoming.forEach((/** @type {SessionJson} */ m) => messages.set(m.sequence, m));
         if (!history.context) history.cursor = cursor;
         history.context = { ...page, messages: [...messages.values()].sort((a, b) => a.sequence - b.sequence) };
         return history.context;
@@ -116,6 +130,10 @@
     );
   }
   // Restore the viewport after prepending, rather than jumping to the newest message.
+  /**
+   * @param {(context: SessionJson) => void} redraw  Redraws the loaded history; older pages load only after the first.
+   * @param {((context: SessionJson) => Promise<void>) | null} [enrich]
+   */
   function wireHistoryLoader(redraw, enrich = null) {
     const history = state.displayHistory;
     const container = $('chronology');
@@ -135,8 +153,8 @@
       try {
         const page = await state.bridge.session_history_page(history.sessionId, history.cursor);
         if (state.displayHistory !== history) return;
-        const merged = new Map(history.context.messages.map((m) => [m.sequence, m]));
-        (page.messages || []).forEach((m) => {
+        const merged = new Map(history.context.messages.map((/** @type {SessionJson} */ m) => [m.sequence, m]));
+        (page.messages || []).forEach((/** @type {SessionJson} */ m) => {
           if (!merged.has(m.sequence)) merged.set(m.sequence, m);
         });
         const nextContext = {
@@ -182,6 +200,7 @@
     renderBuilderHistory(activity, context);
   }
   // Only known routine operations are folded away; meaningful or unknown Builder outputs stay visible.
+  /** @param {string | null | undefined} name */
   function routineActivityLabel(name) {
     // Hosted providers identify package tools with this stable alias prefix.
     if (typeof name !== 'string') return null;
@@ -219,6 +238,7 @@
       return 'Update campaign records';
     return null;
   }
+  /** @param {string} name */
   function builderProgressStage(name) {
     if (['get_content_definition', 'inspect_builder_references', 'read_file'].includes(name))
       return 'Reviewed references';
@@ -231,6 +251,7 @@
       return 'Saved character';
     return null;
   }
+  /** @param {SessionJson} content */
   function activityTerminal(content) {
     if (content.kind === 'gm_turn_activity') return 'completed';
     if (!['builder_attempt_terminal', 'session_attempt_terminal'].includes(content.kind)) return null;
@@ -240,6 +261,10 @@
       ? 'failed'
       : 'interrupted';
   }
+  /**
+   * @param {SessionJson} result
+   * @param {SessionJson} [outer]
+   */
   function activityResultStatus(result, outer = {}) {
     const status = outer.status || result.status;
     if (status === 'pending') return 'Waiting';
@@ -254,6 +279,7 @@
       ? 'Done'
       : 'Returned';
   }
+  /** @param {number} milliseconds */
   function activityDuration(milliseconds) {
     if (!Number.isFinite(milliseconds) || milliseconds < 0) return '';
     const seconds = Math.floor(milliseconds / 1000);
@@ -262,13 +288,23 @@
   // Correlation comes from saved ingress metadata, never arrival timing or narration text.
   // A request waiting to be tried again, named by the session's provider (its display name only:
   // provider IDs are internal). Stop stays available throughout the wait.
+  /** @param {string} reason @param {SessionJson | null} context */
   function retryWaitStatus(reason, context) {
     const providerId = context?.session?.provider_id;
-    const choice = state.modelChoices.find((candidate) => candidate.provider_id === providerId);
+    const choice = state.modelChoices.find(
+      (/** @type {SessionJson} */ candidate) => candidate.provider_id === providerId,
+    );
     const provider = choice?.provider_name || 'the model provider';
     if (reason === 'rate_limited') return `${provider} asked Sylvia to slow down, retrying…`;
     return `Can't reach ${provider}, retrying…`;
   }
+  /**
+   * @param {SessionJson[]} messages
+   * @param {string[]} cards
+   * @param {SessionJson | null} context
+   * @param {string} role
+   * @param {SessionJson | null} [liveActivity]
+   */
   function groupedAgentActivity(messages, cards, context, role, liveActivity = null) {
     const groups = new Map();
     const hidden = new Set();
@@ -283,7 +319,7 @@
         )
         .map((message) => `${message.content.activity.attempt_id}:${message.content.action_id}`),
     );
-    const groupFor = (attempt, basis, position) => {
+    const groupFor = (/** @type {unknown} */ attempt, /** @type {unknown} */ basis, /** @type {number} */ position) => {
       if (typeof attempt !== 'string' || !attempt) return null;
       const basisIndex = messages.findIndex((message) => message.message_id === basis);
       if (!groups.has(attempt))
@@ -326,6 +362,7 @@
         if (content.kind === 'gm_turn_activity') hidden.add(index);
       } else if (content.kind === 'provider_tool_results') {
         for (const result of content.results || []) {
+          /** @type {SessionJson} */
           let recorded = {};
           try {
             recorded = JSON.parse(result.content || '{}') || {};
@@ -355,7 +392,13 @@
       } else {
         const routine = packageActivityLabel(content) || routineActivityLabel(content.tool_name);
         const stage = role === 'builder' ? builderProgressStage(content.tool_name) : null;
-        const label = routine || { 'Checked character': 'Check character', 'Saved character': 'Save character' }[stage];
+        // A null stage reads the missing "null" entry.
+        const label =
+          routine ||
+          /** @type {Record<string, string>} */ ({
+            'Checked character': 'Check character',
+            'Saved character': 'Save character',
+          })[/** @type {string} */ (stage)];
         const result = content.result || {};
         const status = activityResultStatus(result, content);
         const failed = ['Failed', 'Rejected', 'Stopped', 'Waiting'].includes(status);
@@ -390,6 +433,7 @@
       group.thinking.push(thinking);
     }
     const additions = new Map();
+    /** @type {Record<string, string>} */
     const operations = {
       read: 'Reading campaign data',
       write: 'Writing a file',
@@ -398,6 +442,7 @@
       question: 'Preparing a question',
       action: 'Running a tool',
     };
+    /** @type {Record<string, string>} */
     const phases = {
       queued: 'Starting',
       working: 'Working',
@@ -416,13 +461,13 @@
       const terminal = ['completed', 'stopped', 'interrupted', 'failed'].includes(phase);
       let status =
         phases[phase] ||
-        {
+        /** @type {Record<string, string>} */ ({
           completed: 'Response complete',
           stopped: 'Stopped',
           failed: 'Failed',
           interrupted: 'Interrupted',
           recorded: 'Recorded',
-        }[phase] ||
+        })[phase] ||
         'Working';
       if (live && phase === 'tool') status = operations[progress?.operation] || phases.tool;
       if (live && phase === 'waiting_to_retry') status = retryWaitStatus(progress?.operation, context);
@@ -431,8 +476,8 @@
       const elapsed = activityDuration(timing?.elapsed_ms);
       const quiet = live && timing?.quiet_ms >= 1000 ? activityDuration(timing.quiet_ms) : '';
       const entries = group.entries
-        .filter((entry) => !entry.hidden)
-        .map((entry) => ({
+        .filter((/** @type {SessionJson} */ entry) => !entry.hidden)
+        .map((/** @type {SessionJson} */ entry) => ({
           order: entry.order,
           html:
             `<div class="agent-operation" data-activity-entry="${escapeHtml(entry.key || '')}">` +
@@ -474,8 +519,8 @@
             : ''
         }</p>` +
         `${entries
-          .sort((a, b) => a.order - b.order)
-          .map((entry) => entry.html)
+          .sort((/** @type {SessionJson} */ a, /** @type {SessionJson} */ b) => a.order - b.order)
+          .map((/** @type {SessionJson} */ entry) => entry.html)
           .join('')}` +
         '</div></details>';
       additions.set(group.position, (additions.get(group.position) || '') + html);
@@ -486,6 +531,7 @@
     ];
   }
   // Fetch private text only for a deliberately opened control, and never paint a different session.
+  /** @param {SessionElement} container */
   function wireThinkingInspection(container) {
     const sessionId = state.activeSessionId;
     container.querySelectorAll('details[data-thinking-response]').forEach((element) => {
@@ -516,6 +562,7 @@
     });
   }
   // The Builder stops that ask the player whether to keep going, and what Keep trying sends.
+  /** @type {Record<string, { said: string, keepTrying: string }>} */
   const BUILDER_STOP_QUESTIONS = {
     repeated_tool_failure: {
       said: 'Builder kept hitting the same tool failure.',
@@ -532,6 +579,7 @@
     provider_paused: { said: "The model's web search kept pausing.", keepTrying: 'Keep going.' },
   };
   // Stops saved before Builder asked, and stops it doesn't ask about.
+  /** @type {Record<string, string>} */
   const BUILDER_STOP_EXPLANATIONS = {
     tool_limit:
       'Builder reached its work limit after automatic continuation. Saved work is retained. Send a message to continue.',
@@ -540,7 +588,12 @@
     repeated_reference_failure:
       'Builder stopped after repeated attempts to read the same source. Saved work is retained. Review the source error before continuing.',
   };
-  /** A Builder turn's stop. On the latest turn, a loop or limit stop asks: keep trying, or stop here? */
+  /**
+   * A Builder turn's stop. On the latest turn, a loop or limit stop asks: keep trying, or stop here?
+   * @param {SessionJson} content
+   * @param {string} key
+   * @param {{ current: boolean, stoppedHere: boolean }} where
+   */
   function builderStopMarkup(content, key, { current, stoppedHere }) {
     const question = content.status === 'interrupted' ? BUILDER_STOP_QUESTIONS[content.reason_code] : null;
     if (!question) {
@@ -570,7 +623,12 @@
       `<div class="story-text">${escapeHtml(text)}</div>${buttons}</div>`
     );
   }
-  /** Keep trying sends Builder its message; Stop here closes the question and leaves the box open. */
+  /**
+   * Keep trying sends Builder its message; Stop here closes the question and leaves the box open.
+   * @param {SessionElement} container
+   * @param {SessionJson} activity
+   * @param {SessionJson} context
+   */
   function wireBuilderStopCard(container, activity, context) {
     container.querySelectorAll('[data-action="builder-keep-trying"]').forEach((button) => {
       replaceClickHandler(button, () => {
@@ -586,6 +644,7 @@
       });
     });
   }
+  /** @param {SessionJson} activity @param {SessionJson} context */
   function renderBuilderHistory(activity, context) {
     const sessionId = activity.sessionId;
     const container = $('chronology');
@@ -615,17 +674,22 @@
       // The owner saves the opening title before inference; refresh it once on input acceptance.
       if (
         !activity.campaignId &&
-        state.builderChats.some((chat) => chat.session?.session_id === sessionId && chat.display_name === 'New chat')
+        state.builderChats.some(
+          (/** @type {SessionJson} */ chat) =>
+            chat.session?.session_id === sessionId && chat.display_name === 'New chat',
+        )
       ) {
         void refreshBuilderChats();
       }
     }
     const launchMessages = context.launch_messages || messages;
     const subflowLink = launchMessages.find(
-      (message) => message.kind === 'evidence' && message.content && message.content.kind === 'creation_subflow_link',
+      (/** @type {SessionJson} */ message) =>
+        message.kind === 'evidence' && message.content && message.content.kind === 'creation_subflow_link',
     );
     const hasIndependentLaunch = launchMessages.some(
-      (message) => message.kind === 'evidence' && message.content && message.content.kind === 'builder_launch_context',
+      (/** @type {SessionJson} */ message) =>
+        message.kind === 'evidence' && message.content && message.content.kind === 'builder_launch_context',
     );
     const hasActiveCampaignLink = context?.session?.campaign_id != null || !hasIndependentLaunch;
     state.activeCreationSubflow =
@@ -669,7 +733,7 @@
       )
         return;
       const seen = new Set();
-      const valid = content.answers.every((answer) => {
+      const valid = content.answers.every((/** @type {SessionJson} */ answer) => {
         if (
           !answer ||
           ['question_message_id', 'tool_call_id', 'widget_id', 'question', 'value', 'label'].some(
@@ -693,7 +757,7 @@
       });
       if (!valid) return;
       savedAnswers.set(message, content.answers);
-      content.answers.forEach((answer) => {
+      content.answers.forEach((/** @type {SessionJson} */ answer) => {
         const question = builderQuestions.find((item) => item?.key === answer.question_message_id);
         if (question && !question.answer) question.answer = answer;
       });
@@ -722,11 +786,14 @@
         if (savedAnswers.has(message)) {
           const detached = savedAnswers
             .get(message)
-            .filter((answer) => !builderQuestions.some((question) => question?.key === answer.question_message_id));
+            .filter(
+              (/** @type {SessionJson} */ answer) =>
+                !builderQuestions.some((question) => question?.key === answer.question_message_id),
+            );
           return detached.length
             ? `<div class="builder-answered-questions"${key}>` +
                 detached
-                  .map((answer) =>
+                  .map((/** @type {SessionJson} */ answer) =>
                     builderQuestionCardMarkup(
                       {
                         question: answer.question,
@@ -838,7 +905,7 @@
         wireBuilderResultActions(container);
         wireBuilderQuestionForms(container);
         wireBuilderStopCard(container, activity, context);
-        container.querySelectorAll('[data-subflow-return]').forEach((button) => {
+        container.querySelectorAll('[data-subflow-return]').forEach((/** @type {SessionElement} */ button) => {
           replaceClickHandler(button, () => {
             if (button.dataset.subflowReturn === 'stay') {
               $('player-input').focus();
@@ -851,13 +918,25 @@
     );
     wireHistoryLoader((next) => renderBuilderHistory(activity, next));
   }
+  /**
+   * @param {string} campaignId
+   * @param {SessionJson | null} context
+   * @param {string | null} [loadId]
+   */
   function readDMProjection(campaignId, context, loadId = null) {
     if (!state.bridge.player_projection_page)
       return state.bridge.player_projection ? state.bridge.player_projection(campaignId, loadId) : [];
-    const sequences = (context?.messages || []).map((m) => m.canonical_sequence).filter(Number.isInteger);
+    const sequences = (context?.messages || [])
+      .map((/** @type {SessionJson} */ m) => m.canonical_sequence)
+      .filter(Number.isInteger);
     const after = sequences.length ? Math.min(...sequences) - 1 : null;
     return state.bridge.player_projection_page(campaignId, after, loadId);
   }
+  /**
+   * @param {string} campaignId
+   * @param {string} [sessionId]
+   * @param {{ opening?: SessionJson | null }} [options]
+   */
   async function renderDMSession(campaignId, sessionId = state.activeSessionId, { opening = null } = {}) {
     if (!state.bridge || !state.bridge.session_context || !sessionId || state.activeSessionId !== sessionId) return;
     const activity = ensureSessionActivity({ sessionId, sessionRole: 'dm', campaignId });
@@ -902,12 +981,14 @@
   // Narration requests for already-committed queue actions that the owner refused or left
   // unconfirmed, keyed by session and action. Display only: nothing here is ever resent.
   const narrationNotices = new Map();
-  const narrationNoticeKey = (sessionId, actionId) => JSON.stringify([sessionId, actionId]);
+  const narrationNoticeKey = (/** @type {string} */ sessionId, /** @type {string} */ actionId) =>
+    JSON.stringify([sessionId, actionId]);
   // Turn saved queue snapshots into durable Story outcomes. Commits accumulate through a run and
   // are reported once when it stops; a failed/stale run reports the owner's reason; a step still
   // `executing` in the newest snapshot is unconfirmed. Nothing here sends or repeats an action.
+  /** @param {SessionJson[]} messages */
   function actionSequenceOutcomes(messages) {
-    const queueAt = (message) =>
+    const queueAt = (/** @type {SessionJson} */ message) =>
       message.kind === 'evidence' && message.content?.kind === 'action_sequence' && message.content.sequence_id
         ? message.content
         : null;
@@ -924,7 +1005,10 @@
       const steps = Array.isArray(queue.steps) ? queue.steps : [];
       const run = runs.get(queue.sequence_id) || { status: null, statuses: new Map(), committed: [] };
       run.committed.push(
-        ...steps.filter((step) => step.status === 'committed' && run.statuses.get(step.step_id) !== 'committed'),
+        ...steps.filter(
+          (/** @type {SessionJson} */ step) =>
+            step.status === 'committed' && run.statuses.get(step.step_id) !== 'committed',
+        ),
       );
       const newest = latest.get(queue.sequence_id) === index;
       const refused = ['failed', 'stale'].includes(queue.status) && run.status !== queue.status;
@@ -932,20 +1016,31 @@
         outcomes.set(index, {
           status: queue.status,
           committed: run.committed,
-          refused: refused ? { reason: String(queue.error || ''), steps: steps.filter((step) => step.error) } : null,
-          unconfirmed: newest ? steps.filter((step) => step.status === 'executing') : [],
+          refused: refused
+            ? {
+                reason: String(queue.error || ''),
+                steps: steps.filter((/** @type {SessionJson} */ step) => step.error),
+              }
+            : null,
+          unconfirmed: newest ? steps.filter((/** @type {SessionJson} */ step) => step.status === 'executing') : [],
         });
         run.committed = [];
       }
       run.status = queue.status;
-      run.statuses = new Map(steps.map((step) => [step.step_id, step.status]));
+      run.statuses = new Map(steps.map((/** @type {SessionJson} */ step) => [step.step_id, step.status]));
       runs.set(queue.sequence_id, run);
     });
     return outcomes;
   }
+  /** @param {SessionJson | undefined} outcome @param {string} key @param {string} sessionId */
   function actionOutcomeMarkup(outcome, key, sessionId) {
     if (!outcome) return '';
-    const card = (tone, title, steps, detail) =>
+    const card = (
+      /** @type {string} */ tone,
+      /** @type {string} */ title,
+      /** @type {SessionJson[]} */ steps,
+      /** @type {string} */ detail,
+    ) =>
       `<div class="story-card action-outcome" ` +
       `data-action-outcome="${tone}" role="status"><div class="action-outcome-title">${escapeHtml(title)}</div>` +
       (steps.length
@@ -968,7 +1063,7 @@
         card('committed', outcome.committed.length === 1 ? 'Action saved' : 'Actions saved', outcome.committed, ''),
       );
       const notice = outcome.committed
-        .map((step) =>
+        .map((/** @type {SessionJson} */ step) =>
           narrationNotices.get(narrationNoticeKey(sessionId, step.receipt?.action_id || step.operation_id)),
         )
         .find(Boolean);
@@ -1007,6 +1102,12 @@
       );
     return cards.length ? `<div class="action-outcomes"${key}>${cards.join('')}</div>` : '';
   }
+  /**
+   * @param {SessionJson} activity
+   * @param {SessionJson | null} context
+   * @param {SessionJson[]} projections
+   * @param {string | null} [displayStatus]
+   */
   function renderDMHistory(activity, context, projections, displayStatus = null) {
     const campaignId = activity.campaignId;
     const container = $('chronology');
@@ -1149,7 +1250,7 @@
           messages,
           groupedAgentActivity(messages, committed, context, 'dm', activity),
           (context?.act_markers || []).filter(
-            (marker) =>
+            (/** @type {SessionJson} */ marker) =>
               !context?.campaign_ending ||
               marker.status !== 'complete' ||
               marker.act_number !== context.campaign_ending.act_number,
@@ -1176,7 +1277,7 @@
       });
       wireRetryCard(container, activity, campaignId);
       wireMechanicsChoiceControls(container);
-      container.querySelectorAll('[data-campaign-ending-choice]').forEach((button) => {
+      container.querySelectorAll('[data-campaign-ending-choice]').forEach((/** @type {SessionElement} */ button) => {
         replaceClickHandler(button, () => {
           if (!button.disabled)
             void submitInput('', {
@@ -1200,9 +1301,20 @@
     );
   }
   // The saved ending offers one real user choice after its closing narration, never private prose.
+  /**
+   * @param {SessionJson[]} messages
+   * @param {string[]} cards
+   * @param {SessionJson | SessionJson[] | null | undefined} ending
+   * @param {boolean} [busy]
+   * @returns {string[]}
+   */
   function withCampaignEnding(messages, cards, ending, busy = false) {
     if (Array.isArray(ending))
-      return ending.reduce((result, item) => withCampaignEnding(messages, result, item, busy), cards);
+      return ending.reduce(
+        (/** @type {string[]} */ result, /** @type {SessionJson} */ item) =>
+          withCampaignEnding(messages, result, item, busy),
+        cards,
+      );
     const result = [...cards];
     if (
       !ending ||
@@ -1249,6 +1361,7 @@
     return result;
   }
   // Separate beginnings introduce their saved narration; endings and combined transitions follow it.
+  /** @param {SessionJson[]} messages @param {string[]} cards @param {SessionJson[]} markers */
   function withActMarkers(messages, cards, markers) {
     const result = [...cards];
     const anchors = new Map();
@@ -1269,11 +1382,14 @@
       anchors.get(position).push({ ...marker, id });
     }
     for (const [position, group] of anchors) {
-      group.sort((a, b) => a.act_number - b.act_number || (a.status === 'complete' ? -1 : 1));
-      const labels = group.map((marker) => `Act ${marker.act_number} ${marker.status}`);
-      const key = chronologyKeyAttribute(group.map((marker) => marker.id).join('-'));
+      group.sort(
+        (/** @type {SessionJson} */ a, /** @type {SessionJson} */ b) =>
+          a.act_number - b.act_number || (a.status === 'complete' ? -1 : 1),
+      );
+      const labels = group.map((/** @type {SessionJson} */ marker) => `Act ${marker.act_number} ${marker.status}`);
+      const key = chronologyKeyAttribute(group.map((/** @type {SessionJson} */ marker) => marker.id).join('-'));
       const lines = labels
-        .map((label, index) =>
+        .map((/** @type {string} */ label, /** @type {number} */ index) =>
           index === labels.length - 1 ? `<h3>${label}</h3>` : `<div class="act-transition-previous">${label}</div>`,
         )
         .join('');
@@ -1283,7 +1399,7 @@
         lines +
         '</section>';
       const narration = result[position] || '';
-      result[position] = group.every((marker) => marker.status === 'begins')
+      result[position] = group.every((/** @type {SessionJson} */ marker) => marker.status === 'begins')
         ? chapter + narration
         : narration + chapter;
     }
@@ -1291,6 +1407,11 @@
   }
   // TALK → chronological card; THINK → collapsed card; TOOL_CARD → collapsed
   // outcome card. RETRY → retry pill. Provisional → streaming card.
+  /**
+   * @param {string} campaignId
+   * @param {string} [sessionId]
+   * @param {{ loadPanels?: boolean, opening?: SessionJson | null }} [options]
+   */
   async function renderPlayerProjection(
     campaignId,
     sessionId = state.activeSessionId,
@@ -1320,8 +1441,10 @@
     }
     if (state.activeSessionId !== sessionId || state.activeCampaignId !== campaignId) return;
     const canonicalSequences = projections
-      .filter((projection) => !projection.provisional && Number.isInteger(projection.sequence))
-      .map((projection) => projection.sequence);
+      .filter(
+        (/** @type {SessionJson} */ projection) => !projection.provisional && Number.isInteger(projection.sequence),
+      )
+      .map((/** @type {SessionJson} */ projection) => projection.sequence);
     const activity = ensureSessionActivity({ sessionId, sessionRole, campaignId });
     activity.acknowledgedSequence = canonicalSequences.length ? Math.max(...canonicalSequences) : 0;
     activity.retryBasis = null;
@@ -1339,7 +1462,7 @@
     }
     updateChronology(
       container,
-      projections.map((projection) => renderProjection(projection, activity)).join(''),
+      projections.map((/** @type {SessionJson} */ projection) => renderProjection(projection, activity)).join(''),
       () => {
         // Wire controls explicitly so the CSP never depends on inline handlers.
         wireRetryCard(container, activity, campaignId);
@@ -1349,6 +1472,7 @@
     );
     await renderRulesetPanels(campaignId);
   }
+  /** @param {SessionElement} container */
   function wireMechanicsChoiceControls(container) {
     container.querySelectorAll('[data-action="resolve-mechanics-choice"]').forEach((button) => {
       replaceClickHandler(button, async () => {
@@ -1379,7 +1503,7 @@
           if (resolved?.status !== 'awaiting_choice') {
             await respondToPlayerAction(command.campaignId, command.sessionId, command.actionId);
           }
-        } catch (error) {
+        } catch (/** @type {any} */ error) {
           if (!selected()) return;
           // The repaint shows the saved result: possibly this choice, possibly another window's.
           await readSavedQueue(command.sessionId);
@@ -1398,6 +1522,7 @@
   }
   // The owner records a queued step's resolved choice in the session history when it reads that
   // queue; read it before repainting Story. A read never commits, resolves or resends anything.
+  /** @param {string} sessionId */
   async function readSavedQueue(sessionId) {
     if (!state.bridge?.action_sequence) return;
     try {
@@ -1407,6 +1532,7 @@
     }
   }
   // The model's last mistake before a turn stopped to ask the player, in the player's words.
+  /** @type {Record<string, string>} */
   const MISTAKES = {
     empty_reply: 'it replied with nothing',
     repeated_response: 'it repeated its previous answer',
@@ -1418,8 +1544,14 @@
     abandoned_correction: 'it did not correct a rejected tool call',
     tool_syntax_as_text: 'it wrote a tool call as text instead of making it',
   };
-  /** The interrupted turn's own question and choices. */
+  /**
+   * The interrupted turn's own question and choices.
+   * @param {SessionJson} payload
+   * @param {string | null | undefined} interruptionId
+   * @param {SessionJson | null | undefined} activity
+   */
   function retryCardContent(payload, interruptionId, activity) {
+    /** @type {(action: string, label: string, primary?: boolean) => string} */
     const button = (action, label, primary = false) =>
       `<button class="btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-sm" data-action="${action}">${label}</button>`;
     const saved = 'Everything already saved stays saved.';
@@ -1454,7 +1586,12 @@
     }
     return { message: interrupted, buttons: button('manual-retry', 'Manual Retry') };
   }
-  /** Retry, stop at, or discard the interrupted turn from its card. */
+  /**
+   * Retry, stop at, or discard the interrupted turn from its card.
+   * @param {SessionElement} container
+   * @param {SessionJson} activity
+   * @param {string} campaignId
+   */
   function wireRetryCard(container, activity, campaignId) {
     container.querySelectorAll('[data-action="manual-retry"]').forEach((button) => {
       replaceClickHandler(button, () => {
@@ -1481,6 +1618,7 @@
       });
     });
   }
+  /** @param {SessionJson} p */
   function renderProjection(p, activity = selectedActivity()) {
     // p is a PlayerProjection-shaped object: {kind, sequence, text,
     // safe_payload, collapsed_by_default, provisional, action_id, attempt_id}
@@ -1524,7 +1662,7 @@
       const options = Array.isArray(payload.options) ? payload.options : [];
       const buttons = options
         .map(
-          (option) =>
+          (/** @type {SessionJson} */ option) =>
             `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ` +
             `data-action-id="${escapeHtml(payload.action_id || p.action_id || '')}" ` +
             `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +
