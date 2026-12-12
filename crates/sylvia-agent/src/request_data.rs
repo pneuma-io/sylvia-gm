@@ -1,21 +1,18 @@
-//! `agent/_request_data.py`: fixed authority instructions kept apart from fresh application
-//! data on the wire.
+//! Fixed authority instructions kept apart from fresh application data on the wire.
 
 use crate::working_context::text;
 use sylvia_base::json::{self, Dump, HookFailure};
 use sylvia_base::{text, CodedError, CodedResult, Json, JsonMap};
 
-/// `APPLICATION_DATA_GUIDANCE`.
 pub fn application_data_guidance() -> &'static str {
     text("application_data_guidance")
 }
 
-/// `PLAYER_MESSAGE_GUIDANCE`.
 pub fn player_message_guidance() -> &'static str {
     text("player_message_guidance")
 }
 
-/// `_DATA_PREFIXES`.
+/// Labels of records that carry application data.
 pub(crate) const DATA_PREFIXES: [&str; 9] = [
     "SYLVIA_GM_CAMPAIGN_PREPARATION ",
     "SYLVIA_GM_FRESH_CAMPAIGN_STATE ",
@@ -27,7 +24,7 @@ pub(crate) const DATA_PREFIXES: [&str; 9] = [
     "SYLVIA_GM_CANONICAL_RETRY_DATA ",
     "SYLVIA_GM_UNRELEASED_GM_BOUNDARY_DRAFT ",
 ];
-/// `_CONTROL_PREFIXES`.
+/// Labels of host directives; a data label that is also a directive's is a directive.
 pub(crate) const CONTROL_PREFIXES: [&str; 9] = [
     "SYLVIA_GM_CAMPAIGN_PREPARATION (application-owned control,",
     "SYLVIA_PLAYER_ACTION_RESPONSE_TASK ",
@@ -39,10 +36,9 @@ pub(crate) const CONTROL_PREFIXES: [&str; 9] = [
     "SYLVIA_GM_CAMPAIGN_FILE_DISPOSITION_REQUIRED ",
     "SYLVIA_GM_CAMPAIGN_FILE_UPDATED_NARRATION ",
 ];
-/// `_CURRENT_STATE`.
 const CURRENT_STATE: &str = "SYLVIA_GM_FRESH_CAMPAIGN_STATE ";
 
-/// `_HOST_MARKERS`: host-only message metadata, including the context ledger's canonical tags.
+/// Host-only message metadata, including the context ledger's canonical tags.
 const HOST_MARKERS: [&str; 6] = [
     "_application_data",
     "_fresh_application_data",
@@ -52,7 +48,7 @@ const HOST_MARKERS: [&str; 6] = [
     "_ledger_entry",
 ];
 
-/// `str(message.get("content", ""))`.
+/// The content as text; other content as its printed form.
 fn content_text(message: &JsonMap) -> String {
     match message.get("content") {
         None => String::new(),
@@ -77,11 +73,11 @@ fn byte_offset(text: &str, index: usize) -> usize {
     text.char_indices().nth(index).map_or(text.len(), |(offset, _)| offset)
 }
 
-/// `_control_values(content)`: a host directive's structured values moved to a data record,
-/// the directive itself kept. `None` when it has none, or they do not parse.
+/// A host directive's structured values moved to a data record, the directive itself kept. `None`
+/// when it has none, or they do not parse.
 ///
-/// Python's decoder reads every JSON value; one Rust cannot hold (a non-finite or over-wide
-/// number) is refused by the declared JSON limits rather than read differently.
+/// A number JSON can't hold here (non-finite or over-wide) is refused rather than read
+/// differently.
 fn control_values(content: &str) -> CodedResult<Option<(String, String)>> {
     let mut offset = 0;
     for line in text::splitlines_keepends(content) {

@@ -13,8 +13,8 @@
 //!   seven FFmpeg libraries, after its source supplement and codec notices are checked against
 //!   `licenses/dictation` (the old owner is read as an archive and never run);
 //! - NumPy's OpenBLAS, CTranslate2 (with Intel's OpenMP runtime), ONNX Runtime and Silero VAD:
-//!   copied out of the exact CPython 3.12 Windows wheels 0.4.1 shipped (their files differ by
-//!   Python version), downloaded from PyPI;
+//!   copied out of the exact cp312 Windows wheels 0.4.1 shipped (their files differ by
+//!   interpreter version), downloaded from PyPI;
 //! - `ctranslate2.lib`: generated from the DLL's exports with MSVC's `dumpbin` and `lib`, with
 //!   empty `cpu_features`, `cublas` and `cublasLt` libraries for the names ct2rs 0.10.2's `system`
 //!   link step always emits (build.rs `link_system_libraries`; nothing references them).
@@ -32,7 +32,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The files the Windows speech runtime loads, by SHA-256 (docs/rust-port/third-party-ports.md).
-pub const SPEECH_NATIVES: [(&str, &str); 8] = [
+pub(crate) const SPEECH_NATIVES: [(&str, &str); 8] = [
     ("swresample-6.dll", "3d950dfb94a55fc3b25fdd55ea4c49aa0361506d0c304d2615d3fa49a21634ad"),
     ("avutil-60.dll", "4afe3a74c43b9860d64ebdbdaef30b8758d907a1d3128ff8fc0e28d3b7227008"),
     (
@@ -47,13 +47,13 @@ pub const SPEECH_NATIVES: [(&str, &str); 8] = [
 ];
 
 /// A pinned download: its address, file name and SHA-256.
-pub struct Download {
+pub(crate) struct Download {
     url: &'static str,
     pub name: &'static str,
     pub sha256: &'static str,
 }
 
-/// The CPython 3.12 Windows wheels 0.4.1's `uv.lock` pinned, and the members taken from each.
+/// The cp312 Windows wheels 0.4.1's `uv.lock` pinned, and the members taken from each.
 const WHEELS: [(Download, &[&str]); 4] = [
     (
         Download {
@@ -95,7 +95,7 @@ const PORTABLE: Download = Download {
     sha256: "521fbbfd8660422fa3b3afcde5321266be0c158500c53ff99edc905ece513362",
 };
 /// The FFmpeg 8.1.2 source supplement shipped unchanged since v0.3.0-alpha.2.
-pub const CODEC_SOURCE: Download = Download {
+pub(crate) const CODEC_SOURCE: Download = Download {
     url: "https://github.com/pneuma-io/sylvia-gm/releases/download/v0.3.0-alpha.2/DICTATION-CODEC-SOURCE.zip",
     name: "DICTATION-CODEC-SOURCE.zip",
     sha256: "21bd6c785f4f7f2bdf4167e8157d39c261fb5becd467ca701fe69e78b141807b",
@@ -160,7 +160,7 @@ fn archive(raw: &[u8], label: &str) -> Result<BTreeMap<String, Vec<u8>>> {
 
 /// One entry of a PyInstaller CArchive's table of contents.
 #[derive(Debug, Clone)]
-pub struct TocEntry {
+pub(crate) struct TocEntry {
     pub offset: u64,
     pub length: u64,
     pub uncompressed: u64,
@@ -179,14 +179,14 @@ fn be32(raw: &[u8], at: usize) -> Result<u32> {
 
 /// A PyInstaller one-file program's embedded CArchive: the table of contents and the data,
 /// read as PyInstaller's own `CArchiveReader` reads them (the program is never run).
-pub struct CArchive<'a> {
+pub(crate) struct CArchive<'a> {
     raw: &'a [u8],
     start: usize,
     pub toc: BTreeMap<String, TocEntry>,
 }
 
 impl<'a> CArchive<'a> {
-    pub fn open(raw: &'a [u8]) -> Result<Self> {
+    pub(crate) fn open(raw: &'a [u8]) -> Result<Self> {
         let cookie = raw
             .windows(COOKIE_MAGIC.len())
             .rposition(|window| window == COOKIE_MAGIC)
@@ -225,7 +225,7 @@ impl<'a> CArchive<'a> {
         Ok(Self { raw, start, toc })
     }
 
-    pub fn extract(&self, name: &str) -> Result<Vec<u8>> {
+    pub(crate) fn extract(&self, name: &str) -> Result<Vec<u8>> {
         let entry = self.toc.get(name).ok_or_else(|| error(format!("no {name} in the archive")))?;
         let begin = self.start + entry.offset as usize;
         let data = self
@@ -377,7 +377,7 @@ fn msvc_tools() -> Result<PathBuf> {
 
 /// The export names of `dumpbin /exports`: "ordinal hint RVA name" rows between the table
 /// header and "Summary".
-pub fn dumpbin_exports(listing: &str) -> Vec<String> {
+pub(crate) fn dumpbin_exports(listing: &str) -> Vec<String> {
     let mut names = Vec::new();
     let mut table = false;
     for line in listing.lines() {
@@ -435,7 +435,7 @@ fn import_libraries(native: &Path, out: &Path) -> Result<usize> {
 }
 
 /// Stage `native/` and `ct2-lib/` under `out`; returns the two folders.
-pub fn stage(root: &Path, out: &Path, downloads: &Path) -> Result<(PathBuf, PathBuf)> {
+pub(crate) fn stage(root: &Path, out: &Path, downloads: &Path) -> Result<(PathBuf, PathBuf)> {
     if out.exists() && std::fs::read_dir(out).context(out.display())?.next().is_some() {
         fail!("{} must be new or empty", out.display());
     }
@@ -470,7 +470,7 @@ pub fn stage(root: &Path, out: &Path, downloads: &Path) -> Result<(PathBuf, Path
     Ok((native, libraries))
 }
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let mut out = None;
     let mut downloads = None;
     let mut iter = arguments.iter();

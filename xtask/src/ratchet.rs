@@ -42,7 +42,7 @@ const MEASURES: [(&str, &str); 7] = [
     ("unchecked-scripts", "page scripts without // @ts-check"),
 ];
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     let outcome = match arguments {
         [] => check(root, false),
         [flag] if flag == "--update" => check(root, true),

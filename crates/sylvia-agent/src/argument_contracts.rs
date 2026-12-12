@@ -1,5 +1,4 @@
-//! `agent/_argument_contracts.py`: per-choice argument contracts, a small model-facing envelope
-//! over one large tool schema.
+//! Per-choice argument contracts, a small model-facing envelope over one large tool schema.
 //!
 //! A package may declare, at the root of a tool's input schema, which inputs each value of one
 //! selector input can use (version 1). The model is shown only the selector, the common inputs
@@ -15,12 +14,12 @@ use sylvia_base::text::{repr, repr_json};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::content::schema::{TypeChecker, Validator};
 
-/// `CONTRACT_KEY`.
+/// The schema key of an argument contract.
 pub const CONTRACT_KEY: &str = "x-sylvia-gm-argument-contracts";
-/// `ARGUMENTS_TOOL_NAME`.
+/// The host-local reader of a tool's selected arguments, and of a listed mechanic's.
 pub const ARGUMENTS_TOOL_NAME: &str = "read_tool_arguments";
 
-/// `ArgumentContract`. The sets are Python frozensets: only membership and sorted order matter.
+/// One tool's declared contract; its sets are read for membership and in sorted order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArgumentContract {
     pub selector: String,
@@ -76,7 +75,7 @@ pub(crate) fn type_name(value: &Json) -> &'static str {
     }
 }
 
-/// `value == 1`, as Python compares it: `True` and `1.0` are equal to 1.
+/// Whether a declared version is 1; `true` and `1.0` count.
 fn equals_one(value: Option<&Json>) -> bool {
     match value {
         Some(Json::Bool(flag)) => *flag,
@@ -171,8 +170,8 @@ fn used_definitions(value: &Json, definitions: &JsonMap) -> BTreeSet<String> {
     used
 }
 
-/// The items `for name in value` yields, for `schema.get("required", ())`: a list's items, a
-/// string's characters, a dict's keys; anything else raises Python's `TypeError`.
+/// The names a schema's `required` lists: a list's items, a string's characters, a mapping's
+/// keys; anything else is an internal fault.
 fn iterated(value: Option<&Json>) -> CodedResult<Vec<Json>> {
     match value {
         None => Ok(Vec::new()),
@@ -183,7 +182,7 @@ fn iterated(value: Option<&Json>) -> CodedResult<Vec<Json>> {
     }
 }
 
-/// `[name for name in schema.get("required", ()) if name in kept]`.
+/// The required names that are among `kept`.
 fn required_in(schema: &JsonMap, kept: &JsonMap) -> CodedResult<Vec<Json>> {
     let mut required = Vec::new();
     for name in iterated(schema.get("required"))? {
@@ -250,8 +249,7 @@ fn key_error(key: &str) -> CodedError {
     CodedError::rejected(repr(key)).with_error_type("KeyError")
 }
 
-/// `_inline(value, definitions)`: a copy with each sole `{"$ref": "#/$defs/<key>"}` replaced by
-/// its definition, inlined in turn.
+/// A copy with each sole `{"$ref": "#/$defs/<key>"}` replaced by its definition, inlined in turn.
 fn inline(value: &Json, definitions: &JsonMap) -> CodedResult<Json> {
     Ok(match value {
         Json::Object(map) => {
@@ -292,7 +290,7 @@ pub fn selected_schema(
         _ => &empty,
     };
     let mut selected = JsonMap::new();
-    // `sorted(names)`: a BTreeSet iterates in code point order, as Python sorts strings.
+    // In code point order.
     for name in names {
         if let Some(child) = properties.get(name) {
             selected.insert(name.clone(), inline(child, definitions)?);

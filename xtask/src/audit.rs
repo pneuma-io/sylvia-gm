@@ -19,7 +19,7 @@ use serde_json::Value;
 const CARGO_AUDIT_VERSION: &str = "0.22.2";
 const LOCKFILES: [&str; 2] = ["Cargo.lock", "src-tauri/Cargo.lock"];
 
-pub fn main(root: &Path, arguments: &[String]) -> i32 {
+pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
     if !arguments.is_empty() {
         eprintln!("usage: cargo xtask audit");
         return 2;

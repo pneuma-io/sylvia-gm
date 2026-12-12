@@ -16,11 +16,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-pub const NOTICES_NAME: &str = "LINUX-BUNDLED-LIBRARIES.txt";
+pub(crate) const NOTICES_NAME: &str = "LINUX-BUNDLED-LIBRARIES.txt";
 const RULE: &str = "========================================================================";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BundledPackage {
+pub(crate) struct BundledPackage {
     pub name: String,
     pub version: String,
     pub source: String,
@@ -30,14 +30,14 @@ pub struct BundledPackage {
 }
 
 /// What the collection asks of the system, so tests can answer for it.
-pub trait System {
+pub(crate) trait System {
     /// Standard output of a query, or an empty string when it finds nothing.
     fn run(&self, command: &[&str]) -> String;
     fn realpath(&self, path: &str) -> String;
     fn read(&self, path: &Path) -> Option<String>;
 }
 
-pub struct RealSystem;
+pub(crate) struct RealSystem;
 
 impl System for RealSystem {
     fn run(&self, command: &[&str]) -> String {
@@ -81,7 +81,7 @@ fn owners(output: &str) -> Vec<(String, String)> {
 
 /// Every regular file under the bundle's library and shared-data folders, except the
 /// application's own resources.
-pub fn bundled_files(appdir: &Path, own_folder: &str) -> Result<Vec<PathBuf>> {
+pub(crate) fn bundled_files(appdir: &Path, own_folder: &str) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     let own = appdir.join("usr/lib").join(own_folder);
     for root in [appdir.join("usr/lib"), appdir.join("usr/share/glib-2.0")] {
@@ -109,7 +109,7 @@ fn leaf(path: &str) -> &str {
 /// The package that ships the real file behind a library name. A bundle often holds a library
 /// under its unversioned name, which a development package owns as a link; following the link
 /// finds the package that ships the library itself.
-pub fn owning_package(name: &str, system: &dyn System) -> Option<String> {
+pub(crate) fn owning_package(name: &str, system: &dyn System) -> Option<String> {
     let mut candidates = BTreeSet::new();
     for (_package, path) in owners(&system.run(&["dpkg-query", "-S", &format!("*/{name}")])) {
         if leaf(&path) != name {
@@ -138,7 +138,7 @@ pub fn owning_package(name: &str, system: &dyn System) -> Option<String> {
 
 /// The packages behind the bundle's files. A shared library that no package ships, or a package
 /// without a copyright file, stops the build: the notices would be incomplete.
-pub fn collect(
+pub(crate) fn collect(
     appdir: &Path,
     own_folder: &str,
     system: &dyn System,
@@ -195,7 +195,7 @@ pub fn collect(
 }
 
 /// The notices file: what it covers, where the source is, then each package in full.
-pub fn render(packages: &[BundledPackage], build_system: &str) -> String {
+pub(crate) fn render(packages: &[BundledPackage], build_system: &str) -> String {
     let mut lines: Vec<String> = [
         "Sylvia GM for Linux: notices for the bundled system libraries",
         "",
@@ -255,7 +255,7 @@ pub fn render(packages: &[BundledPackage], build_system: &str) -> String {
     lines.join("\n") + "\n"
 }
 
-pub fn write_notices(
+pub(crate) fn write_notices(
     appdir: &Path,
     output: &Path,
     own_folder: &str,
@@ -266,7 +266,7 @@ pub fn write_notices(
     Ok(packages)
 }
 
-pub fn main(arguments: &[String]) -> i32 {
+pub(crate) fn main(arguments: &[String]) -> i32 {
     let (mut appdir, mut output, mut own, mut system) = (None, None, "Sylvia GM".to_owned(), None);
     let mut iter = arguments.iter();
     while let Some(argument) = iter.next() {
