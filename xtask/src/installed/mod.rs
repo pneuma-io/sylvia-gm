@@ -37,38 +37,38 @@
 
 #[cfg(target_os = "linux")]
 mod run;
-pub mod standin;
-pub mod webdriver;
+pub(crate) mod standin;
+pub(crate) mod webdriver;
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub const REPORT_FORMAT: &str = "sylvia-gm-linux-installed-check";
-pub const REPORT_VERSION: u64 = 1;
-pub const MARKER_VARIABLE: &str = "SYLVIA_INSTALLED_CHECK_RUN";
-pub const LOWEST_DISPLAY: u32 = 90;
-pub const LOWEST_PORT: u16 = 8790;
+pub(crate) const REPORT_FORMAT: &str = "sylvia-gm-linux-installed-check";
+pub(crate) const REPORT_VERSION: u64 = 1;
+pub(crate) const MARKER_VARIABLE: &str = "SYLVIA_INSTALLED_CHECK_RUN";
+pub(crate) const LOWEST_DISPLAY: u32 = 90;
+pub(crate) const LOWEST_PORT: u16 = 8790;
 /// Only these variables pass from the caller's environment to anything the check starts.
 /// Everything else (provider keys, XDG overrides, SYLVIA_GM_* settings, Wayland) stays out.
-pub const PASSED_VARIABLES: [&str; 8] =
+pub(crate) const PASSED_VARIABLES: [&str; 8] =
     ["LANG", "LC_ALL", "LC_CTYPE", "TZ", "USER", "LOGNAME", "SHELL", "TERM"];
-pub const REQUIRED_PROGRAMS: [&str; 8] =
+pub(crate) const REQUIRED_PROGRAMS: [&str; 8] =
     ["Xvfb", "openbox", "dbus-daemon", "xdotool", "wmctrl", "import", "tauri-driver", "WebKitWebDriver"];
 
-pub const PASSED: &str = "passed";
-pub const FAILED: &str = "failed";
-pub const NOT_RUN: &str = "not run";
+pub(crate) const PASSED: &str = "passed";
+pub(crate) const FAILED: &str = "failed";
+pub(crate) const NOT_RUN: &str = "not run";
 
 /// The machine or environment is not safe for the check; nothing has been started.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GuardError(pub String);
+pub(crate) struct GuardError(pub String);
 
 // ---------------------------------------------------------------------------------------------
 // Environment guards
 
 /// Remove Windows folders (WSL mounts them under /mnt/) and empty entries from a PATH.
-pub fn clean_path(value: &str) -> String {
+pub(crate) fn clean_path(value: &str) -> String {
     value
         .split(':')
         .filter(|entry| !entry.is_empty() && !entry.starts_with("/mnt/"))
@@ -83,7 +83,7 @@ fn real_path(entry: &str) -> String {
 }
 
 /// PATH entries that still lead to /mnt/, including through a symbolic link.
-pub fn path_problems(value: &str) -> Vec<String> {
+pub(crate) fn path_problems(value: &str) -> Vec<String> {
     value
         .split(':')
         .filter(|entry| {
@@ -93,7 +93,7 @@ pub fn path_problems(value: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn display_number(display: &str) -> Result<u32, GuardError> {
+pub(crate) fn display_number(display: &str) -> Result<u32, GuardError> {
     display
         .strip_prefix(':')
         .filter(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()))
@@ -101,7 +101,7 @@ pub fn display_number(display: &str) -> Result<u32, GuardError> {
         .ok_or_else(|| GuardError(format!("the display must look like :{LOWEST_DISPLAY}, not {display:?}")))
 }
 
-pub struct ChildEnvironment<'a> {
+pub(crate) struct ChildEnvironment<'a> {
     pub home: &'a Path,
     pub runtime: &'a Path,
     pub display: &'a str,
@@ -111,7 +111,7 @@ pub struct ChildEnvironment<'a> {
 }
 
 /// The allow-listed environment for every process the check starts.
-pub fn child_environment(
+pub(crate) fn child_environment(
     base: &BTreeMap<String, String>,
     settings: &ChildEnvironment<'_>,
 ) -> BTreeMap<String, String> {
@@ -137,7 +137,7 @@ pub fn child_environment(
 }
 
 /// Refuse an environment that could reach a real desktop, Windows programs or real data.
-pub fn guard_environment(env: &BTreeMap<String, String>, real_home: &str) -> Result<(), GuardError> {
+pub(crate) fn guard_environment(env: &BTreeMap<String, String>, real_home: &str) -> Result<(), GuardError> {
     let refuse = |text: String| Err(GuardError(text));
     if env.get("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
         || env.get("WAYLAND_SOCKET").is_some_and(|v| !v.is_empty())
@@ -169,7 +169,7 @@ pub fn guard_environment(env: &BTreeMap<String, String>, real_home: &str) -> Res
     Ok(())
 }
 
-pub fn missing_programs(path: &str) -> Vec<String> {
+pub(crate) fn missing_programs(path: &str) -> Vec<String> {
     REQUIRED_PROGRAMS
         .iter()
         .filter(|name| crate::util::which_in(name, std::ffi::OsStr::new(path)).is_none())
@@ -181,7 +181,7 @@ pub fn missing_programs(path: &str) -> Vec<String> {
 // Report
 
 #[derive(Debug, Clone)]
-pub struct Step {
+pub(crate) struct Step {
     pub number: u32,
     pub key: &'static str,
     pub title: &'static str,
@@ -208,7 +208,7 @@ impl Step {
         }
     }
 
-    pub fn as_value(&self) -> Value {
+    pub(crate) fn as_value(&self) -> Value {
         json!({
             "number": self.number, "key": self.key, "title": self.title, "status": self.status,
             "reason": self.reason, "facts": self.facts, "screenshots": self.screenshots,
@@ -217,13 +217,13 @@ impl Step {
     }
 }
 
-pub fn summarise(steps: &[&Step]) -> Value {
+pub(crate) fn summarise(steps: &[&Step]) -> Value {
     let count = |status: &str| steps.iter().filter(|step| step.status == status).count();
     let counts = json!({PASSED: count(PASSED), FAILED: count(FAILED), NOT_RUN: count(NOT_RUN)});
     json!({"counts": counts, "passed": count(FAILED) == 0 && count(PASSED) > 0})
 }
 
-pub fn exit_code(summary: &Value) -> i32 {
+pub(crate) fn exit_code(summary: &Value) -> i32 {
     if summary["passed"] == json!(true) {
         0
     } else {
@@ -231,7 +231,7 @@ pub fn exit_code(summary: &Value) -> i32 {
     }
 }
 
-pub const NOT_COVERED: [&str; 7] = [
+pub(crate) const NOT_COVERED: [&str; 7] = [
     "How the app looks with the desktop's own compositing, including a Wayland session: the check uses a hidden X display with web-view compositing turned off.",
     "Open drop-down lists and file dialogs in the desktop's theme.",
     "Starting from the application menu, which decides whether separately installed programs such as the Codex runtime are found.",
@@ -241,7 +241,7 @@ pub const NOT_COVERED: [&str; 7] = [
     "The WebDriver steps run the unpacked AppImage through its own AppRun; only the lifecycle steps (7, 8 and 11) mount the AppImage file itself.",
 ];
 
-pub fn build_report(steps: &[&Step], context: &Map<String, Value>) -> Value {
+pub(crate) fn build_report(steps: &[&Step], context: &Map<String, Value>) -> Value {
     let mut report = Map::new();
     report.insert("format".into(), json!(REPORT_FORMAT));
     report.insert("version".into(), json!(REPORT_VERSION));
@@ -269,7 +269,7 @@ fn plain(value: &Value) -> String {
 }
 
 /// A readable report; report.json holds the same facts for tools.
-pub fn render_markdown(report: &Value) -> String {
+pub(crate) fn render_markdown(report: &Value) -> String {
     let summary = &report["summary"];
     let counts = &summary["counts"];
     let verdict = if summary["passed"] == json!(true) { "PASSED" } else { "FAILED" };
@@ -355,7 +355,7 @@ pub fn render_markdown(report: &Value) -> String {
 }
 
 /// The steps, numbered as in the checklist; `needs` names steps that must have passed.
-pub fn step_plan() -> Vec<Step> {
+pub(crate) fn step_plan() -> Vec<Step> {
     vec![
         Step::new(1, "first-start", "First start shows Home; data folder mode 700", &[]),
         Step::new(2, "provider", "API-key connection to the stand-in, saved and made default", &[1]),
@@ -384,7 +384,7 @@ pub fn step_plan() -> Vec<Step> {
 }
 
 /// Counts only: the request log holds no content, and this keeps the report short.
-pub fn summarise_requests(rows: &[Value]) -> Value {
+pub(crate) fn summarise_requests(rows: &[Value]) -> Value {
     let truthy = |row: &Value| row["key_matched"] == json!(true);
     json!({
         "total": rows.len(),
@@ -396,7 +396,7 @@ pub fn summarise_requests(rows: &[Value]) -> Value {
 }
 
 /// A minimal character card (format v2) for the character-chat step; no real asset.
-pub fn made_up_card(name: &str) -> Value {
+pub(crate) fn made_up_card(name: &str) -> Value {
     json!({"spec": "chara_card_v2", "spec_version": "2.0", "data": {
         "name": name, "description": "An innkeeper made up for an automated check.",
         "personality": "Calm.", "scenario": "A quiet inn.", "first_mes": "", "mes_example": "",
@@ -408,7 +408,7 @@ pub fn made_up_card(name: &str) -> Value {
 
 /// The options of one run.
 #[derive(Debug, Clone)]
-pub struct Options {
+pub(crate) struct Options {
     pub appimage: PathBuf,
     pub output: PathBuf,
     pub work_dir: Option<PathBuf>,
@@ -417,7 +417,7 @@ pub struct Options {
     pub keep_work: bool,
 }
 
-pub fn parse_arguments(arguments: &[String]) -> Result<Options, String> {
+pub(crate) fn parse_arguments(arguments: &[String]) -> Result<Options, String> {
     let (mut appimage, mut output, mut work_dir) = (None, None, None);
     let (mut display, mut port, mut keep_work) = (LOWEST_DISPLAY, LOWEST_PORT, false);
     let mut iter = arguments.iter();
@@ -442,7 +442,7 @@ pub fn parse_arguments(arguments: &[String]) -> Result<Options, String> {
     }
 }
 
-pub fn main(arguments: &[String]) -> i32 {
+pub(crate) fn main(arguments: &[String]) -> i32 {
     let options = match parse_arguments(arguments) {
         Ok(options) => options,
         Err(e) => {

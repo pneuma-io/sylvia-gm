@@ -4,7 +4,7 @@
 //! runtime's `documented_context_window` for exact ids and aliases.
 
 use serde_json::{json, Value as J};
-use sylvia_provider::claude_runtime::documented_context_window;
+use sylvia_provider::claude::process::documented_context_window;
 use sylvia_provider::model_facts::{claude_model_facts, facts, ModelFacts};
 
 fn vectors() -> J {

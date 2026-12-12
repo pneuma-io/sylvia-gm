@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
-pub const INVENTORY: &str = "docs/design/engine-actions-inventory.md";
+pub(super) const INVENTORY: &str = "docs/design/engine-actions-inventory.md";
 
 const SCENE: &str = "theatre of the mind only";
 const SAVED: &str = "derived when saved";
@@ -117,7 +117,7 @@ fn rows(schema: &Value, only: Option<&BTreeSet<String>>) -> std::result::Result<
 }
 
 /// The inventory's text for `record` (the SRD Lite package record).
-pub fn inventory_text(record: &Value) -> std::result::Result<String, String> {
+pub(super) fn inventory_text(record: &Value) -> std::result::Result<String, String> {
     let version = record["version"].as_str().unwrap_or_default();
     let mut tools: Vec<&Value> = record["tools"].as_array().into_iter().flatten().collect();
     tools.sort_by_key(|tool| tool["name"].as_str().unwrap_or_default().to_owned());
@@ -244,7 +244,7 @@ pub fn inventory_text(record: &Value) -> std::result::Result<String, String> {
 }
 
 /// Write the inventory, or with `check` fail when it would change.
-pub fn inventory(root: &Path, check: bool) -> Result<()> {
+pub(super) fn inventory(root: &Path, check: bool) -> Result<()> {
     let record = read_json(&root.join(super::PRIMARY_RECORD))?;
     let text = inventory_text(&record).map_err(|problem| error(format!("inventory: {problem}")))?;
     let current = read_text(&root.join(INVENTORY)).unwrap_or_default();

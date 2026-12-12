@@ -1,6 +1,5 @@
 //! Shared pieces of the release build: versions, the release layout, archives and the portable
-//! ZIP. The layout keeps the 0.4.1 shape (format 3 became 4 when the Python toolchain fields
-//! went away): the artifacts, LICENSE, licenses/dependency-notices.txt with its companions,
+//! ZIP. The layout (format 4): the artifacts, LICENSE, licenses/dependency-notices.txt with its companions,
 //! UNSIGNED.txt, release-manifest.json and SHA256SUMS.txt, every byte listed and nothing else
 //! present.
 
@@ -17,27 +16,27 @@ use std::sync::OnceLock;
 use sylvia_domain::package_archive::zipfile::{ZipArchive, ZIP_DEFLATED, ZIP_STORED};
 use sylvia_domain::package_archive::zipfile_write::{ZipMember, ZipWriter};
 
-pub const FORMAT_VERSION: u64 = 4;
-pub const NOTICES_SOURCE: &str = "dependency-notices.txt";
-pub const NOTICES_PATH: &str = "licenses/dependency-notices.txt";
+pub(crate) const FORMAT_VERSION: u64 = 4;
+pub(crate) const NOTICES_SOURCE: &str = "dependency-notices.txt";
+pub(crate) const NOTICES_PATH: &str = "licenses/dependency-notices.txt";
 /// The notice's companions: the Rust standard library's texts and the MPL-2.0 source.
-pub const STDLIB_COMPANIONS: [&str; 4] = [
+pub(crate) const STDLIB_COMPANIONS: [&str; 4] = [
     "licenses/RUST-STDLIB-COPYRIGHT",
     "licenses/RUST-STDLIB-COPYRIGHT-library.html",
     "licenses/RUST-STDLIB-LICENSE-APACHE",
     "licenses/RUST-STDLIB-LICENSE-MIT",
 ];
-pub const COVERED_COMPANIONS: [&str; 3] =
+pub(crate) const COVERED_COMPANIONS: [&str; 3] =
     ["licenses/COVERED-SOURCE.zip", "licenses/COVERED-SOURCE-MAP.json", "licenses/COVERED-SOURCE-README.md"];
-pub const QUALIFICATION_STATES: [&str; 4] = ["pending", "passed", "failed", "not_available"];
-pub const ZIP_TIME: (u16, u16, u16, u16, u16, u16) = (1980, 1, 1, 0, 0, 0);
+pub(crate) const QUALIFICATION_STATES: [&str; 4] = ["pending", "passed", "failed", "not_available"];
+pub(crate) const ZIP_TIME: (u16, u16, u16, u16, u16, u16) = (1980, 1, 1, 0, 0, 0);
 const WINDOWS_RESERVED: [&str; 22] = [
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
     "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
 /// Every companion, in their manifest order.
-pub fn companions() -> Vec<&'static str> {
+pub(crate) fn companions() -> Vec<&'static str> {
     STDLIB_COMPANIONS.iter().chain(COVERED_COMPANIONS.iter()).copied().collect()
 }
 
@@ -53,19 +52,19 @@ fn version_pattern() -> &'static Regex {
 
 /// The release version and channel every source declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Version {
+pub(crate) struct Version {
     pub version: String,
     pub channel: String,
 }
 
 impl Version {
     #[cfg(test)]
-    pub fn new(version: &str, channel: &str) -> Self {
+    pub(crate) fn new(version: &str, channel: &str) -> Self {
         Self { version: version.into(), channel: channel.into() }
     }
 
     /// NSIS needs a numeric prerelease: X.Y.Z-alpha.N becomes X.Y.Z-N; X.Y.Z is unchanged.
-    pub fn windows_installer(&self) -> String {
+    pub(crate) fn windows_installer(&self) -> String {
         let captures = version_pattern().captures(&self.version).expect("a checked version");
         let core = format!("{}.{}.{}", &captures[1], &captures[2], &captures[3]);
         match captures.get(4) {
@@ -74,7 +73,7 @@ impl Version {
         }
     }
 
-    pub fn tag(&self) -> String {
+    pub(crate) fn tag(&self) -> String {
         format!("v{}", self.version)
     }
 }
@@ -147,7 +146,7 @@ fn declared_channel(root: &Path, path: &str, prefix: &str) -> Result<String> {
 }
 
 /// Every place the release version is stamped, by name, in the order they are reported.
-pub fn version_sources(root: &Path) -> Result<Vec<(String, String)>> {
+pub(crate) fn version_sources(root: &Path) -> Result<Vec<(String, String)>> {
     let workspace = read_text(&root.join("Cargo.toml"))?;
     let host = read_text(&root.join("src-tauri/Cargo.toml"))?;
     let tauri = read_json(&root.join("src-tauri/tauri.conf.json"))?;
@@ -185,7 +184,7 @@ pub fn version_sources(root: &Path) -> Result<Vec<(String, String)>> {
 }
 
 /// The one version and channel every source agrees on.
-pub fn release_version(root: &Path) -> Result<Version> {
+pub(crate) fn release_version(root: &Path) -> Result<Version> {
     let sources = version_sources(root)?;
     let values: BTreeSet<&String> = sources.iter().map(|(_, value)| value).collect();
     if values.len() != 1 {
@@ -215,7 +214,7 @@ pub fn release_version(root: &Path) -> Result<Version> {
 // Bytes, names and archives
 
 /// `<sha256>  <name>` lines in case-insensitive name order, LF endings.
-pub fn checksums(directory: &Path, names: &[String]) -> Result<Vec<u8>> {
+pub(crate) fn checksums(directory: &Path, names: &[String]) -> Result<Vec<u8>> {
     let mut names = names.to_vec();
     util::sort_casefold(&mut names);
     let mut lines = Vec::new();
@@ -226,7 +225,7 @@ pub fn checksums(directory: &Path, names: &[String]) -> Result<Vec<u8>> {
 }
 
 /// A file name every platform can hold.
-pub fn safe_leaf(name: &str) -> Result<&str> {
+pub(crate) fn safe_leaf(name: &str) -> Result<&str> {
     let stem = name.split('.').next().unwrap_or_default().to_uppercase();
     if name.is_empty()
         || name.chars().count() > 180
@@ -242,7 +241,7 @@ pub fn safe_leaf(name: &str) -> Result<&str> {
 }
 
 /// A relative archive path with no way out of its folder.
-pub fn safe_member(name: &str) -> Result<&str> {
+pub(crate) fn safe_member(name: &str) -> Result<&str> {
     let parts: Vec<&str> = name.split('/').collect();
     if name.is_empty() || name.contains('\\') || name.starts_with('/') || parts.contains(&"..") {
         fail!("{name:?} is not a safe archive path");
@@ -258,7 +257,10 @@ pub fn safe_member(name: &str) -> Result<&str> {
 }
 
 /// A deterministic ZIP: sorted names, fixed times, DEFLATE, no folders, POSIX modes.
-pub fn zip_bytes(members: &BTreeMap<String, Vec<u8>>, executable: &BTreeSet<String>) -> Result<Vec<u8>> {
+pub(crate) fn zip_bytes(
+    members: &BTreeMap<String, Vec<u8>>,
+    executable: &BTreeSet<String>,
+) -> Result<Vec<u8>> {
     let mut writer = ZipWriter::new();
     for (name, raw) in members {
         safe_member(name)?;
@@ -276,7 +278,7 @@ pub fn zip_bytes(members: &BTreeMap<String, Vec<u8>>, executable: &BTreeSet<Stri
 }
 
 /// [`zip_bytes`] with every member stored, not deflated (the covered-source archive).
-pub fn stored_zip_bytes(members: &BTreeMap<String, Vec<u8>>) -> Result<Vec<u8>> {
+pub(crate) fn stored_zip_bytes(members: &BTreeMap<String, Vec<u8>>) -> Result<Vec<u8>> {
     let mut writer = ZipWriter::new();
     for (name, raw) in members {
         let member = ZipMember {
@@ -292,7 +294,7 @@ pub fn stored_zip_bytes(members: &BTreeMap<String, Vec<u8>>) -> Result<Vec<u8>> 
 }
 
 /// Writes [`zip_bytes`] to a new file.
-pub fn write_zip(
+pub(crate) fn write_zip(
     output: &Path,
     members: &BTreeMap<String, Vec<u8>>,
     executable: &BTreeSet<String>,
@@ -301,7 +303,7 @@ pub fn write_zip(
 }
 
 /// Every member of an archive, with its name as written (no safety check).
-pub fn zip_members(raw: &[u8], label: &str) -> Result<Vec<(String, Vec<u8>)>> {
+pub(crate) fn zip_members(raw: &[u8], label: &str) -> Result<Vec<(String, Vec<u8>)>> {
     let archive = ZipArchive::open(raw).map_err(|e| error(format!("{label}: {}", e.message())))?;
     let mut out = Vec::new();
     for info in archive.infos() {
@@ -329,8 +331,8 @@ pub fn zip_members(raw: &[u8], label: &str) -> Result<Vec<(String, Vec<u8>)>> {
     Ok(out)
 }
 
-/// `ZIP_BZIP2`: the package archive reader refuses it, but Python's `zipfile` reads it, so the
-/// tools that scan or open release archives do too.
+/// bzip2 compression: the package archive reader refuses it, but the tools that scan or open
+/// release archives read it.
 const ZIP_BZIP2: u16 = 12;
 
 /// A bzip2 member's bytes, from its local header, with its CRC-32 checked.
@@ -362,7 +364,7 @@ fn bzip2_member(
 }
 
 /// Every member, refusing duplicates, unsafe paths and CRC errors.
-pub fn read_zip_bytes(raw: &[u8], label: &str) -> Result<BTreeMap<String, Vec<u8>>> {
+pub(crate) fn read_zip_bytes(raw: &[u8], label: &str) -> Result<BTreeMap<String, Vec<u8>>> {
     let mut files = BTreeMap::new();
     for (name, data) in zip_members(raw, label)? {
         safe_member(&name)?;
@@ -373,7 +375,7 @@ pub fn read_zip_bytes(raw: &[u8], label: &str) -> Result<BTreeMap<String, Vec<u8
     Ok(files)
 }
 
-pub fn read_zip(path: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
+pub(crate) fn read_zip(path: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     let label = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     read_zip_bytes(&read(path)?, &label)
 }
@@ -381,7 +383,7 @@ pub fn read_zip(path: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
 // ---------------------------------------------------------------------------------------------
 // Source identity
 
-pub fn require_clean_tree(root: &Path) -> Result<()> {
+pub(crate) fn require_clean_tree(root: &Path) -> Result<()> {
     if !util::git(root, &["status", "--porcelain=v1", "--untracked-files=all"])?.trim().is_empty() {
         fail!("Release builds need a clean committed checkout");
     }
@@ -389,7 +391,7 @@ pub fn require_clean_tree(root: &Path) -> Result<()> {
 }
 
 /// The commit, its tree and its committer time in UTC (`%cI` turned into `...Z`).
-pub fn provenance(root: &Path) -> Result<Value> {
+pub(crate) fn provenance(root: &Path) -> Result<Value> {
     let stamp = util::git(root, &["show", "-s", "--format=%ct", "HEAD"])?;
     let seconds: i64 = stamp.trim().parse().map_err(|_| error("git gave no commit time"))?;
     Ok(json!({
@@ -400,7 +402,7 @@ pub fn provenance(root: &Path) -> Result<Value> {
 }
 
 /// `YYYY-MM-DDTHH:MM:SSZ` for Unix seconds.
-pub fn utc_stamp(seconds: i64) -> String {
+pub(crate) fn utc_stamp(seconds: i64) -> String {
     let days = seconds.div_euclid(86_400);
     let rest = seconds.rem_euclid(86_400);
     // Howard Hinnant's civil-from-days.
@@ -418,7 +420,7 @@ pub fn utc_stamp(seconds: i64) -> String {
 }
 
 /// SHA-256 of every tracked file, which must equal what git stores (`* -text`).
-pub fn source_inputs(root: &Path) -> Result<BTreeMap<String, String>> {
+pub(crate) fn source_inputs(root: &Path) -> Result<BTreeMap<String, String>> {
     let mut inputs = BTreeMap::new();
     for relative in util::git(root, &["ls-files", "-z"])?.split('\0').filter(|s| !s.is_empty()) {
         let path = regular_file(&root.join(relative), relative)?;
@@ -431,7 +433,7 @@ pub fn source_inputs(root: &Path) -> Result<BTreeMap<String, String>> {
 }
 
 /// The covered-source archive of the whole repository at HEAD, from the checkout's bytes.
-pub fn source_zip(root: &Path, output: &Path) -> Result<Value> {
+pub(crate) fn source_zip(root: &Path, output: &Path) -> Result<Value> {
     require_clean_tree(root)?;
     let mut members = BTreeMap::new();
     let mut executable = BTreeSet::new();
@@ -459,7 +461,7 @@ pub fn source_zip(root: &Path, output: &Path) -> Result<Value> {
 // The release layout
 
 #[derive(Debug, Clone)]
-pub struct Platform {
+pub(crate) struct Platform {
     pub name: &'static str,
     pub format_id: &'static str,
     pub artifact_suffix: &'static [(&'static str, &'static str)],
@@ -471,9 +473,9 @@ pub struct Platform {
     pub executable_kinds: &'static [&'static str],
 }
 
-pub const TOOLCHAIN_KEYS: [&str; 3] = ["cargo", "rustc", "tauri_cli"];
+pub(crate) const TOOLCHAIN_KEYS: [&str; 3] = ["cargo", "rustc", "tauri_cli"];
 
-pub const WINDOWS: Platform = Platform {
+pub(crate) const WINDOWS: Platform = Platform {
     name: "windows",
     format_id: "sylvia-gm-windows-release-manifest",
     artifact_suffix: &[("nsis-installer", ".exe"), ("portable-exe-zip", ".zip")],
@@ -487,7 +489,7 @@ before running it.",
     executable_kinds: &[],
 };
 
-pub const LINUX: Platform = Platform {
+pub(crate) const LINUX: Platform = Platform {
     name: "linux",
     format_id: "sylvia-gm-linux-release-manifest",
     artifact_suffix: &[("appimage", ".appimage")],
@@ -508,7 +510,7 @@ release-manifest.json or SHA256SUMS.txt before running it.",
     executable_kinds: &["appimage"],
 };
 
-pub fn platform(name: &str) -> Result<&'static Platform> {
+pub(crate) fn platform(name: &str) -> Result<&'static Platform> {
     match name {
         "windows" => Ok(&WINDOWS),
         "linux" => Ok(&LINUX),
@@ -517,7 +519,7 @@ pub fn platform(name: &str) -> Result<&'static Platform> {
 }
 
 impl Platform {
-    pub fn product(&self, version: &Version) -> Value {
+    pub(crate) fn product(&self, version: &Version) -> Value {
         let mut product = json!({
             "architecture": "x86_64",
             "channel": version.channel,
@@ -531,7 +533,7 @@ impl Platform {
         product
     }
 
-    pub fn signing(&self) -> Value {
+    pub(crate) fn signing(&self) -> Value {
         json!({"disclosure": self.disclosure, "status": "unsigned"})
     }
 
@@ -549,7 +551,7 @@ fn str_set(items: &[&str]) -> BTreeSet<String> {
 }
 
 /// licenses/dependency-notices.txt and its companions, checked against each other.
-pub fn notice_files(root: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
+pub(crate) fn notice_files(root: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     let mut files = BTreeMap::new();
     files.insert(NOTICES_PATH.to_owned(), read(&regular_file(&root.join(NOTICES_SOURCE), NOTICES_SOURCE)?)?);
     for name in companions() {
@@ -560,7 +562,7 @@ pub fn notice_files(root: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
 }
 
 /// The notice claims the covered source, and the source archive matches its maps.
-pub fn check_notice_files(files: &BTreeMap<String, Vec<u8>>) -> Result<()> {
+pub(crate) fn check_notice_files(files: &BTreeMap<String, Vec<u8>>) -> Result<()> {
     let get = |name: &str| files.get(name).ok_or_else(|| error(format!("{name} is missing")));
     let notices =
         String::from_utf8(get(NOTICES_PATH)?.clone()).map_err(|_| error("notices are not UTF-8"))?;
@@ -617,7 +619,7 @@ fn record(directory: &Path, name: &str) -> Result<Value> {
 }
 
 /// What a release folder is assembled from.
-pub struct LayoutInputs<'a> {
+pub(crate) struct LayoutInputs<'a> {
     pub output: &'a Path,
     pub platform: &'static Platform,
     pub version: &'a Version,
@@ -631,7 +633,7 @@ pub struct LayoutInputs<'a> {
 }
 
 /// Write one canonical unsigned release folder atomically, then verify it.
-pub fn assemble_layout(inputs: LayoutInputs<'_>) -> Result<Value> {
+pub(crate) fn assemble_layout(inputs: LayoutInputs<'_>) -> Result<Value> {
     let platform = inputs.platform;
     if inputs.bundled_notices.is_some() != platform.bundled_notices.is_some() {
         fail!("Bundled library notices are required on Linux and refused on Windows");
@@ -733,7 +735,7 @@ pub fn assemble_layout(inputs: LayoutInputs<'_>) -> Result<Value> {
     Ok(manifest)
 }
 
-pub fn layout_names(manifest: &Value, platform: &Platform) -> BTreeSet<String> {
+pub(crate) fn layout_names(manifest: &Value, platform: &Platform) -> BTreeSet<String> {
     let mut names: BTreeSet<String> =
         ["LICENSE", "SHA256SUMS.txt", "UNSIGNED.txt", "release-manifest.json", NOTICES_PATH]
             .iter()
@@ -763,7 +765,7 @@ fn is_utc(value: &Value) -> bool {
 }
 
 /// Check every declared byte, and that nothing undeclared is present.
-pub fn verify_layout(directory: &Path, platform: &Platform, version: &Version) -> Result<Value> {
+pub(crate) fn verify_layout(directory: &Path, platform: &Platform, version: &Version) -> Result<Value> {
     let directory = std::fs::canonicalize(directory).context(directory.display())?;
     let raw = read(&directory.join("release-manifest.json"))?;
     let manifest = parse_json(&raw, "release-manifest.json")?;
@@ -919,14 +921,15 @@ pub fn verify_layout(directory: &Path, platform: &Platform, version: &Version) -
 // ---------------------------------------------------------------------------------------------
 // Resources and the portable ZIP
 
-pub const PORTABLE_DESKTOP: &str = "Sylvia GM.exe";
-pub const PORTABLE_OWNER: &str = "sylvia-gm-owner.exe";
-pub const PORTABLE_MARKER: &str = "sylvia-portable.json";
-pub const PORTABLE_MARKER_BYTES: &[u8] = b"{\"version\":1}\n";
-pub const PORTABLE_METADATA: [&str; 3] = ["ENTRY-HASHES.json", "BUILD-IDENTITY.json", "SOURCE-INPUTS.json"];
-pub const LEGAL_FILES: [&str; 4] =
+pub(crate) const PORTABLE_DESKTOP: &str = "Sylvia GM.exe";
+pub(crate) const PORTABLE_OWNER: &str = "sylvia-gm-owner.exe";
+pub(crate) const PORTABLE_MARKER: &str = "sylvia-portable.json";
+pub(crate) const PORTABLE_MARKER_BYTES: &[u8] = b"{\"version\":1}\n";
+pub(crate) const PORTABLE_METADATA: [&str; 3] =
+    ["ENTRY-HASHES.json", "BUILD-IDENTITY.json", "SOURCE-INPUTS.json"];
+pub(crate) const LEGAL_FILES: [&str; 4] =
     ["LICENSE", "COPYRIGHT", "LICENSING-STATUS.md", "SYLVIA-ADDITIONAL-PERMISSIONS.md"];
-pub const PORTABLE_README: &[u8] = b"Sylvia GM portable for Windows 11
+pub(crate) const PORTABLE_README: &[u8] = b"Sylvia GM portable for Windows 11
 
 Extract the complete ZIP into a writable local folder, then open Sylvia GM.exe.
 No installer is required. This build is unsigned; verify its release hashes.
@@ -950,11 +953,11 @@ ChatGPT account connections need a separately installed Codex runtime.
 ";
 
 /// The owner's resources folder, which the beforeBuildCommand stages (git-ignored).
-pub const STAGED_RESOURCES: &str = "owner-resources";
-pub const RESOURCES_MARKER: &str = "sylvia-gm-resources.json";
+pub(crate) const STAGED_RESOURCES: &str = "owner-resources";
+pub(crate) const RESOURCES_MARKER: &str = "sylvia-gm-resources.json";
 
 /// Names a release never carries: a player's data, credentials or a build machine's state.
-pub fn mutable_name(name: &str) -> bool {
+pub(crate) fn mutable_name(name: &str) -> bool {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN
         .get_or_init(|| {
@@ -969,7 +972,7 @@ pub fn mutable_name(name: &str) -> bool {
 /// Install-folder path -> source file for every resource the Tauri bundle maps. The staged
 /// owner resources exist only after a build, for the platform built last; `include_staged`
 /// false leaves them out (the source checks).
-pub fn tauri_resources(
+pub(crate) fn tauri_resources(
     root: &Path,
     platform: &str,
     include_staged: bool,
@@ -1027,7 +1030,11 @@ pub fn tauri_resources(
 }
 
 /// The portable payload: the installed folder's files plus the marker and its README.
-pub fn portable_members(root: &Path, desktop: &Path, owner: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
+pub(crate) fn portable_members(
+    root: &Path,
+    desktop: &Path,
+    owner: &Path,
+) -> Result<BTreeMap<String, Vec<u8>>> {
     let mut members = BTreeMap::new();
     members.insert(PORTABLE_DESKTOP.to_owned(), read(&regular_file(desktop, "desktop program")?)?);
     members.insert(PORTABLE_OWNER.to_owned(), read(&regular_file(owner, "owner program")?)?);
@@ -1055,7 +1062,7 @@ pub fn portable_members(root: &Path, desktop: &Path, owner: &Path) -> Result<BTr
 }
 
 /// Writes the portable ZIP with its identity files, then verifies it.
-pub fn assemble_portable(
+pub(crate) fn assemble_portable(
     output: &Path,
     members: &BTreeMap<String, Vec<u8>>,
     source: &Value,
@@ -1093,11 +1100,11 @@ pub fn assemble_portable(
 }
 
 /// Inventory, hashes, identity and marker of a portable ZIP; no personal data inside.
-pub fn verify_portable(path: &Path) -> Result<Value> {
+pub(crate) fn verify_portable(path: &Path) -> Result<Value> {
     verify_portable_files(&read_zip(path)?)
 }
 
-pub fn verify_portable_files(files: &BTreeMap<String, Vec<u8>>) -> Result<Value> {
+pub(crate) fn verify_portable_files(files: &BTreeMap<String, Vec<u8>>) -> Result<Value> {
     let entries_raw =
         files.get("ENTRY-HASHES.json").ok_or_else(|| error("The portable ZIP has no ENTRY-HASHES.json"))?;
     let entries = parse_json(entries_raw, "ENTRY-HASHES.json")?;

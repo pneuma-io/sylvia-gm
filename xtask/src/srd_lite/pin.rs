@@ -8,7 +8,7 @@
 //!   (`builder_texts.json`); both follow the Plans.
 //!
 //! Nothing else is edited. Test vectors and fixtures that quote these identities record saved
-//! data or frozen outcomes (a 0.4.1 campaign, Python's answer for the shipped package), so a
+//! data or frozen outcomes (a 0.4.1 campaign, 0.4.1's answer for the shipped package), so a
 //! changed identity there is a changed outcome for its test to re-record, not a pin to swap.
 //! Comparison recordings are re-recorded under docs/rust-port/comparison-tool.md.
 //!
@@ -30,7 +30,7 @@ const REFERENCES: [(&str, &str); 2] = [
 ];
 
 /// Every old identity with the one that replaces it, checked to map one way only.
-pub fn identity_pairs(rebound: &[Rebound]) -> Result<BTreeMap<String, String>> {
+pub(super) fn identity_pairs(rebound: &[Rebound]) -> Result<BTreeMap<String, String>> {
     let mut pairs: BTreeMap<String, String> = BTreeMap::new();
     let mut add = |old: &Value, new: &Value| -> Result<()> {
         let (Some(old), Some(new)) = (old.as_str(), new.as_str()) else { return Ok(()) };
@@ -70,7 +70,7 @@ fn substitute(text: &str, pairs: &BTreeMap<String, String>) -> (String, usize) {
 }
 
 /// Re-pin the ready campaigns and the Builder references.
-pub fn pin(root: &Path, rebound: &[Rebound], srd_version: &str) -> Result<usize> {
+pub(super) fn pin(root: &Path, rebound: &[Rebound], srd_version: &str) -> Result<usize> {
     let pairs = identity_pairs(rebound)?;
     let mut changed = 0;
     changed += ready_campaigns(root, &pairs, srd_version)?;
@@ -139,7 +139,7 @@ fn builder_references(root: &Path) -> Result<usize> {
 }
 
 /// Whether a Builder reference differs from the Plan it copies.
-pub fn references_stale(root: &Path) -> Result<bool> {
+pub(super) fn references_stale(root: &Path) -> Result<bool> {
     for (plan, reference) in REFERENCES {
         if read(&root.join("campaign-plans").join(plan).join("plan.json"))? != read(&root.join(reference))? {
             return Ok(true);
@@ -149,7 +149,7 @@ pub fn references_stale(root: &Path) -> Result<bool> {
 }
 
 /// The bundled SRD Lite version, from its record.
-pub fn srd_version(root: &Path) -> Result<String> {
+pub(super) fn srd_version(root: &Path) -> Result<String> {
     let record = read_json(&root.join("rulesets/srd-lite/package-record.json"))?;
     record["version"].as_str().map(str::to_owned).ok_or_else(|| error("package-record.json has no version"))
 }

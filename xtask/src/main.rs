@@ -2,12 +2,16 @@
 //! (`.cargo/config.toml` defines the alias). Nothing here ships. See `xtask/README.md` for the
 //! whole release flow.
 
+#![warn(unreachable_pub)]
+
+mod affected;
 mod audit;
 mod build;
 mod bundled;
 mod bzip2;
 mod check;
 mod cycles;
+mod deps;
 mod identity;
 mod installed;
 mod layout;
@@ -68,6 +72,10 @@ Checks
                               fail when a count in xtask/ratchet.txt rises, or a harness limit is
                               missing from docs/architecture/harness-limits.md
   owner-features              fail when the shipped owner enables test-only features or crates
+  deps                        fail when the dependencies between workspace crates differ from
+                              xtask/crate-deps.txt
+  affected [BASE]             the check.sh parts a change since BASE (default origin/main) needs:
+                              docs/rust-port/check.sh --part $(cargo xtask affected)
 
 Reports
   audit                       the RustSec advisories for both lockfiles (cargo-audit 0.22.2);
@@ -98,6 +106,8 @@ fn main() {
         "cycles" => cycles::main(&root, rest),
         "ratchet" => ratchet::main(&root, rest),
         "owner-features" => owner_features::main(&root, rest),
+        "deps" => deps::main(&root, rest),
+        "affected" => affected::main(&root, rest),
         "public-release" => public::main(&root, rest),
         "notices" => notices::main(&root, rest),
         "release-identity" => identity::main(&root, rest),

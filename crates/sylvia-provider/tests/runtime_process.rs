@@ -1,4 +1,4 @@
-//! The account runtimes' process layer (`claude_runtime`, `codex_rpc`, `runtime_process`)
+//! The account runtimes' process layer (`claude::process`, `chatgpt::process`, `runtime_process`)
 //! against the frozen Python (`vectors/generate_runtime_vectors.py`), and the process
 //! behaviour Python relies on: what reaches the child, how its output is read, and how it stops.
 //!
@@ -17,8 +17,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use sylvia_base::Json;
-use sylvia_provider::claude_runtime::{self, ClaudeConnection, Platform, RuntimeEvent};
-use sylvia_provider::codex_rpc::{self, CodexConnection, CodexError};
+use sylvia_provider::chatgpt::process::{self as codex, CodexConnection, CodexError};
+use sylvia_provider::claude::process::{self, ClaudeConnection, Platform, RuntimeEvent};
 use sylvia_provider::runtime_process::{self, Captured, RunError, LINE_SEPARATOR};
 
 const SCRIPT: &str = "fake-script.json";
@@ -179,11 +179,7 @@ fn class_of(error: &sylvia_provider::ProviderError) -> &'static str {
 
 fn context_windows() {
     for case in vectors()["context_windows"].as_array().unwrap() {
-        assert_eq!(
-            claude_runtime::documented_context_window(&case["model"]),
-            case["window"].as_i64(),
-            "{case}"
-        );
+        assert_eq!(process::documented_context_window(&case["model"]), case["window"].as_i64(), "{case}");
     }
 }
 
@@ -192,7 +188,7 @@ fn environments() {
     for case in vectors["native_environments"].as_array().unwrap() {
         let platform =
             Platform { linux: case["linux"].as_bool().unwrap(), windows: case["windows"].as_bool().unwrap() };
-        let ours = claude_runtime::native_environment_for(
+        let ours = process::native_environment_for(
             &pairs(&case["environ"]),
             OsString::from(case["home"].as_str().unwrap()).as_os_str(),
             case["separator"].as_str().unwrap(),
@@ -201,7 +197,7 @@ fn environments() {
         assert_eq!(ours, pairs(&case["environment"]), "native environment {}", case["name"]);
     }
     for case in vectors["isolated_environments"].as_array().unwrap() {
-        let ours = codex_rpc::isolated_environment_for(
+        let ours = codex::isolated_environment_for(
             &pairs(&case["environ"]),
             OsString::from(case["home"].as_str().unwrap()).as_os_str(),
             OsString::from(case["drive"].as_str().unwrap()).as_os_str(),
@@ -210,14 +206,14 @@ fn environments() {
         assert_eq!(ours, pairs(&case["environment"]), "isolated environment {}", case["name"]);
     }
     if cfg!(windows) {
-        assert_eq!(codex_rpc::path_drive(Path::new(r"C:\Users\dev")), "C:");
-        assert_eq!(codex_rpc::path_drive(Path::new(r"\\server\share\x")), r"\\server\share");
+        assert_eq!(codex::path_drive(Path::new(r"C:\Users\dev")), "C:");
+        assert_eq!(codex::path_drive(Path::new(r"\\server\share\x")), r"\\server\share");
     }
 }
 
 fn auth_commands() {
     for case in vectors()["auth_commands"].as_array().unwrap() {
-        let ours = claude_runtime::native_auth_command(
+        let ours = process::native_auth_command(
             Path::new(case["executable"].as_str().unwrap()),
             case["action"].as_str().unwrap(),
         );
@@ -230,7 +226,7 @@ fn auth_commands() {
 fn versions_and_statuses() {
     let vectors = vectors();
     for case in vectors["versions"].as_array().unwrap() {
-        let ours = claude_runtime::parse_runtime_version(outcome_of(&case["outcome"]));
+        let ours = process::parse_runtime_version(outcome_of(&case["outcome"]));
         match (ours, case.get("value"), case.get("error")) {
             (Ok(version), Some(value), None) => assert_eq!(version, value.as_str().unwrap(), "{case}"),
             (Err(error), None, Some(expected)) => {
@@ -246,7 +242,7 @@ fn versions_and_statuses() {
         }
     }
     for case in vectors["auth_statuses"].as_array().unwrap() {
-        let ours = claude_runtime::parse_authentication_status(outcome_of(&case["outcome"]));
+        let ours = process::parse_authentication_status(outcome_of(&case["outcome"]));
         match (ours, case.get("value"), case.get("error")) {
             (Ok(status), Some(value), None) => {
                 sylvia_base::testing::assert_same_json(&Json::Object(status), value, format!("{case}"))
@@ -263,11 +259,11 @@ fn versions_and_statuses() {
             (ours, ..) => panic!("{case}: Rust {ours:?}"),
         }
     }
-    assert_eq!(claude_runtime::MINIMUM_VERSION_TEXT, vectors["minimum_version"].as_str().unwrap());
-    assert_eq!(claude_runtime::MAX_FRAME_BYTES as u64, vectors["max_frame_bytes"].as_u64().unwrap());
+    assert_eq!(process::MINIMUM_VERSION_TEXT, vectors["minimum_version"].as_str().unwrap());
+    assert_eq!(process::MAX_FRAME_BYTES as u64, vectors["max_frame_bytes"].as_u64().unwrap());
     let missing = &vectors["missing_runtime"];
-    assert_eq!(codex_rpc::missing_runtime_message(true), missing["windows"].as_str().unwrap());
-    assert_eq!(codex_rpc::missing_runtime_message(false), missing["other"].as_str().unwrap());
+    assert_eq!(codex::missing_runtime_message(true), missing["windows"].as_str().unwrap());
+    assert_eq!(codex::missing_runtime_message(false), missing["other"].as_str().unwrap());
 }
 
 fn runtimes() {
@@ -276,14 +272,14 @@ fn runtimes() {
         for entry in case["entries"].as_array().unwrap() {
             let directory = home.join("install").join(entry[0].as_str().unwrap());
             std::fs::create_dir_all(&directory).unwrap();
-            let target = directory.join(claude_runtime::executable_name());
+            let target = directory.join(process::executable_name());
             match entry[1].as_str().unwrap() {
                 "file" => std::fs::write(&target, b"").unwrap(),
                 "dir" => std::fs::create_dir(&target).unwrap(),
                 _ => {}
             }
         }
-        let found = claude_runtime::find_runtime(&home);
+        let found = process::find_runtime(&home);
         let chosen = found
             .as_ref()
             .map(|path| path.parent().unwrap().file_name().unwrap().to_string_lossy().into_owned());
@@ -307,21 +303,21 @@ fn which_and_codex_lookup() {
         std::fs::write(other.join("codex"), b"").unwrap();
         // Not executable: skipped, as `os.access(X_OK)` skips it.
         let path = std::env::join_paths([other.clone(), directory.clone()]).unwrap();
-        assert_eq!(codex_rpc::which("codex", Some(&path), None), None);
+        assert_eq!(runtime_process::which("codex", Some(&path), None), None);
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-        assert_eq!(codex_rpc::which("codex", Some(&path), None), Some(program.clone()));
+        assert_eq!(runtime_process::which("codex", Some(&path), None), Some(program.clone()));
         let _ = std::fs::remove_dir_all(&other);
     }
     #[cfg(windows)]
     {
         let path = OsString::from(directory.as_os_str());
         assert_eq!(
-            codex_rpc::which("codex", Some(&path), Some(".COM;.EXE")),
+            runtime_process::which("codex", Some(&path), Some(".COM;.EXE")),
             Some(directory.join("codex.EXE"))
         );
-        assert_eq!(codex_rpc::which("codex", Some(&path), Some(".BAT")), None);
+        assert_eq!(runtime_process::which("codex", Some(&path), Some(".BAT")), None);
     }
-    assert_eq!(codex_rpc::which("codex", Some(OsString::new().as_os_str()), None), None);
+    assert_eq!(runtime_process::which("codex", Some(OsString::new().as_os_str()), None), None);
     let _ = std::fs::remove_dir_all(&directory);
 }
 
@@ -424,22 +420,21 @@ fn claude_process_behaviour() {
 
     // `--version` and `auth status` through captured runs.
     let home = folder("claude-cli");
-    assert_eq!(claude_runtime::runtime_version(&me(), &home).unwrap(), "2.1.400");
-    let status = claude_runtime::authentication_status(&me(), &home).unwrap();
+    assert_eq!(process::runtime_version(&me(), &home).unwrap(), "2.1.400");
+    let status = process::authentication_status(&me(), &home).unwrap();
     sylvia_base::testing::assert_same_json(
         &Json::Object(status),
         &json!({"signed_in": false, "auth_method": "claude.ai", "billing": "subscription"}),
         concat!(file!(), ":", line!()),
     );
-    let missing = claude_runtime::runtime_version(&home.join("missing"), &home).unwrap_err();
+    let missing = process::runtime_version(&home.join("missing"), &home).unwrap_err();
     assert_eq!(missing.message, "The Claude executable could not report its version.");
     let _ = std::fs::remove_dir_all(&home);
 }
 
 fn oversized_frame() {
     let workspace = folder("oversized");
-    let line =
-        format!("{{\"type\": \"big\", \"text\": \"{}\"}}\n", "x".repeat(claude_runtime::MAX_FRAME_BYTES));
+    let line = format!("{{\"type\": \"big\", \"text\": \"{}\"}}\n", "x".repeat(process::MAX_FRAME_BYTES));
     let connection = claude(&workspace, json!([{"write": line}, {"exit": 0}]));
     connection.start().expect("starts");
     let events = events_until_exit(&connection);
@@ -621,10 +616,10 @@ fn codex_handshake_and_calls() {
     // Account changes are announced before the request goes out, once per listener.
     let heard = std::sync::Arc::new(std::sync::Mutex::new(Vec::<PathBuf>::new()));
     let ear = heard.clone();
-    let listener: codex_rpc::AccountListener =
+    let listener: codex::AccountListener =
         std::sync::Arc::new(move |home: &Path| ear.lock().unwrap().push(home.to_owned()));
-    codex_rpc::add_account_change_listener(listener.clone());
-    codex_rpc::add_account_change_listener(listener);
+    codex::add_account_change_listener(listener.clone());
+    codex::add_account_change_listener(listener);
     let home = folder("codex-account");
     let connection = codex(&home, json!([{"copy": true}]), &[]);
     let unstarted = connection.call("account/logout", json!({}), Duration::from_millis(50)).unwrap_err();
