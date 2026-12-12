@@ -1,15 +1,15 @@
-//! `runtime/_schema_validator.py`: structural and cross-reference validation of a Ruleset's
-//! executable layer (tools, procedures, definitions, model-facing declarations).
+//! Structural and cross-reference validation of a Ruleset's executable layer (tools,
+//! procedures, definitions, model-facing declarations).
 //!
-//! Every function returns Python's list of messages, in Python's order, or the `TypeError`
-//! Python raises on the same data (an unhashable value where a set lookup happens, keys that
-//! cannot be sorted together, a non-text value given to `re.match`). Messages are copied from the
-//! snapshot byte for byte. Two places depend on Python's per-process string hashing and are
-//! fixed here (`differences.md`): the "Did you mean" suggestion breaks ties by sorted order, and
-//! `_iter_effects` visits handler bodies in sorted handler order.
+//! Every function returns the recorded list of messages, in the recorded order, or the
+//! `TypeError` the recorded rules raise on the same data (an unhashable value where a set
+//! lookup happens, keys that cannot be sorted together, a non-text value given to a pattern
+//! match). Messages are copied byte for byte. Two places depended on per-process string
+//! hashing and are fixed here (`differences.md`): the "Did you mean" suggestion breaks ties by
+//! sorted order, and the effect walk visits handler bodies in sorted handler order.
 //!
 //! This file holds the entry points and the document's top-level shape. Each section's
-//! validation is a child module (#635): `tools` (tools and parameters), `effects` (effects,
+//! validation is a child module: `tools` (tools and parameters), `effects` (effects,
 //! conditions and procedures), `spatial` (the spatial effects), `definitions` (definition tables
 //! and the lookups into them), and `common`, the helpers they share.
 
@@ -19,7 +19,7 @@ mod effects;
 mod spatial;
 mod tools;
 
-pub use common::{levenshtein, suggest, VALID_EFFECT_KEYS, VALID_PARAM_TYPES, VALID_TRIGGERS};
+pub use common::{levenshtein, suggest, EffectKind, VALID_EFFECT_KEYS, VALID_PARAM_TYPES, VALID_TRIGGERS};
 pub use effects::validate_effects;
 pub use tools::validate_parameter_declarations;
 
@@ -38,12 +38,11 @@ use tools::{
 
 // ── Top level ──────────────────────────────────────────────────────────────────
 
-/// `validate_ruleset_data(data)`.
 /// What [`validate_ruleset`] raises instead of returning findings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RulesetTextError {
-    /// An exception PyYAML lets through, which `except yaml.YAMLError` does not catch
-    /// (`ValueError` from `!!int x` or an impossible `!!timestamp`).
+    /// A YAML load error that is not a syntax error (`ValueError` from `!!int x` or an
+    /// impossible `!!timestamp`).
     Load(YamlError),
     /// A `TypeError` from validation itself.
     Validation(EngineError),
@@ -51,8 +50,8 @@ pub enum RulesetTextError {
     Recursive,
 }
 
-/// `validate_ruleset(yaml_content)`: `yaml.safe_load`, a YAML error reported as the one
-/// finding `"YAML syntax error: {error}"`, then [`validate_ruleset_data`].
+/// Loads the YAML, reporting a YAML error as the one finding
+/// `"YAML syntax error: {error}"`, then runs [`validate_ruleset_data`].
 pub fn validate_ruleset(yaml_content: &str) -> Result<Errors, RulesetTextError> {
     let loaded = match yaml::safe_load(yaml_content) {
         Ok(loaded) => loaded,

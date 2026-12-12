@@ -39,17 +39,12 @@ fn config(message: impl Into<String>) -> ConfigFailure {
     ConfigFailure::Config(message.into())
 }
 
-/// A Python exception the probe does not catch.
-fn python(class: &'static str, message: String) -> ConfigFailure {
-    ConfigFailure::Python { class, message }
-}
-
 /// `value.get(...)` where `value` must be a mapping (`AttributeError` otherwise).
 fn require_mapping(value: &Data) -> Result<&Data, ConfigFailure> {
     if value.as_dict().is_some() {
         Ok(value)
     } else {
-        Err(python("AttributeError", format!("a JSON {} is not an object", json_kind(value))))
+        Err(ConfigFailure::NotAnObject(format!("a JSON {} is not an object", json_kind(value))))
     }
 }
 
@@ -74,7 +69,7 @@ fn iterate(value: &Data) -> Result<Vec<Data>, ConfigFailure> {
     match value {
         Data::List(items) | Data::Tuple(items) | Data::Set(items) => Ok(items.clone()),
         Data::Dict(_) | Data::Str(_) | Data::Bytes(_) => Ok(Vec::new()),
-        other => Err(python("TypeError", format!("a JSON {} is not a list", json_kind(other)))),
+        other => Err(ConfigFailure::WrongType(format!("a JSON {} is not a list", json_kind(other)))),
     }
 }
 
@@ -421,7 +416,7 @@ async fn probe(
 ) -> Probe {
     let client: Arc<dyn HttpTransport> = match client_for(20.0) {
         Ok(client) => client,
-        Err(ConfigFailure::Python { class: "ValueError", .. }) => return Probe::Early,
+        Err(ConfigFailure::Invalid(_)) => return Probe::Early,
         Err(error) => return Probe::Raised(error),
     };
     let Ok(catalog) = fetch(&client, "GET", format!("{endpoint}/models"), headers, None).await else {
@@ -522,10 +517,10 @@ async fn probe(
             saw_event = true;
             match event.get_str("type") {
                 Some(kind @ (Data::List(_) | Data::Dict(_) | Data::Set(_))) => {
-                    return Probe::Raised(python(
-                        "TypeError",
-                        format!("a JSON {} cannot be an event type", json_kind(kind)),
-                    ));
+                    return Probe::Raised(ConfigFailure::WrongType(format!(
+                        "a JSON {} cannot be an event type",
+                        json_kind(kind)
+                    )));
                 }
                 Some(Data::Str(kind))
                     if matches!(kind.as_str(), "error" | "response.failed" | "response.incomplete") =>

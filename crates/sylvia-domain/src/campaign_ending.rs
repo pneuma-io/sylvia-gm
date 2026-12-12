@@ -1,4 +1,4 @@
-//! `domain/campaign_ending.py`: authored campaign conclusions and their saved, player-selected
+//! Authored campaign conclusions and their saved, player-selected
 //! continuation.
 //!
 //! Plans reach these checks as JSON the closed Plan definition has already shaped. Each value is
@@ -82,7 +82,7 @@ pub fn required_ending_items(plan: &JsonMap, ending: &JsonMap) -> DomainResult<B
     required_story_items(plan)
 }
 
-/// `{ending_progress_id(item): item for item in intended_endings(plan)}`.
+/// Each intended ending by its progress id.
 fn ending_map(plan: &JsonMap) -> DomainResult<Vec<(String, &JsonMap)>> {
     let mut endings: Vec<(String, &JsonMap)> = Vec::new();
     for item in intended_endings(plan) {

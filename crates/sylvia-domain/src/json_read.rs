@@ -1,14 +1,20 @@
-//! Typed reads of JSON values (#628): a record parser takes each value as the JSON type it must
-//! have, instead of with Python's rules (`str()` of anything, a string iterated as characters, a
-//! mapping as its keys, `True == 1`).
+//! Typed reads of JSON values: a record parser takes each value as the JSON type it must have,
+//! never coerced (`str()` of anything, a string iterated as characters, a mapping as its keys,
+//! `True == 1`).
 //!
-//! A value of the wrong type is a damaged record. It fails as the same kind of error Python's
-//! read failed with, so whoever caught it before catches it now and whatever let it through as an
-//! internal fault still does: a missing member is a `KeyError`, a value of the wrong type a
-//! `TypeError`. Only the text is Sylvia's (`differences.md`, "Value parsing", `VD*`).
+//! A value of the wrong type is a damaged record. It fails as the same kind of error the
+//! coercing read failed with, so whoever caught it before catches it now and whatever let it
+//! through as an internal fault still does: a missing member is a `KeyError`, a value of the
+//! wrong type a `TypeError`. Only the text is Sylvia's (`differences.md`, "Value parsing", `VD*`).
 
 use crate::error::{DomainError, DomainResult};
-use sylvia_base::Json;
+use sylvia_base::{Json, JsonMap};
+
+/// The object a `json!({...})` literal built.
+pub(crate) fn into_object(value: Json) -> JsonMap {
+    let Json::Object(map) = value else { unreachable!("built as an object") };
+    map
+}
 
 /// The JSON type of a value, for messages.
 pub fn json_type(value: &Json) -> &'static str {
@@ -60,9 +66,9 @@ pub fn list(value: &Json) -> DomainResult<&[Json]> {
 }
 
 /// The text Sylvia has always shown or hashed for a value: text as written, anything else in
-/// Python's notation (`None`, `True`, `1.5`, `['a']`). It is kept, not refused, where that text is
-/// itself the contract: what the model reads, and what the context ledger hashes and measures
-/// (`differences.md` VA2). Reading an identity or a key uses [`text`] instead.
+/// the notation 0.4.1 used (`None`, `True`, `1.5`, `['a']`). It is kept, not refused, where that
+/// text is itself the contract: what the model reads, and what the context ledger hashes and
+/// measures (`differences.md` VA2). Reading an identity or a key uses [`text`] instead.
 pub fn python_text(value: &Json) -> String {
     match value {
         Json::String(text) => text.clone(),
@@ -110,8 +116,8 @@ pub fn list_items(value: &Json) -> DomainResult<Vec<Json>> {
     list(value).map(<[Json]>::to_vec)
 }
 
-/// A value used as a key or an id must be a scalar: a list or mapping is a `TypeError`, where
-/// Python's hashing failed too (only the text is Sylvia's).
+/// A value used as a key or an id must be a scalar: a list or mapping is a `TypeError`, as it
+/// was when hashing failed (only the text is Sylvia's).
 pub fn scalar(value: &Json) -> DomainResult<()> {
     match value {
         Json::Array(_) | Json::Object(_) => Err(wrong_type(value, "a key")),
@@ -146,7 +152,7 @@ pub fn is_true(value: Option<&Json>) -> bool {
 }
 
 /// Whether a value is set: anything but `null`, `false`, empty text, an empty list or an empty
-/// mapping. Unlike Python's truthiness, a number is always set, `0` included (VA3).
+/// mapping. A number is always set, `0` included (VA3).
 pub fn is_set(value: &Json) -> bool {
     match value {
         Json::Null | Json::Bool(false) => false,
@@ -157,7 +163,7 @@ pub fn is_set(value: &Json) -> bool {
     }
 }
 
-/// Whether a list or mapping has members (Python's truthiness, for containers only).
+/// Whether a list or mapping has members.
 pub fn has_items(value: &Json) -> bool {
     match value {
         Json::Array(items) => !items.is_empty(),

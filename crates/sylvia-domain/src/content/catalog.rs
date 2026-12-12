@@ -1,8 +1,8 @@
-//! `domain/content_definitions.py`: the installed content definition catalogue.
+//! The installed content definition catalogue.
 //!
-//! The definitions are data exported from the Python snapshot by `generate_definitions.py`
-//! (one JSON file each, in `definitions/`). They are parsed once, keeping key order and the
-//! integer/float distinction, so what authors and the model read is byte-identical.
+//! The definitions are data (one JSON file each, in `definitions/`). They are parsed once,
+//! keeping key order and the integer/float distinction, so what authors and the model read is
+//! byte-identical.
 
 use crate::error::{DomainError, DomainResult};
 use std::sync::OnceLock;
@@ -13,7 +13,7 @@ use sylvia_base::{json, Json, JsonMap};
 #[path = "definitions.rs"]
 mod data;
 
-/// One installed definition, as `_DEFINITIONS[name]` holds it.
+/// One installed definition.
 #[derive(Debug)]
 pub struct ContentDefinition {
     pub name: &'static str,

@@ -1,7 +1,6 @@
-//! `runtime/_effect_executor.py`: the effect dispatcher and the handlers ported so far (state
-//! and context writes, requirements, branches, logs, narration, the public result, entities,
-//! participants and nested calls). The rest arrive in later pull requests; until then the
-//! dispatcher refuses them by name.
+//! The effect dispatcher and the handlers for state and context writes, requirements,
+//! branches, logs, narration, the public result, entities, participants, nested calls and
+//! spatial effects.
 
 use super::context::{Combat, ExecutionContext, NestedMode};
 use super::error::{float_to_int, ExecError};
@@ -11,38 +10,27 @@ use super::time;
 use super::tool::{execute_tool, ToolHost};
 use crate::expr::value::{Dict, Value};
 use crate::expr::EvalError;
-use crate::ruleset::schema_validator::VALID_EFFECT_KEYS;
+use crate::ruleset::schema_validator::EffectKind;
 
-/// The handlers this build runs.
-pub const PORTED_HANDLERS: &[&str] = &[
-    "set",
-    "increment",
-    "decrement",
-    "require",
-    "condition",
-    "log",
-    "narrate",
-    "publish",
-    "create_entity",
-    "set_participant",
-    "call",
-];
+/// Whether a deterministic preflight may run the effect.
+fn runs_in_preflight(kind: EffectKind) -> bool {
+    use EffectKind as E;
+    matches!(
+        kind,
+        E::Set
+            | E::Require
+            | E::Call
+            | E::Condition
+            | E::ForEach
+            | E::Sort
+            | E::ListPush
+            | E::ListPop
+            | E::TableLookup
+            | E::SpatialQuery
+    )
+}
 
-/// The effects a deterministic preflight may run.
-const PREFLIGHT_HANDLERS: &[&str] = &[
-    "set",
-    "require",
-    "call",
-    "condition",
-    "for_each",
-    "sort",
-    "list_push",
-    "list_pop",
-    "table_lookup",
-    "spatial_query",
-];
-
-/// `execute_effects(effects, context, tool_executor)`: each effect in turn.
+/// Runs each effect in turn.
 pub fn execute_effects(
     effects: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -54,7 +42,7 @@ pub fn execute_effects(
     Ok(())
 }
 
-/// `for item in value` over what a body list holds.
+/// The items of a body list value, as iteration yields them.
 pub(crate) fn iterate(value: &Value) -> Result<Vec<Value>, ExecError> {
     match value {
         Value::List(items) | Value::Tuple(items) => Ok((**items).clone()),
@@ -68,7 +56,6 @@ fn get<'v>(map: &'v Dict, key: &str) -> Option<&'v Value> {
     map.get(key)
 }
 
-/// `_execute_effect(effect, context, tool_executor)`.
 pub(crate) fn execute_effect(
     effect: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -82,21 +69,21 @@ pub(crate) fn execute_effect(
         });
     };
     let condition_value = get(effect_map, "condition").cloned().unwrap_or(Value::None);
-    let mut handler_keys: Vec<&str> =
-        effect_map.keys().map(String::as_str).filter(|key| VALID_EFFECT_KEYS.contains(key)).collect();
+    let mut handler_keys: Vec<EffectKind> =
+        effect_map.keys().filter_map(|key| EffectKind::parse(key)).collect();
     let flat_conditional = matches!(condition_value, Value::Str(_))
         && (effect_map.contains_key("on_true") || effect_map.contains_key("on_false"))
-        && handler_keys.iter().all(|key| *key == "condition");
+        && handler_keys.iter().all(|key| *key == EffectKind::Condition);
     let empty = || Value::list(Vec::new());
     let (effect_type, body) = if flat_conditional {
         let mut body = Dict::new();
         body.insert("condition".into(), condition_value.clone());
         body.insert("on_true".into(), get(effect_map, "on_true").cloned().unwrap_or_else(empty));
         body.insert("on_false".into(), get(effect_map, "on_false").cloned().unwrap_or_else(empty));
-        ("condition".to_owned(), Value::dict(body))
+        (EffectKind::Condition, Value::dict(body))
     } else {
         if matches!(condition_value, Value::Str(_)) {
-            handler_keys.retain(|key| *key != "condition");
+            handler_keys.retain(|key| *key != EffectKind::Condition);
         }
         if handler_keys.len() != 1 {
             return Err(ExecError::effect(
@@ -104,80 +91,75 @@ pub(crate) fn execute_effect(
                 "Effect declaration must contain exactly one recognized handler",
             ));
         }
-        (handler_keys[0].to_owned(), effect_map[handler_keys[0]].clone())
+        (handler_keys[0], effect_map[handler_keys[0].name()].clone())
     };
-    if effect_type != "condition" && condition_value.truthy() {
+    let name = effect_type.name();
+    if effect_type != EffectKind::Condition && condition_value.truthy() {
         let expression = condition_value.to_str();
         match ctx.with_eval(|eval| crate::expr::evaluate_condition(&expression, eval)) {
             Ok(true) => {}
             Ok(false) => return Ok(()),
-            Err(EvalError::Expression(error)) => return Err(ExecError::effect(&effect_type, error.message)),
-            Err(error) => return Err(ExecError::from(error).in_effect(&effect_type)),
+            Err(EvalError::Expression(error)) => return Err(ExecError::effect(name, error.message)),
+            Err(error) => return Err(ExecError::from(error).in_effect(name)),
         }
     }
-    if ctx.budget.preflight_only && !PREFLIGHT_HANDLERS.contains(&effect_type.as_str()) {
-        return Err(ExecError::effect(
-            &effect_type,
-            "This effect is unavailable during a deterministic preflight",
-        ));
+    if ctx.budget.preflight_only && !runs_in_preflight(effect_type) {
+        return Err(ExecError::effect(name, "This effect is unavailable during a deterministic preflight"));
     }
-    let result = match effect_type.as_str() {
-        "set" => handle_set(&body, ctx),
-        "increment" => handle_modify_field(&body, ctx, 1),
-        "decrement" => handle_modify_field(&body, ctx, -1),
-        "require" => handle_require(&body, ctx),
-        "condition" => handle_conditional(&body, ctx, host),
-        "log" => handle_log(&body, ctx),
-        "narrate" => handle_narrate(&body, effect_map, ctx),
-        "publish" => handle_publish(&body, ctx),
-        "create_entity" => handle_create_entity(&body, ctx),
-        "set_participant" => handle_set_participant(&body, ctx),
-        "call" => handle_nested_call(&body, effect_map, ctx, host),
-        "dice" => handlers::handle_dice(&body, effect_map, ctx),
-        "save_throw" => handlers::handle_save_throw(&body, effect_map, ctx),
-        "apply_damage" => handlers::handle_apply_damage(&body, ctx),
-        "heal" => handlers::handle_heal(&body, ctx),
-        "apply_condition" => handlers::handle_condition_change(&body, ctx, true),
-        "remove_condition" => handlers::handle_condition_change(&body, ctx, false),
-        "apply_ability_damage" => handlers::handle_apply_ability_damage(&body, ctx),
-        "count_successes" => handlers::handle_count_successes(&body, effect_map, ctx),
-        "reroll" => handlers::handle_reroll(&body, effect_map, ctx, host),
-        "hunger_dice" => handlers::handle_hunger_dice(&body, effect_map, ctx),
-        "table_lookup" => handlers::handle_table_lookup(&body, effect_map, ctx),
-        "random_table" => handlers::handle_random_table(&body, effect_map, ctx),
-        "for_each" => handlers::handle_for_each(&body, ctx, host),
-        "sort" => handlers::handle_sort(&body, ctx),
-        "list_push" => handlers::handle_list_push(&body, effect_map, ctx),
-        "list_pop" => handlers::handle_list_pop(&body, effect_map, ctx),
-        "shuffle" => handlers::handle_shuffle(&body, effect_map, ctx),
-        "request_choice" => handlers::handle_request_choice(&body, effect_map, ctx),
-        "trigger" => time::handle_trigger(&body, effect_map, ctx, host),
-        "set_flag" => time::handle_set_flag(&body, effect_map, ctx),
-        "advance_time" => time::handle_advance_time(&body, ctx),
-        "initiative" => time::handle_initiative(&body, effect_map, ctx),
-        "advance_initiative" => time::handle_advance_initiative(&body, effect_map, ctx),
-        "transition_scene" => time::handle_transition_scene(&body, ctx),
-        "defer" => time::handle_defer(&body, effect_map, ctx),
-        "register_initiative_trigger" => time::handle_register_initiative_trigger(&body, ctx),
-        "clock_create" => time::handle_clock_create(&body, ctx),
-        "clock_tick" => time::handle_clock_tick(&body, ctx),
-        "spatial_query" => handle_spatial_query(&body, effect_map, ctx),
-        "spatial_mutation" => handle_spatial_mutation(&body, effect_map, ctx),
-        "shot_effect" => handle_shot_effect(&body, ctx),
-        "aoe" => super::aoe::handle_aoe(&body, effect_map, ctx, host),
-        // Every handler is ported; an unknown name never reaches here (`VALID_EFFECT_KEYS`).
-        other => Err(ExecError::port_pending(format_args!(
-            "the '{other}' effect (lane 2's spatial effect handlers)"
-        ))),
+    use EffectKind as E;
+    let result = match effect_type {
+        E::Set => handle_set(&body, ctx),
+        E::Increment => handle_modify_field(&body, ctx, 1),
+        E::Decrement => handle_modify_field(&body, ctx, -1),
+        E::Require => handle_require(&body, ctx),
+        E::Condition => handle_conditional(&body, ctx, host),
+        E::Log => handle_log(&body, ctx),
+        E::Narrate => handle_narrate(&body, effect_map, ctx),
+        E::Publish => handle_publish(&body, ctx),
+        E::CreateEntity => handle_create_entity(&body, ctx),
+        E::SetParticipant => handle_set_participant(&body, ctx),
+        E::Call => handle_nested_call(&body, effect_map, ctx, host),
+        E::Dice => handlers::handle_dice(&body, effect_map, ctx),
+        E::SaveThrow => handlers::handle_save_throw(&body, effect_map, ctx),
+        E::ApplyDamage => handlers::handle_apply_damage(&body, ctx),
+        E::Heal => handlers::handle_heal(&body, ctx),
+        E::ApplyCondition => handlers::handle_condition_change(&body, ctx, true),
+        E::RemoveCondition => handlers::handle_condition_change(&body, ctx, false),
+        E::ApplyAbilityDamage => handlers::handle_apply_ability_damage(&body, ctx),
+        E::CountSuccesses => handlers::handle_count_successes(&body, effect_map, ctx),
+        E::Reroll => handlers::handle_reroll(&body, effect_map, ctx, host),
+        E::HungerDice => handlers::handle_hunger_dice(&body, effect_map, ctx),
+        E::TableLookup => handlers::handle_table_lookup(&body, effect_map, ctx),
+        E::RandomTable => handlers::handle_random_table(&body, effect_map, ctx),
+        E::ForEach => handlers::handle_for_each(&body, ctx, host),
+        E::Sort => handlers::handle_sort(&body, ctx),
+        E::ListPush => handlers::handle_list_push(&body, effect_map, ctx),
+        E::ListPop => handlers::handle_list_pop(&body, effect_map, ctx),
+        E::Shuffle => handlers::handle_shuffle(&body, effect_map, ctx),
+        E::RequestChoice => handlers::handle_request_choice(&body, effect_map, ctx),
+        E::Trigger => time::handle_trigger(&body, effect_map, ctx, host),
+        E::SetFlag => time::handle_set_flag(&body, effect_map, ctx),
+        E::AdvanceTime => time::handle_advance_time(&body, ctx),
+        E::Initiative => time::handle_initiative(&body, effect_map, ctx),
+        E::AdvanceInitiative => time::handle_advance_initiative(&body, effect_map, ctx),
+        E::TransitionScene => time::handle_transition_scene(&body, ctx),
+        E::Defer => time::handle_defer(&body, effect_map, ctx),
+        E::RegisterInitiativeTrigger => time::handle_register_initiative_trigger(&body, ctx),
+        E::ClockCreate => time::handle_clock_create(&body, ctx),
+        E::ClockTick => time::handle_clock_tick(&body, ctx),
+        E::SpatialQuery => handle_spatial_query(&body, effect_map, ctx),
+        E::SpatialMutation => handle_spatial_mutation(&body, effect_map, ctx),
+        E::ShotEffect => handle_shot_effect(&body, ctx),
+        E::Aoe => super::aoe::handle_aoe(&body, effect_map, ctx, host),
     };
-    result.map_err(|error| error.in_effect(&effect_type))
+    result.map_err(|error| error.in_effect(name))
 }
 
 // ── Value resolution ──────────────────────────────────────────────────────────────────────
 
-/// `_resolve_value(expr, ctx)`: mappings and lists recursively, `"true"`/`"false"`/`"null"`,
-/// other text evaluated (a failed evaluation is the literal text; `None` stays `None` only for
-/// a declared name or a scoped path), and typed YAML literals as they are.
+/// Mappings and lists recursively, `"true"`/`"false"`/`"null"`, other text evaluated (a
+/// failed evaluation is the literal text; `None` stays `None` only for a declared name or a
+/// scoped path), and typed YAML literals as they are.
 pub fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, ExecError> {
     match expr {
         Value::Dict(map) => {
@@ -225,7 +207,7 @@ pub fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, 
     }
 }
 
-/// `int(value)` for a resolved amount.
+/// A resolved amount truncated to an integer.
 pub(crate) fn to_int(value: &Value) -> Result<i64, ExecError> {
     match value {
         Value::Int(number) => Ok(*number),
@@ -240,7 +222,6 @@ pub(crate) fn to_int(value: &Value) -> Result<i64, ExecError> {
     }
 }
 
-/// `_resolve_int(expr, ctx)`.
 pub(crate) fn resolve_int(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<i64, ExecError> {
     match expr {
         Value::Int(_) | Value::Float(_) | Value::Bool(_) => to_int(expr),
@@ -254,7 +235,6 @@ pub(crate) fn resolve_int(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<i6
     }
 }
 
-/// `_resolve_entity_ref(ref, ctx)`.
 pub(crate) fn resolve_entity_ref(reference: &str, ctx: &ExecutionContext<'_>) -> Option<String> {
     let clean = reference.trim_matches(|c| c == '{' || c == '}');
     if let Some(param) = ctx.params.get(clean) {
@@ -278,7 +258,6 @@ pub(crate) fn resolve_entity_ref(reference: &str, ctx: &ExecutionContext<'_>) ->
     Some(reference.to_owned())
 }
 
-/// `_refresh_entity_snapshots(ctx)`.
 pub(crate) fn refresh_entity_snapshots(ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let Some(bridge) = ctx.state_bridge.as_deref() else {
         return Ok(());
@@ -307,7 +286,6 @@ pub(crate) fn refresh_entity_snapshots(ctx: &mut ExecutionContext<'_>) -> Result
     refresh_participant_snapshots(ctx)
 }
 
-/// `_refresh_participant_snapshots(ctx)`.
 fn refresh_participant_snapshots(ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let Some(bridge) = ctx.state_bridge.as_deref() else {
         return Ok(());
@@ -344,7 +322,7 @@ fn field_text(map: &Dict, ctx: &ExecutionContext<'_>) -> String {
     resolve_template(&field, ctx)
 }
 
-/// `_handle_set`: a context variable (`_name`), an entity field, or a combat field.
+/// A context variable (`_name`), an entity field, or a combat field.
 fn handle_set(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let map = body_dict(body, "set", "set effect body must be a dict")?;
     let field = field_text(map, ctx);
@@ -385,7 +363,7 @@ pub(crate) fn assign_field(
     }
 }
 
-/// `_handle_modify_field` (increment and decrement).
+/// Increment and decrement.
 fn handle_modify_field(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -413,7 +391,7 @@ fn handle_modify_field(
     Ok(())
 }
 
-/// `_handle_require`: refuse the mechanic when the condition is false.
+/// Refuses the mechanic when the condition is false.
 fn handle_require(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let condition = match body {
         Value::Dict(map) => match map.get("condition") {
@@ -430,7 +408,7 @@ fn handle_require(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), Ex
     Ok(())
 }
 
-/// `_handle_conditional`: run `on_true` or `on_false`.
+/// Runs `on_true` or `on_false`.
 fn handle_conditional(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -451,8 +429,8 @@ fn handle_conditional(
     Ok(())
 }
 
-/// Append to a context list variable as `ctx.vars.setdefault(name, []).append(item)` does, in
-/// place: every alias of that list sees the new item.
+/// Appends to a context list variable in place, creating it when absent: every alias of
+/// that list sees the new item.
 pub(crate) fn append_var(ctx: &mut ExecutionContext<'_>, name: &str, item: Value) -> Result<(), ExecError> {
     let slot = ctx.vars.entry(name.to_owned()).or_insert_with(|| Value::list(Vec::new()));
     match slot.clone() {
@@ -469,7 +447,7 @@ pub(crate) fn append_var(ctx: &mut ExecutionContext<'_>, name: &str, item: Value
     }
 }
 
-/// `_handle_log`: record a log entry.
+/// Records a log entry.
 fn handle_log(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let Value::Dict(map) = body else {
         return Ok(());
@@ -483,7 +461,7 @@ fn handle_log(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecEr
     append_var(ctx, "_logs", Value::dict(entry))
 }
 
-/// `_handle_narrate`: emit a narrative directive.
+/// Emits a narrative directive.
 fn handle_narrate(body: &Value, effect: &Dict, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let (text, style, priority) = match body {
         Value::Str(_) => (
@@ -508,7 +486,7 @@ fn handle_narrate(body: &Value, effect: &Dict, ctx: &mut ExecutionContext<'_>) -
     append_var(ctx, "_narrative_directives", Value::dict(directive))
 }
 
-/// `_handle_publish`: the public result fields.
+/// The public result fields.
 fn handle_publish(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let fields = match body {
         Value::Dict(map) if map.len() == 1 => match map.get("fields") {
@@ -524,7 +502,6 @@ fn handle_publish(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), Ex
     Ok(())
 }
 
-/// `_handle_create_entity`.
 fn handle_create_entity(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let map = match (body, ctx.state_bridge.is_some()) {
         (Value::Dict(map), true) => map,
@@ -540,7 +517,6 @@ fn handle_create_entity(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<
     Ok(())
 }
 
-/// `_handle_set_participant`.
 fn handle_set_participant(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let map = match (body, ctx.state_bridge.is_some()) {
         (Value::Dict(map), true) => map,
@@ -563,8 +539,8 @@ fn handle_set_participant(body: &Value, ctx: &mut ExecutionContext<'_>) -> Resul
     refresh_participant_snapshots(ctx)
 }
 
-/// `_protect_spatial_aggregate(name, source, value, ctx)`: a copied query object or list stays
-/// private, through the bridge's aggregate sources; a scalar result value does not.
+/// A copied query object or list stays private, through the bridge's aggregate sources; a
+/// scalar result value does not.
 pub(crate) fn protect_spatial_aggregate(
     name: &str,
     source: &Value,
@@ -578,8 +554,8 @@ pub(crate) fn protect_spatial_aggregate(
     }
 }
 
-/// `_resolve_spatial_input(value, ctx)`: nested declarative query inputs, text resolved as a
-/// parameter is, without accepting executable values.
+/// Nested declarative query inputs, text resolved as a parameter is, without accepting
+/// executable values.
 pub fn resolve_spatial_input(value: &Value, ctx: &ExecutionContext<'_>) -> Value {
     match value {
         Value::Dict(map) => Value::dict(
@@ -597,7 +573,7 @@ pub fn resolve_spatial_input(value: &Value, ctx: &ExecutionContext<'_>) -> Value
     }
 }
 
-/// `store_as`, which must name a private context variable (`startswith("_")`).
+/// `store_as`, which must name a private context variable (starting with `_`).
 fn private_store_as(effect: &Dict, handler: &str) -> Result<String, ExecError> {
     match effect.get("store_as") {
         Some(Value::Str(name)) if name.starts_with('_') => Ok(name.to_string()),
@@ -605,7 +581,7 @@ fn private_store_as(effect: &Dict, handler: &str) -> Result<String, ExecError> {
     }
 }
 
-/// An exception in a spatial handler becomes its effect's error; its own refusals pass.
+/// A failure in a spatial handler becomes its effect's error; its own refusals pass.
 fn in_spatial_handler(error: ExecError, handler: &str) -> ExecError {
     match error {
         ExecError::Effect { .. } => error,
@@ -614,7 +590,7 @@ fn in_spatial_handler(error: ExecError, handler: &str) -> ExecError {
     }
 }
 
-/// `_handle_spatial_query`: one neutral physical query through the package-local bridge.
+/// One neutral physical query through the package-local bridge.
 fn handle_spatial_query(
     body: &Value,
     effect: &Dict,
@@ -655,8 +631,7 @@ fn handle_spatial_query(
     Ok(())
 }
 
-/// `_handle_shot_effect`: a cosmetic shot, which never undoes mechanics when its presentation
-/// fails.
+/// A cosmetic shot, which never undoes mechanics when its presentation fails.
 fn handle_shot_effect(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     if !ctx.state_bridge.as_deref().is_some_and(|bridge| bridge.supports_spatial()) {
         return Ok(());
@@ -665,7 +640,7 @@ fn handle_shot_effect(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<()
     ctx.state_bridge.as_deref_mut().expect("checked above").record_shot_effect(&resolved)
 }
 
-/// `_handle_spatial_mutation`: one neutral exact-object patch through the package-local bridge.
+/// One neutral exact-object patch through the package-local bridge.
 fn handle_spatial_mutation(
     body: &Value,
     effect: &Dict,
@@ -690,15 +665,15 @@ fn handle_spatial_mutation(
         .expect("checked above")
         .spatial_mutation(scene, &request)
         .map_err(|error| in_spatial_handler(error, "spatial_mutation"))?;
-    // The bridge wrote the advanced scene to package state itself; as in Python, the context's
-    // entity snapshots are not refreshed.
+    // The bridge wrote the advanced scene to package state itself; the context's entity
+    // snapshots are not refreshed.
     ctx.vars.insert(store_as.clone(), result);
     ctx.state_bridge.as_deref_mut().expect("checked above").register_spatial_private_variable(&store_as);
     Ok(())
 }
 
-/// `_handle_nested_call`: run another tool under the same budget, then optionally export its
-/// private context and store its result.
+/// Runs another tool under the same budget, then optionally exports its private context and
+/// stores its result.
 fn handle_nested_call(
     body: &Value,
     effect: &Dict,
