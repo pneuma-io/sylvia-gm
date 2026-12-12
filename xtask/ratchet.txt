@@ -56,13 +56,13 @@ json-maps crates/sylvia-store 574
 json-maps xtask 5
 
 # error-class-names: Python exception class names given to errors (with_error_type) outside tests
-error-class-names crates/sylvia-agent 121
+error-class-names crates/sylvia-agent 120
 error-class-names crates/sylvia-app 3
 error-class-names crates/sylvia-base 4
 error-class-names crates/sylvia-domain 1
 error-class-names crates/sylvia-engine 1
-error-class-names crates/sylvia-owner 61
-error-class-names crates/sylvia-provider 3
+error-class-names crates/sylvia-owner 60
+error-class-names crates/sylvia-provider 2
 error-class-names crates/sylvia-store 10
 
 # lint-allows: #[allow(...)] instead of #[expect(..., reason = "...")]

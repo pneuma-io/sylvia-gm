@@ -42,12 +42,7 @@ pub fn network_clients() -> Arc<ClientFor> {
     Arc::new(|seconds: f64| {
         crate::net::NetworkTransport::new(crate::net::ClientSettings::plain(seconds))
             .map(|transport| Arc::new(transport) as Arc<dyn HttpTransport>)
-            .map_err(|error| match error {
-                crate::net::ClientError::Proxy(error) => {
-                    ConfigFailure::python("ValueError", error.to_string())
-                }
-                crate::net::ClientError::Setup(message) => ConfigFailure::python("InvalidURL", message),
-            })
+            .map_err(ConfigFailure::from)
     })
 }
 
@@ -90,8 +85,7 @@ pub(super) fn request_url(url: &str, params: &[(&str, String)]) -> Result<String
             params.iter().map(|(key, value)| format!("{}={}", quote_plus(key), quote_plus(value))).collect();
         format!("?{}", pairs.join("&"))
     };
-    normalise(&format!("{url}{query}"))
-        .map_err(|error| ConfigFailure::Python { class: "InvalidURL", message: error.0 })
+    normalise(&format!("{url}{query}")).map_err(|error| ConfigFailure::InvalidUrl(error.0))
 }
 
 /// Send one request and read the whole body.
@@ -751,7 +745,7 @@ pub async fn discover_provider_models(
     let connect_failure = || config(format!("Could not connect to {}", preset.name));
     let client = match client_for(20.0) {
         Ok(client) => client,
-        Err(ConfigFailure::Python { class: "ValueError", .. }) => return Err(connect_failure()),
+        Err(ConfigFailure::Invalid(_)) => return Err(connect_failure()),
         Err(error) => return Err(error),
     };
     let rows = match model_catalog(&client, &endpoint, preset.id, preset.name, &request_headers).await {
@@ -838,8 +832,8 @@ pub async fn detect_local_providers(client_for: &ClientFor) -> Result<Data, Conf
             continue;
         }
         let endpoint = preset.base_url;
-        let loopback = crate::endpoints::loopback_preset(endpoint)
-            .map_err(|error| ConfigFailure::Python { class: "ValueError", message: error.0 })?;
+        let loopback =
+            crate::endpoints::loopback_preset(endpoint).map_err(|error| ConfigFailure::Invalid(error.0))?;
         if !loopback {
             continue;
         }

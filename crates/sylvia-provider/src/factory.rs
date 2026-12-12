@@ -9,10 +9,11 @@
 use crate::anthropic::{AnthropicEnvironment, AnthropicProvider};
 use crate::chatgpt::ChatGPTProvider;
 use crate::claude::ClaudeProvider;
+use crate::config::ConfigFailure;
 use crate::gemini::GeminiProvider;
 use crate::http::HttpTransport;
 use crate::net::ClientError;
-use crate::openai_compat::{BuildError, OpenAICompatProvider, SdkEnvironment};
+use crate::openai_compat::{OpenAICompatProvider, SdkEnvironment};
 use crate::provider::Provider;
 use crate::registry::ProviderFactory;
 use crate::routes::inference_base_url;
@@ -25,11 +26,7 @@ use sylvia_base::CodedError;
 pub const PORT_PENDING: &str = "rust_port_pending";
 
 fn value_error(message: impl Into<String>) -> CodedError {
-    CodedError::rejected(message).with_error_type("ValueError")
-}
-
-fn internal(class: &'static str, message: impl Into<String>) -> CodedError {
-    CodedError::new("internal_error", message).with_error_type(class)
+    ConfigFailure::Invalid(message.into()).coded()
 }
 
 /// Builds the HTTP client for one provider, from that provider's timeouts.
@@ -160,10 +157,7 @@ impl DefaultProviderFactory {
             // inside it (Responses ported by lane 5).
             transport::CHAT_COMPLETIONS | transport::RESPONSES => {
                 let timeouts = TimeoutConfig::for_model(&model_info);
-                let client = (self.client)(&timeouts).map_err(|error| match error {
-                    ClientError::Proxy(error) => value_error(error.to_string()),
-                    ClientError::Setup(message) => internal("InvalidURL", message),
-                })?;
+                let client = (self.client)(&timeouts).map_err(|error| ConfigFailure::from(error).coded())?;
                 let provider = OpenAICompatProvider::new(
                     &base_url,
                     Some(&config.api_key),
@@ -174,20 +168,14 @@ impl DefaultProviderFactory {
                     self.environment.clone(),
                     client,
                 )
-                .map_err(|error| match error {
-                    BuildError::Value(message) => value_error(message),
-                    BuildError::InvalidUrl(message) => internal("InvalidURL", message),
-                })?;
+                .map_err(|error| ConfigFailure::from(error).coded())?;
                 Ok(BuiltProvider::OpenAICompat(provider))
             }
             // Python also passes `timeout=config.timeout`, which the provider stores and never
             // reads.
             transport::ANTHROPIC_MESSAGES => {
                 let timeouts = TimeoutConfig::for_model(&model_info);
-                let client = (self.client)(&timeouts).map_err(|error| match error {
-                    ClientError::Proxy(error) => value_error(error.to_string()),
-                    ClientError::Setup(message) => internal("InvalidURL", message),
-                })?;
+                let client = (self.client)(&timeouts).map_err(|error| ConfigFailure::from(error).coded())?;
                 let provider = AnthropicProvider::new(
                     &base_url,
                     &config.api_key,
@@ -199,17 +187,12 @@ impl DefaultProviderFactory {
                     self.anthropic.clone(),
                     client,
                 )
-                .map_err(|error| match error {
-                    BuildError::Value(message) => value_error(message),
-                    BuildError::InvalidUrl(message) => internal("InvalidURL", message),
-                })?;
+                .map_err(|error| ConfigFailure::from(error).coded())?;
                 Ok(BuiltProvider::Anthropic(provider))
             }
             transport::GEMINI_GENERATE_CONTENT => {
-                let client = (self.plain_client)(&GEMINI_CLIENT_TIMEOUTS).map_err(|error| match error {
-                    ClientError::Proxy(error) => value_error(error.to_string()),
-                    ClientError::Setup(message) => internal("InvalidURL", message),
-                })?;
+                let client = (self.plain_client)(&GEMINI_CLIENT_TIMEOUTS)
+                    .map_err(|error| ConfigFailure::from(error).coded())?;
                 Ok(BuiltProvider::Gemini(GeminiProvider::new(
                     &base_url,
                     &config.api_key,

@@ -27,6 +27,8 @@
 //! - [`request_metadata`] holds `provider/_request_metadata.py`.
 //! - [`registry`] holds `provider/_registry.py`'s `ProviderRegistry`.
 
+#![warn(unreachable_pub)]
+
 pub mod admin_audit;
 pub mod anthropic;
 pub mod catalog;

@@ -180,3 +180,45 @@ pub(crate) fn quote(text: &str) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+    use proptest::sample::Index;
+
+    fn cut_points(length: usize, cuts: &[Index]) -> Vec<usize> {
+        let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(length + 1)).collect();
+        points.extend([0, length]);
+        points.sort_unstable();
+        points.dedup();
+        points
+    }
+
+    proptest! {
+        /// UTF-8 read in any pieces is the whole body decoded with replacement characters.
+        #[test]
+        fn text_does_not_depend_on_the_cuts(bytes in prop::collection::vec(any::<u8>(), 0..64), cuts in prop::collection::vec(any::<Index>(), 0..16)) {
+            let mut decoder = TextDecoder::for_content_type(Some("text/event-stream; charset=utf-8"));
+            let mut text = String::new();
+            for pair in cut_points(bytes.len(), &cuts).windows(2) {
+                text.push_str(&decoder.decode(&bytes[pair[0]..pair[1]], false));
+            }
+            text.push_str(&decoder.decode(&[], true));
+            prop_assert_eq!(text, String::from_utf8_lossy(&bytes));
+        }
+
+        /// Lines read in any pieces are the whole text's `splitlines()`.
+        #[test]
+        fn lines_do_not_depend_on_the_cuts(text in "[ab\\r\\n\u{0b}\u{0c}\u{1c}\u{85}\u{2028}é]{0,40}", cuts in prop::collection::vec(any::<Index>(), 0..16)) {
+            let characters: Vec<char> = text.chars().collect();
+            let mut decoder = LineDecoder::default();
+            let mut lines = Vec::new();
+            for pair in cut_points(characters.len(), &cuts).windows(2) {
+                lines.extend(decoder.decode(&characters[pair[0]..pair[1]].iter().collect::<String>()));
+            }
+            lines.extend(decoder.flush());
+            prop_assert_eq!(lines, splitlines(&text));
+        }
+    }
+}
