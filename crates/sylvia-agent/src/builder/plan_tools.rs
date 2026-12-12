@@ -11,6 +11,7 @@ use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
 use crate::json_map::object;
 use crate::json_map::truthy;
+use crate::tool_reply::Reply;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -65,11 +66,7 @@ type PlanOperation = Arc<dyn Fn(&PlanAuthority, &JsonMap) -> Result<Json, String
 pub type OwnerCheck = Arc<dyn Fn() -> Result<JsonMap, DomainError> + Send + Sync>;
 
 fn rejected(code: &str) -> Json {
-    Json::Object(object(vec![
-        ("success", Json::Bool(false)),
-        ("status", "rejected".into()),
-        ("code", code.into()),
-    ]))
+    Json::from(Reply::refused(vec![("status", "rejected".into()), ("code", code.into())]))
 }
 
 /// Sorted, compact JSON text.
@@ -90,10 +87,10 @@ fn authority_or_value(error: &DomainError) -> bool {
     )
 }
 
-/// `{"success": False, "status": "rejected", "code": getattr(error, "code", default), ...}` with
-/// up to 16 diagnostics, as the Plan check and the import repair tools report a refusal.
+/// A rejected refusal with the error's code (or `default`), its message and up to 16 diagnostics,
+/// as the Plan check and the import repair tools report one.
 fn owner_refusal(error: &DomainError, default: &str, state_changed: bool) -> Json {
-    let mut answer = object(vec![("success", Json::Bool(false)), ("status", "rejected".into())]);
+    let mut answer = Reply::refused(vec![("status", "rejected".into())]).into_map();
     if state_changed {
         answer.insert("state_changed".into(), Json::Bool(false));
     }
@@ -111,15 +108,11 @@ fn owner_refusal(error: &DomainError, default: &str, state_changed: bool) -> Jso
 pub fn plan_draft_check_tool(checker: OwnerCheck) -> CodedResult<ToolSpec> {
     let handler: ToolHandler = Arc::new(move |params: &JsonMap| {
         if !params.is_empty() {
-            return Ok(Json::Object(object(vec![
-                ("success", Json::Bool(false)),
-                ("code", "builder_tool_parameters_invalid".into()),
-            ])));
+            return Ok(Json::from(Reply::code("builder_tool_parameters_invalid")));
         }
         match checker() {
             Ok(result) => {
-                let mut answer =
-                    object(vec![("success", Json::Bool(true)), ("status", "valid_draft".into())]);
+                let mut answer = Reply::done(vec![("status", "valid_draft".into())]).into_map();
                 answer.extend(result);
                 Ok(Json::Object(answer))
             }
@@ -142,14 +135,11 @@ pub fn import_repair_tools(checker: OwnerCheck, publisher: OwnerCheck) -> CodedR
     let tool = |name: &str, operation: OwnerCheck| {
         let handler: ToolHandler = Arc::new(move |params: &JsonMap| {
             if !params.is_empty() {
-                return Ok(Json::Object(object(vec![
-                    ("success", Json::Bool(false)),
-                    ("code", "builder_tool_parameters_invalid".into()),
-                ])));
+                return Ok(Json::from(Reply::code("builder_tool_parameters_invalid")));
             }
             match operation() {
                 Ok(result) => {
-                    let mut answer = object(vec![("success", Json::Bool(true))]);
+                    let mut answer = Reply::done(Vec::new()).into_map();
                     answer.extend(result);
                     Ok(Json::Object(answer))
                 }
@@ -185,12 +175,13 @@ pub fn creation_subflow_completion_tool() -> CodedResult<ToolSpec> {
         };
         let stripped: Vec<Json> =
             conflicts.iter().map(|item| Json::from(text::strip(item.as_str().unwrap_or_default()))).collect();
-        Ok(Json::Object(object(vec![
-            ("success", Json::Bool(stripped.is_empty())),
-            ("status", if stripped.is_empty() { "ready" } else { "blocked" }.into()),
+        let ready = stripped.is_empty();
+        let fields = object(vec![
+            ("status", if ready { "ready" } else { "blocked" }.into()),
             ("summary", text::strip(summary).into()),
             ("boundary_conflicts", Json::Array(stripped)),
-        ])))
+        ]);
+        Ok(if ready { Reply::Done(fields) } else { Reply::Refused(fields) }.into())
     });
     ToolSpec::from_openai_schema(
         exported_definition("complete_creation_subflow"),
@@ -389,8 +380,7 @@ fn campaign_source(authority: &PlanAuthority, params: &JsonMap) -> Result<Json, 
             return Ok(rejected("source_page_invalid"));
         }
         let end = matches.len().min(offset.saturating_add(usize::try_from(limit).unwrap_or(512)));
-        return Ok(Json::Object(object(vec![
-            ("success", Json::Bool(true)),
+        return Ok(Json::from(Reply::done(vec![
             ("status", "available".into()),
             ("paths", matches[offset..end].iter().cloned().map(Json::String).collect()),
             ("total", matches.len().into()),
@@ -404,8 +394,7 @@ fn campaign_source(authority: &PlanAuthority, params: &JsonMap) -> Result<Json, 
             return Ok(rejected("source_path_invalid"));
         }
         let Some(content) = read_source(authority, path)? else { return Ok(rejected("source_unavailable")) };
-        return Ok(Json::Object(object(vec![
-            ("success", Json::Bool(true)),
+        return Ok(Json::from(Reply::done(vec![
             ("status", "available".into()),
             ("path", path.as_str().into()),
             ("content", content.into()),
@@ -492,8 +481,7 @@ fn publish_plan(
                         .take(8)
                         .map(|item| plan_diagnostic(item, authority))
                         .collect();
-                    Ok(Json::Object(object(vec![
-                        ("success", Json::Bool(false)),
+                    Ok(Json::from(Reply::refused(vec![
                         ("status", "rejected".into()),
                         ("code", "campaign_plan_invalid".into()),
                         ("message", prefix(error.message(), 240).into()),
@@ -506,8 +494,7 @@ fn publish_plan(
         }
     };
     let bindings = draft.plan.payload.get("bindings").cloned().unwrap_or(Json::Null);
-    let mut answer = object(vec![
-        ("success", Json::Bool(true)),
+    let mut answer = Reply::done(vec![
         ("status", "ready".into()),
         ("artifact_kind", "campaign_plan".into()),
         ("player_character_required", Json::Bool(true)),
@@ -524,7 +511,7 @@ fn publish_plan(
         ("ruleset", bindings["ruleset"].clone()),
         ("campaign_setting", bindings["campaign_setting"].clone()),
         ("package_closure_sha256", bindings["package_closure_sha256"].clone()),
-    ]);
+    ]).into_map();
     if let Some(artifact) = library_artifact.filter(|artifact| !artifact.is_null()) {
         answer.insert("library_artifact".into(), artifact);
     }
@@ -722,8 +709,7 @@ fn create_draft(workspace: &Path, authority: &PlanAuthority, params: &JsonMap) -
     if written.is_err() {
         return Ok(rejected("campaign_plan_draft_unavailable"));
     }
-    Ok(Json::Object(object(vec![
-        ("success", Json::Bool(true)),
+    Ok(Json::from(Reply::done(vec![
         ("status", "draft_ready".into()),
         ("title", title.into()),
         ("plan_path", "campaign-plan-draft/plan.json".into()),
@@ -755,10 +741,11 @@ pub fn campaign_plan_tools(
         let source = authority.clone();
         let handler: ToolHandler = Arc::new(move |params: &JsonMap| match selected(&source)? {
             Some(authority) => operation(&authority, params),
-            None => Ok(serde_json::json!({
-                "success": false, "code": "builder_setting_selection_required",
-                "message": "Use select_builder_setting with the exact saved Setting first.",
-            })),
+            None => Ok(Reply::refused(vec![
+                ("code", "builder_setting_selection_required".into()),
+                ("message", "Use select_builder_setting with the exact saved Setting first.".into()),
+            ])
+            .into()),
         });
         ToolSpec::from_openai_schema(definition, handler, &[ToolsetName::BUILDER_TOOLS])
     };

@@ -6,16 +6,13 @@
 
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use crate::json_map::object;
+use crate::tool_reply::Reply;
 use std::sync::Arc;
 use sylvia_app::initial_character_state::initial_character_input_schema;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, text, CodedResult, Json, JsonMap};
 use sylvia_domain::content::catalog::{get_content_definition, list_content_definitions};
 use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration};
-
-fn refused(code: &str) -> Json {
-    Json::Object(object(vec![("success", Json::Bool(false)), ("code", code.into())]))
-}
 
 /// `json.loads(canonical_json_bytes(value))`: the value with every object's keys sorted.
 fn canonical(value: &Json) -> Json {
@@ -68,18 +65,15 @@ fn character_creation(
         "Sylvia evaluates the ordered formulas and validates the complete result.",
         "Report missing declarations or choices; do not assume defaults.",
     ];
-    Ok(Json::Object(object(vec![
-        ("success", Json::Bool(true)),
-        (
-            "definition",
-            Json::Object(object(vec![
-                ("name", "character_creation".into()),
-                ("declarations", canonical(&Json::Array(entries))),
-                ("setting_data", canonical(&setting_data)),
-                ("requirements", Json::Array(requirements.iter().map(|item| Json::from(*item)).collect())),
-            ])),
-        ),
-    ])))
+    Ok(Json::from(Reply::done(vec![(
+        "definition",
+        Json::Object(object(vec![
+            ("name", "character_creation".into()),
+            ("declarations", canonical(&Json::Array(entries))),
+            ("setting_data", canonical(&setting_data)),
+            ("requirements", Json::Array(requirements.iter().map(|item| Json::from(*item)).collect())),
+        ])),
+    )])))
 }
 
 /// `read_full(params)`: the catalog, or one whole definition.
@@ -89,7 +83,7 @@ fn read_full(
     setting_character_schema: Option<&JsonMap>,
 ) -> Result<Json, String> {
     if params.keys().any(|key| key != "name") || params.get("name").is_some_and(|name| !name.is_string()) {
-        return Ok(refused("content_definition_parameters_invalid"));
+        return Ok(Reply::code("content_definition_parameters_invalid").into());
     }
     let Some(name) = params.get("name").and_then(Json::as_str) else {
         let mut catalog: Vec<Json> = list_content_definitions().into_iter().map(Json::Object).collect();
@@ -99,21 +93,14 @@ fn read_full(
                 "title": "This Setting's exact character creation requirements",
             }));
         }
-        return Ok(Json::Object(object(vec![
-            ("success", Json::Bool(true)),
-            ("definitions", Json::Array(catalog)),
-        ])));
+        return Ok(Json::from(Reply::done(vec![("definitions", Json::Array(catalog))])));
     };
     if name == "character_creation" && !declarations.is_empty() {
         return character_creation(declarations, setting_character_schema);
     }
     match get_content_definition(name) {
-        Ok(definition) => Ok(Json::Object(object(vec![
-            ("success", Json::Bool(true)),
-            ("definition", Json::Object(definition)),
-        ]))),
-        Err(error) if error.is_value_error() => Ok(Json::Object(object(vec![
-            ("success", Json::Bool(false)),
+        Ok(definition) => Ok(Json::from(Reply::done(vec![("definition", Json::Object(definition))]))),
+        Err(error) if error.is_value_error() => Ok(Json::from(Reply::refused(vec![
             ("code", "content_definition_unknown".into()),
             ("message", "Use a name from the installed content definition catalog.".into()),
         ]))),
@@ -153,7 +140,7 @@ pub fn content_definition_tool(
     let declarations = declarations.to_vec();
     let handler: ToolHandler = Arc::new(move |params: &JsonMap| {
         if params.keys().any(|key| key != "name" && key != "section") {
-            return Ok(refused("content_definition_parameters_invalid"));
+            return Ok(Reply::code("content_definition_parameters_invalid").into());
         }
         let name_only: JsonMap =
             params.iter().filter(|(key, _)| *key == "name").map(|(k, v)| (k.clone(), v.clone())).collect();
@@ -165,16 +152,15 @@ pub fn content_definition_tool(
         }
         let definition = result.get("definition");
         let (Json::String(section), Some(definition)) = (section, definition) else {
-            return Ok(refused("content_definition_section_invalid"));
+            return Ok(Reply::code("content_definition_section_invalid").into());
         };
         if !section.starts_with('/') {
-            return Ok(refused("content_definition_section_invalid"));
+            return Ok(Reply::code("content_definition_section_invalid").into());
         }
         let Some(value) = pointer(definition, section) else {
-            return Ok(refused("content_definition_section_unknown"));
+            return Ok(Reply::code("content_definition_section_unknown").into());
         };
-        Ok(Json::Object(object(vec![
-            ("success", Json::Bool(true)),
+        Ok(Json::from(Reply::done(vec![
             ("name", params["name"].clone()),
             ("section", section.as_str().into()),
             ("value", value.clone()),

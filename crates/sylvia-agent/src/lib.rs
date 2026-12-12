@@ -40,4 +40,5 @@ pub mod session_loop;
 pub mod stateless_mcp;
 pub mod tool_exposure;
 pub mod tool_loader;
+mod tool_reply;
 pub mod working_context;

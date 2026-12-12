@@ -2,6 +2,7 @@
 
 use super::super::mode::AgentMode;
 use super::spec::{resolve_mode_toolsets, tool_spec_to_openai, ToolSpec, ToolsetName};
+use crate::tool_reply::Reply;
 use indexmap::IndexMap;
 use sylvia_base::{Json, JsonMap};
 
@@ -16,13 +17,6 @@ impl Default for ToolRegistry {
     fn default() -> Self {
         Self::new()
     }
-}
-
-fn failure(error: String) -> JsonMap {
-    let mut result = JsonMap::new();
-    result.insert("success".into(), Json::Bool(false));
-    result.insert("error".into(), Json::from(error));
-    result
 }
 
 impl ToolRegistry {
@@ -82,7 +76,7 @@ impl ToolRegistry {
     pub fn execute(&self, name: &str, params: &JsonMap) -> JsonMap {
         match self.tools.get(name) {
             Some(tool) => execute_tool(tool, params),
-            None => failure(format!("Tool '{name}' not found in registry.")),
+            None => Reply::error(format!("Tool '{name}' not found in registry.")).into_map(),
         }
     }
 
@@ -114,17 +108,12 @@ impl ToolRegistry {
 pub fn execute_tool(tool: &ToolSpec, params: &JsonMap) -> JsonMap {
     let result = match (tool.handler)(params) {
         Ok(result) => result,
-        Err(error) => return failure(format!("Tool execution error: {error}")),
+        Err(error) => return Reply::error(format!("Tool execution error: {error}")).into_map(),
     };
     let result = match result {
         Json::Object(result) if result.contains_key("success") => result,
-        Json::Object(result) => {
-            let mut assumed = JsonMap::new();
-            assumed.insert("success".into(), Json::Bool(true));
-            assumed.extend(result);
-            assumed
-        }
-        _ => failure("Handler returned non-dict result".into()),
+        Json::Object(result) => Reply::Done(result).into_map(),
+        _ => Reply::error("Handler returned non-dict result").into_map(),
     };
     // The custom validator only logs; it never changes the result.
     if let Some(validator) = &tool.result_validator {

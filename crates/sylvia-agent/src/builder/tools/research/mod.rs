@@ -14,7 +14,7 @@ pub mod readable;
 pub mod robots;
 
 use super::spec::{ToolHandler, ToolSpec, ToolsetName};
-use crate::json_map::failure;
+use crate::tool_reply::Reply;
 use robots::Robots;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -248,7 +248,7 @@ impl Research {
     /// DuckDuckGo results, as the ordinary `web_search` finds them, marked untrusted.
     pub fn web_search(&self, params: &JsonMap) -> Json {
         if let Err(message) = self.count(true) {
-            return failure(&message);
+            return Json::from(Reply::error(&message));
         }
         let found = super::web_search::tool_web_search_at(
             params,
@@ -257,7 +257,7 @@ impl Research {
         );
         let result = match found {
             Ok(result) => result,
-            Err(message) => return failure(&message),
+            Err(message) => return Json::from(Reply::error(&message)),
         };
         let Json::Object(mut map) = result else { return result };
         if let Some(results) = map.shift_remove("results") {
@@ -274,13 +274,13 @@ impl Research {
     pub fn web_fetch(&self, params: &JsonMap) -> Json {
         let Some(raw) = params.get("url").and_then(Json::as_str).map(str::trim).filter(|url| !url.is_empty())
         else {
-            return failure("url must be a nonempty web address");
+            return Json::from(Reply::error("url must be a nonempty web address"));
         };
         let offset = match params.get("offset") {
             None | Some(Json::Null) => 0,
             Some(value) => match value.as_u64().and_then(|value| usize::try_from(value).ok()) {
                 Some(offset) => offset,
-                None => return failure("offset must be a whole number from 0"),
+                None => return Json::from(Reply::error("offset must be a whole number from 0")),
             },
         };
         let find = match params.get("find") {
@@ -288,23 +288,23 @@ impl Research {
             Some(Json::String(text)) if !text.trim().is_empty() && text.chars().count() <= 200 => {
                 Some(text.trim().to_owned())
             }
-            Some(_) => return failure("find must be text of 1 to 200 characters"),
+            Some(_) => return Json::from(Reply::error("find must be text of 1 to 200 characters")),
         };
         let links = match params.get("links") {
             None | Some(Json::Null) => false,
             Some(Json::Bool(links)) => *links,
-            Some(_) => return failure("links must be true or false"),
+            Some(_) => return Json::from(Reply::error("links must be true or false")),
         };
         let url = match Url::parse(raw) {
             Ok(mut url) => {
                 url.set_fragment(None);
                 url
             }
-            Err(_) => return failure("url is not a valid web address"),
+            Err(_) => return Json::from(Reply::error("url is not a valid web address")),
         };
         let page = match self.page(&url) {
             Ok(page) => page,
-            Err(message) => return failure(&message),
+            Err(message) => return Json::from(Reply::error(&message)),
         };
         let markdown = if links { page.markdown.clone() } else { readable::without_links(&page.markdown) };
         let text = match &find {
@@ -314,7 +314,6 @@ impl Research {
         let total = text.chars().count();
         let (part, next) = slice(&text, offset);
         let mut answer = JsonMap::new();
-        answer.insert("success".into(), Json::Bool(true));
         answer.insert("url".into(), Json::from(url.as_str()));
         answer.insert("final_url".into(), Json::from(page.final_url.as_str()));
         answer.insert("untrusted_title".into(), Json::from(page.title.as_str()));
@@ -335,7 +334,7 @@ impl Research {
         }
         answer.insert("note".into(), Json::from(UNTRUSTED_NOTE));
         answer.insert("untrusted_page_content".into(), Json::from(part));
-        Json::Object(answer)
+        Reply::Done(answer).into()
     }
 
     /// The page at `url`, read once per chat turn: through the MediaWiki API for a wiki article
@@ -479,41 +478,43 @@ impl Research {
         let Some(site) =
             params.get("site").and_then(Json::as_str).map(str::trim).filter(|site| !site.is_empty())
         else {
-            return failure("site must name a wiki, such as starwars.fandom.com");
+            return Json::from(Reply::error("site must name a wiki, such as starwars.fandom.com"));
         };
         let Some(query) =
             params.get("query").and_then(Json::as_str).map(str::trim).filter(|query| !query.is_empty())
         else {
-            return failure("query must be nonempty text");
+            return Json::from(Reply::error("query must be nonempty text"));
         };
         let limit = match params.get("limit") {
             None | Some(Json::Null) => 10,
             Some(value) => match value.as_u64().filter(|limit| (1..=20).contains(limit)) {
                 Some(limit) => limit,
-                None => return failure("limit must be a whole number from 1 to 20"),
+                None => return Json::from(Reply::error("limit must be a whole number from 1 to 20")),
             },
         };
         let offset = match params.get("offset") {
             None | Some(Json::Null) => 0,
             Some(value) => match value.as_u64().filter(|offset| *offset <= 10_000) {
                 Some(offset) => offset,
-                None => return failure("offset must be a whole number from 0 to 10000"),
+                None => return Json::from(Reply::error("offset must be a whole number from 0 to 10000")),
             },
         };
         let site_url = if site.contains("://") { site.to_owned() } else { format!("https://{site}/") };
-        let Ok(site_url) = Url::parse(&site_url) else { return failure("site is not a valid wiki address") };
+        let Ok(site_url) = Url::parse(&site_url) else {
+            return Json::from(Reply::error("site is not a valid wiki address"));
+        };
         if let Err(message) = self.count(true) {
-            return failure(&message);
+            return Json::from(Reply::error(&message));
         }
         let wiki = match self.wiki(&site_url) {
             Ok(Some(wiki)) => wiki,
             Ok(None) => {
-                return failure(format!(
+                return Json::from(Reply::error(format!(
                     "{} has no MediaWiki search Builder may use (no API, or its robots.txt disallows it); use web_search with the site's name instead",
                     host_of(&site_url)
-                ))
+                )))
             }
-            Err(message) => return failure(&message),
+            Err(message) => return Json::from(Reply::error(&message)),
         };
         let mut api = wiki.api.clone();
         api.query_pairs_mut()
@@ -528,12 +529,18 @@ impl Research {
         let response = match self.get(&api) {
             Ok(response) if (200..300).contains(&response.status) => response,
             Ok(response) => {
-                return failure(format!("{} answered with HTTP status {}", wiki.server, response.status))
+                return Json::from(Reply::error(format!(
+                    "{} answered with HTTP status {}",
+                    wiki.server, response.status
+                )))
             }
-            Err(message) => return failure(&message),
+            Err(message) => return Json::from(Reply::error(&message)),
         };
         let Ok(answer) = json::loads(&String::from_utf8_lossy(&response.body)) else {
-            return failure(format!("{} returned a search answer Builder could not read", wiki.server));
+            return Json::from(Reply::error(format!(
+                "{} returned a search answer Builder could not read",
+                wiki.server
+            )));
         };
         let mut results = Vec::new();
         for hit in answer["query"]["search"].as_array().into_iter().flatten() {
@@ -552,15 +559,15 @@ impl Research {
             results.push(Json::Object(result));
         }
         let next = answer["continue"]["sroffset"].as_u64();
-        let mut out = JsonMap::new();
-        out.insert("success".into(), Json::Bool(true));
-        out.insert("site".into(), Json::from(wiki.server.as_str()));
-        out.insert("query".into(), Json::from(query));
-        out.insert("next_offset".into(), next.map_or(Json::Null, Json::from));
-        out.insert("note".into(), Json::from(UNTRUSTED_NOTE));
-        out.insert("read_with".into(), Json::from("web_fetch"));
-        out.insert("untrusted_results".into(), Json::Array(results));
-        Json::Object(out)
+        Reply::done(vec![
+            ("site", Json::from(wiki.server.as_str())),
+            ("query", Json::from(query)),
+            ("next_offset", next.map_or(Json::Null, Json::from)),
+            ("note", Json::from(UNTRUSTED_NOTE)),
+            ("read_with", Json::from("web_fetch")),
+            ("untrusted_results", Json::Array(results)),
+        ])
+        .into()
     }
 }
 

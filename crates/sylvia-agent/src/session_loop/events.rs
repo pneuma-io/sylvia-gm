@@ -161,7 +161,7 @@ impl ProviderEvent {
         })
     }
 
-    /// `kind`.
+    /// What the event is, without its payload.
     pub fn kind(&self) -> ProviderEventKind {
         match self {
             Self::PrivateReasoning { .. } => ProviderEventKind::PrivateReasoning,
@@ -174,7 +174,7 @@ impl ProviderEvent {
         }
     }
 
-    /// `text`.
+    /// The event's text: reasoning, a continuation, a safe thought or talk.
     pub fn text(&self) -> Option<&str> {
         match self {
             Self::PrivateReasoning { text, .. }
@@ -185,7 +185,7 @@ impl ProviderEvent {
         }
     }
 
-    /// `response_id`.
+    /// The provider response the event came from, where it names one.
     pub fn response_id(&self) -> Option<&str> {
         match self {
             Self::PrivateReasoning { response_id, .. } | Self::Talk { response_id, .. } => {
