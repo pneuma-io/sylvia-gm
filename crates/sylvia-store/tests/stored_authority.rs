@@ -93,3 +93,61 @@ fn damaged_profiles_open_as_python_opens_them() {
     }
     assert!(failures.is_empty(), "{} cases differ:\n{}", failures.len(), failures.join("\n"));
 }
+
+/// The verifier's refusal of `base` damaged by `sql`, as the stored verifier gives it directly.
+fn refusal(name: &str, base_name: &str, sql: &[&str]) -> sylvia_store::StoreError {
+    let folder = common::work_folder(&format!("stored-authority-record-{name}"));
+    let database = folder.join("authority.sqlite3");
+    std::fs::write(&database, base(base_name)).unwrap();
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    connection.execute_batch("PRAGMA foreign_keys = OFF; PRAGMA ignore_check_constraints = ON").unwrap();
+    for statement in sql {
+        connection.execute_batch(statement).unwrap();
+    }
+    sylvia_store::stored::verify_stored_authority(&connection).expect_err("the damage is refused")
+}
+
+/// Table, key, campaign and column of the record a refusal names.
+fn named(
+    error: &sylvia_store::StoreError,
+) -> (Option<&str>, Vec<serde_json::Value>, Option<&str>, Option<&str>) {
+    let record = error.record().unwrap_or_else(|| panic!("the refusal names no record: {error:?}"));
+    (record.table.as_deref(), record.key.clone(), record.campaign_id.as_deref(), record.column.as_deref())
+}
+
+#[test]
+fn a_refusal_names_the_damaged_record() {
+    let state = refusal("state", "story", &["UPDATE campaign_state SET value_json = '{not json'"]);
+    let (table, key, campaign, column) = named(&state);
+    assert_eq!(
+        (table, campaign, column),
+        (Some("campaign_state"), Some("campaign-story"), Some("value_json"))
+    );
+    assert_eq!(key.len(), 3, "campaign, namespace and key: {key:?}");
+
+    let lock = refusal(
+        "lock",
+        "story",
+        &["UPDATE campaigns SET lock_hash = '[]' WHERE campaign_id = 'campaign-story'"],
+    );
+    assert_eq!(
+        named(&lock),
+        (
+            Some("campaigns"),
+            vec![serde_json::json!("campaign-story")],
+            Some("campaign-story"),
+            Some("lock_hash")
+        )
+    );
+
+    // Whichever check refuses first (here the active session, whose campaign is paused),
+    // the refusal names the campaign, for startup to set aside.
+    let lifecycle = refusal(
+        "lifecycle",
+        "story",
+        &["UPDATE campaigns SET lifecycle = 'paused' WHERE campaign_id = 'campaign-story'"],
+    );
+    let (_, _, campaign, _) = named(&lifecycle);
+    assert_eq!(campaign, Some("campaign-story"));
+    assert_eq!(lifecycle.rejection().unwrap().message, "Saved campaign records failed an integrity check");
+}

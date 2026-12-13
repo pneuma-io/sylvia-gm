@@ -17,7 +17,7 @@ use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::{Json, JsonMap, RecordDiagnostic};
 use sylvia_domain::authority::{owned_payload, WriterRole};
 use sylvia_domain::model_capability::model_guidance_payload_sha256;
 use sylvia_domain::package_library::{
@@ -32,10 +32,23 @@ use sylvia_domain::DomainError;
 
 const INVALID: &str = "Saved campaign records failed an integrity check";
 
-/// One step's failure: one that becomes the schema-identity refusal, or one that escapes.
+/// One step's failure: one that becomes the schema-identity refusal, with the record it is about
+/// when known, or one that escapes.
 enum Flow {
-    Invalid,
+    Invalid(Option<Box<RecordDiagnostic>>),
     Escape(StoreError),
+}
+
+impl Flow {
+    fn at_record(self, outer: impl FnOnce() -> RecordDiagnostic) -> Self {
+        match self {
+            Flow::Invalid(record) => {
+                let error = sylvia_base::CodedError { record, ..sylvia_base::CodedError::rejected("") };
+                Flow::Invalid(error.at_record(outer).record)
+            }
+            escape => escape,
+        }
+    }
 }
 
 type Checked<T> = Result<T, Flow>;
@@ -44,11 +57,11 @@ impl From<StoreError> for Flow {
     fn from(error: StoreError) -> Self {
         match &error {
             // The domain's missing-value and type faults reach the store as `Other`.
-            StoreError::Other(_) => Flow::Invalid,
+            StoreError::Other(_) => Flow::Invalid(None),
             StoreError::Coded(coded)
                 if matches!(coded.error_type, Some("ValueError" | "TypeError" | "JSONDecodeError")) =>
             {
-                Flow::Invalid
+                Flow::Invalid(coded.record.clone())
             }
             _ => Flow::Escape(error),
         }
@@ -67,8 +80,18 @@ impl From<rusqlite::Error> for Flow {
     }
 }
 
+/// A session table's row by its key, in its campaign when it has one.
+fn session_record(table: &str, key: Vec<Json>, campaign_id: Option<&str>) -> RecordDiagnostic {
+    RecordDiagnostic {
+        table: Some(table.to_owned()),
+        key,
+        campaign_id: campaign_id.map(str::to_owned),
+        ..RecordDiagnostic::default()
+    }
+}
+
 fn invalid<T>() -> Checked<T> {
-    Err(Flow::Invalid)
+    Err(Flow::Invalid(None))
 }
 
 fn rows(
@@ -139,7 +162,8 @@ pub(crate) fn verify_session_identities(connection: &Connection) -> StoreResult<
         return Ok(());
     }
     reconcile(connection, &present).map_err(|flow| match flow {
-        Flow::Invalid => schema_identity(INVALID),
+        Flow::Invalid(None) => schema_identity(INVALID),
+        Flow::Invalid(Some(record)) => schema_identity(INVALID).at_record(|| *record),
         Flow::Escape(error) => error,
     })
 }
@@ -153,100 +177,116 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
     }
     let mut messages_by_session: HashMap<String, Vec<SessionMessage>> = HashMap::new();
     for session in sessions.values() {
-        let fields = session.fields();
-        let campaign_id = session.campaign_id().unwrap_or_default();
-        let Some((campaign_columns, campaign)) = first(
-            connection,
-            "SELECT lifecycle, writer FROM campaigns WHERE campaign_id = ?",
-            &[&campaign_id],
-        )?
-        else {
-            return invalid();
-        };
-        let campaign = Named { columns: &campaign_columns, values: campaign };
-        if fields.status == SessionStatus::Active {
-            if campaign.text("lifecycle")? != "active" {
-                return invalid();
-            }
-            let session_is_writer = campaign.text("writer")? == session.role().as_str();
-            let persistent_builder = session.role() == WriterRole::Builder
-                && first(
-                    connection,
-                    "SELECT 1 FROM builder_dm_handoffs WHERE campaign_id = ? AND builder_session_id = ? LIMIT 1",
-                    &[&campaign_id, &fields.session_id],
-                )?
-                .is_some();
-            if !session_is_writer && !persistent_builder {
-                return invalid();
-            }
-        }
-        if let Some(parent_id) = &fields.parent_session_id {
-            if parent_id == &fields.session_id {
-                return invalid();
-            }
-            // `sessions[...]`: a missing parent is a `KeyError`.
-            let Some(parent) = sessions.get(parent_id) else { return invalid() };
-            if parent.fields().parent_session_id.is_some()
-                || parent.campaign_id() != session.campaign_id()
-                || parent.role() != WriterRole::Builder
-                || session.role() != WriterRole::Builder
-            {
-                return invalid();
-            }
-        }
-        let messages = messages_of(connection, "agent_session_messages", &fields.session_id)?;
-        if !chronology_is_valid(&messages) || !identities_are_unique(&messages) {
-            return invalid();
-        }
-        for message in &messages {
-            if message.kind() != SessionMessageKind::CanonicalReference {
-                continue;
-            }
-            let Some((event_columns, event)) = first(
+        let here =
+            || session_record("agent_sessions", vec![session.session_id().into()], session.campaign_id());
+        let mut check = || -> Checked<()> {
+            let fields = session.fields();
+            let campaign_id = session.campaign_id().unwrap_or_default();
+            let Some((campaign_columns, campaign)) = first(
                 connection,
-                "SELECT event_type, visibility, safe_payload_json FROM canonical_events \
-                 WHERE campaign_id = ? AND sequence = ?",
-                &[&campaign_id, &message.canonical_sequence()],
+                "SELECT lifecycle, writer FROM campaigns WHERE campaign_id = ?",
+                &[&campaign_id],
             )?
             else {
                 return invalid();
             };
-            let event = Named { columns: &event_columns, values: event };
-            let payload = load_payload(&event.text("safe_payload_json")?)?;
-            let event_type = event.text("event_type")?;
-            let mut expected = JsonMap::new();
-            expected.insert("event_type".into(), event_type.clone().into());
-            expected.insert("visibility".into(), event.text("visibility")?.into());
-            expected.insert("safe_payload".into(), Json::Object(payload.clone()));
-            let mut expected = owned_payload(&Json::Object(expected))?;
-            let content = Json::Object(message.content().clone());
-            if content != Json::Object(expected.clone()) && event_type == "tool_call" {
-                let identity: Vec<Option<&str>> = ["package_id", "package_version", "package_sha256"]
-                    .iter()
-                    .map(|key| payload.get(*key).and_then(Json::as_str))
-                    .collect();
-                if let [Some(package_id), Some(version), Some(sha256)] = identity[..] {
-                    let manifest =
-                        crate::packages::exact_manifest(connection, (package_id, version, sha256))?;
-                    // Canonical replay omits private engine inputs: check that projection.
-                    if manifest.state_schemas.iter().any(|item| item.visibility == "engine") {
-                        let mut projected = payload.clone();
-                        projected.insert("parameters".into(), Json::Object(JsonMap::new()));
-                        expected.insert("safe_payload".into(), Json::Object(projected));
-                        expected = owned_payload(&Json::Object(expected))?;
-                    }
+            let campaign = Named { columns: &campaign_columns, values: campaign };
+            if fields.status == SessionStatus::Active {
+                if campaign.text("lifecycle")? != "active" {
+                    return invalid();
+                }
+                let session_is_writer = campaign.text("writer")? == session.role().as_str();
+                let persistent_builder = session.role() == WriterRole::Builder
+                    && first(
+                        connection,
+                        "SELECT 1 FROM builder_dm_handoffs WHERE campaign_id = ? AND builder_session_id = ? LIMIT 1",
+                        &[&campaign_id, &fields.session_id],
+                    )?
+                    .is_some();
+                if !session_is_writer && !persistent_builder {
+                    return invalid();
                 }
             }
-            if content != Json::Object(expected) {
+            if let Some(parent_id) = &fields.parent_session_id {
+                if parent_id == &fields.session_id {
+                    return invalid();
+                }
+                // `sessions[...]`: a missing parent is a `KeyError`.
+                let Some(parent) = sessions.get(parent_id) else { return invalid() };
+                if parent.fields().parent_session_id.is_some()
+                    || parent.campaign_id() != session.campaign_id()
+                    || parent.role() != WriterRole::Builder
+                    || session.role() != WriterRole::Builder
+                {
+                    return invalid();
+                }
+            }
+            let messages = messages_of(connection, "agent_session_messages", &fields.session_id)?;
+            if !chronology_is_valid(&messages) || !identities_are_unique(&messages) {
                 return invalid();
             }
-        }
-        if fields.status == SessionStatus::ReviewRequired
-            && !messages.iter().any(|message| message.kind() == SessionMessageKind::HumanReview)
-        {
-            return invalid();
-        }
-        messages_by_session.insert(fields.session_id.clone(), messages);
+            for message in &messages {
+                if message.kind() != SessionMessageKind::CanonicalReference {
+                    continue;
+                }
+                let at_message = || {
+                    let key = vec![fields.session_id.as_str().into(), message.sequence().into()];
+                    let mut record = session_record("agent_session_messages", key, session.campaign_id());
+                    record.column = Some("content_json".into());
+                    record
+                };
+                let check_message = || -> Checked<()> {
+                    let Some((event_columns, event)) = first(
+                        connection,
+                        "SELECT event_type, visibility, safe_payload_json FROM canonical_events \
+                     WHERE campaign_id = ? AND sequence = ?",
+                        &[&campaign_id, &message.canonical_sequence()],
+                    )?
+                    else {
+                        return invalid();
+                    };
+                    let event = Named { columns: &event_columns, values: event };
+                    let payload = load_payload(&event.text("safe_payload_json")?)?;
+                    let event_type = event.text("event_type")?;
+                    let mut expected = JsonMap::new();
+                    expected.insert("event_type".into(), event_type.clone().into());
+                    expected.insert("visibility".into(), event.text("visibility")?.into());
+                    expected.insert("safe_payload".into(), Json::Object(payload.clone()));
+                    let mut expected = owned_payload(&Json::Object(expected))?;
+                    let content = Json::Object(message.content().clone());
+                    if content != Json::Object(expected.clone()) && event_type == "tool_call" {
+                        let identity: Vec<Option<&str>> = ["package_id", "package_version", "package_sha256"]
+                            .iter()
+                            .map(|key| payload.get(*key).and_then(Json::as_str))
+                            .collect();
+                        if let [Some(package_id), Some(version), Some(sha256)] = identity[..] {
+                            let manifest =
+                                crate::packages::exact_manifest(connection, (package_id, version, sha256))?;
+                            // Canonical replay omits private engine inputs: check that projection.
+                            if manifest.state_schemas.iter().any(|item| item.visibility == "engine") {
+                                let mut projected = payload.clone();
+                                projected.insert("parameters".into(), Json::Object(JsonMap::new()));
+                                expected.insert("safe_payload".into(), Json::Object(projected));
+                                expected = owned_payload(&Json::Object(expected))?;
+                            }
+                        }
+                    }
+                    if content != Json::Object(expected) {
+                        return invalid();
+                    }
+                    Ok(())
+                };
+                check_message().map_err(|flow| flow.at_record(at_message))?;
+            }
+            if fields.status == SessionStatus::ReviewRequired
+                && !messages.iter().any(|message| message.kind() == SessionMessageKind::HumanReview)
+            {
+                return invalid();
+            }
+            messages_by_session.insert(fields.session_id.clone(), messages);
+            Ok(())
+        };
+        check().map_err(|flow| flow.at_record(here))?;
     }
 
     if present.iter().any(|name| name == "standalone_builder_chats") {
@@ -397,7 +437,7 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
                     .provenance_evidence_ids
                     .first()
                     .and_then(|id| source_messages.get(id.as_str()))
-                    .ok_or(Flow::Invalid)?;
+                    .ok_or(Flow::Invalid(None))?;
                 let preview = field(&sequel_json, "preview")?;
                 let latest = field(preview, "latest_message_sequence")?;
                 let after_latest = match latest {
@@ -533,7 +573,7 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
             return invalid();
         }
         let Some(campaign) = &campaign else { return invalid() };
-        if value_int(campaign.get("revision")?).ok_or(Flow::Invalid)? < h.resulting_campaign_revision
+        if value_int(campaign.get("revision")?).ok_or(Flow::Invalid(None))? < h.resulting_campaign_revision
             || !crate::packages::lock_is_ancestor(connection, &h.campaign_id, &h.package_lock_id)?
             || turn.is_none_or(|(_, row)| !text_is(&row[0], "completed"))
             || revision.is_none_or(|(_, row)| !text_is(&row[0], &h.handoff_id))
