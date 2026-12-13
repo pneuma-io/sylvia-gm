@@ -127,8 +127,8 @@ fn catalogue_matches_python_bytes() {
     const CHANGED: [(&str, &str, &str); 5] = [
         (
             "package_runtime",
-            "ad53d24d568405078cedd615802978bcae91b72c10d7af3ac10076521f52a08d",
-            "VD11: a runtime may declare action_guarantees (#291)",
+            "3348c2ab6e860580488206383ccd4c1306df23dd4b9e614969ed4ab0cfa0c5d7",
+            "VD11: a runtime may declare action_guarantees (#291); VD13: the play_effect step (#917)",
         ),
         (
             "package_archive",
@@ -147,8 +147,8 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "5d30948157db5e05b91d3124a256952902b52d6532378b35b47a3dc7b1ad0161",
-            "VD12: a coordinate map binds the spell and slot a player picks (#607)",
+            "f8b328a2a609cd0fd2fcdb705572f35680bb20bfbb65b1b832c6177eda9343ed",
+            "VD12: a coordinate map binds the spell and slot a player picks (#607); VD13: the play_effect step (#917)",
         ),
     ];
     for (name, expected) in hashes {

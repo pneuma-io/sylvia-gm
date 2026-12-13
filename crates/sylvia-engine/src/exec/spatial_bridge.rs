@@ -5,6 +5,7 @@
 //! The bridge reads each scene from package state itself (and, for a player's preview, through
 //! the player-known scene boundary); this part takes the scene value it read.
 
+use super::effect_events::{project_effect, publish_params, EffectEvent, EffectPresentation, EffectRequest};
 use super::error::ExecError;
 use crate::expr::value::Value;
 use crate::spatial::{
@@ -66,6 +67,8 @@ pub struct SpatialBridge {
     aggregates: IndexMap<String, Vec<String>>,
     shots: Vec<JsonMap>,
     shots_unavailable: bool,
+    effects: Vec<(EffectEvent, Vec<(String, String)>)>,
+    effects_unavailable: bool,
 }
 
 impl std::fmt::Debug for SpatialBridge {
@@ -327,34 +330,38 @@ impl SpatialBridge {
             Ok(Some(cue)) => self.shots.push(cue),
             Ok(None) => self.shots_unavailable = true,
             Err(error) => {
-                // Type, value, key and package-runtime errors are caught; a spatial validation error is a
-                // value error.
-                let caught = matches!(
-                    error.class_name(),
-                    "TypeError"
-                        | "ValueError"
-                        | "KeyError"
-                        | "PackageRuntimeError"
-                        | "SpatialValidationError"
-                );
-                if !caught {
-                    return Err(error);
-                }
+                cosmetic(error)?;
                 self.shots_unavailable = true;
             }
         }
         Ok(())
     }
 
-    fn shot(
+    /// Projects one `play_effect` step against the snapshot it measured with, keeping the names
+    /// of the published fields its params read. Failures are recorded as for shots.
+    pub fn record_effect(
         &mut self,
         request: &Value,
+        params: &[(String, String)],
         scene_of: impl FnOnce(&str) -> Result<Json, ExecError>,
-    ) -> Result<Option<JsonMap>, ExecError> {
-        let Value::Dict(map) = request else { return Ok(None) };
-        if self.shots.len() >= 256 {
-            return Ok(None);
+    ) -> Result<(), ExecError> {
+        match self.effect(request, scene_of) {
+            Ok(Some(event)) => self.effects.push((event, params.to_vec())),
+            Ok(None) => self.effects_unavailable = true,
+            Err(error) => {
+                cosmetic(error)?;
+                self.effects_unavailable = true;
+            }
         }
+        Ok(())
+    }
+
+    /// The snapshot a cosmetic step names, when it is this execution's and on its scene's map.
+    fn measured_snapshot(
+        &mut self,
+        map: &crate::expr::value::Dict,
+        scene_of: impl FnOnce(&str) -> Result<Json, ExecError>,
+    ) -> Result<Option<AdmittedSpatialScene>, ExecError> {
         let Some(Value::Dict(reference)) = map.get("snapshot") else { return Ok(None) };
         let snapshot = match reference.get("snapshot_id") {
             Some(Value::Str(identity)) => self.snapshots.get(&**identity).cloned(),
@@ -366,11 +373,61 @@ impl SpatialBridge {
         if self.engine(scene_path, &scene)?.snapshot().map_id != snapshot.map_id {
             return Ok(None);
         }
+        Ok(Some(snapshot))
+    }
+
+    fn shot(
+        &mut self,
+        request: &Value,
+        scene_of: impl FnOnce(&str) -> Result<Json, ExecError>,
+    ) -> Result<Option<JsonMap>, ExecError> {
+        let Value::Dict(map) = request else { return Ok(None) };
+        if self.shots.len() >= 256 {
+            return Ok(None);
+        }
+        let Some(snapshot) = self.measured_snapshot(map, scene_of)? else { return Ok(None) };
         let mut cue_request = JsonMap::new();
         for (key, value) in map.iter().filter(|(key, _)| *key != "scene" && *key != "snapshot") {
             cue_request.insert(key.clone(), input_json(value)?);
         }
         Ok(super::shot_effects::project_shot_effect(&cue_request, &Json::Object(snapshot.as_payload())))
+    }
+
+    fn effect(
+        &mut self,
+        request: &Value,
+        scene_of: impl FnOnce(&str) -> Result<Json, ExecError>,
+    ) -> Result<Option<EffectEvent>, ExecError> {
+        let Value::Dict(map) = request else { return Ok(None) };
+        if self.effects.len() >= 256 {
+            return Ok(None);
+        }
+        let Some(snapshot) = self.measured_snapshot(map, scene_of)? else { return Ok(None) };
+        let fields: Vec<(String, Json)> = map
+            .iter()
+            .filter(|(key, _)| !matches!(key.as_str(), "scene" | "snapshot" | "params"))
+            .map(|(key, value)| Ok((key.clone(), input_json(value)?)))
+            .collect::<Result<_, ExecError>>()?;
+        let Some(parsed) = EffectRequest::parse(Json::from_iter(fields)) else { return Ok(None) };
+        Ok(project_effect(&parsed, &Json::from(snapshot.as_payload())))
+    }
+
+    /// The events recorded, each with its params read from the action's published result, and
+    /// whether any step could not be shown.
+    pub fn effect_presentation(&self, published: &Json) -> Option<EffectPresentation> {
+        if self.effects.is_empty() && !self.effects_unavailable {
+            return None;
+        }
+        let events = self
+            .effects
+            .iter()
+            .map(|(event, params)| {
+                let mut event = event.clone();
+                publish_params(&mut event, params, published);
+                event
+            })
+            .collect();
+        Some(EffectPresentation { version: 1, events, unavailable: self.effects_unavailable })
     }
 
     /// `shot_presentation`: the cues recorded and whether any shot could not be shown.
@@ -384,6 +441,20 @@ impl SpatialBridge {
             .insert("shots".into(), Json::Array(self.shots.iter().cloned().map(Json::Object).collect()));
         presentation.insert("unavailable".into(), Json::Bool(self.shots_unavailable));
         Some(presentation)
+    }
+}
+
+/// Type, value, key, package-runtime and spatial validation errors in a cosmetic step are caught
+/// and only mark its presentation unavailable; anything else fails the mechanic.
+fn cosmetic(error: ExecError) -> Result<(), ExecError> {
+    let caught = matches!(
+        error.class_name(),
+        "TypeError" | "ValueError" | "KeyError" | "PackageRuntimeError" | "SpatialValidationError"
+    );
+    if caught {
+        Ok(())
+    } else {
+        Err(error)
     }
 }
 

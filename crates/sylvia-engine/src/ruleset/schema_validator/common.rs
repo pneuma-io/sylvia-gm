@@ -60,6 +60,7 @@ effect_kinds! {
     ListPush = "list_push",
     Log = "log",
     Narrate = "narrate",
+    PlayEffect = "play_effect",
     Publish = "publish",
     RandomTable = "random_table",
     RegisterInitiativeTrigger = "register_initiative_trigger",
