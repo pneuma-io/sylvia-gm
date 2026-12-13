@@ -4,15 +4,17 @@
 //!   ([`unpack_campaign_archive`]): `manifest.json`, one `authority/<table>.jsonl` per table with
 //!   its JSON columns nested where that is lossless, and each package's files under `packages/` to
 //!   read. The GM's private records go to a file outside the folder.
-//! - Packing: the folder back into a portable archive ([`pack_repair_folder`]), its derived
-//!   manifest fields recomputed and its package blobs taken from the original export. An unchanged
-//!   folder packs into the original archive's exact bytes.
+//! - Packing: the folder back into a portable archive ([`pack_repair_folder`]), every row in its
+//!   table's canonical form, its derived manifest fields recomputed and its package blobs taken
+//!   from the original export. An unchanged folder made from a valid archive packs into that
+//!   archive's exact bytes.
 //! - Checking: the packed copy admitted into a disposable store and opened there as the app opens
 //!   a campaign ([`check_repair_folder`]). A refusal that names the saved record it is about
 //!   ([`sylvia_base::RecordDiagnostic`]) is placed at that record's file, line and column in the
 //!   folder.
 
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::{Seek, Write};
@@ -110,19 +112,37 @@ fn unreadable(error: impl std::fmt::Display) -> RepairCopyError {
     RepairCopyError::Unreadable(error.to_string())
 }
 
+/// The member, chunk by chunk, into `sink`.
+fn stream_member(
+    archive: &ZipArchive<'_>,
+    info: &ZipInfo,
+    sink: impl FnMut(&[u8]) -> std::io::Result<()>,
+) -> Result<(), RepairCopyError> {
+    archive.read_chunks(info, READ_CHUNK, sink).map_err(|error| match error {
+        sylvia_domain::package_archive::zipfile::ReadError::Zip(error) => unreadable(error.message()),
+        sylvia_domain::package_archive::zipfile::ReadError::Caller(error) => RepairCopyError::Io(error),
+    })
+}
+
 /// The whole member, read in chunks.
 fn read_member(archive: &ZipArchive<'_>, info: &ZipInfo) -> Result<Vec<u8>, RepairCopyError> {
     let mut data = Vec::new();
-    archive
-        .read_chunks(info, READ_CHUNK, |chunk| -> Result<(), ()> {
-            data.extend_from_slice(chunk);
-            Ok(())
-        })
-        .map_err(|error| match error {
-            sylvia_domain::package_archive::zipfile::ReadError::Zip(error) => unreadable(error.message()),
-            sylvia_domain::package_archive::zipfile::ReadError::Caller(()) => unreadable("read stopped"),
-        })?;
+    stream_member(archive, info, |chunk| {
+        data.extend_from_slice(chunk);
+        Ok(())
+    })?;
     Ok(data)
+}
+
+/// The member written to `target`, a chunk at a time.
+fn stream_member_to(archive: &ZipArchive<'_>, info: &ZipInfo, target: &Path) -> Result<(), RepairCopyError> {
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut output = std::io::BufWriter::new(File::create(target)?);
+    stream_member(archive, info, |chunk| output.write_all(chunk))?;
+    output.flush()?;
+    Ok(())
 }
 
 fn write_file(path: &Path, data: &[u8]) -> Result<(), RepairCopyError> {
@@ -165,6 +185,25 @@ struct ManifestFileRow {
     blob_sha256: String,
 }
 
+/// Where unpack puts each package file: its folder path (`packages/<id>@<version>/<path>`) and its
+/// blob's hash, for each manifest row whose blob `has_blob` and whose paths are portable.
+fn package_targets(rows: &[ManifestFileRow], has_blob: impl Fn(&str) -> bool) -> Vec<(String, String)> {
+    rows.iter()
+        .filter(|row| has_blob(&row.blob_sha256))
+        .filter_map(|row| {
+            let path = validate_portable_path(&row.portable_path).ok()?;
+            let package = format!("{}@{}", row.package_id, row.version);
+            validate_portable_path(&package).ok()?;
+            Some((format!("packages/{package}/{path}"), row.blob_sha256.clone()))
+        })
+        .collect()
+}
+
+/// A folder path (`a/b/c`) under `folder`.
+fn folder_path(folder: &Path, relative: &str) -> PathBuf {
+    relative.split('/').fold(folder.to_path_buf(), |path, part| path.join(part))
+}
+
 /// The `package_blobs` column the pack needs.
 #[derive(serde::Deserialize)]
 struct BlobRow {
@@ -180,7 +219,7 @@ pub fn unpack_campaign_archive(
     let file = File::open(archive)?;
     let zip = ZipArchive::open_file(&file).map_err(|error| unreadable(error.message()))?;
     let mut copy = UnpackedCopy::default();
-    let mut blobs: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    let mut blobs: BTreeMap<String, &ZipInfo> = BTreeMap::new();
     let mut authority = None;
     for info in zip.infos() {
         let name = info.filename.as_str();
@@ -192,7 +231,7 @@ pub fn unpack_campaign_archive(
             write_file(private_out, &read_member(&zip, info)?)?;
             copy.private_records = true;
         } else if let Some(sha256) = name.strip_prefix(BLOB_PREFIX).filter(|sha| is_hex64(sha)) {
-            blobs.insert(sha256.to_owned(), read_member(&zip, info)?);
+            blobs.insert(sha256.to_owned(), info);
         } else {
             copy.skipped_members.push(name.to_owned());
         }
@@ -224,19 +263,8 @@ pub fn unpack_campaign_archive(
     if !unsorted.is_empty() {
         write_file(&folder.join(UNSORTED_FILE), &unsorted)?;
     }
-    for row in &files {
-        let (Ok(path), Some(data)) =
-            (validate_portable_path(&row.portable_path), blobs.get(&row.blob_sha256))
-        else {
-            continue;
-        };
-        let package = format!("{}@{}", row.package_id, row.version);
-        if validate_portable_path(&package).is_err() {
-            continue;
-        }
-        let target =
-            path.split('/').fold(folder.join("packages").join(package), |path, part| path.join(part));
-        write_file(&target, data)?;
+    for (path, sha256) in package_targets(&files, |sha256| blobs.contains_key(sha256)) {
+        stream_member_to(&zip, blobs[&sha256], &folder_path(folder, &path))?;
     }
     Ok(copy)
 }
@@ -245,22 +273,21 @@ fn is_hex64(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// One folder line as the archive holds it: nested JSON columns encoded back into their text. A
-/// line with nothing nested, or that does not parse, is kept byte for byte.
+/// One folder line as the archive holds it. A line that reads as a row of a known table is
+/// written in the table's canonical form, its nested JSON columns encoded back into their text, so
+/// Builder's spacing and key order never matter. A line that doesn't read as a row is kept byte for
+/// byte, for admission to refuse where it is.
 fn archive_line(raw: &[u8]) -> (Option<ArchiveRow>, Vec<u8>) {
     let Some(row) = ArchiveRow::parse_line(raw) else { return (None, raw.to_vec()) };
-    let nested =
-        |column: &str, value: &Json| column.ends_with("_json") && (value.is_object() || value.is_array());
-    if !row.columns().any(|(column, value)| nested(column, value)) {
-        return (Some(row), raw.to_vec());
-    }
-    let encoded = row.map_columns(|column, value| {
-        if nested(column, &value) {
-            Json::String(String::from_utf8(canonical_json_bytes(&value)).expect("JSON is UTF-8"))
-        } else {
-            value
-        }
-    });
+    let encoded = row
+        .map_columns(|column, value| {
+            if column.ends_with("_json") && (value.is_object() || value.is_array()) {
+                Json::String(String::from_utf8(canonical_json_bytes(&value)).expect("JSON is UTF-8"))
+            } else {
+                value
+            }
+        })
+        .in_table_order();
     let line = encoded.line();
     (Some(encoded), line)
 }
@@ -292,6 +319,40 @@ fn write_member<W: Write + Seek>(
     Ok(())
 }
 
+/// The member `info` of `archive` copied into the archive being written as `name`, a chunk at a
+/// time.
+fn copy_member<W: Write + Seek>(
+    zip: &mut StreamingZipWriter<W>,
+    archive: &ZipArchive<'_>,
+    info: &ZipInfo,
+    name: &str,
+    members: &mut Vec<ArchiveMember>,
+) -> Result<(), RepairCopyError> {
+    let mut writer = zip.open_member(member(name), info.file_size)?;
+    let (mut hash, mut count) = (Sha256::new(), 0u64);
+    stream_member(archive, info, |chunk| {
+        hash.update(chunk);
+        count += chunk.len() as u64;
+        writer.write(chunk)
+    })?;
+    writer.close()?;
+    members.push(ArchiveMember {
+        name: name.to_owned(),
+        byte_count: count as i64,
+        sha256: format!("{:x}", hash.finalize()),
+    });
+    Ok(())
+}
+
+/// `path` under `folder`, as `a/b/c`.
+fn relative_path(folder: &Path, path: &Path) -> String {
+    path.strip_prefix(folder)
+        .map(|relative| {
+            relative.components().map(|part| part.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
+        })
+        .unwrap_or_default()
+}
+
 /// The folder's files the pack does not read: anything outside `manifest.json`, the table files
 /// and `packages/`.
 fn unused_files(folder: &Path) -> Result<Vec<String>, RepairCopyError> {
@@ -305,16 +366,7 @@ fn unused_files(folder: &Path) -> Result<Vec<String>, RepairCopyError> {
     while let Some(directory) = pending.pop() {
         for entry in std::fs::read_dir(&directory)? {
             let path = entry?.path();
-            let relative = path
-                .strip_prefix(folder)
-                .map(|relative| {
-                    relative
-                        .components()
-                        .map(|part| part.as_os_str().to_string_lossy())
-                        .collect::<Vec<_>>()
-                        .join("/")
-                })
-                .unwrap_or_default();
+            let relative = relative_path(folder, &path);
             if relative == "packages" {
                 continue;
             }
@@ -403,8 +455,7 @@ pub fn pack_repair_folder(
         let sha256 = blob_sha256.as_str();
         match blob(sha256) {
             Some(info) => {
-                let data = read_member(&zip, info)?;
-                write_member(&mut writer, &format!("{BLOB_PREFIX}{sha256}"), &data, &mut members)?;
+                copy_member(&mut writer, &zip, info, &format!("{BLOB_PREFIX}{sha256}"), &mut members)?
             }
             None => packed.missing_blobs.push(sha256.to_owned()),
         }
@@ -511,7 +562,8 @@ fn coded(error: sylvia_store::StoreError) -> CodedError {
 }
 
 /// Pack `folder`, admit the archive into a disposable store under `scratch` and open it there
-/// the way the app opens a campaign. `scratch` is emptied first and removed afterwards.
+/// the way the app opens a campaign. `scratch` is emptied first and removed afterwards when it can
+/// be.
 pub async fn check_repair_folder(
     folder: &Path,
     original: &Path,
@@ -537,6 +589,7 @@ pub async fn check_repair_folder(
             format!("package_blobs names {sha256}, which the original export doesn't hold"),
         ));
     }
+    check.problems.extend(package_edits(folder, original)?);
     let database: PathBuf = scratch.join("authority.sqlite3");
     let opened = database.clone();
     let (store, thread) =
@@ -545,7 +598,8 @@ pub async fn check_repair_folder(
     let result = open_checks(&store, &archive, &packed).await;
     drop(store);
     thread.join();
-    std::fs::remove_dir_all(scratch)?;
+    // The verdict stands whether or not the scratch folder can go now; the next check empties it.
+    let _ = std::fs::remove_dir_all(scratch);
     match result {
         Err(found) if found.code == PRIVATE_RECORDS_INVALID && private_records.is_file() => {
             let rows = private_problems(folder, private_records, &found)?;
@@ -558,6 +612,67 @@ pub async fn check_repair_folder(
 }
 
 const PRIVATE_RECORDS_INVALID: &str = "portable_export_invalid_private_records";
+
+/// The original export's `package_manifest_files` rows, and which blobs it holds.
+fn original_package_files(original: &Path) -> Result<Vec<(String, String)>, RepairCopyError> {
+    let source = File::open(original)?;
+    let zip = ZipArchive::open_file(&source).map_err(|error| unreadable(error.message()))?;
+    let blobs: BTreeSet<&str> =
+        zip.infos().iter().filter_map(|info| info.filename.strip_prefix(BLOB_PREFIX)).collect();
+    let authority = original_member(original, AUTHORITY)?.unwrap_or_default();
+    let rows: Vec<ManifestFileRow> = authority
+        .split(|byte| *byte == b'\n')
+        .filter_map(ArchiveRow::parse_line)
+        .filter(|row| row.table().name == "package_manifest_files")
+        .filter_map(|row| serde_json::from_value(row.to_value()).ok())
+        .collect();
+    Ok(package_targets(&rows, |sha256| blobs.contains(sha256)))
+}
+
+/// Each file under `packages/` that differs from what the unpack wrote: changed, added or removed.
+/// Packages are fixed by their hash, so the pack uses the original's blobs and such an edit would
+/// do nothing; the check says so rather than let it seem to work.
+fn package_edits(folder: &Path, original: &Path) -> Result<Vec<RepairProblem>, RepairCopyError> {
+    let mut expected: BTreeMap<String, String> = original_package_files(original)?.into_iter().collect();
+    let mut edits = Vec::new();
+    let mut pending = vec![folder.join("packages")];
+    while let Some(directory) = pending.pop() {
+        let entries = match std::fs::read_dir(&directory) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.into()),
+        };
+        for entry in entries {
+            let path = entry?.path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let relative = relative_path(folder, &path);
+            let edit = match expected.remove(&relative) {
+                None => "was added",
+                Some(sha256) if sha256_hex(std::fs::read(&path)?) != sha256 => "was changed",
+                Some(_) => continue,
+            };
+            edits.push((relative, edit));
+        }
+    }
+    edits.extend(expected.into_keys().map(|relative| (relative, "was removed")));
+    edits.sort();
+    Ok(edits
+        .into_iter()
+        .map(|(file, edit)| {
+            pack_problem(
+                "repair_package_file_changed",
+                format!(
+                    "{file} {edit}, but package files are read-only in a repair: each package is fixed \
+                     by its hash, so the check uses the original. To use a different package, change \
+                     the campaign's lock rows (campaign_lock_memberships) instead"
+                ),
+            )
+        })
+        .collect())
+}
 
 /// The sessions the folder's `agent_sessions` rows hold.
 fn folder_sessions(folder: &Path) -> Result<std::collections::HashSet<String>, RepairCopyError> {
@@ -701,11 +816,14 @@ fn original_member(original: &Path, name: &str) -> Result<Option<Vec<u8>>, Repai
     }
 }
 
-/// The rows of `original`'s `authority.jsonl`.
-fn original_rows(original: &Path) -> Result<Vec<ArchiveRow>, RepairCopyError> {
+/// The rows of `original`'s `authority.jsonl`, each with its line as the archive holds it.
+fn original_rows(original: &Path) -> Result<Vec<(ArchiveRow, Vec<u8>)>, RepairCopyError> {
     let data = original_member(original, AUTHORITY)?
         .ok_or_else(|| unreadable("the original export has no authority.jsonl"))?;
-    Ok(data.split(|byte| *byte == b'\n').filter_map(ArchiveRow::parse_line).collect())
+    Ok(data
+        .split(|byte| *byte == b'\n')
+        .filter_map(|line| ArchiveRow::parse_line(line).map(|row| (row, line.to_vec())))
+        .collect())
 }
 
 /// The GM's private records the repair dropped: each line of the original export's private member
@@ -738,32 +856,58 @@ fn dropped_private_records(
     Ok(changes)
 }
 
+/// What a repair changes: the rows whose contents differ, and how many rows only the pack's
+/// canonical form rewrote.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct RepairChanges {
+    pub rows: Vec<RepairChange>,
+    /// Saved records whose line the pack rewrote in the standard form without changing what they
+    /// hold.
+    pub rewritten: usize,
+}
+
+impl RepairChanges {
+    /// The plain line the review shows for the rewritten records, so a repair that fixed only
+    /// their form never reads as no change.
+    pub fn rewritten_note(&self) -> Option<String> {
+        match self.rewritten {
+            0 => None,
+            1 => Some("1 saved record was rewritten in the standard form; its contents are the same".into()),
+            count => Some(format!(
+                "{count} saved records were rewritten in the standard form; their contents are the same"
+            )),
+        }
+    }
+}
+
 /// Every row the repaired `folder` adds, removes or changes against the `original` export it was
-/// made from, worked out from the files themselves: copy rows in pack order, then removed rows in
-/// archive order, then the GM's private records dropped from `private_records`.
+/// made from, worked out from the rows themselves rather than the files' bytes: copy rows in pack
+/// order, then removed rows in archive order, then the GM's private records dropped from
+/// `private_records`. A row whose contents are the same but whose packed line differs from the
+/// original's counts as rewritten.
 pub fn repair_changes(
     original: &Path,
     folder: &Path,
     private_records: &Path,
-) -> Result<Vec<RepairChange>, RepairCopyError> {
+) -> Result<RepairChanges, RepairCopyError> {
     let identity = |row: &ArchiveRow| {
         (row.table().name, Json::Array(row.key().into_iter().cloned().collect()).to_string())
     };
-    let before: Vec<ArchiveRow> = original_rows(original)?;
-    let mut unmatched: BTreeMap<(&'static str, String), &ArchiveRow> =
-        before.iter().map(|row| (identity(row), row)).collect();
+    let before = original_rows(original)?;
+    let mut unmatched: BTreeMap<(&'static str, String), &(ArchiveRow, Vec<u8>)> =
+        before.iter().map(|pair| (identity(&pair.0), pair)).collect();
     let after = folder_rows(folder)?.rows;
     let mut changes = Vec::new();
+    let mut rewritten = 0;
     for row in &after {
         let change = match unmatched.remove(&identity(row)) {
             None => RowChange::Added,
-            Some(old) => {
-                let columns: Vec<String> = row
-                    .columns()
-                    .filter(|(name, value)| old.column(name) != Some(value))
-                    .map(|(name, _)| name.to_owned())
-                    .collect();
+            Some((old, old_line)) => {
+                let changed = row.columns().filter(|(name, value)| old.column(name) != Some(value));
+                let lost = old.columns().filter(|(name, _)| row.column(name).is_none());
+                let columns: Vec<String> = changed.chain(lost).map(|(name, _)| name.to_owned()).collect();
                 if columns.is_empty() {
+                    rewritten += usize::from(row.line() != *old_line);
                     continue;
                 }
                 RowChange::Changed { columns }
@@ -775,7 +919,7 @@ pub fn repair_changes(
             change,
         });
     }
-    for old in &before {
+    for (old, _) in &before {
         if unmatched.contains_key(&identity(old)) {
             changes.push(RepairChange {
                 table: old.table().name,
@@ -785,7 +929,7 @@ pub fn repair_changes(
         }
     }
     changes.extend(dropped_private_records(original, private_records)?);
-    Ok(changes)
+    Ok(RepairChanges { rows: changes, rewritten })
 }
 
 /// Whether the copy can be used.

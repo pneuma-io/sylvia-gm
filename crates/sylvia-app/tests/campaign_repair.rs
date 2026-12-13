@@ -9,6 +9,11 @@ use sylvia_app::campaign_repair::{
     check_repair_folder, drop_private_records, pack_repair_folder, repair_changes, unpack_campaign_archive,
     CampaignRepairCheck, CheckStage, DropRefused, RepairCheck, RepairProblem,
 };
+use sylvia_base::hash::sha256_hex;
+use sylvia_domain::package_archive::zipfile::ZipArchive;
+use sylvia_domain::package_archive::zipfile_write::{ZipMember, ZipWriter};
+use sylvia_store::archive_row::{remade_manifest_bytes, ArchiveMember, ArchiveRow};
+use sylvia_store::campaign_archive::CapturedRows;
 
 fn story_archive() -> Vec<u8> {
     let vectors =
@@ -35,8 +40,61 @@ struct Copy {
     private: PathBuf,
 }
 
+/// `archive` with each authority line passed through `edit` and its manifest remade to match, so
+/// the edited lines are its only damage. `scratch` holds the archive while it is read.
+fn archive_with(archive: &[u8], scratch: &Path, edit: impl Fn(&[u8]) -> Vec<u8>) -> Vec<u8> {
+    std::fs::create_dir_all(scratch).unwrap();
+    let source = scratch.join("source.sylvia-gm-campaign");
+    std::fs::write(&source, archive).unwrap();
+    let file = std::fs::File::open(&source).unwrap();
+    let zip = ZipArchive::open_file(&file).unwrap();
+    let read = |name: &str| {
+        let info = zip.infos().iter().find(|info| info.filename == name).unwrap();
+        let mut data = Vec::new();
+        zip.read_chunks(info, 65_536, |chunk| -> Result<(), ()> {
+            data.extend_from_slice(chunk);
+            Ok(())
+        })
+        .unwrap();
+        data
+    };
+    let mut authority = Vec::new();
+    for line in read("authority.jsonl").split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
+        authority.extend(edit(line));
+        authority.push(b'\n');
+    }
+    let rows =
+        CapturedRows::from_rows(authority.split(|byte| *byte == b'\n').filter_map(ArchiveRow::parse_line));
+    let mut writer = ZipWriter::new();
+    let mut members = Vec::new();
+    let member = |name: &str| ZipMember {
+        filename: name.to_owned(),
+        date_time: (1980, 1, 1, 0, 0, 0),
+        compress_type: 0,
+        create_system: 3,
+        external_attr: 0o100600 << 16,
+    };
+    for info in zip.infos().iter().filter(|info| info.filename != "manifest.json") {
+        let data = if info.filename == "authority.jsonl" { authority.clone() } else { read(&info.filename) };
+        writer.writestr(member(&info.filename), &data).unwrap();
+        members.push(ArchiveMember {
+            name: info.filename.clone(),
+            byte_count: data.len() as i64,
+            sha256: sha256_hex(&data),
+        });
+    }
+    let base: serde_json::Value = serde_json::from_slice(&read("manifest.json")).unwrap();
+    writer.writestr(member("manifest.json"), &remade_manifest_bytes(&base, &rows, &members)).unwrap();
+    writer.finish()
+}
+
 impl Copy {
     fn new(name: &str) -> Self {
+        Self::of(name, &story_archive())
+    }
+
+    /// A copy of `archive` rather than the story.
+    fn of(name: &str, archive: &[u8]) -> Self {
         let root =
             Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("campaign-repair").join(name);
         if root.exists() {
@@ -44,7 +102,7 @@ impl Copy {
         }
         std::fs::create_dir_all(&root).unwrap();
         let original = root.join("original.sylvia-gm-campaign");
-        std::fs::write(&original, story_archive()).unwrap();
+        std::fs::write(&original, archive).unwrap();
         let copy = Self {
             folder: root.join("folder"),
             private: root.join("provider-private.jsonl"),
@@ -173,7 +231,7 @@ async fn a_broken_state_value_fails_the_check() {
 #[test]
 fn an_unchanged_copy_changes_no_rows() {
     let copy = Copy::new("no-changes");
-    assert_eq!(repair_changes(&copy.original, &copy.folder, &copy.private).unwrap(), Vec::new());
+    assert_eq!(repair_changes(&copy.original, &copy.folder, &copy.private).unwrap(), Default::default());
 }
 
 #[test]
@@ -187,7 +245,8 @@ fn the_changes_name_each_edited_and_removed_row() {
     std::fs::write(copy.table("agent_session_messages"), messages.replacen(&format!("{last}\n"), "", 1))
         .unwrap();
     let changes =
-        serde_json::to_value(repair_changes(&copy.original, &copy.folder, &copy.private).unwrap()).unwrap();
+        serde_json::to_value(repair_changes(&copy.original, &copy.folder, &copy.private).unwrap().rows)
+            .unwrap();
     let changes = changes.as_array().unwrap();
     assert_eq!(changes.len(), 2, "{changes:#?}");
     assert_eq!(changes[0]["table"], "campaign_lock_memberships");
@@ -249,7 +308,8 @@ async fn damaged_private_records_are_each_named_and_can_only_be_dropped() {
     let check = copy.check().await;
     assert!(check.passes(), "{check:#?}");
     let changes =
-        serde_json::to_value(repair_changes(&copy.original, &copy.folder, &copy.private).unwrap()).unwrap();
+        serde_json::to_value(repair_changes(&copy.original, &copy.folder, &copy.private).unwrap().rows)
+            .unwrap();
     assert_eq!(
         changes,
         serde_json::json!([
@@ -257,6 +317,133 @@ async fn damaged_private_records_are_each_named_and_can_only_be_dropped() {
             {"table": "provider_private_records", "key": ["dm-1", "att-9", 1], "change": "removed"},
         ])
     );
+}
+
+/// The first `campaign_state` line, made non-canonical by spacing that changes nothing it holds.
+fn spaced(line: &[u8]) -> Vec<u8> {
+    let text = std::str::from_utf8(line).unwrap();
+    text.replacen("{\"table\":\"campaign_state\",\"row\":", "{\"table\": \"campaign_state\", \"row\": ", 1)
+        .into_bytes()
+}
+
+fn changes(copy: &Copy) -> serde_json::Value {
+    serde_json::to_value(repair_changes(&copy.original, &copy.folder, &copy.private).unwrap()).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_edit_that_only_changes_spacing_or_key_order_passes() {
+    let copy = Copy::new("spacing");
+    let state = std::fs::read_to_string(copy.table("campaign_state")).unwrap();
+    let first = state.lines().next().unwrap();
+    let mut record: serde_json::Map<String, serde_json::Value> = serde_json::from_str(first).unwrap();
+    let row = record.remove("row").unwrap();
+    let reversed: serde_json::Map<String, serde_json::Value> =
+        row.as_object().unwrap().clone().into_iter().rev().collect();
+    let edited =
+        format!("{{\"row\": {}, \"table\": \"campaign_state\"}}", serde_json::to_string(&reversed).unwrap());
+    std::fs::write(copy.table("campaign_state"), state.replacen(first, &edited, 1)).unwrap();
+    let check = copy.check().await;
+    assert!(check.passes(), "{check:#?}");
+    assert_eq!(changes(&copy), serde_json::json!({"rows": [], "rewritten": 0}));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_non_canonical_line_in_the_original_is_rewritten_without_an_edit() {
+    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("campaign-repair-canonical");
+    let story = story_archive();
+    assert!(archive_with(&story, &scratch, <[u8]>::to_vec) == story, "the helper changes only what it edits");
+    let damaged = archive_with(&story, &scratch, |line| {
+        if line.starts_with(b"{\"table\":\"campaign_state\"") {
+            spaced(line)
+        } else {
+            line.to_vec()
+        }
+    });
+    let _ = std::fs::remove_dir_all(&scratch);
+    let copy = Copy::of("canonical", &damaged);
+    let state = std::fs::read_to_string(copy.table("campaign_state")).unwrap();
+    assert!(state.starts_with("{\"table\": \"campaign_state\""), "the unpack shows the line as saved");
+    let check = copy.check().await;
+    assert!(check.passes(), "{check:#?}");
+    assert_eq!(changes(&copy), serde_json::json!({"rows": [], "rewritten": 1}));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_json_column_saved_as_an_object_is_shown_as_changed() {
+    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("campaign-repair-object");
+    let damaged = archive_with(&story_archive(), &scratch, |line| match ArchiveRow::parse_line(line) {
+        Some(row) if row.table().name == "campaign_state" => row
+            .map_columns(|column, value| match value {
+                serde_json::Value::String(text) if column == "value_json" => {
+                    serde_json::from_str(&text).unwrap()
+                }
+                other => other,
+            })
+            .line(),
+        _ => line.to_vec(),
+    });
+    let _ = std::fs::remove_dir_all(&scratch);
+    let copy = Copy::of("object", &damaged);
+    let check = copy.check().await;
+    assert!(check.passes(), "{check:#?}");
+    let changes = changes(&copy);
+    let rows = changes["rows"].as_array().unwrap();
+    assert!(!rows.is_empty(), "{changes:#}");
+    for row in rows {
+        assert_eq!((&row["table"], &row["change"]), (&"campaign_state".into(), &"changed".into()), "{row}");
+        assert_eq!(row["columns"], serde_json::json!(["value_json"]), "{row}");
+    }
+}
+
+/// Every file under the copy's `packages/`.
+fn package_files(copy: &Copy) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut pending = vec![copy.folder.join("packages")];
+    while let Some(directory) = pending.pop() {
+        for entry in std::fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
+    assert!(!files.is_empty(), "the story unpacks its package's files");
+    files
+}
+
+/// What each `repair_package_file_changed` problem says happened, with every problem from the pack.
+async fn package_edits(copy: &Copy) -> Vec<String> {
+    let check = copy.check().await;
+    assert!(check.problems.iter().all(|problem| problem.stage == CheckStage::Pack), "{check:#?}");
+    check
+        .problems
+        .iter()
+        .filter(|problem| problem.code == "repair_package_file_changed")
+        .map(|problem| problem.message.split(", but").next().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn package_file_edits_are_reported_not_ignored() {
+    let copy = Copy::new("packages");
+    let file = &package_files(&copy)[0];
+    let mut changed = std::fs::read(file).unwrap();
+    changed.extend_from_slice(b" ");
+    std::fs::write(file, changed).unwrap();
+    std::fs::write(file.with_file_name("added.txt"), "new").unwrap();
+    let edits = package_edits(&copy).await;
+    assert_eq!(edits.len(), 2, "{edits:?}");
+    assert!(edits.iter().any(|edit| edit.ends_with("added.txt was added")), "{edits:?}");
+    assert!(edits.iter().any(|edit| edit.ends_with("was changed")), "{edits:?}");
+
+    let copy = Copy::new("packages-removed");
+    for file in package_files(&copy) {
+        std::fs::remove_file(file).unwrap();
+    }
+    let edits = package_edits(&copy).await;
+    assert!(!edits.is_empty() && edits.iter().all(|edit| edit.ends_with("was removed")), "{edits:?}");
 }
 
 fn only_problem(check: &RepairCheck) -> &RepairProblem {
