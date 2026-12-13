@@ -590,6 +590,29 @@ pub const PURGE_SCHEMA_EXTENSION_PROVENANCE: (&str, &str, &str, &str) = (
     "d871df794682ae39c1d10cecf3378e471c02108ae9784782d4ac3c4693d77b61",
 );
 
+/// The repair extension's row, which an archive carries once its profile has applied a Builder
+/// repair. Not in the 0.4.1 vectors; `tests/campaign_archive.rs` pins it to the schema's digest.
+pub const REPAIR_SCHEMA_EXTENSION_PROVENANCE: (&str, &str, &str, &str) = (
+    "f5_campaign_repair_v1",
+    "6803509fe20e6260561de7202e5ea9f965acc49ca26c588c8ab41d9d6b7ce578",
+    "f5_portable_campaign_recovery_v1",
+    "d871df794682ae39c1d10cecf3378e471c02108ae9784782d4ac3c4693d77b61",
+);
+
+/// Whether an archive's provenance lists the repair extension.
+pub fn provenance_has_repair_extension(manifest: &JsonMap) -> bool {
+    manifest
+        .get("migration_provenance")
+        .and_then(|provenance| provenance.get("schema_extensions"))
+        .and_then(Json::as_array)
+        .is_some_and(|extensions| {
+            extensions.iter().any(|item| {
+                item.get("extension_name").and_then(Json::as_str)
+                    == Some(REPAIR_SCHEMA_EXTENSION_PROVENANCE.0)
+            })
+        })
+}
+
 /// The migration lineage an archive from `source_schema_version` records.
 pub fn expected_migrations(source_schema_version: i64) -> &'static [(i64, &'static str, &'static str)] {
     let count = match source_schema_version {
@@ -782,13 +805,29 @@ pub fn validate_migration_provenance(
     let owned = |rows: &[(&str, &str, &str, &str)]| -> Vec<(String, String, String, String)> {
         rows.iter().map(|row| (row.0.into(), row.1.into(), row.2.into(), row.3.into())).collect()
     };
-    let expected_extensions = owned(&EXPECTED_SCHEMA_EXTENSION_PROVENANCE);
-    let mut with_purge = expected_extensions.clone();
-    with_purge.extend(owned(&[PURGE_SCHEMA_EXTENSION_PROVENANCE]));
-    with_purge.sort();
+    // The base extensions, with the purge row, the repair row, both or neither. The repair row
+    // belongs only to the current schema.
+    let base = owned(&EXPECTED_SCHEMA_EXTENSION_PROVENANCE);
+    let mut supported = Vec::new();
+    for purge in [false, true] {
+        for repair in [false, true] {
+            if repair && version != SOURCE_AUTHORITY_SCHEMA_VERSION {
+                continue;
+            }
+            let mut rows = base.clone();
+            if purge {
+                rows.extend(owned(&[PURGE_SCHEMA_EXTENSION_PROVENANCE]));
+            }
+            if repair {
+                rows.extend(owned(&[REPAIR_SCHEMA_EXTENSION_PROVENANCE]));
+            }
+            rows.sort();
+            supported.push(rows);
+        }
+    }
     let expected: Vec<(i64, String, String)> =
         expected_migrations(version).iter().map(|row| (row.0, row.1.into(), row.2.into())).collect();
-    if migration_rows != expected || (extension_rows != expected_extensions && extension_rows != with_purge) {
+    if migration_rows != expected || !supported.contains(&extension_rows) {
         return Err(invalid());
     }
     Ok(())

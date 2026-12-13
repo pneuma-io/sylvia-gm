@@ -24,6 +24,13 @@ pub async fn current_package_lock(store: &StoreHandle, campaign_id: &str) -> Sto
     store.call(move |store| store.current_package_lock(&campaign_id)).await
 }
 
+/// The campaign's latest applied Builder repair, by operation id.
+pub async fn latest_campaign_repair(store: &StoreHandle, campaign_id: &str) -> StoreResult<Option<String>> {
+    let _operation = store.operation()?;
+    let campaign_id = campaign_id.to_owned();
+    store.call(move |store| store.latest_campaign_repair(&campaign_id)).await
+}
+
 /// An explicit inspection request for actual provider-supplied text.
 pub async fn inspect_provider_thinking(
     store: &StoreHandle,

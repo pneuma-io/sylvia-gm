@@ -51,6 +51,10 @@ pub struct Faults {
     pub before_recovery_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
     /// In `recover_campaign`, after the commit: the lost acknowledgement.
     pub after_recovery_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
+    /// In `swap_campaign`.
+    pub before_repair_swap_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
+    /// In `swap_campaign`, after the commit: the lost acknowledgement.
+    pub after_repair_swap_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
     /// In `commit_package_activation`.
     pub before_activation_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
     /// In place of `COMMIT` in `commit_package_activation`: a commit that raises, after it
@@ -75,6 +79,8 @@ impl std::fmt::Debug for Faults {
             .field("export_stage", &self.export_stage.is_some())
             .field("before_recovery_commit", &self.before_recovery_commit.is_some())
             .field("after_recovery_commit", &self.after_recovery_commit.is_some())
+            .field("before_repair_swap_commit", &self.before_repair_swap_commit.is_some())
+            .field("after_repair_swap_commit", &self.after_repair_swap_commit.is_some())
             .field("before_activation_commit", &self.before_activation_commit.is_some())
             .field("activation_commit", &self.activation_commit.is_some())
             .field("after_activation_commit", &self.after_activation_commit.is_some())

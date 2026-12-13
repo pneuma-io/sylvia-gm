@@ -21,6 +21,7 @@ use std::sync::Arc;
 use sylvia_app::campaign_repair::{
     CampaignRepairCheck, CheckStatus, DropRefused, DroppedRecord, RepairChange, RepairChanges, RepairCheck,
 };
+use sylvia_app::campaign_repair_apply::RepairProposal;
 use sylvia_base::{CodedResult, Json};
 
 /// The check of this chat's repair folder.
@@ -29,12 +30,15 @@ pub type CheckRun = Arc<dyn Fn() -> Result<RepairCheck, String> + Send + Sync>;
 pub type ChangesRun = Arc<dyn Fn() -> Result<RepairChanges, String> + Send + Sync>;
 /// Drop these lines of the repair's copy of the GM's private records.
 pub type DropRun = Arc<dyn Fn(&[u64]) -> Result<Vec<DroppedRecord>, DropRefused> + Send + Sync>;
+/// Save a passing proposal for the player to apply.
+pub type ProposeRun = Arc<dyn Fn(&RepairProposal) -> Result<(), String> + Send + Sync>;
 
 /// What the repair chat's tools run.
 pub struct RepairRuns {
     pub check: CheckRun,
     pub changes: ChangesRun,
     pub drop: DropRun,
+    pub propose: ProposeRun,
 }
 
 #[derive(Deserialize)]
@@ -96,7 +100,7 @@ fn arguments<T: DeserializeOwned>(params: Json) -> Result<T, Json> {
 
 /// The repair chat's tools.
 pub fn campaign_repair_tools(runs: RepairRuns) -> CodedResult<Vec<ToolSpec>> {
-    let RepairRuns { check, changes, drop } = runs;
+    let RepairRuns { check, changes, drop, propose } = runs;
     let dropping: ToolHandler = {
         let check = Arc::clone(&check);
         Arc::new(move |params| {
@@ -148,9 +152,15 @@ pub fn campaign_repair_tools(runs: RepairRuns) -> CodedResult<Vec<ToolSpec>> {
                 "summary says what the repair changes and why",
             )));
         }
-        let result = CampaignRepairCheck::from(&check()?);
+        let checked = check()?;
+        let result = CampaignRepairCheck::from(&checked);
         let passes = result.status == CheckStatus::Passes;
         let changes = if passes { changes()? } else { RepairChanges::default() };
+        if passes {
+            // What the player applies is exactly the copy this check packed.
+            let archive_sha256 = checked.archive_sha256.clone().ok_or("the check packed no archive")?;
+            propose(&RepairProposal { summary: summary.clone(), archive_sha256 })?;
+        }
         let rewritten_note = changes.rewritten_note();
         answer(
             passes,
@@ -194,10 +204,23 @@ mod tests {
                     path: None,
                 }),
             }],
+            archive_sha256: Some("b".repeat(64)),
         }
     }
 
+    fn passing() -> RepairCheck {
+        RepairCheck { archive_sha256: Some("a".repeat(64)), ..RepairCheck::default() }
+    }
+
     fn repair_tools(check: RepairCheck) -> Vec<ToolSpec> {
+        repair_tools_saving(check, Arc::default())
+    }
+
+    /// The tools, with each saved proposal kept in `saved`.
+    fn repair_tools_saving(
+        check: RepairCheck,
+        saved: Arc<std::sync::Mutex<Vec<RepairProposal>>>,
+    ) -> Vec<ToolSpec> {
         let changes: ChangesRun = Arc::new(|| {
             Ok(RepairChanges {
                 rewritten: 2,
@@ -215,8 +238,17 @@ mod tests {
             }]),
             _ => Err(DropRefused::NoSuchLines(lines.to_vec())),
         });
-        campaign_repair_tools(RepairRuns { check: Arc::new(move || Ok(check.clone())), changes, drop })
-            .unwrap()
+        let propose: ProposeRun = Arc::new(move |proposal| {
+            saved.lock().unwrap().push(proposal.clone());
+            Ok(())
+        });
+        campaign_repair_tools(RepairRuns {
+            check: Arc::new(move || Ok(check.clone())),
+            changes,
+            drop,
+            propose,
+        })
+        .unwrap()
     }
 
     fn call(tool: &ToolSpec, params: Json) -> Json {
@@ -238,13 +270,16 @@ mod tests {
         assert_eq!(reply["problems"][0]["file"], "authority/campaign_lock_memberships.jsonl");
         assert_eq!(reply["problems"][0]["line"], 1);
         assert_eq!(reply["problems"][0]["column"], "content_sha256");
-        let passing = call(&repair_tools(RepairCheck::default())[0], json!({}));
+        let passing = call(&repair_tools(passing())[0], json!({}));
         assert_eq!((passing["success"].clone(), passing["status"].clone()), (json!(true), json!("passes")));
     }
 
     #[test]
     fn a_failing_repair_is_not_proposed() {
-        let reply = call(&repair_tools(broken())[1], json!({"summary": "Fixed the lock"}));
+        let saved = Arc::default();
+        let reply =
+            call(&repair_tools_saving(broken(), Arc::clone(&saved))[1], json!({"summary": "Fixed the lock"}));
+        assert!(saved.lock().unwrap().is_empty(), "a failing repair saves no proposal");
         assert_eq!(reply["success"], false);
         assert_eq!(reply["status"], "fails");
         assert_eq!(reply["changes"], json!([]));
@@ -254,8 +289,16 @@ mod tests {
 
     #[test]
     fn a_passing_repair_is_proposed_with_its_changed_rows() {
-        let reply =
-            call(&repair_tools(RepairCheck::default())[1], json!({"summary": "Fixed the state value"}));
+        let saved = Arc::default();
+        let reply = call(
+            &repair_tools_saving(passing(), Arc::clone(&saved))[1],
+            json!({"summary": "Fixed the state value"}),
+        );
+        assert_eq!(
+            *saved.lock().unwrap(),
+            vec![RepairProposal { summary: "Fixed the state value".into(), archive_sha256: "a".repeat(64) }],
+            "the proposal is saved with the exact copy it checked"
+        );
         assert_eq!(reply["success"], true);
         assert_eq!(reply["status"], "passes");
         assert_eq!(reply["summary"], "Fixed the state value");
@@ -272,7 +315,7 @@ mod tests {
 
     #[test]
     fn arguments_outside_the_schema_are_refused() {
-        let tools = repair_tools(RepairCheck::default());
+        let tools = repair_tools(passing());
         for (tool, params) in [
             (&tools[0], json!({"path": "x"})),
             (&tools[1], json!({})),
@@ -287,7 +330,7 @@ mod tests {
 
     #[test]
     fn dropping_a_private_record_says_what_went_and_checks_again() {
-        let tools = repair_tools(RepairCheck::default());
+        let tools = repair_tools(passing());
         let reply = call(&tools[2], json!({"lines": [3]}));
         assert_eq!(reply["success"], true);
         assert_eq!(reply["dropped"], json!([{"line": 3, "key": ["session-dm", "attempt-1", 0]}]));

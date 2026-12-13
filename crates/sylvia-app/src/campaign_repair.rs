@@ -514,6 +514,8 @@ pub struct RepairLocation {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct RepairCheck {
     pub problems: Vec<RepairProblem>,
+    /// The SHA-256 of the archive the check packed, which names exactly what it checked.
+    pub archive_sha256: Option<String>,
 }
 
 impl RepairCheck {
@@ -561,6 +563,21 @@ fn coded(error: sylvia_store::StoreError) -> CodedError {
     }
 }
 
+/// A file's SHA-256, read in chunks.
+pub fn file_sha256(path: &Path) -> Result<String, RepairCopyError> {
+    let mut file = File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; READ_CHUNK];
+    loop {
+        let read = std::io::Read::read(&mut file, &mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
 /// Pack `folder`, admit the archive into a disposable store under `scratch` and open it there
 /// the way the app opens a campaign. `scratch` is emptied first and removed afterwards when it can
 /// be.
@@ -576,7 +593,7 @@ pub async fn check_repair_folder(
     std::fs::create_dir_all(scratch)?;
     let archive = scratch.join("repair.sylvia-gm-campaign");
     let packed = pack_repair_folder(folder, original, private_records, &archive)?;
-    let mut check = RepairCheck::default();
+    let mut check = RepairCheck { archive_sha256: Some(file_sha256(&archive)?), ..RepairCheck::default() };
     for file in &packed.unused_files {
         check.problems.push(pack_problem(
             "repair_file_unused",

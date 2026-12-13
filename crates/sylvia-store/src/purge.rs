@@ -10,7 +10,7 @@ use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, rejected, schema_identity, StoreError, StoreResult};
 use crate::guided_start::{campaign_operation_hit_on, insert_campaign_operation, NewOperation};
 use crate::rows::{exists, named_rows, stored_text, text_is, value_int};
-use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION, PURGE_EXTENSION_NAME};
+use crate::schema::{self, CAMPAIGN_SCHEMA_VERSION, PURGE_EXTENSION_NAME};
 use crate::stored_construction::OperationResult;
 use rusqlite::Connection;
 use sylvia_base::{Json, JsonMap};
@@ -70,6 +70,32 @@ const DELETED_TABLES: [&str; 10] = [
     "campaign_constructions",
     "actions",
 ];
+
+/// Every campaign-local row of `campaign_id`, children before parents, the campaign row last so
+/// that the rows hanging from it cascade. Its operations go too, except those of `kept_operations`
+/// kind. Package rows, recovery receipts and other campaigns' adaptation provenance stay. The
+/// caller defers foreign keys and verifies afterwards.
+pub(crate) fn delete_campaign_rows(
+    connection: &Connection,
+    campaign_id: &str,
+    kept_operations: Option<&str>,
+) -> StoreResult<()> {
+    for table in DELETED_TABLES {
+        connection.execute(&format!("DELETE FROM \"{table}\" WHERE campaign_id = ?"), [campaign_id])?;
+    }
+    match kept_operations {
+        Some(kind) => connection.execute(
+            "DELETE FROM campaign_operations WHERE campaign_id = ? AND operation_kind != ?",
+            [campaign_id, kind],
+        )?,
+        None => connection.execute("DELETE FROM campaign_operations WHERE campaign_id = ?", [campaign_id])?,
+    };
+    // Package-owned state goes before the campaign row: cascading the campaign first may visit
+    // namespace owners before their state rows, which the ownership trigger refuses.
+    connection.execute("DELETE FROM campaign_state WHERE campaign_id = ?", [campaign_id])?;
+    connection.execute("DELETE FROM campaigns WHERE campaign_id = ?", [campaign_id])?;
+    Ok(())
+}
 
 /// The basis both the preflight and the commit check: the campaign exists at the expected
 /// revision, is tombstoned, the confirmation and payload are exact, and no surviving
@@ -175,7 +201,7 @@ impl AuthorityStore {
         if version != CAMPAIGN_SCHEMA_VERSION {
             return Err(schema_identity("Campaign purge requires state ownership authority"));
         }
-        if schema::schema_identity_of(connection)? != *Known::Effort.identity() {
+        if !schema::is_current_identity(&schema::schema_identity_of(connection)?) {
             return Err(schema_identity("Campaign purge predecessor schema identity is not exact"));
         }
         if exists(
@@ -241,18 +267,8 @@ impl AuthorityStore {
         }
         check_purge_basis(connection, command)?;
         connection.execute_batch("PRAGMA defer_foreign_keys = ON")?;
-        for table in DELETED_TABLES {
-            connection.execute(&format!("DELETE FROM \"{table}\" WHERE campaign_id = ?"), [campaign_id])?;
-        }
-        connection.execute(
-            "DELETE FROM campaign_operations WHERE campaign_id = ? AND operation_kind != 'purge_campaign'",
-            [campaign_id],
-        )?;
         connection.execute("DELETE FROM campaign_recovery_receipts WHERE campaign_id = ?", [campaign_id])?;
-        // Package-owned state goes before the campaign row: cascading the campaign first may visit
-        // namespace owners before their state rows, which the ownership trigger refuses.
-        connection.execute("DELETE FROM campaign_state WHERE campaign_id = ?", [campaign_id])?;
-        connection.execute("DELETE FROM campaigns WHERE campaign_id = ?", [campaign_id])?;
+        delete_campaign_rows(connection, campaign_id, Some("purge_campaign"))?;
         connection
             .execute("DELETE FROM participant_adaptations WHERE source_campaign_id = ?", [campaign_id])?;
         // A revision past 64 bits cannot be stored.

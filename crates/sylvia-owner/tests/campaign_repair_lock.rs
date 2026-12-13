@@ -125,6 +125,45 @@ async fn an_open_repair_locks_its_campaign_against_play() {
     assert!(cancelled["repair"].is_object(), "{cancelled}");
     assert!(!is_repairing(&root, &campaign_id));
     assert_eq!(refused(&context, Method::RenameCampaign, rename).await, None, "cancelled: unlocked again");
+    assert!(
+        !root.join("campaign-repairs").join(&campaign_id).join("operation-lock").exists(),
+        "cancel removes its copy"
+    );
+
+    // A repair's backup is a full export, the GM's private records included: purging the
+    // campaign deletes every backup it has, and leaves other campaigns' alone.
+    let kept = root.join("campaign-repairs").join(&campaign_id).join("an-applied-repair");
+    std::fs::create_dir_all(&kept).unwrap();
+    std::fs::write(kept.join("original.sylvia-gm-campaign"), story_archive()).unwrap();
+    let other = root.join("campaign-repairs").join("another-campaign").join("its-repair");
+    std::fs::create_dir_all(&other).unwrap();
+    let revision = |database: &Path| -> i64 {
+        rusqlite::Connection::open(database)
+            .unwrap()
+            .query_row("SELECT revision FROM campaigns WHERE campaign_id = ?", [&campaign_id], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    };
+    sylvia_app::authority::lifecycle::trash_campaign(
+        &store,
+        "trash-repaired",
+        &campaign_id,
+        revision(&database),
+        Some(&dm_session),
+    )
+    .await
+    .unwrap();
+    let purge = json!({
+        "campaign_id": campaign_id, "operation_id": "purge-repaired", "expected_revision": revision(&database),
+        "confirmation": format!("permanently purge {campaign_id}"),
+    });
+    dispatch(&context, Method::PurgeCampaign, &params(purge)).await.unwrap();
+    assert!(
+        !root.join("campaign-repairs").join(&campaign_id).exists(),
+        "the purge removes the campaign's backups"
+    );
+    assert!(other.exists(), "another campaign's repairs stay");
 }
 
 #[test]

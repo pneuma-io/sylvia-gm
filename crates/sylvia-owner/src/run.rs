@@ -545,6 +545,13 @@ async fn serve(
         close_owner(owner, store_thread).await;
         return startup_failed();
     }
+    // Unlock campaigns whose Builder repair committed before a restart cut its unlock short. With
+    // no repair open this reads nothing. A failure leaves them locked, and Apply finishes them.
+    let _ = sylvia_app::campaign_repair_apply::finish_applied_repairs(
+        &owner.context.store,
+        &owner.context.storage_root,
+    )
+    .await;
     let mut ready = JsonMap::new();
     ready.insert("ok".into(), Json::Bool(true));
     ready.insert("type".into(), Json::String("ready".into()));
