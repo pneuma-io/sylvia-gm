@@ -249,7 +249,7 @@ ends.
   structure does not match its version") before changing anything. The owner exits without a reply,
   and the desktop shows "Sylvia GM - data folder unavailable": "Sylvia couldn't open its saved data
   in this folder: <folder>. Nothing in it was changed. Sylvia needs a folder on a local drive that
-  it can write to, with some free space. Check the folder, then start Sylvia again." #947 replaces
+  it can write to, with some free space. Check the folder, then start Sylvia again." #949 replaces
   both with "made by a newer Sylvia GM; update".
 
 ### Restoring the original
