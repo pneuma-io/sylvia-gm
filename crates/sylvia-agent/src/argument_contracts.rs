@@ -8,6 +8,8 @@
 //! ([`envelope_schema`]), the read tool ([`arguments_tool`], [`read_tool_arguments`] over
 //! [`selected_schema`]) and the call flattening ([`unwrap_arguments`]).
 
+use crate::refusals::type_error;
+use crate::refusals::value_error;
 use serde_json::{json, Value as Json};
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::text::{repr, repr_json};
@@ -44,14 +46,6 @@ impl ArgumentContract {
         }
         self.by_value.get(self.canonical(value)?)
     }
-}
-
-pub(crate) fn value_error(message: impl Into<String>) -> CodedError {
-    CodedError::rejected(message).with_error_type("ValueError")
-}
-
-pub(crate) fn type_error(message: impl Into<String>) -> CodedError {
-    CodedError::rejected(message).with_error_type("TypeError")
 }
 
 /// `str(value)` for a JSON value.

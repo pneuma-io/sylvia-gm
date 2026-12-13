@@ -5,8 +5,8 @@ use std::io::{stdin, stdout, BufReader, Write};
 fn main() {
     let arguments: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let first = arguments.get(1).and_then(|argument| argument.to_str());
-    // `sylvia_gm_owner_entry.py`: `--webui` anywhere runs `sylvia_gm.main`, the browser launch
-    // the README documents (`sylvia-gm-owner --webui --data-root ...`).
+    // `--webui` anywhere runs the browser launch the README documents (`sylvia-gm-owner --webui
+    // --data-root ...`).
     if arguments.iter().skip(1).any(|argument| argument == "--webui") {
         std::process::exit(i32::from(sylvia_owner::webui::cli::run()));
     }
@@ -27,7 +27,7 @@ fn main() {
             let written = output.write_all(line.as_bytes()).and_then(|()| output.flush());
             std::process::exit(if written.is_ok() { 0 } else { 120 });
         }
-        // `python -m sylvia_gm.config.claude_settings`: the headless Claude Code set-up.
+        // The headless Claude Code set-up.
         Some("claude-settings") => {
             std::process::exit(sylvia_owner::claude_settings_cli::main(&arguments[2..]));
         }
@@ -48,8 +48,7 @@ fn main() {
         }
         _ => {}
     }
-    // Python's frozen entry point also serves `--ruleset-test-worker`
-    // (`interfaces/ruleset_test_worker.py`), which lane 1's `ruleset_testing` starts.
+    // The Ruleset test worker, which `sylvia_app::ruleset_testing` starts.
     if first == Some("--ruleset-test-worker") {
         std::process::exit(sylvia_owner::ruleset_test_worker::main(&arguments[2..]));
     }
@@ -59,10 +58,9 @@ fn main() {
         .build()
         .expect("the owner runtime starts");
     let code = runtime.block_on(sylvia_owner::run(BufReader::new(stdin()), stdout()));
-    // Python's `atexit` hooks, last registered first: each ChatGPT account's connection closes
-    // and a pending Claude sign-in is cancelled (both registered when first used), then the
-    // kept Claude Code processes and ChatGPT threads close (registered at import): the processes
-    // remove their private files, and the threads close without collecting usage.
+    // At exit, last registered first: each ChatGPT account's connection closes and a pending
+    // Claude sign-in is cancelled, then the kept Claude Code processes and ChatGPT threads close:
+    // the processes remove their private files, and the threads close without collecting usage.
     sylvia_provider::config::chatgpt_settings::close_all();
     sylvia_provider::config::claude_settings::cancel_all();
     sylvia_provider::claude::process::close_all();

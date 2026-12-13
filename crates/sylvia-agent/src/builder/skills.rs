@@ -1,6 +1,7 @@
 //! The tracked construction skills and their packaged references, from `builder_texts.json`.
 
-use super::{texts, value_error};
+use super::texts;
+use crate::refusals::value_error;
 use sylvia_base::{CodedResult, Json};
 use sylvia_domain::session::BUILDER_SKILLS;
 

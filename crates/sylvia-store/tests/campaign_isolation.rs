@@ -1,8 +1,7 @@
-//! `test_cross_campaign_lanes_state_chronology_and_idempotency_are_isolated`, the scheduling half:
-//! one campaign's lane, work and package transition never hold up another campaign's, while the
+//! Campaign isolation, the scheduling half: one campaign's lane, work and package transition never hold up another campaign's, while the
 //! same campaign's lane still serializes. (Action, idempotency and event lookups are keyed by
-//! campaign in every query, `WHERE campaign_id = ? AND ...`, and compared with Python by
-//! `actions.rs`.)
+//! campaign in every query, `WHERE campaign_id = ? AND ...`, and compared with the recorded runs
+//! by `actions.rs`.)
 
 use std::time::Duration;
 use sylvia_domain::authority::LifecycleState;
@@ -44,11 +43,9 @@ async fn one_campaigns_lane_and_work_do_not_hold_up_another() {
     drop(again);
 }
 
-/// `test_f3_transition_reservation_rejects_new_action_narration_retry_and_catalog_admission`: while
-/// a package transition is reserved, new work (an action, narration or retry: each begins campaign
+/// While a package transition is reserved, new work (an action, narration or retry: each begins campaign
 /// work) and admission (the catalog) are refused, and so is a second transition; each refusal in
-/// Python's words (`_begin_campaign_work`, `_ensure_campaign_not_transitioning`,
-/// `_reserve_campaign_transition`). Released, the campaign takes work again.
+/// the recorded words. Released, the campaign takes work again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_reserved_transition_refuses_new_work_admission_and_another_transition() {
     let lanes = OwnerLanes::default();

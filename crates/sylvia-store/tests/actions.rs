@@ -1,6 +1,6 @@
-//! Paired runs for the turns-and-actions family (`tests/vectors/actions`, written by
-//! `generate_action_runs.py`): from Python's starting database, the Rust store runs each
-//! run's operations and must give Python's outcomes and a database that dumps the same.
+//! Recorded runs for the turns-and-actions family (`tests/vectors/actions`): from each run's
+//! recorded starting database, the store runs the operations and must give the recorded outcomes
+//! and a database that dumps the same.
 
 mod common;
 

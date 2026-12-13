@@ -1,7 +1,7 @@
-//! Builder source ingestion against Python (`tests/vectors/builder_sources/builder_source_runs.json`,
-//! written by `generate_builder_source_runs.py` with `pypdf`): each case selects files, ingests
+//! Builder source ingestion against recorded runs
+//! (`tests/vectors/builder_sources/builder_source_runs.json`): each case selects files, ingests
 //! them (again for a replay, then other files for a reused identity, then a rollback where the
-//! case says) and must match Python's answers and the workspace left, file by file.
+//! case says) and must match the recorded answers and the workspace left, file by file.
 //!
 //! A PDF's extracted text is a declared difference (`pdf-extract` against `pypdf`), so its
 //! `char_count` and its text file's bytes are not compared; everything else is: which files are
@@ -11,7 +11,7 @@
 //!
 //! One case is a declared difference (differences row): a PDF nested 100 levels deep (99 arrays
 //! in a page dictionary), deeper than `lopdf` reads, is refused as malformed, where `pypdf` reads
-//! it. The test checks that Python accepted it and that Rust refuses it, leaving nothing.
+//! it. The test checks that 0.4.1 accepted it and that the store refuses it, leaving nothing.
 
 mod common;
 
@@ -34,7 +34,7 @@ fn failure(error: &StoreError) -> Json {
     json!({"error": coded.error_type.unwrap_or("CommandRejected"), "code": coded.code, "message": coded.message})
 }
 
-/// `projection(batch, workspace)`: the safe projections, a PDF's `char_count` left out.
+/// The safe projections, a PDF's `char_count` left out.
 fn projection(batch: &IngestedBuilderSourceBatch, workspace: &Path) -> Json {
     let sources: Vec<Json> = batch
         .sources
@@ -53,7 +53,7 @@ fn projection(batch: &IngestedBuilderSourceBatch, workspace: &Path) -> Json {
     json!({"sources": sources, "batch_path": relative, "created": batch.created})
 }
 
-/// `tree(workspace, pdf_text=...)`: each path's SHA-256 (null for a PDF's text) or "dir".
+/// Each path's SHA-256 (null for a PDF's text) or "dir".
 fn tree(workspace: &Path, pdf_text: &HashSet<String>) -> Json {
     fn walk(folder: &Path, prefix: &str, pdf_text: &HashSet<String>, found: &mut sylvia_base::JsonMap) {
         for entry in std::fs::read_dir(folder).unwrap() {
@@ -139,7 +139,7 @@ fn run(case: &Json, scratch: &Path, generated: &Path) -> Json {
 #[test]
 fn ingestion_matches_python() {
     let record = common::read_json("tests/vectors/builder_sources/builder_source_runs.json");
-    // The committed fixtures are the ones Python read.
+    // The committed fixtures are the ones the recording read.
     for (name, digest) in record["files"].as_object().unwrap() {
         let bytes = std::fs::read(vectors().join("files").join(name)).unwrap();
         assert_eq!(sha256_hex(bytes), digest.as_str().unwrap(), "fixture {name}");

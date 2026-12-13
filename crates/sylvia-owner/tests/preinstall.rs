@@ -1,13 +1,13 @@
 //! The bundled package installs at launch on a real store: the first launch installs the SRD
-//! and the Riichi closure under Python's install ids, and a later launch installs nothing.
-//! (The comparison sessions check the first launch's database against Python's byte for byte.)
+//! and the Riichi closure under the recorded install ids, and a later launch installs nothing.
+//! (The comparison sessions check the first launch's database byte for byte.)
 //!
-//! #668: the bundled SRD archive that matches the owner's pin is installed without repeating
-//! its full validation. These tests check that a pinned install stores exactly what a fully
-//! validated install stores, for a new profile and for an upgraded schema 11 profile, in-process
-//! and through the built owner. That the pin names the archive this repository builds, and that
-//! the archive passes the full validation, is `cargo xtask srd-lite check`'s
-//! (`check-release source`).
+//! The bundled SRD archive that matches the owner's pin is installed without repeating its full
+//! validation. These tests check that a pinned install stores exactly what a fully validated
+//! install stores, for a new profile and for an upgraded schema 11 profile, in-process and
+//! through the built owner. That the pin names the archive this repository builds, and that the
+//! archive passes the full validation, is `cargo xtask srd-lite check`'s (`check-release
+//! source`).
 
 use flate2::read::GzDecoder;
 use rusqlite::types::Value;

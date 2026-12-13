@@ -1,27 +1,17 @@
-//! `advance_guided_campaign_draft`: one Campaign Interview answer, the next question and the new
-//! resume state, in the store (`SQLiteAuthorityStore`). The application half (`AuthorityOwner`,
-//! with `_next_guided_question` and `_guided_answer_value`, and the steps it does not run yet) is
-//! `sylvia_app::authority::guided`.
+//! One Campaign Interview answer, the next question and the new resume state, in the store. The
+//! application half is `sylvia_app::authority::guided`.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{schema_identity, StoreError, StoreResult};
+use crate::error::{authority, rejected, schema_identity, StoreError, StoreResult};
 use crate::guided::digest24;
-use crate::json_text::json_string;
+use crate::json_text::{json_string, object};
 use crate::rows::{named_rows, Named};
 use crate::sessions::{append_message, message_from_row, read_session};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, GuidedCampaignDraft, WriterRole};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
 
-fn coded(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(crate::error::authority_coded(kind, message))
-}
-
-fn rejected(message: &str, code: &str) -> StoreError {
-    crate::error::rejected(message, code)
-}
-
-/// `{**value, key: item, ...}` with Python's dict semantics: existing keys keep their place.
+/// `value` with `changes` applied: existing keys keep their place, new ones go at the end.
 fn merged(mut value: JsonMap, changes: Vec<(&str, Json)>) -> JsonMap {
     for (key, item) in changes {
         value.insert(key.to_owned(), item);
@@ -45,8 +35,7 @@ pub struct AdvanceDraft<'a> {
 }
 
 impl AuthorityStore {
-    /// `SQLiteAuthorityStore.advance_guided_campaign_draft`: append one exact answer, the next
-    /// Builder question and the new resume state.
+    /// Append one exact answer, the next Builder question and the new resume state.
     pub fn advance_guided_campaign_draft(
         &self,
         advance: &AdvanceDraft<'_>,
@@ -83,7 +72,7 @@ impl AuthorityStore {
             if let Some(values) = rows.into_iter().next() {
                 let replay = message_from_row(&Named { columns: &columns, values })?;
                 let content = replay.content();
-                // `isinstance(revision, int)`: a JSON integer (Python would also take a bool).
+                // A JSON integer; a bool is not one.
                 let revision = content.get("construction_revision").and_then(Json::as_i64);
                 let conflict = replay.kind() != SessionMessageKind::Evidence
                     || content.get("kind") != Some(&Json::String("campaign_interview_state".into()))
@@ -91,12 +80,12 @@ impl AuthorityStore {
                     || revision.is_none()
                     || content.get("current_step") != Some(&Json::String(advance.next_step.into()));
                 if conflict {
-                    return Err(coded(
+                    return Err(authority(
                         "IdempotencyConflict",
                         "Guided Campaign answer identity payload does not match",
                     ));
                 }
-                // Python rolls back here; nothing was written, so committing is the same.
+                // Nothing was written, so committing is the same as rolling back.
                 return Ok(draft(revision.unwrap_or_default()));
             }
             let (columns, rows) = named_rows(
@@ -128,7 +117,7 @@ impl AuthorityStore {
                 || (state.get("current_step") != Some(&Json::String(advance.current_step.into()))
                     && !answers_value.contains_key(advance.current_step));
             if stale {
-                return Err(coded("StaleRevision", "Guided Campaign Interview revision is stale"));
+                return Err(authority("StaleRevision", "Guided Campaign Interview revision is stale"));
             }
             let mut answers = JsonMap::new();
             for (key, value) in answers_value {
@@ -217,8 +206,4 @@ impl AuthorityStore {
             Ok(draft(next_revision))
         })
     }
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }

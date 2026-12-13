@@ -1,8 +1,7 @@
-//! Paired runs for sessions part 2 (`tests/vectors/session_pages`, written by
-//! `generate_session_page_runs.py`): history pages with chapter markers, the ending card and
+//! Recorded runs for sessions part 2 (`tests/vectors/session_pages`): history pages with chapter markers, the ending card and
 //! mechanics activity, activity bases, plan reads, human review and Builder child sessions. From
-//! Python's starting database, the Rust store runs each run's operations and must give Python's
-//! outcomes and a database that dumps the same.
+//! each run's recorded starting database, the store runs the operations and must give the
+//! recorded outcomes and a database that dumps the same.
 
 mod common;
 
@@ -189,7 +188,7 @@ fn check(label: &str, got: StoreResult<Json>, want: &Json) {
                 panic!("{label}: Rust fault {error:?}, Python {want}")
             };
             assert_eq!(coded.error_type, kind.as_str(), "{label}: type");
-            // Python's ValueError carries no code; its owner replies `command_rejected`.
+            // A value refusal carries no code; the owner replies `command_rejected`.
             let code = want["code"].as_str().unwrap_or("command_rejected");
             assert_eq!(coded.code, code, "{label}: code");
             assert_eq!(coded.message, want["message"].as_str().unwrap(), "{label}: message");
@@ -220,8 +219,8 @@ fn every_session_page_run_matches_python() {
             sylvia_compare::diff::normalise(&sylvia_compare::dbdump::dump(path).unwrap(), &rules).unwrap()
         };
         let differences = sylvia_compare::diff::compare(&dump(&python), &dump(&database), 20);
-        assert!(differences.is_empty(), "{name}: database differs from Python's: {differences:#?}");
-        // The next startup says of the run's final profile what Python's says; a run marked
+        assert!(differences.is_empty(), "{name}: database differs from the recorded one: {differences:#?}");
+        // The next startup says of the run's final profile what was recorded; a run marked
         // `not_a_valid_starting_state` is refused by both, and no test may start from it.
         let reopen = &run_record["reopen"];
         match (AuthorityStore::open_for_application_owner(&database, None), reopen.get("error")) {

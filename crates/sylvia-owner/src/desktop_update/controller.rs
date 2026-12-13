@@ -1,10 +1,10 @@
-//! `application/desktop_update/controller.py`: the explicit, asynchronous check and download
-//! lifecycle, with durable interruption recovery.
+//! The explicit, asynchronous check and download lifecycle, with durable interruption
+//! recovery.
 //!
 //! The native shell supplies the context; operation identities go out. Nothing here takes a
-//! renderer-selected URL, path or command. Python's worker thread is one blocking task
-//! (`tokio::task::spawn_blocking`), and Python's `RLock` is one mutex over the state: every
-//! place Python holds the lock holds the mutex, and no await happens while it is held.
+//! renderer-selected URL, path or command. The worker is one blocking task
+//! (`tokio::task::spawn_blocking`), and one mutex guards the state; no await happens while it
+//! is held.
 
 use super::discovery::{discover, retain_current_manifest};
 use super::manifest::{
@@ -21,7 +21,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
-/// `_APPLY_PHASES`: phases of an update being prepared, applied or recovered.
+/// The phases of an update being prepared, applied or recovered.
 pub const APPLY_PHASES: [&str; 9] = [
     phase::PREPARING,
     phase::PREPARED,
@@ -37,7 +37,7 @@ pub const APPLY_PHASES: [&str; 9] = [
 /// The text `state()` names as the update source.
 pub const SOURCE: &str = "Official pneuma-io/sylvia-gm GitHub releases";
 
-/// What the controller is checked against: Python's constructor arguments.
+/// What the controller is checked against.
 pub struct Setup {
     pub current: Version,
     pub target: String,
@@ -66,13 +66,12 @@ struct Shared {
     state: Mutex<State>,
 }
 
-/// `UpdateController`.
 #[derive(Clone)]
 pub struct UpdateController {
     shared: Arc<Shared>,
 }
 
-/// Python's generic report of an exception that is not an `UpdateError`.
+/// The generic report of a failure that is not an update error.
 fn failed() -> CodedError {
     update_error("update_failed", "The update operation failed. The current application is unchanged.")
 }
@@ -91,8 +90,7 @@ impl Shared {
         }
     }
 
-    /// `_phase_to(phase, error)`: record the phase durably, then in memory, then prune an
-    /// empty terminal folder.
+    /// Records the phase durably, then in memory, then prunes an empty terminal folder.
     fn phase_to(&self, state: &mut State, next: &str, error: Option<CodedError>) -> CodedResult<()> {
         let identity = state.identity.clone().expect("an operation is selected");
         let version = state.candidate.as_ref().map(|candidate| candidate.version.text.clone());
@@ -107,7 +105,7 @@ impl Shared {
         self.store.prune_empty_terminal(&identity)
     }
 
-    /// `_restore()`: a fresh controller reads the retained receipt.
+    /// A fresh controller reads the retained receipt.
     fn restore(&self, state: &mut State) -> CodedResult<()> {
         let Some(row) = self.store.load()? else {
             return Ok(());
@@ -191,7 +189,6 @@ impl Shared {
         value
     }
 
-    /// `_require(identity)`.
     fn require(state: &State, identity: &str) -> CodedResult<()> {
         if Some(operation_id_text(identity)?) != state.identity {
             return Err(update_error("stale_operation", "This update is no longer selected."));
@@ -199,7 +196,6 @@ impl Shared {
         Ok(())
     }
 
-    /// `_idle_worker()`.
     fn idle_worker(state: &State) -> CodedResult<()> {
         if state.worker.as_ref().is_some_and(|worker| !worker.is_finished()) {
             return Err(update_error("update_busy", "The current update operation is still finishing."));
@@ -209,8 +205,7 @@ impl Shared {
 }
 
 impl UpdateController {
-    /// `UpdateController(root=, current=, target=, distribution=, transport=, verify=)`:
-    /// opens the store and restores any retained operation. Runs blocking file work, so call
+    /// Opens the store and restores any retained operation. Runs blocking file work, so call
     /// it from a blocking task.
     pub fn new(root: &Path, setup: Setup) -> CodedResult<Self> {
         let store = UpdateStore::new(root)?;
@@ -235,15 +230,14 @@ impl UpdateController {
         Ok(Self { shared })
     }
 
-    /// `state()`.
     pub fn state(&self) -> JsonMap {
         let state = self.shared.lock();
         self.shared.state_value(&state)
     }
 
-    /// `_start(action)`: run `action` as the operation's worker. A failure ends the operation
-    /// as cancelled (when cancellation was asked for) or as an error, unless another operation
-    /// was selected meanwhile.
+    /// Runs `action` as the operation's worker. A failure ends the operation as cancelled
+    /// (when cancellation was asked for) or as an error, unless another operation was selected
+    /// meanwhile.
     fn start(
         &self,
         state: &mut State,
@@ -436,7 +430,6 @@ impl UpdateController {
         Ok(self.shared.state_value(&state))
     }
 
-    /// `defer(identity)`.
     pub fn defer(&self, identity: &str) -> CodedResult<JsonMap> {
         let mut state = self.shared.lock();
         Shared::require(&state, identity)?;

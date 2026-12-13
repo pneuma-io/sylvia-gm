@@ -1,6 +1,7 @@
-//! The owner's admin full audit state against Python (`tests/vectors/admin_audit_vectors.json`,
-//! written by `generate_admin_audit_vectors.py`): after each step, the reply, whether audit is
-//! enabled, the captured traces and the held usage must be Python's, in Python's order.
+//! The owner's admin full audit state against the recorded steps
+//! (`tests/vectors/admin_audit_vectors.json`): after each step, the reply, whether audit is
+//! enabled, the captured traces and the held usage must be the recorded ones, in the recorded
+//! order.
 
 mod common;
 

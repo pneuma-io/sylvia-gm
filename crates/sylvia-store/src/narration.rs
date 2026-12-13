@@ -1,21 +1,15 @@
-//! The owner's live narration state: `AuthorityOwner._attempts` and `_pending_tools`, under
-//! `_narration_lock`, and `_provisional_projection`, which projects them for
-//! `canonical_replay`; and, under the same lock as in Python, the admin full audit state
-//! (`_admin_full_audit_enabled`, `_inspector_trace`, `_pending_audit_usage`) with
-//! `admin_full_audit_enabled`, `set_admin_full_audit`, `record_admin_full_audit` and
-//! `_credit_audit_usage`; and `_mechanics_diagnostics`, the bounded safe metadata the turn keeps
-//! for each mechanics rejection, with `record_mechanics_diagnostic` and
-//! `admin_full_audit_status`. One instance per owner, shared by
+//! The owner's live narration state, under one lock: the narration attempts and pending tools the
+//! provisional projection shows during canonical replay, the admin full audit state (whether it is
+//! on, the inspector trace and the usage not yet credited), and the bounded safe metadata a turn
+//! keeps for each mechanics rejection. One instance per owner, shared by
 //! [`crate::StoreHandle::narration`].
 //!
 //! The narration attempt lifecycle (`sylvia_app::authority::narration_attempts`) writes each
-//! attempt into [`NarrationInner::attempts`]. Python holds its reentrant `_narration_lock` across
-//! the store calls an attempt makes; here [`NarrationState::region`] is that hold, an async lock
-//! taken across those awaits, while [`NarrationState::with`] guards the data itself for each
-//! short read or write (so `_provisional_projection`, which Python also reads under the lock,
-//! sees each change whole). Not ported yet: `_pending_tools` writes (`_execute_mechanic` before
-//! its commit, removed after), so the projection's pending tools stay empty, as Python's are with
-//! none. `sylvia-app`'s `tests/player_reads.rs` proves the projection from a state that holds both.
+//! attempt into [`NarrationInner::attempts`]. [`NarrationState::region`] is an async lock held
+//! across the store calls an attempt makes, while [`NarrationState::with`] guards the data itself
+//! for each short read or write, so the provisional projection sees each change whole. Nothing
+//! writes pending tools yet, so the projection's pending tools stay empty; `sylvia-app`'s
+//! `tests/player_reads.rs` proves the projection from a state that holds both.
 
 use crate::error::{StoreError, StoreResult};
 use crate::work::CampaignWorkGuard;
@@ -26,7 +20,7 @@ use sylvia_domain::authority::{PlayerProjection, PlayerProjectionKind, ProseChan
 /// An attempt's `cancel` handle: called once, when the attempt is interrupted or expires.
 pub type CancelHandle = Box<dyn FnMut() + Send>;
 
-/// `_NarrationAttempt`: one live or terminal narration attempt.
+/// One live or terminal narration attempt.
 pub struct NarrationAttempt {
     pub campaign_id: String,
     pub attempt_id: String,
@@ -35,7 +29,7 @@ pub struct NarrationAttempt {
     pub last_action_id: Option<String>,
     pub channel: Option<ProseChannel>,
     pub buffer: String,
-    /// `response_blocks`: the TALK's admitted response blocks, once streamed.
+    /// The TALK's admitted response blocks, once streamed.
     pub response_blocks: Option<Vec<JsonMap>>,
     pub ordinal: i64,
     pub disconnect_deadline: Option<f64>,
@@ -43,13 +37,13 @@ pub struct NarrationAttempt {
     pub cancelled: bool,
     pub interruption_id: Option<String>,
     pub retry_basis_id: Option<String>,
-    /// `work_registered`: the campaign work the attempt holds until it ends (its guard finishes
-    /// the work when it drops).
+    /// The campaign work the attempt holds until it ends (its guard finishes the work when it
+    /// drops).
     pub work: Option<CampaignWorkGuard>,
 }
 
 impl NarrationAttempt {
-    /// A new attempt with `_NarrationAttempt`'s defaults: no prose, ordinal 0, live.
+    /// A new live attempt with no prose, at ordinal 0.
     pub fn new(
         campaign_id: impl Into<String>,
         attempt_id: impl Into<String>,
@@ -98,20 +92,18 @@ impl std::fmt::Debug for NarrationAttempt {
     }
 }
 
-/// What `_narration_lock` guards, each in insertion order as Python's dicts keep it.
+/// What the narration lock guards, each in insertion order.
 #[derive(Debug, Default)]
 pub struct NarrationInner {
-    /// `_attempts`, keyed by `(campaign_id, attempt_id)`.
+    /// Keyed by `(campaign_id, attempt_id)`.
     pub attempts: Vec<((String, String), NarrationAttempt)>,
-    /// `_pending_tools`, keyed by `(campaign_id, action_id)`.
+    /// Keyed by `(campaign_id, action_id)`.
     pub pending_tools: Vec<((String, String), PlayerProjection)>,
-    /// `_admin_full_audit_enabled`.
     pub admin_full_audit_enabled: bool,
-    /// `_inspector_trace`.
     pub inspector_trace: Vec<Json>,
-    /// `_pending_audit_usage`, by exchange identity, in insertion order.
+    /// Audit usage not yet credited, by exchange identity, in insertion order.
     pub pending_audit_usage: Vec<(String, Json)>,
-    /// `_mechanics_diagnostics`: the last [`MECHANICS_DIAGNOSTICS_KEPT`], oldest first.
+    /// The last [`MECHANICS_DIAGNOSTICS_KEPT`], oldest first.
     pub mechanics_diagnostics: Vec<Json>,
 }
 
@@ -122,9 +114,9 @@ pub const MECHANICS_DIAGNOSTICS_KEPT: usize = 200;
 #[derive(Debug, Default)]
 pub struct NarrationState {
     inner: Mutex<NarrationInner>,
-    /// `_narration_lock` held across an attempt's store calls.
+    /// Held across an attempt's store calls.
     region: tokio::sync::Mutex<()>,
-    /// `_disconnect_grace_seconds`, injected when the owner opens.
+    /// Injected when the owner opens.
     disconnect_grace_seconds: Mutex<Option<f64>>,
 }
 
@@ -138,8 +130,7 @@ impl NarrationState {
         self.region.lock().await
     }
 
-    /// `AuthorityOwner(..., disconnect_grace_seconds=...)`: how long a disconnected attempt waits
-    /// for its client, which must be positive and finite.
+    /// How long a disconnected attempt waits for its client, which must be positive and finite.
     pub fn set_disconnect_grace(&self, seconds: f64) -> StoreResult<()> {
         if !seconds.is_finite() || seconds <= 0.0 {
             return Err(crate::error::value_error("Disconnect grace must be positive and finite"));
@@ -149,7 +140,7 @@ impl NarrationState {
         Ok(())
     }
 
-    /// `_disconnect_grace_seconds`: `None` until injected.
+    /// `None` until injected.
     pub fn disconnect_grace(&self) -> Option<f64> {
         *self.disconnect_grace_seconds.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
@@ -160,8 +151,8 @@ impl NarrationState {
         f(&mut inner)
     }
 
-    /// `_provisional_projection(campaign_id)`: the campaign's pending tools, then the prose of its
-    /// live attempts that have a channel and a buffer.
+    /// The campaign's pending tools, then the prose of its live attempts that have a channel and a
+    /// buffer.
     pub fn provisional_projection(&self, campaign_id: &str) -> Vec<PlayerProjection> {
         self.with(|inner| {
             let pending = inner
@@ -198,12 +189,11 @@ impl NarrationState {
         })
     }
 
-    /// `admin_full_audit_enabled()`.
     pub fn admin_full_audit_enabled(&self) -> bool {
         self.with(|inner| inner.admin_full_audit_enabled)
     }
 
-    /// `set_admin_full_audit(enabled)`: a change clears what was captured.
+    /// A change clears what was captured.
     pub fn set_admin_full_audit(&self, enabled: bool) -> JsonMap {
         self.with(|inner| {
             if inner.admin_full_audit_enabled != enabled {
@@ -218,9 +208,9 @@ impl NarrationState {
         })
     }
 
-    /// `record_admin_full_audit(payload)`: capture a private exchange or defect only while
-    /// explicit admin mode is on. Late usage is credited to its saved response, or held until
-    /// the response is saved; a response takes held usage with it.
+    /// Capture a private exchange or defect only while explicit admin mode is on. Late usage is
+    /// credited to its saved response, or held until the response is saved; a response takes held
+    /// usage with it.
     pub fn record_admin_full_audit(&self, payload: Json) -> StoreResult<()> {
         self.with(|inner| {
             if !inner.admin_full_audit_enabled {
@@ -272,13 +262,13 @@ impl NarrationState {
         })
     }
 
-    /// The kept diagnostics, oldest first (`tuple(self._mechanics_diagnostics)`).
+    /// The kept diagnostics, oldest first.
     pub fn mechanics_diagnostics(&self) -> Vec<Json> {
         self.with(|inner| inner.mechanics_diagnostics.clone())
     }
 
-    /// `admin_full_audit_status()`: whether Full Audit is on, how many traces it holds, and the
-    /// kept diagnostics, read under one lock.
+    /// Whether Full Audit is on, how many traces it holds, and the kept diagnostics, read under one
+    /// lock.
     pub fn admin_full_audit_status(&self) -> JsonMap {
         self.with(|inner| {
             let mut status = JsonMap::new();
@@ -292,14 +282,14 @@ impl NarrationState {
         })
     }
 
-    /// The captured traces, oldest first (`tuple(self._inspector_trace)`).
+    /// The captured traces, oldest first.
     pub fn inspector_traces(&self) -> Vec<Json> {
         self.with(|inner| inner.inspector_trace.clone())
     }
 }
 
-/// `_credit_audit_usage(exchange_id, usage)`: replace only the usage of the exchange's latest
-/// saved response, keeping its place; with only its request saved, hold the usage instead.
+/// Replace only the usage of the exchange's latest saved response, keeping its place; with only its
+/// request saved, hold the usage instead.
 fn credit_audit_usage(inner: &mut NarrationInner, exchange_id: &str, usage: Json) {
     for index in (0..inner.inspector_trace.len()).rev() {
         let Json::Object(trace) = &inner.inspector_trace[index] else { continue };

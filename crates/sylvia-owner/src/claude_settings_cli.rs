@@ -1,14 +1,12 @@
-//! `sylvia-gm-owner claude-settings`: `config/claude_settings.py`'s `main()`, the headless set-up
-//! of Sylvia's own Claude Code copy that SylviaBench runs (`python -m
-//! sylvia_gm.config.claude_settings --config OWNER/config.yaml ...`).
+//! `sylvia-gm-owner claude-settings`: the headless set-up of Sylvia's own Claude Code copy that
+//! SylviaBench runs.
 //!
-//! The arguments follow the `argparse` parser Python builds: the same options, prefixes of long
-//! options (`allow_abbrev`), `--option=value`, the order errors are found in, and the exact
-//! error texts, usage and help. The program name in them is `sylvia-gm-owner claude-settings`
-//! where Python prints `claude_settings.py` (differences row 51), and the usage is wrapped for
-//! 80 columns, which Python uses when `COLUMNS` is unset. The actions, their output (`json.dumps
-//! (result, indent=2)` on stdout, progress and messages on stderr) and the exit codes (0, 1 for
-//! a refused action or a failed install, 2 for a usage error) are Python's.
+//! SylviaBench's callers were written against an `argparse` parser, so the arguments follow
+//! one: the same options, prefixes of long options (`allow_abbrev`), `--option=value`, the order
+//! errors are found in, and the exact error texts, usage and help, with the program name
+//! `sylvia-gm-owner claude-settings` and the usage wrapped for 80 columns. The actions print
+//! `json.dumps(result, indent=2)`-style JSON on stdout, progress and messages on stderr, and
+//! exit 0, 1 for a refused action or a failed install, or 2 for a usage error.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -74,8 +72,8 @@ pub enum Stop {
     Error(String),
 }
 
-/// `_negative_number_matcher`: `^-\d+$|^-\d*\.\d+$`. No option looks like a negative number,
-/// so such a string is an argument, not an option.
+/// `^-\d+$|^-\d*\.\d+$`. No option looks like a negative number, so such a string is an
+/// argument, not an option.
 fn negative_number(text: &str) -> bool {
     let Some(rest) = text.strip_prefix('-') else { return false };
     let digits = |part: &str| part.chars().all(|c| c.is_ascii_digit());
@@ -101,7 +99,6 @@ enum Word {
     Argument,
 }
 
-/// `_parse_optional(arg_string)`.
 fn classify(word: &str) -> Result<Word, Stop> {
     if !word.starts_with('-') || word == "-" {
         return Ok(Word::Argument);
@@ -118,7 +115,7 @@ fn classify(word: &str) -> Result<Word, Stop> {
             return Ok(Word::Option(index, Some(value.to_owned()), false));
         }
     }
-    // `_get_option_tuples`: a long option's unique prefix (with or without `=value`).
+    // A long option's unique prefix (with or without `=value`).
     if word.starts_with("--") {
         let (prefix, value) = match word.split_once('=') {
             Some((prefix, value)) => (prefix, Some(value.to_owned())),
@@ -147,7 +144,6 @@ fn classify(word: &str) -> Result<Word, Stop> {
     Ok(Word::Unknown)
 }
 
-/// `parser.parse_args(words)`.
 pub fn parse(words: &[String]) -> Result<Arguments, Stop> {
     // The first pass classifies every word. Each platform follows its reference interpreter
     // (`docs/rust-port/README.md`): CPython 3.12.3 (Linux) reports an ambiguous prefix in this
@@ -268,8 +264,7 @@ fn action(root: &Path, action: &str, options: Json) -> Result<JsonMap, ClaudeSet
     )
 }
 
-/// Text as Python's `sys.stdout` or `sys.stderr` writes it: `\n` becomes `\r\n` on Windows,
-/// and stderr is flushed at once.
+/// Text for stdout or stderr: `\n` becomes `\r\n` on Windows, and stderr is flushed at once.
 fn translated(text: &str) -> std::borrow::Cow<'_, str> {
     if cfg!(windows) {
         std::borrow::Cow::Owned(text.replace('\n', "\r\n"))
@@ -285,7 +280,6 @@ fn out(text: &str) {
     let _ = output.flush();
 }
 
-/// `print(..., end="", file=sys.stderr)`.
 fn err(text: &str) {
     let mut error = std::io::stderr();
     let _ = error.write_all(translated(text).as_bytes());
@@ -297,8 +291,8 @@ fn count(value: Option<&Json>) -> i64 {
     value.and_then(Json::as_i64).unwrap_or(0)
 }
 
-/// `_wait(storage_root, step)`: poll the status until an install or a sign-in has finished,
-/// showing the download's progress on stderr.
+/// Polls the status until an install or a sign-in has finished, showing the download's
+/// progress on stderr.
 fn wait(root: &Path, step: &str) -> Result<JsonMap, ClaudeSettingsError> {
     loop {
         let status = action(root, "status", Json::Null)?;
@@ -393,7 +387,7 @@ fn run(arguments: Arguments) -> i32 {
             err(&format!("{message}\n"));
             1
         }
-        // Python prints the uncaught exception's traceback and exits 1.
+        // A configuration failure prints its traceback-style message and exits 1.
         Err(ClaudeSettingsError::Config(failure)) => {
             err(&format!("Sylvia GM: the Claude settings could not be saved: {failure:?}\n"));
             1
@@ -403,7 +397,7 @@ fn run(arguments: Arguments) -> i32 {
             1
         }
     };
-    // Python's `atexit` hook: a sign-in still pending is cancelled.
+    // At exit, a sign-in still pending is cancelled.
     sylvia_provider::config::claude_settings::cancel_all();
     code
 }
@@ -434,7 +428,7 @@ mod tests {
         assert_eq!(message_text(Some(&json!("download failed"))), "download failed");
         assert_eq!(message_text(None), "None");
         assert_eq!(message_text(Some(&json!(null))), "None");
-        // Python's `str()` wrote `True` and `{'a': 1}`; another value is now its JSON (#628, VO7).
+        // Another value is written as its JSON.
         assert_eq!(message_text(Some(&json!(true))), "true");
         assert_eq!(message_text(Some(&json!({"a": 1}))), r#"{"a":1}"#);
     }

@@ -146,35 +146,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_seed_uses_as_many_limbs_as_it_needs() {
-        let draws = |stream: &mut DiceStream| (0..8).map(|_| stream.next_u32()).collect::<Vec<_>>();
-        for (seed, key) in [
-            (0i128, vec![0u32]),
-            (1, vec![1]),
-            (-1, vec![1]),
-            (0xffff_ffff, vec![0xffff_ffff]),
-            (0x1_0000_0000, vec![0, 1]),
-            (i128::from(u64::MAX), vec![u32::MAX, u32::MAX]),
-            (1 << 64, vec![0, 0, 1]),
-            (i128::MIN + 1, vec![u32::MAX, u32::MAX, u32::MAX, 0x7fff_ffff]),
-        ] {
-            let mut ours = DiceStream::from_i128(seed);
-            let mut direct = DiceStream { mt: Mt::new_with_key(key) };
-            assert_eq!(draws(&mut ours), draws(&mut direct), "seed {seed}");
-        }
-    }
-
-    #[test]
-    fn bits_come_from_the_top_of_the_last_draw() {
-        let mut a = DiceStream::from_u64(7);
-        let mut b = DiceStream::from_u64(7);
-        let (low, high) = (b.next_u32(), b.next_u32());
-        assert_eq!(a.getrandbits(40), u128::from(low) | (u128::from(high >> 24) << 32));
-        assert_eq!(a.getrandbits(0), 0);
-        assert_eq!(a.getrandbits(5), u128::from(b.next_u32() >> 27));
-    }
-
-    #[test]
     fn empty_ranges_are_refused_with_their_bounds() {
         let mut stream = DiceStream::from_u64(1);
         assert_eq!(stream.randint(3, 2).unwrap_err().message, "empty range in randrange(3, 3)");

@@ -1,59 +1,51 @@
 //! Lanes: the owner's in-process per-key work locks.
 //!
-//! Python keeps two lane registries, both `dict[str, threading.RLock]` filled by `setdefault`
-//! under a plain lock and never pruned:
-//! - `AuthorityOwner._lane(key)`, keyed by campaign id and by `builder-chat:<session id>`;
-//! - `SessionApplication._lane(session_id)`, keyed by session id.
+//! There are two registries, created on first use and never pruned: the owner's, keyed by campaign
+//! id and by `builder-chat:<session id>`, and the sessions', keyed by session id ([`OwnerLanes`]).
 //!
-//! [`LaneRegistry`] is the one Rust type for both, and for lane 4's session loop. A lane is a
-//! `tokio::sync::Mutex`, so its [`LaneGuard`] is owned, `Send` and can be held across `.await`.
-//! Acquisition is async ([`LaneRegistry::acquire`]), non-blocking ([`LaneRegistry::try_acquire`],
-//! Python's `acquire(blocking=False)`) or thread-blocking for callers outside the runtime
+//! A lane is a `tokio::sync::Mutex`, so its [`LaneGuard`] is owned, `Send` and can be held across
+//! `.await`. Acquisition is async ([`LaneRegistry::acquire`]), non-blocking
+//! ([`LaneRegistry::try_acquire`]) or thread-blocking for callers outside the runtime
 //! ([`LaneRegistry::acquire_blocking`]).
 //!
-//! **Re-entrancy.** Python's lanes are `RLock`s: a thread that holds a lane takes it again
-//! without waiting. A tokio mutex has no owning thread, so re-acquiring would deadlock. Rust
-//! re-enters one of three ways, each only where Python does:
+//! **Re-entrancy.** A holder that takes its own lane again must not wait. A tokio mutex has no
+//! owning thread, so re-acquiring would deadlock. A holder re-enters one of three ways, each only
+//! at the nested acquisitions listed below:
 //! - the caller passes the guard it holds down as proof ([`LaneRegistry::acquire_unless_held`],
 //!   [`LaneGuard::is_for`]);
 //! - the caller runs its body under a task-local mark ([`crate::reentry`]), for the action
 //!   sequences' closures;
-//! - the lane remembers who holds it, the tokio task or, for code outside any task (a
-//!   `block_on` body or a plain thread), the thread, and [`LaneRegistry::acquire_reentrant`]
-//!   reuses it for that holder, as an `RLock` reuses its owning thread. This serves a lane held as
-//!   a value across the holder's own code (`builder_session_work`'s `HeldSession`), where no
-//!   body can be wrapped. A nested call must run on the holder's task: a spawned task or
-//!   `spawn_blocking` is another task and waits, and a guard moved to another task keeps the
-//!   task that took it as its holder.
+//! - the lane remembers who holds it, the tokio task or, for code outside any task (a `block_on`
+//!   body or a plain thread), the thread, and [`LaneRegistry::acquire_reentrant`] reuses it for
+//!   that holder, as a reentrant lock reuses its owning thread. This serves a lane held as a value
+//!   across the holder's own code (`builder_session_work`'s `HeldSession`), where no body can be
+//!   wrapped. A nested call must run on the holder's task: a spawned task or `spawn_blocking` is
+//!   another task and waits, and a guard moved to another task keeps the task that took it as its
+//!   holder.
 //!
-//! These are the nested acquisitions in the frozen Python, found by following calls from every
-//! lane holder:
+//! These are the nested acquisitions, found by following calls from every lane holder:
 //!
-//! 1. `action_sequences.compose` holds the campaign lane and calls `_execute`, which takes it
-//!    again.
-//! 2. `action_sequences._execute` holds the campaign lane, and may call `read` (the
-//!    recovery path), which takes `owner._lane(queue["campaign_id"])`. That key is checked against
-//!    the held campaign only after `read`, so it may differ: `acquire_unless_held` reuses the
-//!    guard only when the key matches, and otherwise takes the other lane.
-//! 3. `action_sequences._execute` → `AuthorityOwner._player_action_in_owned_work` →
-//!    `_execute_action`, which takes `_lane(command.campaign_id)` again.
-//! 4. `AuthorityOwner.builder_session_work` holds `builder-chat:<id>` for a campaign-less
-//!    Builder chat across its `yield`. Its holders append messages through
-//!    `append_agent_message`, whose `_session_campaign_work` takes the same lane again. Those
-//!    holders are `SessionLoop.run_builder` (including the `persist_builder_turn` callback),
-//!    `SessionLoop.run_compaction` for a Builder session, and
-//!    `interfaces.commands.builder.handle_ingest_builder_sources`. Both `builder_session_work`
-//!    and `_session_campaign_work` take that lane with [`LaneRegistry::acquire_reentrant`], so
-//!    every `_session_campaign_work` user (the message appends, reasoning updates, canonical
-//!    references and the rest) re-enters on the holding task, with no held guard passed.
+//! 1. An action sequence's compose step holds the campaign lane and runs the sequence, which takes
+//!    it again.
+//! 2. Running a sequence holds the campaign lane and may read the queue (the recovery path), which
+//!    takes the queue's campaign lane. That key is checked against the held campaign only after the
+//!    read, so it may differ: `acquire_unless_held` reuses the guard only when the key matches, and
+//!    otherwise takes the other lane.
+//! 3. Running a sequence executes a player action in owned work, which takes the command's campaign
+//!    lane again.
+//! 4. Builder session work holds `builder-chat:<id>` for a campaign-less Builder chat while its
+//!    holder runs. Its holders (the Builder turn and its persist callback, a Builder session's
+//!    compaction, and source ingestion) append messages through session campaign work, which takes
+//!    the same lane again. Both take that lane with [`LaneRegistry::acquire_reentrant`], so every
+//!    user of session campaign work (message appends, reasoning updates, canonical references and
+//!    the rest) re-enters on the holding task, with no held guard passed.
 //!
-//! The session registry has no nested acquisition: `SessionApplication` methods take their
-//! lane and call only the store, and nothing outside `SessionApplication` takes its lanes.
-//! `delete_builder_chat` and `set_builder_chat_archived` take `builder-chat:<id>`
-//! non-blocking. Under an `RLock` that would succeed on a thread that already holds it, but no
-//! Python path calls either while holding that lane, so [`LaneRegistry::try_acquire`] does not
-//! re-enter. Cases 1 to 3 (the action-sequence family) re-enter through [`crate::reentry`];
-//! case 4 through [`LaneRegistry::acquire_reentrant`].
+//! The session registry has no nested acquisition: session operations take their lane and call
+//! only the store, and nothing else takes session lanes. Deleting or
+//! archiving a Builder chat takes `builder-chat:<id>` non-blocking; nothing calls either while
+//! holding that lane, so [`LaneRegistry::try_acquire`] does not re-enter. Cases 1 to 3 (the
+//! action-sequence family) re-enter through [`crate::reentry`]; case 4 through
+//! [`LaneRegistry::acquire_reentrant`].
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -82,8 +74,7 @@ impl Holder {
     }
 }
 
-/// A registry of per-key lanes (Python's `_lanes` with `_lanes_lock` and `_lane`). Clones are
-/// cheap and share the same lanes.
+/// A registry of per-key lanes. Clones are cheap and share the same lanes.
 #[derive(Clone, Default)]
 pub struct LaneRegistry {
     lanes: Arc<Lanes>,
@@ -96,9 +87,8 @@ impl std::fmt::Debug for LaneRegistry {
     }
 }
 
-/// A held lane. Dropping it releases the lane (Python's `release()` or the end of the `with`),
-/// unless it re-entered a lane its task already held ([`LaneRegistry::acquire_reentrant`]):
-/// that one releases nothing, as an inner `RLock` release does not.
+/// A held lane. Dropping it releases the lane, unless it re-entered a lane its task already held
+/// ([`LaneRegistry::acquire_reentrant`]): that one releases nothing.
 pub struct LaneGuard {
     lanes: Arc<Lanes>,
     key: String,
@@ -137,8 +127,8 @@ impl LaneGuard {
     }
 }
 
-/// A lane a caller holds for one piece of work: either the guard its caller already held
-/// (Python's re-entry), or one it took itself.
+/// A lane a caller holds for one piece of work: either the guard its caller already held (a
+/// re-entry), or one it took itself.
 #[derive(Debug)]
 pub enum LaneHold<'held> {
     /// The caller's guard, reused.
@@ -163,7 +153,7 @@ impl LaneRegistry {
         Self::default()
     }
 
-    /// `_lane(key)`: the key's lane, created on first use and kept, as Python keeps it.
+    /// The key's lane, created on first use and kept.
     fn lane(&self, key: &str) -> Arc<LaneLock<()>> {
         let mut lanes = self.lanes.lanes.lock().unwrap_or_else(PoisonError::into_inner);
         Arc::clone(lanes.entry(key.to_owned()).or_default())
@@ -181,9 +171,8 @@ impl LaneRegistry {
         self.lanes.holders.lock().unwrap_or_else(PoisonError::into_inner).get(key) == Some(&Holder::current())
     }
 
-    /// `with _lane(key):` as Python's `RLock` takes it: when the current tokio task (or, outside
-    /// any task, the current thread) already holds the lane, a guard that releases nothing;
-    /// otherwise [`LaneRegistry::acquire`].
+    /// When the current tokio task (or, outside any task, the current thread) already holds the
+    /// lane, a guard that releases nothing; otherwise [`LaneRegistry::acquire`].
     pub async fn acquire_reentrant(&self, key: &str) -> LaneGuard {
         if self.held_by_current_task(key) {
             return LaneGuard { lanes: Arc::clone(&self.lanes), key: key.to_owned(), held: None };
@@ -197,7 +186,7 @@ impl LaneRegistry {
         self.guard(key, held)
     }
 
-    /// `_lane(key).acquire(blocking=False)`: the lane if it is free now, else `None`.
+    /// The lane if it is free now, else `None`.
     pub fn try_acquire(&self, key: &str) -> Option<LaneGuard> {
         let held = self.lane(key).try_lock_owned().ok()?;
         Some(self.guard(key, held))
@@ -210,8 +199,7 @@ impl LaneRegistry {
         self.guard(key, held)
     }
 
-    /// `with _lane(key):` where Python may already hold the lane: reuse `held` when it is
-    /// this registry's lane for `key`, else wait for the lane.
+    /// Reuse `held` when it is this registry's lane for `key`, else wait for the lane.
     pub async fn acquire_unless_held<'held>(
         &self,
         held: Option<&'held LaneGuard>,
@@ -228,25 +216,23 @@ impl LaneRegistry {
 /// store handle shares.
 #[derive(Debug, Clone, Default)]
 pub struct OwnerLanes {
-    /// `AuthorityOwner._lanes`: campaign ids and `builder-chat:<session id>`.
+    /// Campaign ids and `builder-chat:<session id>`.
     pub owner: LaneRegistry,
-    /// `SessionApplication._lanes`: session ids.
+    /// Session ids.
     pub sessions: LaneRegistry,
-    /// `AuthorityOwner`'s campaign work counts and reservations ([`crate::work`]).
+    /// Campaign work counts and reservations ([`crate::work`]).
     pub work: crate::work::CampaignWork,
-    /// `AuthorityOwner._ready_campaign_lock` and `_rejected_ready_campaign_operations`.
     pub ready_campaigns: ReadyCampaignFence,
 }
 
-/// `AuthorityOwner._ready_campaign_lock` and the set it guards,
-/// `_rejected_ready_campaign_operations`: prepared-start identities refused without creating a
-/// campaign. Never evicted while the owner lives, as in Python.
+/// Prepared-start identities refused without creating a campaign, under their own lock. Never
+/// evicted while the owner lives.
 #[derive(Debug, Clone, Default)]
 pub struct ReadyCampaignFence {
     pub(crate) rejected: Arc<LaneLock<BTreeSet<String>>>,
 }
 
-/// `f"builder-chat:{session_id}"`: the owner lane of a standalone Builder chat.
+/// The owner lane of a standalone Builder chat.
 pub fn builder_chat_lane(session_id: &str) -> String {
     format!("builder-chat:{session_id}")
 }

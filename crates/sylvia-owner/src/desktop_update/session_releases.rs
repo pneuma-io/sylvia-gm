@@ -1,11 +1,11 @@
 //! The release service the comparison sessions' owner uses instead of GitHub (`session-updates`,
 //! a test-only feature; check.sh refuses a shipped graph that enables it).
 //!
-//! Once a build trusts a release key (#615), an update check reads the official release index.
-//! A recorded session must never reach the network, so the owner check.sh builds for these
-//! sessions answers from memory: with `SYLVIA_GM_SESSION_UPDATES=no-releases`, the release index
-//! is empty (`[]`), so a check finds this build current; any other request, or no setting, is
-//! refused as the official service being unavailable.
+//! An update check reads the official release index. A recorded session must never reach the
+//! network, so the owner check.sh builds for these sessions answers from memory: with
+//! `SYLVIA_GM_SESSION_UPDATES=no-releases`, the release index is empty (`[]`), so a check finds
+//! this build current; any other request, or no setting, is refused as the official service
+//! being unavailable.
 
 use super::manifest::OFFICIAL_RELEASES;
 use super::transport::{Cancel, Response, Transport};

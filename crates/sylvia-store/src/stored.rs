@@ -1,24 +1,18 @@
-//! `_verify_stored_authority`: the stored-content verifier Python runs at startup and on
-//! backups, before `verify_package_authority`.
+//! The stored-content verifier run at startup and on backups, before the package verifier.
 //!
-//! Python: `SQLiteAuthorityStore._verify_stored_authority` with `_verify_stored_identities`,
-//! `_lock_representation`, `_read_lock` and `sqlite_state_ownership.verify_authority`
-//! (`_historical_writers`).
+//! In order it runs: SQLite's `integrity_check` and `foreign_key_check`, the stored identities, the
+//! session graph (`crate::stored_sessions`), the recovery receipts (`crate::recovery`), the
+//! state-ownership verifier (from schema 6), the `packages` rows, each campaign's lock binding and
+//! authority (`crate::stored_campaigns`), and the construction authority
+//! (`crate::stored_construction`). The order decides which refusal damaged data gets.
 //!
-//! In Python's order it runs: SQLite's `integrity_check` and `foreign_key_check`, the stored
-//! identities, the session graph (`crate::stored_sessions`), the recovery receipts
-//! (`crate::recovery`), the state-ownership verifier (from schema 6), the `packages` rows, each
-//! campaign's lock binding and `_verify_campaign_authority` (`crate::stored_campaigns`), and
-//! `_verify_construction_authority` (`crate::stored_construction`).
-//!
-//! Only the failures Python raises itself become its `SchemaIdentityError`; anything else
-//! escapes as it does in Python, and startup words it as `_migrate` does
-//! ([`crate::StoreError::at_startup`]).
+//! Only the verifier's own findings are schema-identity refusals; anything else (a SQLite error,
+//! say) escapes, and startup words it ([`crate::StoreError::at_startup`]).
 
 use crate::campaigns::{current_lock_record, current_package_ids};
 use crate::error::{schema_identity, StoreError, StoreResult};
 use crate::json_text::{dump, load_json};
-use crate::rows::{named_rows, stored_text, text_is, value_int, value_text, Named};
+use crate::rows::{named_rows, stored_int, stored_text, text_is, value_text, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
 use sylvia_base::Json;
@@ -29,15 +23,10 @@ use sylvia_domain::state_ownership::owner_matches_package_lock;
 
 const CAMPAIGN_RECORDS_INVALID: &str = "Saved campaign records failed an integrity check";
 
-/// `_UNBOUND_CAMPAIGN_LOCK_HASH`.
 const UNBOUND_CAMPAIGN_LOCK_HASH: &str = "unbound";
 
 fn invalid() -> StoreError {
     schema_identity(CAMPAIGN_RECORDS_INVALID)
-}
-
-fn int(value: &Value) -> StoreResult<i64> {
-    value_int(value).ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
 }
 
 fn tables(connection: &Connection) -> StoreResult<Vec<String>> {
@@ -52,8 +41,7 @@ fn exists(connection: &Connection, query: &str, value: &str) -> StoreResult<bool
     Ok(connection.query_row(query, [value], |_| Ok(())).optional()?.is_some())
 }
 
-/// `validate_authority_identity(value, ...)` of a stored SQLite value: anything but text fails,
-/// as Python's check of a non-`str` does.
+/// Whether a stored value is a valid authority identity; anything but text fails.
 fn admits(value: &Value, sha256: bool) -> bool {
     match value {
         Value::Text(text) => validate_authority_identity(text, "Stored authority identity", sha256).is_ok(),
@@ -61,7 +49,7 @@ fn admits(value: &Value, sha256: bool) -> bool {
     }
 }
 
-/// `_verify_stored_identities`: re-admit every string-backed canonical identity.
+/// Re-admit every string-backed canonical identity.
 fn verify_stored_identities(connection: &Connection) -> StoreResult<()> {
     let mut checks: Vec<(&str, Vec<(&str, bool)>)> = vec![
         ("SELECT * FROM packages", vec![("package_id", false), ("version", false), ("sha256", true)]),
@@ -201,7 +189,7 @@ fn verify_stored_identities(connection: &Connection) -> StoreResult<()> {
         for values in rows {
             let row = Named { columns: &names, values };
             for (column, sha256) in columns {
-                // A missing column is Python's `KeyError`, caught as a refusal like the rest.
+                // A missing column is a refusal like the rest.
                 if !row.has(column) || !admits(row.get(column)?, *sha256) {
                     return Err(invalid());
                 }
@@ -243,8 +231,8 @@ fn verify_stored_identities(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
-/// `sqlite_state_ownership.verify_authority`: ownership evidence that is complete, canonical
-/// and consistent with the current lock and the mutation history.
+/// Ownership evidence that is complete, canonical and consistent with the current lock and the
+/// mutation history.
 fn verify_state_ownership(connection: &Connection) -> StoreResult<()> {
     if &crate::schema::trigger_identity_of(connection)? != crate::schema::expected_trigger_identity() {
         return Err(schema_identity("Campaign state namespace ownership triggers are invalid"));
@@ -291,7 +279,6 @@ fn verify_state_ownership(connection: &Connection) -> StoreResult<()> {
         if !owner_matches_package_lock(package_ids.iter().map(String::as_str), &namespace, owner.as_deref()) {
             return Err(schema_identity("Campaign state namespace owner conflicts with current lock"));
         }
-        // `_historical_writers`.
         let writers = named_rows(
             connection,
             "SELECT DISTINCT action.package_id FROM mutations AS mutation \
@@ -309,7 +296,6 @@ fn verify_state_ownership(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
-/// `_lock_representation`.
 pub(crate) fn lock_representation(package_lock: &PackageLock) -> String {
     let entries: Vec<Json> = package_lock
         .entries()
@@ -327,7 +313,7 @@ pub(crate) fn lock_representation(package_lock: &PackageLock) -> String {
     dump(&Json::Array(entries))
 }
 
-/// `_read_lock`: an unbound draft has the empty lock; any other campaign its current one.
+/// An unbound draft has the empty lock; any other campaign its current one.
 pub(crate) fn read_lock(connection: &Connection, campaign_id: &str) -> StoreResult<PackageLock> {
     let row: Option<(Value, Value)> = connection
         .query_row(
@@ -344,7 +330,7 @@ pub(crate) fn read_lock(connection: &Connection, campaign_id: &str) -> StoreResu
     Ok(current_lock_record(connection, campaign_id)?.package_lock)
 }
 
-/// `_verify_stored_authority`, part 1 (see the module documentation).
+/// The stored-content verifier (see the module documentation).
 pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
     let integrity: Vec<String> = named_rows(connection, "PRAGMA integrity_check", &[])?
         .1
@@ -357,8 +343,7 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
     if connection.query_row("PRAGMA foreign_key_check", [], |_| Ok(())).optional()?.is_some() {
         return Err(invalid());
     }
-    // Its refusals are its own; a SQLite error escapes, as Python catches only `KeyError`,
-    // `TypeError` and `ValueError` there.
+    // Its refusals are its own; a SQLite error escapes.
     verify_stored_identities(connection)?;
     crate::stored_sessions::verify_session_identities(connection)?;
     crate::recovery::verify_recovery_receipts(connection)?;
@@ -394,7 +379,7 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
             .map(|values| Named { columns: &dependency_columns, values })
             .collect();
         for (order, row) in dependency_rows.iter().enumerate() {
-            if int(row.get("dependency_order")?)? != order as i64 {
+            if stored_int(row.get("dependency_order")?)? != order as i64 {
                 return Err(invalid());
             }
         }
@@ -435,7 +420,7 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
                     && crate::packages::has_only_draft_lifecycle_history(
                         connection,
                         &campaign_id,
-                        int(campaign.get("revision")?)?,
+                        stored_int(campaign.get("revision")?)?,
                     )?
                     && matches!(
                         (campaign.text("lifecycle")?.as_str(), campaign.text("writer")?.as_str()),
@@ -474,7 +459,7 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
             &crate::stored_campaigns::CampaignAuthority {
                 campaign_id: &campaign_id,
                 current_lifecycle: &campaign.text("lifecycle")?,
-                current_revision: int(campaign.get("revision")?)?,
+                current_revision: stored_int(campaign.get("revision")?)?,
                 current_writer: &campaign.text("writer")?,
             },
         )?;

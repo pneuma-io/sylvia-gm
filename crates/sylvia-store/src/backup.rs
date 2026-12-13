@@ -1,7 +1,6 @@
-//! `SQLiteAuthorityStore.backup_database` and its helpers: durably publish one coherent online
-//! copy of the authority in the supported local envelope.
+//! Durably publish one coherent online copy of the authority in the supported local envelope.
 //!
-//! The sequence and every failure code are Python's:
+//! The sequence, whose failure codes the vectors pin:
 //! 1. validate the target envelope;
 //! 2. claim a private temporary file beside it under a write guard;
 //! 3. copy online, then remove prepublication sidecars;
@@ -13,8 +12,8 @@
 //! Any failure cleans up what this operation owns, and the cleanup failures it meets become
 //! supplemental codes.
 //!
-//! For the whole call the caller must exclusively manage the target directory; the guard and
-//! the seal are defence in depth, as in Python.
+//! For the whole call the caller must exclusively manage the target directory; the guard and the
+//! seal are defence in depth.
 
 pub use crate::error::BackupFailure;
 use crate::error::StoreResult;
@@ -25,11 +24,8 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// `_BACKUP_PAGES_PER_STEP`.
 const PAGES_PER_STEP: std::os::raw::c_int = 16;
-/// `_BACKUP_TEMP_ATTEMPTS`.
 const TEMP_ATTEMPTS: usize = 128;
-/// `timeout=30.0`.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub(crate) type Step<T> = Result<T, BackupFailure>;
@@ -38,7 +34,6 @@ fn fail<T>(phase: &str, reason: &str) -> Step<T> {
     Err(BackupFailure::new(phase, reason))
 }
 
-/// `_BackupEnvelope`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Envelope {
     pub(crate) target: PathBuf,
@@ -48,7 +43,6 @@ pub(crate) struct Envelope {
     pub(crate) volume_root: String,
 }
 
-/// `_ClaimedBackupTemporary`.
 pub(crate) struct Claimed {
     pub(crate) path: PathBuf,
     pub(crate) identity: Identity,
@@ -57,17 +51,14 @@ pub(crate) struct Claimed {
     pub(crate) attributes: u32,
 }
 
-/// `os.path.samefile`.
 pub(crate) fn samefile(left: &Path, right: &Path) -> std::io::Result<bool> {
     Ok(stat_identity(left)? == stat_identity(right)?)
 }
 
-/// `os.path.lexists`.
 pub(crate) fn lexists(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
-/// `os.path.normcase(os.path.abspath(path))`.
 pub(crate) fn path_key(path: &Path) -> String {
     let absolute = safe_file::abspath(path).to_string_lossy().into_owned();
     if cfg!(windows) {
@@ -77,7 +68,6 @@ pub(crate) fn path_key(path: &Path) -> String {
     }
 }
 
-/// `Path(...).anchor`.
 pub(crate) fn anchor(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for component in path.components() {
@@ -105,7 +95,7 @@ fn with_name_suffix(path: &Path, suffix: &str) -> PathBuf {
     path.with_file_name(name)
 }
 
-/// `_owned_backup_artifacts`: the temporary and everything SQLite or a lock could add beside it.
+/// The temporary and everything SQLite or a lock could add beside it.
 fn owned_artifacts(temporary: &Path) -> [(PathBuf, &'static str); 5] {
     [
         (temporary.to_path_buf(), "main"),
@@ -126,7 +116,6 @@ impl<'a> Backup<'a> {
         Self { database_path }
     }
 
-    /// `_protected_backup_source_paths`.
     pub(crate) fn protected_source_paths(&self) -> [PathBuf; 6] {
         let source = self.database_path;
         [
@@ -139,10 +128,9 @@ impl<'a> Backup<'a> {
         ]
     }
 
-    /// `backup_database`.
     pub(crate) fn run(&self, target: &Path) -> Result<(), BackupFailure> {
-        // Before the claim there is nothing of ours to clean up, and a failed claim cleans up
-        // after itself, as in Python.
+        // Before the claim there is nothing of ours to clean up, and a failed claim cleans up after
+        // itself.
         let envelope = self.validate_envelope(target, None, None)?;
         let (claimed, guard) = self.claim_temporary(&envelope)?;
         let mut guard = Some(guard);
@@ -204,7 +192,6 @@ impl<'a> Backup<'a> {
         }
     }
 
-    /// `_validate_backup_envelope`.
     fn validate_envelope(
         &self,
         target: &Path,
@@ -291,7 +278,7 @@ impl<'a> Backup<'a> {
         Ok(envelope)
     }
 
-    /// `_backup_path_handle_identity`: the identity through a handle on the name itself.
+    /// The identity through a handle on the name itself.
     fn path_handle_identity(path: &Path) -> std::io::Result<Identity> {
         let handle = safe_file::open_identity_handle(path)?;
         let identity = safe_file::handle_identity(&handle);
@@ -301,7 +288,6 @@ impl<'a> Backup<'a> {
         identity
     }
 
-    /// `_claim_backup_temporary`.
     pub(crate) fn claim_temporary(&self, envelope: &Envelope) -> Step<(Claimed, File)> {
         for _ in 0..TEMP_ATTEMPTS {
             let candidate = temp_candidate(&envelope.target)?;
@@ -391,7 +377,7 @@ impl<'a> Backup<'a> {
         fail("temporary_claim", "collision_limit")
     }
 
-    /// `_copy_online_backup`: page-stepped online copy from a read-only source connection.
+    /// Page-stepped online copy from a read-only source connection.
     fn copy_online(&self, temporary: &Path) -> Step<()> {
         (|| -> Step<()> {
             let as_failure = |phase: &'static str| move |_| BackupFailure::new(phase, "failed");
@@ -417,8 +403,8 @@ impl<'a> Backup<'a> {
                 loop {
                     let step = backup.step(PAGES_PER_STEP).map_err(as_failure("online_copy"))?;
                     let progress = backup.progress();
-                    // Python's progress callback fires `_after_backup_snapshot_started` once,
-                    // after the first OK or DONE step that copied pages.
+                    // The snapshot-started seam fires once, after the first OK or DONE step that
+                    // copied pages.
                     if !hook_fired
                         && matches!(step, StepResult::Done | StepResult::More)
                         && progress.pagecount > progress.remaining
@@ -449,7 +435,6 @@ impl<'a> Backup<'a> {
         })()
     }
 
-    /// `_validate_claimed_backup_temporary`.
     pub(crate) fn validate_claimed(&self, claimed: &Claimed, seal: &File, envelope: &Envelope) -> Step<()> {
         let validation = |_| BackupFailure::new("final_envelope", "temporary_validation_failed");
         let seal_identity = safe_file::handle_identity(seal).map_err(validation)?;
@@ -505,7 +490,6 @@ pub(crate) fn lstat_identity(path: &Path, _metadata: &std::fs::Metadata) -> std:
     stat_identity(path)
 }
 
-/// `_require_supported_backup_attributes`.
 fn require_supported(attributes: u32) -> Step<()> {
     if safe_file::attributes_supported(attributes) {
         Ok(())
@@ -514,7 +498,7 @@ fn require_supported(attributes: u32) -> Step<()> {
     }
 }
 
-/// `_backup_temp_candidate`: `.<name>.backup-<32 hex>.tmp` beside the target.
+/// `.<name>.backup-<32 hex>.tmp` beside the target.
 fn temp_candidate(target: &Path) -> Step<PathBuf> {
     #[cfg(test)]
     if let Some(offered) = backup_fault::next_candidate() {
@@ -530,7 +514,6 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// `_acquire_backup_content_seal`.
 pub(crate) fn acquire_content_seal(claimed: &Claimed) -> Step<File> {
     let seal = safe_file::open_content_seal(&claimed.path)
         .map_err(|_| BackupFailure::new("content_seal_open", "failed"))?;
@@ -547,7 +530,6 @@ pub(crate) fn acquire_content_seal(claimed: &Claimed) -> Step<File> {
     result
 }
 
-/// `_remove_prepublication_sidecars`.
 fn remove_prepublication_sidecars(temporary: &Path) -> Step<()> {
     for (path, role) in &owned_artifacts(temporary)[1..] {
         if lexists(path) && std::fs::remove_file(path).is_err() {
@@ -560,7 +542,6 @@ fn remove_prepublication_sidecars(temporary: &Path) -> Step<()> {
     Ok(())
 }
 
-/// `_require_backup_artifacts_absent`.
 fn require_absent(artifacts: &[(PathBuf, &'static str)], phase: &str) -> Step<()> {
     for (path, role) in artifacts {
         if lexists(path) {
@@ -570,7 +551,7 @@ fn require_absent(artifacts: &[(PathBuf, &'static str)], phase: &str) -> Step<()
     Ok(())
 }
 
-/// `_cleanup_owned_backup`: sidecars in reverse order, then the claimed main file.
+/// Sidecars in reverse order, then the claimed main file.
 pub(crate) fn cleanup_owned(claimed: &Claimed) -> Vec<String> {
     let mut codes = Vec::new();
     for (path, role) in owned_artifacts(&claimed.path)[1..].iter().rev() {
@@ -585,7 +566,7 @@ pub(crate) fn cleanup_owned(claimed: &Claimed) -> Vec<String> {
     codes
 }
 
-/// `_cleanup_claimed_backup_main`: delete the main file through a handle proven to hold it.
+/// Delete the main file through a handle proven to hold it.
 fn cleanup_claimed_main(claimed: &Claimed) -> Vec<String> {
     let mut codes = Vec::new();
     let mut identity_matched = false;
@@ -620,7 +601,7 @@ fn cleanup_claimed_main(claimed: &Claimed) -> Vec<String> {
     codes
 }
 
-/// `_verify_backup_twice`: two independent read-only, immutable verifications.
+/// Two independent read-only, immutable verifications.
 fn verify_twice(temporary: &Path) -> Step<()> {
     let sidecars = &owned_artifacts(temporary)[1..];
     require_absent(sidecars, "verification")?;
@@ -651,7 +632,7 @@ fn verify_twice(temporary: &Path) -> Step<()> {
     Ok(())
 }
 
-/// `_open_backup_verifier`: `file:...?mode=ro&immutable=1`.
+/// Read-only and immutable, so verifying the copy cannot change it.
 fn open_verifier(path: &Path) -> rusqlite::Result<Connection> {
     let connection = Connection::open_with_flags(
         file_uri(path, "mode=ro&immutable=1"),
@@ -676,9 +657,8 @@ fn file_uri(path: &Path, query: &str) -> String {
     format!("{prefix}{encoded}?{query}")
 }
 
-/// `_verify_backup_authority`: the identity of a backup copy, then the stored-content verifiers
-/// Python runs on it: `verify_f5_campaign_authority` from schema 5, the continuity verifier from
-/// schema 9.
+/// The identity of a backup copy, then its stored-content verifiers: the campaign authority
+/// verifier from schema 5, the continuity verifier from schema 9.
 fn verify_backup_authority(connection: &Connection) -> StoreResult<()> {
     #[cfg(test)]
     if backup_fault::unverifiable() {
@@ -698,8 +678,8 @@ fn verify_backup_authority(connection: &Connection) -> StoreResult<()> {
     Ok(())
 }
 
-/// Unit tests' patches of Python's `_backup_temp_candidate` and `_verify_backup_authority`, on
-/// this thread: names offered before the random ones, and a verification that always fails.
+/// Unit-test overrides, on this thread: temporary names offered before the random ones, and a
+/// backup verification that always fails.
 #[cfg(test)]
 pub(crate) mod backup_fault {
     use std::cell::{Cell, RefCell};
@@ -711,7 +691,7 @@ pub(crate) mod backup_fault {
         static BEFORE_DISPOSITION: Cell<Option<fn(&std::path::Path)>> = const { Cell::new(None) };
     }
 
-    /// `_before_backup_main_cleanup_disposition`: runs just before the claimed file is deleted.
+    /// Runs just before the claimed file is deleted.
     #[cfg_attr(not(target_os = "linux"), expect(dead_code, reason = "only the Linux tests swap the name"))]
     pub(crate) fn set_before_main_cleanup_disposition(hook: Option<fn(&std::path::Path)>) {
         BEFORE_DISPOSITION.with(|cell| cell.set(hook));

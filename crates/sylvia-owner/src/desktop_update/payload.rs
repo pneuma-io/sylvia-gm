@@ -1,8 +1,5 @@
-//! `application/desktop_update/payload.py`: the stored artifact is checked again at each
-//! trust boundary instead of trusting a journal label.
-//!
-//! Both functions are ported: `verify_artifact` and `extract_portable`. Extracting an update
-//! never writes to the live copy.
+//! The stored artifact is checked again at each trust boundary instead of trusting a journal
+//! label. Extracting an update never writes to the live copy.
 
 use super::manifest::{bounded_json, payload_path, Manifest, PayloadFile};
 use super::replacement::portable_marker_valid;
@@ -24,12 +21,12 @@ fn prepare_failed() -> CodedError {
     update_error("prepare_failed", "The portable update could not be prepared. The live copy is unchanged.")
 }
 
-/// `extract_portable(artifact, manifest, destination)`: the signed archive's members, each
-/// matched to the signed inventory, into a new folder beside the update; then the portable
-/// marker and both Windows executables are checked, and the artifact once more.
+/// The signed archive's members, each matched to the signed inventory, into a new folder beside
+/// the update; then the portable marker and both Windows executables are checked, and the
+/// artifact once more.
 ///
-/// The archive is read whole into memory for lane 1's ZIP reader; Python streams it from the
-/// file. The artifact is at most `ARTIFACT_LIMIT` (512 MiB).
+/// The archive is read whole into memory for the ZIP reader. The artifact is at most
+/// `ARTIFACT_LIMIT` (512 MiB).
 pub fn extract_portable(artifact: &Path, manifest: &Manifest, destination: &Path) -> CodedResult<PathBuf> {
     if manifest.distribution != "portable" {
         return Err(update_error(
@@ -48,8 +45,8 @@ pub fn extract_portable(artifact: &Path, manifest: &Manifest, destination: &Path
     if u128::from(free) < u128::from(needed) + 16 * 1024 * 1024 {
         return Err(update_error("disk_full", "There is not enough space to prepare the portable update."));
     }
-    // Python's `except (OSError, BadZipFile, RuntimeError, ValueError)`: an `UpdateError`
-    // passes through, anything else is reported as a failed preparation.
+    // An update error passes through; any other file, archive or value failure is reported as a
+    // failed preparation.
     match extract(artifact, manifest, destination, parent, parent_identity) {
         Ok(()) => Ok(destination.to_path_buf()),
         Err(error) if is_update_error(&error) => Err(error),

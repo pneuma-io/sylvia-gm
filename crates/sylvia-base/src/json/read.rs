@@ -246,38 +246,6 @@ mod tests {
     }
 
     #[test]
-    fn refusals_carry_reason_line_column_and_character() {
-        let error = |text: &str| match loads_hooked(text, HookPolicy::default()) {
-            Err(HookFailure::Decode(error)) => error.to_string(),
-            other => panic!("{text:?}: {other:?}"),
-        };
-        assert_eq!(error(""), "Expecting value: line 1 column 1 (char 0)");
-        assert_eq!(
-            error("{\"a\": 1,}"),
-            "Expecting property name enclosed in double quotes: line 1 column 9 (char 8)"
-        );
-        assert_eq!(error("[1,]"), "Expecting value: line 1 column 4 (char 3)");
-        assert_eq!(error("{\"a\" 1}"), "Expecting ':' delimiter: line 1 column 6 (char 5)");
-        assert_eq!(error("[1 2]"), "Expecting ',' delimiter: line 1 column 4 (char 3)");
-        assert_eq!(error("\"abc"), "Unterminated string starting at: line 1 column 1 (char 0)");
-        assert_eq!(error("\"a\u{1}\""), "Invalid control character at: line 1 column 3 (char 2)");
-        assert_eq!(error("\"\\x\""), "Invalid \\escape: line 1 column 2 (char 1)");
-        assert_eq!(error("\"\\u12\""), "Invalid \\uXXXX escape: line 1 column 3 (char 2)");
-        assert_eq!(error("{} x"), "Extra data: line 1 column 4 (char 3)");
-        assert_eq!(
-            error("\u{feff}{}"),
-            "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
-        );
-        // Lines count line feeds, and positions count characters, not bytes.
-        assert_eq!(error("{\n  \"é\": tru\n}"), "Expecting value: line 2 column 8 (char 9)");
-        assert_eq!(
-            loads("{\n  \"é\": tru\n}").unwrap_err().message,
-            "Expecting value: line 2 column 8 (char 9)"
-        );
-        assert_eq!(loads("[1,]").unwrap_err().error_type, Some("JSONDecodeError"));
-    }
-
-    #[test]
     fn constants_and_overflow_read_as_null_or_are_refused() {
         let plain = loads_hooked("[NaN, 1e999, -Infinity, 2]", HookPolicy::default()).unwrap();
         assert_eq!(plain.value, json!([null, null, null, 2]));

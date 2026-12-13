@@ -10057,7 +10057,7 @@
        "id": "tu1"
       }
      },
-     "after": [
+     "before": [
       {
        "method": "item/agentMessage/delta",
        "params": {
