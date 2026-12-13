@@ -2,6 +2,7 @@
 //! question form, provider history projection, prompt, tool evidence and tools. The texts the
 //! model reads live in `builder_texts.json`, so a change to one is a reviewed data change.
 
+pub mod campaign_repair_tools;
 pub mod character_profile_tools;
 pub mod character_tools;
 pub mod content_definition;

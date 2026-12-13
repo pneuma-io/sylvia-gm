@@ -643,6 +643,38 @@
      "additionalProperties": false
     }
    }
+  },
+  "check_campaign_repair": {
+   "type": "function",
+   "function": {
+    "name": "check_campaign_repair",
+    "description": "Check this chat's campaign repair folder as Sylvia would load it: pack the files, admit the campaign and open it. Return passes, or each problem with its file, line, column and JSON path where known. Changes nothing.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    }
+   }
+  },
+  "propose_campaign_repair": {
+   "type": "function",
+   "function": {
+    "name": "propose_campaign_repair",
+    "description": "When the repair folder passes the check, offer it to the player for review with a summary and the rows it changes. Return the check's problems instead when it fails. Changes nothing: only the player's confirmation replaces the campaign, and the original stays restorable.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "summary": {
+       "type": "string",
+       "description": "What was damaged, what the repair changes and why, in plain words for the player."
+      }
+     },
+     "required": [
+      "summary"
+     ],
+     "additionalProperties": false
+    }
+   }
   }
  },
  "dynamic": {},

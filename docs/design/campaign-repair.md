@@ -280,8 +280,8 @@ domain errors' `RulesetDiagnostic`s. The check keeps those diagnostics.
 New tool arguments and replies are serde types parsed at the boundary, following the pattern the
 Simplify lane (#916) publishes:
 
-- `CheckCampaignRepair {}` → `CampaignRepairCheck { status: Passes | Fails, diagnostics: Vec<RepairDiagnostic>, checks_run: Vec<CheckName> }`
-- `ProposeCampaignRepair { summary: String }` → `CampaignRepairProposal { status, diagnostics, change_list: Vec<RepairChange> }`
+- `CheckCampaignRepair {}` → `CampaignRepairCheck { status: Passes | Fails, problems: Vec<ReportedProblem>, checks_run: Vec<CheckStage> }`, each problem at its file, line, column and JSON path where known
+- `ProposeCampaignRepair { summary: String }` → `CampaignRepairProposal { summary, ..CampaignRepairCheck, changes: Vec<RepairChange> }`, where `success` says whether it was proposed and `changes` lists each added, removed or changed row by table and key (with the changed columns)
 - `DropPrivateRecords { rows: Vec<PrivateRecordKey> }` → `DroppedPrivateRecords { dropped: Vec<PrivateRecordKey> }`, then a fresh check
 
 The new owner commands are `start_campaign_repair`, `cancel_campaign_repair`,
@@ -316,7 +316,8 @@ campaign that is locked, and only by the player's confirmation.
 | 2 | The repair copy: unpack, pack and `check_repair_folder` in `sylvia-app/src/campaign_repair.rs`, beside `import_repair.rs`. It comes first because the damaged cases in PR 3 are measured through it. | unchanged folder packs byte-identical; the three acceptance damages fail the check |
 | 3 | Precise diagnostics from archive validation and the stored verifier (section 7), mapped to the folder's file, line and field | each damaged case gives the expected file, line and path; `sessions` unchanged |
 | 4a | Start, cancel and the play lock: `start_campaign_repair` and `cancel_campaign_repair`, and the owner's `writes` mark on campaign-changing methods | owner tests: lock refuses play, cancel unlocks unchanged, restart keeps lock |
-| 4b | The Builder repair chat's tools and instructions: `check_campaign_repair`, `propose_campaign_repair`, `drop_private_records` | agent tests: each tool's typed reply; only a repair chat has them |
+| 4b | The Builder repair chat's tools and instructions: `check_campaign_repair` and `propose_campaign_repair`, with the change list | agent tests: each tool's typed reply and refusals; app tests: the change list and each problem's place |
+| 4c | `drop_private_records`: private-record diagnostics that name the rows, and the drop | store and agent tests: a damaged private row is named; dropping it passes the check |
 | 5 | Review, swap, backup, history entry and restore | fault tests: failure at each swap step leaves the original; stale revision refused; restore round-trips |
 | 6 | Start with a damaged campaign set aside (#920) | store tests: one damaged campaign starts the rest; shared-table damage still refuses with the diagnostic |
 | 7 | The screens: offers on the four entry points and the set-aside card, locked banner, review card, Repair backups | `frontend`, `browser`; real screenshots |
