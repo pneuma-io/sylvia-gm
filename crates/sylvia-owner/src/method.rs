@@ -36,6 +36,14 @@ macro_rules! methods {
                     $(Self::$variant => has!(diagnostics; $($flag)*),)+
                 }
             }
+
+            /// It changes the campaign its `campaign_id` names, or its `session_id`'s campaign,
+            /// so an open Builder repair of that campaign refuses it.
+            pub fn writes(self) -> bool {
+                match self {
+                    $(Self::$variant => has!(writes; $($flag)*),)+
+                }
+            }
         }
     };
 }
@@ -48,6 +56,9 @@ macro_rules! has {
         true
     };
     (diagnostics; diagnostics $($rest:ident)*) => {
+        true
+    };
+    (writes; writes $($rest:ident)*) => {
         true
     };
     ($want:ident; $other:ident $($rest:ident)*) => {
@@ -67,6 +78,8 @@ methods! {
     SendCharacterChatMessage = "send_character_chat_message" [webui diagnostics],
     BuilderChatIndex = "builder_chat_index" [webui diagnostics],
     StartImportRepair = "start_import_repair" [webui diagnostics],
+    StartCampaignRepair = "start_campaign_repair" [diagnostics],
+    CancelCampaignRepair = "cancel_campaign_repair" [diagnostics],
     CreateBuilderChat = "create_builder_chat" [webui diagnostics],
     RenameBuilderChat = "rename_builder_chat" [webui diagnostics],
     DeleteBuilderChat = "delete_builder_chat" [webui diagnostics],
@@ -79,20 +92,20 @@ methods! {
     CampaignPanels = "campaign_panels" [webui diagnostics],
     ActionSequence = "action_sequence" [webui diagnostics],
     ComposeActionSequence = "compose_action_sequence" [webui diagnostics],
-    ExecuteActionSequence = "execute_action_sequence" [webui diagnostics],
+    ExecuteActionSequence = "execute_action_sequence" [webui diagnostics writes],
     PlayerActionAvailability = "player_action_availability" [webui diagnostics],
-    ExecutePlayerAction = "execute_player_action" [webui diagnostics],
+    ExecutePlayerAction = "execute_player_action" [webui diagnostics writes],
     PreviewPlayerAction = "preview_player_action" [webui diagnostics],
-    ExecutePanelAction = "execute_panel_action" [webui diagnostics],
+    ExecutePanelAction = "execute_panel_action" [webui diagnostics writes],
     PanelActionReceipt = "panel_action_receipt" [webui diagnostics],
     PreviewPanelAction = "preview_panel_action" [webui diagnostics],
-    AppendCampaignSequel = "append_campaign_sequel" [webui diagnostics],
+    AppendCampaignSequel = "append_campaign_sequel" [webui diagnostics writes],
     CampaignSequelContext = "campaign_sequel_context" [webui diagnostics],
     PreviewCampaignSequel = "preview_campaign_sequel" [webui diagnostics],
     PackageCandidates = "package_candidates" [webui diagnostics],
     CampaignRulesUpdateOptions = "campaign_rules_update_options" [webui],
     PreviewCampaignRulesUpdate = "preview_campaign_rules_update" [webui],
-    AdoptCampaignRulesUpdate = "adopt_campaign_rules_update" [webui],
+    AdoptCampaignRulesUpdate = "adopt_campaign_rules_update" [webui writes],
     InspectPackageCandidate = "inspect_package_candidate" [webui diagnostics],
     PackageCandidateText = "package_candidate_text" [webui diagnostics],
     ComparePackageCandidates = "compare_package_candidates" [webui diagnostics],
@@ -113,19 +126,19 @@ methods! {
     RemoveProviderSettings = "remove_provider_settings" [webui diagnostics],
     SetDefaultModel = "set_default_model" [webui diagnostics],
     SetChatDefaults = "set_chat_defaults" [webui diagnostics],
-    SwitchSessionModel = "switch_session_model" [webui diagnostics],
-    SwitchSessionReasoning = "switch_session_reasoning" [webui diagnostics],
-    SwitchSessionSpeed = "switch_session_speed" [webui diagnostics],
+    SwitchSessionModel = "switch_session_model" [webui diagnostics writes],
+    SwitchSessionReasoning = "switch_session_reasoning" [webui diagnostics writes],
+    SwitchSessionSpeed = "switch_session_speed" [webui diagnostics writes],
     InspectProviderThinking = "inspect_provider_thinking" [webui diagnostics],
     SessionContext = "session_context" [webui diagnostics],
     SessionHistoryPage = "session_history_page" [webui diagnostics],
     IngestBuilderSources = "ingest_builder_sources" [diagnostics],
-    SteerSession = "steer_session" [webui diagnostics],
-    SubmitSessionInput = "submit_session_input" [webui diagnostics],
+    SteerSession = "steer_session" [webui diagnostics writes],
+    SubmitSessionInput = "submit_session_input" [webui diagnostics writes],
     InterruptStream = "interrupt_stream" [webui diagnostics],
     InterruptProviderStream = "interrupt_provider_stream" [webui diagnostics],
     RetryableInterruption = "retryable_interruption" [webui diagnostics],
-    ManualRetrySession = "manual_retry_session" [webui diagnostics],
+    ManualRetrySession = "manual_retry_session" [webui diagnostics writes],
     DisconnectStream = "disconnect_stream" [webui diagnostics],
     DisconnectProviderStream = "disconnect_provider_stream" [webui diagnostics],
     StreamHeartbeat = "stream_heartbeat" [webui diagnostics],
@@ -147,23 +160,23 @@ methods! {
     StartGuidedCreationSubflow = "start_guided_creation_subflow" [webui diagnostics],
     ReturnGuidedCreationSubflow = "return_guided_creation_subflow" [webui diagnostics],
     ConfirmNewCampaign = "confirm_new_campaign" [webui diagnostics],
-    BeginCampaignConstruction = "begin_campaign_construction" [webui diagnostics],
-    CompleteCampaignConstruction = "complete_campaign_construction" [diagnostics],
-    FinalizeCampaignConstruction = "finalize_campaign_construction" [webui diagnostics],
-    StartDmSession = "start_dm_session" [webui diagnostics],
+    BeginCampaignConstruction = "begin_campaign_construction" [webui diagnostics writes],
+    CompleteCampaignConstruction = "complete_campaign_construction" [diagnostics writes],
+    FinalizeCampaignConstruction = "finalize_campaign_construction" [webui diagnostics writes],
+    StartDmSession = "start_dm_session" [webui diagnostics writes],
     Catalog = "catalog" [webui diagnostics],
-    ExecuteAction = "execute_action" [diagnostics],
-    ResolveMechanicsChoice = "resolve_mechanics_choice" [webui diagnostics],
-    OpenTurn = "open_turn" [diagnostics],
-    CompleteTurn = "complete_turn" [diagnostics],
-    StopAgentSession = "stop_agent_session" [webui diagnostics],
-    ResumeAgentSession = "resume_agent_session" [webui diagnostics],
-    RenameCampaign = "rename_campaign" [webui diagnostics],
+    ExecuteAction = "execute_action" [diagnostics writes],
+    ResolveMechanicsChoice = "resolve_mechanics_choice" [webui diagnostics writes],
+    OpenTurn = "open_turn" [diagnostics writes],
+    CompleteTurn = "complete_turn" [diagnostics writes],
+    StopAgentSession = "stop_agent_session" [webui diagnostics writes],
+    ResumeAgentSession = "resume_agent_session" [webui diagnostics writes],
+    RenameCampaign = "rename_campaign" [webui diagnostics writes],
     ArchiveCampaign = "archive_campaign" [webui diagnostics],
     RestoreArchivedCampaign = "restore_archived_campaign" [webui diagnostics],
-    TrashCampaign = "trash_campaign" [webui diagnostics],
-    RestoreTrashedCampaign = "restore_trashed_campaign" [webui diagnostics],
-    PurgeCampaign = "purge_campaign" [webui diagnostics],
+    TrashCampaign = "trash_campaign" [webui diagnostics writes],
+    RestoreTrashedCampaign = "restore_trashed_campaign" [webui diagnostics writes],
+    PurgeCampaign = "purge_campaign" [webui diagnostics writes],
     BackupDatabase = "backup_database" [diagnostics],
     ExportCampaignPlanFile = "export_campaign_plan_file" [diagnostics],
     ExportPackageCandidate = "export_package_candidate" [diagnostics],
@@ -173,7 +186,7 @@ methods! {
     RecoverCampaign = "recover_campaign" [diagnostics],
     RecoverCampaignFile = "recover_campaign_file" [diagnostics],
     OnePromptBuildStatus = "one_prompt_build_status" [webui],
-    AdoptProposedCharacters = "adopt_proposed_characters" [webui diagnostics],
+    AdoptProposedCharacters = "adopt_proposed_characters" [webui diagnostics writes],
     // Not a request: the operation client faults are recorded under. A request for it is
     // unsupported.
     Renderer = "renderer" [diagnostics],
