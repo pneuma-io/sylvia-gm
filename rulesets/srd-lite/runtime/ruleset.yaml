@@ -105597,6 +105597,398 @@ tools:
       required: false
       default: ''
     - param_lasting_state_f791c68f01bb49c8
+  measure_srd_action_fact_point:
+    description: One fact between a creature on the map and a point, measured as the package's own
+      checks measure it. Exports _mf_value, or null with _mf_reason. Every check that would refuse
+      (a point off the map or in no lit zone) answers null with a reason instead.
+    effects:
+    - set:
+        field: _mf_value
+        value: null
+    - set:
+        field: _mf_reason
+        value: '''This scene has no map; give it from the fiction.'''
+    - set:
+        field: _mf_point_body
+        value: null
+    - set:
+        field: _mf_point_count
+        value: 0
+    - set:
+        field: _mf_reason
+        value: '''Outside a fight the map is not kept current; give it from the fiction.'''
+      condition: lasting_state.spatial_scene != null and combat.encounter_active != true
+    - condition: lasting_state.spatial_scene != null and lasting_state.has_magic_jar_sources != true and combat.encounter_active
+        == true
+      on_true:
+      - set:
+          field: _mf_point_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _mf_point_bodies
+          as: _mf_point_candidate
+          do:
+          - condition: _mf_point_candidate.active == true and point_from != '' and (_mf_point_candidate.id == point_from
+              or _mf_point_candidate.metadata.participant_ref == point_from)
+            on_true:
+            - set:
+                field: _mf_point_body
+                value: _mf_point_candidate
+            - set:
+                field: _mf_point_count
+                value: _mf_point_count + 1
+      - set:
+          field: _mf_reason
+          value: '''A creature it involves has no single place on the map; give it from the fiction.'''
+    - set:
+        field: _mf_placed
+        value: _mf_point_count == 1
+    - condition: _mf_placed == true
+      on_true:
+      - set:
+          field: _mf_placed
+          value: lasting_state.spatial_scene.map.grid.unit == 'ft' and _mf_point_body.metadata.plane != null
+      - set:
+          field: _mf_reason
+          value: '''The creature has no plane recorded on the map; give it from the fiction.'''
+    - condition: _mf_placed == true
+      on_true:
+      - set:
+          field: _mf_placed
+          value: len(point) == 3
+      - set:
+          field: _mf_reason
+          value: '''No point is given for it; give it from the fiction.'''
+    - condition: _mf_placed == true
+      on_true:
+      - set:
+          field: _mf_placed
+          value: point[0] >= lasting_state.spatial_scene.map.bounds.min[0] and point[0] <= lasting_state.spatial_scene.map.bounds.max[0]
+            and point[1] >= lasting_state.spatial_scene.map.bounds.min[1] and point[1] <= lasting_state.spatial_scene.map.bounds.max[1]
+            and point[2] >= lasting_state.spatial_scene.map.bounds.min[2] and point[2] <= lasting_state.spatial_scene.map.bounds.max[2]
+      - set:
+          field: _mf_reason
+          value: '''The point is outside the map; give it from the fiction.'''
+    - condition: _mf_placed == true
+      on_true:
+      - set:
+          field: _mf_point_plane
+          value: _mf_point_body.metadata.plane
+      - set:
+          field: _mf_point_planes
+          value: []
+      - set:
+          field: _mf_point_lights
+          value: []
+      - set:
+          field: _mf_point_zones
+          value: lasting_state.spatial_scene.zones
+      - for_each:
+          collection: _mf_point_zones
+          as: _mf_point_zone
+          do:
+          - condition: _mf_point_zone.metadata.active != false and _mf_point_zone.metadata.lighting != null
+            on_true:
+            - call: srd_information_segment_interval
+              params:
+                start: '{point}'
+                end: '{point}'
+                volume: '{_mf_point_zone.shape}'
+              export_context:
+                _segment_hit: _segment_hit
+            - condition: _segment_hit == true
+              on_true:
+              - list_push:
+                  list: _mf_point_planes
+                  value: _mf_point_zone.metadata.plane
+                condition: _mf_point_zone.metadata.plane not in _mf_point_planes
+              - list_push:
+                  list: _mf_point_lights
+                  value: _mf_point_zone.metadata.lighting
+                condition: _mf_point_zone.metadata.plane == _mf_point_plane and _mf_point_zone.metadata.lighting
+                  not in _mf_point_lights
+      - condition: point_fact == 'point_same_plane'
+        on_true:
+        - set:
+            field: _mf_placed
+            value: false
+        - set:
+            field: _mf_value
+            value: _mf_point_plane in _mf_point_planes
+          condition: len(_mf_point_planes) > 0
+        - set:
+            field: _mf_reason
+            value: null
+          condition: len(_mf_point_planes) > 0
+        - set:
+            field: _mf_reason
+            value: '''No zone on the map holds this point; give it from the fiction.'''
+          condition: len(_mf_point_planes) == 0
+      - condition: point_fact == 'point_sight' or point_fact == 'point_light'
+        on_true:
+        - set:
+            field: _mf_placed
+            value: len(_mf_point_lights) == 1
+        - set:
+            field: _mf_reason
+            value: '''No zone lights this point; give it from the fiction.'''
+          condition: len(_mf_point_lights) == 0
+        - set:
+            field: _mf_reason
+            value: '''Zones disagree on the light at this point; give it from the fiction.'''
+          condition: len(_mf_point_lights) > 1
+    - condition: _mf_placed == true
+      on_true:
+      - set:
+          field: _mf_reason
+          value: null
+      - condition: point_fact == 'point_distance'
+        on_true:
+        - set:
+            field: _mf_point_grid_bodies
+            value:
+            - _mf_point_body
+        - call: measure_srd_point_grid_distance
+          params:
+            bodies: '{_mf_point_grid_bodies}'
+            point: '{point}'
+          export_context:
+            _mf_value: _grid_distance
+      - condition: point_fact == 'point_clear_path'
+        on_true:
+        - set:
+            field: _mf_point_supported
+            value: _mf_point_body.footprint.kind == 'box' or _mf_point_body.footprint.kind == 'circle'
+        - set:
+            field: _mf_reason
+            value: '''The creature has no supported footprint on the map; give it from the fiction.'''
+          condition: _mf_point_supported != true
+        - condition: _mf_point_supported == true
+          on_true:
+          - set:
+              field: _mf_point_near_z
+              value: max(_mf_point_body.position[2], min(point[2], _mf_point_body.position[2] + _mf_point_body.height))
+          - condition: _mf_point_body.footprint.kind == 'box'
+            on_true:
+            - set:
+                field: _mf_point_near_x
+                value: max(_mf_point_body.position[0] - _mf_point_body.footprint.half_extents[0], min(point[0],
+                  _mf_point_body.position[0] + _mf_point_body.footprint.half_extents[0]))
+            - set:
+                field: _mf_point_near_y
+                value: max(_mf_point_body.position[1] - _mf_point_body.footprint.half_extents[1], min(point[1],
+                  _mf_point_body.position[1] + _mf_point_body.footprint.half_extents[1]))
+            on_false:
+            - set:
+                field: _mf_point_dx
+                value: point[0] - _mf_point_body.position[0]
+            - set:
+                field: _mf_point_dy
+                value: point[1] - _mf_point_body.position[1]
+            - set:
+                field: _mf_point_radial
+                value: (_mf_point_dx ** 2 + _mf_point_dy ** 2) ** 0.5
+            - set:
+                field: _mf_point_fraction
+                value: 1
+            - set:
+                field: _mf_point_fraction
+                value: _mf_point_body.footprint.radius * _mf_point_radial ** -1
+              condition: _mf_point_radial > _mf_point_body.footprint.radius
+            - set:
+                field: _mf_point_near_x
+                value: _mf_point_body.position[0] + _mf_point_dx * _mf_point_fraction
+            - set:
+                field: _mf_point_near_y
+                value: _mf_point_body.position[1] + _mf_point_dy * _mf_point_fraction
+          - set:
+              field: _mf_point_near
+              value:
+              - _mf_point_near_x
+              - _mf_point_near_y
+              - _mf_point_near_z
+          - call: srd_information_barriers
+            params:
+              start: '{_mf_point_near}'
+              end: '{point}'
+              plane: '{_mf_point_plane}'
+              rule: solid
+            export_context:
+              _information_blocked: _information_blocked
+          - set:
+              field: _mf_value
+              value: _information_blocked != true
+      - condition: point_fact == 'point_sight' or point_fact == 'point_light'
+        on_true:
+        - call: resolve_srd_illumination_point_sight
+          params:
+            observer_state: '{point_from}'
+            point: '{point}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _illumination_point_can_see: _illumination_point_can_see
+            _illumination_point_lighting: _illumination_point_lighting
+        - set:
+            field: _mf_value
+            value: _illumination_point_can_see == true
+          condition: point_fact == 'point_sight'
+        - set:
+            field: _mf_value
+            value: _illumination_point_lighting
+          condition: point_fact == 'point_light'
+      - condition: point_fact == 'space_free'
+        on_true:
+        - set:
+            field: _mf_space_spell
+            value: point_with.spell
+        - set:
+            field: _mf_space_height
+            value: point_with.created_actor_height
+        - set:
+            field: _mf_space_half
+            value: null
+        - condition: _mf_space_spell != null and _mf_space_spell in definitions.spells
+          on_true:
+          - set:
+              field: _mf_space_rank
+              value: definitions.spells[_mf_space_spell].size_rank
+          - set:
+              field: _mf_space_half
+              value: 1.25
+            condition: _mf_space_rank == 0
+          - set:
+              field: _mf_space_half
+              value: 2.5
+            condition: _mf_space_rank == 1 or _mf_space_rank == 2
+          - set:
+              field: _mf_space_half
+              value: 5
+            condition: _mf_space_rank == 3
+          - set:
+              field: _mf_space_half
+              value: 7.5
+            condition: _mf_space_rank == 4
+          - set:
+              field: _mf_space_half
+              value: 10
+            condition: _mf_space_rank == 5
+        - set:
+            field: _mf_space_known
+            value: _mf_space_half != null and _mf_space_height != null and _mf_space_height > 0
+        - set:
+            field: _mf_reason
+            value: '''The created creature has no known size or height here; give it from the fiction.'''
+          condition: _mf_space_known != true
+        - condition: _mf_space_known == true
+          on_true:
+          - set:
+              field: _mf_value
+              value: point[0] - _mf_space_half >= lasting_state.spatial_scene.map.bounds.min[0] and point[0] + _mf_space_half
+                <= lasting_state.spatial_scene.map.bounds.max[0] and point[1] - _mf_space_half >= lasting_state.spatial_scene.map.bounds.min[1]
+                and point[1] + _mf_space_half <= lasting_state.spatial_scene.map.bounds.max[1] and point[2] >= lasting_state.spatial_scene.map.bounds.min[2]
+                and point[2] + _mf_space_height <= lasting_state.spatial_scene.map.bounds.max[2]
+          - condition: _mf_value == true
+            on_true:
+            - set:
+                field: _mf_space_map
+                value: lasting_state.spatial_scene.map.id
+            - set:
+                field: _mf_space_probe
+                value:
+                  id: '''sylvia_space_free_probe'''
+                  map_id: _mf_space_map
+                  position: point
+                  footprint:
+                    kind: '''box'''
+                    half_extents:
+                    - _mf_space_half
+                    - _mf_space_half
+                  height: _mf_space_height
+                  facing:
+                  - 1
+                  - 0
+                  active: true
+                  movement: '''blocking'''
+                  visibility: '''opaque'''
+                  metadata:
+                    plane: _mf_point_plane
+            - set:
+                field: _mf_space_rows
+                value: lasting_state.spatial_scene.entities
+            - list_push:
+                list: _mf_space_rows
+                value: _mf_space_probe
+            - set:
+                field: lasting_state.spatial_scene.entities
+                value: _mf_space_rows
+            - set:
+                field: lasting_state.spatial_scene.map.revision
+                value: lasting_state.spatial_scene.map.revision + 1
+            - spatial_query:
+                scene: state.spatial_scene
+                operation: snapshot
+              store_as: _mf_space_snapshot
+            - set:
+                field: _mf_space_material
+                value: _mf_point_plane == 'material'
+            - spatial_query:
+                scene: state.spatial_scene
+                operation: placement
+                snapshot: '{_mf_space_snapshot}'
+                query:
+                  map_id: '{_mf_space_map}'
+                  moving_entity_id: sylvia_space_free_probe
+                  origin: '{point}'
+                  exclude_entity_ids: []
+                  metadata_filter:
+                    key: plane
+                    value: '{_mf_point_plane}'
+                    missing_matches: '{_mf_space_material}'
+                  max_candidates: 10000
+              store_as: _mf_space_placement
+            - set:
+                field: _mf_value
+                value: _mf_space_placement.found == true and _mf_space_placement.distance == 0
+            - condition: _mf_space_placement.supported != true
+              on_true:
+              - set:
+                  field: _mf_value
+                  value: null
+              - set:
+                  field: _mf_reason
+                  value: '''The map cannot place this creature exactly; give it from the fiction.'''
+      - condition: point_fact != 'point_distance' and point_fact != 'point_clear_path' and point_fact != 'point_sight'
+          and point_fact != 'point_light' and point_fact != 'space_free'
+        on_true:
+        - set:
+            field: _mf_value
+            value: null
+        - set:
+            field: _mf_reason
+            value: '''Sylvia does not measure this fact at a point; give it from the fiction.'''
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: point_fact
+      type: string
+    - name: point_from
+      type: string
+      required: false
+      default: ''
+    - name: point
+      type: array
+      required: false
+      default: []
+      max_items: 3
+      items:
+        type: number
+    - name: point_with
+      type: object
+      required: false
+      default: {}
+      description: The inputs the fact passes along (`with`), such as the spell and the created creature's height.
+    - param_lasting_state_f791c68f01bb49c8
   measure_srd_action_facts:
     effects:
     - set:
@@ -105727,101 +106119,129 @@ tools:
                       field: _mf_reason
                       value: null
               on_false:
-                - condition: _mf_aggregate == null
+                - condition: _mf_fact == 'point_distance' or _mf_fact == 'point_clear_path' or _mf_fact == 'point_sight'
+                    or _mf_fact == 'point_light' or _mf_fact == 'point_same_plane' or _mf_fact == 'space_free'
                   on_true:
                   - set:
-                      field: _mf_side_to
+                      field: _mf_point
                       value: _mf_request['to']
                   - set:
-                      field: _mf_side_to
-                      value: ''''''
-                    condition: _mf_side_to == null
-                  - call: measure_srd_action_fact_pair
+                      field: _mf_point
+                      value: []
+                    condition: _mf_point == null
+                  - set:
+                      field: _mf_point_with
+                      value: {}
+                  - set:
+                      field: _mf_point_with
+                      value: _mf_request['with']
+                    condition: '''with'' in _mf_request and _mf_request[''with''] != null'
+                  - call: measure_srd_action_fact_point
                     params:
-                      pair_fact: '{_mf_fact}'
-                      pair_from: '{_mf_side_from}'
-                      pair_to: '{_mf_side_to}'
+                      point_fact: '{_mf_fact}'
+                      point_from: '{_mf_side_from}'
+                      point: '{_mf_point}'
+                      point_with: '{_mf_point_with}'
                       lasting_state: '{_lasting_state_id}'
                     export_context:
                       _mf_value: _mf_value
                       _mf_reason: _mf_reason
                   on_false:
-                  - set:
-                      field: _mf_list
-                      value: _mf_request['to']
-                  - set:
-                      field: _mf_value
-                      value: null
-                  - set:
-                      field: _mf_reason
-                      value: '''No creatures are listed for it; give it from the fiction.'''
-                  - condition: _mf_list != null and len(_mf_list) > 0
+                  - condition: _mf_aggregate == null
                     on_true:
                     - set:
-                        field: _mf_known
-                        value: true
+                        field: _mf_side_to
+                        value: _mf_request['to']
                     - set:
-                        field: _mf_values
-                        value: []
+                        field: _mf_side_to
+                        value: ''''''
+                      condition: _mf_side_to == null
+                    - call: measure_srd_action_fact_pair
+                      params:
+                        pair_fact: '{_mf_fact}'
+                        pair_from: '{_mf_side_from}'
+                        pair_to: '{_mf_side_to}'
+                        lasting_state: '{_lasting_state_id}'
+                      export_context:
+                        _mf_value: _mf_value
+                        _mf_reason: _mf_reason
+                    on_false:
                     - set:
-                        field: _mf_kept
-                        value: []
-                    - for_each:
-                        collection: _mf_list
-                        as: _mf_member
-                        do:
-                        - call: measure_srd_action_fact_pair
-                          params:
-                            pair_fact: '{_mf_fact}'
-                            pair_from: '{_mf_side_from}'
-                            pair_to: '{_mf_member}'
-                            lasting_state: '{_lasting_state_id}'
-                          export_context:
-                            _mf_item_value: _mf_value
-                            _mf_item_reason: _mf_reason
-                        - condition: _mf_item_value == null
-                          on_true:
-                          - set:
-                              field: _mf_known
-                              value: false
-                          - set:
-                              field: _mf_reason
-                              value: _mf_item_reason
-                          on_false:
-                          - list_push:
-                              list: _mf_values
-                              value: _mf_item_value
-                          - condition: _mf_aggregate == 'all' or _mf_aggregate == 'any' or _mf_aggregate == 'filter'
-                            on_true:
-                            - list_push:
-                                list: _mf_kept
-                                value: _mf_member
-                              condition: _mf_item_value == true
-                    - condition: _mf_known == true
+                        field: _mf_list
+                        value: _mf_request['to']
+                    - set:
+                        field: _mf_value
+                        value: null
+                    - set:
+                        field: _mf_reason
+                        value: '''No creatures are listed for it; give it from the fiction.'''
+                    - condition: _mf_list != null and len(_mf_list) > 0
                       on_true:
                       - set:
-                          field: _mf_reason
-                          value: null
+                          field: _mf_known
+                          value: true
                       - set:
-                          field: _mf_value
-                          value: max(_mf_values)
-                        condition: _mf_aggregate == 'max'
+                          field: _mf_values
+                          value: []
                       - set:
-                          field: _mf_value
-                          value: min(_mf_values)
-                        condition: _mf_aggregate == 'min'
-                      - set:
-                          field: _mf_value
-                          value: len(_mf_kept) == len(_mf_list)
-                        condition: _mf_aggregate == 'all'
-                      - set:
-                          field: _mf_value
-                          value: len(_mf_kept) > 0
-                        condition: _mf_aggregate == 'any'
-                      - set:
-                          field: _mf_value
-                          value: _mf_kept
-                        condition: _mf_aggregate == 'filter'
+                          field: _mf_kept
+                          value: []
+                      - for_each:
+                          collection: _mf_list
+                          as: _mf_member
+                          do:
+                          - call: measure_srd_action_fact_pair
+                            params:
+                              pair_fact: '{_mf_fact}'
+                              pair_from: '{_mf_side_from}'
+                              pair_to: '{_mf_member}'
+                              lasting_state: '{_lasting_state_id}'
+                            export_context:
+                              _mf_item_value: _mf_value
+                              _mf_item_reason: _mf_reason
+                          - condition: _mf_item_value == null
+                            on_true:
+                            - set:
+                                field: _mf_known
+                                value: false
+                            - set:
+                                field: _mf_reason
+                                value: _mf_item_reason
+                            on_false:
+                            - list_push:
+                                list: _mf_values
+                                value: _mf_item_value
+                            - condition: _mf_aggregate == 'all' or _mf_aggregate == 'any' or _mf_aggregate == 'filter'
+                              on_true:
+                              - list_push:
+                                  list: _mf_kept
+                                  value: _mf_member
+                                condition: _mf_item_value == true
+                      - condition: _mf_known == true
+                        on_true:
+                        - set:
+                            field: _mf_reason
+                            value: null
+                        - set:
+                            field: _mf_value
+                            value: max(_mf_values)
+                          condition: _mf_aggregate == 'max'
+                        - set:
+                            field: _mf_value
+                            value: min(_mf_values)
+                          condition: _mf_aggregate == 'min'
+                        - set:
+                            field: _mf_value
+                            value: len(_mf_kept) == len(_mf_list)
+                          condition: _mf_aggregate == 'all'
+                        - set:
+                            field: _mf_value
+                            value: len(_mf_kept) > 0
+                          condition: _mf_aggregate == 'any'
+                        - set:
+                            field: _mf_value
+                            value: _mf_kept
+                          condition: _mf_aggregate == 'filter'
         - list_push:
             list: _mf_facts
             value:
