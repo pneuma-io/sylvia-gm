@@ -91,6 +91,7 @@ str_enum! {
 pub enum LabelledEntry {
     AdminOverride(AdminOverrideEntry),
     BuilderRepair(BuilderRepairEntry),
+    RepairRestored(RepairRestoredEntry),
 }
 
 /// A saved campaign repaired by Builder on a copy.
@@ -100,6 +101,17 @@ pub struct BuilderRepairEntry {
     pub backup_id: String,
     pub changed_files: Vec<String>,
 }
+
+/// A campaign put back to the backup made before a Builder repair. `backup_id` is the backup
+/// restored; `new_backup_id` is the backup of the version it replaced, taken first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RepairRestoredEntry {
+    pub backup_id: String,
+    pub new_backup_id: String,
+}
+
+/// The history line of a restored repair backup.
+pub const REPAIR_RESTORED_LINE: &str = "Restored from the backup made before a Builder repair";
 
 /// The session message content: `{"kind": "labelled_entry", "label": ..., ...}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -151,6 +163,7 @@ impl LabelledEntry {
                 )
             }
             Self::BuilderRepair(entry) => format!("Repaired with Builder: {}", entry.summary),
+            Self::RepairRestored(_) => REPAIR_RESTORED_LINE.to_owned(),
         }
     }
 }

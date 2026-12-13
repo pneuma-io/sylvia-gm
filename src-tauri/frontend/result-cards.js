@@ -919,7 +919,8 @@
     '15 4l-2.2 2.2-2-.6-.6-2L12.4 1.4A4 4 0 0 0 11 1z"/></svg>';
 
   /**
-   * A labelled entry in the chat: a GM admin override (applied or refused) or a Builder repair.
+   * A labelled entry in the chat: a GM admin override (applied or refused), a Builder repair, or a
+   * campaign restored from the backup made before a Builder repair.
    * The words come from the saved entry, so the card says only what the change did.
    * @param {JsonRecord} content
    * @param {string} key
@@ -930,6 +931,13 @@
         `<div class="story-card labelled-entry builder-repair" role="note"${key}>` +
         `<div class="labelled-entry-header">${WRENCH_MARK}<span>Repaired with Builder</span></div>` +
         `<div class="labelled-entry-reason">${escapeHtml(content.summary || '')}</div></div>`
+      );
+    }
+    if (content?.label === 'repair_restored') {
+      return (
+        `<div class="story-card labelled-entry builder-repair" role="note"${key}>` +
+        `<div class="labelled-entry-header">${WRENCH_MARK}` +
+        `<span>Restored from the backup made before a Builder repair</span></div></div>`
       );
     }
     if (content?.label !== 'admin_override') return '';

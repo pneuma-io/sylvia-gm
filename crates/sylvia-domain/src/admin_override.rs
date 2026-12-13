@@ -122,7 +122,7 @@ pub fn value_words(value: &Json) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session::{BuilderRepairEntry, LabelledEntry, LabelledEntryContent};
+    use crate::session::{BuilderRepairEntry, LabelledEntry, LabelledEntryContent, RepairRestoredEntry};
     use serde_json::json;
 
     #[test]
@@ -158,6 +158,14 @@ mod tests {
         assert_eq!(saved["label"], "builder_repair");
         assert_eq!(LabelledEntryContent::read(&saved), Some(content));
         assert_eq!(LabelledEntryContent::read(&json!({"kind": "campaign_start"})), None);
+        let restored = LabelledEntryContent::new(LabelledEntry::RepairRestored(RepairRestoredEntry {
+            backup_id: "backup-1".into(),
+            new_backup_id: "backup-2".into(),
+        }));
+        let saved = restored.to_json();
+        assert_eq!(saved["label"], "repair_restored");
+        assert_eq!(LabelledEntryContent::read(&saved), Some(restored.clone()));
+        assert_eq!(restored.entry.line(), "Restored from the backup made before a Builder repair");
     }
 
     #[test]
