@@ -392,6 +392,11 @@ pub(crate) fn check(root: &Path) -> Result<()> {
     println!("SRD Lite tool schemas match their runtime parameters");
     contract_inputs(root)?;
     println!("SRD Lite argument contracts name only inputs their tools declare");
+    let problems = contract_fact_sides(&read_json(&root.join(PRIMARY_RECORD))?);
+    if !problems.is_empty() {
+        fail!("SRD Lite spells can't give what their facts are measured from:\n{}", problems.join("\n"));
+    }
+    println!("each SRD Lite spell that may give a fact can give exactly what it's measured from");
     guarantees_declared(root)?;
     println!("SRD Lite's runtime declares action_guarantees");
     let catalogue = read_json(&root.join(SPELL_CATALOGUE))?;
@@ -444,6 +449,77 @@ fn contract_inputs(root: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The names a fact side or contract list gives: one name, or a list of them.
+fn named(value: &Value) -> Vec<String> {
+    match value {
+        Value::String(name) => vec![name.clone()],
+        Value::Array(names) => names.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The catalogue check of the facts (docs/design/map-facts-and-map-casting.md, section 6), for
+/// every tool with an argument contract. A value whose own list names a fact input (its family
+/// reads it) can give what the fact is measured from: a side naming one input, and each `with`
+/// input, is allowed, and a side naming several (a spell's own origin among `environment_origin`
+/// and the rest) allows exactly one. Every other value, including one that sees the fact only
+/// through the `common` set, allows at most one of a listed side's inputs, so a call never gives
+/// two and leaves the fact ambiguous.
+fn contract_fact_sides(record: &Value) -> Vec<String> {
+    let mut problems = Vec::new();
+    for tool in record["tools"].as_array().into_iter().flatten() {
+        let schema = &tool["input_schema"];
+        let Some(contract) = schema.get("x-sylvia-gm-argument-contracts").filter(|value| value.is_object())
+        else {
+            continue;
+        };
+        let common = named(&contract["common"]);
+        let selector = contract["selector"].as_str().unwrap_or_default();
+        // An input no contract list names is outside the contract: any value may give it.
+        let mut contracted = common.clone();
+        for own in contract["by_value"].as_object().into_iter().flat_map(|map| map.values()) {
+            contracted.extend(named(own));
+        }
+        let properties = schema["properties"].as_object().cloned().unwrap_or_default();
+        for (input, child) in &properties {
+            let Some(fact) = child.get("x-sylvia-gm-fact").filter(|fact| fact.is_object()) else { continue };
+            for (value, own) in contract["by_value"].as_object().into_iter().flatten() {
+                let own = named(own);
+                let allows = |name: &str| {
+                    name == selector
+                        || !contracted.iter().any(|known| known == name)
+                        || common.iter().chain(&own).any(|known| known == name)
+                };
+                let reads = own.iter().any(|known| known == input);
+                let label = format!("{value}: {}.{input}", tool["name"].as_str().unwrap_or_default());
+                for side in ["from", "to"] {
+                    let listed = named(&fact[side]);
+                    let allowed: Vec<&str> =
+                        listed.iter().map(String::as_str).filter(|name| allows(name)).collect();
+                    let wrong = match (reads, fact[side].is_array()) {
+                        (true, _) => !listed.is_empty() && allowed.len() != 1,
+                        (false, true) => allowed.len() > 1,
+                        (false, false) => false,
+                    };
+                    if wrong {
+                        let allowed =
+                            if allowed.is_empty() { "none of them".to_owned() } else { allowed.join(", ") };
+                        problems.push(format!(
+                            "{label}'s fact {side} names {}; the contract allows {allowed}",
+                            listed.join(", ")
+                        ));
+                    }
+                }
+                for name in named(&fact["with"]).into_iter().filter(|name| reads && !allows(name)) {
+                    problems.push(format!("{label}'s fact passes {name}, which the contract doesn't allow"));
+                }
+            }
+        }
+    }
+    problems.sort();
+    problems
 }
 
 fn record_files(root: &Path, check: bool) -> Result<()> {
@@ -517,6 +593,44 @@ mod tests {
         let record = crate::util::read_json(&root.join(super::PRIMARY_RECORD)).unwrap();
         let text = super::inventory::inventory_text(&record).unwrap();
         assert_eq!(crate::util::read_text(&root.join(super::inventory::INVENTORY)).unwrap(), text);
+    }
+
+    /// The catalogue check of the facts, on the checked-in record and on a made-up one.
+    #[test]
+    fn each_spell_that_gives_a_fact_can_give_its_sides() {
+        let root = crate::util::root();
+        let record = crate::util::read_json(&root.join(super::PRIMARY_RECORD)).unwrap();
+        assert_eq!(super::contract_fact_sides(&record), Vec::<String>::new());
+        let made_up = serde_json::json!({"tools": [{"name": "cast", "input_schema": {
+            "x-sylvia-gm-argument-contracts": {
+                "selector": "spell", "field": "spell_arguments", "common": ["caster", "origin_lit"],
+                "by_value": {
+                    "fireball": ["environment_origin", "origin_distance"],
+                    "sunburst": ["sunburst_origin", "origin_distance"],
+                    "both": ["environment_origin", "sunburst_origin", "origin_distance"],
+                    "neither": ["origin_distance", "size"],
+                    "quiet": ["environment_origin", "sunburst_origin"],
+                    "sized": ["environment_origin", "space_free", "size"],
+                    "unsized": ["environment_origin", "space_free"]}},
+            "properties": {
+                "spell": {"type": "string"}, "caster": {"type": "string"},
+                "environment_origin": {"type": "array"}, "sunburst_origin": {"type": "array"},
+                "size": {"type": "string"},
+                "origin_distance": {"type": "number", "x-sylvia-gm-fact": {
+                    "fact": "point_distance", "from": "caster", "to": ["environment_origin", "sunburst_origin"]}},
+                "space_free": {"type": "boolean", "x-sylvia-gm-fact": {
+                    "fact": "space_free", "from": "caster", "to": "environment_origin", "with": ["size"]}},
+                "origin_lit": {"type": "string", "x-sylvia-gm-fact": {
+                    "fact": "point_light", "from": "caster", "to": "environment_origin"}}}}}]});
+        assert_eq!(
+            super::contract_fact_sides(&made_up),
+            [
+                "both: cast.origin_distance's fact to names environment_origin, sunburst_origin; the contract allows environment_origin, sunburst_origin",
+                "neither: cast.origin_distance's fact to names environment_origin, sunburst_origin; the contract allows none of them",
+                "quiet: cast.origin_distance's fact to names environment_origin, sunburst_origin; the contract allows environment_origin, sunburst_origin",
+                "unsized: cast.space_free's fact passes size, which the contract doesn't allow",
+            ]
+        );
     }
 
     /// Only the known drifts differ from their runtime parameters.

@@ -103,7 +103,9 @@ and applies when `to` names a list. A side may also name several inputs, of whic
 one: a spell's own origin among `environment_origin`, `sunburst_origin` and the rest (PR 3i). If
 a call gives more than one of them, Sylvia doesn't pick: the fact isn't measured, the GM's value
 stands, and `derived_facts` says so (`not_measured: ambiguous`, with the inputs given). `from` and `to`
-name other inputs of the same call. The host strips the key from what the model sees, as it
+name other inputs of the same call. A fact may also list `with`, other inputs of the call that
+the measuring tool needs besides its two sides (the size of a creature a space must fit, #747).
+The host strips the key from what the model sees, as it
 already does for `x-sylvia-gm-derived`.
 
 **In the runtime**, a new top-level section names the package's measuring tool and the facts it
@@ -161,7 +163,8 @@ required fact is measured, not refused) and `run_mechanic`
 
 **The measuring tool's contract (PR 4).** The host runs it once per call with one input,
 `requests`: a list of `{input, fact, from, to, aggregate}`, where `from` and `to` are the call's
-values for the named inputs. It answers by publishing `facts` (`publish: {fields: {facts: ...}}`,
+values for the named inputs, plus `with` (`{input: value}`, null where the call gives none) for a
+fact that lists it. It answers by publishing `facts` (`publish: {fields: {facts: ...}}`,
 since spatial results are private otherwise): a list of `{input, value, reason}`, with `value`
 null and a `reason` when it can't tell. Its writes are thrown away. A measuring tool that fails measures nothing, but never
 silently (PR 3j): each fact it was asked for is listed in `derived_facts` as
@@ -421,8 +424,8 @@ the package record, which the engine never sees. It fails a package whose Rulese
 `action_guarantees` when:
 1. a model-visible input of a public tool has no role (`x-sylvia-gm-fact`, or `x-sylvia-gm-role`
    `choice` or `ruling`). The inventory is generated from these annotations.
-2. a fact input names a fact the measuring tool doesn't list in `supports`, a `from`/`to` that
-   isn't an input of the same tool, or an `aggregate` other than `max`, `min`, `all`, `any` or
+2. a fact input names a fact the measuring tool doesn't list in `supports`, a `from`/`to` or
+   `with` name that isn't an input of the same tool, a `with` that isn't a list, or an `aggregate` other than `max`, `min`, `all`, `any` or
    `filter` (PR 3j).
 3. an exit tool of a pending kind isn't a public tool.
 4. a model-visible input is a bare `{"type": "object"}` or an array of them.

@@ -27,6 +27,7 @@
 //! ordinary call. Its seed adds a salt naming the run, so the ordinary call's dice are unchanged.
 
 use crate::package_mechanic::{MechanicFailure, PackageMechanic};
+use std::collections::BTreeMap;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
@@ -418,6 +419,29 @@ fn fact_side(fact: &JsonMap, key: &str, parameters: &JsonMap) -> Result<Json, Ve
     }
 }
 
+const NULL: &Json = &Json::Null;
+
+/// One fact the Ruleset's measuring tool is asked for: the input it fills, the fact, its two
+/// sides (each resolved from the call) and the inputs it passes along, by the Ruleset's own
+/// input names.
+#[derive(serde::Serialize)]
+struct FactRequest<'a> {
+    input: &'a str,
+    fact: &'a Json,
+    from: Json,
+    to: Json,
+    aggregate: &'a Json,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    with: Option<BTreeMap<&'a str, &'a Json>>,
+}
+
+impl FactRequest<'_> {
+    /// The request as the measuring tool's `requests` item.
+    fn to_json(&self) -> Json {
+        serde_json::to_value(self).expect("text keys and JSON values always serialise")
+    }
+}
+
 /// The facts a call's inputs declare (`x-sylvia-gm-fact`, section 4 of the design), measured
 /// before the call runs: each measured value replaces whatever the model gave, and is listed in
 /// `derived_facts` with any value it overrode. A fact that can't be measured keeps the model's
@@ -447,23 +471,36 @@ pub fn measure_facts(
     // A fact whose side names several inputs and the call gives more than one of them is not
     // measured: Sylvia doesn't pick one silently (the GM's value stands).
     let mut ambiguous: Vec<(&String, Vec<String>)> = Vec::new();
-    let mut requests: Vec<Json> = Vec::new();
+    let mut requests: Vec<FactRequest> = Vec::new();
     for (name, fact) in &facts {
         match (fact_side(fact, "from", &parameters), fact_side(fact, "to", &parameters)) {
             (Ok(from), Ok(to)) => {
-                let mut request = JsonMap::new();
-                request.insert("input".into(), name.as_str().into());
-                request.insert("fact".into(), fact.get("fact").cloned().unwrap_or(Json::Null));
-                request.insert("from".into(), from);
-                request.insert("to".into(), to);
-                request.insert("aggregate".into(), fact.get("aggregate").cloned().unwrap_or(Json::Null));
-                requests.push(Json::Object(request));
+                // Inputs the fact passes along (`with`), each the call's value or null: what the
+                // measuring tool needs besides the two sides, such as the size of the creature a
+                // space must fit. A fact without `with` asks exactly as before.
+                let with = fact.get("with").and_then(Json::as_array).map(|names| {
+                    names
+                        .iter()
+                        .filter_map(Json::as_str)
+                        .map(|input| {
+                            (input, parameters.get(input).filter(|value| !value.is_null()).unwrap_or(NULL))
+                        })
+                        .collect()
+                });
+                requests.push(FactRequest {
+                    input: name.as_str(),
+                    fact: fact.get("fact").unwrap_or(NULL),
+                    from,
+                    to,
+                    aggregate: fact.get("aggregate").unwrap_or(NULL),
+                    with,
+                });
             }
             (Err(given), _) | (_, Err(given)) => ambiguous.push((*name, given)),
         }
     }
     let mut asked = JsonMap::new();
-    asked.insert("requests".into(), Json::Array(requests));
+    asked.insert("requests".into(), Json::Array(requests.iter().map(FactRequest::to_json).collect()));
     let measuring = MechanicContext { parameters: asked, choice_resolution: None, ..context.clone() };
     // A measuring tool that fails measures nothing, but never silently: each fact it was asked
     // for says so (`measurement_failed`, with a model-safe reason), the GM's values stand, and a
@@ -615,13 +652,17 @@ pub fn package_problems(
                             ));
                         }
                     }
-                    for side in ["from", "to"] {
-                        // A side names one input, or several of which a call gives one.
+                    for side in ["from", "to", "with"] {
+                        // A side names one input, or several of which a call gives one; `with`
+                        // names the inputs the fact passes along.
                         let named: Vec<&str> = match fact.get(side) {
                             Some(Json::String(input)) => vec![input.as_str()],
                             Some(Json::Array(inputs)) => inputs.iter().filter_map(Json::as_str).collect(),
                             _ => Vec::new(),
                         };
+                        if side == "with" && fact.get(side).is_some_and(|value| !value.is_array()) {
+                            problems.push(format!("{label}'s fact with isn't a list of inputs"));
+                        }
                         for input in named.into_iter().filter(|input| !properties.contains_key(*input)) {
                             problems.push(format!(
                                 "{label}'s fact {side} '{input}' is not an input of {}",
