@@ -3,7 +3,7 @@
 //! because boundaries treat them differently: an operation lets a SQLite error escape, while
 //! startup migration words each kind its own way.
 
-use sylvia_base::CodedError;
+use sylvia_base::{CodedError, Json, RecordDiagnostic};
 
 pub const SCHEMA_IDENTITY_MISMATCH: &str = "schema_identity_mismatch";
 
@@ -85,6 +85,24 @@ impl StoreError {
         }
     }
 
+    /// A coded refusal pointed at a saved record ([`CodedError::at_record`]). Any other failure
+    /// is not about one record and stays as it is.
+    #[must_use]
+    pub fn at_record(self, outer: impl FnOnce() -> RecordDiagnostic) -> Self {
+        match self {
+            Self::Coded(error) => Self::Coded(error.at_record(outer)),
+            other => other,
+        }
+    }
+
+    /// The saved record this refusal points at, if the check that refused knew it.
+    pub fn record(&self) -> Option<&RecordDiagnostic> {
+        match self {
+            Self::Coded(error) => error.record.as_deref(),
+            _ => None,
+        }
+    }
+
     /// Whether this is a `SchemaIdentityError`.
     pub fn is_schema_identity(&self) -> bool {
         matches!(self, Self::Coded(error) if error.code == SCHEMA_IDENTITY_MISMATCH)
@@ -108,6 +126,33 @@ impl StoreError {
 
 /// Result alias for store operations.
 pub type StoreResult<T> = Result<T, StoreError>;
+
+/// [`StoreError::at_record`] on a result.
+pub(crate) trait AtRecord {
+    #[must_use]
+    fn at_record(self, outer: impl FnOnce() -> RecordDiagnostic) -> Self;
+}
+
+impl<T> AtRecord for StoreResult<T> {
+    fn at_record(self, outer: impl FnOnce() -> RecordDiagnostic) -> Self {
+        self.map_err(|error| error.at_record(outer))
+    }
+}
+
+/// A row of `table` by its key (the archive table's key columns, in order), in its campaign.
+pub(crate) fn row(table: &str, key: Vec<Json>, campaign_id: &str) -> RecordDiagnostic {
+    RecordDiagnostic {
+        table: Some(table.to_owned()),
+        key,
+        campaign_id: Some(campaign_id.to_owned()),
+        ..RecordDiagnostic::default()
+    }
+}
+
+/// One column of whichever row the refusal is about.
+pub(crate) fn column(name: &str) -> RecordDiagnostic {
+    RecordDiagnostic { column: Some(name.to_owned()), ..RecordDiagnostic::default() }
+}
 
 pub(crate) fn rejected(message: &str, code: &str) -> StoreError {
     sylvia_domain::DomainError::command_rejected_with(message, code, Vec::new()).into()

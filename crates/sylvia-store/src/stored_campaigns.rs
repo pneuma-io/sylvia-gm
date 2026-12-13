@@ -10,7 +10,7 @@
 //! (`sylvia_domain::player_actions`).
 
 use crate::campaigns::read_lock_record;
-use crate::error::{schema_identity, value_error, StoreError, StoreResult};
+use crate::error::{column, row as record, schema_identity, value_error, AtRecord, StoreError, StoreResult};
 use crate::json_text::{dump, load_json, load_payload, object};
 use crate::rows::{named_rows, parse, stored_text, value_int, Named};
 use rusqlite::types::Value;
@@ -371,16 +371,20 @@ pub(crate) fn verify_campaign_authority(
     }
     let participants = Table::read(
         connection,
-        "SELECT package_id, package_version, data_json FROM participants \
+        "SELECT participant_id, package_id, package_version, data_json FROM participants \
          WHERE campaign_id = ? ORDER BY participant_id",
         &[&campaign_id],
     )?;
     for participant in participants.named() {
+        let participant_id = participant.text("participant_id")?;
+        let here =
+            || record("participants", vec![campaign_id.into(), participant_id.as_str().into()], campaign_id);
+        let data = load_payload(&participant.text("data_json")?)
+            .at_record(|| column("data_json"))
+            .at_record(here)?;
         let context = (participant.text("package_id")?, participant.text("package_version")?);
-        if !package_contexts.contains(&context)
-            || !canonical_payload_is_safe(&Json::Object(load_payload(&participant.text("data_json")?)?))
-        {
-            return Err(invalid());
+        if !package_contexts.contains(&context) || !canonical_payload_is_safe(&Json::Object(data)) {
+            return Err(invalid().at_record(here));
         }
     }
     let mut current_state: HashMap<(String, String), Json> = HashMap::new();
@@ -391,13 +395,17 @@ pub(crate) fn verify_campaign_authority(
         &[&campaign_id],
     )?;
     for state in state_rows.named() {
-        let value = load_json(&state.text("value_json")?)?;
         let identity = (state.text("namespace")?, state.text("state_key")?);
-        let safe = canonical_payload_is_safe(&nested(&identity.0, &identity.1, value.clone()));
-        current_state.insert(identity, value);
-        if !safe {
-            return Err(invalid());
+        let here = || {
+            let key = vec![campaign_id.into(), identity.0.as_str().into(), identity.1.as_str().into()];
+            record("campaign_state", key, campaign_id)
+        };
+        let value =
+            load_json(&state.text("value_json")?).at_record(|| column("value_json")).at_record(here)?;
+        if !canonical_payload_is_safe(&nested(&identity.0, &identity.1, value.clone())) {
+            return Err(invalid().at_record(|| column("value_json")).at_record(here));
         }
+        current_state.insert(identity, value);
     }
 
     let events_table = Table::read(
@@ -415,57 +423,63 @@ pub(crate) fn verify_campaign_authority(
     let mut action_event_sequences: HashSet<i64> = HashSet::new();
     for (index, event) in events.iter().enumerate() {
         let sequence = event.int("sequence")?;
-        let payload = load_payload(&event.text("safe_payload_json")?)?;
-        if !canonical_payload_is_safe(&Json::Object(payload.clone())) {
-            return Err(invalid());
-        }
-        event_payloads.insert(sequence, payload.clone());
-        let kind = event_type(&event.text("event_type")?)?;
-        let visibility = parse(&event.text("visibility")?, EventVisibility::parse, "EventVisibility")?;
-        if matches!(kind, CanonicalEventType::Think | CanonicalEventType::Talk) {
-            let mut blocks_valid = !payload.contains_key("response_blocks");
-            if let (Some(blocks), CanonicalEventType::Talk) = (payload.get("response_blocks"), kind) {
-                // A refusal of the blocks is caught here; nothing else can fail.
-                blocks_valid = match response_blocks_text(blocks) {
-                    Ok(text) => payload.get("text") == Some(&Json::String(text)),
-                    Err(_) => false,
-                };
-            }
-            let keys: HashSet<&str> = payload.keys().map(String::as_str).collect();
-            let refused = !is_null(event, "action_id")?
-                || is_null(event, "attempt_id")?
-                || is_null(event, "attempt_ordinal")?
-                || event.int("attempt_ordinal")? < 0
-                || visibility != EventVisibility::PlayerSafe
-                || !(keys == HashSet::from(["text"]) || keys == HashSet::from(["text", "response_blocks"]))
-                || !matches!(payload.get("text"), Some(Json::String(text)) if !text.is_empty())
-                || !blocks_valid
-                || !turn_created_revisions.contains_key(&event.text("turn_id")?);
-            if refused {
+        let here = || record("canonical_events", vec![campaign_id.into(), sequence.into()], campaign_id);
+        let mut check = || -> StoreResult<()> {
+            let payload = load_payload(&event.text("safe_payload_json")?)?;
+            if !canonical_payload_is_safe(&Json::Object(payload.clone())) {
                 return Err(invalid());
             }
-            let attempt = event.text("attempt_id")?;
-            match prose_by_attempt.iter_mut().find(|(id, _)| *id == attempt) {
-                Some((_, members)) => members.push(index),
-                None => prose_by_attempt.push((attempt, vec![index])),
+            event_payloads.insert(sequence, payload.clone());
+            let kind = event_type(&event.text("event_type")?)?;
+            let visibility = parse(&event.text("visibility")?, EventVisibility::parse, "EventVisibility")?;
+            if matches!(kind, CanonicalEventType::Think | CanonicalEventType::Talk) {
+                let mut blocks_valid = !payload.contains_key("response_blocks");
+                if let (Some(blocks), CanonicalEventType::Talk) = (payload.get("response_blocks"), kind) {
+                    // A refusal of the blocks is caught here; nothing else can fail.
+                    blocks_valid = match response_blocks_text(blocks) {
+                        Ok(text) => payload.get("text") == Some(&Json::String(text)),
+                        Err(_) => false,
+                    };
+                }
+                let keys: HashSet<&str> = payload.keys().map(String::as_str).collect();
+                let refused = !is_null(event, "action_id")?
+                    || is_null(event, "attempt_id")?
+                    || is_null(event, "attempt_ordinal")?
+                    || event.int("attempt_ordinal")? < 0
+                    || visibility != EventVisibility::PlayerSafe
+                    || !(keys == HashSet::from(["text"])
+                        || keys == HashSet::from(["text", "response_blocks"]))
+                    || !matches!(payload.get("text"), Some(Json::String(text)) if !text.is_empty())
+                    || !blocks_valid
+                    || !turn_created_revisions.contains_key(&event.text("turn_id")?);
+                if refused {
+                    return Err(invalid());
+                }
+                let attempt = event.text("attempt_id")?;
+                match prose_by_attempt.iter_mut().find(|(id, _)| *id == attempt) {
+                    Some((_, members)) => members.push(index),
+                    None => prose_by_attempt.push((attempt, vec![index])),
+                }
+            } else {
+                let expected_visibility =
+                    if matches!(kind, CanonicalEventType::ToolCall | CanonicalEventType::ToolResult) {
+                        EventVisibility::PlayerSafe
+                    } else {
+                        EventVisibility::InternalSafe
+                    };
+                if is_null(event, "action_id")?
+                    || !action_by_id.contains_key(&event.text("action_id")?)
+                    || !is_null(event, "attempt_id")?
+                    || !is_null(event, "attempt_ordinal")?
+                    || visibility != expected_visibility
+                {
+                    return Err(invalid());
+                }
+                action_event_sequences.insert(sequence);
             }
-        } else {
-            let expected_visibility =
-                if matches!(kind, CanonicalEventType::ToolCall | CanonicalEventType::ToolResult) {
-                    EventVisibility::PlayerSafe
-                } else {
-                    EventVisibility::InternalSafe
-                };
-            if is_null(event, "action_id")?
-                || !action_by_id.contains_key(&event.text("action_id")?)
-                || !is_null(event, "attempt_id")?
-                || !is_null(event, "attempt_ordinal")?
-                || visibility != expected_visibility
-            {
-                return Err(invalid());
-            }
-            action_event_sequences.insert(sequence);
-        }
+            Ok(())
+        };
+        check().at_record(here)?;
     }
     for (_, members) in &prose_by_attempt {
         let ordinals = members
@@ -602,215 +616,238 @@ pub(crate) fn verify_campaign_authority(
     let mut mutation_final_values: Vec<((String, String), Json)> = Vec::new();
     for action in &actions {
         let action_id = action.text("action_id")?;
-        let expected_revision = action.int("expected_revision")?;
-        let resulting_revision = action.int("resulting_revision")?;
-        let writer = action.text("writer")?;
-        let turn_id = action.text("turn_id")?;
-        let package_id = action.text("package_id")?;
-        let package_version = action.text("package_version")?;
-        let package_sha256 = action.text("package_sha256")?;
-        let tool_name = action.text("tool_name")?;
-        let status = action_status(&action.text("status")?)?;
-        let parameters = load_payload(&action.text("payload_json")?)?;
-        let result = load_payload(&action.text("result_json")?)?;
-        let payload_hash = action.text("payload_hash")?;
-        let exact_action_pin = match action.get("lock_id")? {
-            Value::Null => false,
-            lock_id => connection
-                .query_row(
-                    "SELECT 1 FROM campaign_lock_memberships WHERE lock_id = ? \
-                     AND package_id = ? AND version = ? AND content_sha256 = ?",
-                    [
-                        stored_text(lock_id)?,
-                        package_id.clone(),
-                        package_version.clone(),
-                        package_sha256.clone(),
-                    ],
-                    |_| Ok(()),
-                )
-                .optional()?
-                .is_some(),
-        };
-        let refused = expected_revision != resulting_revision.checked_sub(1).ok_or_else(invalid)?
-            || resulting_revision < 1
-            || resulting_revision > current_revision
-            || revisions[resulting_revision as usize].text("action_id")? != action_id
-            || writer_by_revision.get(&expected_revision) != Some(&writer)
-            || !turn_created_revisions.contains_key(&turn_id)
-            || expected_revision < turn_created_revisions[&turn_id]
-            || !exact_action_pin
-            || !canonical_payload_is_safe(&Json::Object(parameters.clone()))
-            || !canonical_payload_is_safe(&Json::Object(result.clone()));
-        if refused {
-            return Err(invalid());
-        }
-        let stored = StoredAction {
-            campaign_id,
-            action_id: &action_id,
-            writer: &writer,
-            expected_revision,
-            turn_id: &turn_id,
-            package_id: &package_id,
-            package_version: &package_version,
-            package_sha256: &package_sha256,
-            tool_name: &tool_name,
-            parameters: &parameters,
-        };
-        if payload_hash != stored.hash() {
-            return Err(invalid());
-        }
-
-        let mutations_table = Table::read(
-            connection,
-            "SELECT * FROM mutations WHERE campaign_id = ? AND action_id = ? ORDER BY ordinal",
-            &[&campaign_id, &action_id],
-        )?;
-        let consequences_table = Table::read(
-            connection,
-            "SELECT * FROM consequences WHERE campaign_id = ? AND action_id = ? ORDER BY ordinal",
-            &[&campaign_id, &action_id],
-        )?;
-        let mutations = mutations_table.named();
-        let consequences = consequences_table.named();
-        if is_not_sequence(&mutations, "ordinal", 0)? || is_not_sequence(&consequences, "ordinal", 0)? {
-            return Err(invalid());
-        }
-
-        let mut action_events: Vec<&Named<'_>> = Vec::new();
-        for event in &events {
-            if !is_null(event, "action_id")? && event.text("action_id")? == action_id {
-                action_events.push(event);
+        let here = || record("actions", vec![campaign_id.into(), action_id.as_str().into()], campaign_id);
+        let mut check = || -> StoreResult<()> {
+            let expected_revision = action.int("expected_revision")?;
+            let resulting_revision = action.int("resulting_revision")?;
+            let writer = action.text("writer")?;
+            let turn_id = action.text("turn_id")?;
+            let package_id = action.text("package_id")?;
+            let package_version = action.text("package_version")?;
+            let package_sha256 = action.text("package_sha256")?;
+            let tool_name = action.text("tool_name")?;
+            let status = action_status(&action.text("status")?)?;
+            let parameters = load_payload(&action.text("payload_json")?)?;
+            let result = load_payload(&action.text("result_json")?)?;
+            let payload_hash = action.text("payload_hash")?;
+            let exact_action_pin = match action.get("lock_id")? {
+                Value::Null => false,
+                lock_id => connection
+                    .query_row(
+                        "SELECT 1 FROM campaign_lock_memberships WHERE lock_id = ? \
+                         AND package_id = ? AND version = ? AND content_sha256 = ?",
+                        [
+                            stored_text(lock_id)?,
+                            package_id.clone(),
+                            package_version.clone(),
+                            package_sha256.clone(),
+                        ],
+                        |_| Ok(()),
+                    )
+                    .optional()?
+                    .is_some(),
+            };
+            let refused = expected_revision != resulting_revision.checked_sub(1).ok_or_else(invalid)?
+                || resulting_revision < 1
+                || resulting_revision > current_revision
+                || revisions[resulting_revision as usize].text("action_id")? != action_id
+                || writer_by_revision.get(&expected_revision) != Some(&writer)
+                || !turn_created_revisions.contains_key(&turn_id)
+                || expected_revision < turn_created_revisions[&turn_id]
+                || !exact_action_pin
+                || !canonical_payload_is_safe(&Json::Object(parameters.clone()))
+                || !canonical_payload_is_safe(&Json::Object(result.clone()));
+            if refused {
+                return Err(invalid());
             }
-        }
-        let terminal = if status == ActionStatus::Committed {
-            CanonicalEventType::ActionCommitted
-        } else {
-            CanonicalEventType::ActionFailed
-        };
-        let mut expected_types = vec![
-            CanonicalEventType::ActionDeclared,
-            CanonicalEventType::ToolCall,
-            CanonicalEventType::ToolResult,
-        ];
-        expected_types.extend(mutations.iter().map(|_| CanonicalEventType::StateMutation));
-        expected_types.extend(consequences.iter().map(|_| CanonicalEventType::Consequence));
-        expected_types.push(terminal);
-        let action_sequences =
-            action_events.iter().map(|event| event.int("sequence")).collect::<StoreResult<Vec<_>>>()?;
-        let mut refused = action_sequences.is_empty()
-            || action_sequences.len() != expected_types.len()
-            || action_sequences
-                .iter()
-                .enumerate()
-                .any(|(index, sequence)| *sequence != action_sequences[0] + index as i64);
-        if !refused {
-            let types = action_events
-                .iter()
-                .map(|event| event_type(&event.text("event_type")?))
-                .collect::<StoreResult<Vec<_>>>()?;
-            refused = types != expected_types;
-        }
-        if !refused {
-            for event in &action_events {
-                if event.text("turn_id")? != turn_id {
-                    refused = true;
-                    break;
+            let stored = StoredAction {
+                campaign_id,
+                action_id: &action_id,
+                writer: &writer,
+                expected_revision,
+                turn_id: &turn_id,
+                package_id: &package_id,
+                package_version: &package_version,
+                package_sha256: &package_sha256,
+                tool_name: &tool_name,
+                parameters: &parameters,
+            };
+            if payload_hash != stored.hash() {
+                return Err(invalid());
+            }
+
+            let mutations_table = Table::read(
+                connection,
+                "SELECT * FROM mutations WHERE campaign_id = ? AND action_id = ? ORDER BY ordinal",
+                &[&campaign_id, &action_id],
+            )?;
+            let consequences_table = Table::read(
+                connection,
+                "SELECT * FROM consequences WHERE campaign_id = ? AND action_id = ? ORDER BY ordinal",
+                &[&campaign_id, &action_id],
+            )?;
+            let mutations = mutations_table.named();
+            let consequences = consequences_table.named();
+            if is_not_sequence(&mutations, "ordinal", 0)? || is_not_sequence(&consequences, "ordinal", 0)? {
+                return Err(invalid());
+            }
+
+            let mut action_events: Vec<&Named<'_>> = Vec::new();
+            for event in &events {
+                if !is_null(event, "action_id")? && event.text("action_id")? == action_id {
+                    action_events.push(event);
                 }
             }
-        }
-        if refused {
-            return Err(invalid());
-        }
-        if status == ActionStatus::Failed && (!mutations.is_empty() || consequences.len() > 1) {
-            return Err(invalid());
-        }
-
-        let payloads: Vec<Json> = action_sequences
-            .iter()
-            .map(|sequence| Json::Object(event_payloads.get(sequence).cloned().unwrap_or_default()))
-            .collect();
-        let declared: Json =
-            object(vec![("action_id", action_id.as_str().into()), ("writer", writer.as_str().into())]);
-        let called: Json = object(vec![
-            ("package_id", package_id.as_str().into()),
-            ("package_version", package_version.as_str().into()),
-            ("package_sha256", package_sha256.as_str().into()),
-            ("tool_name", tool_name.as_str().into()),
-            ("parameters", Json::Object(parameters.clone())),
-        ]);
-        let returned: Json =
-            object(vec![("status", status.as_str().into()), ("result", Json::Object(result.clone()))]);
-        let finished: Json = object(vec![
-            ("status", status.as_str().into()),
-            ("resulting_revision", resulting_revision.into()),
-        ]);
-        if payloads[0] != declared
-            || payloads[1] != called
-            || payloads[2] != returned
-            || payloads[payloads.len() - 1] != finished
-        {
-            return Err(invalid());
-        }
-        for (ordinal, mutation) in mutations.iter().enumerate() {
-            let before = load_json(&mutation.text("before_json")?)?;
-            let after = load_json(&mutation.text("after_json")?)?;
-            let namespace = mutation.text("namespace")?;
-            let key = mutation.text("state_key")?;
-            let identity = (namespace.clone(), key.clone());
-            let previous =
-                mutation_final_values.iter().find(|(known, _)| *known == identity).map(|(_, value)| value);
-            if !canonical_payload_is_safe(&nested(&namespace, &key, before.clone()))
-                || !canonical_payload_is_safe(&nested(&namespace, &key, after.clone()))
-                || payloads[3 + ordinal]
-                    != object::<Json>(vec![
-                        ("namespace", namespace.as_str().into()),
-                        ("key", key.as_str().into()),
-                    ])
-                || previous.is_some_and(|value| value != &before)
-            {
-                return Err(invalid());
+            let terminal = if status == ActionStatus::Committed {
+                CanonicalEventType::ActionCommitted
+            } else {
+                CanonicalEventType::ActionFailed
+            };
+            let mut expected_types = vec![
+                CanonicalEventType::ActionDeclared,
+                CanonicalEventType::ToolCall,
+                CanonicalEventType::ToolResult,
+            ];
+            expected_types.extend(mutations.iter().map(|_| CanonicalEventType::StateMutation));
+            expected_types.extend(consequences.iter().map(|_| CanonicalEventType::Consequence));
+            expected_types.push(terminal);
+            let action_sequences =
+                action_events.iter().map(|event| event.int("sequence")).collect::<StoreResult<Vec<_>>>()?;
+            let mut refused = action_sequences.is_empty()
+                || action_sequences.len() != expected_types.len()
+                || action_sequences
+                    .iter()
+                    .enumerate()
+                    .any(|(index, sequence)| *sequence != action_sequences[0] + index as i64);
+            if !refused {
+                let types = action_events
+                    .iter()
+                    .map(|event| event_type(&event.text("event_type")?))
+                    .collect::<StoreResult<Vec<_>>>()?;
+                refused = types != expected_types;
             }
-            match mutation_final_values.iter_mut().find(|(known, _)| *known == identity) {
-                Some((_, value)) => *value = after,
-                None => mutation_final_values.push((identity, after)),
-            }
-        }
-        let consequence_offset = 3 + mutations.len();
-        for (ordinal, consequence) in consequences.iter().enumerate() {
-            let consequence_payload = load_payload(&consequence.text("payload_json")?)?;
-            if let Some(kind) = consequence_payload.get("kind") {
-                if kind != &Json::Null {
-                    validate_authority_identity_value(kind, "Stored consequence kind", false)?;
+            if !refused {
+                for event in &action_events {
+                    if event.text("turn_id")? != turn_id {
+                        refused = true;
+                        break;
+                    }
                 }
             }
-            if !canonical_payload_is_safe(&Json::Object(consequence_payload.clone()))
-                || payloads[consequence_offset + ordinal] != Json::Object(consequence_payload.clone())
-                || (status == ActionStatus::Failed
-                    && !valid_player_action_consequence(&consequence_payload, expected_revision))
-            {
+            if refused {
                 return Err(invalid());
             }
-        }
+            if status == ActionStatus::Failed && (!mutations.is_empty() || consequences.len() > 1) {
+                return Err(invalid());
+            }
 
-        let idempotency = Table::read(
-            connection,
-            "SELECT payload_hash, status, result_json, resulting_revision \
-             FROM idempotency_records WHERE campaign_id = ? AND action_id = ? ORDER BY idempotency_key",
-            &[&campaign_id, &action_id],
-        )?;
-        let idempotency_rows = idempotency.named();
-        if idempotency_rows.is_empty() {
-            return Err(invalid());
-        }
-        for row in &idempotency_rows {
-            if row.text("payload_hash")? != payload_hash
-                || action_status(&row.text("status")?)? != status
-                || Json::Object(load_payload(&row.text("result_json")?)?) != Json::Object(result.clone())
-                || row.int("resulting_revision")? != resulting_revision
+            let payloads: Vec<Json> = action_sequences
+                .iter()
+                .map(|sequence| Json::Object(event_payloads.get(sequence).cloned().unwrap_or_default()))
+                .collect();
+            let declared: Json =
+                object(vec![("action_id", action_id.as_str().into()), ("writer", writer.as_str().into())]);
+            let called: Json = object(vec![
+                ("package_id", package_id.as_str().into()),
+                ("package_version", package_version.as_str().into()),
+                ("package_sha256", package_sha256.as_str().into()),
+                ("tool_name", tool_name.as_str().into()),
+                ("parameters", Json::Object(parameters.clone())),
+            ]);
+            let returned: Json =
+                object(vec![("status", status.as_str().into()), ("result", Json::Object(result.clone()))]);
+            let finished: Json = object(vec![
+                ("status", status.as_str().into()),
+                ("resulting_revision", resulting_revision.into()),
+            ]);
+            if payloads[0] != declared
+                || payloads[1] != called
+                || payloads[2] != returned
+                || payloads[payloads.len() - 1] != finished
             {
                 return Err(invalid());
             }
-        }
+            for (ordinal, mutation) in mutations.iter().enumerate() {
+                let stored_ordinal = mutation.int("ordinal")?;
+                let here = || {
+                    let key = vec![campaign_id.into(), action_id.as_str().into(), stored_ordinal.into()];
+                    record("mutations", key, campaign_id)
+                };
+                let before = load_json(&mutation.text("before_json")?)
+                    .at_record(|| column("before_json"))
+                    .at_record(here)?;
+                let after = load_json(&mutation.text("after_json")?)
+                    .at_record(|| column("after_json"))
+                    .at_record(here)?;
+                let namespace = mutation.text("namespace")?;
+                let key = mutation.text("state_key")?;
+                let identity = (namespace.clone(), key.clone());
+                let previous = mutation_final_values
+                    .iter()
+                    .find(|(known, _)| *known == identity)
+                    .map(|(_, value)| value);
+                if !canonical_payload_is_safe(&nested(&namespace, &key, before.clone()))
+                    || !canonical_payload_is_safe(&nested(&namespace, &key, after.clone()))
+                    || payloads[3 + ordinal]
+                        != object::<Json>(vec![
+                            ("namespace", namespace.as_str().into()),
+                            ("key", key.as_str().into()),
+                        ])
+                    || previous.is_some_and(|value| value != &before)
+                {
+                    return Err(invalid().at_record(here));
+                }
+                match mutation_final_values.iter_mut().find(|(known, _)| *known == identity) {
+                    Some((_, value)) => *value = after,
+                    None => mutation_final_values.push((identity, after)),
+                }
+            }
+            let consequence_offset = 3 + mutations.len();
+            for (ordinal, consequence) in consequences.iter().enumerate() {
+                let stored_ordinal = consequence.int("ordinal")?;
+                let here = || {
+                    let key = vec![campaign_id.into(), action_id.as_str().into(), stored_ordinal.into()];
+                    record("consequences", key, campaign_id)
+                };
+                let consequence_payload = load_payload(&consequence.text("payload_json")?)
+                    .at_record(|| column("payload_json"))
+                    .at_record(here)?;
+                if let Some(kind) = consequence_payload.get("kind") {
+                    if kind != &Json::Null {
+                        validate_authority_identity_value(kind, "Stored consequence kind", false)?;
+                    }
+                }
+                if !canonical_payload_is_safe(&Json::Object(consequence_payload.clone()))
+                    || payloads[consequence_offset + ordinal] != Json::Object(consequence_payload.clone())
+                    || (status == ActionStatus::Failed
+                        && !valid_player_action_consequence(&consequence_payload, expected_revision))
+                {
+                    return Err(invalid().at_record(here));
+                }
+            }
+
+            let idempotency = Table::read(
+                connection,
+                "SELECT payload_hash, status, result_json, resulting_revision \
+                 FROM idempotency_records WHERE campaign_id = ? AND action_id = ? ORDER BY idempotency_key",
+                &[&campaign_id, &action_id],
+            )?;
+            let idempotency_rows = idempotency.named();
+            if idempotency_rows.is_empty() {
+                return Err(invalid());
+            }
+            for row in &idempotency_rows {
+                if row.text("payload_hash")? != payload_hash
+                    || action_status(&row.text("status")?)? != status
+                    || Json::Object(load_payload(&row.text("result_json")?)?) != Json::Object(result.clone())
+                    || row.int("resulting_revision")? != resulting_revision
+                {
+                    return Err(invalid());
+                }
+            }
+            Ok(())
+        };
+        check().at_record(here)?;
     }
     let mut with_action = 0;
     for event in &events {

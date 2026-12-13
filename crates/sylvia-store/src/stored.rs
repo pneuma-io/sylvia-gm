@@ -10,7 +10,7 @@
 //! say) escapes, and startup words it ([`crate::StoreError::at_startup`]).
 
 use crate::campaigns::{current_lock_record, current_package_ids};
-use crate::error::{schema_identity, StoreError, StoreResult};
+use crate::error::{column, row, schema_identity, AtRecord, StoreError, StoreResult};
 use crate::json_text::{dump, load_json};
 use crate::rows::{named_rows, stored_int, stored_text, text_is, value_text, Named};
 use rusqlite::types::Value;
@@ -414,6 +414,7 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
     for values in campaigns {
         let campaign = Named { columns: &columns, values };
         let campaign_id = campaign.text("campaign_id")?;
+        let here = || row("campaigns", vec![campaign_id.as_str().into()], &campaign_id);
         if campaign.get("current_lock_id")? == &Value::Null {
             let draft = || -> StoreResult<bool> {
                 Ok(campaign.text("lock_hash")? == UNBOUND_CAMPAIGN_LOCK_HASH
@@ -446,12 +447,12 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
                     )?)
             };
             if !draft()? {
-                return Err(invalid());
+                return Err(invalid().at_record(here));
             }
         } else {
-            let package_lock = read_lock(connection, &campaign_id)?;
+            let package_lock = read_lock(connection, &campaign_id).at_record(here)?;
             if lock_representation(&package_lock) != campaign.text("lock_hash")? {
-                return Err(invalid());
+                return Err(invalid().at_record(|| column("lock_hash")).at_record(here));
             }
         }
         crate::stored_campaigns::verify_campaign_authority(
@@ -462,7 +463,8 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
                 current_revision: stored_int(campaign.get("revision")?)?,
                 current_writer: &campaign.text("writer")?,
             },
-        )?;
+        )
+        .at_record(here)?;
     }
     if tables(connection)?.iter().any(|name| name == "campaign_operations") {
         crate::stored_construction::verify_construction_authority(connection)?;

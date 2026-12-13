@@ -514,13 +514,16 @@ pub fn stage_campaign_archive(path: &Path) -> StoreResult<StagedCampaignArchive>
     };
     recovery_zip_preflight(&raw, byte_count).map_err(with_detail)?;
     let (campaign_id, captured_revision) = discover_recovery_manifest(&raw).map_err(with_detail)?;
-    let manifest =
-        crate::archive_validation::validate_campaign_archive_file(&raw, &campaign_id).map_err(|error| {
-            match error.rejection() {
-                Some(coded) => recovery_failure(&coded.code, Some(INVALID_DETAIL)),
-                None => error,
+    let manifest = crate::archive_validation::validate_campaign_archive_file(&raw, &campaign_id).map_err(
+        |error| match (error.rejection(), error.record()) {
+            (Some(coded), Some(record)) => {
+                let record = record.clone();
+                recovery_failure(&coded.code, Some(INVALID_DETAIL)).at_record(|| record)
             }
-        })?;
+            (Some(coded), None) => recovery_failure(&coded.code, Some(INVALID_DETAIL)),
+            (None, _) => error,
+        },
+    )?;
     let mut authority_spool = spool()?;
     let mut blob_spool = spool()?;
     let (table_ranges, blob_ranges) = stage_recovery_members(&raw, &mut authority_spool, &mut blob_spool)?;
