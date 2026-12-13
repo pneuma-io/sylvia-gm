@@ -567,7 +567,7 @@
       `stroke-dasharray="5 4" vector-effect="non-scaling-stroke"></path></svg>`
     );
   }
-  // A zone made of grid cells (#934): one tile per cell, named once for assistive technology.
+  // A zone made of grid cells: one tile per cell, named once for assistive technology.
   /** @param {JsonRecord} zone @param {Dimensions} dimensions */
   function tacticalCellZoneMarkup(zone, dimensions) {
     const size = dimensions.cellSize;

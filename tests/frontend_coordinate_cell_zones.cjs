@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { runFrontend } = require('./frontend_sources.cjs');
 
-// A zone made of grid cells (#934) draws one tile per cell, named once, and joins the legend.
+// A zone made of grid cells draws one tile per cell, named once, and joins the legend.
 const sandbox = {window: {}, document: {addEventListener() {}}};
 runFrontend(sandbox, { expose: { cellZoneQA: ['tacticalCellZoneMarkup', 'tacticalZoneLegend'] } });
 const draw = sandbox.window.cellZoneQA.tacticalCellZoneMarkup;

@@ -1,4 +1,4 @@
-//! Zones made of grid cells (#934): admission, and the zone queries that read them.
+//! Zones made of grid cells: admission, and the zone queries that read them.
 
 use serde_json::{json, Value as Json};
 use sylvia_engine::spatial::{

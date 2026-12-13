@@ -348,7 +348,7 @@ pub(super) fn volume_box(value: &Json, bounds: &Bounds, code: &'static str, path
     Ok(json!({"kind": "box", "min": lower, "max": upper}))
 }
 
-/// A zone made of grid cells (#934): each `[x, y]` inside the map and listed once, kept in
+/// A zone made of grid cells: each `[x, y]` inside the map and listed once, kept in
 /// terrain order (by y, then x), running from `elevation` up `height`.
 fn cells_shape(
     value: &Json,
