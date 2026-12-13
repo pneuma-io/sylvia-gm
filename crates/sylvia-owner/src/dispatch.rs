@@ -9,6 +9,9 @@ use sylvia_base::{CodedResult, Json, JsonMap};
 /// Answer one command. The run loop answers its own methods before this.
 pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMap) -> DispatchResult {
     use Method as M;
+    if method.writes() {
+        builder::refuse_while_repairing(context, params.get("campaign_id"), params.get("session_id")).await?;
+    }
     let handled: CodedResult<Json> = match method {
         // These answer provider errors with the provider-error reply, so they return a
         // `Failure` themselves.
@@ -34,6 +37,10 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
             return sessions::run_control::handle_manual_retry_session(context, parse(params)?).await
         }
         M::HandshakeStatus => campaigns::opening::handle_handshake_status().await,
+        M::StartCampaignRepair => {
+            builder::handle_start_campaign_repair(context, parse(params)?, parse(params)?).await
+        }
+        M::CancelCampaignRepair => builder::handle_cancel_campaign_repair(context, parse(params)?).await,
         M::CampaignIndex => campaigns::library::handle_campaign_index(context).await,
         M::PlayerProjectionPage => {
             campaigns::opening::handle_player_projection_page(context, parse(params)?).await

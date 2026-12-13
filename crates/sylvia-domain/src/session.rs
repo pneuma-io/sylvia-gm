@@ -68,6 +68,7 @@ str_enum! {
         BuilderLaunchContext = "builder_launch_context",
         BuilderToolResult = "builder_tool_result",
         CampaignInterviewState = "campaign_interview_state",
+        CampaignRepairContext = "campaign_repair_context",
         CampaignSequelAdoption = "campaign_sequel_adoption",
         CampaignStart = "campaign_start",
         CreationSubflowLink = "creation_subflow_link",
