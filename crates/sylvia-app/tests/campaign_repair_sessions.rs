@@ -6,8 +6,8 @@ use flate2::read::GzDecoder;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use sylvia_app::campaign_repair_sessions::{
-    cancel_campaign_repair, is_repairing, open_repair, repair_folder, start_campaign_repair, workspace,
-    RepairContext, RepairEntry, ORIGINAL,
+    cancel_campaign_repair, check_scratch, clear_check_scratch, is_repairing, open_repair, repair_folder,
+    start_campaign_repair, workspace, RepairContext, RepairEntry, ORIGINAL,
 };
 use sylvia_store::{AuthorityStore, StoreHandle};
 
@@ -110,4 +110,28 @@ async fn a_repair_copies_the_campaign_into_a_builder_chat_and_locks_it() {
     let after = sylvia_app::authority::snapshots::snapshot(&store, &campaign_id).await.unwrap();
     assert_eq!(format!("{after:?}"), format!("{before:?}"));
     assert_eq!(cancel_campaign_repair(&root, &campaign_id).unwrap(), None);
+}
+
+/// A check's scratch store lives in a short folder outside every campaign's repair folder (so
+/// SQLite's file names fit Windows' 260 characters), and start-up clears whatever a crash left.
+#[test]
+fn check_scratch_is_short_and_cleared_at_start_up() {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("repair-scratch");
+    if root.exists() {
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+    let long_id = format!("repair-{}", "x".repeat(120));
+    let scratch = check_scratch(&root, &long_id, "chat");
+    let relative = scratch.strip_prefix(&root).unwrap().to_string_lossy().into_owned();
+    assert!(relative.len() < 40, "{relative}");
+    assert!(!scratch.starts_with(repair_folder(&root, "campaign", &long_id)));
+    assert_ne!(scratch, check_scratch(&root, &long_id, "apply"));
+
+    std::fs::create_dir_all(scratch.join("left-by-a-crash")).unwrap();
+    std::fs::write(scratch.join("authority.sqlite3"), b"").unwrap();
+    clear_check_scratch(&root).unwrap();
+    assert!(!scratch.exists());
+    assert!(root.exists(), "only the checks' folder goes");
+    clear_check_scratch(&root).unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
 }

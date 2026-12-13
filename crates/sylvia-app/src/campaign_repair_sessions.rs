@@ -88,18 +88,24 @@ pub fn repair_folder(storage_root: &Path, campaign_id: &str, repair_id: &str) ->
     campaign_folder(storage_root, campaign_id).join(repair_id)
 }
 
+/// Where the checks' disposable stores live, outside every campaign's repair folder.
+const CHECKS: &str = ".repair-checks";
+
 /// A short scratch folder for one of the repair's checks, `purpose` naming which. The check opens
 /// a whole store there, and SQLite's own file names must fit Windows' 260-character limit, which
-/// the repair's folder, deep under the storage root, leaves too little room for.
+/// the repair's folder, deep under the storage root, leaves too little room for. The check
+/// removes it when it ends, so nothing of a campaign's stays there after a check.
 pub fn check_scratch(storage_root: &Path, repair_id: &str, purpose: &str) -> PathBuf {
     let short = sha256_hex(repair_id.as_bytes());
-    storage_root.join(".repair-checks").join(format!("{}-{purpose}", &short[..12]))
+    storage_root.join(CHECKS).join(format!("{}-{purpose}", &short[..12]))
 }
 
-/// Remove the repair's check scratch folders; one that can't go yet is emptied by its next check.
-pub(crate) fn remove_check_scratch(storage_root: &Path, repair_id: &str) {
-    for purpose in ["chat", "apply"] {
-        let _ = std::fs::remove_dir_all(check_scratch(storage_root, repair_id, purpose));
+/// Remove every check's scratch folder: at start-up no check is running, so any left is from a
+/// check a crash cut short.
+pub fn clear_check_scratch(storage_root: &Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(storage_root.join(CHECKS)) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        other => other,
     }
 }
 
@@ -267,7 +273,6 @@ pub fn cancel_campaign_repair(storage_root: &Path, campaign_id: &str) -> StoreRe
     if folder.exists() {
         std::fs::remove_dir_all(&folder)?;
     }
-    remove_check_scratch(storage_root, &open.repair_id);
     Ok(Some(open))
 }
 

@@ -18,8 +18,8 @@ use crate::campaign_repair::{
     check_repair_folder, file_sha256, pack_repair_folder, repair_changes, RepairCopyError,
 };
 use crate::campaign_repair_sessions::{
-    check_scratch, open_repair, record_path, remove_check_scratch, repair_folder, repairing_campaigns,
-    sync_file, sync_folder, workspace, write_atomically, RepairRecord, ORIGINAL, PRIVATE_RECORDS,
+    check_scratch, open_repair, record_path, repair_folder, repairing_campaigns, sync_file, sync_folder,
+    workspace, write_atomically, RepairRecord, ORIGINAL, PRIVATE_RECORDS,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -108,7 +108,7 @@ fn changed_files(original: &Path, folder: &Path, private: &Path) -> Result<Vec<S
 }
 
 /// Unlock the campaign of an applied repair, then clear what only the apply needed. The backup
-/// and the proposal stay.
+/// and the proposal stay; the check removed its own scratch.
 fn unlock(storage_root: &Path, record: &RepairRecord) -> std::io::Result<()> {
     std::fs::remove_file(record_path(storage_root, &record.campaign_id))?;
     let folder = repair_folder(storage_root, &record.campaign_id, &record.repair_id);
@@ -118,7 +118,6 @@ fn unlock(storage_root: &Path, record: &RepairRecord) -> std::io::Result<()> {
             _ => {}
         }
     }
-    remove_check_scratch(storage_root, &record.repair_id);
     Ok(())
 }
 

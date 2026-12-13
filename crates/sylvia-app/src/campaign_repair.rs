@@ -579,9 +579,22 @@ pub fn file_sha256(path: &Path) -> Result<String, RepairCopyError> {
 }
 
 /// Pack `folder`, admit the archive into a disposable store under `scratch` and open it there
-/// the way the app opens a campaign. `scratch` is emptied first and removed afterwards when it can
-/// be.
+/// the way the app opens a campaign. `scratch` is emptied first and removed when the check ends,
+/// whether it passes, finds problems or fails; one that can't go yet goes at the next check or
+/// start-up.
 pub async fn check_repair_folder(
+    folder: &Path,
+    original: &Path,
+    private_records: &Path,
+    scratch: &Path,
+) -> Result<RepairCheck, RepairCopyError> {
+    let checked = check_in_scratch(folder, original, private_records, scratch).await;
+    // The verdict stands whether or not the scratch folder can go now.
+    let _ = std::fs::remove_dir_all(scratch);
+    checked
+}
+
+async fn check_in_scratch(
     folder: &Path,
     original: &Path,
     private_records: &Path,
@@ -615,8 +628,6 @@ pub async fn check_repair_folder(
     let result = open_checks(&store, &archive, &packed).await;
     drop(store);
     thread.join();
-    // The verdict stands whether or not the scratch folder can go now; the next check empties it.
-    let _ = std::fs::remove_dir_all(scratch);
     match result {
         Err(found) if found.code == PRIVATE_RECORDS_INVALID && private_records.is_file() => {
             let rows = private_problems(folder, private_records, &found)?;
