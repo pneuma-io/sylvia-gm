@@ -13,6 +13,7 @@ sylvia-base.workspace = true
 sylvia-domain.workspace = true
 sylvia-engine.workspace = true
 sylvia-store.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 # Python lookaround in the No Ruleset mechanics patterns (docs/rust-port/sites/regex-sites.md).
 fancy-regex.workspace = true
