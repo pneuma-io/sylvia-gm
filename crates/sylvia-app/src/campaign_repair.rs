@@ -24,7 +24,7 @@ use sylvia_domain::package_archive::zipfile_write::{StreamingZipWriter, ZipMembe
 use sylvia_domain::package_library::{canonical_json_bytes, validate_portable_path};
 use sylvia_store::archive_row::{remade_manifest_bytes, ArchiveMember, ArchiveRow};
 use sylvia_store::campaign_archive::{CapturedRows, PRIVATE_MEMBER_NAME, TABLES};
-use sylvia_store::{AuthorityStore, StoreHandle};
+use sylvia_store::{private_records, AuthorityStore, StoreHandle};
 
 const MANIFEST: &str = "manifest.json";
 const AUTHORITY: &str = "authority.jsonl";
@@ -562,10 +562,110 @@ async fn check_in_scratch(
     let result = open_checks(&store, &archive, &packed).await;
     drop(store);
     thread.join();
-    if let Err(found) = result {
-        check.problems.push(found);
+    match result {
+        Err(found) if found.code == PRIVATE_RECORDS_INVALID && private_records.is_file() => {
+            let rows = private_problems(folder, private_records, &found)?;
+            check.problems.extend(if rows.is_empty() { vec![found] } else { rows });
+        }
+        Err(found) => check.problems.push(found),
+        Ok(()) => {}
     }
     Ok(check)
+}
+
+const PRIVATE_RECORDS_INVALID: &str = "portable_export_invalid_private_records";
+
+/// The sessions the folder's `agent_sessions` rows hold.
+fn folder_sessions(folder: &Path) -> Result<std::collections::HashSet<String>, RepairCopyError> {
+    Ok(folder_rows(folder)?
+        .rows
+        .iter()
+        .filter(|row| row.table().name == "agent_sessions")
+        .filter_map(|row| row.column("session_id").and_then(Json::as_str).map(str::to_owned))
+        .collect())
+}
+
+/// Admission stops at the first private row it refuses; Builder is shown every one, each as its
+/// own problem with the same refusal.
+fn private_problems(
+    folder: &Path,
+    private_records: &Path,
+    found: &RepairProblem,
+) -> Result<Vec<RepairProblem>, RepairCopyError> {
+    let sessions = folder_sessions(folder)?;
+    let rows = private_records::invalid_rows(&std::fs::read(private_records)?, &sessions);
+    Ok(rows
+        .into_iter()
+        .map(|record| RepairProblem { record: Some(record), location: None, ..found.clone() })
+        .collect())
+}
+
+/// One private row [`drop_private_records`] removed: its line before the drop, and its identity
+/// when the row could be read.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DroppedRecord {
+    pub line: u64,
+    pub key: Vec<Json>,
+}
+
+/// Why [`drop_private_records`] dropped nothing.
+#[derive(Debug)]
+pub enum DropRefused {
+    /// These lines aren't in the private records file.
+    NoSuchLines(Vec<u64>),
+    Copy(RepairCopyError),
+}
+
+impl From<std::io::Error> for DropRefused {
+    fn from(error: std::io::Error) -> Self {
+        Self::Copy(error.into())
+    }
+}
+
+/// The identity a private record line holds, when it reads as a row.
+fn private_key(line: &[u8]) -> Vec<Json> {
+    let row: Option<Json> =
+        std::str::from_utf8(line).ok().and_then(|text| serde_json::from_str(text.trim_end()).ok());
+    row.map(|row| {
+        ["session_id", "attempt_id", "source_order"]
+            .iter()
+            .map(|name| row.get(*name).cloned().unwrap_or(Json::Null))
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
+/// Remove `lines` (from 1, as the check numbers them) from the repair's copy of the GM's private
+/// records, all or none, and say what went. The original export keeps every record.
+pub fn drop_private_records(
+    private_records: &Path,
+    lines: &[u64],
+) -> Result<Vec<DroppedRecord>, DropRefused> {
+    let data = match std::fs::read(private_records) {
+        Ok(data) => data,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => return Err(error.into()),
+    };
+    let members = private_records::member_lines(&data);
+    let wanted: BTreeSet<u64> = lines.iter().copied().collect();
+    let missing: Vec<u64> =
+        wanted.iter().copied().filter(|line| *line == 0 || *line > members.len() as u64).collect();
+    if !missing.is_empty() {
+        return Err(DropRefused::NoSuchLines(missing));
+    }
+    let (mut kept, mut dropped) = (Vec::new(), Vec::new());
+    for (index, line) in members.into_iter().enumerate() {
+        let number = index as u64 + 1;
+        if wanted.contains(&number) {
+            dropped.push(DroppedRecord { line: number, key: private_key(line) });
+        } else {
+            kept.extend_from_slice(line);
+        }
+    }
+    let staged = private_records.with_extension("jsonl.dropping");
+    std::fs::write(&staged, &kept)?;
+    std::fs::rename(&staged, private_records)?;
+    Ok(dropped)
 }
 
 /// Admission, then the desktop snapshot, the player view and the tool catalog.
@@ -607,23 +707,61 @@ pub struct RepairChange {
     pub change: RowChange,
 }
 
-/// The rows of `original`'s `authority.jsonl`.
-fn original_rows(original: &Path) -> Result<Vec<ArchiveRow>, RepairCopyError> {
+/// `original`'s member `name`, if it has one.
+fn original_member(original: &Path, name: &str) -> Result<Option<Vec<u8>>, RepairCopyError> {
     let source = File::open(original)?;
     let zip = ZipArchive::open_file(&source).map_err(|error| unreadable(error.message()))?;
-    let info = zip
-        .infos()
-        .iter()
-        .find(|info| info.filename == AUTHORITY)
+    match zip.infos().iter().find(|info| info.filename == name) {
+        Some(info) => read_member(&zip, info).map(Some),
+        None => Ok(None),
+    }
+}
+
+/// The rows of `original`'s `authority.jsonl`.
+fn original_rows(original: &Path) -> Result<Vec<ArchiveRow>, RepairCopyError> {
+    let data = original_member(original, AUTHORITY)?
         .ok_or_else(|| unreadable("the original export has no authority.jsonl"))?;
-    let data = read_member(&zip, info)?;
     Ok(data.split(|byte| *byte == b'\n').filter_map(ArchiveRow::parse_line).collect())
+}
+
+/// The GM's private records the repair dropped: each line of the original export's private member
+/// that the repair's copy lacks, in the original's order.
+fn dropped_private_records(
+    original: &Path,
+    private_records: &Path,
+) -> Result<Vec<RepairChange>, RepairCopyError> {
+    let before = original_member(original, PRIVATE_MEMBER_NAME)?.unwrap_or_default();
+    let after = match std::fs::read(private_records) {
+        Ok(data) => data,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => return Err(error.into()),
+    };
+    let mut remaining: BTreeMap<&[u8], usize> = BTreeMap::new();
+    for line in private_records::member_lines(&after) {
+        *remaining.entry(line).or_default() += 1;
+    }
+    let mut changes = Vec::new();
+    for line in private_records::member_lines(&before) {
+        match remaining.get_mut(line) {
+            Some(count) if *count > 0 => *count -= 1,
+            _ => changes.push(RepairChange {
+                table: private_records::TABLE,
+                key: private_key(line),
+                change: RowChange::Removed,
+            }),
+        }
+    }
+    Ok(changes)
 }
 
 /// Every row the repaired `folder` adds, removes or changes against the `original` export it was
 /// made from, worked out from the files themselves: copy rows in pack order, then removed rows in
-/// archive order.
-pub fn repair_changes(original: &Path, folder: &Path) -> Result<Vec<RepairChange>, RepairCopyError> {
+/// archive order, then the GM's private records dropped from `private_records`.
+pub fn repair_changes(
+    original: &Path,
+    folder: &Path,
+    private_records: &Path,
+) -> Result<Vec<RepairChange>, RepairCopyError> {
     let identity = |row: &ArchiveRow| {
         (row.table().name, Json::Array(row.key().into_iter().cloned().collect()).to_string())
     };
@@ -662,6 +800,7 @@ pub fn repair_changes(original: &Path, folder: &Path) -> Result<Vec<RepairChange
             });
         }
     }
+    changes.extend(dropped_private_records(original, private_records)?);
     Ok(changes)
 }
 
@@ -687,12 +826,27 @@ pub struct ReportedProblem {
     pub table: Option<String>,
     pub key: Vec<Json>,
     pub diagnostics: Vec<Json>,
+    /// The one fix Sylvia offers, when the problem has one.
+    pub remedy: Option<Remedy>,
+}
+
+/// A fix Sylvia offers for a problem Builder can't edit its way out of.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "tool", rename_all = "snake_case")]
+pub enum Remedy {
+    /// The GM's private records sit outside the workspace and can't be edited: the damaged row,
+    /// at this line of that file, can only be dropped.
+    DropPrivateRecords { line: u64 },
 }
 
 impl From<&RepairProblem> for ReportedProblem {
     fn from(problem: &RepairProblem) -> Self {
         let location = problem.location.as_ref();
         let record = problem.record.as_ref();
+        let remedy = record
+            .filter(|record| record.table.as_deref() == Some(private_records::TABLE))
+            .and_then(|record| record.line)
+            .map(|line| Remedy::DropPrivateRecords { line });
         Self {
             stage: problem.stage,
             code: problem.code.clone(),
@@ -704,6 +858,7 @@ impl From<&RepairProblem> for ReportedProblem {
             table: record.and_then(|record| record.table.clone()),
             key: record.map(|record| record.key.clone()).unwrap_or_default(),
             diagnostics: problem.diagnostics.clone(),
+            remedy,
         }
     }
 }

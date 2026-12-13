@@ -6,8 +6,8 @@ use flate2::read::GzDecoder;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use sylvia_app::campaign_repair::{
-    check_repair_folder, pack_repair_folder, repair_changes, unpack_campaign_archive, CampaignRepairCheck,
-    CheckStage, RepairCheck, RepairProblem,
+    check_repair_folder, drop_private_records, pack_repair_folder, repair_changes, unpack_campaign_archive,
+    CampaignRepairCheck, CheckStage, DropRefused, RepairCheck, RepairProblem,
 };
 
 fn story_archive() -> Vec<u8> {
@@ -192,7 +192,7 @@ async fn a_broken_state_value_fails_the_check() {
 #[test]
 fn an_unchanged_copy_changes_no_rows() {
     let copy = Copy::new("no-changes");
-    assert_eq!(repair_changes(&copy.original, &copy.folder).unwrap(), Vec::new());
+    assert_eq!(repair_changes(&copy.original, &copy.folder, &copy.private).unwrap(), Vec::new());
 }
 
 #[test]
@@ -205,7 +205,8 @@ fn the_changes_name_each_edited_and_removed_row() {
     let last = messages.lines().last().unwrap();
     std::fs::write(copy.table("agent_session_messages"), messages.replacen(&format!("{last}\n"), "", 1))
         .unwrap();
-    let changes = serde_json::to_value(repair_changes(&copy.original, &copy.folder).unwrap()).unwrap();
+    let changes =
+        serde_json::to_value(repair_changes(&copy.original, &copy.folder, &copy.private).unwrap()).unwrap();
     let changes = changes.as_array().unwrap();
     assert_eq!(changes.len(), 2, "{changes:#?}");
     assert_eq!(changes[0]["table"], "campaign_lock_memberships");
@@ -233,6 +234,48 @@ async fn builder_reads_each_problem_at_its_place() {
     let passing = serde_json::to_value(CampaignRepairCheck::from(&RepairCheck::default())).unwrap();
     assert_eq!(passing["status"], "passes");
     assert_eq!(passing["checks_run"], serde_json::json!(["pack", "admission", "open"]));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn damaged_private_records_are_each_named_and_can_only_be_dropped() {
+    let copy = Copy::new("private");
+    let records = std::fs::read_to_string(&copy.private).unwrap();
+    let lines: Vec<&str> = records.lines().collect();
+    assert_eq!(lines.len(), 2, "the GM's saved thinking and its continuation");
+    let damaged = format!("{}\n{}\n", lines[0].replacen("\"dm-1\"", "\"dm-gone\"", 1), &lines[1][..40]);
+    std::fs::write(&copy.private, damaged).unwrap();
+    let reported = serde_json::to_value(CampaignRepairCheck::from(&copy.check().await)).unwrap();
+    assert_eq!(reported["status"], "fails");
+    let problems = reported["problems"].as_array().unwrap();
+    assert_eq!(problems.len(), 2, "{reported:#}");
+    for (problem, line) in problems.iter().zip([1, 2]) {
+        assert_eq!(problem["code"], "portable_export_invalid_private_records");
+        assert_eq!(problem["table"], "provider_private_records");
+        assert_eq!(problem["remedy"], serde_json::json!({"tool": "drop_private_records", "line": line}));
+        assert_eq!(problem["file"], serde_json::Value::Null, "the private records aren't in the folder");
+    }
+    assert_eq!(problems[0]["column"], serde_json::Value::Null);
+    assert_eq!(problems[0]["key"], serde_json::json!(["dm-gone", "att-9", 0]));
+
+    assert!(matches!(
+        drop_private_records(&copy.private, &[2, 3]),
+        Err(DropRefused::NoSuchLines(lines)) if lines == [3]
+    ));
+    assert_eq!(std::fs::read_to_string(&copy.private).unwrap().lines().count(), 2, "nothing was dropped");
+    let dropped = drop_private_records(&copy.private, &[1, 2]).unwrap();
+    assert_eq!(dropped.iter().map(|row| row.line).collect::<Vec<_>>(), [1, 2]);
+    assert_eq!(dropped[0].key, [serde_json::json!("dm-gone"), "att-9".into(), 0.into()]);
+    let check = copy.check().await;
+    assert!(check.passes(), "{check:#?}");
+    let changes =
+        serde_json::to_value(repair_changes(&copy.original, &copy.folder, &copy.private).unwrap()).unwrap();
+    assert_eq!(
+        changes,
+        serde_json::json!([
+            {"table": "provider_private_records", "key": ["dm-1", "att-9", 0], "change": "removed"},
+            {"table": "provider_private_records", "key": ["dm-1", "att-9", 1], "change": "removed"},
+        ])
+    );
 }
 
 fn only_problem(check: &RepairCheck) -> &RepairProblem {

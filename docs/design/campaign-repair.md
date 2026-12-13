@@ -128,7 +128,8 @@ beside the original export, outside Builder's workspace, for two reasons:
 
 The pack step reattaches the file, so the swap loses nothing.
 
-If the check finds a problem in those records, its diagnostic names the rows and offers one remedy:
+If the check finds a problem in those records, it lists every damaged row, not just the first, by
+its line and its key (session, attempt, order) where the row reads, and offers one remedy:
 dropping them. Builder asks for that with `drop_private_records`, and Sylvia removes the named rows
 from its copy of the file. Builder never edits them. The review card's change list shows the drop
 in plain words: "The GM's saved thinking for 3 earlier turns is removed".
@@ -285,7 +286,7 @@ Simplify lane (#916) publishes:
 
 - `CheckCampaignRepair {}` → `CampaignRepairCheck { status: Passes | Fails, problems: Vec<ReportedProblem>, checks_run: Vec<CheckStage> }`, each problem at its file, line, column and JSON path where known
 - `ProposeCampaignRepair { summary: String }` → `CampaignRepairProposal { summary, ..CampaignRepairCheck, changes: Vec<RepairChange> }`, where `success` says whether it was proposed and `changes` lists each added, removed or changed row by table and key (with the changed columns)
-- `DropPrivateRecords { rows: Vec<PrivateRecordKey> }` → `DroppedPrivateRecords { dropped: Vec<PrivateRecordKey> }`, then a fresh check
+- `DropPrivateRecords { lines: Vec<u64> }` → `DroppedPrivateRecords { dropped: Vec<DroppedRecord { line, key }>, ..CampaignRepairCheck }`: all the lines or none, then a fresh check. Lines are the private records file's, as each problem's `remedy` names them, because a damaged row may not read well enough to give its key
 
 The new owner commands are `start_campaign_repair`, `cancel_campaign_repair`,
 `review_campaign_repair`, `apply_campaign_repair`, `list_repair_backups` and
