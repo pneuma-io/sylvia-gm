@@ -30,7 +30,9 @@ use crate::provider_session::context::{
     is_command_rejected, persisted_selected_party_roles, ProviderSessionAdapter,
 };
 use crate::provider_session::control_texts::preparation_keeps_intent_pending;
-use crate::provider_session::narration_facts::{action_sequence_narration_facts, mechanics_narration_facts};
+use crate::provider_session::narration_facts::{
+    action_sequence_narration_facts, mechanics_narration_facts, PRESENTATION_KEYS,
+};
 use crate::provider_session::request::contains_serialized_tool_call;
 use crate::provider_session::tagged::{Tagged, LEDGER_ENTRY_KEY};
 use crate::provider_session::tools::{resolve_provider_tool_alias, PREPARATION_INTENT_ARGUMENT};
@@ -961,7 +963,9 @@ pub async fn reconcile_tool_batch(
             (Json::Object(result), true) => Json::Object(
                 result
                     .iter()
-                    .filter(|(key, _)| key.as_str() != "context")
+                    .filter(|(key, _)| {
+                        key.as_str() != "context" && !PRESENTATION_KEYS.contains(&key.as_str())
+                    })
                     .map(|(k, v)| (k.clone(), v.clone()))
                     .collect(),
             ),

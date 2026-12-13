@@ -223,7 +223,11 @@ pub fn mechanics_narration_facts(
     Ok(facts)
 }
 
-/// A participant's private engine receipt kept out of GM recovery context.
+/// Result keys that only drive the page's effects; the GM is never sent them.
+pub const PRESENTATION_KEYS: [&str; 2] = ["effects", "shot_effects"];
+
+/// A participant's private engine receipt kept out of GM recovery context, and any result
+/// without its effect presentation.
 pub fn public_action_result(action_id: Option<&str>, result: &Json) -> CodedResult<Json> {
     if action_id.is_some_and(|action_id| action_id.starts_with("actor-action-")) {
         let Some(Json::Object(public)) = result.as_object().and_then(|result| result.get("context")) else {
@@ -231,5 +235,11 @@ pub fn public_action_result(action_id: Option<&str>, result: &Json) -> CodedResu
         };
         return Ok(json!({"context": public}));
     }
-    Ok(result.clone())
+    let mut result = result.clone();
+    if let Some(fields) = result.as_object_mut() {
+        PRESENTATION_KEYS.iter().for_each(|key| {
+            fields.shift_remove(*key);
+        });
+    }
+    Ok(result)
 }
