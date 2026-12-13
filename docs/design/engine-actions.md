@@ -217,7 +217,8 @@ the area's origin. The package's own checks and the measuring tool use the same 
 so a measured fact still matches every check of it.
 
 **Inputs that stay rulings in 0.4.2 (part E2b3), and why.** Each still asks the GM; issue #747
-(milestone 0.5) measures them after a per-family survey.
+(milestone 0.5) measures them after a per-family survey; the survey and its decisions are in
+[Map facts and map casting](map-facts-and-map-casting.md).
 
 | Inputs | Why the GM still gives it |
 | --- | --- |
