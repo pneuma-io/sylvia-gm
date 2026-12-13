@@ -79,7 +79,7 @@ Everything else here is an engineering call, made in this note.
 
 ## 4. What changes for Ruleset authors
 
-A Ruleset that wants effects declares the engine feature `effects.v1`, adds an `effect` step to
+A Ruleset that wants effects declares the engine feature `effects.v1`, adds a `play_effect` step to
 the mechanics whose result should show something, and ships `ui/effects.json` (with
 `ui/props/` and `ui/sounds/` if its recipes use them). Builder's Ruleset source gets an
 `effects` section that becomes that file, as `panel_layout` becomes `ui/panel-layout.json`. A
@@ -140,12 +140,13 @@ action is never held.
 
 ## 6. Facts from the engine: one step, one event
 
-### The `effect` step
+### The `play_effect` step
 
-A Ruleset mechanic records an effect with one step:
+A Ruleset mechanic records an effect with one step, `play_effect` (not plain `effect`, which is
+already an ordinary key in Ruleset data, such as a condition level's text):
 
 ```yaml
-- effect:
+- play_effect:
     recipe: '{_spell_id}'          # a recipe name in ui/effects.json
     scene: state.spatial_scene
     snapshot: '{_cast_snapshot}'   # the snapshot the mechanic measured with
@@ -209,20 +210,20 @@ Facts only: no colour, size, timing or sound. Saved on the committed action unde
 ### Where SRD Lite calls it
 
 SRD Lite resolves its 117 spells through about 45 shared families (`spell_attack_damage`,
-`instantaneous_area_save_damage`, `single_target_save_damage` and so on). One `effect` step goes
+`instantaneous_area_save_damage`, `single_target_save_damage` and so on). One `play_effect` step goes
 at each family's resolution point, with `recipe: '{_ms}'` (the spell's id) and the family's own
 targets, outcomes, area and damage type. So the effect steps are per family, and the per-spell
 choice is in `ui/effects.json`.
 
 ### TD, and the frozen `shot_effect` step
 
-TD's shots become `effect` steps with a `path`, `delay_ms` at the fire rate, and a recipe in
+TD's shots become `play_effect` steps with a `path`, `delay_ms` at the fire rate, and a recipe in
 TD's `ui/effects.json` holding today's look (tracer colour and width, travel and impact times,
 the muzzle, ricochet, stop, spall and tick impacts with their colours, and the sounds). Nothing
 about a shot needs a second path: penetration contacts are path contacts, and per-round spacing
 is the event's `delay_ms`.
 
-`shot_effect` is **frozen**: no new fields, and new Rulesets use `effect`. Until TD's package
+`shot_effect` is **frozen**: no new fields, and new Rulesets use `play_effect`. Until TD's package
 moves over (section 11), the step keeps saving exactly what it saves today, `result.shot_effects`,
 so no recorded TD result changes. The owner reads each saved shot cue into the same
 `EffectEvent` when it resolves effects: its origin, contacts, destination and miss become a
@@ -231,7 +232,7 @@ recipe reproduces today's look exactly by taking its colours, widths, times and 
 step's own inline `style`, which the saved cue already holds and the reading passes on in one
 optional field, `shot_style`. It is the only look data an event ever carries, and it goes when
 the reading goes. TD has not shipped to players, so no player's saved campaign pins a TD
-package that uses it; once TD's own packages and the public fixtures use `effect`, the step,
+package that uses it; once TD's own packages and the public fixtures use `play_effect`, the step,
 the reading, `shot_style` and the built-in recipe are deleted, before 0.5 ships if no released
 package uses them.
 
@@ -370,7 +371,7 @@ checks, run where the archive is admitted (beside `parse_panel_layout`), so a ba
 the package with the file and the field named. It also checks that every `use`, palette, sound,
 prop and prop part resolves, that every recipe fits in 4 seconds, that every file under `ui/props/`
 and `ui/sounds/` is used, and that the primary Ruleset declares `effects.v1`. Ruleset source
-build checks that every literal `recipe:` in an `effect` step names a recipe in the file; a
+build checks that every literal `recipe:` in a `play_effect` step names a recipe in the file; a
 templated name (`'{_ms}'`) is checked by the Ruleset's tests, and at run time an unknown name
 marks the action's effects unavailable rather than failing.
 
@@ -456,7 +457,7 @@ to the new instances.
 
 **Weapon handling.** `rig-motion.js` works out reload, cycle and fire by comparing a weapon's
 saved state before and after, using TD's field names, and draws TD's three rigs from drawings
-built into the app. In the end state, TD's reload, cycle and fire mechanics record `effect`
+built into the app. In the end state, TD's reload, cycle and fire mechanics record `play_effect`
 steps (`recipe: reload_magazine`, the reloading unit as source), its `ui/effects.json` holds the
 prop tracks, its `ui/props/` holds the rig drawings, and its weapon data names each weapon's
 prop. Until that package exists, `rig-motion.js` and its drawings stay as they are, frozen in
@@ -466,7 +467,7 @@ regenerated public fixtures; TD has not shipped, so no saved player campaign nee
 **What this needs from the TD thread** (arranged through the coordinator; nothing from TD's
 private material goes into a public PR beyond generic component and style names):
 
-1. a TD package version with `effect` steps for its shots (with `path`), reload, cycle and fire;
+1. a TD package version with `play_effect` steps for its shots (with `path`), reload, cycle and fire;
    an `ui/effects.json` with its shot and weapon-handling recipes; its rig drawings under
    `ui/props/`; and each weapon's `prop` in its data. The public engine fixtures are regenerated
    from it by the TD thread;
@@ -487,11 +488,11 @@ in, one lane at a time.
   `ruleset_source`, `direct_projection_runs`), the two map fixtures and
   `tests/stop_resume/scripted-owner.cjs` updated, each diff only that field and TD's resolved
   instances.
-- **TD results:** unchanged; `result.shot_effects` stays until TD moves to `effect`, so the
+- **TD results:** unchanged; `result.shot_effects` stays until TD moves to `play_effect`, so the
   recorded 0.4.1 TD vectors keep passing as they are. TD's GM replies lose the cue data (PR 2,
   section 10).
 - **SRD Lite bumps:** two package versions, each agreed with the coordinator and the Spatial lane
-  (one bump at a time): the first adds the `effect` steps for every family and the recipes for
+  (one bump at a time): the first adds the `play_effect` steps for every family and the recipes for
   the four spells; the second adds the rest of the recipes once Daniel accepts the look. Each
   carries its re-seed and re-record; spell results gain `effects`; GM requests are unchanged.
 - **Product contract:** the effects paragraph widens from "TD gunfire as the first use" to spells,
@@ -501,7 +502,7 @@ in, one lane at a time.
 ## 13. Pull requests
 
 1. **This design note.**
-2. **Effect events in the engine:** the `effect` step with `path`, `EffectEvent`,
+2. **Effect events in the engine:** the `play_effect` step with `path`, `EffectEvent`,
    `result.effects`, `effects.v1`, and dropping effects (and TD's shot cues) from the GM's view.
    Nothing visible changes, no session is re-recorded, and no package uses the step yet.
 3. **The package files and the component runtime with TD on it:** `ui/effects.json`,
@@ -511,7 +512,7 @@ in, one lane at a time.
    captures before and after.
 4. **Prop motion:** the `prop_motion` component and the asset command; TD's weapon handling moves
    over when TD's package arrives (section 11).
-5. **The four spells:** SRD Lite's first bump with the `effect` steps and four recipes; real
+5. **The four spells:** SRD Lite's first bump with the `play_effect` steps and four recipes; real
    captures (video and stills) in the app; the cost measurement. **Stop for Daniel's look.**
 6. **The roster:** the second SRD Lite bump with recipes for every spell with a visible result,
    grouped by shape and damage type; then TD's remaining effects as the TD thread's package
