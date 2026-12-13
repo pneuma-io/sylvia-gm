@@ -511,8 +511,25 @@ fn coded(error: sylvia_store::StoreError) -> CodedError {
 }
 
 /// Pack `folder`, admit the archive into a disposable store under `scratch` and open it there
-/// the way the app opens a campaign. `scratch` is emptied first and removed afterwards.
+/// the way the app opens a campaign. `scratch` is emptied first and removed when the check ends,
+/// whether it passes, finds problems or fails.
 pub async fn check_repair_folder(
+    folder: &Path,
+    original: &Path,
+    private_records: &Path,
+    scratch: &Path,
+) -> Result<RepairCheck, RepairCopyError> {
+    let checked = check_in_scratch(folder, original, private_records, scratch).await;
+    let removed = match std::fs::remove_dir_all(scratch) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    };
+    let check = checked?;
+    removed?;
+    Ok(check)
+}
+
+async fn check_in_scratch(
     folder: &Path,
     original: &Path,
     private_records: &Path,
@@ -545,7 +562,6 @@ pub async fn check_repair_folder(
     let result = open_checks(&store, &archive, &packed).await;
     drop(store);
     thread.join();
-    std::fs::remove_dir_all(scratch)?;
     if let Err(found) = result {
         check.problems.push(found);
     }
