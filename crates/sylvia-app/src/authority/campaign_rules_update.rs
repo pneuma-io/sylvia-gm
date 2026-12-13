@@ -26,6 +26,7 @@ use sylvia_domain::authority::{
     TurnStatus, WriterRole,
 };
 use sylvia_domain::json_read::same_value;
+use sylvia_domain::package_library::Renderer;
 use sylvia_domain::package_library::{
     campaign_setting_entries, canonical_json_bytes, ActivationCommand, ActivationResult, PackageManifest,
     SurfaceDeclaration, ToolDeclaration,
@@ -1049,7 +1050,7 @@ fn compare(
         );
     }
     let inventory = |manifest: &PackageManifest| {
-        manifest.ui_surfaces.iter().any(|s| s.renderer.as_deref() == Some("inventory"))
+        manifest.ui_surfaces.iter().any(|s| s.renderer_kind() == Some(Renderer::Inventory))
     };
     if inventory(old) != inventory(new) {
         report.report(

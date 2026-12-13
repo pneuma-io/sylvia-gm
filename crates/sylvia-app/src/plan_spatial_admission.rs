@@ -7,10 +7,8 @@ use std::collections::HashMap;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::content::ContentShapeError;
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
-use sylvia_domain::package_library::SurfaceDeclaration;
+use sylvia_domain::package_library::{Renderer, SurfaceDeclaration};
 use sylvia_engine::spatial::{admit_spatial_scene, SpatialError};
-
-const MAP_RENDERERS: [&str; 2] = ["tactical_grid", "coordinate_map"];
 
 /// The surface's source: `null` or a mapping.
 pub(crate) fn source_of(surface: &SurfaceDeclaration) -> Json {
@@ -22,7 +20,7 @@ pub(crate) fn resolve(source: &Json, state: &JsonMap) -> DomainResult<Json> {
 }
 
 pub(crate) fn is_map_renderer(surface: &SurfaceDeclaration) -> bool {
-    surface.renderer.as_deref().is_some_and(|renderer| MAP_RENDERERS.contains(&renderer))
+    surface.renderer_kind().is_some_and(Renderer::is_map)
 }
 
 /// The authored value path when a state source exists, including an explicit null.

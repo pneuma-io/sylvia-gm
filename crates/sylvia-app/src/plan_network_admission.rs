@@ -8,6 +8,7 @@ use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::content::ContentShapeError;
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::json_read::member;
+use sylvia_domain::package_library::Renderer;
 use sylvia_domain::package_library::SurfaceDeclaration;
 use sylvia_domain::value_ops::py_unhashable;
 
@@ -160,7 +161,7 @@ pub fn validate_plan_networks(payload: &JsonMap, surfaces: &[SurfaceDeclaration]
         }
     }
     for surface in surfaces {
-        if surface.renderer.as_deref() != Some("network_graph") {
+        if surface.renderer_kind() != Some(Renderer::NetworkGraph) {
             continue;
         }
         let source = source_of(surface);
