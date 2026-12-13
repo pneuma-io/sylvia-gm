@@ -1,15 +1,11 @@
-//! Creating, confirming a NEW CAMPAIGN and completing its construction: `AuthorityOwner`'s
-//! `create_campaign`, `confirm_new_campaign` and `complete_campaign_construction`.
+//! Creating, confirming a NEW CAMPAIGN and completing its construction.
 //!
-//! Each makes Python's checks and semantic payload, looks the operation up for a replay, then
-//! commits through `sylvia_store::campaign_confirmation`. Beginning construction between the two
-//! is `guided::begin_campaign_construction`. The prepared-start fence these share with lane 1's
-//! ready starts (`ready_campaign_start_work`, `reject_uncreated_ready_campaign`,
-//! `campaign_confirmation`) is on the store handle.
-//!
-//! Python first copies the caller's lock, participants and state (`_capture_campaign_creation`),
-//! catching the `TypeError` or `ValueError` a malformed one raises. Here they arrive as checked
-//! domain values, so only the identity and session checks can fail at that point.
+//! Each makes its checks and semantic payload, looks the operation up for a replay, then commits
+//! through `sylvia_store::campaign_confirmation`. Beginning construction between the two is
+//! `guided::begin_campaign_construction`. The prepared-start fence these share with ready starts
+//! (`ready_campaign_start_work`, `reject_uncreated_ready_campaign`, `campaign_confirmation`) is on
+//! the store handle. The lock, participants and state arrive as checked domain values, so only
+//! the identity and session checks can fail before the commit.
 
 use super::common::{
     campaign_work, coded, operation_payload, package_lock_payload, validate_campaign_inputs,
@@ -35,7 +31,7 @@ pub struct ConfirmRequest<'a> {
     pub builder_session_id: Option<&'a str>,
     pub builder_provider_id: Option<&'a str>,
     pub builder_model_id: Option<&'a str>,
-    /// Python's default is `"BUILD CAMPAIGN PLAN"`.
+    /// `"BUILD CAMPAIGN PLAN"` by default.
     pub builder_selected_skill: &'a str,
     pub participants: &'a [Participant],
     pub initial_state: &'a [StateValue],
@@ -73,7 +69,7 @@ struct BuilderIdentity<'a> {
     model_id: &'a str,
 }
 
-/// The checks inside Python's `try`, whose `TypeError` or `ValueError` becomes one refusal.
+/// The identity checks, whose type or value errors become one refusal.
 fn checked_identities<'a>(request: &ConfirmRequest<'a>) -> Result<Option<BuilderIdentity<'a>>, ()> {
     for (value, label) in [
         (request.operation_id, "Campaign operation identity"),
@@ -107,9 +103,8 @@ fn checked_identities<'a>(request: &ConfirmRequest<'a>) -> Result<Option<Builder
     Ok(Some(BuilderIdentity { session_id, provider_id, model_id }))
 }
 
-/// `AuthorityOwner.confirm_new_campaign`: create the stable campaign aggregate before either
-/// Builder lane begins. A prepared start already holding the fence passes it as `held`; anything
-/// else takes it here.
+/// Create the stable campaign aggregate before either Builder lane begins. A prepared start already
+/// holding the fence passes it as `held`; anything else takes it here.
 pub async fn confirm_new_campaign(
     store: &StoreHandle,
     request: &ConfirmRequest<'_>,
@@ -205,8 +200,8 @@ pub async fn confirm_new_campaign(
         .await
 }
 
-/// `AuthorityOwner.complete_campaign_construction`: the input checks, the semantic payload and
-/// replay prelookup, then the store's completion under the campaign's work and owner lane.
+/// The input checks, the semantic payload and replay prelookup, then the store's completion under
+/// the campaign's work and owner lane.
 pub async fn complete_campaign_construction(
     store: &StoreHandle,
     operation_id: &str,
@@ -260,28 +255,27 @@ pub async fn complete_campaign_construction(
         .await
 }
 
-/// `CampaignCreate`: Python's dataclass, with its defaults from [`CampaignCreate::new`].
+/// What creates a campaign, with its defaults from [`CampaignCreate::new`].
 #[derive(Debug, Clone)]
 pub struct CampaignCreate {
     pub display_name: String,
     pub writer: WriterRole,
     pub package_lock: PackageLock,
     pub turn_id: String,
-    /// Python's default is `()`.
+    /// None by default.
     pub participants: Vec<Participant>,
-    /// Python's default is `()`.
+    /// None by default.
     pub initial_state: Vec<StateValue>,
-    /// Python's default is `LifecycleState.ACTIVE`.
+    /// `LifecycleState::Active` by default.
     pub lifecycle: LifecycleState,
-    /// `None` names the campaign with a `uuid4`, as Python does.
+    /// `None` names the campaign with a random UUID.
     pub campaign_id: Option<String>,
     pub source_handoff_id: Option<String>,
     pub session_id: Option<String>,
 }
 
 impl CampaignCreate {
-    /// `CampaignCreate(display_name=..., writer=..., package_lock=..., turn_id=...)` with every
-    /// other field at Python's default.
+    /// A campaign with every other field at its default.
     pub fn new(
         display_name: impl Into<String>,
         writer: WriterRole,
@@ -303,14 +297,14 @@ impl CampaignCreate {
     }
 }
 
-/// `AuthorityOwner.create_campaign(command)`: `_operation()`, then `_create_campaign`.
+/// The operation guard, then the creation.
 pub async fn create_campaign(store: &StoreHandle, command: &CampaignCreate) -> StoreResult<CampaignRecord> {
     let _operation = store.operation()?;
     create_campaign_in_operation(store, command).await
 }
 
-/// `AuthorityOwner._create_campaign(command)`: the identity, handoff and lifecycle checks, the
-/// campaign inputs, then the store's `create_campaign`. The caller holds the operation.
+/// The identity, handoff and lifecycle checks, the campaign inputs, then the store's
+/// `create_campaign`. The caller holds the operation.
 pub(crate) async fn create_campaign_in_operation(
     store: &StoreHandle,
     command: &CampaignCreate,

@@ -1,9 +1,7 @@
-//! Confirming a NEW CAMPAIGN and completing its construction against Python
-//! (`tests/vectors/campaign_creation/runs.json`, written by `generate_campaign_creation_runs.py`
-//! on `guided/ruleset_seed.sqlite3.gz`): each step replayed through
-//! `sylvia_app::authority::campaign_creation`, `guided::begin_campaign_construction` and the store
-//! handle's prepared-start fence, each answer compared with `json_difference`, then the final
-//! database row for row.
+//! Confirming a NEW CAMPAIGN and completing its construction against 0.4.1: each step replayed
+//! through `sylvia_app::authority::campaign_creation`, `guided::begin_campaign_construction` and
+//! the store handle's prepared-start fence, each answer compared with `json_difference`, then the
+//! final database row for row.
 //!
 //! A new campaign's identity is a random UUID (a counter in the generator) and its lock identity
 //! hashes it, so both are compared by order of first appearance. Two stored digests hash it too
@@ -102,7 +100,7 @@ fn text_at(values: &[rusqlite::types::Value], index: usize) -> Option<String> {
     }
 }
 
-/// `agent_session_payload_sha256` of an `agent_sessions` row, as Python's `json.dumps` writes it.
+/// `agent_session_payload_sha256` of an `agent_sessions` row, as 0.4.1's `json.dumps` writes it.
 fn session_digest(values: &[rusqlite::types::Value]) -> String {
     let mut payload = sylvia_base::JsonMap::new();
     let scope: Json = serde_json::from_str(&text_at(values, 8).unwrap()).unwrap();

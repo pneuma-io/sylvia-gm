@@ -1,13 +1,10 @@
-//! `tests/test_campaign_sequels.py`'s sequel situations that `campaign_sequel_runs.json` does not
-//! reach, against Python (lane 1 test audit, `docs/rust-port/test-audit/lane-1.md`, gap M):
-//! `tests/vectors/audit_sequels/audit_sequel_runs.json`, written by `generate_audit_sequel_runs.py`
-//! beside `generate_campaign_sequel_runs.py`, replayed as `campaign_sequels.rs` replays that file
-//! (its steps, plus the session's narrative options and knowledge catalog, a player message and a
-//! Campaign File update, and a step run while the session's agent work is held), each answer
-//! compared, then the final database row for row. Three scenarios offer a rules update adding one
-//! knowledge fact (`test_campaign_rules_update_knowledge`, gap L), installed from the archive the
-//! generator kept. A Rust test also sends two appends at once and
-//! admits one adventure (`test_two_concurrent_requests_admit_one_adventure`).
+//! Sequel situations `campaign_sequel_runs.json` does not reach, against 0.4.1:
+//! `tests/vectors/audit_sequels/audit_sequel_runs.json`, replayed as `campaign_sequels.rs` replays
+//! that file (its steps, plus the session's narrative options and knowledge catalog, a player
+//! message and a Campaign File update, and a step run while the session's agent work is held),
+//! each answer compared, then the final database row for row. Three scenarios offer a rules
+//! update adding one knowledge fact, installed from the archive the recording kept. A Rust test
+//! also sends two appends at once and admits one adventure.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -491,8 +488,7 @@ async fn two_concurrent_appends_admit_one_adventure() {
     let context = campaign_sequel_context(&handle, campaign, session).await.unwrap();
     drop(handle);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
-    // Python's `campaign_adventures`: the accepted lineage; an appended adventure's Plan is a
-    // `campaign-sequel-...` revision.
+    // The accepted lineage; an appended adventure's Plan is a `campaign-sequel-...` revision.
     let appended: i64 = rusqlite::Connection::open(&database)
         .unwrap()
         .query_row(
@@ -529,13 +525,12 @@ fn open_store(path: &Path) -> (StoreHandle, StoreThread) {
     StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap()
 }
 
-/// `test_export_recovery_and_backup_retain_both_adventures_without_library` against Python
-/// (`audit_sequels/portable_runs.json`, written by `generate_audit_sequel_portable_runs.py`): the
-/// second adventure appended and the first finished as the test earns its ending, then Rust's own
-/// export and backup; a fresh database recovers the export with the same snapshot, adventures and
-/// endings, and the append replays to the same receipt; the backup opens with the same snapshot and
-/// adventures. Each answer must be Python's, and the recovered and backed-up databases Python's, row
-/// for row.
+/// Export, recovery and backup retain both adventures without the library, against 0.4.1
+/// (`audit_sequels/portable_runs.json`): the second adventure appended and the first finished as
+/// the test earns its ending, then Rust's own export and backup; a fresh database recovers the
+/// export with the same snapshot, adventures and endings, and the append replays to the same
+/// receipt; the backup opens with the same snapshot and adventures. Each answer must be 0.4.1's,
+/// and the recovered and backed-up databases 0.4.1's, row for row.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_two_adventure_campaign_survives_export_backup_and_recovery() {
     let record: Json =

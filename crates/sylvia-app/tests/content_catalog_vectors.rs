@@ -1,8 +1,6 @@
-//! Compare `BundledPackages::bundled_campaign_content_catalog` with the frozen Python, on the
-//! repository's bundled content and on synthetic bundled Plan collections (Python's frozen-build
-//! `_MEIPASS` collection; here `BundledSources::campaign_plans_root`).
-//!
-//! Regenerate with `tests/vectors/generate_content_catalog_vectors.py` (needs the snapshot's Python).
+//! Compare `BundledPackages::bundled_campaign_content_catalog` with 0.4.1's recorded answers, on
+//! the repository's bundled content and on synthetic bundled Plan collections
+//! (`BundledSources::campaign_plans_root`).
 
 use serde_json::json;
 use std::path::{Path, PathBuf};

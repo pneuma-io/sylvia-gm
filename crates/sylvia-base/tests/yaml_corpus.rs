@@ -387,7 +387,6 @@ fn describe(error: &YamlError) -> String {
     let kind = match error {
         YamlError::Syntax(_) => "syntax",
         YamlError::Value(_) => "value",
-        YamlError::Dump(_) => "dump",
     };
     format!("{kind}: {error}")
 }
@@ -402,10 +401,7 @@ fn decided_edge_cases_keep_their_outcomes() {
         let load = |keys| edge_outcome(yaml::load(text, Options { keys, unread_types: false }));
         let safe = yaml::safe_load(text);
         let dump = match &safe {
-            Ok(loaded) => match yaml::safe_dump(loaded) {
-                Ok(written) => written,
-                Err(error) => describe(&error),
-            },
+            Ok(loaded) => yaml::safe_dump(loaded),
             Err(_) => "not read".into(),
         };
         current.push(serde_json::json!({

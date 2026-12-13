@@ -1,6 +1,5 @@
-//! `application/import_repair_sessions.py`: remember a failed file selection privately
-//! (`offer_import_repair` with `_check_private_path`), so the player can open an independent
-//! repair chat on request (`start_import_repair_chat`), which stages the editable copy once.
+//! Remember a failed file selection privately, so the player can open an independent repair chat
+//! on request, which stages the editable copy once.
 
 use crate::bundled_packages::BundledPackages;
 use crate::import_repair::{inspect_repair_source, stage_repair_copy, RepairKind, DRAFT_NAME};
@@ -11,13 +10,13 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
+use sylvia_domain::session::ContentKind;
 
 use sylvia_domain::session::{BuilderChatRecord, SessionMessageKind};
 use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::{StoreHandle, StoreResult};
 
-/// `_check_private_path(storage_root, target)`: check the existing ancestors before creating an
-/// owner-private receipt or workspace.
+/// Check the existing ancestors before creating an owner-private receipt or workspace.
 pub fn check_private_path(storage_root: &Path, target: &Path) -> DomainResult<()> {
     let mut current = target.to_path_buf();
     while !current.exists() && std::fs::symlink_metadata(&current).is_err() && current != storage_root {
@@ -37,7 +36,7 @@ pub struct FailedImport<'a> {
     pub diagnostics: &'a [Json],
 }
 
-/// Which of the `except` clauses around an import catches an error, by Python's class.
+/// Which handler around an import catches an error, by its class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaughtAs {
     /// `ValueError` and its subclasses.
@@ -50,7 +49,7 @@ pub enum CaughtAs {
     Other,
 }
 
-/// The clause that catches an exception of Python class `class`.
+/// The handler that catches an error of class `class`.
 pub fn caught_as(class: &str) -> CaughtAs {
     match class {
         "ValueError"
@@ -89,9 +88,8 @@ pub fn domain_caught_as(error: &DomainError) -> CaughtAs {
     }
 }
 
-/// `offer_import_repair(storage_root, source, install_id=..., error=...)`: offer a repair only for
-/// a safely readable archive, keeping its machine path out of the frontend and chat. `None`
-/// when the source cannot be inspected (the caller then re-raises the failure).
+/// Offer a repair only for a safely readable archive, keeping its machine path out of the frontend
+/// and chat. `None` when the source cannot be inspected (the caller then re-raises the failure).
 pub fn offer_import_repair(
     storage_root: &Path,
     source: &Path,
@@ -157,7 +155,6 @@ pub fn offer_import_repair(
     Ok(Some(offer))
 }
 
-/// `CommandRejected("The failed import is unavailable; select the file again")`.
 fn import_unavailable() -> DomainError {
     DomainError::command_rejected_with(
         "The failed import is unavailable; select the file again",
@@ -166,14 +163,13 @@ fn import_unavailable() -> DomainError {
     )
 }
 
-/// `record[key]` of the receipt: a missing field is Python's uncaught `KeyError`.
+/// A receipt field: a missing field is an unchecked key error.
 fn receipt_field<'a>(record: &'a JsonMap, key: &str) -> DomainResult<&'a Json> {
     record.get(key).ok_or_else(|| DomainError::uncaught("KeyError", sylvia_base::text::repr(key)))
 }
 
-/// The private receipt `offer_import_repair` saved: read bounded, an object of a known kind.
-/// Python's `except (OSError, ValueError)` turns any failure into "unavailable"; a kind that
-/// cannot be hashed for `in {...}` is its uncaught `TypeError`.
+/// The private receipt saved with the offer: read bounded, an object of a known kind. Any file
+/// system or value failure is "unavailable"; a list or object kind is an unchecked type error.
 fn read_receipt(receipt: &Path) -> DomainResult<(JsonMap, RepairKind)> {
     let read = (|| -> DomainResult<Json> {
         let mut raw = Vec::new();
@@ -253,7 +249,7 @@ pub async fn start_import_repair_chat(
             .find(|chat| chat.session().fields().session_id == wanted)
     };
     let mut evidence = JsonMap::new();
-    evidence.insert("kind".into(), "import_repair_context".into());
+    evidence.insert("kind".into(), ContentKind::ImportRepairContext.as_str().into());
     evidence.insert("repair_id".into(), repair_id.into());
     evidence.insert("source_sha256".into(), receipt_field(&record, "source_sha256")?.clone());
     evidence.insert("import_kind".into(), receipt_field(&record, "kind")?.clone());

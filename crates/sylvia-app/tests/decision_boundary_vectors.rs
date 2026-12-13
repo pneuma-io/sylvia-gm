@@ -1,7 +1,5 @@
 //! Compare sylvia-app::package_runtime::package_model_decision_boundary (and the execution load
-//! under it) with the frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_decision_boundary_vectors.py` (needs the snapshot's Python).
+//! under it) with 0.4.1's recorded answers.
 
 use serde_json::{json, Value as Json};
 use std::path::Path;

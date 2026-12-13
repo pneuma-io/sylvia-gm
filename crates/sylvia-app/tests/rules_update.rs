@@ -1,8 +1,7 @@
-//! The campaign rules update against Python's owner (`tests/vectors/rules_update/
-//! rules_update_runs.json`, written by `generate_rules_update_runs.py`): each scenario's steps
-//! replayed through `sylvia_app::authority::campaign_rules_update` (options, preview, adopt) and
-//! the TURN and rename operations between them, each answer compared with `json_difference`,
-//! then each final database row for row.
+//! The campaign rules update against 0.4.1: each scenario's steps replayed through
+//! `sylvia_app::authority::campaign_rules_update` (options, preview, adopt) and the TURN and rename
+//! operations between them, each answer compared with `json_difference`, then each final database
+//! row for row.
 
 mod installed_base;
 
@@ -248,12 +247,12 @@ async fn rules_updates_answer_as_pythons_owner() {
     assert!(failures.is_empty(), "{} rules update steps differ:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// `srd_runs.json` and `rift_runs.json`: a campaign on an older SRD Lite (the bundled drafts,
-/// with the Rift's Setting for `rift`, the primary at the recorded version with one guide line
-/// added and the Setting bound to it), built at test time (`installed_base`): every installed
-/// table's digest checked against Python's, the setup rows written back, the steps replayed (its
-/// options install and offer the shipped SRD Lite, rebinding the campaign's Setting for `rift`),
-/// then every final table's digest checked against Python's.
+/// `srd_runs.json` and `rift_runs.json`: a campaign on an older SRD Lite (the bundled drafts, with
+/// the Rift's Setting for `rift`, the primary at the recorded version with one guide line added and
+/// the Setting bound to it), built at test time (`installed_base`): every installed table's digest
+/// checked against 0.4.1's, the setup rows written back, the steps replayed (its options install
+/// and offer the shipped SRD Lite, rebinding the campaign's Setting for `rift`), then every final
+/// table's digest checked against 0.4.1's.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_older_srd_lite_campaign_adopts_the_shipped_one_as_pythons_owner() {
     installed_update("srd").await;

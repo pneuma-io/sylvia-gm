@@ -1,18 +1,18 @@
 //! A Retry or redirected turn that stops at a player choice presents the choice's prompt as its
-//! TALK and resolves its interruption by it (#696; differences.md row 63).
+//! TALK and resolves its interruption by it (`differences.md`).
 //!
 //! The owner calls are the session loop's when a GM turn is stopped and the player's new input
 //! redirects it: the stopped attempt's interruption is given to the new attempt (the redirect
 //! sets `resolving_retry_id`, here through `reserve_retry`, which sets the same column), the new
 //! attempt starts as its Retry with the interruption's action, streams prose, and its tool call
 //! waits for a player choice. The loop flushes the prose before the tool call and completes the
-//! attempt at once (`DmEvents`, `ActionExecution::AwaitingChoice`), with no TALK left. Python:
+//! attempt at once (`DmEvents`, `ActionExecution::AwaitingChoice`), with no TALK left. 0.4.1:
 //! - refused the completion when the stopped turn had committed no action ("A successful Retry
 //!   must produce TALK or an action result");
 //! - refused it when the new attempt had committed its own action first ("Retry resolution does
 //!   not name retry chronology");
 //! - resolved by the stopped turn's action otherwise, which its store then refused on the next
-//!   open (#467).
+//!   open.
 //!
 //! The base is the choice resolution vectors' database: campaign `campaign-one` and the synthetic
 //! clockwork package, whose `advance` waits for a choice (`signal-response`) before it commits.

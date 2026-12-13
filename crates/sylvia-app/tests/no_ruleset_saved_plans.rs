@@ -1,6 +1,6 @@
-//! Saved No Ruleset Campaign Plans (#718): a Plan with no Ruleset or Setting is saved in the
-//! reusable library without a package snapshot, loads and lists as a No Ruleset Plan, and a Plan
-//! bound to packages is not one.
+//! Saved No Ruleset Campaign Plans: a Plan with no Ruleset or Setting is saved in the reusable
+//! library without a package snapshot, loads and lists as a No Ruleset Plan, and a Plan bound to
+//! packages is not one.
 //!
 //! The saved entry is also the `no-ruleset-saved-plan` session's seed
 //! (`tests/vectors/no_ruleset_saved_plan/library`). Set `SYLVIA_WRITE_SAVED_PLAN_FIXTURE=1` to
@@ -122,8 +122,8 @@ fn a_plan_bound_to_packages_is_not_a_no_ruleset_plan() {
     assert!(validate_no_ruleset_campaign_plan(&ruleset, &markdown).is_err());
 }
 
-/// Saving a made No Ruleset Plan as a reusable copy (#718): it is retitled, given its own Plan
-/// id, cleared of the Interview's player boundary lines, and saved with no snapshot; its world and
+/// Saving a made No Ruleset Plan as a reusable copy: it is retitled, given its own Plan id,
+/// cleared of the Interview's player boundary lines, and saved with no snapshot; its world and
 /// GM-only people stay. A Plan bound to packages is refused.
 #[test]
 fn a_made_no_ruleset_plan_is_saved_as_a_reusable_copy() {
@@ -184,7 +184,7 @@ fn a_made_no_ruleset_plan_is_saved_as_a_reusable_copy() {
     );
 }
 
-/// A small world file for the Harbour Lights Plan (#722).
+/// A small world file for the Harbour Lights Plan.
 fn harbour_world(description: &str) -> sylvia_base::JsonMap {
     serde_json::json!({
         "format": "sylvia-gm-no-ruleset-world", "version": 1,
@@ -198,8 +198,8 @@ fn harbour_world(description: &str) -> sylvia_base::JsonMap {
     .unwrap()
 }
 
-/// A saved No Ruleset Plan keeps its world file (#722): a format 4 entry with the world file and
-/// its hash, a different id from the same Plan without it, checked again on every load, listed
+/// A saved No Ruleset Plan keeps its world file: a format 4 entry with the world file and its
+/// hash, a different id from the same Plan without it, checked again on every load, listed
 /// without it, and deleted with the entry. A world that instructs the model, or a world file
 /// changed after saving, is refused.
 #[test]
@@ -249,7 +249,7 @@ fn a_saved_no_ruleset_plan_keeps_its_world_file() {
     assert_eq!(catalog.len(), 2);
     assert!(catalog.iter().all(|plan| plan.world.is_none()), "the catalogue keeps metadata only");
 
-    // A world file changed after saving no longer matches its record.
+    // A world file changed after saving does not match its record.
     std::fs::write(entry.join("campaign-world.json"), b"{}").unwrap();
     let error = load_reusable_campaign_plan(&storage, &saved.artifact_id, None, &bundled).unwrap_err();
     assert!(error.message().contains("world hash"), "{}", error.message());

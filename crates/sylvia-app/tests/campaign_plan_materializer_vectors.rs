@@ -1,9 +1,8 @@
-//! Compare sylvia_app::campaign_plan_materializer with the frozen Python's
-//! `materialize_campaign_plan_draft` and `publish_campaign_plan_draft`.
+//! Compare sylvia_app::campaign_plan_materializer with 0.4.1's `materialize_campaign_plan_draft`
+//! and `publish_campaign_plan_draft`.
 //!
-//! Regenerate with `tests/vectors/generate_campaign_plan_materializer_vectors.py` (needs the
-//! snapshot's Python). The shipped Plans and the SRD record are read from the repository. Links
-//! are junctions on Windows and symbolic links elsewhere.
+//! The shipped Plans and the SRD record are read from the repository. Links are junctions on
+//! Windows and symbolic links elsewhere.
 
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -155,7 +154,7 @@ fn campaign_plan_drafts_match_python() {
         let actual = run(&base, case, &srd_schemas);
         let _ = std::fs::remove_dir_all(&base);
         let expected = if case.get("row").is_some() {
-            // Differences row 2: the overflowing number is refused when the JSON is read.
+            // The overflowing number is refused when the JSON is read (`differences.md`).
             let refused = json!(["ValueError", "Campaign Plan JSON is invalid"]);
             json!({"materialize": refused, "publish": refused})
         } else {

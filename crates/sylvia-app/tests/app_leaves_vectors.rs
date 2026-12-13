@@ -1,7 +1,5 @@
-//! Compare sylvia_app's first lane 1 modules with the frozen Python: `setting_character_requirements`,
-//! `campaign_starting_world`, `srd_lite_weapon_set_migration` and `network_graph`.
-//!
-//! Regenerate with `tests/vectors/generate_app_leaves_vectors.py` (needs the snapshot's Python).
+//! Compare `setting_character_requirements`, `campaign_starting_world`,
+//! `srd_lite_weapon_set_migration` and `network_graph` with 0.4.1's recorded answers.
 
 mod intended;
 

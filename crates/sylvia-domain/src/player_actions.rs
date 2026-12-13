@@ -7,7 +7,9 @@
 //! domain types, so they live here, below the store; the rest of the player actions are in
 //! `sylvia-app`.
 
-use crate::authority::{owned_payload, validate_authority_identity, validate_authority_identity_value};
+use crate::authority::{
+    owned_payload, str_enum, validate_authority_identity, validate_authority_identity_value,
+};
 use crate::error::{DomainError, DomainResult};
 use serde_json::json;
 use sylvia_base::{Json, JsonMap};
@@ -20,6 +22,21 @@ pub const PLAYER_ACTION_ORIGIN: &str = "sylvia_player_action";
 /// integer" refuses exactly what 0.4.1 refused.
 fn exact_int(value: &Json) -> Option<i64> {
     value.as_i64()
+}
+
+str_enum! {
+    /// The kind of declared UI control a player used.
+    ControlKind {
+        Panel = "panel",
+        ResultCard = "result_card",
+        MechanicsChoice = "mechanics_choice",
+    }
+}
+
+/// The control kind a source names, or `None` for any other, none, or a source that is not an
+/// object.
+pub fn control_kind(source: &Json) -> Option<ControlKind> {
+    source.get("kind").and_then(Json::as_str).and_then(ControlKind::parse)
 }
 
 /// Whether `object`'s keys are exactly `keys`.
@@ -35,11 +52,10 @@ pub fn player_control_origin(
     selection: &Json,
     session_id: Option<&str>,
 ) -> DomainResult<JsonMap> {
+    let kind = control_kind(source);
     let Json::Object(source) = source else {
         return Err(DomainError::command_rejected("Player control source is invalid"));
     };
-    let kind = source.get("kind");
-    let is_kind = |name: &str| matches!(kind, Some(Json::String(text)) if text == name);
     // Once the source is valid: the page's selection is a mapping, or nothing
     // (`differences.md` VD6).
     let extend = |pairs: Vec<(&str, Json)>| -> DomainResult<JsonMap> {
@@ -57,28 +73,28 @@ pub fn player_control_origin(
         }
         owned_payload(&Json::Object(origin.clone()))
     };
-    if is_kind("panel") && keys_are(source, &["kind", "surface_id", "action_id"]) {
+    if kind == Some(ControlKind::Panel) && keys_are(source, &["kind", "surface_id", "action_id"]) {
         validate_authority_identity_value(&source["surface_id"], "UI surface identity", false)?;
         validate_authority_identity_value(&source["action_id"], "UI surface action identity", false)?;
         return extend(vec![
-            ("control", json!("panel")),
+            ("control", ControlKind::Panel.as_str().into()),
             ("surface_id", source["surface_id"].clone()),
             ("panel_action_id", source["action_id"].clone()),
         ]);
     }
-    if is_kind("result_card") && keys_are(source, &["kind", "action_id", "button_index"]) {
+    if kind == Some(ControlKind::ResultCard) && keys_are(source, &["kind", "action_id", "button_index"]) {
         validate_authority_identity_value(&source["action_id"], "Saved card action identity", false)?;
         let index = &source["button_index"];
         if !exact_int(index).is_some_and(|index| (0..8).contains(&index)) {
             return Err(DomainError::command_rejected("Saved card button index is invalid"));
         }
         return extend(vec![
-            ("control", json!("result_card")),
+            ("control", ControlKind::ResultCard.as_str().into()),
             ("source_action_id", source["action_id"].clone()),
             ("button_index", index.clone()),
         ]);
     }
-    if is_kind("mechanics_choice")
+    if kind == Some(ControlKind::MechanicsChoice)
         && keys_are(
             source,
             &["kind", "action_id", "choice_id", "choice_sequence", "option_id", "resolution_id"],
@@ -92,7 +108,7 @@ pub fn player_control_origin(
             return Err(DomainError::command_rejected("Mechanics choice sequence is invalid"));
         }
         return extend(vec![
-            ("control", json!("mechanics_choice")),
+            ("control", ControlKind::MechanicsChoice.as_str().into()),
             ("source_action_id", source["action_id"].clone()),
             ("choice_id", source["choice_id"].clone()),
             ("choice_sequence", sequence.clone()),
@@ -131,14 +147,14 @@ pub fn valid_player_action_consequence(payload: &JsonMap, expected_revision: i64
         return false;
     }
     let session_id = get("session_id");
-    let control = get("control");
-    let source = if control == &json!("mechanics_choice") {
+    let control = get("control").as_str().and_then(ControlKind::parse);
+    let source = if control == Some(ControlKind::MechanicsChoice) {
         json!({
             "kind": "mechanics_choice", "action_id": get("source_action_id"), "choice_id": get("choice_id"),
             "choice_sequence": get("choice_sequence"), "option_id": get("option_id"),
             "resolution_id": get("resolution_id"),
         })
-    } else if control == &json!("panel") {
+    } else if control == Some(ControlKind::Panel) {
         json!({"kind": "panel", "surface_id": get("surface_id"), "action_id": get("panel_action_id")})
     } else {
         json!({"kind": "result_card", "action_id": get("source_action_id"), "button_index": get("button_index")})

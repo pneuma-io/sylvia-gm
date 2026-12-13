@@ -1,8 +1,7 @@
-//! A player's panel control against Python (`tests/vectors/panel_action/panel_action_runs.json`,
-//! written by `generate_panel_action_runs.py`): six scenarios (the synthetic coordinate-map
-//! control plain, confirmed and with a choice, an exact coordinate map, one with a declared actor
+//! A player's panel control against 0.4.1: six scenarios (the synthetic coordinate-map control
+//! plain, confirmed and with a choice, an exact coordinate map, one with a declared actor
 //! reference, and a party control with a player control scope), each on its own base, with every
-//! step of Python's `player_action` replayed through
+//! step of 0.4.1's `player_action` replayed through
 //! `sylvia_app::authority::direct_actions::player_action` (and its read-only `panel_action_receipt`
 //! and `player_action_availability` steps through theirs) and the final database compared row for
 //! row.
@@ -129,7 +128,7 @@ async fn step(handle: &StoreHandle, owner_id: &str, request_json: &Json) -> Json
     }
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing a database with 0.4.1's.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection

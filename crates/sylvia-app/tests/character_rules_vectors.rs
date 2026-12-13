@@ -1,8 +1,7 @@
-//! Compare sylvia_app::character_rules with the frozen Python's `validate_character_rules` and
-//! `campaign_character_state`.
+//! Compare sylvia_app::character_rules with 0.4.1's character rules validation and campaign
+//! character state.
 //!
-//! Regenerate with `tests/vectors/generate_character_rules_vectors.py` (needs the snapshot's
-//! Python). The shipped program and Plans are read from the repository.
+//! The shipped program and Plans are read from the repository.
 
 mod intended;
 
@@ -123,7 +122,7 @@ fn character_rules_match_python() {
         };
         let result = validate_character_rules(program.as_ref());
         if case.get("row").is_some() {
-            // Differences row 5: an integer beyond i64 is refused before the runtime validator.
+            // An integer beyond i64 is refused before the runtime validator (`differences.md`).
             let refused = matches!(&result, Err(error) if error.python_class() == "ValueError"
                 && error.message() == INT_RANGE_MESSAGE);
             if !refused {

@@ -18,7 +18,7 @@ pub use graph::{
 };
 
 pub use manifest::{
-    manifest_from_record, PackageManifest, ParticipantArtifactDeclaration, StatePredicate,
+    manifest_from_record, PackageManifest, ParticipantArtifactDeclaration, Renderer, StatePredicate,
     SurfaceDeclaration, ToolDeclaration, CAST_CHOICE_SELECTIONS, ENGINE_FEATURE_PANEL_WORKSPACES,
     ENGINE_FEATURE_SHOT_EFFECTS, ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID, NETWORK_UI_DYNAMIC_SELECTIONS,

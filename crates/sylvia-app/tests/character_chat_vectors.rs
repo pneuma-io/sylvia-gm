@@ -1,10 +1,9 @@
-//! `application/character_chat.py` against Python's answers (`tests/vectors/character_chat_vectors.json`,
-//! written by `generate_character_chat_vectors.py`).
+//! Character chats against 0.4.1's answers.
 //!
-//! Each script runs its steps on a fresh storage root, as Python did: cards saved, chats
-//! created, opened, listed and sent to, files damaged. Every step's result (or what it raised:
-//! class, code, message), the messages each send's scripted `generate` was given, and every file
-//! left in `character-chats` must be Python's; the files byte for byte. The pure cases compare
+//! Each script runs its steps on a fresh storage root, as 0.4.1 did: cards saved, chats created,
+//! opened, listed and sent to, files damaged. Every step's result (or what it raised: class, code,
+//! message), the messages each send's scripted `generate` was given, and every file left in
+//! `character-chats` must be 0.4.1's; the files byte for byte. The pure cases compare
 //! `persona_prompt`, `clean_reply`, `substitute` and `validate_model_choice`.
 
 mod intended;
@@ -305,7 +304,7 @@ async fn run_step(base: &Path, step: &Json, refs: &mut Refs, cards: &Json, now: 
     mask(&Json::Object(record), base)
 }
 
-/// The Python record of a step, without the step itself.
+/// The 0.4.1 record of a step, without the step itself.
 fn expected(step: &Json) -> Json {
     let mut record = step.as_object().unwrap().clone();
     record.shift_remove("step");

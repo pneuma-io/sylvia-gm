@@ -1,4 +1,4 @@
-//! #573: a Plan whose party needs companions also offers the twelve built-in starters as
+//! A Plan whose party needs companions also offers the twelve built-in starters as
 //! companions, after the player's own; a Plan that doesn't need them is unchanged; and one party
 //! can't hold the same starter as both its Player Character and a Companion.
 //!

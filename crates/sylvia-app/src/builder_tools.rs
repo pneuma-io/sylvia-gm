@@ -1,8 +1,7 @@
-//! `builder/_tools.py`: the Builder agent's hard-coded tool definitions, in OpenAI
-//! function-calling JSON Schema form.
+//! The Builder agent's hard-coded tool definitions, in OpenAI function-calling JSON Schema form.
 //!
-//! The definitions are model-read, so they are data here: `builder_tools.json`, exported from
-//! the Python values by `generate_builder_tools.py` with every object's keys in Python's order.
+//! The definitions are model-read, so they are data here: `builder_tools.json`, every object's
+//! keys in 0.4.1's order.
 
 use std::sync::OnceLock;
 use sylvia_base::{json, Json};
@@ -16,47 +15,40 @@ fn definition(name: &str) -> &'static Json {
     &definitions()[name]
 }
 
-/// `BUILDER_TOOL_DEFINITIONS`: the project-file tools.
+/// The project-file tools.
 pub fn builder_tool_definitions() -> &'static [Json] {
     definition("BUILDER_TOOL_DEFINITIONS").as_array().expect("a list")
 }
 
-/// `PUBLIC_WEB_TOOL_DEFINITION`: the per-turn public web search.
+/// The per-turn public web search.
 pub fn public_web_tool_definition() -> &'static Json {
     definition("PUBLIC_WEB_TOOL_DEFINITION")
 }
 
-/// `INTERVIEW_TOOL_DEFINITIONS`.
 pub fn interview_tool_definitions() -> &'static [Json] {
     definition("INTERVIEW_TOOL_DEFINITIONS").as_array().expect("a list")
 }
 
-/// `RULESET_CANDIDATE_TOOL_DEFINITION`.
 pub fn ruleset_candidate_tool_definition() -> &'static Json {
     definition("RULESET_CANDIDATE_TOOL_DEFINITION")
 }
 
-/// `CAMPAIGN_SOURCE_TOOL_DEFINITION`.
 pub fn campaign_source_tool_definition() -> &'static Json {
     definition("CAMPAIGN_SOURCE_TOOL_DEFINITION")
 }
 
-/// `CREATE_CAMPAIGN_PLAN_DRAFT_TOOL_DEFINITION`.
 pub fn create_campaign_plan_draft_tool_definition() -> &'static Json {
     definition("CREATE_CAMPAIGN_PLAN_DRAFT_TOOL_DEFINITION")
 }
 
-/// `CAMPAIGN_PLAN_TOOL_DEFINITION`.
 pub fn campaign_plan_tool_definition() -> &'static Json {
     definition("CAMPAIGN_PLAN_TOOL_DEFINITION")
 }
 
-/// `DISCOVER_CAMPAIGN_CONTENT_TOOL_DEFINITION`.
 pub fn discover_campaign_content_tool_definition() -> &'static Json {
     definition("DISCOVER_CAMPAIGN_CONTENT_TOOL_DEFINITION")
 }
 
-/// `PREPARE_CAMPAIGN_SETUP_TOOL_DEFINITION`.
 pub fn prepare_campaign_setup_tool_definition() -> &'static Json {
     definition("PREPARE_CAMPAIGN_SETUP_TOOL_DEFINITION")
 }
@@ -70,22 +62,7 @@ mod tests {
     }
 
     #[test]
-    fn every_python_definition_is_exported_in_order() {
-        let exported: Vec<&String> = definitions().as_object().unwrap().keys().collect();
-        assert_eq!(
-            exported,
-            [
-                "BUILDER_TOOL_DEFINITIONS",
-                "PUBLIC_WEB_TOOL_DEFINITION",
-                "INTERVIEW_TOOL_DEFINITIONS",
-                "RULESET_CANDIDATE_TOOL_DEFINITION",
-                "CAMPAIGN_SOURCE_TOOL_DEFINITION",
-                "CREATE_CAMPAIGN_PLAN_DRAFT_TOOL_DEFINITION",
-                "CAMPAIGN_PLAN_TOOL_DEFINITION",
-                "DISCOVER_CAMPAIGN_CONTENT_TOOL_DEFINITION",
-                "PREPARE_CAMPAIGN_SETUP_TOOL_DEFINITION",
-            ]
-        );
+    fn the_builder_tools_are_offered_in_order() {
         let builder: Vec<&str> = builder_tool_definitions().iter().map(name).collect();
         assert_eq!(builder, ["read_file", "write_file", "edit_file", "search_files", "delete_file"]);
         let singles: Vec<&str> = singles_json().into_iter().map(name).collect();
@@ -102,7 +79,7 @@ mod tests {
             ]
         );
         assert_eq!(interview_tool_definitions().iter().map(name).collect::<Vec<_>>(), ["ask_question"]);
-        // Each is a function tool with an object schema, as Python declares it.
+        // Each is a function tool with an object schema.
         for tool in
             builder_tool_definitions().iter().chain(interview_tool_definitions()).chain(singles_json())
         {

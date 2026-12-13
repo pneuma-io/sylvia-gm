@@ -1,4 +1,4 @@
-//! A No Ruleset campaign workspace's Plan and world file read and checked together (#722): the
+//! A No Ruleset campaign workspace's Plan and world file read and checked together: the
 //! check Builder runs while building (`check_no_ruleset_plan`), and the one the Plan subflow's
 //! return and the Start make once the world file joins them.
 
@@ -62,7 +62,7 @@ pub fn read_no_ruleset_workspace(workspace: &Path) -> DomainResult<Option<NoRule
 }
 
 /// Refuse a party whose record ids a world file already uses: they would be seeded in the same
-/// handoff (#722).
+/// handoff.
 pub fn check_party_against_world(
     records: &[crate::no_ruleset_party::PartyRecord],
     world: &WorldIds,
@@ -89,20 +89,6 @@ pub struct NoRulesetCheck {
     pub plan_entities: usize,
     pub world: WorldIds,
     pub sources: usize,
-}
-
-impl NoRulesetCheck {
-    /// The check's answer for Builder.
-    pub fn payload(&self) -> JsonMap {
-        let mut answer = JsonMap::new();
-        answer.insert("success".into(), Json::Bool(true));
-        answer.insert("acts".into(), Json::from(self.acts));
-        answer.insert("plan_entities".into(), Json::from(self.plan_entities));
-        answer.insert("world_entities".into(), Json::from(self.world.entities.len()));
-        answer.insert("world_notes".into(), Json::from(self.world.facts.len()));
-        answer.insert("sources".into(), Json::from(self.sources));
-        answer
-    }
 }
 
 /// Check the Plan, its readable copy and its world file together, exactly as starting the

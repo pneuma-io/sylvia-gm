@@ -1,7 +1,5 @@
-//! Compare sylvia_app's package_materialization and bundled_packages with the frozen Python,
+//! Compare sylvia_app's package_materialization and bundled_packages with 0.4.1's recorded answers,
 //! byte for byte on every bundled archive.
-//!
-//! Regenerate with `tests/vectors/generate_bundled_vectors.py` (needs the snapshot's Python).
 
 mod intended;
 

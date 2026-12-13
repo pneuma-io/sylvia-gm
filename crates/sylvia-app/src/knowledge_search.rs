@@ -1,12 +1,8 @@
-//! `application/knowledge_search.py`: ranking ephemeral references from admitted campaign bytes,
-//! with no parallel search store: `knowledge_terms`, `KnowledgeReference`,
-//! `bounded_search_page` and `rank_references`.
+//! Ranking ephemeral references from admitted campaign bytes, with no parallel search store.
 //!
-//! Words are Python's `re.findall(r"[^\W_]+(?:['’][^\W_]+)?", value.casefold())`: runs of
-//! `str.isalnum()` characters, optionally joined once by an apostrophe, on Python's casefold.
-//! Scores are Python's floats. Python sums some of them over a `set`, whose order follows the
-//! string hash; here they are summed in sorted term order. Only an exact tie between two scores
-//! could ever tell the orders apart.
+//! Words are runs of alphanumeric characters (`[^\W_]+(?:['’][^\W_]+)?`), optionally joined once
+//! by an apostrophe, after Unicode case folding. Some scores are summed in sorted term order;
+//! only an exact tie between two scores could tell that from 0.4.1's hash order.
 
 use crate::common::rejected_with;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -15,7 +11,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::{DomainError, DomainResult};
 
-/// `_STOP_WORDS`, sorted for a binary search.
+/// The stop words, sorted for a binary search.
 const STOP_WORDS: &[&str] = &[
     "a", "about", "an", "and", "are", "as", "at", "be", "been", "being", "by", "can", "could", "current",
     "did", "do", "does", "for", "from", "had", "has", "have", "he", "her", "here", "hers", "him", "his",
@@ -25,7 +21,6 @@ const STOP_WORDS: &[&str] = &[
     "you", "your",
 ];
 
-/// `_SOURCE_ORDER`.
 fn source_order(source: &str) -> Option<u8> {
     Some(match source {
         "campaign_state" => 0,
@@ -54,7 +49,7 @@ fn is_stop_word(word: &str) -> bool {
     word.len() <= LONGEST_STOP_WORD && STOP_WORDS.binary_search(&word).is_ok()
 }
 
-/// Where [`Words`] is in Python's `[^\W_]+(?:['’][^\W_]+)?`.
+/// Where [`Words`] is in `[^\W_]+(?:['’][^\W_]+)?`.
 #[derive(Clone, Copy)]
 enum Place {
     /// Between words.
@@ -67,9 +62,8 @@ enum Place {
     Second,
 }
 
-/// The words of a folded character stream, matched as Python's leftmost, greedy `findall`
-/// matches them, each passed on (stop words dropped, `'s` and `’s` removed) from one reused
-/// buffer.
+/// The words of a folded character stream, matched leftmost and greedy, each passed on (stop
+/// words dropped, `'s` and `’s` removed) from one reused buffer.
 struct Words<F> {
     word: String,
     place: Place,
@@ -133,7 +127,7 @@ pub fn for_each_knowledge_term(value: &str, visit: impl FnMut(&str)) {
     words.end();
 }
 
-/// `knowledge_terms(value)`: whole words, punctuation and possessives treated alike.
+/// Whole words, punctuation and possessives treated alike.
 pub fn knowledge_terms(value: &str) -> Vec<String> {
     let mut terms = Vec::new();
     for_each_knowledge_term(value, |term| terms.push(term.to_owned()));
@@ -148,8 +142,7 @@ pub struct KnowledgeReference {
     pub body: String,
 }
 
-/// `bounded_search_page(metadata, matches, offset=..., limit=..., maximum_bytes=...)`: exact
-/// references a page at a time, never dropping one that exceeds the remaining bytes.
+/// Exact references a page at a time, never dropping one that exceeds the remaining bytes.
 pub fn bounded_search_page(
     metadata: &JsonMap,
     matches: &[JsonMap],
@@ -224,7 +217,7 @@ fn field_text(result: &JsonMap, key: &'static str) -> DomainResult<String> {
 }
 
 /// One candidate body as `rank_references` reads it: how often each query term occurs, in the
-/// query terms' sorted order, and how many terms it has (`sum(body.values())`).
+/// query terms' sorted order, and how many terms it has.
 struct BodyCounts<'a> {
     terms: Vec<&'a str>,
     counts: Vec<u64>,
@@ -256,8 +249,8 @@ impl<'a> BodyCounts<'a> {
     }
 }
 
-/// `rank_references(query, candidates)`: BM25 body relevance plus name and phrase weight, with
-/// conservative body-only admission; distinct documents come before their further sections.
+/// BM25 body relevance plus name and phrase weight, with conservative body-only admission; distinct
+/// documents come before their further sections.
 pub fn rank_references(query: &str, candidates: &[KnowledgeReference]) -> DomainResult<Vec<JsonMap>> {
     let query_words = knowledge_terms(query);
     let terms: BTreeSet<String> = query_words.iter().cloned().collect();

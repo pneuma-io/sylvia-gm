@@ -1,14 +1,11 @@
-//! `application/package_runtime.py`'s execution: `materialize_package_mechanic`, the mechanic
-//! closure it returns, and `_runtime_parameters` with `_bound_runtime_parameter`.
-//!
-//! The mechanic runs one admitted tool against an in-memory copy of the package's state roots
-//! (`sylvia_engine::exec::MemoryStateBridge`) and returns a `MechanicOutcome`; it never touches
-//! storage. `materialize_player_action_checker` and `materialize_player_action_previewer`
-//! check and preview a player's direct action on copied state, the previewer through the
-//! player-known scene boundary.
+//! Package mechanic execution: one admitted tool runs against an in-memory copy of the package's
+//! state roots (`sylvia_engine::exec::MemoryStateBridge`) and returns a `MechanicOutcome`; it
+//! never touches storage. [`materialize_player_action_checker`] and
+//! [`materialize_player_action_previewer`] check and preview a player's direct action on copied
+//! state, the previewer through the player-known scene boundary.
 
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
-use crate::player_actions::PlayerControls;
+use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -35,11 +32,10 @@ use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
 /// Why one mechanic execution produced no outcome.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MechanicFailure {
-    /// `RulesetPreconditionRejected(safe_reason, reasons=...)`: the Ruleset refusing, which the
-    /// owner re-raises.
+    /// The Ruleset refusing, which the owner passes on.
     Rejected(DomainError),
-    /// Any other exception: its class, `str(error)` and `str(error.__cause__)`, which the owner
-    /// records in its `ruleset_execution_defect` audit.
+    /// Any other failure: its class, message and cause, which the owner records in its
+    /// `ruleset_execution_defect` audit.
     Failed { class: &'static str, message: String, cause: Option<String> },
 }
 
@@ -50,14 +46,13 @@ impl MechanicFailure {
 }
 
 impl From<ExecError> for MechanicFailure {
-    /// An exception leaving the mechanic as it was raised (no `__cause__`).
+    /// A failure leaving the mechanic as it was raised, with no cause.
     fn from(error: ExecError) -> Self {
         Self::Failed { class: error.class_name(), message: error.message(), cause: None }
     }
 }
 
-/// A Ruleset refusal, or the `ValueError` Python raises while constructing one whose reason is
-/// not model-safe.
+/// A Ruleset refusal, or a failure when its reason is not model-safe.
 fn rejected(reason: &str, reasons: &[String]) -> MechanicFailure {
     match DomainError::ruleset_precondition_rejected(reason, reasons) {
         Ok(error) => MechanicFailure::Rejected(error),
@@ -68,11 +63,8 @@ fn rejected(reason: &str, reasons: &[String]) -> MechanicFailure {
 }
 
 /// The tools, configuration, definitions and procedures a package mechanic executes with.
-///
-/// Python gives each mechanic a private deep copy of `ruleset_config` and `definitions` on its
-/// first execution and keeps it for later executions. Execution never writes them here (values
-/// are copy-on-write), so one host is shared by every mechanic of a runtime; the open ledger
-/// item on list aliases inside definitions covers the one way Python could write its copy.
+/// Execution never writes the configuration or definitions (values are copy-on-write), so one
+/// host is shared by every mechanic of a runtime.
 pub(crate) struct PackageHost {
     tools: HashMap<String, ExecTool>,
     ruleset_config: Value,
@@ -147,8 +139,8 @@ impl ToolHost for PackageHost {
     fn procedures(&self) -> &[ExecProcedure] {
         &self.procedures
     }
-    /// The package's `nested` executor: a declared tool's state-bound parameters are bound,
-    /// keeping the arguments the Ruleset passed explicitly.
+    /// Nested calls: a declared tool's state-bound parameters are bound, keeping the arguments the
+    /// Ruleset passed explicitly.
     fn nested_parameters(
         &self,
         tool: &str,
@@ -162,7 +154,7 @@ impl ToolHost for PackageHost {
     }
 }
 
-/// `_bound_runtime_parameter(bridge, path)`: one Ruleset-owned parameter read from package state.
+/// One Ruleset-owned parameter read from package state.
 fn bound_runtime_parameter(bridge: &dyn StateBridge, path: &str) -> Result<Value, ExecError> {
     let (root, child_path) = path.split_once('.').unwrap_or((path, ""));
     if child_path.is_empty() {
@@ -182,8 +174,8 @@ fn bound_runtime_parameter(bridge: &dyn StateBridge, path: &str) -> Result<Value
     Ok(deep_copy(&value))
 }
 
-/// `_runtime_parameters(tool, parameters, bridge, preserve_explicit=...)`: bind public inputs to
-/// authority, and fill declared defaults; internal Ruleset calls keep their explicit arguments.
+/// Bind public inputs to authority, and fill declared defaults; internal Ruleset calls keep their
+/// explicit arguments.
 pub(crate) fn runtime_parameters(
     tool: &ExecTool,
     parameters: &Dict,
@@ -207,10 +199,9 @@ pub(crate) fn runtime_parameters(
     Ok(bound)
 }
 
-/// `_unknown_reference_reason(references)`: bounded model-safe text saying a chosen ID has no
-/// saved game state.
+/// Bounded model-safe text saying a chosen ID has no saved game state.
 fn unknown_reference_reason(references: &[String]) -> String {
-    // `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`, fully matched.
+    // A match of `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`, whole.
     let safe = |reference: &str| {
         let mut chars = reference.chars();
         chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
@@ -254,9 +245,8 @@ struct Inner {
     guarantees: OnceLock<Option<Arc<ActionGuarantees>>>,
 }
 
-/// The mechanic `materialize_package_mechanic` returns: one exact package declaration compiled
-/// into a data-only closure. Cloning shares it; two mechanics are equal when they are the same
-/// materialization.
+/// One exact package declaration compiled into a data-only closure. Cloning shares it; two
+/// mechanics are equal when they are the same materialization.
 #[derive(Clone)]
 pub struct PackageMechanic(Arc<Inner>);
 
@@ -277,8 +267,6 @@ impl PartialEq for PackageMechanic {
     }
 }
 
-/// `materialize_package_mechanic(package_id=..., package_version=..., package_sha256=...,
-/// declaration=..., runtime_bytes=...)`.
 pub fn materialize_package_mechanic(
     package_id: &str,
     package_version: &str,
@@ -305,18 +293,16 @@ pub fn materialize_package_mechanic(
 }
 
 impl PackageMechanic {
-    /// The mechanic closure: run the tool once against `context`, with the host's action
-    /// guarantees when its runtime declares them (`crate::action_guarantees`).
+    /// Run the tool once against `context`, with the host's action guarantees when its runtime
+    /// declares them (`crate::action_guarantees`).
     pub fn execute(&self, context: &MechanicContext) -> Result<MechanicOutcome, MechanicFailure> {
         crate::action_guarantees::execute(self, context)
     }
 
-    /// The declared tool's name.
     pub(crate) fn tool_name(&self) -> &str {
         &self.0.tool_name
     }
 
-    /// The package's state namespace.
     pub(crate) fn namespace(&self) -> &str {
         &self.0.package_id
     }
@@ -546,7 +532,7 @@ impl PackageMechanic {
             safe_result.insert("result_card".into(), card.map_or(Json::Null, Json::Object));
         }
         let mut consequences = Vec::new();
-        // `for log in result.logs`.
+        // One entry per log.
         let logs: Vec<Value> = match &result.logs {
             Value::List(items) | Value::Tuple(items) => (**items).clone(),
             Value::Dict(map) => map.keys().map(|key| Value::str(key.as_str())).collect(),
@@ -590,8 +576,6 @@ impl PackageMechanic {
     }
 }
 
-// ── Player-action checks and previews ──────────────────────────────────────────────────────
-
 /// How a check or preview stopped: a Ruleset refusal, returned as its reason, or any other
 /// failure, which gives the generic reason (a check) or no preview.
 enum ControlError {
@@ -607,16 +591,14 @@ impl From<ExecError> for ControlError {
 
 type Control<T> = Result<T, ControlError>;
 
-/// `AuthorityMemoryStateBridge(..., player_spatial_view=True)`: entity, participant and combat
-/// reads pass through the player-known scene boundary (`player_known_spatial_value`). Python
-/// projects the combat state afresh on every read; it is read here once, and every top-level
-/// call gets its own copy, so no write reaches it, as none reaches Python's fresh projection.
+/// Entity, participant and combat reads pass through the player-known scene boundary. The combat
+/// state is projected once, and every top-level call gets its own copy, so no write reaches it.
 struct PlayerViewBridge {
     inner: MemoryStateBridge,
     combat: Dict,
 }
 
-/// `player_known_spatial_value(value)` over an execution value.
+/// The player-known view of an execution value.
 fn player_known(value: &Value) -> Result<Value, ExecError> {
     Ok(match value {
         Value::Dict(map) => {
@@ -679,14 +661,13 @@ impl StateBridge for PlayerViewBridge {
     fn get_position(&self, entity_id: &str) -> Option<Value> {
         self.inner.get_position(entity_id)
     }
-    /// `deepcopy(_nested_get(self.get_entity(entity_id), field_path))`.
     fn read_field(&self, entity_id: &str, field_path: &str) -> Result<Value, ExecError> {
         Ok(deep_copy(&nested_get(&self.get_entity(entity_id)?, field_path)))
     }
     fn write_field(&mut self, entity_id: &str, field_path: &str, value: Value) -> Result<(), ExecError> {
         self.inner.write_field(entity_id, field_path, value)
     }
-    /// `modify_field` reads through the player view, as Python's `self.read_field` does.
+    /// `modify_field` reads through the player view.
     fn modify_field(&mut self, entity_id: &str, field_path: &str, delta: i64) -> Result<i64, ExecError> {
         let current = match self.read_field(entity_id, field_path)? {
             Value::None => Value::Int(0),
@@ -793,15 +774,14 @@ impl StateBridge for PlayerViewBridge {
 }
 
 impl PlayerViewBridge {
-    /// `bridge._spatial_engine(scene_path).snapshot.as_payload()`.
     fn scene_snapshot(&mut self, scene_path: &str) -> Result<JsonMap, ExecError> {
         let scene = self.player_scene(scene_path)?;
         Ok(self.inner.spatial_mut().engine(scene_path, &scene)?.snapshot().as_payload())
     }
 
-    /// `_spatial_engine(scene_path)`'s read in the player view: the scene read through the
-    /// player-known boundary, then filtered to its player-known membership again, keeping the
-    /// mechanical metadata of the rows kept.
+    /// A scene read in the player view: the scene read through the player-known boundary, then
+    /// filtered to its player-known membership again, keeping the mechanical metadata of the rows
+    /// kept.
     fn player_scene(&self, scene_path: &str) -> Result<Json, ExecError> {
         let field = sylvia_engine::exec::spatial_bridge::scene_field(scene_path)?;
         let value = sylvia_engine::exec::spatial_bridge::scene_value(&self.read_field("state", field)?)?;
@@ -811,66 +791,52 @@ impl PlayerViewBridge {
     }
 }
 
-/// `evaluate_condition(expression, context)`.
 fn condition_holds(expression: &str, ctx: &ExecutionContext<'_>) -> Control<bool> {
     ctx.with_eval(|eval| sylvia_engine::expr::evaluate_condition(expression, eval))
         .map_err(|_| ControlError::Other)
 }
 
-fn text<'j>(map: &'j JsonMap, key: &str) -> Control<&'j str> {
-    map.get(key).and_then(Json::as_str).ok_or(ControlError::Other)
-}
-
-/// `_prepare_player_control_values(policy, context, bridge)`: the declared physical queries and
-/// local scalar calculations, without effects or dice. Each query's resolved input is returned,
-/// for a map preview.
+/// The declared physical queries and local scalar calculations, without effects or dice. Each
+/// query's resolved input is returned, for a map preview.
 fn prepare_player_control_values(
     policy: &PlayerControls,
     ctx: &mut ExecutionContext<'_>,
 ) -> Control<JsonMap> {
     let mut resolved_queries = JsonMap::new();
     for declaration in &policy.queries {
-        let Some(Json::Object(body)) = declaration.get("spatial_query") else {
-            return Err(ControlError::Other);
-        };
-        let name = text(declaration, "store_as")?;
+        let name = declaration.store_as.as_str();
         if ctx.vars.contains_key(name) {
             // "Player query would replace a bound variable".
             return Err(ControlError::Other);
         }
         let query = sylvia_engine::exec::effects::resolve_spatial_input(
-            &Value::from_json(body.get("query").unwrap_or(&Json::Null)),
+            &Value::from_json(&Json::Object(declaration.query.clone())),
             ctx,
         );
         let Value::Dict(query_map) = &query else {
             // "Player query is unavailable".
             return Err(ControlError::Other);
         };
-        let operation = text(body, "operation")?;
-        if operation == "path"
+        let operation = declaration.operation;
+        if operation == SpatialOperation::Path
             && !matches!(query_map.get("max_steps"), Some(Value::Int(steps)) if (1..=4096).contains(steps))
         {
             // "Player path query exceeds the selection limit".
             return Err(ControlError::Other);
         }
         let bridge = ctx.state_bridge.as_deref_mut().ok_or(ControlError::Other)?;
-        let result = bridge.spatial_query(text(body, "scene")?, operation, &query, &Value::None)?;
+        let result = bridge.spatial_query(&declaration.scene, operation.as_str(), &query, &Value::None)?;
         ctx.vars.insert(name.to_owned(), result);
         ctx.state_bridge.as_deref_mut().ok_or(ControlError::Other)?.register_spatial_private_variable(name);
         resolved_queries.insert(name.to_owned(), json_safe(&query).map_err(|_| ControlError::Other)?);
     }
     for calculation in &policy.calculations {
-        let Some(Json::Object(body)) = calculation.get("set") else { return Err(ControlError::Other) };
-        let (name, expression) = (text(body, "field")?, text(body, "value")?);
+        let (name, expression) = (calculation.field.as_str(), calculation.value.as_str());
         if ctx.vars.contains_key(name) {
             // "Player calculation would replace a bound variable".
             return Err(ControlError::Other);
         }
-        let condition = match calculation.get("condition") {
-            None => "true",
-            Some(Json::String(condition)) => condition.as_str(),
-            Some(_) => return Err(ControlError::Other),
-        };
+        let condition = calculation.condition.as_deref().unwrap_or("true");
         let mut value = Value::None;
         if condition_holds(condition, ctx)? {
             value = ctx
@@ -891,9 +857,8 @@ fn prepare_player_control_values(
     Ok(resolved_queries)
 }
 
-/// `_player_preflight(runtime, policy, parameters, bridge)`: the policy's deterministic owners
-/// on the disposable bridge, without rolls, relocation, commit or choices; their scalar results.
-/// Only the player view projects a preflight path.
+/// The policy's deterministic owners on the disposable bridge, without rolls, relocation, commit or
+/// choices; their scalar results. Only the player view projects a preflight path.
 fn player_preflight(
     host: &PackageHost,
     policy: &PlayerControls,
@@ -905,12 +870,8 @@ fn player_preflight(
     let mut dice = Dice::new();
     let mut scalars = Dict::new();
     let mut selected_route = Value::None;
-    let route_name = match &policy.preflight_path {
-        Some(path) => Some(text(path, "route")?.to_owned()),
-        None => None,
-    };
+    let route_name = policy.preflight_path.as_ref().map(|path| path.route.clone());
     for name in &policy.preflight {
-        // `runtime.tools[name]`.
         let target = host.tool(name).ok_or(ControlError::Other)?;
         let names: Vec<String> = target.parameters.iter().map(|parameter| parameter.name.to_str()).collect();
         let values: Dict = parameters
@@ -918,7 +879,7 @@ fn player_preflight(
             .filter(|(key, _)| names.contains(key))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect();
-        // `combat_state=bridge.combat_state`: the live dict, or the player view's fresh projection.
+        // The live combat state, or the player view's own projection.
         let combat = if player_view { Combat::own(bridge.combat().clone()) } else { Combat::Bridge };
         let result = execute_tool(
             name,
@@ -995,14 +956,13 @@ impl ControlInner {
     }
 }
 
-/// `materialize_player_action_checker(...)`'s closure: player prerequisites on copied state,
-/// without effects or raw context output. Cloning shares it; equality is identity.
+/// Player prerequisites on copied state, without effects or raw context output. Cloning shares
+/// it; equality is identity.
 #[derive(Clone)]
 pub struct PlayerActionChecker(Arc<ControlInner>);
 
-/// `materialize_player_action_previewer(...)`'s closure: the declared calculations with
-/// player-known geometry, without revealing hidden detours. Cloning shares it; equality is
-/// identity.
+/// The declared calculations with player-known geometry, without revealing hidden detours.
+/// Cloning shares it; equality is identity.
 #[derive(Clone)]
 pub struct PlayerActionPreviewer(Arc<ControlInner>);
 
@@ -1030,9 +990,7 @@ impl PartialEq for PlayerActionPreviewer {
     }
 }
 
-/// `materialize_player_action_checker(package_id=..., declaration=..., runtime_bytes=...)`.
-/// Python reads the tool without checking the declaration, so an undeclared tool is its
-/// `KeyError`.
+/// The tool is read without checking the declaration, so an undeclared tool fails.
 pub fn materialize_player_action_checker(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1041,7 +999,6 @@ pub fn materialize_player_action_checker(
     Ok(PlayerActionChecker(Arc::new(ControlInner::new(package_id, declaration, runtime_bytes)?)))
 }
 
-/// `materialize_player_action_previewer(package_id=..., declaration=..., runtime_bytes=...)`.
 pub fn materialize_player_action_previewer(
     package_id: &str,
     declaration: &ToolDeclaration,
@@ -1051,8 +1008,7 @@ pub fn materialize_player_action_previewer(
 }
 
 impl PlayerActionChecker {
-    /// `check(parameters, state, participants)`: `None` when the action is available, or the
-    /// reason it is not.
+    /// `None` when the action is available, or the reason it is not.
     pub fn check(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Option<String> {
         if !self.0.policy.available {
             return Some("This Ruleset's player controls are unavailable".into());
@@ -1094,9 +1050,9 @@ impl PlayerActionChecker {
                 Prepared::Context(ctx) => ctx,
             };
             prepare_player_control_values(&inner.policy, &mut ctx)?;
-            for item in &inner.policy.checks {
-                if !condition_holds(text(item, "condition")?, &ctx)? {
-                    return Ok(Some(text(item, "reason")?.to_owned()));
+            for check in &inner.policy.checks {
+                if !condition_holds(&check.condition, &ctx)? {
+                    return Ok(Some(check.reason.clone()));
                 }
             }
         }
@@ -1107,15 +1063,15 @@ impl PlayerActionChecker {
 }
 
 /// A preview's public value as card JSON. Preflight scalars may be non-finite floats, which
-/// JSON cannot hold and `_scalar` refuses; an empty object stands for them, which every card
-/// path refuses in the same way.
+/// JSON cannot hold; an empty object stands for them, which every card path refuses in the same
+/// way.
 fn card_value(value: &Value) -> Json {
     json_safe(value).unwrap_or_else(|_| Json::Object(JsonMap::new()))
 }
 
 impl PlayerActionPreviewer {
-    /// `preview(parameters, state, participants)`: `{"preview": card, "map_preview": ...}`, or
-    /// `None` when there is nothing to preview or the selection cannot be previewed.
+    /// `{"preview": card, "map_preview": ...}`, or `None` when there is nothing to preview or the
+    /// selection cannot be previewed.
     pub fn preview(&self, parameters: &JsonMap, state: &JsonMap, participants: &JsonMap) -> Option<JsonMap> {
         let policy = &self.0.policy;
         if !policy.available
@@ -1159,13 +1115,10 @@ impl PlayerActionPreviewer {
             let queries = prepare_player_control_values(policy, &mut ctx)?;
             let mut calculated = Vec::new();
             for calculation in &policy.calculations {
-                let Some(Json::Object(body)) = calculation.get("set") else {
-                    return Err(ControlError::Other);
-                };
-                let name = text(body, "field")?;
-                calculated.push((name.to_owned(), ctx.vars.get(name).cloned().unwrap_or(Value::None)));
+                let name = &calculation.field;
+                calculated.push((name.clone(), ctx.vars.get(name).cloned().unwrap_or(Value::None)));
             }
-            // The query results a map preview draws (`prepared.vars`).
+            // The query results a map preview draws.
             let mut results = JsonMap::new();
             for name in queries.keys() {
                 let value = ctx.vars.get(name).cloned().unwrap_or(Value::None);
@@ -1178,9 +1131,9 @@ impl PlayerActionPreviewer {
         let (preflight, selected_route) = player_preflight(&host, policy, &bound, &mut bridge, true)?;
         let mut map_preview = Json::Null;
         if let Some(path) = &policy.preflight_path {
-            // `project_preflight_path(route, scalars.get(cost), scene)`, its scene's engine first.
-            let cost = preflight.get(text(path, "cost")?).cloned().unwrap_or(Value::None);
-            let scene = bridge.scene_snapshot(text(path, "scene")?)?;
+            // The preflight path, projected through its scene's engine.
+            let cost = preflight.get(&path.cost).cloned().unwrap_or(Value::None);
+            let scene = bridge.scene_snapshot(&path.scene)?;
             let route = match &selected_route {
                 Value::Dict(_) => Some(json_safe(&selected_route).map_err(|_| ControlError::Other)?),
                 _ => None,
@@ -1199,12 +1152,9 @@ impl PlayerActionPreviewer {
         }
         if let Some(declaration) = &policy.map_preview {
             let mut scenes = JsonMap::new();
-            for item in &policy.queries {
-                let Some(Json::Object(body)) = item.get("spatial_query") else {
-                    return Err(ControlError::Other);
-                };
-                let scene = bridge.scene_snapshot(text(body, "scene")?)?;
-                scenes.insert(text(item, "store_as")?.to_owned(), Json::Object(scene));
+            for query in &policy.queries {
+                let scene = bridge.scene_snapshot(&query.scene)?;
+                scenes.insert(query.store_as.clone(), Json::Object(scene));
             }
             let projected =
                 crate::spatial_preview::project_spatial_preview(declaration, &results, &queries, &scenes)

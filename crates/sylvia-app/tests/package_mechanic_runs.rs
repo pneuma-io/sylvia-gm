@@ -1,12 +1,11 @@
-//! Replay every package mechanic context Python's package-rules tests reach, against the frozen
-//! Python's own record of each.
+//! Replay every package mechanic context 0.4.1's package-rules tests reach, against the frozen
+//! 0.4.1's record of each.
 //!
-//! Regenerate with `tests/vectors/generate_package_mechanic_runs.py` (needs the snapshot's Python;
-//! `--record` reruns the tests). Each case is one distinct context a mechanic received while a
-//! test listed in `vectors/package_mechanic_runs.tests.txt` ran, the authority's own calls
-//! included, with the test files that reached it. Python ran it on its own in a fresh mechanic,
-//! with set iteration sorted and `shuffle` keeping order, as here
-//! (`with_identity_shuffle_for_vectors`). Large values are kept once in the file's `shared` table.
+//! Each case is one distinct context a mechanic received while a test listed in
+//! `vectors/package_mechanic_runs.tests.txt` ran, the authority's own calls included, with the test
+//! files that reached it. 0.4.1 ran it on its own in a fresh mechanic, with set iteration sorted
+//! and `shuffle` keeping order, as here (`with_identity_shuffle_for_vectors`). Large values are
+//! kept once in the file's `shared` table.
 
 mod mechanic_common;
 
@@ -69,8 +68,8 @@ fn every_recorded_package_mechanic_context_runs_as_python() {
     };
     let shared = &vectors["shared"];
     let cases = vectors["cases"].as_array().unwrap();
-    // The records were made on Windows. Geometry goes through the platform C library in Python as
-    // in Rust, so elsewhere the few outcomes that differ are Python's own, recorded on Linux.
+    // The records were made on Windows. Geometry goes through the platform C library in 0.4.1 as in
+    // Rust, so elsewhere the few outcomes that differ are 0.4.1's, recorded on Linux.
     #[cfg(windows)]
     let overrides = Json::Null;
     #[cfg(not(windows))]

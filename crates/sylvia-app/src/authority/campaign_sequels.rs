@@ -1,11 +1,10 @@
-//! Appending a later authored adventure to a campaign in play, from `application/campaign_sequels.py`
-//! (`preview`, `append`, `_receipt`) and the owner's `preview_campaign_sequel`,
-//! `campaign_sequel_context` and `append_campaign_sequel`.
+//! Appending a later authored adventure to a campaign in play: the preview, the sequel context
+//! and the append.
 //!
 //! A preview is read-only: it checks that the campaign's GM ended the current adventure in an
 //! open world, that nothing is pending or interrupted, and that the selected saved adventure
 //! shares the campaign's bindings and package lock and does not repeat what the campaign already
-//! holds; then it prepares the new story's identities (lane 1's `prepare_story`) and fingerprints
+//! holds; then it prepares the new story's identities (`prepare_story`) and fingerprints
 //! the whole basis. An append revalidates that preview under the direct-action work and the
 //! campaign's lane, and the store commits the reviewed Plan with its adoption evidence
 //! (`sylvia_store::sequel`). The same operation again returns its receipt.
@@ -46,7 +45,7 @@ fn empty_list() -> Json {
     Json::Array(Vec::new())
 }
 
-/// `len(value)`, with Python's `TypeError` for a value without one.
+/// The length of an array, object or text; a type error for a value without one.
 fn py_len(value: &Json) -> StoreResult<usize> {
     match value {
         Json::Array(items) => Ok(items.len()),
@@ -75,7 +74,6 @@ fn source_unavailable(error: &DomainError) -> bool {
         )
 }
 
-/// `except (TypeError, ValueError) as error: raise CommandRejected(str(error))`.
 fn as_rejection(error: DomainError) -> StoreError {
     if error.is_value_error() || matches!(error, DomainError::Type(_)) {
         rejected(error.message())
@@ -84,7 +82,6 @@ fn as_rejection(error: DomainError) -> StoreError {
     }
 }
 
-/// `_receipt(plan)`.
 fn receipt(plan: &CampaignPlan) -> StoreResult<JsonMap> {
     let content = object(plan.content());
     let sequel = object(json_object(member(&content, "sequel")?)?);
@@ -97,8 +94,7 @@ fn receipt(plan: &CampaignPlan) -> StoreResult<JsonMap> {
     Ok(receipt)
 }
 
-/// `preview(owner, campaign_id, session_id, source_id)`: the exact, read-only review, with the
-/// source snapshot matching the retained content.
+/// The exact, read-only review, with the source snapshot matching the retained content.
 fn preview(
     store: &AuthorityStore,
     bundled: &BundledPackages,
@@ -322,8 +318,7 @@ fn preview(
     Ok(review)
 }
 
-/// `AuthorityOwner.preview_campaign_sequel(campaign_id=..., session_id=..., source_id=...)`: a
-/// candidate and its continuity review, under the operation and the campaign's lane, adopting
+/// A candidate and its continuity review, under the operation and the campaign's lane, adopting
 /// nothing.
 pub async fn preview_campaign_sequel(
     store: &StoreHandle,
@@ -345,8 +340,7 @@ pub async fn preview_campaign_sequel(
         .await
 }
 
-/// `AuthorityOwner.campaign_sequel_context(campaign_id=..., session_id=...)`: the selected
-/// campaign's facts for an independent, read-only authoring prompt.
+/// The selected campaign's facts for an independent, read-only authoring prompt.
 pub async fn campaign_sequel_context(
     store: &StoreHandle,
     campaign_id: &str,
@@ -453,7 +447,7 @@ pub struct CampaignSequelAppend {
     pub session_id: String,
     pub operation_id: String,
     pub source_id: String,
-    /// The JSON value given: Python checks it is a nonnegative `int` (not a `bool`).
+    /// The JSON value given, which must be a nonnegative integer (not a `bool`).
     pub expected_revision: Json,
     pub preview_sha256: String,
     pub review: Json,

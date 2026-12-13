@@ -1,11 +1,9 @@
-//! Compare sylvia_app::campaign_library_selection's party materialization with the frozen Python:
-//! each case resolves a library selection over the selection vectors' fake owner and storage
-//! root, then materializes a party from it (`materialize_library_party`, or
+//! Compare sylvia_app::campaign_library_selection's party materialization with 0.4.1's recorded
+//! answers: each case resolves a library selection over the selection vectors' fake owner and
+//! storage root, then materializes a party from it (`materialize_library_party`, or
 //! `materialize_template_party` for the Rift party-template setup).
 //!
 //! The cases share one `BundledPackages`, as the selection vectors do.
-//!
-//! Regenerate with `tests/vectors/generate_party_vectors.py` (needs the snapshot's Python).
 
 mod selection_owner;
 

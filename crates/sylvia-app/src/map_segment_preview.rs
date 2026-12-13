@@ -1,9 +1,11 @@
-//! `application/map_segment_preview.py`: a declared physical segment preview. No action costs or
-//! mechanics are inferred; the owner lets every exception through, so they all keep their class.
+//! A declared physical segment preview. No action costs or mechanics are inferred; the owner lets
+//! every exception through, so they all keep their class.
 
+use crate::player_actions::SpatialOperation;
 use crate::spatial_preview::project_spatial_preview;
 use crate::tactical_grid::{project_coordinate_map, project_tactical_grid, StatePaths, TacticalGridError};
 use sylvia_base::{Json, JsonMap};
+use sylvia_domain::package_library::Renderer;
 use sylvia_engine::spatial::{SpatialEngine, SpatialError};
 
 /// `surface[key]`, a `KeyError` when it is missing.
@@ -21,9 +23,8 @@ fn point(value: &Json) -> Vec<f64> {
     value.as_array().expect("an admitted point").iter().map(|item| item.as_f64().expect("a number")).collect()
 }
 
-/// `segment_preview(surface, data, selection)`: raw intent measured against the safe known
-/// scene through the shared spatial engine, or `None` when the action declares no segment
-/// preview or the selection has no endpoints.
+/// Raw intent measured against the safe known scene through the shared spatial engine, or `None`
+/// when the action declares no segment preview or the selection has no endpoints.
 pub fn segment_preview(
     surface: &JsonMap,
     data: &Json,
@@ -36,7 +37,7 @@ pub fn segment_preview(
     }
     // Without an actor reference every body's occupied space is unavailable, whatever the widths'
     // source, and the presentation never shows it, so the coordinate map needs no state paths.
-    let projected = if item(surface, "renderer")? == "coordinate_map" {
+    let projected = if Renderer::named(Some(item(surface, "renderer")?)) == Some(Renderer::CoordinateMap) {
         project_coordinate_map(data, None, &StatePaths::none())?
     } else {
         project_tactical_grid(data)?
@@ -66,8 +67,7 @@ pub fn segment_preview(
         map.insert("segment".into(), value);
         map
     };
-    let mut declaration = JsonMap::new();
-    declaration.insert("ray".into(), Json::from("segment"));
+    let declaration = [(SpatialOperation::Ray, "segment".to_owned())];
     // One fresh ray on one scene always draws: its map and revision agree with themselves.
     let drawing = project_spatial_preview(
         &declaration,

@@ -1,13 +1,10 @@
-//! Compare builder_references' reader half and compatible_character_copy with the frozen Python:
-//! `launch_references`, `candidate_for_references`, `with_character_examples`,
+//! Compare builder_references' reader half and compatible_character_copy with 0.4.1's recorded
+//! answers: `launch_references`, `candidate_for_references`, `with_character_examples`,
 //! `reader_for_references` (every path, and reads of the generated files, a few package files and
 //! two unavailable paths), `authored_character_state` and `copy_compatible_character`.
 //!
 //! The owner and archives are the selection vectors' fake owner; the references are the Last Cart
-//! Through closure Python captured.
-//!
-//! Regenerate with `tests/vectors/generate_reference_reader_vectors.py` (needs the snapshot's
-//! Python).
+//! Through closure 0.4.1 captured.
 
 mod selection_owner;
 

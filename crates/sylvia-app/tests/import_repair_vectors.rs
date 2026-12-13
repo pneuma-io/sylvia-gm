@@ -1,7 +1,5 @@
-//! Compare `sylvia_app::import_repair`'s staging and materializing with the frozen Python: the
-//! generator's steps on two workspaces, each outcome and every workspace file after it.
-//!
-//! Regenerate with `tests/vectors/generate_import_repair_vectors.py` (needs the snapshot's Python).
+//! Compare `sylvia_app::import_repair`'s staging and materializing with 0.4.1's recorded answers:
+//! the generator's steps on two workspaces, each outcome and every workspace file after it.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -155,7 +153,7 @@ fn staging_and_materializing_match_python() {
                 serde_json::json!({ "ok": null })
             }
             "edit_json" => {
-                // Python's `json.dumps(value)` after one assignment; the text is compared by digest.
+                // 0.4.1's `json.dumps(value)` after one assignment; the text is compared by digest.
                 let mut value: Json = json::loads_bytes(&std::fs::read(&path).unwrap()).unwrap();
                 let (keys, item) = (step["set"][0].as_array().unwrap(), &step["set"][1]);
                 let mut target = &mut value;

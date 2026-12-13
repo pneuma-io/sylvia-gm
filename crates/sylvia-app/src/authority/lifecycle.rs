@@ -1,16 +1,13 @@
-//! Reversible campaign lifecycle operations, the application half: `AuthorityOwner.
-//! rename_campaign`, `archive_campaign`, `restore_archived_campaign`, `restore_trashed_campaign`
-//! and `trash_campaign`, all through `_lifecycle_operation`. The store half is
-//! `sylvia_store::lifecycle`.
+//! Reversible campaign lifecycle operations, the application half: rename, archive, restore from
+//! the archive or Trash, and trash. The store half is `sylvia_store::lifecycle`.
 //!
-//! `_lifecycle_operation` refuses a campaign awaiting a mechanics choice, checks every identity,
-//! looks for the receipt before and after taking the campaign's owner lane, reserves the
-//! campaign's transition (refused, not queued, while campaign work runs) and commits.
-//! `_operation()` only refuses work once the owner is closing (see
-//! [`StoreHandle::rename_builder_chat`]).
+//! Each refuses a campaign awaiting a mechanics choice, checks every identity, looks for the
+//! receipt before and after taking the campaign's owner lane, reserves the campaign's transition
+//! (refused, not queued, while campaign work runs) and commits. The operation only refuses work
+//! once the owner is closing.
 //!
-//! `AuthorityOwner.purge_campaign` and `campaign_purge_receipt_exists` are here too: a purge is
-//! the irreversible end of the same lifecycle, under the same lane and transition reservation.
+//! The purge is here too: the irreversible end of the same lifecycle, under the same lane and
+//! transition reservation.
 
 use super::common::{coded, operation_payload};
 use crate::common::rejected_with;
@@ -20,8 +17,7 @@ use sylvia_store::lifecycle::LifecycleCommit;
 use sylvia_store::purge::{PurgeCommand, PURGE_OUTCOME_UNCERTAIN};
 use sylvia_store::{AuthorityStore, OperationResult, StoreHandle, StoreResult};
 
-/// The external half of a purge, prepared before the store commits and rolled back if it fails:
-/// Python's `prepare_external_purge` and `rollback_external_purge` callbacks.
+/// The external half of a purge, prepared before the store commits and rolled back if it fails.
 pub type ExternalPurgeStep<'a> = &'a mut (dyn FnMut() -> StoreResult<()> + Send);
 
 /// The purge receipt prelookup: a purge receipt, or a conflict for any other kind.
@@ -38,10 +34,9 @@ async fn purge_receipt(
     }
 }
 
-/// `AuthorityOwner.purge_campaign`: permanently delete one tombstoned campaign after the exact
-/// confirmation `permanently purge <campaign_id>`. `prepare_external` runs after the store's
-/// preflight and before its commit; `rollback_external` runs if the commit then fails, unless
-/// its outcome is uncertain.
+/// Permanently delete one tombstoned campaign after the exact confirmation `permanently purge
+/// <campaign_id>`. `prepare_external` runs after the store's preflight and before its commit;
+/// `rollback_external` runs if the commit then fails, unless its outcome is uncertain.
 pub async fn purge_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -152,7 +147,6 @@ pub fn campaign_purge_receipt_exists(
     }
 }
 
-/// `AuthorityOwner.rename_campaign`.
 pub async fn rename_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -173,7 +167,6 @@ pub async fn rename_campaign(
     .await
 }
 
-/// `AuthorityOwner.archive_campaign`.
 pub async fn archive_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -194,7 +187,6 @@ pub async fn archive_campaign(
     .await
 }
 
-/// `AuthorityOwner.restore_archived_campaign`.
 pub async fn restore_archived_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -215,7 +207,6 @@ pub async fn restore_archived_campaign(
     .await
 }
 
-/// `AuthorityOwner.restore_trashed_campaign`.
 pub async fn restore_trashed_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -227,7 +218,6 @@ pub async fn restore_trashed_campaign(
         .await
 }
 
-/// `AuthorityOwner.trash_campaign`.
 pub async fn trash_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -263,7 +253,6 @@ async fn receipt(
     }
 }
 
-/// `AuthorityOwner._lifecycle_operation`.
 async fn lifecycle_operation(
     store: &StoreHandle,
     operation_id: &str,

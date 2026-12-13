@@ -1,5 +1,4 @@
-//! `application/decision_scope.py`: Ruleset-neutral projection of package-owned model decision
-//! scopes.
+//! Ruleset-neutral projection of package-owned model decision scopes.
 //!
 //! Every projection reads a campaign's state, participants and revision, so it takes the
 //! [`CampaignState`] that both `CampaignSnapshot` and `CampaignDisplaySnapshot` hold.
@@ -27,8 +26,7 @@ fn field<'a>(declared: &'a JsonMap, key: &str) -> &'a Json {
     declared.get(key).unwrap_or(&Json::Null)
 }
 
-/// `_state_reference(state, reference)`: a state value by `namespace` and dotted `key`, `None`
-/// (`Json::Null`) when a step is missing.
+/// A state value by `namespace` and dotted `key`, `None` (`Json::Null`) when a step is missing.
 fn state_reference(state: &JsonMap, reference: &Json) -> Json {
     let namespace = python_text(&reference["namespace"]);
     let key = python_text(&reference["key"]);
@@ -54,7 +52,6 @@ fn has_text(value: Option<&Json>) -> Option<&str> {
     value.and_then(Json::as_str).filter(|text| !sylvia_base::text::strip(text).is_empty())
 }
 
-/// `_actor_name(actor_id, actor_state, participants)`.
 fn actor_name(actor_id: &str, actor_state: &JsonMap, participants: &[Participant]) -> String {
     let participant = participants.iter().find(|item| item.participant_id() == actor_id);
     if let Some(name) = has_text(participant.and_then(|item| item.data().get("name"))) {
@@ -66,7 +63,6 @@ fn actor_name(actor_id: &str, actor_state: &JsonMap, participants: &[Participant
     actor_id.to_owned()
 }
 
-/// `_actor_projection(actor_id, entities, participants)`.
 fn actor_projection(
     actor_id: &str,
     entities: &JsonMap,
@@ -82,7 +78,6 @@ fn actor_projection(
     })
 }
 
-/// `ModelDecisionOwner(value)`.
 fn owner_of(text: &str) -> Option<ModelDecisionOwner> {
     match text {
         "player" => Some(ModelDecisionOwner::Player),
@@ -91,7 +86,6 @@ fn owner_of(text: &str) -> Option<ModelDecisionOwner> {
     }
 }
 
-/// `_project_side_scope(snapshot, declared)`.
 fn project_side_scope(
     snapshot: &CampaignState,
     declared: &JsonMap,
@@ -150,7 +144,7 @@ fn project_side_scope(
     }))
 }
 
-/// `value in control["player_values"]`, with Python's equality.
+/// Whether `value` is one of the control's `player_values`, compared by value.
 fn is_player_value(value: Option<&Json>, control: &JsonMap) -> bool {
     let value = value.unwrap_or(&Json::Null);
     control
@@ -159,12 +153,10 @@ fn is_player_value(value: Option<&Json>, control: &JsonMap) -> bool {
         .is_some_and(|values| values.iter().any(|item| same_value(item, value)))
 }
 
-/// `participant.data.get(str(control["field"]))`.
 fn control_value<'p>(participant: &'p Participant, control: &JsonMap) -> Option<&'p Json> {
     participant.data().get(&python_text(field(control, "field")))
 }
 
-/// `_project_legacy_actor_boundary(snapshot, declared)`.
 fn project_legacy_actor_boundary(
     snapshot: &CampaignState,
     declared: &JsonMap,
@@ -213,8 +205,7 @@ fn project_legacy_actor_boundary(
     }))
 }
 
-/// `project_campaign_preparation_scope(snapshot, declared)`: pending package-owned character
-/// events, before ordinary play decisions.
+/// Pending package-owned character events, before ordinary play decisions.
 pub fn project_campaign_preparation_scope(
     snapshot: &CampaignState,
     declared: &JsonMap,
@@ -264,8 +255,7 @@ pub fn project_campaign_preparation_scope(
     }))
 }
 
-/// `project_model_decision_scope(snapshot, declared)`: the preparation scope, the side scope or
-/// its legacy actor form.
+/// The preparation scope, the side scope or its legacy actor form.
 pub fn project_model_decision_scope(
     snapshot: &CampaignState,
     declared: &JsonMap,
@@ -286,8 +276,7 @@ fn actor_entry(id: &str, name: &str) -> Json {
     Json::Object(entry)
 }
 
-/// `project_player_control_scope(snapshot, declared)`: the controlled actors' identities,
-/// without the GM's actor state.
+/// The controlled actors' identities, without the GM's actor state.
 pub fn project_player_control_scope(snapshot: &CampaignState, declared: &JsonMap) -> DomainResult<JsonMap> {
     let mut scope = JsonMap::new();
     if let Some(boundary) = project_model_decision_scope(snapshot, declared)? {
@@ -346,7 +335,7 @@ pub fn project_player_control_scope(snapshot: &CampaignState, declared: &JsonMap
     Ok(scope)
 }
 
-/// `player_viewer_ids(snapshot, declared)`: the player's participants, whoever's turn it is.
+/// The player's participants, whoever's turn it is.
 pub fn player_viewer_ids(
     snapshot: &CampaignState,
     declared: Option<&JsonMap>,

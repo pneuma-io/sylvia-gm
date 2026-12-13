@@ -1,14 +1,12 @@
-//! `application/spatial_preview.py`: bounded map drawings from queries made against the
-//! player's known physical scene.
+//! Bounded map drawings from queries made against the player's known physical scene.
 //!
-//! Python raises `ValueError` (or lets a `KeyError` through) where a preview cannot be drawn;
-//! its only caller, the player-action previewer, turns every one into no preview, so each is
-//! `Err(Unavailable)` here.
+//! Where a preview cannot be drawn, the only caller, the player-action previewer, shows no
+//! preview, so every such case is `Err(Unavailable)`.
 
+use crate::player_actions::SpatialOperation;
 use sylvia_base::{Json, JsonMap};
 use sylvia_engine::spatial::SpatialEngine;
 
-/// `PREVIEW_NOTICE`.
 pub const PREVIEW_NOTICE: &str = "Based on the visible map. The action rechecks current game state.";
 
 /// A preview that cannot be drawn.
@@ -36,9 +34,8 @@ fn array(value: &Json) -> Preview<&Vec<Json>> {
     value.as_array().ok_or(Unavailable)
 }
 
-/// `project_preflight_path(route, cost, scene)`: only a qualified public route's drawing fields.
-/// `route` is `None` when the selected route is not a mapping; `cost` is `None` when it is not an
-/// `int` or `float`.
+/// Only a qualified public route's drawing fields. `route` is `None` when the selected route is not
+/// a mapping; `cost` is `None` when it is not an `int` or `float`.
 pub fn project_preflight_path(
     route: Option<&JsonMap>,
     cost: Option<&Json>,
@@ -96,18 +93,17 @@ fn crossings(result: &JsonMap) -> Preview<Json> {
     Ok(Json::Array(items))
 }
 
-/// `project_spatial_preview(declaration, results=..., queries=..., scenes=...)`: only the
-/// selected drawing fields; private provenance and arbitrary metadata stay out.
+/// Only the selected drawing fields; private provenance and arbitrary metadata stay out.
 pub fn project_spatial_preview(
-    declaration: &JsonMap,
+    declaration: &[(SpatialOperation, String)],
     results: &JsonMap,
     queries: &JsonMap,
     scenes: &JsonMap,
 ) -> Preview<JsonMap> {
     let mut output = JsonMap::new();
     output.insert("notice".into(), Json::from(PREVIEW_NOTICE));
-    for (operation, declared_name) in declaration {
-        let name = declared_name.as_str().ok_or(Unavailable)?;
+    for (operation, name) in declaration {
+        let name = name.as_str();
         let result = object(get(results, name)?)?;
         let query = object(get(queries, name)?)?;
         let scene = object(get(scenes, name)?)?;
@@ -124,8 +120,8 @@ pub fn project_spatial_preview(
         for (key, value) in identity {
             output.insert(key.into(), value);
         }
-        match operation.as_str() {
-            "path" => {
+        match operation {
+            SpatialOperation::Path => {
                 let map = object(get(scene, "map")?)?;
                 let grid = object(get(map, "grid")?)?;
                 let origin = array(get(grid, "origin")?)?;
@@ -165,7 +161,9 @@ pub fn project_spatial_preview(
                 let drawn = Json::Array(points.iter().cloned().map(Json::Array).collect());
                 path.insert("points".into(), drawn.clone());
                 output.insert("path".into(), Json::Object(path));
-                if points.len() >= 2 && !declaration.contains_key("crossed_zones") {
+                if points.len() >= 2
+                    && !declaration.iter().any(|(operation, _)| *operation == SpatialOperation::CrossedZones)
+                {
                     let mut request = JsonMap::new();
                     request.insert("kind".into(), Json::from("crossed_zones"));
                     request.insert("map_id".into(), get(result, "map_id")?.clone());
@@ -178,7 +176,7 @@ pub fn project_spatial_preview(
                     output.insert("crossed_zones".into(), crossings(&answer)?);
                 }
             }
-            "ray" => {
+            SpatialOperation::Ray => {
                 let mut contacts = Vec::new();
                 for item in array(get(result, "intersections")?)? {
                     let item = object(item)?;
@@ -194,7 +192,7 @@ pub fn project_spatial_preview(
                 ray.insert("contacts".into(), Json::Array(contacts));
                 output.insert("ray".into(), Json::Object(ray));
             }
-            "exposure" => {
+            SpatialOperation::Exposure => {
                 let mut cover = Vec::new();
                 for item in array(get(result, "occluders")?)? {
                     let item = object(item)?;
@@ -207,10 +205,11 @@ pub fn project_spatial_preview(
                 exposure.insert("cover_ids".into(), Json::Array(cover));
                 output.insert("exposure".into(), Json::Object(exposure));
             }
-            "crossed_zones" => {
+            SpatialOperation::CrossedZones => {
                 output.insert("crossed_zones".into(), crossings(result)?);
             }
-            _ => {}
+            // A map preview never draws an area query.
+            SpatialOperation::Area => {}
         }
     }
     Ok(output)

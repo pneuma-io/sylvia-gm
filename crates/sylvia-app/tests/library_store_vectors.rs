@@ -1,7 +1,5 @@
-//! Compare sylvia_app::library_sources over the real `AuthorityStore` with Python's reader over
-//! its `AuthorityOwner`, on lane 3's package-read base.
-//!
-//! Regenerate with `tests/vectors/generate_library_store_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia_app::library_sources over the real `AuthorityStore` with 0.4.1's reader, on the
+//! store's package-read base.
 
 use flate2::read::GzDecoder;
 use serde_json::json;

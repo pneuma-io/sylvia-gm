@@ -1,9 +1,7 @@
-//! Compare sylvia_app::builder_session_migration with the frozen Python, on lane 5's legacy
+//! Compare sylvia_app::builder_session_migration with 0.4.1's recorded answers, on the legacy
 //! Builder bases (`sylvia-store/tests/vectors/legacy_builder`) and on the open base with stored
-//! message contents changed. Each case compares the migrated ids or the error, the store calls
-//! the migration made (retain, then detach with the full launch context) and the storage tree.
-//!
-//! Regenerate with `tests/vectors/generate_builder_migration_vectors.py` (needs the snapshot's Python).
+//! message contents changed. Each case compares the migrated ids or the error, the store calls the
+//! migration made (retain, then detach with the full launch context) and the storage tree.
 
 mod intended;
 
@@ -44,7 +42,7 @@ fn fresh_work(name: &str) -> PathBuf {
     work
 }
 
-/// The generator's `skipped`, as lane 5's store vectors skip.
+/// The paths the recording skips, as the store vectors skip them.
 fn skipped(relative: &str) -> bool {
     ["authority.sqlite3", "migration-sources", "bundled-srd-starters"]
         .iter()
@@ -105,9 +103,9 @@ fn prepare(root: &Path, fixtures: &Path, bases: &Json, case: &Json) {
     }
 }
 
-/// `AuthorityStore` as the generator's recording owner: retain and detach are recorded before
-/// they run, and the store's errors are read back as the domain errors they stand for, so a
-/// fault keeps Python's class.
+/// `AuthorityStore` as the generator's recording owner: retain and detach are recorded before they
+/// run, and the store's errors are read back as the domain errors they stand for, so a fault keeps
+/// 0.4.1's class.
 struct Recording<'a> {
     store: &'a AuthorityStore,
     calls: RefCell<Vec<Json>>,
@@ -274,11 +272,11 @@ fn authority_store_owner_reports_python_errors() {
         let error = migrate_legacy_builder_chats(&store, &bundled, &storage, &[]).unwrap_err();
         let expected = &case["result"];
         match error.rejection() {
-            // A rejection keeps Python's class, code and message.
+            // A rejection keeps 0.4.1's class, code and message.
             Some(coded) => {
                 assert_eq!(json!([coded.error_type, coded.message, coded.code]), *expected, "{mutation}");
             }
-            // A fault is the owner's internal error: only its text survives, as in Python's reply.
+            // A fault is the owner's internal error: only its text survives, as in 0.4.1's reply.
             None => {
                 assert_eq!(expected[0], "KeyError", "{mutation}");
                 assert_eq!(error.to_string(), expected[1].as_str().unwrap(), "{mutation}");
