@@ -5,7 +5,9 @@
 //! The bridge reads each scene from package state itself (and, for a player's preview, through
 //! the player-known scene boundary); this part takes the scene value it read.
 
-use super::effect_events::{project_effect, publish_params, EffectEvent, EffectPresentation, EffectRequest};
+use super::effect_events::{
+    project_effect, publish_params, EffectEvent, EffectPresentation, EffectRequest, Projected,
+};
 use super::error::ExecError;
 use crate::expr::value::Value;
 use crate::spatial::{
@@ -346,8 +348,9 @@ impl SpatialBridge {
         scene_of: impl FnOnce(&str) -> Result<Json, ExecError>,
     ) -> Result<(), ExecError> {
         match self.effect(request, scene_of) {
-            Ok(Some(event)) => self.effects.push((event, params.to_vec())),
-            Ok(None) => self.effects_unavailable = true,
+            Ok(Projected::Shown(event)) => self.effects.push((*event, params.to_vec())),
+            Ok(Projected::Unseen) => {}
+            Ok(Projected::Invalid) => self.effects_unavailable = true,
             Err(error) => {
                 cosmetic(error)?;
                 self.effects_unavailable = true;
@@ -397,18 +400,20 @@ impl SpatialBridge {
         &mut self,
         request: &Value,
         scene_of: impl FnOnce(&str) -> Result<Json, ExecError>,
-    ) -> Result<Option<EffectEvent>, ExecError> {
-        let Value::Dict(map) = request else { return Ok(None) };
+    ) -> Result<Projected, ExecError> {
+        let Value::Dict(map) = request else { return Ok(Projected::Invalid) };
         if self.effects.len() >= 256 {
-            return Ok(None);
+            return Ok(Projected::Invalid);
         }
-        let Some(snapshot) = self.measured_snapshot(map, scene_of)? else { return Ok(None) };
+        let Some(snapshot) = self.measured_snapshot(map, scene_of)? else { return Ok(Projected::Invalid) };
         let fields: Vec<(String, Json)> = map
             .iter()
             .filter(|(key, _)| !matches!(key.as_str(), "scene" | "snapshot" | "params"))
             .map(|(key, value)| Ok((key.clone(), input_json(value)?)))
             .collect::<Result<_, ExecError>>()?;
-        let Some(parsed) = EffectRequest::parse(Json::from_iter(fields)) else { return Ok(None) };
+        let Some(parsed) = EffectRequest::parse(Json::from_iter(fields)) else {
+            return Ok(Projected::Invalid);
+        };
         Ok(project_effect(&parsed, &Json::from(snapshot.as_payload())))
     }
 

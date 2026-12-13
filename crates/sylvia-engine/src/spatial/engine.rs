@@ -518,6 +518,47 @@ fn ray_hits(scene: &CompiledScene, origin: V3, destination: V3, include: &[&str]
     hits
 }
 
+/// The map's grid: its lower corner, cell size and number of cells on each axis.
+pub(crate) fn grid_of(scene: &AdmittedSpatialScene) -> (V2, f64, [i64; 2]) {
+    let compiled = compile(scene);
+    (compiled.origin, compiled.cell_size, compiled.cell_counts)
+}
+
+/// How far an area reaches from `origin` across the map, ray by ray, before solid (movement
+/// blocking) geometry stops it: `rays` end points, turning from `start` (radians) through
+/// `sweep`, a whole turn when `sweep` is `TAU`. The rays run a quarter cell above the origin, so
+/// a wall standing on the floor the origin sits on stops them. Points are rounded to millionths
+/// so a platform's last-digit trigonometry never shows in a saved event.
+pub(crate) fn reach_fan(
+    scene: &AdmittedSpatialScene,
+    origin: V3,
+    radius: f64,
+    start: f64,
+    sweep: f64,
+    rays: usize,
+) -> Vec<V2> {
+    let compiled = compile(scene);
+    let height = origin[2] + compiled.cell_size * 0.25;
+    let from = [origin[0], origin[1], height];
+    let whole = sweep >= std::f64::consts::TAU - EPSILON;
+    let steps = if whole { rays } else { rays.saturating_sub(1).max(1) };
+    let round = |value: f64| (value * 1e6).round() / 1e6;
+    (0..rays)
+        .map(|index| {
+            let angle = start + sweep * index as f64 / steps as f64;
+            let to = [from[0] + radius * angle.cos(), from[1] + radius * angle.sin(), height];
+            let stop = ray_hits(&compiled, from, to, &["geometry"])
+                .into_iter()
+                .find(|hit| {
+                    let item = find(&compiled, hit.kind, &hit.id).expect("a hit object");
+                    item.blocks_movement && crosses_shape_interior(&item.shape, from, to)
+                })
+                .map_or(to, |hit| hit.point);
+            [round(stop[0]), round(stop[1])]
+        })
+        .collect()
+}
+
 fn hit_payload(hit: &RayHit) -> Json {
     json!({
         "kind": hit.kind, "id": hit.id, "distance": clean(hit.distance), "t": clean(hit.parameter),
