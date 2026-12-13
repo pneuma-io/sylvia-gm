@@ -8,6 +8,7 @@
 //! store through [`BlockingStore`], one store job per `AuthorityOwner` method, while the turn
 //! holds the owner's operation.
 
+use super::campaign_repair_tools::{campaign_repair_tools, ChangesRun, CheckRun};
 use super::character_tools::{
     ParticipantInput, ParticipantPublisher, ParticipantReader, SourceProfileResolver,
 };
@@ -39,6 +40,10 @@ use sylvia_app::campaign_library_selection::{
 };
 use sylvia_app::campaign_plan_sources::{
     campaign_plan_sources, read_installed_setting, validate_retained_campaign_plan, CampaignPlanToolAuthority,
+};
+use sylvia_app::campaign_repair::{check_repair_folder, repair_changes};
+use sylvia_app::campaign_repair_sessions::{
+    check_scratch, repair_folder, RepairContext, ORIGINAL, PRIVATE_RECORDS,
 };
 use sylvia_app::library_sources::{LibraryOwner, LibrarySourceReader};
 use sylvia_app::reusable_participants::ReusableParticipant;
@@ -420,6 +425,44 @@ impl LibrarySources for LibraryReader {
     fn record(&self, candidate_id: &str, prefix: &str) -> Result<JsonMap, DomainError> {
         self.reader().record(candidate_id, prefix).map_err(domain_error)
     }
+}
+
+/// A campaign repair chat's `check_campaign_repair` and `propose_campaign_repair`, run on its
+/// workspace against the repair's original export; none for any other chat. One check runs at a
+/// time, since each uses the repair's scratch folder.
+fn campaign_repair_tools_for(
+    turn: &Arc<TurnOwner>,
+    context: &SessionContext,
+) -> DomainResult<Vec<super::tools::ToolSpec>> {
+    let Some(repair) = evidence(context, &["campaign_repair_context"], |_| true)
+        .next()
+        .and_then(|content| RepairContext::read(&Json::from(content.clone())))
+    else {
+        return Ok(Vec::new());
+    };
+    let folder = Arc::new(repair_folder(&turn.storage_root, &repair.campaign_id, &repair.repair_id));
+    let checking: CheckRun = {
+        let (turn, folder, running) = (Arc::clone(turn), Arc::clone(&folder), Arc::new(Mutex::new(())));
+        let repair_id = repair.repair_id.clone();
+        Arc::new(move || {
+            let _one = running.lock().unwrap_or_else(PoisonError::into_inner);
+            turn.block_on(check_repair_folder(
+                &turn.workspace,
+                &folder.join(ORIGINAL),
+                &folder.join(PRIVATE_RECORDS),
+                &check_scratch(&turn.storage_root, &repair_id, "chat"),
+            ))
+            .map_err(|error| error.to_string())
+        })
+    };
+    let changes: ChangesRun = {
+        let turn = Arc::clone(turn);
+        Arc::new(move || {
+            repair_changes(&folder.join(ORIGINAL), &turn.workspace).map_err(|error| error.to_string())
+        })
+    };
+    campaign_repair_tools(checking, changes)
+        .map_err(|error| DomainError::uncaught("RuntimeError", error.message))
 }
 
 /// `next(...)` over the chat's evidence: the first evidence content whose `kind` is one of `kinds`
@@ -986,6 +1029,10 @@ fn assemble_turn(
         }
         _ => Vec::new(),
     };
+    let mut repair_tools = repair_tools;
+    if campaign.is_none() {
+        repair_tools.extend(campaign_repair_tools_for(turn, context)?);
+    }
     let selectable = selection.selectable();
     let saved_candidate = saved_references
         .as_ref()

@@ -12,6 +12,7 @@
 //!   ([`sylvia_base::RecordDiagnostic`]) is placed at that record's file, line and column in the
 //!   folder.
 
+use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::{Seek, Write};
@@ -328,19 +329,19 @@ fn unused_files(folder: &Path) -> Result<Vec<String>, RepairCopyError> {
     Ok(unused)
 }
 
-/// Pack `folder` into a portable archive at `target`. Blobs come from `original`, the export the
-/// folder was made from; the GM's private records from `private_records` when it exists. The
-/// manifest is `manifest.json` with its counts, closure index, members and format version
-/// recomputed.
-pub fn pack_repair_folder(
-    folder: &Path,
-    original: &Path,
-    private_records: &Path,
-    target: &Path,
-) -> Result<PackedCopy, RepairCopyError> {
-    let mut packed = PackedCopy { unused_files: unused_files(folder)?, ..PackedCopy::default() };
-    let mut authority = Vec::new();
-    let mut rows = Vec::new();
+/// The folder's authority lines in pack order (each table's file in table order, then the
+/// unsorted file).
+struct FolderRows {
+    /// Where each line came from.
+    lines: Vec<PackedLine>,
+    /// The lines that read as rows.
+    rows: Vec<ArchiveRow>,
+    /// The packed `authority.jsonl` bytes.
+    authority: Vec<u8>,
+}
+
+fn folder_rows(folder: &Path) -> Result<FolderRows, RepairCopyError> {
+    let (mut lines, mut rows, mut authority) = (Vec::new(), Vec::new(), Vec::new());
     let files = TABLES
         .iter()
         .map(|table| format!("authority/{}.jsonl", table.name))
@@ -358,7 +359,7 @@ pub fn pack_repair_folder(
                 continue;
             }
             let (parsed, line) = archive_line(raw);
-            packed.lines.push(PackedLine {
+            lines.push(PackedLine {
                 file: file.clone(),
                 line: index as u64 + 1,
                 table: parsed.as_ref().map(|row| row.table().name),
@@ -369,6 +370,21 @@ pub fn pack_repair_folder(
             authority.push(b'\n');
         }
     }
+    Ok(FolderRows { lines, rows, authority })
+}
+
+/// Pack `folder` into a portable archive at `target`. Blobs come from `original`, the export the
+/// folder was made from; the GM's private records from `private_records` when it exists. The
+/// manifest is `manifest.json` with its counts, closure index, members and format version
+/// recomputed.
+pub fn pack_repair_folder(
+    folder: &Path,
+    original: &Path,
+    private_records: &Path,
+    target: &Path,
+) -> Result<PackedCopy, RepairCopyError> {
+    let FolderRows { lines, rows, authority } = folder_rows(folder)?;
+    let mut packed = PackedCopy { unused_files: unused_files(folder)?, lines, ..PackedCopy::default() };
     let blob_rows: Vec<BlobRow> = rows
         .iter()
         .filter(|row| row.table().name == "package_blobs")
@@ -409,8 +425,9 @@ pub fn pack_repair_folder(
     Ok(packed)
 }
 
-/// Which part of the check a problem came from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Which part of the check a problem came from, in the order the check runs them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CheckStage {
     /// Reading the folder back into an archive.
     Pack,
@@ -494,8 +511,25 @@ fn coded(error: sylvia_store::StoreError) -> CodedError {
 }
 
 /// Pack `folder`, admit the archive into a disposable store under `scratch` and open it there
-/// the way the app opens a campaign. `scratch` is emptied first and removed afterwards.
+/// the way the app opens a campaign. `scratch` is emptied first and removed when the check ends,
+/// whether it passes, finds problems or fails.
 pub async fn check_repair_folder(
+    folder: &Path,
+    original: &Path,
+    private_records: &Path,
+    scratch: &Path,
+) -> Result<RepairCheck, RepairCopyError> {
+    let checked = check_in_scratch(folder, original, private_records, scratch).await;
+    let removed = match std::fs::remove_dir_all(scratch) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    };
+    let check = checked?;
+    removed?;
+    Ok(check)
+}
+
+async fn check_in_scratch(
     folder: &Path,
     original: &Path,
     private_records: &Path,
@@ -528,7 +562,6 @@ pub async fn check_repair_folder(
     let result = open_checks(&store, &archive, &packed).await;
     drop(store);
     thread.join();
-    std::fs::remove_dir_all(scratch)?;
     if let Err(found) = result {
         check.problems.push(found);
     }
@@ -551,4 +584,149 @@ async fn open_checks(store: &StoreHandle, archive: &Path, packed: &PackedCopy) -
         .await
         .map_err(|error| problem(CheckStage::Open, coded(error), packed))?;
     Ok(())
+}
+
+/// How one row differs between the original export and the repaired copy.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "change", rename_all = "snake_case")]
+pub enum RowChange {
+    Added,
+    Removed,
+    /// The columns whose values differ.
+    Changed {
+        columns: Vec<String>,
+    },
+}
+
+/// One row the repair changes, by table and key.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RepairChange {
+    pub table: &'static str,
+    pub key: Vec<Json>,
+    #[serde(flatten)]
+    pub change: RowChange,
+}
+
+/// The rows of `original`'s `authority.jsonl`.
+fn original_rows(original: &Path) -> Result<Vec<ArchiveRow>, RepairCopyError> {
+    let source = File::open(original)?;
+    let zip = ZipArchive::open_file(&source).map_err(|error| unreadable(error.message()))?;
+    let info = zip
+        .infos()
+        .iter()
+        .find(|info| info.filename == AUTHORITY)
+        .ok_or_else(|| unreadable("the original export has no authority.jsonl"))?;
+    let data = read_member(&zip, info)?;
+    Ok(data.split(|byte| *byte == b'\n').filter_map(ArchiveRow::parse_line).collect())
+}
+
+/// Every row the repaired `folder` adds, removes or changes against the `original` export it was
+/// made from, worked out from the files themselves: copy rows in pack order, then removed rows in
+/// archive order.
+pub fn repair_changes(original: &Path, folder: &Path) -> Result<Vec<RepairChange>, RepairCopyError> {
+    let identity = |row: &ArchiveRow| {
+        (row.table().name, Json::Array(row.key().into_iter().cloned().collect()).to_string())
+    };
+    let before: Vec<ArchiveRow> = original_rows(original)?;
+    let mut unmatched: BTreeMap<(&'static str, String), &ArchiveRow> =
+        before.iter().map(|row| (identity(row), row)).collect();
+    let after = folder_rows(folder)?.rows;
+    let mut changes = Vec::new();
+    for row in &after {
+        let change = match unmatched.remove(&identity(row)) {
+            None => RowChange::Added,
+            Some(old) => {
+                let columns: Vec<String> = row
+                    .columns()
+                    .filter(|(name, value)| old.column(name) != Some(value))
+                    .map(|(name, _)| name.to_owned())
+                    .collect();
+                if columns.is_empty() {
+                    continue;
+                }
+                RowChange::Changed { columns }
+            }
+        };
+        changes.push(RepairChange {
+            table: row.table().name,
+            key: row.key().into_iter().cloned().collect(),
+            change,
+        });
+    }
+    for old in &before {
+        if unmatched.contains_key(&identity(old)) {
+            changes.push(RepairChange {
+                table: old.table().name,
+                key: old.key().into_iter().cloned().collect(),
+                change: RowChange::Removed,
+            });
+        }
+    }
+    Ok(changes)
+}
+
+/// Whether the copy can be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckStatus {
+    Passes,
+    Fails,
+}
+
+/// One problem as Builder's tools report it: where it is in the folder and what refused it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ReportedProblem {
+    pub stage: CheckStage,
+    pub code: String,
+    pub message: String,
+    pub file: Option<String>,
+    pub line: Option<u64>,
+    pub column: Option<String>,
+    pub path: Option<String>,
+    /// The table and key the refusal named, when it isn't placed at a line.
+    pub table: Option<String>,
+    pub key: Vec<Json>,
+    pub diagnostics: Vec<Json>,
+}
+
+impl From<&RepairProblem> for ReportedProblem {
+    fn from(problem: &RepairProblem) -> Self {
+        let location = problem.location.as_ref();
+        let record = problem.record.as_ref();
+        Self {
+            stage: problem.stage,
+            code: problem.code.clone(),
+            message: problem.message.clone(),
+            file: location.map(|location| location.file.clone()),
+            line: location.map(|location| location.line),
+            column: location.and_then(|location| location.column.clone()),
+            path: location.and_then(|location| location.path.clone()),
+            table: record.and_then(|record| record.table.clone()),
+            key: record.map(|record| record.key.clone()).unwrap_or_default(),
+            diagnostics: problem.diagnostics.clone(),
+        }
+    }
+}
+
+/// `check_campaign_repair`'s reply.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CampaignRepairCheck {
+    pub status: CheckStatus,
+    pub problems: Vec<ReportedProblem>,
+    /// The parts of the check that ran, in order: a failure stops it at its stage.
+    pub checks_run: Vec<CheckStage>,
+}
+
+impl From<&RepairCheck> for CampaignRepairCheck {
+    fn from(check: &RepairCheck) -> Self {
+        let reached = check.problems.iter().map(|problem| problem.stage).max().unwrap_or(CheckStage::Open);
+        Self {
+            status: if check.passes() { CheckStatus::Passes } else { CheckStatus::Fails },
+            problems: check.problems.iter().map(ReportedProblem::from).collect(),
+            checks_run: [CheckStage::Pack, CheckStage::Admission, CheckStage::Open]
+                .into_iter()
+                .filter(|stage| *stage <= reached)
+                .collect(),
+        }
+    }
 }

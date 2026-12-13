@@ -1,0 +1,193 @@
+//! The tools of a Builder chat repairing a saved campaign (`docs/design/campaign-repair.md`
+//! section 4). Builder edits the repair folder with the ordinary file tools; these two run
+//! Sylvia's own check on it:
+//!
+//! - `check_campaign_repair` packs the folder, admits it and opens it as the app would, and
+//!   reports `passes` or each problem at its file, line and column.
+//! - `propose_campaign_repair { summary }` runs the same check and, when it passes, answers with
+//!   the rows the repair changes for the player's review. It never changes the campaign: only the
+//!   player's confirmation does.
+//!
+//! Arguments and replies are serde types, parsed and written at the tool boundary.
+
+use super::context::exported_definition;
+use super::tools::{ToolHandler, ToolSpec, ToolsetName};
+use crate::tool_reply::Reply;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use sylvia_app::campaign_repair::{CampaignRepairCheck, CheckStatus, RepairChange, RepairCheck};
+use sylvia_base::{CodedResult, Json};
+
+/// The check of this chat's repair folder.
+pub type CheckRun = Arc<dyn Fn() -> Result<RepairCheck, String> + Send + Sync>;
+/// The rows this chat's repair folder changes against the original export.
+pub type ChangesRun = Arc<dyn Fn() -> Result<Vec<RepairChange>, String> + Send + Sync>;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CheckCampaignRepair {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProposeCampaignRepair {
+    summary: String,
+}
+
+/// `propose_campaign_repair`'s reply: the check, and when it passes, the rows the player reviews.
+/// `success` says whether the proposal was made.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct CampaignRepairProposal {
+    summary: String,
+    #[serde(flatten)]
+    check: CampaignRepairCheck,
+    changes: Vec<RepairChange>,
+}
+
+/// A reply as the model reads it: `success`, then the reply's own fields.
+#[derive(Serialize)]
+struct Answer<T: Serialize> {
+    success: bool,
+    #[serde(flatten)]
+    reply: T,
+}
+
+fn answer<T: Serialize>(success: bool, reply: T) -> Result<Json, String> {
+    serde_json::to_value(Answer { success, reply }).map_err(|error| error.to_string())
+}
+
+/// The arguments as `T`, or the refusal the model reads when they don't fit.
+fn arguments<T: DeserializeOwned>(params: Json) -> Result<T, Json> {
+    serde_json::from_value(params)
+        .map_err(|error| Json::from(Reply::coded("builder_tool_parameters_invalid", error.to_string())))
+}
+
+/// The repair chat's two tools.
+pub fn campaign_repair_tools(check: CheckRun, changes: ChangesRun) -> CodedResult<Vec<ToolSpec>> {
+    let checking: ToolHandler = {
+        let check = Arc::clone(&check);
+        Arc::new(move |params| {
+            if let Err(refused) = arguments::<CheckCampaignRepair>(Json::from(params.clone())) {
+                return Ok(refused);
+            }
+            let result = CampaignRepairCheck::from(&check()?);
+            answer(result.status == CheckStatus::Passes, result)
+        })
+    };
+    let proposing: ToolHandler = Arc::new(move |params| {
+        let ProposeCampaignRepair { summary } = match arguments(Json::from(params.clone())) {
+            Ok(arguments) => arguments,
+            Err(refused) => return Ok(refused),
+        };
+        if summary.trim().is_empty() {
+            return Ok(Json::from(Reply::coded(
+                "builder_tool_parameters_invalid",
+                "summary says what the repair changes and why",
+            )));
+        }
+        let result = CampaignRepairCheck::from(&check()?);
+        let passes = result.status == CheckStatus::Passes;
+        let changes = if passes { changes()? } else { Vec::new() };
+        answer(passes, CampaignRepairProposal { summary, check: result, changes })
+    });
+    let tool = |name: &str, handler: ToolHandler| {
+        ToolSpec::from_openai_schema(exported_definition(name), handler, &[ToolsetName::BUILDER_TOOLS])
+    };
+    Ok(vec![tool("check_campaign_repair", checking)?, tool("propose_campaign_repair", proposing)?])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use sylvia_app::campaign_repair::{CheckStage, RepairLocation, RepairProblem, RowChange};
+
+    fn broken() -> RepairCheck {
+        RepairCheck {
+            problems: vec![RepairProblem {
+                stage: CheckStage::Admission,
+                code: "portable_export_invalid_package_graph".into(),
+                message: "The lock doesn't match".into(),
+                diagnostics: Vec::new(),
+                record: None,
+                location: Some(RepairLocation {
+                    file: "authority/campaign_lock_memberships.jsonl".into(),
+                    line: 1,
+                    column: Some("content_sha256".into()),
+                    path: None,
+                }),
+            }],
+        }
+    }
+
+    fn repair_tools(check: RepairCheck) -> Vec<ToolSpec> {
+        let changes: ChangesRun = Arc::new(|| {
+            Ok(vec![RepairChange {
+                table: "campaign_state",
+                key: vec![json!("campaign-story")],
+                change: RowChange::Changed { columns: vec!["value_json".into()] },
+            }])
+        });
+        campaign_repair_tools(Arc::new(move || Ok(check.clone())), changes).unwrap()
+    }
+
+    fn call(tool: &ToolSpec, params: Json) -> Json {
+        (tool.handler)(&serde_json::from_value(params).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn the_check_reports_success_first_then_each_problem_at_its_place() {
+        let tools = repair_tools(broken());
+        assert_eq!(
+            tools.iter().map(|tool| tool.name.as_str()).collect::<Vec<_>>(),
+            ["check_campaign_repair", "propose_campaign_repair"]
+        );
+        let reply = call(&tools[0], json!({}));
+        assert_eq!(reply.as_object().unwrap().keys().next().map(String::as_str), Some("success"));
+        assert_eq!(reply["success"], false);
+        assert_eq!(reply["status"], "fails");
+        assert_eq!(reply["checks_run"], json!(["pack", "admission"]));
+        assert_eq!(reply["problems"][0]["file"], "authority/campaign_lock_memberships.jsonl");
+        assert_eq!(reply["problems"][0]["line"], 1);
+        assert_eq!(reply["problems"][0]["column"], "content_sha256");
+        let passing = call(&repair_tools(RepairCheck::default())[0], json!({}));
+        assert_eq!((passing["success"].clone(), passing["status"].clone()), (json!(true), json!("passes")));
+    }
+
+    #[test]
+    fn a_failing_repair_is_not_proposed() {
+        let reply = call(&repair_tools(broken())[1], json!({"summary": "Fixed the lock"}));
+        assert_eq!(reply["success"], false);
+        assert_eq!(reply["status"], "fails");
+        assert_eq!(reply["changes"], json!([]));
+        assert_eq!(reply["problems"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_passing_repair_is_proposed_with_its_changed_rows() {
+        let reply =
+            call(&repair_tools(RepairCheck::default())[1], json!({"summary": "Fixed the state value"}));
+        assert_eq!(reply["success"], true);
+        assert_eq!(reply["status"], "passes");
+        assert_eq!(reply["summary"], "Fixed the state value");
+        assert_eq!(
+            reply["changes"],
+            json!([{"table": "campaign_state", "key": ["campaign-story"], "change": "changed", "columns": ["value_json"]}])
+        );
+    }
+
+    #[test]
+    fn arguments_outside_the_schema_are_refused() {
+        let tools = repair_tools(RepairCheck::default());
+        for (tool, params) in [
+            (&tools[0], json!({"path": "x"})),
+            (&tools[1], json!({})),
+            (&tools[1], json!({"summary": "x", "extra": 1})),
+            (&tools[1], json!({"summary": "  "})),
+        ] {
+            let reply = call(tool, params.clone());
+            assert_eq!(reply["success"], false, "{params}");
+            assert_eq!(reply["error_code"], "builder_tool_parameters_invalid", "{params}");
+        }
+    }
+}

@@ -6,7 +6,8 @@ use flate2::read::GzDecoder;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use sylvia_app::campaign_repair::{
-    check_repair_folder, pack_repair_folder, unpack_campaign_archive, CheckStage, RepairCheck, RepairProblem,
+    check_repair_folder, pack_repair_folder, repair_changes, unpack_campaign_archive, CampaignRepairCheck,
+    CheckStage, RepairCheck, RepairProblem,
 };
 
 fn story_archive() -> Vec<u8> {
@@ -109,6 +110,25 @@ async fn an_unchanged_copy_passes_the_check() {
     assert!(check.passes(), "{check:#?}");
 }
 
+/// The check's disposable store goes when the check ends: after a pass, after problems the
+/// check reports, and after a failure that stops it early (here, a missing original export).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_check_removes_its_scratch_however_it_ends() {
+    let copy = Copy::new("scratch");
+    let scratch = copy.root.join("scratch");
+    assert!(copy.check().await.passes());
+    assert!(!scratch.exists(), "after a pass");
+
+    std::fs::write(copy.folder.join("notes.md"), "scratch").unwrap();
+    assert!(!copy.check().await.problems.is_empty());
+    assert!(!scratch.exists(), "after a check that found problems");
+
+    let missing = copy.root.join("no-such-export.sylvia-gm-campaign");
+    let failed = check_repair_folder(&copy.folder, &missing, &copy.private, &scratch).await;
+    assert!(failed.is_err(), "{failed:?}");
+    assert!(!scratch.exists(), "after a check that failed early");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_file_outside_the_portable_form_is_reported() {
     let copy = Copy::new("unused");
@@ -167,6 +187,52 @@ async fn a_broken_state_value_fails_the_check() {
     let record = problem.record.as_ref().unwrap();
     assert_eq!(record.table.as_deref(), Some("campaign_state"));
     assert!(record.campaign_id.is_some(), "the refusal names the campaign: {record:#?}");
+}
+
+#[test]
+fn an_unchanged_copy_changes_no_rows() {
+    let copy = Copy::new("no-changes");
+    assert_eq!(repair_changes(&copy.original, &copy.folder).unwrap(), Vec::new());
+}
+
+#[test]
+fn the_changes_name_each_edited_and_removed_row() {
+    let copy = Copy::new("changes");
+    let memberships = std::fs::read_to_string(copy.table("campaign_lock_memberships")).unwrap();
+    let sha = memberships.split("\"content_sha256\":\"").nth(1).unwrap()[..64].to_owned();
+    copy.edit("campaign_lock_memberships", &sha, &"0".repeat(64));
+    let messages = std::fs::read_to_string(copy.table("agent_session_messages")).unwrap();
+    let last = messages.lines().last().unwrap();
+    std::fs::write(copy.table("agent_session_messages"), messages.replacen(&format!("{last}\n"), "", 1))
+        .unwrap();
+    let changes = serde_json::to_value(repair_changes(&copy.original, &copy.folder).unwrap()).unwrap();
+    let changes = changes.as_array().unwrap();
+    assert_eq!(changes.len(), 2, "{changes:#?}");
+    assert_eq!(changes[0]["table"], "campaign_lock_memberships");
+    assert_eq!(changes[0]["change"], "changed");
+    assert_eq!(changes[0]["columns"], serde_json::json!(["content_sha256"]));
+    assert_eq!(changes[1]["table"], "agent_session_messages");
+    assert_eq!(changes[1]["change"], "removed");
+    assert!(changes.iter().all(|change| !change["key"].as_array().unwrap().is_empty()), "{changes:#?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn builder_reads_each_problem_at_its_place() {
+    let copy = Copy::new("reported");
+    let memberships = std::fs::read_to_string(copy.table("campaign_lock_memberships")).unwrap();
+    let sha = memberships.split("\"content_sha256\":\"").nth(1).unwrap()[..64].to_owned();
+    copy.edit("campaign_lock_memberships", &sha, &"0".repeat(64));
+    let reported = serde_json::to_value(CampaignRepairCheck::from(&copy.check().await)).unwrap();
+    assert_eq!(reported["status"], "fails");
+    assert_eq!(reported["checks_run"], serde_json::json!(["pack", "admission"]));
+    let problem = &reported["problems"][0];
+    assert_eq!(problem["stage"], "admission");
+    assert_eq!(problem["file"], "authority/campaign_lock_memberships.jsonl");
+    assert_eq!(problem["line"], 1);
+    assert_eq!(problem["column"], "content_sha256");
+    let passing = serde_json::to_value(CampaignRepairCheck::from(&RepairCheck::default())).unwrap();
+    assert_eq!(passing["status"], "passes");
+    assert_eq!(passing["checks_run"], serde_json::json!(["pack", "admission", "open"]));
 }
 
 fn only_problem(check: &RepairCheck) -> &RepairProblem {
