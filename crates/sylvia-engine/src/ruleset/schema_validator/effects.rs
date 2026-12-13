@@ -2,6 +2,8 @@
 //! procedures.
 
 use crate::error::EngineResult;
+use crate::exec::effect_events::valid_recipe_name;
+use crate::ruleset::authoring_shape::PLAY_EFFECT_FIELDS;
 use crate::ruleset::data_ops::{contains, declared, has_keys, keys_equal, keys_except, repr, sorted, to_str};
 use sylvia_base::yaml::Data;
 
@@ -129,11 +131,17 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
                     errors.push(format!("Tool '{tool_name}': {path} invalid shot_effect declaration"));
                 }
             }
-            "play_effect"
+            "play_effect" => {
                 if !keys_except(effect_pairs, &["play_effect", "condition"]).is_empty()
-                    || !valid_play_effect(&body) =>
-            {
-                errors.push(format!("Tool '{tool_name}': {path} invalid play_effect declaration"));
+                    || !valid_play_effect(&body)
+                {
+                    errors.push(format!("Tool '{tool_name}': {path} invalid play_effect declaration"));
+                } else if let Some(recipe) = literal_bad_recipe(&body) {
+                    errors.push(format!(
+                        "Tool '{tool_name}': {path} play_effect recipe '{recipe}' is not a recipe name \
+                         (1 to 64 of a-z, 0-9, '_', '.' and '-')"
+                    ));
+                }
             }
             _ => {}
         }
@@ -275,10 +283,15 @@ pub(super) fn validate_procedures(
 
 /// A `play_effect` body: its scene and snapshot, a recipe, optional anchors, and at most eight
 /// params that each name a published field. A path holds what a shot's projection reads.
+/// A `play_effect` recipe written out as text (not a `{...}` template) that is not a recipe name,
+/// which would otherwise validate and then never show.
+fn literal_bad_recipe(body: &Data) -> Option<&str> {
+    let recipe = text(body.get_str("recipe"))?;
+    (!recipe.contains('{') && !valid_recipe_name(recipe)).then_some(recipe)
+}
+
 fn valid_play_effect(body: &Data) -> bool {
     let Data::Dict(pairs) = body else { return false };
-    let allowed =
-        ["scene", "snapshot", "recipe", "source", "targets", "point", "area", "path", "params", "delay_ms"];
     let identifier = |value: &Data| {
         text(Some(value)).is_some_and(|name| {
             (1..=32).contains(&name.len())
@@ -307,7 +320,7 @@ fn valid_play_effect(body: &Data) -> bool {
         Some(_) => false,
     };
     has_keys(pairs, &["scene", "snapshot", "recipe"])
-        && keys_except(pairs, &allowed).is_empty()
+        && keys_except(pairs, PLAY_EFFECT_FIELDS).is_empty()
         && text(body.get_str("scene")).is_some_and(|scene| scene.starts_with("state."))
         && text(body.get_str("recipe")).is_some_and(|recipe| !recipe.is_empty())
         && params

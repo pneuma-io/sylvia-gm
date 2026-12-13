@@ -263,7 +263,11 @@
      "source",
      "targets",
      "point",
+     "aim_point",
      "area",
+     "area_clip",
+     "segment",
+     "moves",
      "path",
      "params",
      "delay_ms"

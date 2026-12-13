@@ -16,6 +16,7 @@ mod result;
 mod scene;
 mod session;
 
+pub(crate) use engine::{grid_of, reach_fan};
 pub use kind::QueryKind;
 pub use mutation::{mutate_spatial_scene, AdmittedSpatialMutation};
 pub use query::{admit_effect_area, admit_spatial_query, AdmittedSpatialQuery};

@@ -6,6 +6,24 @@ use crate::error::EngineResult;
 use sylvia_base::yaml::Data;
 
 /// Each effect's body fields, in declaration order.
+/// The fields a `play_effect` step may have.
+pub const PLAY_EFFECT_FIELDS: &[&str] = &[
+    "scene",
+    "snapshot",
+    "recipe",
+    "source",
+    "targets",
+    "point",
+    "aim_point",
+    "area",
+    "area_clip",
+    "segment",
+    "moves",
+    "path",
+    "params",
+    "delay_ms",
+];
+
 pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
     ("publish", &["fields"]),
     ("shuffle", &["collection"]),
@@ -57,10 +75,7 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
             "target_kind",
         ],
     ),
-    (
-        "play_effect",
-        &["scene", "snapshot", "recipe", "source", "targets", "point", "area", "path", "params", "delay_ms"],
-    ),
+    ("play_effect", PLAY_EFFECT_FIELDS),
     ("for_each", &["collection", "as", "do"]),
     ("sort", &["collection", "by", "direction"]),
     ("apply_ability_damage", &["target", "ability", "amount"]),
