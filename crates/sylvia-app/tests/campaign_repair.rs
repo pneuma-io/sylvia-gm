@@ -110,6 +110,25 @@ async fn an_unchanged_copy_passes_the_check() {
     assert!(check.passes(), "{check:#?}");
 }
 
+/// The check's disposable store goes when the check ends: after a pass, after problems the
+/// check reports, and after a failure that stops it early (here, a missing original export).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_check_removes_its_scratch_however_it_ends() {
+    let copy = Copy::new("scratch");
+    let scratch = copy.root.join("scratch");
+    assert!(copy.check().await.passes());
+    assert!(!scratch.exists(), "after a pass");
+
+    std::fs::write(copy.folder.join("notes.md"), "scratch").unwrap();
+    assert!(!copy.check().await.problems.is_empty());
+    assert!(!scratch.exists(), "after a check that found problems");
+
+    let missing = copy.root.join("no-such-export.sylvia-gm-campaign");
+    let failed = check_repair_folder(&copy.folder, &missing, &copy.private, &scratch).await;
+    assert!(failed.is_err(), "{failed:?}");
+    assert!(!scratch.exists(), "after a check that failed early");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_file_outside_the_portable_form_is_reported() {
     let copy = Copy::new("unused");

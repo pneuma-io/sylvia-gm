@@ -148,7 +148,10 @@ The check does what the app would do with the copy:
    package the copy didn't hold.
 2. **Validate** the archive exactly as importing a campaign would.
 3. **Recover** it into a disposable store in a temporary folder. That runs the store's own
-   startup verifier.
+   startup verifier. The folder is `<storage>/.repair-checks/<12 hex>-<purpose>`, short and
+   outside the repair folder, because SQLite's file names must fit Windows' 260 characters. The
+   check removes it when it ends, however it ends, and start-up clears any a crash left, so
+   nothing of a campaign's stays there and deleting a campaign needn't know about it.
 4. **Open** it there as the app opens a campaign: the desktop snapshot, the player view, the tool
    catalog, every participant's character state against its Ruleset state schema, and the GM's
    session context. When the entry point was a rules update, the check also runs that update's
