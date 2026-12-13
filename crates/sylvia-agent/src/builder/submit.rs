@@ -42,7 +42,9 @@ use sylvia_app::campaign_plan_sources::{
     campaign_plan_sources, read_installed_setting, validate_retained_campaign_plan, CampaignPlanToolAuthority,
 };
 use sylvia_app::campaign_repair::{check_repair_folder, drop_private_records, repair_changes};
-use sylvia_app::campaign_repair_sessions::{repair_folder, RepairContext, ORIGINAL, PRIVATE_RECORDS};
+use sylvia_app::campaign_repair_sessions::{
+    check_scratch, repair_folder, RepairContext, ORIGINAL, PRIVATE_RECORDS,
+};
 use sylvia_app::library_sources::{LibraryOwner, LibrarySourceReader};
 use sylvia_app::reusable_participants::ReusableParticipant;
 use sylvia_base::hash::sha256_hex;
@@ -442,13 +444,14 @@ fn campaign_repair_tools_for(
     let folder = Arc::new(repair_folder(&turn.storage_root, &repair.campaign_id, &repair.repair_id));
     let checking: CheckRun = {
         let (turn, folder, running) = (Arc::clone(turn), Arc::clone(&folder), Arc::new(Mutex::new(())));
+        let repair_id = repair.repair_id.clone();
         Arc::new(move || {
             let _one = running.lock().unwrap_or_else(PoisonError::into_inner);
             turn.block_on(check_repair_folder(
                 &turn.workspace,
                 &folder.join(ORIGINAL),
                 &folder.join(PRIVATE_RECORDS),
-                &folder.join("check"),
+                &check_scratch(&turn.storage_root, &repair_id, "chat"),
             ))
             .map_err(|error| error.to_string())
         })
