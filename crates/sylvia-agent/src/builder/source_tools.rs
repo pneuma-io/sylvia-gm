@@ -9,7 +9,9 @@
 use super::context::exported_definition;
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
+use crate::tool_args::{self, NonBlank, NonEmpty};
 use crate::tool_reply::Reply;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
@@ -138,16 +140,31 @@ fn selection_refused(error: DomainError) -> Result<Json, String> {
     }
 }
 
+/// `select_builder_ruleset`'s arguments.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SelectRuleset {
+    ruleset_id: NonEmpty,
+}
+
+/// `select_builder_setting`'s arguments: `candidate_id` is required, and may be `null`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SelectSetting {
+    #[serde(deserialize_with = "tool_args::nullable")]
+    candidate_id: Option<NonBlank>,
+    setting_id: NonBlank,
+}
+
 /// `builder_source_tool(selection)`: `select_builder_ruleset`.
 pub fn builder_source_tool(selection: Arc<dyn SourceSelection>) -> CodedResult<ToolSpec> {
     tool(
         "select_builder_ruleset",
         Arc::new(move |params: &JsonMap| {
-            let ruleset_id = params.get("ruleset_id").and_then(Json::as_str).filter(|id| !id.is_empty());
-            let Some(ruleset_id) = ruleset_id.filter(|_| params.len() == 1) else {
+            let Ok(SelectRuleset { ruleset_id }) = tool_args::parse(params) else {
                 return Ok(Reply::code("builder_source_parameters_invalid").into());
             };
-            selection.select(ruleset_id).or_else(selection_refused)
+            selection.select(&ruleset_id.0).or_else(selection_refused)
         }),
     )
 }
@@ -157,19 +174,12 @@ pub fn builder_setting_source_tool(selection: Arc<dyn SourceSelection>) -> Coded
     tool(
         "select_builder_setting",
         Arc::new(move |params: &JsonMap| {
-            let keys =
-                params.len() == 2 && params.contains_key("candidate_id") && params.contains_key("setting_id");
-            let setting_id =
-                params.get("setting_id").and_then(Json::as_str).filter(|id| !text::strip(id).is_empty());
-            let candidate = match params.get("candidate_id") {
-                Some(Json::Null) | None => Some(None),
-                Some(Json::String(id)) if !text::strip(id).is_empty() => Some(Some(id.as_str())),
-                Some(_) => None,
-            };
-            let (true, Some(setting_id), Some(candidate_id)) = (keys, setting_id, candidate) else {
+            let Ok(SelectSetting { candidate_id, setting_id }) = tool_args::parse(params) else {
                 return Ok(Reply::code("builder_source_parameters_invalid").into());
             };
-            selection.select_setting(candidate_id, setting_id).or_else(selection_refused)
+            selection
+                .select_setting(candidate_id.as_ref().map(|id| id.0.as_str()), &setting_id.0)
+                .or_else(selection_refused)
         }),
     )
 }
@@ -190,6 +200,21 @@ fn reference_failure(code: &str, error: &DomainError) -> Option<Json> {
         PyFamily::Os | PyFamily::Unicode | PyFamily::Value => Some(Reply::code(code).into()),
         PyFamily::Type | PyFamily::Other => None,
     }
+}
+
+/// A `find` in a reference: its literal matches, with an excerpt around each.
+#[derive(Serialize)]
+struct ReferenceMatches<'a> {
+    path: &'a str,
+    matches: Vec<ReferenceMatch>,
+    next_offset: Option<usize>,
+}
+
+#[derive(Serialize)]
+struct ReferenceMatch {
+    offset: usize,
+    excerpt_offset: usize,
+    excerpt: String,
 }
 
 fn inspect_page(params: &JsonMap, references: &References) -> Result<Json, String> {
@@ -248,17 +273,15 @@ fn inspect_page(params: &JsonMap, references: &References) -> Result<Json, Strin
             let Some(found) = find(&content, &needle, cursor) else { break };
             let start = found.saturating_sub(160);
             let end = content.len().min(found + needle.len() + 160);
-            matches.push(serde_json::json!({
-                "offset": found, "excerpt_offset": start, "excerpt": chars_to_string(&content[start..end]),
-            }));
+            matches.push(ReferenceMatch {
+                offset: found,
+                excerpt_offset: start,
+                excerpt: chars_to_string(&content[start..end]),
+            });
             cursor = found + needle.len();
         }
-        let next = if find(&content, &needle, cursor).is_some() { cursor.into() } else { Json::Null };
-        return Ok(Json::from(Reply::done(vec![
-            ("path", path.into()),
-            ("matches", Json::Array(matches)),
-            ("next_offset", next),
-        ])));
+        let next_offset = find(&content, &needle, cursor).is_some().then_some(cursor);
+        return Ok(Json::from(Reply::done_with(&ReferenceMatches { path, matches, next_offset })));
     }
     let (shown, end) = page(&content, offset, limit.min(32000));
     Ok(Json::from(Reply::done(vec![

@@ -302,6 +302,15 @@ pub(crate) fn owner_for_mutation(
 impl AuthorityStore {
     /// One atomic action at the expected revision, or the stored receipt of an idempotent replay.
     pub fn commit_action(&self, command: &CommitAction) -> StoreResult<ActionReceipt> {
+        self.commit_action_entry(command, None)
+    }
+
+    /// [`Self::commit_action`], with a labelled chat entry saved in the same transaction.
+    pub(crate) fn commit_action_entry(
+        &self,
+        command: &CommitAction,
+        entry: Option<&crate::admin_overrides::SessionEntry<'_>>,
+    ) -> StoreResult<ActionReceipt> {
         if !canonical_payload_is_safe(&Json::Object(command.parameters.clone()))
             || !mechanic_outcome_is_safe(&command.outcome)
         {
@@ -311,7 +320,7 @@ impl AuthorityStore {
             ));
         }
         let connection = self.connect()?;
-        let result = self.commit_action_in(&connection, command);
+        let result = self.commit_action_in(&connection, command, entry);
         if !connection.is_autocommit() {
             let _ = connection.execute_batch("ROLLBACK");
         }
@@ -322,6 +331,7 @@ impl AuthorityStore {
         &self,
         connection: &Connection,
         command: &CommitAction,
+        entry: Option<&crate::admin_overrides::SessionEntry<'_>>,
     ) -> StoreResult<ActionReceipt> {
         let campaign_id = command.campaign_id.as_str();
         connection.execute_batch("BEGIN IMMEDIATE")?;
@@ -650,6 +660,9 @@ impl AuthorityStore {
                 return Err(rejected("Campaign File mechanics batch is inconsistent", "command_rejected"));
             }
             self.commit_campaign_continuity_batch_in(connection, &command.campaign_file_commands)?;
+        }
+        if let Some(entry) = entry {
+            entry.append_on(connection)?;
         }
         if let Some(fault) = &self.faults.before_commit {
             fault()?;
