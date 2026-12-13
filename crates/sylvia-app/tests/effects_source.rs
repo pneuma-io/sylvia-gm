@@ -98,3 +98,53 @@ fn effect_files_need_a_ruleset_that_requires_effects() {
     assert_eq!(error.code(), Some("package_effects_invalid"), "{error:?}");
     assert!(error.diagnostics()[0].message.contains("requires effects.v1"));
 }
+
+/// A 16-bit PCM WAV file, mono at 8000 Hz, of `bytes` bytes of sound.
+fn wav(bytes: usize) -> Vec<u8> {
+    let mut file = b"RIFF".to_vec();
+    file.extend_from_slice(&u32::try_from(36 + bytes).unwrap().to_le_bytes());
+    file.extend_from_slice(b"WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data");
+    file.extend_from_slice(&u32::try_from(bytes).unwrap().to_le_bytes());
+    file.resize(file.len() + bytes, 0);
+    file
+}
+
+/// The draft with extra files, each linked from the package's content declarations.
+fn with_files(draft: NormalizedPackageDraft, files: Vec<(&str, Vec<u8>)>) -> NormalizedPackageDraft {
+    let mut payloads = draft.payloads.clone();
+    let (_, declarations) =
+        payloads.iter_mut().find(|(name, _)| name == "content/content-declarations.json").unwrap();
+    let mut value = json::loads(std::str::from_utf8(declarations).unwrap()).unwrap();
+    let artifacts = value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap();
+    artifacts.extend(files.iter().map(|(path, _)| json!(path)));
+    artifacts.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+    *declarations = canonical_json_bytes(&value);
+    payloads.extend(files.into_iter().map(|(path, bytes)| (path.to_owned(), bytes)));
+    NormalizedPackageDraft::new(draft.record.clone(), payloads, draft.format_version)
+}
+
+#[test]
+fn packaged_sounds_are_admitted_or_refused_with_the_package() {
+    let mut source = source("fire_bolt");
+    source["effects"] = effects();
+    source["effects"]["sounds"] = json!({"thud": {"file": "ui/sounds/thud.wav", "volume": 0.8}});
+    source["effects"]["recipes"]["fire_bolt"]["steps"][0]["sound"] = json!("thud");
+    let draft = compile(&source).unwrap().draft;
+    let credit = json!({"format": 1, "files": {"ui/sounds/thud.wav": {
+        "attribution": "", "author": "Publisher", "licence": "own-work", "source_url": "", "title": "Thud"
+    }}});
+    let good = with_files(
+        draft.clone(),
+        vec![("ui/sounds/sources.json", canonical_json_bytes(&credit)), ("ui/sounds/thud.wav", wav(8000))],
+    );
+    materialize_package_archive(&[good]).unwrap();
+    let big = with_files(
+        draft,
+        vec![("ui/sounds/sources.json", canonical_json_bytes(&credit)), ("ui/sounds/thud.wav", wav(300_000))],
+    );
+    let error = materialize_package_archive(&[big]).unwrap_err();
+    assert_eq!(error.code(), Some("package_effects_invalid"), "{error:?}");
+    let diagnostic = &error.diagnostics()[0];
+    assert_eq!(diagnostic.file.as_deref(), Some("ui/sounds/thud.wav"));
+    assert!(diagnostic.message.contains("above its limit of 262144"), "{}", diagnostic.message);
+}
