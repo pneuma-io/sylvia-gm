@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "1c4c77f68017ac93375d37304728adb2a5ba2db1107adb9a330f799e7d1cc438",
+  "content_sha256": "5d1b7e3ce9e0c6ae3649fc654290cb29e7663ff51040013f4690e622c2bb598e",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14703346,
+      "bytes": 14721140,
       "path": "runtime/ruleset.yaml",
-      "sha256": "9053c116af63d5e4b5e8ef091b5072d2789c604e850e238cb4f99e0b9b8c239d"
+      "sha256": "722822b13904fea67807d3da0452e532bfead013918cb3165bd6dba50a621c26"
     },
     {
       "bytes": 59661,
@@ -22694,7 +22694,15 @@
           },
           "caster_can_see_origin": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_sight",
+              "from": "caster_state",
+              "to": [
+                "environment_origin",
+                "sunburst_origin",
+                "minor_point"
+              ]
+            }
           },
           "caster_can_see_summon_space": {
             "type": "boolean",
@@ -22999,13 +23007,21 @@
           },
           "created_actor_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_clear_path",
+              "from": "caster_state",
+              "to": "created_actor_position"
+            }
           },
           "created_actor_distance": {
             "maximum": 10000,
             "minimum": -1,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_distance",
+              "from": "caster_state",
+              "to": "created_actor_position"
+            }
           },
           "created_actor_height": {
             "maximum": 1000,
@@ -23021,7 +23037,11 @@
               "magical_darkness"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_light",
+              "from": "caster_state",
+              "to": "created_actor_position"
+            }
           },
           "created_actor_placement": {
             "type": "string",
@@ -23038,11 +23058,23 @@
           },
           "created_actor_space_unoccupied": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "space_free",
+              "from": "caster_state",
+              "to": "created_actor_position",
+              "with": [
+                "spell",
+                "created_actor_height"
+              ]
+            }
           },
           "created_actor_space_visible": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_sight",
+              "from": "caster_state",
+              "to": "created_actor_position"
+            }
           },
           "created_creature_type": {
             "enum": [
@@ -24425,7 +24457,11 @@
           },
           "information_lighting": {
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_light",
+              "from": "caster_state",
+              "to": "information_position"
+            }
           },
           "information_obvious_place": {
             "type": "boolean",
@@ -24986,7 +25022,11 @@
           },
           "minor_same_plane": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_same_plane",
+              "from": "caster_state",
+              "to": "minor_point"
+            }
           },
           "minor_scent": {
             "type": "string",
@@ -25322,11 +25362,27 @@
           "origin_distance": {
             "minimum": 0,
             "type": "integer",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_distance",
+              "from": "caster_state",
+              "to": [
+                "environment_origin",
+                "sunburst_origin",
+                "minor_point"
+              ]
+            }
           },
           "origin_has_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_clear_path",
+              "from": "caster_state",
+              "to": [
+                "environment_origin",
+                "sunburst_origin",
+                "minor_point"
+              ]
+            }
           },
           "passwall_depth": {
             "maximum": 20,
@@ -32951,7 +33007,15 @@
           },
           "caster_can_see_origin": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_sight",
+              "from": "caster_state",
+              "to": [
+                "environment_origin",
+                "sunburst_origin",
+                "minor_point"
+              ]
+            }
           },
           "caster_can_see_summon_space": {
             "type": "boolean",
@@ -33256,13 +33320,21 @@
           },
           "created_actor_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_clear_path",
+              "from": "caster_state",
+              "to": "created_actor_position"
+            }
           },
           "created_actor_distance": {
             "maximum": 10000,
             "minimum": -1,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_distance",
+              "from": "caster_state",
+              "to": "created_actor_position"
+            }
           },
           "created_actor_height": {
             "maximum": 1000,
@@ -33278,7 +33350,11 @@
               "magical_darkness"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_light",
+              "from": "caster_state",
+              "to": "created_actor_position"
+            }
           },
           "created_actor_placement": {
             "type": "string",
@@ -33295,11 +33371,23 @@
           },
           "created_actor_space_unoccupied": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "space_free",
+              "from": "caster_state",
+              "to": "created_actor_position",
+              "with": [
+                "spell",
+                "created_actor_height"
+              ]
+            }
           },
           "created_actor_space_visible": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_sight",
+              "from": "caster_state",
+              "to": "created_actor_position"
+            }
           },
           "created_creature_type": {
             "enum": [
@@ -34690,7 +34778,11 @@
           },
           "information_lighting": {
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_light",
+              "from": "caster_state",
+              "to": "information_position"
+            }
           },
           "information_obvious_place": {
             "type": "boolean",
@@ -35251,7 +35343,11 @@
           },
           "minor_same_plane": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_same_plane",
+              "from": "caster_state",
+              "to": "minor_point"
+            }
           },
           "minor_scent": {
             "type": "string",
@@ -35587,11 +35683,27 @@
           "origin_distance": {
             "minimum": 0,
             "type": "integer",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_distance",
+              "from": "caster_state",
+              "to": [
+                "environment_origin",
+                "sunburst_origin",
+                "minor_point"
+              ]
+            }
           },
           "origin_has_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_clear_path",
+              "from": "caster_state",
+              "to": [
+                "environment_origin",
+                "sunburst_origin",
+                "minor_point"
+              ]
+            }
           },
           "passwall_depth": {
             "maximum": 20,
@@ -38148,7 +38260,15 @@
           },
           "caster_can_see_origin": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_sight",
+              "from": "caster_state",
+              "to": [
+                "environment_origin",
+                "sunburst_origin",
+                "minor_point"
+              ]
+            }
           },
           "caster_can_see_summon_space": {
             "type": "boolean",
@@ -38443,7 +38563,11 @@
               "magical_darkness"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_light",
+              "from": "caster_state",
+              "to": "created_actor_position"
+            }
           },
           "created_actor_position": {
             "items": {
@@ -39813,7 +39937,11 @@
           },
           "information_lighting": {
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_light",
+              "from": "caster_state",
+              "to": "information_position"
+            }
           },
           "information_obvious_place": {
             "type": "boolean",
@@ -40307,7 +40435,11 @@
           },
           "minor_same_plane": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_same_plane",
+              "from": "caster_state",
+              "to": "minor_point"
+            }
           },
           "minor_scent": {
             "type": "string",
@@ -40643,11 +40775,27 @@
           "origin_distance": {
             "minimum": 0,
             "type": "integer",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_distance",
+              "from": "caster_state",
+              "to": [
+                "environment_origin",
+                "sunburst_origin",
+                "minor_point"
+              ]
+            }
           },
           "origin_has_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "point_clear_path",
+              "from": "caster_state",
+              "to": [
+                "environment_origin",
+                "sunburst_origin",
+                "minor_point"
+              ]
+            }
           },
           "passwall_depth": {
             "maximum": 20,
