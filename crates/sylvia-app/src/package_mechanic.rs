@@ -494,6 +494,9 @@ impl PackageMechanic {
         if let Some(presentation) = bridge.spatial().shot_presentation() {
             safe_result.insert("shot_effects".into(), Json::Object(presentation));
         }
+        if let Some(presentation) = bridge.spatial().effect_presentation(&safe_result["context"]) {
+            safe_result.insert("effects".into(), serde_json::to_value(presentation).expect("plain data"));
+        }
         let metadata = match crate::package_runtime::tool_metadata_of(&inner.runtime, name) {
             Ok(metadata) => metadata,
             Err(PackageRuntimeFailure::Uncaught { class, message }) => {
@@ -768,6 +771,13 @@ impl StateBridge for PlayerViewBridge {
     fn record_shot_effect(&mut self, request: &Value) -> Result<(), ExecError> {
         let mut spatial = std::mem::take(self.inner.spatial_mut());
         let result = spatial.record_shot(request, |path| self.player_scene(path));
+        *self.inner.spatial_mut() = spatial;
+        result
+    }
+
+    fn record_effect(&mut self, request: &Value, params: &[(String, String)]) -> Result<(), ExecError> {
+        let mut spatial = std::mem::take(self.inner.spatial_mut());
+        let result = spatial.record_effect(request, params, |path| self.player_scene(path));
         *self.inner.spatial_mut() = spatial;
         result
     }

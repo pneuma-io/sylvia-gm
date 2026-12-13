@@ -18,6 +18,11 @@ impl Reply {
         Self::Done(object(fields))
     }
 
+    /// A success whose fields are a reply struct's, in declaration order.
+    pub(crate) fn done_with(reply: &impl serde::Serialize) -> Self {
+        Self::Done(crate::tool_args::fields(reply))
+    }
+
     /// A refusal with these fields, in this order.
     pub(crate) fn refused(fields: Vec<(&str, Json)>) -> Self {
         Self::Refused(object(fields))

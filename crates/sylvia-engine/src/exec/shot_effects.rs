@@ -247,7 +247,7 @@ fn entity_box(entity: &Json) -> BoxBounds {
     clippy::too_many_arguments,
     reason = "takes each input separately; not yet grouped into a parameter struct"
 )]
-fn miss_destination(
+pub(crate) fn miss_destination(
     origin: &[f64],
     intended: &[f64],
     target: &Json,
