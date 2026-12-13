@@ -1,6 +1,8 @@
 //! Application services above the store, one module per service family. `authority` is the
 //! owner's application half.
 
+#![warn(unreachable_pub)]
+
 pub mod action_guarantees;
 pub mod action_sequences;
 pub mod actor_decisions;

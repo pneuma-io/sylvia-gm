@@ -26,6 +26,7 @@ use super::turn::{
 use crate::provider_turn::TurnFailure;
 use crate::session_loop::campaign::CampaignSessionLoop;
 use crate::session_loop::{SessionFailure, SessionInputKind, SessionRunRequest};
+use crate::tool_reply::Reply;
 use indexmap::IndexMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -374,13 +375,18 @@ impl SharedSelection {
     }
 }
 
+/// A successful source selection's answer, with the references it captured.
+fn selected(references: JsonMap) -> Json {
+    Reply::done(vec![("references", Json::Object(references))]).into()
+}
+
 impl SourceSelection for SharedSelection {
     fn select(&self, ruleset_id: &str) -> Result<Json, DomainError> {
-        self.with(|selection| selection.select(ruleset_id)).map(Json::Object)
+        self.with(|selection| selection.select(ruleset_id)).map(selected)
     }
 
     fn select_setting(&self, candidate_id: Option<&str>, setting_id: &str) -> Result<Json, DomainError> {
-        self.with(|selection| selection.select_setting(candidate_id, setting_id)).map(Json::Object)
+        self.with(|selection| selection.select_setting(candidate_id, setting_id)).map(selected)
     }
 }
 

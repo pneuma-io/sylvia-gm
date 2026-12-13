@@ -91,20 +91,6 @@ pub struct NoRulesetCheck {
     pub sources: usize,
 }
 
-impl NoRulesetCheck {
-    /// The check's answer for Builder.
-    pub fn payload(&self) -> JsonMap {
-        let mut answer = JsonMap::new();
-        answer.insert("success".into(), Json::Bool(true));
-        answer.insert("acts".into(), Json::from(self.acts));
-        answer.insert("plan_entities".into(), Json::from(self.plan_entities));
-        answer.insert("world_entities".into(), Json::from(self.world.entities.len()));
-        answer.insert("world_notes".into(), Json::from(self.world.facts.len()));
-        answer.insert("sources".into(), Json::from(self.sources));
-        answer
-    }
-}
-
 /// Check the Plan, its readable copy and its world file together, exactly as starting the
 /// campaign will: the world file's own rules, the Plan against the empty closure with the world
 /// file's records referenceable, and no text that tries to instruct the model.
