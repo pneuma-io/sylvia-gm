@@ -361,6 +361,9 @@ pub(crate) fn resolve_placement(scene: &CompiledScene, query: &JsonMap) -> JsonM
         .get("containing_zone_id")
         .and_then(Json::as_str)
         .map(|id| scene.zones.iter().find(|item| item.id == id).expect("an admitted zone"));
+    // A containing zone must be one box; a cell-set zone of several cells isn't.
+    let zone_split =
+        zone.is_some_and(|zone| scene.zones.iter().filter(|item| item.id == zone.id).count() > 1);
     if let Some(reference) = query.get("reference_face") {
         // Exact arithmetic.
         let target = &reference["target"];
@@ -397,7 +400,7 @@ pub(crate) fn resolve_placement(scene: &CompiledScene, query: &JsonMap) -> JsonM
         let mut domain_lower = point3(|i| fraction_of_float(scene.lower[i]));
         let mut domain_upper = point3(|i| fraction_of_float(scene.upper[i]));
         if let Some(zone) = zone {
-            if zone.shape.kind != ShapeKind::Box {
+            if zone.shape.kind != ShapeKind::Box || zone_split {
                 return unsupported(&result);
             }
             domain_lower = point3(|i| larger(&domain_lower[i], &fraction_of_float(zone.shape.lower[i])));
@@ -445,7 +448,7 @@ pub(crate) fn resolve_placement(scene: &CompiledScene, query: &JsonMap) -> JsonM
     let mut domain_lower = scene.lower;
     let mut domain_upper = scene.upper;
     if let Some(zone) = zone {
-        if zone.shape.kind != ShapeKind::Box {
+        if zone.shape.kind != ShapeKind::Box || zone_split {
             return unsupported(&result);
         }
         domain_lower = point3(|i| larger(&domain_lower[i], &zone.shape.lower[i]));
