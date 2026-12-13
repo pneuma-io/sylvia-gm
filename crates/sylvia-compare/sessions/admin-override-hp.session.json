@@ -308,7 +308,8 @@
       "elapsed_ms",
       "quiet_ms",
       "rows/payload_hash",
-      "archive_sha256"
+      "archive_sha256",
+      "result/byte_count"
     ],
     "alias": [
       {
