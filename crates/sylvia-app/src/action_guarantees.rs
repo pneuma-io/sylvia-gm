@@ -1,7 +1,6 @@
 //! The host's action guarantees (docs/design/engine-actions.md, sections 5, 6 and 8), for a
 //! Ruleset whose runtime declares `action_guarantees`
-//! (`sylvia_engine::ruleset::action_guarantees`). A runtime that declares none runs each tool once,
-//! exactly as before.
+//! (`sylvia_engine::ruleset::action_guarantees`). A runtime that declares none runs each tool once.
 //!
 //! - **The completion dry run (section 5).** When a call opens a declared turn-bound pending state, the host
 //!   runs that state's completion against a copy of the state the call leaves, with dice of its
@@ -24,7 +23,7 @@
 //!   choice, or whose exit refuses, can't refuse the boundary (it didn't exist before the call),
 //!   so it stays open and the result names it (`left_open`, with its id and the reason).
 //!
-//! Every run goes through [`PackageMechanic::run`]: the same mechanic, state copies and dice as an
+//! Every run goes through `PackageMechanic::run`: the same mechanic, state copies and dice as an
 //! ordinary call. Its seed adds a salt naming the run, so the ordinary call's dice are unchanged.
 
 use crate::package_mechanic::{MechanicFailure, PackageMechanic};

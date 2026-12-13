@@ -1,7 +1,5 @@
 //! Compare sylvia_app::campaign_library_selection::participant_catalog_payload with the frozen
-//! Python, over a fake owner serving real and edited runtimes.
-//!
-//! Regenerate with `tests/vectors/generate_participant_catalog_vectors.py` (needs the snapshot's Python).
+//! 0.4.1, over a fake owner serving real and edited runtimes.
 
 use serde_json::json;
 use sylvia_app::campaign_library_selection::{

@@ -1,10 +1,9 @@
-//! A campaign's own agent session against Python's owner (`tests/vectors/create_agent_session/
-//! create_agent_session_runs.json`, written by `generate_create_agent_session_runs.py`): each step
-//! replayed through `sylvia_app::authority::turns::create_agent_session`, each answer compared
-//! with `json_difference`, then the final database row for row.
+//! A campaign's own agent session against 0.4.1: each step replayed through
+//! `sylvia_app::authority::turns::create_agent_session`, each answer compared with
+//! `json_difference`, then the final database row for row.
 //!
 //! A session named without an identity is `session-<uuid4 hex>` (seeded in the generator), so an
-//! answer's generated identity is checked by its shape and takes Python's, and in the final rows
+//! answer's generated identity is checked by its shape and takes 0.4.1's, and in the final rows
 //! every `session-<32 hex>` is compared by its order of first appearance (and such a row's
 //! `payload_sha256`, which hashes that identity, as a digest).
 
@@ -37,7 +36,7 @@ fn failure(error: StoreError) -> Json {
     json!({"error": class, "code": if authority { code } else { None }, "message": message})
 }
 
-/// `_plain(SessionRecord)`: its fields in declaration order.
+/// A session record's fields in declaration order.
 fn record(session: &SessionRecord) -> Json {
     let fields = session.fields();
     json!({

@@ -1,5 +1,5 @@
 //! Warm the package runtimes a player is likely to open first, so the first campaign read after
-//! start-up doesn't wait for a cold parse (#575).
+//! start-up doesn't wait for a cold parse.
 //!
 //! The first `campaign_panels` or `player_projection_page` of a campaign builds its Ruleset's
 //! tools, and the first tool parses the package runtime: for SRD Lite, about 7.7 s, nearly all of

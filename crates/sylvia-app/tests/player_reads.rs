@@ -1,10 +1,9 @@
-//! The GM response context's player-action reads against Python
-//! (`tests/vectors/player_reads/player_read_runs.json`, written by
-//! `generate_player_read_runs.py`): on the three saved states of a played story campaign, every
-//! `canonical_replay`, `player_action_context`, `player_action_response_context` and
-//! `action_sequence_response_results` read must be Python's value, in Python's order, or
-//! Python's refusal. Last, a narration state holding live attempts and pending tools must project
-//! into `canonical_replay` exactly as Python's owner projected the same state.
+//! The GM response context's player-action reads against 0.4.1
+//! (`tests/vectors/player_reads/player_read_runs.json`): on the three saved states of a played
+//! story campaign, every `canonical_replay`, `player_action_context`,
+//! `player_action_response_context` and `action_sequence_response_results` read must be 0.4.1's
+//! value, in its order, or its refusal. Last, a narration state holding live attempts and pending
+//! tools must project into `canonical_replay` exactly as 0.4.1 projected the same state.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -90,7 +89,7 @@ fn outcome(read: StoreResult<Json>) -> Json {
     }
 }
 
-/// Python's failure record has `code: null` for a `ValueError`; the Rust rejection's default code
+/// 0.4.1's failure record has `code: null` for a value error; the Rust rejection's default code
 /// is `command_rejected`.
 fn comparable(mut value: Json) -> Json {
     if value["error"] == "ValueError" && value["code"].is_null() {
@@ -179,7 +178,7 @@ async fn player_reads_match_python() {
                 ),
             };
             let want = comparable(run["outcome"].clone());
-            // As text: object equality ignores key order, and Python's order is part of the value.
+            // As text: object equality ignores key order, and the order is part of the value.
             let (got_text, want_text) = (got.to_string(), want.to_string());
             if got_text != want_text {
                 failures.push(format!(
@@ -194,7 +193,7 @@ async fn player_reads_match_python() {
     assert!(failures.is_empty(), "{} of {count} reads differ:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// The owner's live narration state reaches `canonical_replay` as Python's does: the campaign's
+/// The owner's live narration state reaches `canonical_replay` as 0.4.1's did: the campaign's
 /// pending tools first, then the prose of its live attempts with a channel and a buffer.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn provisional_state_projects_as_pythons() {

@@ -1,8 +1,5 @@
 //! Compare sylvia-app's player-action checker and previewer (`package_runtime`) and the
-//! player-known scene (`tactical_grid`) with the frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_player_action_check_vectors.py` (needs the snapshot's
-//! Python).
+//! player-known scene (`tactical_grid`) with 0.4.1's recorded answers.
 
 use serde_json::{json, Value as Json};
 use std::path::Path;
@@ -188,7 +185,7 @@ fn expand(value: &Json, shared: &Json) -> Json {
 }
 
 /// The test audit's recording (`player_action_check_runs.json.gz`): every distinct checker and
-/// previewer call Python's tests made, with the tests that made it.
+/// previewer call 0.4.1's tests made, with the tests that made it.
 #[test]
 fn recorded_test_checks_and_previews_as_python() {
     use std::io::Read;
@@ -207,8 +204,8 @@ fn recorded_test_checks_and_previews_as_python() {
     let shared = &vectors["shared"];
     let cases = vectors["cases"].as_array().unwrap();
     assert!(!cases.is_empty());
-    // Recorded on Windows; elsewhere the few previews whose path geometry differs by C library
-    // are Python's own, recorded on Linux.
+    // Recorded on Windows; elsewhere the few previews whose path geometry differs by C library are
+    // 0.4.1's, recorded on Linux.
     #[cfg(windows)]
     let overrides = Json::Null;
     #[cfg(not(windows))]

@@ -1,8 +1,6 @@
-//! `application/builder_references.py`, its capture half: `capture_launch_references` and
-//! `capture_content_references`, which resolve a Builder chat's content choices once and retain
-//! the Plan text and immutable package identities; and its reader half: `launch_references`,
-//! `candidate_for_references`, `launch_candidate`, `with_character_examples`,
-//! `reader_for_references` and `reference_reader` with [`BuilderReferences`].
+//! A Builder chat's content references: the capture half resolves its content choices once and
+//! retains the Plan text and immutable package identities; the reader half reads them back
+//! ([`BuilderReferences`]).
 //!
 //! The owner is [`ReferenceOwner`]: `LibraryOwner`'s reads and `install_package_archive`.
 //! `AuthorityStore` implements both, and its installs are `package_library`'s.
@@ -56,7 +54,6 @@ impl OwnerError for StoreError {
 
 /// The owner `capture_content_references` uses: its reads, and `install_package_archive`.
 pub trait ReferenceOwner: LibraryOwner<Error: OwnerError> {
-    /// `owner.install_package_archive(io.BytesIO(archive), install_id=...)`.
     fn install_package_archive(
         &self,
         archive: &[u8],
@@ -112,7 +109,7 @@ impl<O: ReferenceOwner> LibraryOwner for DomainOwner<'_, O> {
     }
 }
 
-/// The content choices `capture_content_references` resolves; JSON `null` is Python's `None`.
+/// The content choices to resolve; JSON `null` is none.
 #[derive(Debug, Clone, Default)]
 pub struct ContentChoices {
     pub ruleset_id: Json,
@@ -121,8 +118,7 @@ pub struct ContentChoices {
     pub plan_id: Json,
 }
 
-/// `capture_launch_references(owner, storage_root, context, catalog)`: resolve selected content
-/// once from the chat's latest Campaign Interview state.
+/// Resolve selected content once from the chat's latest Campaign Interview state.
 pub fn capture_launch_references<O: ReferenceOwner>(
     owner: &O,
     bundled: &BundledPackages,
@@ -167,7 +163,7 @@ fn rejected<E: From<DomainError>>(message: &str) -> E {
     DomainError::command_rejected(message).into()
 }
 
-/// `item.get(key)` of a catalog row or binding, as Python's `Mapping.get`.
+/// A catalog row's or binding's field; a value that is not a mapping is a type error.
 fn get<'a>(value: &'a Json, key: &str) -> DomainResult<Option<&'a Json>> {
     optional_member(value, key)
 }
@@ -176,7 +172,7 @@ fn primary_of(candidate: &PackageCandidate) -> Option<&PackageLockEntry> {
     candidate.package_lock().entries().iter().find(|entry| entry.role() == PackageRole::Primary)
 }
 
-/// `(entry.package_id, entry.version, entry.sha256) == identity`, with Python's `==` per item.
+/// Whether the entry's package id, version and SHA-256 equal `identity`, compared by value.
 fn same_identity(entry: &PackageLockEntry, identity: &[&Json; 3]) -> bool {
     same_value(&Json::from(entry.package_id()), identity[0])
         && same_value(&Json::from(entry.version()), identity[1])
@@ -462,9 +458,8 @@ pub fn capture_content_references<O: ReferenceOwner>(
 
 // ── The reader half ──────────────────────────────────────────────────────────────────────────
 
-/// `launch_references(context)`: the saved reference snapshot, read without consulting the
-/// originating campaign. Python's set membership test hashes the tool name, so an unhashable
-/// one is its `TypeError`.
+/// The saved reference snapshot, read without consulting the originating campaign. A list or
+/// object tool name is a type error.
 pub fn launch_references(context: &SessionContext) -> DomainResult<Option<JsonMap>> {
     for message in &context.messages {
         if message.kind() == SessionMessageKind::Evidence
@@ -482,7 +477,7 @@ pub fn launch_references(context: &SessionContext) -> DomainResult<Option<JsonMa
             continue;
         }
         let tool_name = content.get("tool_name").unwrap_or(&Json::Null);
-        // Saved message content is frozen, so Python names the frozen container types.
+        // Saved message content is read-only, so the error names the read-only container types.
         let frozen = match tool_name {
             Json::Array(_) => Some("FrozenJsonList"),
             Json::Object(_) => Some("FrozenJsonDict"),
@@ -505,7 +500,7 @@ pub fn launch_references(context: &SessionContext) -> DomainResult<Option<JsonMa
     Ok(None)
 }
 
-/// `references.get("packages", [])`, iterated as Python iterates it.
+/// The saved `packages` list's items (none when it is missing).
 fn reference_packages(references: &JsonMap) -> DomainResult<Vec<Json>> {
     match references.get("packages") {
         None => Ok(Vec::new()),
@@ -513,8 +508,7 @@ fn reference_packages(references: &JsonMap) -> DomainResult<Vec<Json>> {
     }
 }
 
-/// `candidate_for_references(owner, references)`: the captured package identities checked
-/// before a selected source is used.
+/// The captured package identities checked before a selected source is used.
 pub fn candidate_for_references<O: LibraryOwner>(
     owner: &O,
     references: Option<&JsonMap>,
@@ -560,8 +554,7 @@ pub fn candidate_for_references<O: LibraryOwner>(
     Ok(Some(candidate))
 }
 
-/// `launch_candidate(owner, context)`: the retained closure, checked against the original launch
-/// snapshot.
+/// The retained closure, checked against the original launch snapshot.
 pub fn launch_candidate<O: LibraryOwner>(
     owner: &O,
     context: &SessionContext,
@@ -570,8 +563,7 @@ pub fn launch_candidate<O: LibraryOwner>(
     candidate_for_references(owner, references.as_ref())
 }
 
-/// `with_character_examples(owner, storage_root, references, purpose=...)`: compatible built-in
-/// authored examples snapshotted, never the player's saved library.
+/// Compatible built-in authored examples snapshotted, never the player's saved library.
 pub fn with_character_examples<O: LibraryOwner>(
     owner: &O,
     bundled: &BundledPackages,
@@ -668,7 +660,7 @@ pub struct BuilderReferences<'a, O> {
 }
 
 impl<O: LibraryOwner> BuilderReferences<'_, O> {
-    /// `read(path)`: a generated file, or an exact saved package file.
+    /// A generated file, or an exact saved package file.
     pub fn read(&self, path: &str) -> Result<String, O::Error> {
         read_reference(self.owner, &self.generated, &self.files, path)
     }
@@ -698,7 +690,7 @@ impl ReferenceIndex {
     }
 }
 
-/// `BuilderReferences.read(path)`: a generated file, or an exact saved package file.
+/// A generated file, or an exact saved package file.
 fn read_reference<O: LibraryOwner>(
     owner: &O,
     generated: &std::collections::HashMap<String, String>,
@@ -720,13 +712,11 @@ fn read_reference<O: LibraryOwner>(
     )
 }
 
-/// `json.dumps(value, indent=2, ensure_ascii=False)`.
 fn indented(value: &Json) -> String {
     sylvia_base::json::dumps(value, sylvia_base::json::Dump::INDENT2.ascii(false))
 }
 
-/// `reader_for_references(owner, references)`: a bounded reader for an already captured source
-/// snapshot.
+/// A bounded reader for an already captured source snapshot.
 pub fn reader_for_references<'a, O: LibraryOwner>(
     owner: &'a O,
     references: Option<&JsonMap>,
@@ -791,8 +781,7 @@ pub fn reader_for_references<'a, O: LibraryOwner>(
     Ok(Some(BuilderReferences { owner, paths, generated, files }))
 }
 
-/// `reference_reader(owner, context)`: only exact saved package files and the original Plan,
-/// through portable paths.
+/// Only exact saved package files and the original Plan, through portable paths.
 pub fn reference_reader<'a, O: LibraryOwner>(
     owner: &'a O,
     context: &SessionContext,

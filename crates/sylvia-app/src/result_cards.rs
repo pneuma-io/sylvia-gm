@@ -1,22 +1,20 @@
-//! `application/result_cards.py`: resolve a Ruleset's card declarations once, when its mechanic
-//! produces a result.
+//! Resolve a Ruleset's card declarations once, when its mechanic produces a result.
 //!
-//! Every failure Python raises here (`ValueError`, `KeyError` inside an equation) ends in a
-//! `None` card or label, or in skipping an optional row, so one unit error type stands for them.
-//! The inputs are JSON (the mechanic's parameters and its `_json_safe` public context), where
-//! Python's `TypeError` paths cannot arise.
+//! Every failure here ends in a `None` card or label, or in skipping an optional row, so one unit
+//! error type stands for them. The inputs are JSON (the mechanic's parameters and its JSON-safe
+//! public context), where no type errors can arise.
 
 use sylvia_base::text::strip;
 use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::canonical_payload_is_safe;
 use sylvia_engine::ruleset::data_ops::str_is_alnum;
 
-/// Python's `ValueError` (or the equation's `KeyError`).
+/// An invalid card declaration or value.
 struct Invalid;
 
 type Card<T> = Result<T, Invalid>;
 
-/// `{"parameters": parameters, "context": public_context}`.
+/// The values a card reads: the parameters and the public context.
 struct Values<'a> {
     parameters: &'a JsonMap,
     context: &'a JsonMap,
@@ -31,12 +29,11 @@ fn is_int(value: &Json) -> bool {
     matches!(value, Json::Number(number) if !number.is_f64())
 }
 
-/// `type(value) in (int, float)`.
 fn is_number(value: &Json) -> bool {
     matches!(value, Json::Number(_))
 }
 
-/// `_text(value, limit)`: non-blank text of at most `limit` characters, as given.
+/// Non-blank text of at most `limit` characters, as given.
 fn text(value: &Json, limit: usize) -> Card<String> {
     match value {
         Json::String(text) if !strip(text).is_empty() && char_len(text) <= limit => Ok(text.clone()),
@@ -44,7 +41,7 @@ fn text(value: &Json, limit: usize) -> Card<String> {
     }
 }
 
-/// `_scalar(value)`: JSON scalars, with text of at most 4,000 characters. JSON numbers are finite.
+/// JSON scalars, with text of at most 4,000 characters. JSON numbers are finite.
 fn scalar(value: &Json) -> Card<Json> {
     match value {
         Json::String(text) if char_len(text) > 4000 => Err(Invalid),
@@ -68,7 +65,7 @@ fn python_text(value: &Json) -> String {
     }
 }
 
-/// `_public_value(path_value, values)`: one bounded public path.
+/// One bounded public path.
 fn public_value<'v>(path_value: &Json, values: &Values<'v>) -> Card<&'v Json> {
     let path = text(path_value, 256)?;
     let fields: Vec<&str> = path.split('.').collect();
@@ -92,12 +89,12 @@ fn public_value<'v>(path_value: &Json, values: &Values<'v>) -> Card<&'v Json> {
             current = map;
         }
     }
-    // A bare root names the whole mapping. Every caller then refuses it (`_scalar` takes no
-    // mapping and rows must be a list), so it is refused here.
+    // A bare root names the whole mapping. Every caller then refuses it (a scalar takes no mapping
+    // and rows must be a list), so it is refused here.
     value.ok_or(Invalid)
 }
 
-/// `_value(source, values)`: an explicit path or a literal, never an expression.
+/// An explicit path or a literal, never an expression.
 fn value(source: &Json, values: &Values<'_>) -> Card<Json> {
     let mut value = source.clone();
     if let Json::Object(reference) = source {
@@ -125,7 +122,7 @@ fn value(source: &Json, values: &Values<'_>) -> Card<Json> {
     }
 }
 
-/// `row.get(key, False)`, which Python requires to be a bool.
+/// The row's optional bool, `false` by default; another type is invalid.
 fn optional_bool(row: &JsonMap, key: &str) -> Card<bool> {
     match row.get(key) {
         None => Ok(false),
@@ -134,7 +131,6 @@ fn optional_bool(row: &JsonMap, key: &str) -> Card<bool> {
     }
 }
 
-/// `_rows(raw, values, limit)`.
 fn rows(raw: &Json, values: &Values<'_>, limit: usize) -> Card<Vec<Json>> {
     let recorded = matches!(raw, Json::Object(_));
     let raw = match raw {
@@ -192,7 +188,7 @@ fn rows(raw: &Json, values: &Values<'_>, limit: usize) -> Card<Vec<Json>> {
     Ok(rows)
 }
 
-/// `_equation(raw, values, recorded=...)`: recorded numbers, without arithmetic.
+/// Recorded numbers, without arithmetic.
 fn equation(raw: &Json, values: &Values<'_>, recorded: bool) -> Card<Option<JsonMap>> {
     let Json::Object(raw) = raw else { return Err(Invalid) };
     if raw.keys().any(|key| {
@@ -248,8 +244,7 @@ fn equation(raw: &Json, values: &Values<'_>, recorded: bool) -> Card<Option<Json
     }
 }
 
-/// `project_activity_label(declaration, parameters=..., public_context=...)`: a bounded routine
-/// label of at most 80 characters, or `None`. `None` is an absent declaration.
+/// A bounded routine label of at most 80 characters, or `None`. `None` is an absent declaration.
 pub fn project_activity_label(
     declaration: Option<&Json>,
     parameters: &JsonMap,
@@ -260,8 +255,7 @@ pub fn project_activity_label(
     text(&resolved, 80).ok()
 }
 
-/// `project_result_card(declaration, parameters=..., public_context=...)`: a detached
-/// presentation, or `None` when the declaration is absent, unsupported or its values are
+/// A detached presentation, or `None` when the declaration is absent, unsupported or its values are
 /// unavailable. Invalid display data never changes the mechanic's outcome.
 pub fn project_result_card(
     declaration: Option<&Json>,

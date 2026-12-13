@@ -1,11 +1,11 @@
-//! Bundled-content situations from the lane 1 test audit (`docs/rust-port/test-audit/lane-1.md`):
+//! Bundled-content situations:
 //!
-//! - gap AK (`tests/test_alpha_04_srd_source_authority.py`): the shipped SRD Lite package record
-//!   names SRD 5.2.1 by its PDF's hash and carries no legacy SRD path;
-//! - gap AL (`tests/test_bundled_catalog_reuse.py`): repeated library reads reuse the bundled
-//!   packages validated by the first read. Python replaces `materialize_package_archive` with a
-//!   failure; here the real condition is used instead: the bundled sources are copied, read once,
-//!   then deleted, and the second read must answer the same from what the first one validated.
+//! - the shipped SRD Lite package record names SRD 5.2.1 by its PDF's hash and carries no legacy
+//!   SRD path;
+//! - repeated library reads reuse the bundled packages validated by the first read. 0.4.1's test
+//!   replaced `materialize_package_archive` with a failure; here the real condition is used
+//!   instead: the bundled sources are copied, read once, then deleted, and the second read must
+//!   answer the same from what the first one validated.
 
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
@@ -39,8 +39,8 @@ fn srd_package_identity_is_current_and_contains_no_legacy_srd_path() {
         "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87"
     );
     assert_eq!(record["content_declarations"], "content/content-declarations.json");
-    // Python checks `json.dumps(record, ensure_ascii=False)`; the record's own text holds the
-    // same characters, and a parsed-and-printed copy covers any escaped form.
+    // 0.4.1 checks `json.dumps(record, ensure_ascii=False)`; the record's own text holds the same
+    // characters, and a parsed-and-printed copy covers any escaped form.
     assert!(!text.contains("dnd-5e-srd"));
     assert!(!record.to_string().contains("dnd-5e-srd"));
 }

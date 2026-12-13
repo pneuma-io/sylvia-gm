@@ -1,8 +1,7 @@
-//! Compare sylvia_app::package_library and initial_character_state with the frozen Python.
+//! Compare sylvia_app::package_library and initial_character_state with 0.4.1's recorded answers.
 //!
-//! Regenerate with `tests/vectors/generate_package_library_vectors.py` (needs the snapshot's
-//! Python). Repository archives and the SRD record are read from the repository; built archives
-//! are rebuilt with this crate's Ruleset compiler and materializer.
+//! Repository archives and the SRD record are read from the repository; built archives are rebuilt
+//! with this crate's Ruleset compiler and materializer.
 
 mod intended;
 
@@ -271,8 +270,8 @@ fn package_library_matches_python() {
         check(format!("install {spec}"), actual, &case["outcome"]);
     }
 
-    // test_alpha_f3_package_publication's own archives (lane 1 test audit, from lane 3): the install
-    // outcome with the candidate's lock (order, load order, dependency namespaces, capabilities).
+    // test_alpha_f3_package_publication's own archives: the install outcome with the candidate's
+    // lock (order, load order, dependency namespaces, capabilities).
     let publication = vectors["publication"].as_array().unwrap();
     assert_eq!(publication.len(), 19);
     for case in publication {

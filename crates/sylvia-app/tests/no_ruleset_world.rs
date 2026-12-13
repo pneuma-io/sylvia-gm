@@ -1,4 +1,4 @@
-//! A No Ruleset Plan with its world file (#722): read and checked together as the handoff checks
+//! A No Ruleset Plan with its world file: read and checked together as the handoff checks
 //! them, the Plan referring to world records, injected instructions refused, and a party that
 //! would collide with a world record refused.
 

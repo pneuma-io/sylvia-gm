@@ -1,25 +1,13 @@
-//! The narration attempt lifecycle, from `application/authority.py`: `start_narration_attempt`
-//! (with `_start_narration_attempt`), `emit_narration_token`, `flush_narration`,
-//! `bind_narration_action`, `complete_narration_attempt` (with `_complete_narration_attempt`),
-//! `disconnect_narration`, `reconnect_narration`, `narration_attempt_status`,
-//! `expire_narration`, `interrupt_narration` (with `_expire_narration_locked`),
-//! `_flush_attempt_buffer`, `_attempt` and `_live_attempt`; and the interruption reads
-//! `unresolved_session_interruption`, `retryable_interruption`, `narration_interruption`, with
-//! `_can_redirect_interruption`, and `private_provider_index`; and the turn's other owner calls:
-//! `redirect_narration`, `manual_retry`, `saved_action_receipt` and `campaign_ending_choice_text`.
+//! The narration attempt lifecycle (start, stream, flush, bind, complete, disconnect, reconnect,
+//! expire and interrupt), the interruption reads, and the turn's other owner calls: redirect,
+//! manual Retry, saved receipts and the campaign ending choice.
 //!
 //! Every attempt lives in the owner's [`NarrationState`], keyed by `(campaign_id, attempt_id)`.
-//! Each operation holds [`NarrationState::region`] where Python holds `_narration_lock`
-//! (across the store calls it makes), and reads and writes the attempt itself under
-//! [`NarrationState::with`]. An attempt holds its campaign's work from its start until it
-//! completes, is interrupted or expires.
-//!
-//! Two details differ from Python, neither observable through the owner's operations:
-//! - an attempt's `cancel` runs with the data lock released (still inside the region), since
-//!   Python's lock is reentrant and a cancel handle that read the narration state would otherwise
-//!   deadlock;
-//! - the interrupted attempt's last queued action ([`last_attempt_commit`]) is lane 2's
-//!   `action_sequences::last_attempt_commit`, on the store, which is all it reads.
+//! Each operation holds [`NarrationState::region`] across the store calls it makes, and reads and
+//! writes the attempt itself under [`NarrationState::with`]. An attempt holds its campaign's work
+//! from its start until it completes, is interrupted or expires. An attempt's `cancel` runs with
+//! the data lock released (still inside the region), so a cancel handle that reads the narration
+//! state cannot deadlock.
 
 use super::actions::ActionError;
 use super::narration::{CancelHandle, NarrationAttempt, NarrationState};
@@ -42,14 +30,14 @@ fn conflict(message: &str) -> ActionError {
     DomainError::authority("IdempotencyConflict", message).into()
 }
 
-/// `start_narration_attempt(...)`'s keyword arguments.
+/// What starts a narration attempt.
 pub struct NarrationStart {
     pub campaign_id: String,
     pub attempt_id: String,
     pub turn_id: String,
     pub cancel: CancelHandle,
     pub last_action_id: Option<String>,
-    /// `interruption_id`: the interruption a Retry resolves.
+    /// The interruption a Retry resolves.
     pub interruption_id: Option<String>,
 }
 
@@ -59,7 +47,6 @@ fn read<R>(narration: &NarrationState, key: &Key, f: impl FnOnce(&mut NarrationA
         .with(|inner| inner.attempts.iter_mut().find(|(item, _)| item == key).map(|(_, attempt)| f(attempt)))
 }
 
-/// `_attempt(key)`.
 fn attempt<R>(
     narration: &NarrationState,
     key: &Key,
@@ -68,7 +55,6 @@ fn attempt<R>(
     read(narration, key, f).ok_or_else(|| rejected("Narration attempt is unavailable"))
 }
 
-/// `_live_attempt(key)`.
 fn live_attempt<R>(
     narration: &NarrationState,
     key: &Key,
@@ -86,7 +72,6 @@ fn key(campaign_id: &str, attempt_id: &str) -> Key {
     (campaign_id.to_owned(), attempt_id.to_owned())
 }
 
-/// `isinstance(now, (int, float)) and math.isfinite(now)`.
 fn finite(now: f64, message: &str) -> Result<f64, ActionError> {
     if now.is_finite() {
         Ok(now)
@@ -95,15 +80,14 @@ fn finite(now: f64, message: &str) -> Result<f64, ActionError> {
     }
 }
 
-/// `start_narration_attempt(...)`: begin the campaign's work and admit one live attempt.
+/// Begin the campaign's work and admit one live attempt.
 pub async fn start_narration_attempt(store: &StoreHandle, start: NarrationStart) -> Result<(), ActionError> {
     let _operation = store.operation()?;
     let work = super::common::campaign_work(store, &start.campaign_id).await?;
-    // A failure drops `work`, finishing it, as Python's `except BaseException` does.
+    // A failure drops `work`, finishing it.
     start_attempt(store, start, None, Some(work)).await
 }
 
-/// `_start_narration_attempt(..., failure_interruption_id=..., work_registered=...)`.
 pub(crate) async fn start_attempt(
     store: &StoreHandle,
     start: NarrationStart,
@@ -178,7 +162,7 @@ pub(crate) async fn start_attempt(
         attempt.interruption_id = failure_interruption_id;
         attempt.retry_basis_id = start.interruption_id.clone();
         attempt.work = work;
-        // `self._attempts[key] = ...`: a replaced key keeps its place.
+        // A replaced key keeps its place.
         match previous {
             Some(index) => inner.attempts[index].1 = attempt,
             None => inner.attempts.push((key.clone(), attempt)),
@@ -187,7 +171,7 @@ pub(crate) async fn start_attempt(
     })
 }
 
-/// `_flush_attempt_buffer(attempt)`: commit the attempt's prose as its next segment.
+/// Commit the attempt's prose as its next segment.
 async fn flush_buffer(store: &StoreHandle, key: &Key) -> Result<(), ActionError> {
     let narration = store.narration();
     let segment = attempt(narration, key, |attempt| match attempt.channel {
@@ -214,8 +198,7 @@ async fn flush_buffer(store: &StoreHandle, key: &Key) -> Result<(), ActionError>
     })
 }
 
-/// `emit_narration_token(campaign_id, attempt_id, channel, token, response_blocks=...)`: add
-/// streamed prose to the live attempt, first committing what it streamed on another channel.
+/// Add streamed prose to the live attempt, first committing what it streamed on another channel.
 pub async fn emit_narration_token(
     store: &StoreHandle,
     campaign_id: &str,
@@ -270,8 +253,7 @@ pub async fn emit_narration_token(
     })?
 }
 
-/// `flush_narration(campaign_id, attempt_id)`: commit the current safe prose buffer before a
-/// chronological tool call.
+/// Commit the current safe prose buffer before a chronological tool call.
 pub async fn flush_narration(
     store: &StoreHandle,
     campaign_id: &str,
@@ -293,8 +275,7 @@ pub async fn flush_narration(
     Ok(())
 }
 
-/// `bind_narration_action(campaign_id, attempt_id, action_id)`: associate the latest committed
-/// action result of the attempt's TURN with it.
+/// Associate the latest committed action result of the attempt's TURN with it.
 pub async fn bind_narration_action(
     store: &StoreHandle,
     campaign_id: &str,
@@ -306,8 +287,8 @@ pub async fn bind_narration_action(
     bind_in_region(store, campaign_id, attempt_id, action_id).await
 }
 
-/// [`bind_narration_action`] for a caller that already holds the narration region (Python's
-/// `_narration_lock` is an `RLock`, which a sequence's `_execute` holds when it binds).
+/// [`bind_narration_action`] for a caller that already holds the narration region (a sequence's
+/// execution holds it when it binds).
 pub(super) async fn bind_in_region(
     store: &StoreHandle,
     campaign_id: &str,
@@ -336,9 +317,8 @@ pub(super) async fn bind_in_region(
     attempt(narration, &key, |attempt| attempt.last_action_id = Some(action_id.to_owned()))
 }
 
-/// `complete_narration_attempt(campaign_id, attempt_id)`: commit the attempt's last prose (or
-/// resolve the interruption a Retry answers), end it and its work, and return its canonical
-/// events.
+/// Commit the attempt's last prose (or resolve the interruption a Retry answers), end it and its
+/// work, and return its canonical events.
 pub async fn complete_narration_attempt(
     store: &StoreHandle,
     campaign_id: &str,
@@ -348,8 +328,7 @@ pub async fn complete_narration_attempt(
     complete_attempt(store, campaign_id, attempt_id).await
 }
 
-/// `_complete_narration_attempt(campaign_id, attempt_id)`: the completion for an operation that
-/// already holds the owner's operation guard (`manual_retry`).
+/// The completion for an operation that already holds the owner's operation guard (`manual_retry`).
 async fn complete_attempt(
     store: &StoreHandle,
     campaign_id: &str,
@@ -389,8 +368,7 @@ async fn complete_attempt(
         Some(interruption_id) => {
             // A Retry or redirected turn that stopped at a player choice (no TALK left: the loop
             // flushed its prose before the tool call) presents the choice's prompt as its TALK,
-            // as the Retry's own narrator does, and resolves by it (#696). Python refused this
-            // completion unless the stopped turn's action could resolve it.
+            // as the Retry's own narrator does, and resolves by it.
             let talk = match talk {
                 Some(segment) => Some(segment),
                 None => {
@@ -430,7 +408,7 @@ async fn complete_attempt(
             }
         }
     }
-    // `attempt.terminal = True`, then `_finish_campaign_work` as its guard drops.
+    // The attempt becomes terminal, then its campaign work finishes as its guard drops.
     let work = attempt(narration, &key, |attempt| {
         attempt.terminal = true;
         attempt.work.take()
@@ -449,8 +427,7 @@ async fn complete_attempt(
         .await?)
 }
 
-/// `disconnect_narration(campaign_id, attempt_id, now=...)`: start the attempt's grace, once;
-/// the deadline.
+/// Start the attempt's grace, once; the deadline.
 pub async fn disconnect_narration(
     store: &StoreHandle,
     campaign_id: &str,
@@ -468,9 +445,8 @@ pub async fn disconnect_narration(
     live_attempt(narration, &key, |attempt| Ok(*attempt.disconnect_deadline.get_or_insert(now + grace)))
 }
 
-/// `reconnect_narration(campaign_id, attempt_id, now=..., acknowledged_sequence=...)`: resume a
-/// disconnected attempt within its grace (one past it is interrupted) and replay what the client
-/// has not acknowledged.
+/// Resume a disconnected attempt within its grace (one past it is interrupted) and replay what the
+/// client has not acknowledged.
 pub async fn reconnect_narration(
     store: &StoreHandle,
     campaign_id: &str,
@@ -486,7 +462,6 @@ pub async fn reconnect_narration(
         let _region = narration.region().await;
         let elapsed = live_attempt(narration, &key, |attempt| {
             Ok(match attempt.disconnect_deadline {
-                // `not now < deadline`; a deadline is always finite.
                 Some(deadline) if now >= deadline => true,
                 Some(_) => {
                     attempt.disconnect_deadline = None;
@@ -509,7 +484,7 @@ pub async fn reconnect_narration(
     .await?)
 }
 
-/// `narration_attempt_status(campaign_id, attempt_id)`: the attempt's transport lifecycle.
+/// The attempt's transport lifecycle.
 pub async fn narration_attempt_status(
     store: &StoreHandle,
     campaign_id: &str,
@@ -559,8 +534,7 @@ async fn terminal_interruption(
     Ok(store.call(move |store| store.interruption(&campaign, &interruption_id)).await?)
 }
 
-/// `expire_narration(campaign_id, attempt_id, now=...)`: interrupt a disconnected attempt whose
-/// grace has passed.
+/// Interrupt a disconnected attempt whose grace has passed.
 pub async fn expire_narration(
     store: &StoreHandle,
     campaign_id: &str,
@@ -578,15 +552,13 @@ pub async fn expire_narration(
     if terminal {
         return terminal_interruption(store, campaign_id, interruption_id).await;
     }
-    // `attempt.disconnect_deadline is None or now < attempt.disconnect_deadline`.
     if deadline.is_none_or(|deadline| now < deadline) {
         return Err(rejected("Narration grace has not expired"));
     }
     expire_locked(store, &key).await
 }
 
-/// `interrupt_narration(campaign_id, attempt_id)`: interrupt the attempt now; its cancel runs
-/// once.
+/// Interrupt the attempt now; its cancel runs once.
 pub async fn interrupt_narration(
     store: &StoreHandle,
     campaign_id: &str,
@@ -604,8 +576,7 @@ pub async fn interrupt_narration(
     expire_locked(store, &key).await
 }
 
-/// `action_sequences.last_attempt_commit(owner, campaign_id, attempt_id)`: the latest action a
-/// queue bound to this attempt committed (lane 2's, on the store).
+/// The latest action a queue bound to this attempt committed.
 async fn last_attempt_commit(
     store: &StoreHandle,
     campaign_id: &str,
@@ -617,8 +588,8 @@ async fn last_attempt_commit(
         .await?)
 }
 
-/// `_expire_narration_locked(attempt)`: end the attempt and its work, save its interruption and
-/// cancel it once. The caller holds the region.
+/// End the attempt and its work, save its interruption and cancel it once. The caller holds the
+/// region.
 pub(super) async fn expire_locked(
     store: &StoreHandle,
     key: &Key,
@@ -677,9 +648,8 @@ pub(super) async fn expire_locked(
     Ok(record)
 }
 
-/// `redirect_narration(session_id=..., message_id=..., content=..., interruption_id=...)`: a GM
-/// session's new guidance for a stopped narration, saved with its continuation's reservation and
-/// without discarding saved results. The answer is the interruption it redirects.
+/// A GM session's new guidance for a stopped narration, saved with its continuation's reservation
+/// and without discarding saved results. The answer is the interruption it redirects.
 pub async fn redirect_narration(
     store: &StoreHandle,
     session_id: &str,
@@ -724,14 +694,13 @@ pub async fn redirect_narration(
 }
 
 /// The narrator's stop signal when the owner refused one of its tokens: the owner's own error
-/// stays with the [`RetryStream`], and `manual_retry` returns it if the narrator then fails, as
-/// Python's exception passes through the narrator unchanged.
+/// stays with the [`RetryStream`], and [`manual_retry`] returns it if the narrator then fails.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmitRefused {
     pub message: String,
 }
 
-/// `NarrationStream`: where a Retry's narrator emits its tokens, into the Retry's attempt.
+/// Where a Retry's narrator emits its tokens, into the Retry's attempt.
 pub struct RetryStream<'s> {
     store: &'s StoreHandle,
     campaign_id: String,
@@ -741,7 +710,7 @@ pub struct RetryStream<'s> {
 }
 
 impl RetryStream<'_> {
-    /// `emit(channel, token, response_blocks=...)`: `emit_narration_token` on the Retry's attempt.
+    /// Emit a token on the Retry's attempt.
     pub async fn emit(
         &mut self,
         channel: ProseChannel,
@@ -771,7 +740,7 @@ impl RetryStream<'_> {
     }
 }
 
-/// `narrator(retry_input, stream)`: one manual Retry's narration.
+/// One manual Retry's narration.
 pub trait RetryNarration: Send {
     type Error: Send;
     fn narrate<'a>(
@@ -781,7 +750,7 @@ pub trait RetryNarration: Send {
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), Self::Error>> + Send + 'a>>;
 }
 
-/// `manual_retry(...)`'s identities and cancel handle.
+/// A manual Retry's identities and cancel handle.
 pub struct ManualRetry {
     pub campaign_id: String,
     pub interruption_id: String,
@@ -789,7 +758,7 @@ pub struct ManualRetry {
     pub cancel: CancelHandle,
 }
 
-/// What `manual_retry` raises: the owner's own error, or the narrator's.
+/// Why a manual Retry failed: the owner's own error, or the narrator's.
 #[derive(Debug)]
 pub enum RetryFailure<E> {
     Owner(ActionError),
@@ -808,10 +777,9 @@ impl<E> From<sylvia_store::StoreError> for RetryFailure<E> {
     }
 }
 
-/// `manual_retry(campaign_id=..., interruption_id=..., retry_id=..., narrator=..., cancel=...,
-/// on_attempt_started=...)`: narrate a stopped turn's saved result again without running its
-/// mechanics, under the campaign's work. An already resolved Retry is replayed. Any failure
-/// after the Retry's attempt starts interrupts the attempt (if still live) before it returns.
+/// Narrate a stopped turn's saved result again without running its mechanics, under the
+/// campaign's work. An already resolved Retry is replayed. Any failure after the Retry's attempt
+/// starts interrupts the attempt (if still live) before it returns.
 ///
 /// `on_attempt_started` runs once the attempt has started, inside the same failure handling as
 /// the narrator: it may await owner calls (the session loop's `admit_attempt` interrupts the
@@ -892,8 +860,8 @@ where
     match outcome {
         Ok(canonical) => Ok(ManualRetryResult { input, canonical, replayed: false }),
         Err(failure) => {
-            // `except BaseException`: interrupt the still-live attempt, then raise. An error while
-            // interrupting replaces the original, as Python's would.
+            // Interrupt the still-live attempt, then fail. An error while interrupting replaces the
+            // original.
             let narration = store.narration();
             let key = key(&campaign_id, &retry_id);
             let _region = narration.region().await;
@@ -905,10 +873,9 @@ where
     }
 }
 
-/// `campaign_ending_choice_text(session_id, message_id, choice)`: admit a real player's ending
-/// button and give its explicit OOC instruction. The choice must name the session's current
-/// ending and be `continue` (only for an open-world ending) or `finish`; once an ending choice is
-/// saved, only that same saved message's own choice is admitted again.
+/// Admit a real player's ending button and give its explicit OOC instruction. The choice must name
+/// the session's current ending and be `continue` (only for an open-world ending) or `finish`; once
+/// an ending choice is saved, only that same saved message's own choice is admitted again.
 pub async fn campaign_ending_choice_text(
     store: &StoreHandle,
     session_id: &str,
@@ -936,7 +903,7 @@ pub async fn campaign_ending_choice_text(
     if choice.get("ending_id") != Some(&field("ending_id")?) {
         return Err(unavailable());
     }
-    // `selected not in {"continue", "finish"}`: a list or object is unhashable.
+    // A list or object is never a valid choice.
     if let Some(value @ (Json::Array(_) | Json::Object(_))) = selected {
         return Err(DomainError::uncaught(
             "TypeError",
@@ -966,7 +933,7 @@ pub async fn campaign_ending_choice_text(
     Ok("Finish the story.".to_owned())
 }
 
-/// Python's truth value of a JSON value.
+/// Whether a JSON value is truthy: not null, false, zero or empty.
 fn truthy(value: &Json) -> bool {
     match value {
         Json::Null => false,
@@ -978,8 +945,7 @@ fn truthy(value: &Json) -> bool {
     }
 }
 
-/// `_can_redirect_interruption(interruption, context)`: a saved Stop of the failed attempt, or a
-/// replacement accepted for its Retry before a restart.
+/// A saved Stop of the failed attempt, or a replacement accepted for its Retry before a restart.
 pub fn can_redirect_interruption(interruption: &NarrationInterruption, context: &SessionContext) -> bool {
     let text = |content: &JsonMap, key: &str| content.get(key).and_then(Json::as_str).map(str::to_owned);
     interruption.retryable
@@ -996,8 +962,8 @@ pub fn can_redirect_interruption(interruption: &NarrationInterruption, context: 
         })
 }
 
-/// `content.get(key) == value` for an optional text `value` (`None` matches a missing key or a
-/// JSON null).
+/// Whether `found` equals an optional text `value` (`None` matches a missing value or a JSON
+/// null).
 fn equals_optional(found: Option<&Json>, value: Option<&str>) -> bool {
     match (found, value) {
         (None | Some(Json::Null), None) => true,
@@ -1006,8 +972,8 @@ fn equals_optional(found: Option<&Json>, value: Option<&str>) -> bool {
     }
 }
 
-/// `unresolved_session_interruption(context)`: a GM session's latest open interruption, and
-/// whether new input redirects it (after a settled Stop) rather than needing Retry first.
+/// A GM session's latest open interruption, and whether new input redirects it (after a settled
+/// Stop) rather than needing Retry first.
 pub async fn unresolved_session_interruption(
     store: &StoreHandle,
     context: &SessionContext,
@@ -1033,8 +999,7 @@ pub async fn unresolved_session_interruption(
     Ok(unresolved.last().map(|latest| (latest.clone(), can_redirect_interruption(latest, context))))
 }
 
-/// `retryable_interruption(campaign_id, failed_attempt_id=...)`: the one durable retry basis of
-/// a failed attempt, if it has one.
+/// The one durable retry basis of a failed attempt, if it has one.
 pub async fn retryable_interruption(
     store: &StoreHandle,
     campaign_id: &str,
@@ -1059,7 +1024,7 @@ pub async fn retryable_interruption(
     Ok(matches.pop())
 }
 
-/// `narration_interruption(campaign_id, interruption_id)`: one durable retry basis by identity.
+/// One durable retry basis by identity.
 pub async fn narration_interruption(
     store: &StoreHandle,
     campaign_id: &str,
@@ -1070,8 +1035,7 @@ pub async fn narration_interruption(
     Ok(store.call(move |store| store.interruption(&campaign, &interruption)).await?)
 }
 
-/// `saved_action_receipt(campaign_id, action_id)`: a committed result read for a redirected
-/// narration, never executed again.
+/// A committed result read for a redirected narration, never executed again.
 pub async fn saved_action_receipt(
     store: &StoreHandle,
     campaign_id: &str,
@@ -1082,8 +1046,7 @@ pub async fn saved_action_receipt(
     Ok(store.call(move |store| store.action_receipt(&campaign, &action)).await?)
 }
 
-/// `private_provider_index(session_id)`: availability and correlation of the session's private
-/// thinking, never its text.
+/// Availability and correlation of the session's private thinking, never its text.
 pub async fn private_provider_index(
     store: &StoreHandle,
     session_id: &str,

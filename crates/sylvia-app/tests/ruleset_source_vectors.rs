@@ -1,7 +1,6 @@
-//! Compare sylvia_app::ruleset_source with the frozen Python's `compile_ruleset_source`.
+//! Compare sylvia_app::ruleset_source with 0.4.1's `compile_ruleset_source`.
 //!
-//! Regenerate with `tests/vectors/generate_ruleset_source_vectors.py` (needs the snapshot's
-//! Python). The shipped Riichi Mahjong source is read from the repository.
+//! The shipped Riichi Mahjong source is read from the repository.
 
 use serde_json::json;
 use sylvia_app::ruleset_source::compile_ruleset_source;
@@ -95,7 +94,7 @@ fn ruleset_source_matches_python() {
         };
         let result = compile_ruleset_source(&source);
         if case.get("row").is_some() {
-            // Differences row 5: an integer beyond i64 is refused while the YAML is read.
+            // An integer beyond i64 is refused while the YAML is read (`differences.md`).
             let refused = matches!(&result, Err(error)
                 if error.diagnostics().first().is_some_and(|item| item.code == "ruleset_source_yaml_invalid"));
             if !refused {

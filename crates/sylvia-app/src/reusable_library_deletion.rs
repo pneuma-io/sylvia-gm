@@ -1,16 +1,15 @@
-//! `application/reusable_library_deletion.py`: safe, retryable removal of one exact
-//! reusable-library directory, and the entry checks the reusable libraries share.
+//! Safe, retryable removal of one exact reusable-library directory, and the entry checks the
+//! reusable libraries share.
 
 use crate::path_guardrail::platform;
 use crate::workspace_files::os_error;
 use std::path::{Path, PathBuf};
 use sylvia_domain::error::{DomainError, DomainResult};
 
-/// `FILE_ATTRIBUTE_REPARSE_POINT`.
 #[cfg(windows)]
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
-/// `os.path.lexists(path)`: the entry itself exists, link or not; any error reads as absent.
+/// The entry itself exists, link or not; any error reads as absent.
 pub(crate) fn lexists(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
@@ -26,8 +25,8 @@ pub(crate) fn resolve(path: &Path) -> String {
     platform::resolve(&absolute)
 }
 
-/// `is_link_or_reparse(path)`: recognize symbolic links and Windows junctions before traversing
-/// an entry. `path.lstat()` raises when the entry is missing.
+/// Recognize symbolic links and Windows junctions before traversing an entry. `path.lstat()` raises
+/// when the entry is missing.
 pub fn is_link_or_reparse(path: &Path) -> DomainResult<bool> {
     let metadata = std::fs::symlink_metadata(path).map_err(|error| os_error(&error, path))?;
     Ok(metadata.file_type().is_symlink() || is_reparse_point(&metadata))
@@ -45,8 +44,8 @@ fn is_reparse_point(_metadata: &std::fs::Metadata) -> bool {
     false
 }
 
-/// `validated_library_entry(storage_root, library_name=..., artifact_id=...)`: resolve one entry
-/// without following a linked library root or entry. `None` when the entry does not exist.
+/// Resolve one entry without following a linked library root or entry. `None` when the entry does
+/// not exist.
 pub fn validated_library_entry(
     storage_root: &Path,
     library_name: &str,
@@ -69,8 +68,7 @@ pub fn validated_library_entry(
     Ok(Some(target))
 }
 
-/// `validate_owned_files(target, owned_names)`: reject unexpected files, directories, links and
-/// Windows reparse points.
+/// Reject unexpected files, directories, links and Windows reparse points.
 pub fn validate_owned_files(target: &Path, owned_names: &[&str]) -> DomainResult<()> {
     let entries = std::fs::read_dir(target).map_err(|error| os_error(&error, target))?;
     for entry in entries {
@@ -84,9 +82,8 @@ pub fn validate_owned_files(target: &Path, owned_names: &[&str]) -> DomainResult
     Ok(())
 }
 
-/// `delete_exact_library_entry(storage_root, library_name=..., artifact_id=..., owned_names=...)`:
-/// remove the owned files, keeping `record.json` as the retry fence until last. `false` when
-/// the entry is already gone.
+/// Remove the owned files, keeping `record.json` as the retry fence until last. `false` when the
+/// entry is already gone.
 pub fn delete_exact_library_entry(
     storage_root: &Path,
     library_name: &str,

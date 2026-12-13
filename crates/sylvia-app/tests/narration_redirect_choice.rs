@@ -1,12 +1,12 @@
-//! A redirected turn that stops at a player choice reopens (#467; differences.md row 61).
+//! A redirected turn that stops at a player choice reopens (`differences.md`).
 //!
-//! The owner calls are the session loop's on that path. A GM turn commits an action and the
-//! player stops it (an interruption naming that action). The player sends new input, which
-//! redirects the interruption to a new attempt started with the interruption's action
-//! (`run_dm_provider`). The GM's first tool call then waits for a player choice: the loop flushes
-//! the attempt's prose and completes it at once, with no TALK left and no new action bound
-//! (`DmEvents`, `ActionExecution::AwaitingChoice`). The completion resolves the interruption by
-//! its action's last event. Python's store refused that database on the next open.
+//! The owner calls are the session loop's on that path. A GM turn commits an action and the player
+//! stops it (an interruption naming that action). The player sends new input, which redirects the
+//! interruption to a new attempt started with the interruption's action (`run_dm_provider`). The
+//! GM's first tool call then waits for a player choice: the loop flushes the attempt's prose and
+//! completes it at once, with no TALK left and no new action bound (`DmEvents`,
+//! `ActionExecution::AwaitingChoice`). The completion resolves the interruption by its action's
+//! last event. 0.4.1's store refused that database on the next open.
 //!
 //! The base is the narration attempt vectors' database: campaign `campaign`, TURN `turn`, GM
 //! session `gm`, and a synthetic `move_unit` tool that commits.

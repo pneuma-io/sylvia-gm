@@ -1,5 +1,4 @@
-//! `builder/_workspace_files.py`: reject stale Builder file mutations across chats in the
-//! application owner process.
+//! Reject stale Builder file mutations across chats in the application owner process.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -7,15 +6,12 @@ use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
 use sylvia_domain::error::{DomainError, DomainResult};
 
-/// `MISSING_VERSION`.
 pub const MISSING_VERSION: &str = "missing";
 
-/// All Builder chats run in one owner process; compare-and-replace is serialized there
-/// (`_MUTATION_LOCK`).
+/// All Builder chats run in one owner process; compare-and-replace is serialized there.
 static MUTATION_LOCK: Mutex<()> = Mutex::new(());
 
-/// `StaleWorkspaceFileError` (a `ValueError`): the file no longer matches the version the Builder
-/// used for its edit.
+/// The file does not match the version the Builder used for its edit.
 fn stale() -> DomainError {
     DomainError::Diagnosed {
         error_type: "StaleWorkspaceFileError",
@@ -42,12 +38,12 @@ fn literal_match(matches: usize) -> DomainError {
     }
 }
 
-/// An `OSError` Python lets through (the owner's internal error), as its class and `str()` in
-/// CPython's `[Errno N] strerror: 'path'` form for the common kinds; other kinds keep the
+/// A file system error passed through (the owner's internal error), as its class and text in the
+/// `[Errno N] strerror: 'path'` form 0.4.1 wrote for the common kinds; other kinds keep the
 /// platform's own text.
 pub(crate) fn os_error(error: &std::io::Error, path: &Path) -> DomainError {
-    // CPython's file open maps a Windows sharing or lock violation (another program holds the
-    // file open) to `EACCES`: `PermissionError: [Errno 13] Permission denied`.
+    // A Windows sharing or lock violation (another program holds the file open) is `EACCES`:
+    // `PermissionError: [Errno 13] Permission denied`.
     if cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)) {
         let name = sylvia_base::text::repr(&path.display().to_string());
         return DomainError::uncaught("PermissionError", format!("[Errno 13] Permission denied: {name}"));
@@ -64,9 +60,8 @@ pub(crate) fn os_error(error: &std::io::Error, path: &Path) -> DomainError {
     DomainError::uncaught(class, format!("[Errno {errno}] {text}: {name}"))
 }
 
-/// The `OSError` from `Path.mkdir`. On Windows `os.mkdir` reports the Win32 error, so Python
-/// prints `[WinError N] message: 'path'` (the system message without its final period); other
-/// platforms print the errno form.
+/// A folder creation error. On Windows it is `[WinError N] message: 'path'` (the system message
+/// without its final period); other platforms use the errno form.
 fn mkdir_error(error: &std::io::Error, path: &Path) -> DomainError {
     #[cfg(windows)]
     if let Some(code) = error.raw_os_error() {
@@ -85,13 +80,12 @@ fn mkdir_error(error: &std::io::Error, path: &Path) -> DomainError {
     os_error(error, path)
 }
 
-/// `content_version(content)`: the exact bytes read or written, line endings included.
+/// The exact bytes read or written, line endings included.
 pub fn content_version(content: &[u8]) -> String {
     sha256_hex(content)
 }
 
-/// `_check_version(path, expected_version)`: require an observed version for existing files and
-/// detect competing creations.
+/// Require an observed version for existing files and detect competing creations.
 fn check_version(path: &Path, expected_version: Option<&str>) -> DomainResult<()> {
     let current = match std::fs::read(path) {
         Ok(data) => content_version(&data),
@@ -152,8 +146,8 @@ fn find(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
     haystack[from..].windows(needle.len()).position(|window| window == needle).map(|at| at + from)
 }
 
-/// `write_text(path, content, expected_version)`: save atomically only if the current file still
-/// matches the Builder's observation. Returns the new version.
+/// Save atomically only if the current file still matches the Builder's observation. Returns the
+/// new version.
 pub fn write_text(path: &Path, content: &str, expected_version: Option<&str>) -> DomainResult<String> {
     let data = content.as_bytes();
     let _guard = MUTATION_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -165,8 +159,8 @@ pub fn write_text(path: &Path, content: &str, expected_version: Option<&str>) ->
     Ok(content_version(data))
 }
 
-/// `edit_text(path, old_text, new_text, expected_version)`: replace one unique UTF-8 literal
-/// atomically, keeping every other byte. Returns the new version and the new text's byte count.
+/// Replace one unique UTF-8 literal atomically, keeping every other byte. Returns the new version
+/// and the new text's byte count.
 pub fn edit_text(
     path: &Path,
     old_text: &str,
@@ -193,7 +187,7 @@ pub fn edit_text(
     Ok((content_version(&edited), new_data.len()))
 }
 
-/// `delete_file(path, expected_version)`: delete only the file version the Builder read.
+/// Delete only the file version the Builder read.
 pub fn delete_file(path: &Path, expected_version: Option<&str>) -> DomainResult<()> {
     let _guard = MUTATION_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     check_version(path, expected_version)?;
@@ -243,7 +237,7 @@ mod tests {
         assert!(!path.exists());
         let leftovers: Vec<_> = std::fs::read_dir(path.parent().unwrap()).unwrap().collect();
         assert!(leftovers.is_empty(), "no temporary file is left behind");
-        // Python's `data.find(old, start + 1)` counts an overlapping second occurrence.
+        // A second occurrence that overlaps the first counts.
         let overlap = root.join("overlap.txt");
         let version = write_text(&overlap, "aaa", None).unwrap();
         assert_eq!(

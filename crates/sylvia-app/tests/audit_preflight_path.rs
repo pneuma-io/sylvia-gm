@@ -1,9 +1,7 @@
-//! `spatial_preview::project_preflight_path` against Python (lane 1 test audit, P10:
-//! `tests/vectors/audit_preflight_path_vectors.json`, written by
-//! `generate_audit_preflight_path_vectors.py` from `tests/test_srd_movement_preview_route.py`'s
-//! own routes): a route at the 1,024-point bound keeps only the drawing's closed public fields;
-//! 1,025 points, a non-finite or out-of-bounds point, a truncated or unfound route and an invalid
-//! cost are refused. Python's `ValueError` is Rust's `Unavailable`.
+//! `spatial_preview::project_preflight_path` against 0.4.1: a route at the 1,024-point bound keeps
+//! only the drawing's closed public fields; 1,025 points, a non-finite or out-of-bounds point, a
+//! truncated or unfound route and an invalid cost are refused. 0.4.1's value error is
+//! Rust's `Unavailable`.
 //!
 //! A non-finite number (`{"$float": ...}` in the vectors) cannot be a JSON value in Rust, so it
 //! reaches `project_preflight_path` as what the owner would hold for it: no number (`null`).

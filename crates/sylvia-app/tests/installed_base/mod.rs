@@ -1,7 +1,6 @@
-//! A base built at test time instead of committed, the Rust half of
-//! `tests/vectors/installed_base.py`: `sylvia-store`'s small fresh profile, a bundled package
-//! installed through the ported `install_package_archive` (each table's digest checked against
-//! the one Python recorded after its own install), then the rows the generator's setup wrote.
+//! A base built at test time instead of committed: `sylvia-store`'s small fresh profile, a bundled
+//! package installed through `install_package_archive` (each table's digest checked against the
+//! one 0.4.1 recorded after its own install), then the rows the recording's setup wrote.
 //!
 //! A test that uses it (`mod installed_base;`):
 //! 1. [`seed_copy`] to a work folder;
@@ -11,9 +10,8 @@
 //! 5. reopens the store and replays its steps;
 //! 6. [`changed_tables_differ`] against the recorded final tables and the base.
 //!
-//! The digest is the module documentation's in `installed_base.py`: per table, the SHA-256 of
-//! its name, row count and rows sorted by their encoding (each value a type tag, an 8-byte
-//! big-endian length and its bytes).
+//! The digest, per table, is the SHA-256 of its name, row count and rows sorted by their encoding
+//! (each value a type tag, an 8-byte big-endian length and its bytes).
 
 #![allow(dead_code)]
 
@@ -37,8 +35,8 @@ pub fn seed_copy(path: &Path) {
     std::fs::write(path, bytes).unwrap();
 }
 
-/// The archive installed through the ported `install_package_archive`, as the generator's
-/// Python owner installed it.
+/// The archive installed through the ported `install_package_archive`, as the generator's 0.4.1
+/// owner installed it.
 pub async fn install(store: &StoreHandle, archive: Vec<u8>, install_id: &str) {
     let install_id = install_id.to_owned();
     store
@@ -215,8 +213,8 @@ pub fn write_rows(path: &Path, recorded: &JsonMap) {
     }
 }
 
-/// Each table that ends differently from Python: a recorded table must hold Python's final rows,
-/// and every other table must end as the base has it.
+/// Each table that ends differently from 0.4.1: a recorded table must hold 0.4.1's final rows, and
+/// every other table must end as the base has it.
 pub fn changed_tables_differ(database: &Path, base: &Path, recorded: &JsonMap) -> Vec<String> {
     let (ours, base_rows) = (sorted_rows(database), sorted_rows(base));
     let mut failures = Vec::new();

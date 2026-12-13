@@ -1,5 +1,4 @@
-//! `application/plan_network_admission.py`: check present Plan network graphs against their
-//! renderer shape and declared tactical maps.
+//! Check present Plan network graphs against their renderer shape and declared tactical maps.
 
 use crate::network_graph::project_network_graph;
 use crate::plan_spatial_admission::{is_map_renderer, resolve, source_of, state_source_path};
@@ -12,7 +11,7 @@ use sylvia_domain::json_read::member;
 use sylvia_domain::package_library::SurfaceDeclaration;
 use sylvia_domain::value_ops::py_unhashable;
 
-/// `_reject(path, message)`: authoring locations and fixed explanations, never private values.
+/// Authoring locations and fixed explanations, never private values.
 fn reject(path: &str, message: &str) -> DomainError {
     ContentShapeError::new(vec![RulesetDiagnostic {
         code: "plan_network_graph_invalid".into(),
@@ -26,8 +25,7 @@ fn reject(path: &str, message: &str) -> DomainError {
     .into()
 }
 
-/// `_reveal_records(value, path, maximum)`: validate future-visible records in the local copy,
-/// marking each visible.
+/// Validate future-visible records in the local copy, marking each visible.
 fn reveal_records(value: Option<&mut Json>, path: &str, maximum: usize) -> DomainResult<()> {
     let Some(Json::Object(records)) = value else {
         return Err(reject(path, "Network records must be a bounded object."));
@@ -56,7 +54,7 @@ fn keys(graph: &JsonMap, field: &str) -> Vec<String> {
     graph.get(field).and_then(Json::as_object).map(|map| map.keys().cloned().collect()).unwrap_or_default()
 }
 
-/// `key in mapping` for a JSON value against text keys; Python hashes it first.
+/// Whether a JSON value is one of the text keys; a list or object is a type error.
 fn text_member(value: &Json, members: impl IntoIterator<Item = impl AsRef<str>>) -> DomainResult<bool> {
     match value {
         Json::Array(_) | Json::Object(_) => Err(py_unhashable(value)),
@@ -67,8 +65,7 @@ fn text_member(value: &Json, members: impl IntoIterator<Item = impl AsRef<str>>)
 
 type Maps = Vec<(String, Option<BTreeSet<String>>)>;
 
-/// `_validate_graph(value, path, maps)`: the closed renderer shape, then references, before any
-/// visibility filtering.
+/// The closed renderer shape, then references, before any visibility filtering.
 fn validate_graph(value: &Json, path: &str, maps: &Maps) -> DomainResult<()> {
     let Json::Object(original) = value else {
         return Err(reject(path, "Network graph source must be an object."));
@@ -143,8 +140,7 @@ fn validate_graph(value: &Json, path: &str, maps: &Maps) -> DomainResult<()> {
     Ok(())
 }
 
-/// `validate_plan_networks(payload, surfaces)`: check present Plan graphs; absent state can still
-/// be created by ordinary runtime tools.
+/// Check present Plan graphs; absent state can still be created by ordinary runtime tools.
 pub fn validate_plan_networks(payload: &JsonMap, surfaces: &[SurfaceDeclaration]) -> DomainResult<()> {
     let (state, paths) = plan_state(payload);
     let mut maps: Maps = Vec::new();

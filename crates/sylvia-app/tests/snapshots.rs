@@ -1,10 +1,9 @@
-//! Campaign snapshots against Python (`tests/vectors/snapshots/snapshot_runs.json`, written by
-//! `generate_snapshot_runs.py`): every campaign of eight Python-made profiles read with
-//! `snapshot`, `model_context_snapshot` and six display queries, plus a missing campaign. Each
-//! read must be Python's value field for field, in Python's order, or Python's refusal. The two
-//! Riichi campaigns of the participant profile declare engine-private state and a decision
-//! scope, so their `model_context_snapshot` hides that state and projects the boundary through
-//! lane 2's `decision_scope`, as Python does.
+//! Campaign snapshots against 0.4.1: every campaign of eight recorded profiles read with
+//! `snapshot`, `model_context_snapshot` and six display queries, plus a missing campaign. Each read
+//! must be 0.4.1's value field for field, in 0.4.1's order, or 0.4.1's refusal. The two Riichi
+//! campaigns of the participant profile declare engine-private state and a decision scope, so their
+//! `model_context_snapshot` hides that state and projects the boundary through `decision_scope`,
+//! as 0.4.1 does.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -95,7 +94,7 @@ fn lock(lock: &PackageLock) -> Json {
 }
 
 fn participant(participant: &Participant) -> Json {
-    // Python reads an adapted participant at schema 12 as `ParticipantArtifact`.
+    // 0.4.1 reads an adapted participant at schema 12 as `ParticipantArtifact`.
     let class = if participant.adaptation_id().is_some() { "ParticipantArtifact" } else { "Participant" };
     object(
         class,
@@ -325,7 +324,7 @@ async fn snapshots_match_python() {
             }
         };
         let want = &run["outcome"];
-        // As text: object equality ignores key order, and Python's order is part of the value.
+        // As text: object equality ignores key order, and 0.4.1's order is part of the value.
         let (got_text, want_text) = (got.to_string(), want.to_string());
         if got_text != want_text {
             failures.push(format!(

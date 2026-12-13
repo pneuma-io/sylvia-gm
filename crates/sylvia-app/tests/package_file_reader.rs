@@ -1,5 +1,5 @@
 //! `PackageFileReader` (one connection for many package file reads) answers exactly as
-//! `AuthorityStore::package_file_bytes` (a connection for each read, as Python's): on the bundled
+//! `AuthorityStore::package_file_bytes` (a connection for each read, as 0.4.1's): on the bundled
 //! Rift closure installed through `installed_base`, every installed file is read both ways, and
 //! then the refusals are compared too: a missing path, a file over its byte bound, a negative
 //! bound, a corrupted chunk and a missing chunk.

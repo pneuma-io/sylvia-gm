@@ -1,6 +1,4 @@
-//! Compare sylvia-app::package_runtime's catalog-facing tool helpers with the frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_catalog_tool_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia-app::package_runtime's catalog-facing tool helpers with 0.4.1's recorded answers.
 
 use serde_json::{json, Value as Json};
 use sylvia_app::package_runtime::{

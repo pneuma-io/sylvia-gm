@@ -1,11 +1,9 @@
-//! `application/character_profiles.py`: validate and retain immutable, setting-independent
-//! character sources.
+//! Validate and retain immutable, setting-independent character sources.
 //!
-//! Reading follows `json.loads(..., object_pairs_hook=<refuse duplicates>,
-//! parse_constant=<refuse NaN/Infinity>)` through [`json::loads_hooked`], then Python's
-//! depth-and-finiteness walk in its own order. Nesting of 128 levels or more is refused by the
-//! declared limit (`docs/rust-port/differences.md` row 4) with the walk's own depth correction;
-//! an integer beyond 64 bits or a lone surrogate (rows 1 and 3) with the malformed-JSON one.
+//! Reading refuses duplicate members and NaN or Infinity through `json::loads_hooked`, then
+//! walks depth and finiteness in a fixed order. Nesting of 128 levels or more is refused by the
+//! declared limit with the walk's own depth correction; an integer beyond 64 bits or a lone
+//! surrogate with the malformed-JSON one (`docs/rust-port/differences.md`).
 
 use crate::reusable_library_deletion::{
     is_link_or_reparse, lexists, validate_owned_files, validated_library_entry,
@@ -23,32 +21,29 @@ use sylvia_domain::content::{validate_content_shape, ContentShapeError};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 
-/// `MAX_PROFILE_BYTES`.
 pub const MAX_PROFILE_BYTES: usize = 256 * 1024;
 const LIBRARY: &str = "character-profiles";
 const FILES: [&str; 2] = ["profile.json", "record.json"];
 const RECORD_FORMAT_ID: &str = "sylvia-gm-character-profile-record";
-/// `_LOCK`: one save at a time in the owner process.
+/// One save at a time in the owner process.
 static LOCK: Mutex<()> = Mutex::new(());
 
 fn lower_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// `PROFILE_ID.fullmatch(text)`: `character-profile-[0-9a-f]{24}-[0-9a-f]{16}`.
+/// Whether `text` is `character-profile-`, 24 lowercase hex digits, `-` and 16 more.
 pub fn is_profile_id(text: &str) -> bool {
     text.strip_prefix("character-profile-")
         .and_then(|rest| rest.split_once('-'))
         .is_some_and(|(operation, digest)| lower_hex(operation, 24) && lower_hex(digest, 16))
 }
 
-/// `_SHA256.fullmatch(text)`.
 fn is_sha256(text: &str) -> bool {
     lower_hex(text, 64)
 }
 
-/// `_profile_error(code, message, path)`: Builder's procedural corrections through the shared
-/// diagnostic channel.
+/// Builder's procedural corrections through the shared diagnostic channel.
 fn profile_error(code: &str, message: &str, path: &str) -> DomainError {
     ContentShapeError::new(vec![RulesetDiagnostic {
         code: code.into(),
@@ -139,7 +134,7 @@ fn shape(text: &[u8], index: &mut usize) -> Shape {
     }
 }
 
-/// Python's walk: a stack popped from the end, children pushed in order; depth is checked
+/// The shape walk: a stack popped from the end, children pushed in order; depth is checked
 /// before finiteness on each item.
 fn walk_shape(root: &Shape) -> DomainResult<()> {
     let mut pending = vec![(root, 0usize)];
@@ -174,12 +169,12 @@ fn deeper_than_32(value: &Json) -> bool {
     false
 }
 
-/// `_parse(source)` for `character_card_import`: the same bounded, unique-member JSON read.
+/// The same bounded, unique-member JSON read, for `character_card_import`.
 pub(crate) fn parse_profile_json(data: &[u8]) -> DomainResult<Json> {
     parse(data)
 }
 
-/// `_parse(source)`: bound both decoding and recursive JSON before structural validation.
+/// Bound both decoding and recursive JSON before structural validation.
 fn parse(data: &[u8]) -> DomainResult<Json> {
     if data.is_empty() || data.len() > MAX_PROFILE_BYTES {
         return Err(profile_error(
@@ -206,7 +201,7 @@ fn parse(data: &[u8]) -> DomainResult<Json> {
             ))
         }
         Err(HookFailure::Constant(_) | HookFailure::Duplicate(_)) => return Err(malformed()),
-        // Row 4: Python reads the nesting and its walk refuses the depth.
+        // Too deep: the walk's own depth refusal.
         Err(HookFailure::Unsupported(error)) if error.message == "Invalid JSON: recursion limit exceeded" => {
             return Err(depth_error())
         }
@@ -220,7 +215,7 @@ fn parse(data: &[u8]) -> DomainResult<Json> {
     Ok(hooked.value)
 }
 
-/// `type(value) is int and value == expected`.
+/// A JSON integer (never a bool or float) equal to `expected`.
 fn is_int(value: Option<&Json>, expected: i64) -> bool {
     matches!(value, Some(Json::Number(number)) if number.as_i64() == Some(expected))
 }
@@ -288,8 +283,7 @@ fn validate_v2(value: &Json) -> DomainResult<()> {
     Ok(())
 }
 
-/// `validate_character_profile(source)`: the same published definition for checks, saves and
-/// retained-source reads. Python's `str` sources reach it here as their UTF-8 bytes.
+/// The same published definition for checks, saves and retained-source reads.
 pub fn validate_character_profile(source: &[u8]) -> DomainResult<Json> {
     let value = parse(source)?;
     let v2 = value.is_object() && is_int(value.get("format_version"), 2);
@@ -317,7 +311,6 @@ pub struct CharacterProfile {
 }
 
 impl CharacterProfile {
-    /// `provenance()`.
     pub fn provenance(&self) -> Json {
         serde_json::json!({
             "artifact_id": self.artifact_id,
@@ -326,7 +319,6 @@ impl CharacterProfile {
         })
     }
 
-    /// `snapshot()`.
     pub fn snapshot(&self) -> Json {
         serde_json::json!({
             "artifact_id": self.artifact_id,
@@ -335,7 +327,6 @@ impl CharacterProfile {
         })
     }
 
-    /// `catalog_payload()`.
     pub fn catalog_payload(&self) -> Json {
         serde_json::json!({
             "kind": "character_profile",
@@ -356,8 +347,7 @@ fn has_exactly(map: &JsonMap, expected: &[&str]) -> bool {
     map.len() == expected.len() && expected.iter().all(|key| map.contains_key(*key))
 }
 
-/// `profile_from_snapshot(value)`: verify retained bytes without depending on a still-present
-/// library source.
+/// Verify retained bytes without depending on a still-present library source.
 pub fn profile_from_snapshot(value: &Json) -> DomainResult<CharacterProfile> {
     let Some(map) =
         value.as_object().filter(|map| has_exactly(map, &["artifact_id", "content_sha256", "profile"]))
@@ -381,8 +371,7 @@ pub fn profile_from_snapshot(value: &Json) -> DomainResult<CharacterProfile> {
     Ok(CharacterProfile { artifact_id: artifact_id.into(), content_sha256: digest.into(), profile })
 }
 
-/// `validate_source_profile(value)`: check stored provenance without requiring an upstream
-/// artifact to exist.
+/// Check stored provenance without requiring an upstream artifact to exist.
 pub fn validate_source_profile(value: &Json) -> DomainResult<Option<JsonMap>> {
     if value.is_null() {
         return Ok(None);
@@ -411,7 +400,7 @@ pub fn validate_source_profile(value: &Json) -> DomainResult<Option<JsonMap>> {
     Ok(Some(map.clone()))
 }
 
-/// `_read(path)`: at most one byte past the limit.
+/// At most one byte past the limit.
 fn read(path: &Path) -> DomainResult<Vec<u8>> {
     let mut data = Vec::new();
     std::fs::File::open(path)
@@ -420,7 +409,7 @@ fn read(path: &Path) -> DomainResult<Vec<u8>> {
     Ok(data)
 }
 
-/// `_root(storage_root)`: reject linked roots before traversing or writing owner-local content.
+/// Reject linked roots before traversing or writing owner-local content.
 fn library_root(storage_root: &Path) -> DomainResult<PathBuf> {
     let root = storage_root.join(LIBRARY);
     if lexists(&root) && (is_link_or_reparse(&root)? || !root.is_dir()) {
@@ -429,8 +418,7 @@ fn library_root(storage_root: &Path) -> DomainResult<PathBuf> {
     Ok(root)
 }
 
-/// `load_character_profile(storage_root, artifact_id, expected_content_sha256)`: load only an
-/// exact, safe library entry and verify all retained bytes.
+/// Load only an exact, safe library entry and verify all retained bytes.
 pub fn load_character_profile(
     storage_root: &Path,
     artifact_id: &str,
@@ -474,7 +462,7 @@ pub fn load_character_profile(
     Ok(source)
 }
 
-/// `tempfile.mkdtemp(prefix=..., dir=...)`'s name: eight characters from `_RandomNameSequence`.
+/// A temporary folder name: the prefix and eight random characters.
 fn temporary_name(prefix: &str, attempt: u32) -> String {
     const CHARACTERS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789_";
     let mut seed = std::time::SystemTime::now()
@@ -529,8 +517,7 @@ fn publish(
     result.and(cleanup)
 }
 
-/// `save_character_profile(storage_root, operation_id=..., source=...)`: publish a complete
-/// immutable entry atomically; exact retries reuse it.
+/// Publish a complete immutable entry atomically; exact retries reuse it.
 pub fn save_character_profile(
     storage_root: &Path,
     operation_id: &str,
@@ -582,8 +569,7 @@ fn reported_in_catalog(error: &DomainError) -> bool {
         )
 }
 
-/// `character_profile_catalog(storage_root, on_invalid=...)`: keep good entries discoverable
-/// while reporting unsafe or malformed sources.
+/// Keep good entries discoverable while reporting unsafe or malformed sources.
 pub fn character_profile_catalog(
     storage_root: &Path,
     on_invalid: &mut dyn FnMut(&str, &DomainError),
@@ -618,8 +604,7 @@ pub fn character_profile_catalog(
 mod tests {
     use super::*;
 
-    /// `tests/test_character_profiles.py::test_failed_save_never_exposes_partial_entry`: a save
-    /// whose final rename fails leaves no entry in the library and no staging folder behind.
+    /// A save whose final rename fails leaves no entry in the library and no staging folder behind.
     #[test]
     fn a_failed_publish_leaves_no_partial_entry() {
         let storage = std::env::temp_dir().join(format!("sylvia-profile-publish-{}", std::process::id()));

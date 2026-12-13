@@ -1,6 +1,5 @@
-//! A player's ending button against Python (`tests/vectors/ending_choice/ending_choice_runs.json`,
-//! written by `generate_ending_choice_runs.py`): two scenarios, each on its own base, every step of
-//! Python's `campaign_ending_choice_text` replayed through
+//! A player's ending button against 0.4.1: two scenarios, each on its own base, every step of
+//! 0.4.1's `campaign_ending_choice_text` replayed through
 //! `sylvia_app::authority::narration_attempts::campaign_ending_choice_text`, each answer compared
 //! with `json_difference`, then the final database row for row.
 

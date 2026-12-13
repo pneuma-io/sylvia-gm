@@ -1,8 +1,7 @@
-//! Action sequences on the authority against Python's real owner
-//! (`tests/vectors/sequence_owner/sequence_owner_runs.json`, written by
-//! `generate_sequence_owner_runs.py`): lane 2's `sylvia_app::action_sequences` run on
-//! `AuthoritySequences`, each answer compared with `json_difference` (interruption identities by
-//! order of appearance), then the final database row for row.
+//! Action sequences on the authority against 0.4.1's real owner: `sylvia_app::action_sequences`
+//! run on `AuthoritySequences`, each answer compared with
+//! `json_difference` (interruption identities by order of appearance), then the final database row
+//! for row.
 //!
 //! The agent execution with the GM session's work held, while a narration attempt is open, binds
 //! the attempt to the action it committed inside the held narration lock: the nested

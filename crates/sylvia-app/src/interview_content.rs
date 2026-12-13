@@ -1,11 +1,10 @@
-//! `application/interview_content.py`: resolve the Interview's questions from the selected
-//! Plan's saved world and rules.
+//! Resolve the Interview's questions from the selected Plan's saved world and rules.
 //!
 //! The owner is builder_references' [`ReferenceOwner`] (`LibraryOwner`'s reads plus
 //! `install_package_archive`), which `AuthorityStore` implements: a saved Plan is validated
 //! against its retained packages through those reads, and a bundled snapshot is installed with it.
-//! A candidate the owner does not hold is `CommandRejected` with the code `candidate_unavailable`,
-//! as Python's owner raises it.
+//! A candidate the owner does not hold is a `CommandRejected` refusal, code
+//! `candidate_unavailable`, as the owner raises it.
 
 use crate::builder_references::{DomainOwner, OwnerError, ReferenceOwner};
 use crate::bundled_packages::BundledPackages;
@@ -21,10 +20,9 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{member, optional_member, python_text};
 use sylvia_domain::package_library::{campaign_setting_entries, PackageCandidate};
 
-/// `launch_compatibility.ARCHIVED_RULESET_IDS`.
+/// The archived Ruleset ids.
 pub const ARCHIVED_RULESET_IDS: [&str; 1] = ["wotc.srd.5.2.1"];
 
-/// `InterviewContent`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InterviewContent {
     pub candidate: Option<PackageCandidate>,
@@ -32,7 +30,6 @@ pub struct InterviewContent {
     pub plan_contribution: Option<Json>,
 }
 
-/// `launch_compatibility.require_active_ruleset(package_id)`.
 pub fn require_active_ruleset(package_id: &str) -> DomainResult<()> {
     if ARCHIVED_RULESET_IDS.contains(&package_id) {
         return Err(DomainError::command_rejected_with(
@@ -44,8 +41,7 @@ pub fn require_active_ruleset(package_id: &str) -> DomainResult<()> {
     Ok(())
 }
 
-/// `selections.get(name, {}).get(key)`, with Python's `AttributeError` for an answer that is not
-/// a mapping.
+/// An answer's field; an attribute error for an answer that is not a mapping.
 fn answer<'a>(selections: &'a Json, name: &str, key: &str) -> DomainResult<Option<&'a Json>> {
     let empty = Json::Object(Default::default());
     match optional_member(selections, name)? {
@@ -68,13 +64,11 @@ fn has_setting(candidate: &PackageCandidate, setting_id: &str) -> bool {
     campaign_setting_entries(candidate.package_lock()).iter().any(|entry| entry.package_id() == setting_id)
 }
 
-/// `owner.install_package_archive(io.BytesIO(snapshot), install_id=f"interview-snapshot-...")`.
 fn install_snapshot<O: ReferenceOwner>(owner: &O, snapshot: &[u8]) -> Result<PackageCandidate, O::Error> {
     owner.install_package_archive(snapshot, &format!("interview-snapshot-{}", &sha256_hex(snapshot)[..24]))
 }
 
-/// `resolve_interview_content(owner, storage_root, selections)`: prefer contained Plan bytes,
-/// then the exact selected Setting, then the source Ruleset.
+/// Prefer contained Plan bytes, then the exact selected Setting, then the source Ruleset.
 pub fn resolve_interview_content<O: ReferenceOwner>(
     owner: &O,
     bundled: &BundledPackages,

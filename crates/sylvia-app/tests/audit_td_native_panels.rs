@@ -1,12 +1,9 @@
-//! TD native panel controls against Python (lane 1 test audit, P9:
-//! `tests/vectors/audit_td_native_panels/runs.json`, written by
-//! `generate_audit_td_native_panel_runs.py` on the public, cleaned fixture
-//! `tests/fixtures/td-native-panels-0.1.6`): the character panel's crouch, stand and reload controls
+//! TD native panel controls against 0.4.1: the character panel's crouch, stand and reload controls
 //! previewed, executed with their confirmation and retried exactly, an enemy selection refused, and
 //! the map's fire control against authored low edges from the protected and the open side. Each
-//! scenario's base is Python's; every step goes through
-//! `sylvia_app::authority::direct_actions::player_action` and must answer as Python did, and the
-//! final database must be Python's, row for row. The replay is `panel_action.rs`'s.
+//! scenario's base is 0.4.1's; every step goes through
+//! `sylvia_app::authority::direct_actions::player_action` and must answer as 0.4.1 did, and the
+//! final database must be 0.4.1's, row for row. The replay is `panel_action.rs`'s.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -130,7 +127,7 @@ async fn step(handle: &StoreHandle, owner_id: &str, request_json: &Json) -> Json
     }
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing a database with 0.4.1's.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection

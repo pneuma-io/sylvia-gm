@@ -1,13 +1,10 @@
-//! `application/import_repair.py`: Builder's format repair of a failed import.
+//! Builder's format repair of a failed import.
 //!
 //! - Inspection: whether a failed selection is a safely readable archive Builder can repair, and
-//!   its bounded diagnostics (`inspect_repair_source` with `_read_selected_source`,
-//!   `_folded_portable_name`, `_read_safe_zip`, `_diagnostic`, `_plan_identity`, `_json_object`
-//!   and `_validate_plan_source`).
+//!   its bounded diagnostics (`inspect_repair_source`).
 //! - Staging: one editable copy under the chat's `repair-draft` (`stage_repair_copy`).
 //! - Materializing: the edited draft read back, bounded, and admitted as packages or as a whole
-//!   Plan with its snapshot, without publishing (`materialize_repair_draft` with
-//!   `_read_draft_files`, `_package_drafts`, `_materialize_packages` and `_plan_result`).
+//!   Plan with its snapshot, without publishing (`materialize_repair_draft`).
 
 use crate::bundled_packages::BundledPackages;
 use crate::package_library::validate_admitted_package_runtimes;
@@ -44,17 +41,13 @@ use sylvia_domain::package_library::{
 use sylvia_domain::{DomainError, DomainResult};
 use unicode_normalization::UnicodeNormalization;
 
-/// `_SOURCE_BYTE_LIMIT`: the larger of a Plan bundle and 64 MiB.
+/// The larger of a Plan bundle and 64 MiB.
 const SOURCE_BYTE_LIMIT: usize =
     if PLAN_BUNDLE_BYTE_LIMIT > 64 * 1024 * 1024 { PLAN_BUNDLE_BYTE_LIMIT } else { 64 * 1024 * 1024 };
-/// `_EXPANDED_BYTE_LIMIT`.
 const EXPANDED_BYTE_LIMIT: u64 = 128 * 1024 * 1024;
-/// `_MEMBER_BYTE_LIMIT`.
 const MEMBER_BYTE_LIMIT: u64 = 64 * 1024 * 1024;
-/// `_MEMBER_COUNT_LIMIT`.
 const MEMBER_COUNT_LIMIT: usize = 4096;
 
-/// `RepairKind`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RepairKind {
     Package,
@@ -84,7 +77,7 @@ fn os_error(error: &std::io::Error, path: &Path) -> DomainError {
     crate::workspace_files::os_error(error, path)
 }
 
-/// `_read_selected_source(source_path)`: one regular file, hard-bounded, and its digest.
+/// One regular file, hard-bounded, and its digest.
 fn read_selected_source(path: &Path) -> DomainResult<(String, Vec<u8>)> {
     let is_link = std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink());
     if is_link || !path.is_file() {
@@ -103,7 +96,7 @@ fn read_selected_source(path: &Path) -> DomainResult<(String, Vec<u8>)> {
     Ok((sha256_hex(&data), data))
 }
 
-/// `_folded_portable_name(name)`: a portable, NFC name, case-folded for alias checks.
+/// A portable, NFC name, case-folded for alias checks.
 fn folded_portable_name(name: &str) -> DomainResult<String> {
     if validate_portable_path(name).is_err() {
         return Err(DomainError::value("Archive member path is unsafe or non-portable"));
@@ -114,9 +107,8 @@ fn folded_portable_name(name: &str) -> DomainResult<String> {
     Ok(text::casefold(name))
 }
 
-/// `_read_safe_zip(data, source_sha256=...)`: bounded regular members read into memory, never
-/// extracted. A file that is not a readable ZIP is a `ValueError`; a damaged member keeps the
-/// `zipfile` class Python raises while reading it.
+/// Bounded regular members read into memory, never extracted. A file that is not a readable ZIP is
+/// a value error; a damaged member keeps its ZIP error class.
 fn read_safe_zip(data: &[u8]) -> DomainResult<BTreeMap<String, Vec<u8>>> {
     let unreadable = |error: DomainError| match error.python_class() {
         "OSError" | "BadZipFile" => DomainError::value("Repair source is not a readable ZIP archive"),
@@ -159,7 +151,7 @@ fn read_safe_zip(data: &[u8]) -> DomainResult<BTreeMap<String, Vec<u8>>> {
     Ok(files)
 }
 
-/// `_diagnostic(error, file_name=...)`: the error's own diagnostics, else one built from its text.
+/// The error's own diagnostics, else one built from its text.
 fn diagnostic(error: &DomainError, file_name: &str) -> Vec<RulesetDiagnostic> {
     let diagnostics = error.diagnostics();
     if !diagnostics.is_empty() {
@@ -177,7 +169,7 @@ fn diagnostic(error: &DomainError, file_name: &str) -> Vec<RulesetDiagnostic> {
     }]
 }
 
-/// `_json_object(value, label=...)`: unique members, an object.
+/// Unique members, an object.
 pub(crate) fn json_object(value: &[u8], label: &str) -> DomainResult<JsonMap> {
     let invalid = || DomainError::value(format!("{label} JSON is invalid"));
     let text = std::str::from_utf8(value).map_err(|_| invalid())?;
@@ -196,14 +188,14 @@ pub(crate) fn json_object(value: &[u8], label: &str) -> DomainResult<JsonMap> {
     }
 }
 
-/// `_plan_identity(files)`: the record's artifact identity, when it can be read.
+/// The record's artifact identity, when it can be read.
 fn plan_identity(files: &BTreeMap<String, Vec<u8>>) -> Option<String> {
     let raw = files.get("record.json").filter(|raw| raw.len() <= 64 * 1024)?;
     let value = json_object(raw, "Campaign Plan record").ok()?;
     value.get("artifact_id").and_then(Json::as_str).map(str::to_owned)
 }
 
-/// `_zip_info(name)`: a deflated regular member at the fixed timestamp.
+/// A deflated regular member at the fixed timestamp.
 pub(crate) fn zip_member(name: &str) -> ZipMember {
     ZipMember {
         filename: name.to_owned(),
@@ -214,7 +206,7 @@ pub(crate) fn zip_member(name: &str) -> ZipMember {
     }
 }
 
-/// `_validate_plan_source(files)`: the complete Plan loader, run in a disposable library.
+/// The complete Plan loader, run in a disposable library.
 fn validate_plan_source(files: &BTreeMap<String, Vec<u8>>, bundled: &BundledPackages) -> DomainResult<()> {
     let mut writer = ZipWriter::new();
     for (name, value) in files {
@@ -233,8 +225,8 @@ fn validate_plan_source(files: &BTreeMap<String, Vec<u8>>, bundled: &BundledPack
     load_reusable_campaign_plan(&temporary.path, &identity, None, bundled).map(drop)
 }
 
-/// The errors `inspect_repair_source` reports as the source's diagnostics:
-/// `except (CommandRejected, KeyError, OSError, UnicodeError, ValueError)`.
+/// The errors [`inspect_repair_source`] reports as the source's diagnostics: refusals, key, file
+/// system, Unicode and value errors.
 fn repairable(error: &DomainError) -> bool {
     let class = error.python_class();
     error.is_value_error()
@@ -261,8 +253,8 @@ fn repairable(error: &DomainError) -> bool {
         )
 }
 
-/// `inspect_repair_source(source_path)`: confirm the archive is safe and return its bounded
-/// format diagnostics without staging a copy. A source that is already valid is a `ValueError`.
+/// Confirm the archive is safe and return its bounded format diagnostics without staging a copy. A
+/// source that is already valid is a `ValueError`.
 pub fn inspect_repair_source(
     source_path: &Path,
     bundled: &BundledPackages,
@@ -311,9 +303,7 @@ pub fn inspect_repair_source(
 
 // ── Staging the editable copy ───────────────────────────────────────────────────────────────
 
-/// `_DRAFT_NAME`.
 pub const DRAFT_NAME: &str = "repair-draft";
-/// `_MANIFEST_LIMIT`.
 const MANIFEST_LIMIT: usize = 2 * 1024 * 1024;
 
 /// `StagedRepairCopy`: the fixed editable location populated after the player selects Fix.
@@ -338,7 +328,6 @@ fn kind_of(source_path: &Path) -> RepairKind {
     }
 }
 
-/// `_write_staged_files(target, files)`.
 fn write_staged_files(target: &Path, files: &BTreeMap<String, Vec<u8>>) -> DomainResult<()> {
     for (name, value) in files {
         let destination = name.split('/').fold(target.to_path_buf(), |path, part| path.join(part));
@@ -413,8 +402,8 @@ pub fn stage_repair_copy(
 
 // ── Reading and materializing a repaired draft ──────────────────────────────────────────────
 
-/// `_read_draft_files(workspace, root)`: only bounded regular files inside the fixed draft, by
-/// their relative path, walked top-down as `os.walk(root, followlinks=False)` walks.
+/// Only bounded regular files inside the fixed draft, by their relative path, walked top-down as
+/// `os.walk(root, followlinks=False)` walks.
 fn read_draft_files(workspace: &Path, root: &Path) -> DomainResult<BTreeMap<String, Vec<u8>>> {
     let linked =
         |path: &Path| std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink());
@@ -482,8 +471,8 @@ fn read_draft_files(workspace: &Path, root: &Path) -> DomainResult<BTreeMap<Stri
     Ok(files)
 }
 
-/// `dependency.get("id") not in package_ids`: a string's membership; an unhashable identity is
-/// Python's `TypeError`.
+/// Whether a dependency's `id` is missing from `package_ids`; a list or object identity is a type
+/// error.
 fn not_in(identity: Option<&Json>, package_ids: &BTreeSet<String>) -> DomainResult<bool> {
     match identity {
         Some(Json::String(text)) => Ok(!package_ids.contains(text)),
@@ -495,8 +484,8 @@ fn not_in(identity: Option<&Json>, package_ids: &BTreeSet<String>) -> DomainResu
     }
 }
 
-/// `_package_drafts(files)`: the draft's manifest and each package's own files, as normalized
-/// drafts whose generated fields are recomputed.
+/// The draft's manifest and each package's own files, as normalized drafts whose generated fields
+/// are recomputed.
 fn package_drafts(files: &BTreeMap<String, Vec<u8>>) -> DomainResult<Vec<NormalizedPackageDraft>> {
     let Some(manifest_bytes) = files.get("manifest.json").filter(|bytes| bytes.len() <= MANIFEST_LIMIT)
     else {
@@ -590,7 +579,7 @@ fn package_drafts(files: &BTreeMap<String, Vec<u8>>) -> DomainResult<Vec<Normali
     Ok(drafts)
 }
 
-/// `_materialize_packages(files)`: the draft's packages archived and admitted with their runtimes.
+/// The draft's packages archived and admitted with their runtimes.
 fn materialize_packages(files: &BTreeMap<String, Vec<u8>>) -> DomainResult<MaterializedPackageArchive> {
     let materialized = materialize_package_archive(&package_drafts(files)?)?;
     let admitted = admit_package_archive(&materialized.archive)?;
@@ -609,11 +598,10 @@ pub struct MaterializedRepairDraft {
     pub setup_id: Option<String>,
 }
 
-/// `_PLAN_FILES`.
 const PLAN_FILES: [&str; 4] = ["record.json", "plan.json", "plan.md", "interview-contribution.json"];
 
-/// `_plan_result(files)`: the repaired Plan's snapshot materialized, its bindings recomputed
-/// from it, and the whole Plan loaded from a disposable library.
+/// The repaired Plan's snapshot materialized, its bindings recomputed from it, and the whole Plan
+/// loaded from a disposable library.
 fn plan_result(
     files: &BTreeMap<String, Vec<u8>>,
     bundled: &BundledPackages,
@@ -732,7 +720,6 @@ fn plan_result(
     })
 }
 
-/// `_PLAN_ID_PATTERN.fullmatch(identity)`.
 fn is_plan_id(identity: &str) -> bool {
     let Some(rest) = identity.strip_prefix("campaign-plan-reusable-") else { return false };
     let hex = |text: &str, length: usize| {
@@ -741,8 +728,8 @@ fn is_plan_id(identity: &str) -> bool {
     rest.split_once('-').is_some_and(|(first, second)| hex(first, 24) && hex(second, 16))
 }
 
-/// `materialize_repair_draft(workspace, expected_kind=...)`: the repaired draft materialized
-/// through the ordinary admission and runtime validators, without publishing.
+/// The repaired draft materialized through the ordinary admission and runtime validators, without
+/// publishing.
 pub fn materialize_repair_draft(
     workspace: &Path,
     expected_kind: RepairKind,

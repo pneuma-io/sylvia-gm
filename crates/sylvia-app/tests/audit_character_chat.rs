@@ -1,14 +1,11 @@
-//! Character chat file situations from `tests/test_character_chat.py` that no vector reaches
-//! (lane 1 test audit, `docs/rust-port/test-audit/lane-1.md`, gap O):
+//! Character chat file situations no vector reaches:
 //!
 //! - a chat file another program briefly holds open is retried, and one held throughout fails
-//!   with `PermissionError`, leaving the last saved chat and no temporary file
-//!   (`test_a_briefly_locked_file_is_retried_and_a_failed_save_leaves_the_last_chat`, with a
-//!   real lock where Python's test replaces `os.replace`: Python's replace then fails with
-//!   `[WinError 5] Access is denied`, a `PermissionError`);
-//! - a chat file held with no sharing at all reads as Python's `PermissionError: [Errno 13]
-//!   Permission denied`, not as an `OSError` for the sharing violation;
-//! - reads keep working while replies are saved (`test_reopen_reads_while_a_reply_is_saved`).
+//!   with `PermissionError`, leaving the last saved chat and no temporary file (with a real lock;
+//!   0.4.1's replace then failed with `[WinError 5] Access is denied`, a `PermissionError`);
+//! - a chat file held with no sharing at all reads as `PermissionError: [Errno 13] Permission
+//!   denied`, not as an `OSError` for the sharing violation;
+//! - reads keep working while replies are saved.
 
 use serde_json::{json, Value as Json};
 use std::path::{Path, PathBuf};

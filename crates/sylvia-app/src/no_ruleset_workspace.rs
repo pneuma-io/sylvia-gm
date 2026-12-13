@@ -1,4 +1,4 @@
-//! A No Ruleset campaign workspace's Plan and world file read and checked together (#722): the
+//! A No Ruleset campaign workspace's Plan and world file read and checked together: the
 //! check Builder runs while building (`check_no_ruleset_plan`), and the one the Plan subflow's
 //! return and the Start make once the world file joins them.
 
@@ -62,7 +62,7 @@ pub fn read_no_ruleset_workspace(workspace: &Path) -> DomainResult<Option<NoRule
 }
 
 /// Refuse a party whose record ids a world file already uses: they would be seeded in the same
-/// handoff (#722).
+/// handoff.
 pub fn check_party_against_world(
     records: &[crate::no_ruleset_party::PartyRecord],
     world: &WorldIds,

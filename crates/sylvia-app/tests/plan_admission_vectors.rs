@@ -1,6 +1,5 @@
-//! Compare sylvia_app::plan_spatial_admission and plan_network_admission with the frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_plan_admission_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia_app::plan_spatial_admission and plan_network_admission with 0.4.1's recorded
+//! answers.
 
 use serde_json::json;
 use sylvia_app::plan_network_admission::validate_plan_networks;

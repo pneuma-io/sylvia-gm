@@ -1,6 +1,4 @@
-//! Campaign File save failures against Python (lane 1 test audit, `docs/rust-port/test-audit/
-//! lane-1.md`, gap I): `tests/vectors/audit_campaign_file/`, written by
-//! `generate_audit_campaign_file_runs.py` beside `generate_campaign_file_runs.py`, replayed as
+//! Campaign File save failures against 0.4.1: `tests/vectors/audit_campaign_file/`, replayed as
 //! `campaign_file.rs` replays that folder. A real SQLite trigger refuses the note in an inventory
 //! batch, and the bookkeeping action of a character update; each update is refused as
 //! `campaign_file_save_failed` with nothing changed, then saved once the trigger is dropped.
@@ -97,7 +95,7 @@ fn failure(error: ActionError) -> Json {
     }
 }
 
-/// Python's recorded failure as the owner treats it: a class it does not catch (anything but
+/// 0.4.1's recorded failure as the owner treats it: a class it does not catch (anything but
 /// `ValueError` and its subclasses, or the `AuthorityError` family) is its internal error.
 fn expected(outcome: &Json) -> Json {
     let caught = [
@@ -154,7 +152,7 @@ async fn replay(
     }
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing a database with 0.4.1's.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection

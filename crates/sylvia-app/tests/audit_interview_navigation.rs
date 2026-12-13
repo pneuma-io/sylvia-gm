@@ -1,8 +1,7 @@
-//! A Plan-completion launch with saved references against Python's owner (lane 1 test audit,
-//! `docs/rust-port/test-audit/lane-1.md`, gap A): `tests/vectors/audit_interview_navigation/
-//! audit_interview_navigation_runs.json`, written by `generate_audit_interview_navigation_runs.py`
-//! beside `generate_interview_navigation_runs.py`, replayed as `interview_navigation.rs` replays
-//! that file, each launch passing its step's references, then the final database row for row.
+//! A Plan-completion launch with saved references against 0.4.1
+//! (`tests/vectors/audit_interview_navigation/audit_interview_navigation_runs.json`), replayed as
+//! `interview_navigation.rs` replays its file, each launch passing its step's references, then
+//! the final database row for row.
 
 use flate2::read::GzDecoder;
 use serde_json::json;

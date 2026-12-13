@@ -1,10 +1,7 @@
 //! Compare `sylvia_app::authority::package_candidates::publish_builder_package_candidate` with
-//! Python's `AuthorityOwner.publish_builder_package_candidate`, on the same sessions: each refusal
+//! 0.4.1's `AuthorityOwner.publish_builder_package_candidate`, on the same sessions: each refusal
 //! an owner can reach, an accepted standalone and campaign publication, a replay, and the final
 //! rows of every table the run changed.
-//!
-//! Regenerate with `tests/vectors/generate_builder_publication_vectors.py` (needs the snapshot's
-//! Python).
 
 mod installed_base;
 
