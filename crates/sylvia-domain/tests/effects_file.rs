@@ -171,7 +171,10 @@ fn refusals_name_the_field() {
         (edited("/format", Json::Null), "missing field `format`"),
         (edited("/recipes/fire_bolt/steps", json!([])), "recipes.fire_bolt.steps: 1 to 16 steps"),
         (edited("/recipes/acid_splash/use", json!("nope")), "use: 'nope' is not a recipe with its own steps"),
-        (edited("/recipes/acid_splash/sounds", json!({"whoosh": "nope"})), "sounds.whoosh: 'nope' is not in the file's sounds"),
+        (
+            edited("/recipes/acid_splash/sounds", json!({"whoosh": "nope"})),
+            "sounds.whoosh: 'nope' is not in the file's sounds",
+        ),
         (
             edited("/recipes/fireball/palette", json!({"param": "damage_type", "default": "nope"})),
             "recipes.fireball.palette: palette 'nope'",
@@ -191,11 +194,20 @@ fn refusals_name_the_field() {
         (edited(&format!("{step}/stagger_ms"), json!(5000)), "steps[0].stagger_ms: 5000 is above 1000"),
         (edited(&format!("{step}/start"), json!("later")), "unknown variant `later`"),
         (edited("/sounds/boom/layers", json!([])), "sounds.boom.layers: 1 to 4 layers"),
-        (edited("/sounds/boom/layers/0/frequency", json!(5)), "layers[0].frequency: 5 is outside 20 to 20000"),
+        (
+            edited("/sounds/boom/layers/0/frequency", json!(5)),
+            "layers[0].frequency: 5 is outside 20 to 20000",
+        ),
         (edited("/sounds/boom/layers/0/attack_ms", json!(900)), "layers[0].attack_ms: 900 is above 700"),
         (edited("/sounds/boom/layers/0/waveform", json!("pulse")), "unknown variant `pulse`"),
-        (edited("/sounds/rifle", json!({"file": "ui/sounds/rifle.mp3", "volume": 2})), "sounds.rifle.volume: 2 is outside"),
-        (edited("/lasting/concentration/palette", json!("nope")), "lasting.concentration.palette: palette 'nope'"),
+        (
+            edited("/sounds/rifle", json!({"file": "ui/sounds/rifle.mp3", "volume": 2})),
+            "sounds.rifle.volume: 2 is outside",
+        ),
+        (
+            edited("/lasting/concentration/palette", json!("nope")),
+            "lasting.concentration.palette: palette 'nope'",
+        ),
         (edited("/lasting/fog_cloud/states/dense/style", json!("tether")), "states.dense.style: not a style"),
         (edited("/lasting/fog_cloud/component", json!("projectile")), "unknown variant `projectile`"),
         (edited("/lasting/Fog", json!({})), "lasting.Fog: not a name"),
@@ -203,7 +215,8 @@ fn refusals_name_the_field() {
     ];
     let mut many = example();
     for index in 0..65 {
-        many["palettes"][format!("p{index}")] = json!({"core": "#FFFFFF", "glow": "#FFFFFF", "edge": "#FFFFFF"});
+        many["palettes"][format!("p{index}")] =
+            json!({"core": "#FFFFFF", "glow": "#FFFFFF", "edge": "#FFFFFF"});
     }
     let cases = cases.into_iter().chain([(many, "palettes: more than 64 entries")]);
     for (file, expected) in cases {
@@ -384,7 +397,8 @@ fn packaged_sounds_need_a_good_file_and_a_source() {
         changed("ui/sounds/thud.wav", Some(bytes)).1
     };
     assert!(damaged(&|bytes| bytes.push(0)).contains("has a RIFF size that does not match the file"));
-    assert!(damaged(&|bytes| bytes[12..16].copy_from_slice(b"LIST")).contains("has its sound data before its format"));
+    assert!(damaged(&|bytes| bytes[12..16].copy_from_slice(b"LIST"))
+        .contains("has its sound data before its format"));
     let mut tag = mp3(2);
     tag[6] = 0x80;
     assert!(changed("ui/sounds/shot.mp3", Some(tag)).1.contains("has a damaged ID3 tag"));
@@ -407,9 +421,8 @@ fn packaged_sounds_need_a_good_file_and_a_source() {
     });
     assert!(half_sample.contains("has sound data that is not whole samples"), "{half_sample}");
     assert!(damaged(&|bytes| bytes[36..40].copy_from_slice(b"junk")).contains("has no sound data"));
-    assert!(
-        damaged(&|bytes| set_u32(bytes, 40, 5000)).contains("has a chunk that runs past the end of the file")
-    );
+    assert!(damaged(&|bytes| set_u32(bytes, 40, 5000))
+        .contains("has a chunk that runs past the end of the file"));
     assert!(changed("ui/sounds/shot.mp3", Some(mp3(0))).1.contains("has no audio frames"));
     let mut cut = mp3(1);
     cut.extend_from_slice(&[0xFF, 0xFB]);
@@ -425,12 +438,24 @@ fn packaged_sounds_need_a_good_file_and_a_source() {
     silent.remove(source);
     assert!(check_effect_files("pneuma.test", &silent).unwrap().is_some());
     let (file, message) = changed("ui/sounds/thud.wav", Some(vec![0; 300_000]));
-    assert_eq!((file.as_str(), message.as_str()), ("ui/sounds/thud.wav", "ui/sounds/thud.wav: is 300000 bytes, above its limit"));
+    assert_eq!(
+        (file.as_str(), message.as_str()),
+        ("ui/sounds/thud.wav", "ui/sounds/thud.wav: is 300000 bytes, above its limit")
+    );
     let bad_sources = [
         (json!({"format": 2, "files": {}}), "format: must be 1"),
-        (json!({"format": 1, "files": {"ui/sounds/shot.mp3": {"title": " ", "author": "A", "source_url": "https://x.org", "licence": "CC0-1.0", "attribution": ""}}}), "title: 1 to 500 characters"),
-        (json!({"format": 1, "files": {"ui/sounds/shot.mp3": {"title": "T", "author": "A", "source_url": "", "licence": "CC0-1.0", "attribution": ""}}}), "source_url: a web address"),
-        (json!({"format": 1, "files": {"ui/sounds/shot.mp3": {"title": "T", "author": "A", "source_url": "https://x.org", "licence": "CC0-1.0", "attribution": "", "year": 2026}}}), "unknown field `year`"),
+        (
+            json!({"format": 1, "files": {"ui/sounds/shot.mp3": {"title": " ", "author": "A", "source_url": "https://x.org", "licence": "CC0-1.0", "attribution": ""}}}),
+            "title: 1 to 500 characters",
+        ),
+        (
+            json!({"format": 1, "files": {"ui/sounds/shot.mp3": {"title": "T", "author": "A", "source_url": "", "licence": "CC0-1.0", "attribution": ""}}}),
+            "source_url: a web address",
+        ),
+        (
+            json!({"format": 1, "files": {"ui/sounds/shot.mp3": {"title": "T", "author": "A", "source_url": "https://x.org", "licence": "CC0-1.0", "attribution": "", "year": 2026}}}),
+            "unknown field `year`",
+        ),
     ];
     for (value, expected) in bad_sources {
         let (file, message) = changed(source, Some(canonical_json_bytes(&value)));
