@@ -215,8 +215,9 @@ fn apply(
                 }
                 let change = keys.get_mut(identity).expect("inserted above");
                 let name = entity_name(&change.before, rest).unwrap_or_else(|| identity.clone());
-                let (before, after) = set_at(&mut change.after, rest, new, false, &value.path)?;
-                lines.push(line(&value.path, &name, rest, before, after));
+                let subject = subject(&name, rest);
+                let (before, after) = set_at(&mut change.after, rest, new, false, &value.path, &subject)?;
+                lines.push(line(&value.path, &subject, before, after));
             }
             [root, other, ..] if root == STATE_ROOT && other != RULESET_VALUES => {
                 return refuse(
@@ -257,8 +258,9 @@ fn apply(
                     .and_then(Json::as_str)
                     .map_or_else(|| record_id.clone(), str::to_owned);
                 let attributes = change.payload.get_mut(RECORD_ATTRIBUTES).expect("checked above");
-                let (before, after) = set_at(attributes, rest, new, true, &value.path)?;
-                lines.push(line(&value.path, &name, rest, before, after));
+                let subject = subject(&name, rest);
+                let (before, after) = set_at(attributes, rest, new, true, &value.path, &subject)?;
+                lines.push(line(&value.path, &subject, before, after));
             }
             [root, ..] if root == "participants" || root == "characters" => {
                 return refuse(character_file_refusal(store, campaign_id)?);
@@ -461,23 +463,21 @@ fn same_type(before: &Json, after: &Json) -> bool {
     }
 }
 
-/// `new` set at `steps` inside `root`, returning the value before and after.
+/// `new` set at `steps` inside `root`, returning the value before and after. A refused type
+/// names the value as the card does (`subject`): the player reads the refusal too.
 fn set_at(
     root: &mut Json,
     steps: &[String],
     new: Json,
     new_leaf: bool,
     path: &[String],
+    subject: &str,
 ) -> Result<(Json, Json), Stop> {
     let Some(slot) = slot(root, steps, new_leaf) else {
         return refuse(format!("Nothing is saved at {}.", path.join("/")));
     };
     if !same_type(slot, &new) {
-        return refuse(format!(
-            "{} holds {}; the new value must be the same type.",
-            path.join("/"),
-            kind_words(slot)
-        ));
+        return refuse(format!("{subject} holds {}; the new value must be the same type.", kind_words(slot)));
     }
     let before = std::mem::replace(slot, new.clone());
     Ok((before, new))
@@ -495,18 +495,22 @@ fn kind_words(value: &Json) -> &'static str {
     }
 }
 
-/// One change in words: "Ren Durp: HP 12 → 9999".
-fn line(path: &[String], name: &str, rest: &[String], before: Json, after: Json) -> ChangeLine {
+/// The value a path names, in words: "Ren Durp: HP", or the name alone.
+fn subject(name: &str, rest: &[String]) -> String {
     let field = rest
         .iter()
         .rev()
         .find(|step| step.parse::<usize>().is_err())
         .map(|step| field_words(step))
         .filter(|words| !words.is_empty() && rest.len() > 1);
-    let subject = match field {
+    match field {
         Some(field) => format!("{name}: {field}"),
         None => name.to_owned(),
-    };
+    }
+}
+
+/// One change in words: "Ren Durp: HP 12 → 9999".
+fn line(path: &[String], subject: &str, before: Json, after: Json) -> ChangeLine {
     let text = format!("{subject} {} → {}", value_words(&before), value_words(&after));
     ChangeLine { path: path.to_vec(), before, after, text }
 }

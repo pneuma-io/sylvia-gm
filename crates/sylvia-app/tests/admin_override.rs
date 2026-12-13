@@ -182,13 +182,11 @@ async fn a_refused_override_changes_nothing_and_saves_its_refused_card() {
     let refusals = [
         (
             set(&value_path(&["preview", "path_cost"]), "\"far\""),
-            "campaign_state/ruleset_owned_values/synthetic.coordinate.state/preview/path_cost holds a whole \
-             number; the new value must be the same type.",
+            "synthetic.coordinate.state: path cost holds a whole number; the new value must be the same type.",
         ),
         (
             set(&value_path(&["preview", "path_cost"]), "1.5"),
-            "campaign_state/ruleset_owned_values/synthetic.coordinate.state/preview/path_cost holds a whole \
-             number; the new value must be the same type.",
+            "synthetic.coordinate.state: path cost holds a whole number; the new value must be the same type.",
         ),
         (
             set(&value_path(&["preview", "no_such_field"]), "1"),
