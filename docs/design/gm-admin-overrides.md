@@ -167,6 +167,21 @@ play. For example, a list item that doesn't have the shape a mechanic expects. T
 back to the model like any engine refusal, and the GM can correct it or reverse the turn. Sylvia
 validates what it can know for certain and doesn't guess at more.
 
+### Out of reach, and where the GM is pointed instead
+
+A path outside the two forms is refused, and the refusal names the tool that does make the
+change, so the GM can still help the player:
+
+| The GM aims at | The refusal says |
+| --- | --- |
+| A character's Character File (level, class, ability scores or features in the file itself; decision 6) | "A character's Character File changes only through the Ruleset's own tools: `<tools>`. Use one of them, then an override for any live value it leaves." `<tools>` lists the Ruleset's tools that write character data, read from its declarations when the refusal is built. For SRD Lite that is `level_up_srd_character` and `award_srd_advancement`, plus the Campaign File tool's `update_character` note where the Ruleset declares character bookkeeping. |
+| The current scene, Plan Progress, reveals, memories or notes (`campaign_state` paths outside `ruleset_owned_values`) | "This is a Campaign File note, not a rules value: correct it with `update_campaign_file` (`update_scene`, `update_plan_progress`, `record_memory`, …)." Those notes aren't bound by rules, so the GM's ordinary tool already reaches them. |
+| A Ruleset value in a No Ruleset campaign | "This campaign has no Ruleset values; use a `campaign_record` path." |
+| Engine-private state | "This value belongs to the Ruleset's engine and isn't visible to the GM, so it can't be overridden." |
+
+The player hears this from the GM in the GM's own words. Sylvia shows only the refused card
+(section 5).
+
 ## 5. The card and where the label appears
 
 ### In play
@@ -205,6 +220,24 @@ and its buttons are disabled.
 - **WebUI:** it renders the same page scripts, so the card, the reversed strip and Undo appear
   there too, including the phone layout (`webui-mobile.css`). Nothing is WebUI-only.
 
+### Several players
+
+Today a campaign has one player. The WebUI is that player's own Sylvia reached from another
+device (`webui/mod.rs`: one owner, one campaign session), and multiplayer is post-Alpha
+(product contract section 9). Several browsers can still be open on one campaign at once, for
+example a phone and the desktop, or two people sharing one sign-in. For that case:
+
+- **Who may ask:** anyone typing in the campaign. Every browser on it is the same player, and
+  the GM decides as it would for one.
+- **What the others see:** the same card at the same point in the chat, at the same time, from
+  the same saved projection every browser reads. A reversal greys the same turns everywhere.
+  A browser that was mid-way through composing a queue sees it marked stale (section 7).
+- **Who may press Undo:** any of them, when the GM isn't working. A second press after the
+  first is refused as already undone, through the same revision fence every action has.
+
+When multiplayer arrives, it needs its own rule: who may ask for a change to another player's
+character, and whose Undo counts. That belongs to the multiplayer design, not to this item.
+
 ## 6. Turn save points
 
 **A save point is the campaign revision when a player turn began.** Nothing is copied.
@@ -242,8 +275,11 @@ rewind. A fight with several combat rounds inside one player turn reverses as on
 2. **Refuse plainly** if:
    - a rules update or an added adventure lies between the save point and now ("Turns before
      the rules update to SRD Lite 0.3.33 can't be reversed; the earliest is 4 turns back");
+   - a campaign ending was chosen between the save point and now;
    - fewer than `n` turns exist;
    - a pending mechanics choice is waiting for the player.
+
+   The full list is in the table below.
 3. **Restore, in one transaction, as one action:**
    - every Ruleset-owned value changed since the save point gets its value at the save point,
      written as ordinary mutations whose before values are today's;
@@ -256,6 +292,37 @@ rewind. A fight with several combat rounds inside one player turn reverses as on
 
 A reversal is itself a change with before values, so it can be undone or reversed like any
 other.
+
+### What a reversal does with each thing a turn writes
+
+Every kind of thing a player turn can write has one of three outcomes:
+
+- **Restored:** put back to its value at the save point.
+- **Kept, marked:** stays in the record, shown as reversed, never acted on again.
+- **Refused:** the reversal won't cross it, and says why in plain words.
+
+The last column is the session or test that proves the row. Each restoring row has its own.
+
+| What a turn writes | Where it is saved | Reversal | Proved by |
+| --- | --- | --- | --- |
+| Ruleset-owned values: HP, conditions, resources, inventory in play, creatures | `campaign_state`, before values in `mutations` | Restored | `admin-reverse-turn`: HP and the attacked creature's state |
+| Turn and combat pointers: initiative order, active actor, actions and movement used | the Ruleset's `combat` key in `campaign_state` | Restored. A fight started in a reversed turn is gone, and a fight ended in one is running again. | `admin-reverse-turn`: reverses the attack turns and the encounter start |
+| The map and lasting zones | the Ruleset's scene and zones values in `campaign_state` | Restored | `admin-reverse-map` (sylvia-app test through `authority`): a moved token and a zone placed in a reversed turn |
+| Participants' live data, including the campaign's copy of each Character File baseline (level, class, features) | `participants.data_json`, before values in `participant_updated` consequences | Restored, so a level-up inside a reversed turn is undone with the live values and the two can't disagree. The library's own Character File is never changed by play, so there is nothing to restore there. | `admin-reverse-level-up` (sylvia-app test): a level-up, then a reversal; the baseline and the live values both return |
+| Campaign State records: No Ruleset party and world entities, and the Fallback Inventory ledger | `campaign_continuity_records` (`entity`), append-only | Restored by appending each record's payload at the save point, or `retired` if it didn't exist then | `admin-reverse-ruleless` (session): a No Ruleset turn that moves an item and edits a party record |
+| Campaign File notes: memories, facts and reveals | `campaign_continuity_records` (`fact`, `reveal`) | Restored. A secret revealed in a reversed turn is unrevealed again; the transcript that showed it is marked reversed. | `admin-reverse-turn`: a memory and a reveal from the reversed turns |
+| The current scene and Plan Progress, and through them the chapter cards | `campaign_continuity_records` (`scene`, `plan_progress`); act markers are worked out from them | Restored. A chapter card inside a reversed turn is marked reversed with the rest of the turn. | `admin-reverse-turn`: a scene change and a Plan Progress item |
+| A campaign ending choice (Continue adventuring or Finish the story) | the ending's progress records and its evidence | **Refused**: "the campaign's ending was chosen in a later turn; reverse to after it". The player can still have the GM correct things with Set. | sylvia-app test: the refusal and no change |
+| A rules update, an added adventure, a Builder-to-GM handoff | `campaign_revisions` rows with an activation, Plan or handoff | **Refused**, naming the update and how many turns back is the earliest allowed (decision 3) | sylvia-app test: the refusal and no change |
+| Pending mechanics choices, including a reaction the player is being asked about | `pending_mechanics_actions` | **Refused while one is waiting**: "answer the pending choice first". The GM can't run a turn past an unanswered choice anyway; this covers a choice from an earlier turn. Answered choices (`mechanics_choice_resolutions`) are history: kept, marked. | sylvia-app test: the refusal with a pending choice |
+| Action sequences and the action queue | `action_sequence` evidence messages | Steps committed in reversed turns are actions: their effects are restored like any other, and the steps are kept and marked. An unfinished queue composed in a reversed turn is marked `stale`, the status the queue already uses for "the game changed; compose again", so it can't run against restored state. | `admin-reverse-turn`: a paused queue becomes stale |
+| The transcript: player messages, narration, NPC speech, dice and result cards, earlier override cards | `agent_session_messages`, `canonical_events` | Kept, marked. Buttons on result cards in reversed turns are disabled. | `admin-reverse-turn` and the browser session |
+| Saved thinking and provider continuations (response ids, a Claude Code or Codex session) | `provider_private_records`, `provider_*` evidence | Kept. Thinking stays under its turn, marked reversed. Continuations stay valid, because the GM's ledger is appended to, never rewritten (section 8). | `admin-reverse-turn`: the next GM request after the reversal |
+| A narration interruption (Retry) | `narration_interruptions` | Nothing to do: a new player message settles a Retry before the GM's next turn runs, and reversal only runs inside a GM turn. An old settled notice in a reversed turn is marked with it. | covered by the existing stop and resume sessions |
+| Effect events on committed actions (#917, Effects lane) | on the committed action, as that lane designs it | Kept, never replayed. The page's reversed marker is per action id, and the effects runtime skips any action in a reversed turn on reopen and redraw. The reversal itself plays no effects. | the browser session: reopen after a reversal plays nothing; agreed with the Effects lane |
+| What a WebUI browser wrote in those turns | the same rows as the desktop: the WebUI is the same player through the same owner | As each row above | as above |
+| Character chats | their own files under `character-chats`, outside every campaign | Untouched: a character chat never writes to a campaign | none needed |
+| Idempotency records and turn rows | `idempotency_records`, `turns` | Kept. A replayed request returns its old receipt, and old turns stay completed; nothing reopens. | covered by the restore tests |
 
 ### Undo
 
@@ -344,7 +411,11 @@ Repair lane builds on them.
   - `admin-reverse-turn`: two attack turns, then a reversal of both. HP, combat state and notes
     return to their earlier values, the transcript keeps the reversed turns marked, and this
     survives reopen and export;
+  - `admin-reverse-ruleless`: a No Ruleset turn that moves an inventory item and edits a party
+    record, then a reversal;
   - an Undo step, in the HP session.
+- **New sylvia-app tests through `authority`** for the rows a scripted turn can't reach cheaply:
+  the map and zones, a level-up, the ending, rules-update and pending-choice refusals.
 - A browser session for the card, the reversed strip and Undo (`tests/*.cjs`), with real
   screenshots in `D:\CodexWork\deliverables\Sylvia-GM\0.5\Admin\`.
 
@@ -357,8 +428,9 @@ Small, from current main, each "Part of #670" except the last:
    reply, the checks in section 4, `LabelledEntry`, the card renderer and the GM line, the
    refused card, the re-recordings, and the `admin-override-hp` and `admin-override-refused`
    sessions.
-3. **Save points and reversal.** `ReverseTurns`, the store's restore from before values, the
-   reversed strip and tags, Undo, and the `admin-reverse-turn` session.
+3. **Save points and reversal.** `ReverseTurns`, the store's restore from before values, every
+   row of the table in section 7 with its session or test, the reversed strip and tags, Undo, and
+   the reversed marker the Effects lane's runtime reads.
 4. **Exports, history and the marker.** The import check for labelled entries, the "Modified"
    tag (if decision 2 is yes), and the product-contract wording, which goes to the coordinator,
    who keeps `docs/product/alpha-launch-contract.md`. Then the live check: a real model, a player
