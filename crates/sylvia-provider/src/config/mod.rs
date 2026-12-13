@@ -77,7 +77,7 @@ pub enum ConfigFailure {
     /// A JSON value that is not an object where one is read as one (`AttributeError`).
     #[error("{0}")]
     NotAnObject(String),
-    /// What reading or writing YAML raised.
+    /// What reading YAML raised.
     #[error("{0}")]
     Yaml(YamlError),
 }
@@ -108,7 +108,6 @@ impl ConfigFailure {
             Self::NotAnObject(_) => "AttributeError",
             Self::Yaml(YamlError::Syntax(_)) => "YAMLError",
             Self::Yaml(YamlError::Value(_)) => "ValueError",
-            Self::Yaml(YamlError::Dump(_)) => "EmitterError",
         }
     }
 
@@ -121,9 +120,8 @@ impl ConfigFailure {
             | Self::NotUtf8File(_)
             | Self::NotUtf8Environment(_)
             | Self::NotJson(_)
-            | Self::Yaml(YamlError::Syntax(_) | YamlError::Value(_)) => true,
-            Self::Yaml(YamlError::Dump(_))
-            | Self::InvalidUrl(_)
+            | Self::Yaml(_) => true,
+            Self::InvalidUrl(_)
             | Self::Missing(_)
             | Self::Unreadable(_)
             | Self::SelfContaining(_)

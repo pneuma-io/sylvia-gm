@@ -1099,8 +1099,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         ("format_version".into(), Py::Int(1)),
         ("records".into(), list(support_records)),
     ]);
-    let dumped = yaml::safe_dump(&to_loaded(&runtime))
-        .map_err(|error| DomainError::uncaught("EmitterError", error.to_string()))?;
+    let dumped = yaml::safe_dump(&to_loaded(&runtime));
     let mut payloads: Payloads = vec![
         ("runtime/ruleset.yaml".into(), dumped.into_bytes()),
         ("support/gameplay-resolution.json".into(), json_bytes(&support)),
