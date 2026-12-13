@@ -61,6 +61,26 @@ str_enum! {
     }
 }
 
+str_enum! {
+    /// What a session message's content records: its `kind` member.
+    ContentKind {
+        ActionSequence = "action_sequence",
+        BuilderLaunchContext = "builder_launch_context",
+        BuilderToolResult = "builder_tool_result",
+        CampaignInterviewState = "campaign_interview_state",
+        CampaignSequelAdoption = "campaign_sequel_adoption",
+        CampaignStart = "campaign_start",
+        CreationSubflowLink = "creation_subflow_link",
+        CreationSubflowReturn = "creation_subflow_return",
+        GmTurnActivity = "gm_turn_activity",
+        ImportRepairContext = "import_repair_context",
+        PlayerActionResponse = "player_action_response",
+        PlayerActionResponseRetry = "player_action_response_retry",
+        ProviderMechanicsActionContract = "provider_mechanics_action_contract",
+        SessionAttemptTerminal = "session_attempt_terminal",
+    }
+}
+
 fn value(message: &str) -> DomainError {
     DomainError::value(message)
 }
@@ -549,6 +569,10 @@ impl SessionMessage {
     }
     pub fn content(&self) -> &JsonMap {
         &self.content
+    }
+    /// The kind its content records, or `None` for any other or none.
+    pub fn content_kind(&self) -> Option<ContentKind> {
+        self.content.get("kind").and_then(Json::as_str).and_then(ContentKind::parse)
     }
     pub fn canonical_sequence(&self) -> Option<i64> {
         self.canonical_sequence

@@ -38,6 +38,7 @@ use sylvia_domain::package_library::{
     CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH, CONTENT_DECLARATION_BYTE_LIMIT,
     GAMEPLAY_SUPPORT_PATH,
 };
+use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreHandle};
@@ -1102,7 +1103,7 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     for context in store.campaign_session_contexts(campaign_id, &[])? {
         let queue = context.messages.iter().rev().find(|message| {
             message.kind() == SessionMessageKind::Evidence
-                && message.content().get("kind") == Some(&Json::from("action_sequence"))
+                && message.content_kind() == Some(ContentKind::ActionSequence)
         });
         if let Some(queue) = queue {
             let unfinished = match queue.content().get("steps") {

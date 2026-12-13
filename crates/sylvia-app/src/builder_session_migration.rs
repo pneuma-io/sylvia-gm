@@ -11,6 +11,7 @@ use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{list_items, member, python_text};
+use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_domain::value_ops::py_type_name;
 use sylvia_store::{AuthorityStore, StoreError};
@@ -125,10 +126,8 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
         let link = context
             .messages
             .iter()
+            .find(|message| message.content_kind() == Some(ContentKind::CreationSubflowLink))
             .map(|message| message.content())
-            .find(|content| {
-                content.get("kind").is_some_and(|kind| kind.as_str() == Some("creation_subflow_link"))
-            })
             .ok_or_else(|| DomainError::uncaught("StopIteration", ""))?
             .clone();
         let link_json = Json::Object(link.clone());
@@ -170,11 +169,8 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             .messages
             .iter()
             .rev()
-            .map(|message| message.content())
-            .find(|content| {
-                content.get("kind").is_some_and(|kind| kind.as_str() == Some("campaign_interview_state"))
-            })
-            .cloned()
+            .find(|message| message.content_kind() == Some(ContentKind::CampaignInterviewState))
+            .map(|message| message.content().clone())
             .unwrap_or_default();
         let message_of =
             |id: &str| original_context.messages.iter().rev().find(|message| message.message_id() == id);

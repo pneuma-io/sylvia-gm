@@ -16,6 +16,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignSnapshot, CanonicalEventType, CanonicalReplay};
+use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
@@ -125,7 +126,7 @@ pub(super) fn player_response_reservations(
         let mut requests: Vec<(&str, &JsonMap)> = Vec::new();
         for message in &context.messages {
             if message.kind() == SessionMessageKind::Evidence
-                && message.content().get("kind") == Some(&Json::from("player_action_response"))
+                && message.content_kind() == Some(ContentKind::PlayerActionResponse)
             {
                 match requests.iter_mut().find(|(id, _)| *id == message.message_id()) {
                     Some(entry) => entry.1 = message.content(),
@@ -142,8 +143,8 @@ pub(super) fn player_response_reservations(
         for message in &context.messages {
             let content = message.content();
             let follows = matches!(
-                content.get("kind").and_then(Json::as_str),
-                Some("player_action_response_retry" | "gm_turn_activity")
+                message.content_kind(),
+                Some(ContentKind::PlayerActionResponseRetry | ContentKind::GmTurnActivity)
             );
             let basis = content.get("basis_message_id").and_then(Json::as_str);
             if message.kind() == SessionMessageKind::Evidence

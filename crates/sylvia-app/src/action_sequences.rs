@@ -27,6 +27,7 @@ use sylvia_domain::json_read::is_set;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::player_actions::{player_control_origin, PLAYER_ACTION_ORIGIN};
+use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_domain::value_ops::py_type_name;
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
@@ -67,7 +68,7 @@ pub(crate) fn bound_queues(
     for message in &context.messages {
         let content = message.content();
         if message.kind() != SessionMessageKind::Evidence
-            || content.get("kind") != Some(&Json::from("action_sequence"))
+            || message.content_kind() != Some(ContentKind::ActionSequence)
             || !truthy(content.get("narration_basis_message_id"))
         {
             continue;
@@ -226,8 +227,8 @@ pub fn response_reservations(
         for message in &context.messages {
             let content = message.content();
             let retry_or_activity = matches!(
-                content.get("kind").and_then(Json::as_str),
-                Some("gm_turn_activity" | "player_action_response_retry")
+                message.content_kind(),
+                Some(ContentKind::GmTurnActivity | ContentKind::PlayerActionResponseRetry)
             );
             if message.kind() == SessionMessageKind::Evidence
                 && retry_or_activity
@@ -617,7 +618,7 @@ async fn load<O: SequenceOwner>(
     for message in context.messages.iter().rev() {
         let content = message.content();
         if message.kind() == SessionMessageKind::Evidence
-            && content.get("kind").and_then(Json::as_str) == Some("action_sequence")
+            && message.content_kind() == Some(ContentKind::ActionSequence)
             && sequence_id.is_none_or(|id| content.get("sequence_id") == Some(&Json::from(id)))
         {
             return Ok(Some(content.clone()));
@@ -1100,7 +1101,7 @@ async fn compose_held<O: SequenceOwner>(
         result.push(Json::Object(queued));
     }
     let mut queue = JsonMap::new();
-    set(&mut queue, "kind", "action_sequence");
+    set(&mut queue, "kind", ContentKind::ActionSequence.as_str());
     set(&mut queue, "campaign_id", campaign_id);
     set(&mut queue, "session_id", request.session_id.as_str());
     set(&mut queue, "sequence_id", request.sequence_id.as_str());
@@ -1242,8 +1243,8 @@ async fn bind_execution_basis_held<O: SequenceOwner>(owner: &O, queue: &mut Json
             && (message.kind() == SessionMessageKind::User
                 || (message.kind() == SessionMessageKind::Evidence
                     && matches!(
-                        content.get("kind").and_then(Json::as_str),
-                        Some("campaign_start" | "player_action_response")
+                        message.content_kind(),
+                        Some(ContentKind::CampaignStart | ContentKind::PlayerActionResponse)
                     )))
     });
     let Some(basis) = basis else { return Err(reject("Action sequence narration input is unavailable")) };

@@ -29,6 +29,7 @@ use sylvia_domain::authority::{
     response_blocks_text, validate_authority_identity, validate_response_blocks, CanonicalEvent,
     CanonicalReplay, ManualRetryResult, NarrationInterruption, ProseChannel, RetryNarrationInput, WriterRole,
 };
+use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_domain::value_ops::py_type_name;
 use sylvia_domain::DomainError;
@@ -984,7 +985,7 @@ pub fn can_redirect_interruption(interruption: &NarrationInterruption, context: 
     interruption.retryable
         && context.messages.iter().any(|message| {
             let content = message.content();
-            let stopped = content.get("kind") == Some(&Json::from("session_attempt_terminal"))
+            let stopped = message.content_kind() == Some(ContentKind::SessionAttemptTerminal)
                 && content.get("attempt_id") == Some(&Json::from(interruption.failed_attempt_id.as_str()))
                 && content.get("failure_category") == Some(&Json::from("user_cancelled"));
             let redirected = message.kind() == SessionMessageKind::User

@@ -16,6 +16,7 @@ use sylvia_domain::authority::WriterRole;
 use sylvia_domain::json_read::holds;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{CandidateStatus, PackageCandidate};
+use sylvia_domain::session::ContentKind;
 
 use sylvia_domain::json_read::{list_items, member};
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
@@ -52,10 +53,10 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         let references = launch_references(context)?;
         let contexted = context.messages.iter().any(|message| {
             message.kind() == SessionMessageKind::Evidence
-                && message
-                    .content()
-                    .get("kind")
-                    .is_some_and(|kind| kind == "builder_launch_context" || kind == "import_repair_context")
+                && matches!(
+                    message.content_kind(),
+                    Some(ContentKind::BuilderLaunchContext | ContentKind::ImportRepairContext)
+                )
         });
         let selectable = context.session.role() == WriterRole::Builder
             && context.session.campaign_id().is_none()
