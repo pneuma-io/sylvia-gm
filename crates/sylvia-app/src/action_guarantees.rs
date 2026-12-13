@@ -451,27 +451,27 @@ pub fn measure_facts(
     for (name, fact) in &facts {
         match (fact_side(fact, "from", &parameters), fact_side(fact, "to", &parameters)) {
             (Ok(from), Ok(to)) => {
-                let mut request = JsonMap::new();
-                request.insert("input".into(), name.as_str().into());
-                request.insert("fact".into(), fact.get("fact").cloned().unwrap_or(Json::Null));
-                request.insert("from".into(), from);
-                request.insert("to".into(), to);
-                request.insert("aggregate".into(), fact.get("aggregate").cloned().unwrap_or(Json::Null));
+                let mut request = serde_json::json!({
+                    "input": name.as_str(),
+                    "fact": fact.get("fact").cloned().unwrap_or(Json::Null),
+                    "from": from,
+                    "to": to,
+                    "aggregate": fact.get("aggregate").cloned().unwrap_or(Json::Null),
+                });
                 // Inputs the fact passes along (`with`), each the call's value or null: what the
                 // measuring tool needs besides the two sides, such as the size of the creature a
                 // space must fit. A fact without `with` asks exactly as before.
                 if let Some(Json::Array(names)) = fact.get("with") {
-                    let passed: JsonMap = names
+                    request["with"] = names
                         .iter()
                         .filter_map(Json::as_str)
                         .map(|input| {
                             let value = parameters.get(input).filter(|value| !value.is_null());
-                            (input.to_owned(), value.cloned().unwrap_or(Json::Null))
+                            (input, value.cloned().unwrap_or(Json::Null))
                         })
                         .collect();
-                    request.insert("with".into(), Json::Object(passed));
                 }
-                requests.push(Json::Object(request));
+                requests.push(request);
             }
             (Err(given), _) | (_, Err(given)) => ambiguous.push((*name, given)),
         }
