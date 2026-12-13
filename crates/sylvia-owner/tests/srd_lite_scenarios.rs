@@ -2538,7 +2538,7 @@ fn wolf_named(id: &str, name: &str) -> J {
 
 /// Ice Knife's burst in a fight takes the target and every creature within 5 ft of it from the
 /// map: the wolf beside the target is caught though the GM named only the target. The caster
-/// spends her last 1st-level slot, which Ice Knife refused before 0.3.33.
+/// spends her last 1st-level slot, which Ice Knife used to refuse.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn ice_knife_in_a_fight_bursts_around_its_target_on_the_map() {

@@ -109,7 +109,7 @@ collectors, so in a fight the creatures inside come from the map, never the GM's
 - **Ice Knife's burst** (5 ft around the target) and **Chain Lightning's extra bolts** (each
   within 30 ft of the primary target) measure from the target's space.
 
-As built in SRD Lite 0.3.33:
+As built in the first Spatial SRD Lite bump:
 
 - Thunderwave's cube is the Lightning Bolt prism with its height set to the cube's 15 ft.
 - Meteor Swarm's points are a new choice input, `meteor_swarm_points`, which a fight requires.
@@ -119,7 +119,7 @@ As built in SRD Lite 0.3.33:
   rule, the target included, and the map's list replaces the GM's.
 - Chain Lightning's leaps stay the caster's choice, as the spell says; the map checks each one
   is within 30 ft of the first target and refuses the cast if not.
-- Ice Knife was refused on the caster's last slot of its level (#948); 0.3.33 fixes it.
+- Ice Knife was refused on the caster's last slot of its level (#948); the same bump fixes it.
 
 A GM `targets` list given for one of these in a fight is ignored, and the result says which
 creatures were inside, as the five measured spells do now.
