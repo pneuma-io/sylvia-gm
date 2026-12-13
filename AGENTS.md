@@ -124,6 +124,8 @@ a source link, in [`docs/architecture/harness-limits.md`](docs/architecture/harn
   allowed moves next to it; store its stable string form.
 - Parse external data into types where it enters (owner protocol, provider wire, package files),
   and trust the types inside.
+- A GM or Builder tool parses its arguments into a struct where they enter, and builds its reply
+  from one: [`docs/architecture/tool-arguments.md`](docs/architecture/tool-arguments.md).
 - Prefer deleting to adding. Inline a wrapper with one caller and a trait with one
   implementation; add no abstraction, compatibility layer or extension point without a current
   need.
