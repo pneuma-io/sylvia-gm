@@ -19,7 +19,7 @@ use sylvia_app::action_sequences::{
 };
 use sylvia_app::authority::actions::ActionError;
 use sylvia_app::authority::content_reads::CatalogTool;
-use sylvia_app::player_actions::PlayerControls;
+use sylvia_app::player_actions::{Confirmation, PlayerControls, ResponsePolicy};
 use sylvia_base::testing::json_difference;
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{
@@ -296,8 +296,11 @@ fn tool(base: &CatalogTool, record: &Json) -> CatalogTool {
     tool.model_behavior = ModelToolBehavior::parse(record["model_behavior"].as_str().unwrap()).unwrap();
     tool.decision_title = text(&record["decision_title"]);
     tool.player_controls.available = record["player_controls"]["available"].as_bool().unwrap();
-    tool.player_controls.response = text(&record["player_controls"]["response"]);
-    tool.player_controls.confirmation = text(&record["player_controls"]["confirmation"]);
+    tool.player_controls.response =
+        ResponsePolicy::parse(&text(&record["player_controls"]["response"])).expect("a response policy");
+    tool.player_controls.confirmation =
+        Confirmation::parse(&text(&record["player_controls"]["confirmation"]))
+            .expect("a confirmation policy");
     tool
 }
 
