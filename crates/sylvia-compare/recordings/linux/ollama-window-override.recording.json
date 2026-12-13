@@ -359,7 +359,7 @@
          "effective_context_source": "user_configured",
          "declared_context_observed_at": null,
          "runtime_context_observed_at": null,
-         "configured_context_observed_at": "2026-12-11T05:52:04.904652+00:00",
+         "configured_context_observed_at": "2026-12-13T18:10:07.661482+00:00",
          "context_observed_at": null,
          "configured_runtime_mismatch": false,
          "configured_declared_mismatch": false,
@@ -640,7 +640,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-12-11T05:52:04.904652+00:00",
+      "configured_context_observed_at": "2026-12-13T18:10:07.661482+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -1232,15 +1232,15 @@
       {
        "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
        "sequence": 4,
-       "message_id": "local-window-2587521559034e58a75028de0afe72ed",
+       "message_id": "local-window-602424f925ca4b6a98939b6d011e76f9",
        "kind": "evidence",
        "content": {
         "failed_at": null,
         "kind": "local_context_window",
         "max": 4000000,
         "model_id": "ollama/standin-narrator",
-        "need": 20633,
-        "record_id": "2587521559034e58a75028de0afe72ed",
+        "need": 21212,
+        "record_id": "602424f925ca4b6a98939b6d011e76f9",
         "source": "player_override",
         "window": 40000
        },
@@ -1249,11 +1249,11 @@
       {
        "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
        "sequence": 5,
-       "message_id": "wire-journal-3c0b49c0c260481dba75afb042836604",
+       "message_id": "wire-journal-09db48d6295f49b8aaff72d21dbb8b18",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "3c0b49c0c260481dba75afb042836604",
+        "journal_record_id": "09db48d6295f49b8aaff72d21dbb8b18",
         "epoch": "ef20583d37060f1c7ea133ff",
         "generation": 0,
         "base_count": 0,
@@ -1264,7 +1264,7 @@
       {
        "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
        "sequence": 6,
-       "message_id": "inference-f8c0a086e0714b9ca4823f9759af6564-assistant-tools",
+       "message_id": "inference-3d8b84b917044055b7e93f4b5b79bf24-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1287,7 +1287,7 @@
          ]
         },
         "basis_message_id": "message-campaign-start-b09f62ecc70c549a5e1e0115",
-        "inference_id": "inference-f8c0a086e0714b9ca4823f9759af6564",
+        "inference_id": "inference-3d8b84b917044055b7e93f4b5b79bf24",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -1303,7 +1303,7 @@
       {
        "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
        "sequence": 7,
-       "message_id": "inference-f8c0a086e0714b9ca4823f9759af6564-tool-results",
+       "message_id": "inference-3d8b84b917044055b7e93f4b5b79bf24-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1312,7 +1312,7 @@
          "source_order": 2
         },
         "basis_message_id": "message-campaign-start-b09f62ecc70c549a5e1e0115",
-        "inference_id": "inference-f8c0a086e0714b9ca4823f9759af6564",
+        "inference_id": "inference-3d8b84b917044055b7e93f4b5b79bf24",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1334,11 +1334,11 @@
        "content": {
         "activity": "campaign_opened",
         "activity_timing": {
-         "elapsed_ms": 447,
+         "elapsed_ms": 249,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 13,
+         "quiet_ms": 6,
          "revision": 6
         },
         "attempt_id": "attempt-campaign-start-b09f62ecc70c549a5e1e0115",
@@ -1386,11 +1386,11 @@
       {
        "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
        "sequence": 11,
-       "message_id": "wire-journal-bae4b98760334916a9dd6c6d74fa0bf2",
+       "message_id": "wire-journal-2d2f11527ae245989537d4784c8126c9",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "bae4b98760334916a9dd6c6d74fa0bf2",
+        "journal_record_id": "2d2f11527ae245989537d4784c8126c9",
         "epoch": "ef20583d37060f1c7ea133ff",
         "generation": 0,
         "base_count": 6,
@@ -1401,7 +1401,7 @@
       {
        "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
        "sequence": 12,
-       "message_id": "inference-7f5210e5cc5b41e4bfd5e6ea435f459f-assistant-tools",
+       "message_id": "inference-a611348c0a7b4fb384a995dd394fc03e-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1424,7 +1424,7 @@
          ]
         },
         "basis_message_id": "message-storm-1",
-        "inference_id": "inference-7f5210e5cc5b41e4bfd5e6ea435f459f",
+        "inference_id": "inference-a611348c0a7b4fb384a995dd394fc03e",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -1440,7 +1440,7 @@
       {
        "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
        "sequence": 13,
-       "message_id": "inference-7f5210e5cc5b41e4bfd5e6ea435f459f-tool-results",
+       "message_id": "inference-a611348c0a7b4fb384a995dd394fc03e-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1449,7 +1449,7 @@
          "source_order": 1
         },
         "basis_message_id": "message-storm-1",
-        "inference_id": "inference-7f5210e5cc5b41e4bfd5e6ea435f459f",
+        "inference_id": "inference-a611348c0a7b4fb384a995dd394fc03e",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1471,11 +1471,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 248,
+         "elapsed_ms": 129,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 16,
+         "quiet_ms": 7,
          "revision": 5
         },
         "attempt_id": "attempt-storm-1",
@@ -1683,7 +1683,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:46199"
+     "127.0.0.1:46609"
     ],
     [
      "accept",
@@ -1708,7 +1708,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:46199"
+     "127.0.0.1:46609"
     ],
     [
      "accept",
@@ -1733,7 +1733,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:46199"
+     "127.0.0.1:46609"
     ],
     [
      "accept",
@@ -1768,7 +1768,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:46199"
+     "127.0.0.1:46609"
     ],
     [
      "accept",
@@ -1793,7 +1793,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:46199"
+     "127.0.0.1:46609"
     ],
     [
      "accept",
@@ -1818,7 +1818,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:46199"
+     "127.0.0.1:46609"
     ],
     [
      "accept",
@@ -1853,7 +1853,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:46199"
+     "127.0.0.1:46609"
     ],
     [
      "authorization",
@@ -1873,7 +1873,7 @@
     ],
     [
      "content-length",
-     "47327"
+     "48890"
     ]
    ],
    "body_encoding": "wire",
@@ -2406,6 +2406,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_7cbf02f3bf2d_read_campaign_reference",
        "description": "READ-ONLY: retrieve current Campaign State or one additional available Plan, Setting, Ruleset, or Character File. A participant reference returns that admitted character's authored summary and structured baseline when available. This tool cannot update, write, save, or commit Campaign File state. Campaign State is current truth; Plan and Setting material are preparation and defaults. Read for a concrete missing fact that changes present adjudication, or consult Plan preparation when choosing a new situation, assessing objective completion, or closing an episode. Read the smallest relevant item, not to decorate or expand narration. Retrieved detail remains private unless the current action and vantage reveal it. Do not reread Plan or Setting material already projected into the current request. An ID, title or reference path does not include the source contents. For an engine-owned structured input format, read source engine_format, path spatial_scene before constructing a combat scene; it returns the installed schema, example and requirements.",
        "parameters": {
@@ -2500,7 +2574,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:46199"
+     "127.0.0.1:46609"
     ],
     [
      "accept",
@@ -2525,7 +2599,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:46199"
+     "127.0.0.1:46609"
     ],
     [
      "accept",
@@ -2550,7 +2624,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:46199"
+     "127.0.0.1:46609"
     ],
     [
      "accept",
@@ -2585,7 +2659,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:46199"
+     "127.0.0.1:46609"
     ],
     [
      "authorization",
@@ -2605,7 +2679,7 @@
     ],
     [
      "content-length",
-     "48703"
+     "50266"
     ]
    ],
    "body_encoding": "wire",
@@ -3163,6 +3237,80 @@
         "required": [
          "state_change",
          "state_change_summary"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
         ],
         "additionalProperties": false
        }
@@ -4550,7 +4698,7 @@
      {
       "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
       "sequence": 4,
-      "message_id": "local-window-2587521559034e58a75028de0afe72ed",
+      "message_id": "local-window-602424f925ca4b6a98939b6d011e76f9",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -4559,8 +4707,8 @@
         "kind": "local_context_window",
         "max": 4000000,
         "model_id": "ollama/standin-narrator",
-        "need": 20633,
-        "record_id": "2587521559034e58a75028de0afe72ed",
+        "need": 21212,
+        "record_id": "602424f925ca4b6a98939b6d011e76f9",
         "source": "player_override",
         "window": 40000
        }
@@ -4570,7 +4718,7 @@
      {
       "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
       "sequence": 5,
-      "message_id": "wire-journal-3c0b49c0c260481dba75afb042836604",
+      "message_id": "wire-journal-09db48d6295f49b8aaff72d21dbb8b18",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -4639,7 +4787,7 @@
         "epoch": "ef20583d37060f1c7ea133ff",
         "generation": 0,
         "head": "dd0c7b369e20c827a9173b0ce5e6274e7f003177d31e67f4527f8de7f19cc5b7",
-        "journal_record_id": "3c0b49c0c260481dba75afb042836604",
+        "journal_record_id": "09db48d6295f49b8aaff72d21dbb8b18",
         "keyframe_bytes": 1632,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
@@ -4647,7 +4795,7 @@
         "previous_head": "90aee6f31c35dc6b7b0a61c0f3110d78e6a46e48e4c9be776d661e992968f2a7",
         "reset": "journal_started",
         "thinking_floor": 0,
-        "tool_count": 4,
+        "tool_count": 5,
         "tools_added": [
          {
           "function": {
@@ -5132,6 +5280,80 @@
          },
          {
           "function": {
+           "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+           "name": "tool_43051f1b68e4_gm_admin_override",
+           "parameters": {
+            "additionalProperties": false,
+            "properties": {
+             "change": {
+              "additionalProperties": false,
+              "properties": {
+               "kind": {
+                "enum": [
+                 "set",
+                 "reverse_turns"
+                ],
+                "type": "string"
+               },
+               "turns": {
+                "description": "For reverse_turns: how many player turns to undo.",
+                "minimum": 1,
+                "type": "integer"
+               },
+               "values": {
+                "description": "For set: every value to change, checked together.",
+                "items": {
+                 "additionalProperties": false,
+                 "properties": {
+                  "path": {
+                   "items": {
+                    "type": "string"
+                   },
+                   "type": "array"
+                  },
+                  "value_json": {
+                   "description": "The new value as JSON: 9999, true, \"rope\".",
+                   "type": "string"
+                  }
+                 },
+                 "required": [
+                  "path",
+                  "value_json"
+                 ],
+                 "type": "object"
+                },
+                "type": "array"
+               }
+              },
+              "required": [
+               "kind"
+              ],
+              "type": "object"
+             },
+             "reason": {
+              "description": "Why, in one sentence the player reads.",
+              "type": "string"
+             },
+             "reason_kind": {
+              "enum": [
+               "player_request",
+               "correction"
+              ],
+              "type": "string"
+             }
+            },
+            "required": [
+             "reason_kind",
+             "reason",
+             "change"
+            ],
+            "type": "object"
+           }
+          },
+          "type": "function"
+         },
+         {
+          "function": {
            "description": "READ-ONLY: retrieve current Campaign State or one additional available Plan, Setting, Ruleset, or Character File. A participant reference returns that admitted character's authored summary and structured baseline when available. This tool cannot update, write, save, or commit Campaign File state. Campaign State is current truth; Plan and Setting material are preparation and defaults. Read for a concrete missing fact that changes present adjudication, or consult Plan preparation when choosing a new situation, assessing objective completion, or closing an episode. Read the smallest relevant item, not to decorate or expand narration. Retrieved detail remains private unless the current action and vantage reveal it. Do not reread Plan or Setting material already projected into the current request. An ID, title or reference path does not include the source contents. For an engine-owned structured input format, read source engine_format, path spatial_scene before constructing a combat scene; it returns the installed schema, example and requirements.",
            "name": "tool_7cbf02f3bf2d_read_campaign_reference",
            "parameters": {
@@ -5210,8 +5432,8 @@
           "type": "function"
          }
         ],
-        "tools_sha256": "21847af76bbb61a289ff1480c469bac9d5c524f82b8fc64df59a8306b7421880",
-        "toolset_sha256": "e73d6fc245017acc1ec98fa26a7b298b6b2ffd808302a67ce3e81a18e663ab4d",
+        "tools_sha256": "9130b8976a0f2b8b008cfd85c5b30d98b9cacdb647c4f646699906d4a0a66e90",
+        "toolset_sha256": "d454616ad947cffb543a3b6fa0d35dbff2880d98251454500dcdc7eb72898943",
         "update_bytes": 0,
         "version": 1
        }
@@ -5221,7 +5443,7 @@
      {
       "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
       "sequence": 6,
-      "message_id": "inference-f8c0a086e0714b9ca4823f9759af6564-assistant-tools",
+      "message_id": "inference-3d8b84b917044055b7e93f4b5b79bf24-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -5246,7 +5468,7 @@
          ]
         },
         "basis_message_id": "message-campaign-start-b09f62ecc70c549a5e1e0115",
-        "inference_id": "inference-f8c0a086e0714b9ca4823f9759af6564",
+        "inference_id": "inference-3d8b84b917044055b7e93f4b5b79bf24",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -5263,7 +5485,7 @@
      {
       "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
       "sequence": 7,
-      "message_id": "inference-f8c0a086e0714b9ca4823f9759af6564-tool-results",
+      "message_id": "inference-3d8b84b917044055b7e93f4b5b79bf24-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -5274,7 +5496,7 @@
          "source_order": 2
         },
         "basis_message_id": "message-campaign-start-b09f62ecc70c549a5e1e0115",
-        "inference_id": "inference-f8c0a086e0714b9ca4823f9759af6564",
+        "inference_id": "inference-3d8b84b917044055b7e93f4b5b79bf24",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -5299,11 +5521,11 @@
        "$json": {
         "activity": "campaign_opened",
         "activity_timing": {
-         "elapsed_ms": 447,
+         "elapsed_ms": 249,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 13,
+         "quiet_ms": 6,
          "revision": 6
         },
         "attempt_id": "attempt-campaign-start-b09f62ecc70c549a5e1e0115",
@@ -5358,7 +5580,7 @@
      {
       "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
       "sequence": 11,
-      "message_id": "wire-journal-bae4b98760334916a9dd6c6d74fa0bf2",
+      "message_id": "wire-journal-2d2f11527ae245989537d4784c8126c9",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -5382,7 +5604,7 @@
              "provider_id": "ollama",
              "reasoning_required": false
             },
-            "response_id": "inference-f8c0a086e0714b9ca4823f9759af6564"
+            "response_id": "inference-3d8b84b917044055b7e93f4b5b79bf24"
            },
            "content": null,
            "role": "assistant",
@@ -5419,8 +5641,8 @@
         ],
         "epoch": "ef20583d37060f1c7ea133ff",
         "generation": 0,
-        "head": "67a9c50ed8781fcfa2c875f026631502510d04634b204327acb60002abedd845",
-        "journal_record_id": "bae4b98760334916a9dd6c6d74fa0bf2",
+        "head": "d51b76de81cddd2ebae62312f01d4430f411b9d080d8eb498bbf4d9c055983c5",
+        "journal_record_id": "2d2f11527ae245989537d4784c8126c9",
         "keyframe_bytes": 1632,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
@@ -5428,9 +5650,9 @@
         "previous_head": "dd0c7b369e20c827a9173b0ce5e6274e7f003177d31e67f4527f8de7f19cc5b7",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 4,
-        "tools_sha256": "21847af76bbb61a289ff1480c469bac9d5c524f82b8fc64df59a8306b7421880",
-        "toolset_sha256": "e73d6fc245017acc1ec98fa26a7b298b6b2ffd808302a67ce3e81a18e663ab4d",
+        "tool_count": 5,
+        "tools_sha256": "9130b8976a0f2b8b008cfd85c5b30d98b9cacdb647c4f646699906d4a0a66e90",
+        "toolset_sha256": "d454616ad947cffb543a3b6fa0d35dbff2880d98251454500dcdc7eb72898943",
         "update_bytes": 0,
         "version": 1
        }
@@ -5440,7 +5662,7 @@
      {
       "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
       "sequence": 12,
-      "message_id": "inference-7f5210e5cc5b41e4bfd5e6ea435f459f-assistant-tools",
+      "message_id": "inference-a611348c0a7b4fb384a995dd394fc03e-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -5465,7 +5687,7 @@
          ]
         },
         "basis_message_id": "message-storm-1",
-        "inference_id": "inference-7f5210e5cc5b41e4bfd5e6ea435f459f",
+        "inference_id": "inference-a611348c0a7b4fb384a995dd394fc03e",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -5482,7 +5704,7 @@
      {
       "session_id": "session-dm-b09f62ecc70c549a5e1e0115",
       "sequence": 13,
-      "message_id": "inference-7f5210e5cc5b41e4bfd5e6ea435f459f-tool-results",
+      "message_id": "inference-a611348c0a7b4fb384a995dd394fc03e-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -5493,7 +5715,7 @@
          "source_order": 1
         },
         "basis_message_id": "message-storm-1",
-        "inference_id": "inference-7f5210e5cc5b41e4bfd5e6ea435f459f",
+        "inference_id": "inference-a611348c0a7b4fb384a995dd394fc03e",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -5518,11 +5740,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 248,
+         "elapsed_ms": 129,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 16,
+         "quiet_ms": 7,
          "revision": 5
         },
         "attempt_id": "attempt-storm-1",
@@ -6729,7 +6951,7 @@
   {
    "path": "config.yaml",
    "bytes": 1340,
-   "text": "providers:\n  ollama:\n    enabled: true\n    preset_id: ollama\n    mode: local\n    name: Ollama\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 40000\n      effective_context_window: 40000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-11T05:52:04.904652+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 40000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
+   "text": "providers:\n  ollama:\n    enabled: true\n    preset_id: ollama\n    mode: local\n    name: Ollama\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 40000\n      effective_context_window: 40000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-13T18:10:07.661482+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 40000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -6749,10 +6971,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "6c71cfda0b8c40eb9b6a63a90cb0e830",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968323.1705189,
-     "last_seen": 1796968323.1705189,
+     "id": "2d9d3887e8ee4fa3811624215cd28319",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185406.540413,
+     "last_seen": 1797185406.540413,
      "count": 1
     },
     {
@@ -6769,11 +6991,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 180.5,
-     "id": "3df0be02beb14c8885b84ce8dbd4ccb1",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968323.1706097,
-     "last_seen": 1796968323.1706097,
+     "duration_ms": 115.5,
+     "id": "dcadb15e3de048fdaf88e91645be96d5",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185406.5404758,
+     "last_seen": 1797185406.5404758,
      "count": 1
     },
     {
@@ -6790,11 +7012,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 29.9,
-     "id": "e4670a64af564380b8a6a713d9a76663",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968323.200542,
-     "last_seen": 1796968323.200542,
+     "duration_ms": 18.2,
+     "id": "a382ca56e88740f5bab1cabf1aaf4864",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185406.558717,
+     "last_seen": 1797185406.558717,
      "count": 1
     },
     {
@@ -6811,11 +7033,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1587.0,
-     "id": "613c75f3b4b54a40ae8c2bff1b999c94",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968324.7876146,
-     "last_seen": 1796968324.7876146,
+     "duration_ms": 1020.1,
+     "id": "a3721b3dff794d20bb037dc2d7a9775f",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185407.578832,
+     "last_seen": 1797185407.578832,
      "count": 1
     },
     {
@@ -6832,11 +7054,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.7,
-     "id": "f9ce513f7a56476cb21d9cb0a74a49be",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968324.7877371,
-     "last_seen": 1796968324.7877371,
+     "duration_ms": 1.2,
+     "id": "f91e1c9a13df4c32b38a5e88a4c7f8af",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185407.578884,
+     "last_seen": 1797185407.578884,
      "count": 1
     },
     {
@@ -6853,11 +7075,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 113.4,
-     "id": "8d4230274c2840e38e51bab7b3f594a8",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968324.9011388,
-     "last_seen": 1796968324.9011388,
+     "duration_ms": 80.7,
+     "id": "5d45e0c53539438f829a33ac6075481a",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185407.6596029,
+     "last_seen": 1797185407.6596029,
      "count": 1
     },
     {
@@ -6874,11 +7096,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.5,
-     "id": "ad97329421bd415f8279cca22669716e",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968324.9027395,
-     "last_seen": 1796968324.9027395,
+     "duration_ms": 0.7,
+     "id": "cc3b58a053b14da39f7ad1e46a31dda1",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185407.6603427,
+     "last_seen": 1797185407.6603427,
      "count": 1
     },
     {
@@ -6895,11 +7117,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.0,
-     "id": "91f12827149546c2a732d8eb45b5f04a",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968324.903821,
-     "last_seen": 1796968324.903821,
+     "duration_ms": 0.7,
+     "id": "7ca4be3a1ddb474aba480591895f2a38",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185407.6610754,
+     "last_seen": 1797185407.6610754,
      "count": 1
     },
     {
@@ -6916,11 +7138,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1914.9,
-     "id": "364e001e07c94e209b9fff19ace0ccc0",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968324.9038615,
-     "last_seen": 1796968324.9038615,
+     "duration_ms": 1237.0,
+     "id": "d6cd0386f2e348058e9fe36f0d732c0f",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185407.6611013,
+     "last_seen": 1797185407.6611013,
      "count": 1
     },
     {
@@ -6937,11 +7159,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4.5,
-     "id": "cbe5be27e6294d1282297511207e43f9",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968324.9087353,
-     "last_seen": 1796968324.9087353,
+     "duration_ms": 5.1,
+     "id": "d7352453a2cc4af1a2d15e0d2f18e418",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185407.6664352,
+     "last_seen": 1797185407.6664352,
      "count": 1
     },
     {
@@ -6958,11 +7180,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.2,
-     "id": "cc79f48a991e4236a2f8d9d53ebba213",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968324.9102762,
-     "last_seen": 1796968324.9102762,
+     "duration_ms": 0.7,
+     "id": "0f09e12875cf4025ba92df63d7aa19c2",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185407.6672869,
+     "last_seen": 1797185407.6672869,
      "count": 1
     },
     {
@@ -6979,11 +7201,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.2,
-     "id": "853d4c5e953b4dba98c64e85bddd4bfb",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968324.9111676,
-     "last_seen": 1796968324.9111676,
+     "duration_ms": 0.1,
+     "id": "d315c1021ec9451388d46af103908ca7",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185407.6676428,
+     "last_seen": 1797185407.6676428,
      "count": 1
     },
     {
@@ -7000,11 +7222,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 268.8,
-     "id": "a7dcb700bc0c41f8a6c6bb604cb684ad",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968325.180198,
-     "last_seen": 1796968325.180198,
+     "duration_ms": 128.7,
+     "id": "bcbb655ac912433cb37e1f11277f2502",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185407.7963867,
+     "last_seen": 1797185407.7963867,
      "count": 1
     },
     {
@@ -7021,11 +7243,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 31.5,
-     "id": "b940876997c643dd97db72ff6c1743dd",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968325.2086327,
-     "last_seen": 1796968325.3011777,
+     "duration_ms": 12.1,
+     "id": "5b764c6fd75e48efafa5ea40395f134c",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185407.8080873,
+     "last_seen": 1797185407.8445334,
      "count": 4
     },
     {
@@ -7042,11 +7264,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 356.2,
-     "id": "ca37def7592347689b97e32c549ab764",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968325.6576402,
-     "last_seen": 1796968325.6576402,
+     "duration_ms": 172.3,
+     "id": "9b8ca34bfa434e60913907467df526a2",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185408.0170488,
+     "last_seen": 1797185408.0170488,
      "count": 1
     },
     {
@@ -7063,11 +7285,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 327.7,
-     "id": "3a926258f0184bc9892f7ea87a31da9e",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968325.985869,
-     "last_seen": 1796968325.985869,
+     "duration_ms": 269.6,
+     "id": "6ebb57eaee8b43c5b553b25ff268932c",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185408.2868817,
+     "last_seen": 1797185408.2868817,
      "count": 1
     },
     {
@@ -7084,11 +7306,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.3,
-     "id": "8172d2e20c6040798be86d277632929c",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968325.98863,
-     "last_seen": 1796968326.994996,
+     "duration_ms": 1.0,
+     "id": "aa246848ae7b429d93b198900e1b7137",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185408.2881086,
+     "last_seen": 1797185408.8609304,
      "count": 3
     },
     {
@@ -7105,11 +7327,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 573.3,
-     "id": "ba4667da78ed418484fcbdc4236d74d4",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968326.5622516,
-     "last_seen": 1796968326.5622516,
+     "duration_ms": 332.5,
+     "id": "e458495f0f9b460db88b18d0d52b793f",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185408.6207633,
+     "last_seen": 1797185408.6207633,
      "count": 1
     },
     {
@@ -7126,11 +7348,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 395.6,
-     "id": "3d3e4927756447889cc84ef97195ee80",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968326.9609516,
-     "last_seen": 1796968326.9609516,
+     "duration_ms": 223.5,
+     "id": "c4fb6797293b454a95f25cd622fa8349",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185408.845589,
+     "last_seen": 1797185408.845589,
      "count": 1
     },
     {
@@ -7147,11 +7369,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 9.7,
-     "id": "e2d8d12fd74746e8b4052d2208dc20ff",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968326.9711516,
-     "last_seen": 1796968326.9711516,
+     "duration_ms": 4.4,
+     "id": "15ec829e9e6441d7b69fdb56abea305a",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185408.8502665,
+     "last_seen": 1797185408.8502665,
      "count": 1
     },
     {
@@ -7168,11 +7390,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 16.2,
-     "id": "41783cbfe43d4c4cbd1fb569a13fad18",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968326.9878967,
-     "last_seen": 1796968326.9878967,
+     "duration_ms": 7.4,
+     "id": "6b2fce1eee924fd797bab725c9f99e24",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185408.858079,
+     "last_seen": 1797185408.858079,
      "count": 1
     },
     {
@@ -7189,11 +7411,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.9,
-     "id": "c15a26a4b807416e8c3b20a11291c71e",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968326.9921227,
-     "last_seen": 1796968326.9921227,
+     "duration_ms": 1.3,
+     "id": "d72675f34cfc40c2941898faefb386c9",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185408.8598855,
+     "last_seen": 1797185408.8598855,
      "count": 1
     },
     {
@@ -7211,10 +7433,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "81dfacea7f754f69a722238f9c106e2f",
-     "session": "be5d7f3ab185409ba1407142536bf06c",
-     "first_seen": 1796968327.0004113,
-     "last_seen": 1796968327.0004113,
+     "id": "cbb461fb658049c9b7be644d90f03fb9",
+     "session": "ef2d1fc03ed94345a143242f1ee67f68",
+     "first_seen": 1797185408.8635092,
+     "last_seen": 1797185408.8635092,
      "count": 1
     }
    ]

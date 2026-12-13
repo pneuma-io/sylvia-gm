@@ -58,7 +58,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-12-11T05:41:58.804825+00:00",
+      "configured_context_observed_at": "2026-12-13T17:58:07.239910+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -1067,11 +1067,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 4,
-       "message_id": "wire-journal-0b1e4f410cba49d6bc8f5ac35a0a1264",
+       "message_id": "wire-journal-d4b29289097d42f9a08f2fa3c23b86fe",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "0b1e4f410cba49d6bc8f5ac35a0a1264",
+        "journal_record_id": "d4b29289097d42f9a08f2fa3c23b86fe",
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
         "base_count": 0,
@@ -1082,7 +1082,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 5,
-       "message_id": "inference-dedde015d8a24446b340ae2f42fbb2be-assistant-tools",
+       "message_id": "inference-0bfb167297474dd8bcba69615b6598ad-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1105,7 +1105,7 @@
          ]
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-dedde015d8a24446b340ae2f42fbb2be",
+        "inference_id": "inference-0bfb167297474dd8bcba69615b6598ad",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -1121,7 +1121,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 6,
-       "message_id": "inference-dedde015d8a24446b340ae2f42fbb2be-tool-results",
+       "message_id": "inference-0bfb167297474dd8bcba69615b6598ad-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1130,7 +1130,7 @@
          "source_order": 2
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-dedde015d8a24446b340ae2f42fbb2be",
+        "inference_id": "inference-0bfb167297474dd8bcba69615b6598ad",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1152,11 +1152,11 @@
        "content": {
         "activity": "campaign_opened",
         "activity_timing": {
-         "elapsed_ms": 1482,
+         "elapsed_ms": 1945,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 19,
+         "quiet_ms": 41,
          "revision": 6
         },
         "attempt_id": "attempt-campaign-start-790c4c479b2818ddd235a525",
@@ -1204,11 +1204,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 10,
-       "message_id": "wire-journal-29066e9d3d27456aafa0f2e1b7cdeafc",
+       "message_id": "wire-journal-376de016897b4dbcb437f21e6e1be140",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "29066e9d3d27456aafa0f2e1b7cdeafc",
+        "journal_record_id": "376de016897b4dbcb437f21e6e1be140",
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
         "base_count": 8,
@@ -1219,7 +1219,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 11,
-       "message_id": "inference-cb4edcf60840488597998b82de2547f1-assistant-tools",
+       "message_id": "inference-f9f7973e5bfb49f5b9f7e8fcce3856fc-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1242,7 +1242,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-cb4edcf60840488597998b82de2547f1",
+        "inference_id": "inference-f9f7973e5bfb49f5b9f7e8fcce3856fc",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -1258,7 +1258,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 12,
-       "message_id": "inference-cb4edcf60840488597998b82de2547f1-tool-results",
+       "message_id": "inference-f9f7973e5bfb49f5b9f7e8fcce3856fc-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1267,7 +1267,7 @@
          "source_order": 1
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-cb4edcf60840488597998b82de2547f1",
+        "inference_id": "inference-f9f7973e5bfb49f5b9f7e8fcce3856fc",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1284,11 +1284,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 13,
-       "message_id": "wire-journal-0d9cae4f52964de8af2e328ae70c6123",
+       "message_id": "wire-journal-04e7444f74b6443fb46e748e10fc4a8c",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "0d9cae4f52964de8af2e328ae70c6123",
+        "journal_record_id": "04e7444f74b6443fb46e748e10fc4a8c",
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
         "base_count": 11,
@@ -1299,7 +1299,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 14,
-       "message_id": "inference-6056a15809994df1b026db92cd15ea8b-assistant-tools",
+       "message_id": "inference-0434cdd06244421c897adbb15ac89e7f-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1322,7 +1322,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-6056a15809994df1b026db92cd15ea8b",
+        "inference_id": "inference-0434cdd06244421c897adbb15ac89e7f",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -1338,7 +1338,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 15,
-       "message_id": "inference-6056a15809994df1b026db92cd15ea8b-tool-results",
+       "message_id": "inference-0434cdd06244421c897adbb15ac89e7f-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1347,7 +1347,7 @@
          "source_order": 3
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-6056a15809994df1b026db92cd15ea8b",
+        "inference_id": "inference-0434cdd06244421c897adbb15ac89e7f",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1364,11 +1364,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 16,
-       "message_id": "wire-journal-b46685836ef34e0d9202d031179fbc97",
+       "message_id": "wire-journal-4a420ceda1bc48b4bea198cdfdba54d7",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "b46685836ef34e0d9202d031179fbc97",
+        "journal_record_id": "4a420ceda1bc48b4bea198cdfdba54d7",
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
         "base_count": 13,
@@ -1379,7 +1379,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 17,
-       "message_id": "inference-80c585f0adf84345b90f960ae6e05935-assistant-tools",
+       "message_id": "inference-88701fd6902d4349899bf56f27020f4e-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1402,7 +1402,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-80c585f0adf84345b90f960ae6e05935",
+        "inference_id": "inference-88701fd6902d4349899bf56f27020f4e",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -1445,7 +1445,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 19,
-       "message_id": "inference-80c585f0adf84345b90f960ae6e05935-tool-results",
+       "message_id": "inference-88701fd6902d4349899bf56f27020f4e-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1454,7 +1454,7 @@
          "source_order": 5
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-80c585f0adf84345b90f960ae6e05935",
+        "inference_id": "inference-88701fd6902d4349899bf56f27020f4e",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1471,11 +1471,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 20,
-       "message_id": "wire-journal-3fb01be666e647b8a5f64a193ea98863",
+       "message_id": "wire-journal-83abf83bf1c44ea09896bb2391b9da81",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "3fb01be666e647b8a5f64a193ea98863",
+        "journal_record_id": "83abf83bf1c44ea09896bb2391b9da81",
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
         "base_count": 15,
@@ -1486,7 +1486,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 21,
-       "message_id": "inference-cb3553458ce443ceace2bb20bc83e48c-assistant-tools",
+       "message_id": "inference-2084c7d4a34a43c48ddcde2b99abfd41-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1509,7 +1509,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-cb3553458ce443ceace2bb20bc83e48c",
+        "inference_id": "inference-2084c7d4a34a43c48ddcde2b99abfd41",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -1556,7 +1556,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 23,
-       "message_id": "inference-cb3553458ce443ceace2bb20bc83e48c-tool-results",
+       "message_id": "inference-2084c7d4a34a43c48ddcde2b99abfd41-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1565,7 +1565,7 @@
          "source_order": 7
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-cb3553458ce443ceace2bb20bc83e48c",
+        "inference_id": "inference-2084c7d4a34a43c48ddcde2b99abfd41",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1582,11 +1582,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 24,
-       "message_id": "wire-journal-e0e3f3e96f4143e09a7ed7ac029e628e",
+       "message_id": "wire-journal-06c717ac10db4be09f8755f226e67b5c",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "e0e3f3e96f4143e09a7ed7ac029e628e",
+        "journal_record_id": "06c717ac10db4be09f8755f226e67b5c",
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
         "base_count": 17,
@@ -1597,7 +1597,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 25,
-       "message_id": "inference-6f6e81fa29ca4f348dfe1a0aa2a7ba8b-assistant-tools",
+       "message_id": "inference-ca495c8ba02b4d4391e18bda4cf98ec6-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1620,7 +1620,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-6f6e81fa29ca4f348dfe1a0aa2a7ba8b",
+        "inference_id": "inference-ca495c8ba02b4d4391e18bda4cf98ec6",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -1636,7 +1636,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 26,
-       "message_id": "inference-6f6e81fa29ca4f348dfe1a0aa2a7ba8b-tool-results",
+       "message_id": "inference-ca495c8ba02b4d4391e18bda4cf98ec6-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1645,7 +1645,7 @@
          "source_order": 9
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-6f6e81fa29ca4f348dfe1a0aa2a7ba8b",
+        "inference_id": "inference-ca495c8ba02b4d4391e18bda4cf98ec6",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1662,11 +1662,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 27,
-       "message_id": "wire-journal-c21fb9e6c8244c2a8a88f380f83a3eb2",
+       "message_id": "wire-journal-fb6eefdd072d4d53bd14fe579a8357e1",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "c21fb9e6c8244c2a8a88f380f83a3eb2",
+        "journal_record_id": "fb6eefdd072d4d53bd14fe579a8357e1",
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
         "base_count": 19,
@@ -1677,7 +1677,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 28,
-       "message_id": "inference-26b1a8b84c1944ea9885a44227b8f718-assistant-tools",
+       "message_id": "inference-9cd3dcbe781b4ff784c30b60814b8d1a-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1700,7 +1700,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-26b1a8b84c1944ea9885a44227b8f718",
+        "inference_id": "inference-9cd3dcbe781b4ff784c30b60814b8d1a",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -1716,7 +1716,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 29,
-       "message_id": "inference-26b1a8b84c1944ea9885a44227b8f718-tool-results",
+       "message_id": "inference-9cd3dcbe781b4ff784c30b60814b8d1a-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1725,7 +1725,7 @@
          "source_order": 11
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-26b1a8b84c1944ea9885a44227b8f718",
+        "inference_id": "inference-9cd3dcbe781b4ff784c30b60814b8d1a",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1742,11 +1742,11 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 30,
-       "message_id": "wire-journal-f43a0b4262364c9e885c87c57a4ee4c1",
+       "message_id": "wire-journal-9e0e6436c5444f889aa0afba786a65e5",
        "kind": "evidence",
        "content": {
         "kind": "gm_wire_journal",
-        "journal_record_id": "f43a0b4262364c9e885c87c57a4ee4c1",
+        "journal_record_id": "9e0e6436c5444f889aa0afba786a65e5",
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
         "base_count": 21,
@@ -1757,7 +1757,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 31,
-       "message_id": "inference-9be1c997881e4940b567a589c247cfb6-assistant-tools",
+       "message_id": "inference-9b21deae882c44099af750c9c08c4182-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1780,7 +1780,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-9be1c997881e4940b567a589c247cfb6",
+        "inference_id": "inference-9b21deae882c44099af750c9c08c4182",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -1796,7 +1796,7 @@
       {
        "session_id": "session-dm-790c4c479b2818ddd235a525",
        "sequence": 32,
-       "message_id": "inference-9be1c997881e4940b567a589c247cfb6-tool-results",
+       "message_id": "inference-9b21deae882c44099af750c9c08c4182-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1805,7 +1805,7 @@
          "source_order": 13
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-9be1c997881e4940b567a589c247cfb6",
+        "inference_id": "inference-9b21deae882c44099af750c9c08c4182",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1827,11 +1827,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 5190,
+         "elapsed_ms": 6920,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 22,
+         "quiet_ms": 24,
          "revision": 29
         },
         "attempt_id": "attempt-queue-1",
@@ -2277,7 +2277,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:41449"
+     "127.0.0.1:34415"
     ],
     [
      "authorization",
@@ -2297,7 +2297,7 @@
     ],
     [
      "content-length",
-     "116659"
+     "118222"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -2865,6 +2865,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -3135,7 +3209,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:41449"
+     "127.0.0.1:34415"
     ],
     [
      "authorization",
@@ -3155,7 +3229,7 @@
     ],
     [
      "content-length",
-     "118509"
+     "120072"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -3747,6 +3821,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -4017,7 +4165,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:41449"
+     "127.0.0.1:34415"
     ],
     [
      "authorization",
@@ -4037,7 +4185,7 @@
     ],
     [
      "content-length",
-     "123575"
+     "125138"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -4649,6 +4797,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -4919,7 +5141,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:41449"
+     "127.0.0.1:34415"
     ],
     [
      "authorization",
@@ -4939,7 +5161,7 @@
     ],
     [
      "content-length",
-     "123955"
+     "125518"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -5571,6 +5793,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -5841,7 +6137,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:41449"
+     "127.0.0.1:34415"
     ],
     [
      "authorization",
@@ -5861,7 +6157,7 @@
     ],
     [
      "content-length",
-     "124956"
+     "126519"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -6513,6 +6809,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -6783,7 +7153,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:41449"
+     "127.0.0.1:34415"
     ],
     [
      "authorization",
@@ -6803,7 +7173,7 @@
     ],
     [
      "content-length",
-     "126251"
+     "127814"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -7475,6 +7845,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -7745,7 +8189,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:41449"
+     "127.0.0.1:34415"
     ],
     [
      "authorization",
@@ -7765,7 +8209,7 @@
     ],
     [
      "content-length",
-     "127428"
+     "128991"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -8457,6 +8901,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -8727,7 +9245,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:41449"
+     "127.0.0.1:34415"
     ],
     [
      "authorization",
@@ -8747,7 +9265,7 @@
     ],
     [
      "content-length",
-     "128637"
+     "130200"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -9451,6 +9969,80 @@
         "required": [
          "state_change",
          "state_change_summary"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
         ],
         "additionalProperties": false
        }
@@ -11201,7 +11793,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 4,
-      "message_id": "wire-journal-0b1e4f410cba49d6bc8f5ac35a0a1264",
+      "message_id": "wire-journal-d4b29289097d42f9a08f2fa3c23b86fe",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -11427,7 +12019,7 @@
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
         "head": "e579c116b9ccecd1b41f65a6e212fe26052681256164be75f45c2d82a74894dc",
-        "journal_record_id": "0b1e4f410cba49d6bc8f5ac35a0a1264",
+        "journal_record_id": "d4b29289097d42f9a08f2fa3c23b86fe",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
@@ -11435,7 +12027,7 @@
         "previous_head": "2de6c34120f12ac0c203d9200d4ca0a709572aa978a95cbd9da374f882cf8cf9",
         "reset": "journal_started",
         "thinking_floor": 0,
-        "tool_count": 10,
+        "tool_count": 11,
         "tools_added": [
          {
           "function": {
@@ -11941,6 +12533,80 @@
          },
          {
           "function": {
+           "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+           "name": "tool_43051f1b68e4_gm_admin_override",
+           "parameters": {
+            "additionalProperties": false,
+            "properties": {
+             "change": {
+              "additionalProperties": false,
+              "properties": {
+               "kind": {
+                "enum": [
+                 "set",
+                 "reverse_turns"
+                ],
+                "type": "string"
+               },
+               "turns": {
+                "description": "For reverse_turns: how many player turns to undo.",
+                "minimum": 1,
+                "type": "integer"
+               },
+               "values": {
+                "description": "For set: every value to change, checked together.",
+                "items": {
+                 "additionalProperties": false,
+                 "properties": {
+                  "path": {
+                   "items": {
+                    "type": "string"
+                   },
+                   "type": "array"
+                  },
+                  "value_json": {
+                   "description": "The new value as JSON: 9999, true, \"rope\".",
+                   "type": "string"
+                  }
+                 },
+                 "required": [
+                  "path",
+                  "value_json"
+                 ],
+                 "type": "object"
+                },
+                "type": "array"
+               }
+              },
+              "required": [
+               "kind"
+              ],
+              "type": "object"
+             },
+             "reason": {
+              "description": "Why, in one sentence the player reads.",
+              "type": "string"
+             },
+             "reason_kind": {
+              "enum": [
+               "player_request",
+               "correction"
+              ],
+              "type": "string"
+             }
+            },
+            "required": [
+             "reason_kind",
+             "reason",
+             "change"
+            ],
+            "type": "object"
+           }
+          },
+          "type": "function"
+         },
+         {
+          "function": {
            "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
            "name": "tool_6fe3f460c448_read_action_sequence_controls",
            "parameters": {
@@ -12203,8 +12869,8 @@
           "type": "function"
          }
         ],
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 0,
         "version": 1
        }
@@ -12214,7 +12880,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 5,
-      "message_id": "inference-dedde015d8a24446b340ae2f42fbb2be-assistant-tools",
+      "message_id": "inference-0bfb167297474dd8bcba69615b6598ad-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12239,7 +12905,7 @@
          ]
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-dedde015d8a24446b340ae2f42fbb2be",
+        "inference_id": "inference-0bfb167297474dd8bcba69615b6598ad",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12256,7 +12922,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 6,
-      "message_id": "inference-dedde015d8a24446b340ae2f42fbb2be-tool-results",
+      "message_id": "inference-0bfb167297474dd8bcba69615b6598ad-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12267,7 +12933,7 @@
          "source_order": 2
         },
         "basis_message_id": "message-campaign-start-790c4c479b2818ddd235a525",
-        "inference_id": "inference-dedde015d8a24446b340ae2f42fbb2be",
+        "inference_id": "inference-0bfb167297474dd8bcba69615b6598ad",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12292,11 +12958,11 @@
        "$json": {
         "activity": "campaign_opened",
         "activity_timing": {
-         "elapsed_ms": 1482,
+         "elapsed_ms": 1945,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 19,
+         "quiet_ms": 41,
          "revision": 6
         },
         "attempt_id": "attempt-campaign-start-790c4c479b2818ddd235a525",
@@ -12351,7 +13017,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 10,
-      "message_id": "wire-journal-29066e9d3d27456aafa0f2e1b7cdeafc",
+      "message_id": "wire-journal-376de016897b4dbcb437f21e6e1be140",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12375,7 +13041,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-dedde015d8a24446b340ae2f42fbb2be"
+            "response_id": "inference-0bfb167297474dd8bcba69615b6598ad"
            },
            "content": null,
            "role": "assistant",
@@ -12412,8 +13078,8 @@
         ],
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
-        "head": "76ed6afbb716983d4f9ca294cdf978091d54ee33a980d9ee8b906396c9b2ad2d",
-        "journal_record_id": "29066e9d3d27456aafa0f2e1b7cdeafc",
+        "head": "3f7b2db3cba8f0610087fe01be35d241032556a120d0ce80ca126c917699faa0",
+        "journal_record_id": "376de016897b4dbcb437f21e6e1be140",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
@@ -12421,9 +13087,9 @@
         "previous_head": "e579c116b9ccecd1b41f65a6e212fe26052681256164be75f45c2d82a74894dc",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 0,
         "version": 1
        }
@@ -12433,7 +13099,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 11,
-      "message_id": "inference-cb4edcf60840488597998b82de2547f1-assistant-tools",
+      "message_id": "inference-f9f7973e5bfb49f5b9f7e8fcce3856fc-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12458,7 +13124,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-cb4edcf60840488597998b82de2547f1",
+        "inference_id": "inference-f9f7973e5bfb49f5b9f7e8fcce3856fc",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12475,7 +13141,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 12,
-      "message_id": "inference-cb4edcf60840488597998b82de2547f1-tool-results",
+      "message_id": "inference-f9f7973e5bfb49f5b9f7e8fcce3856fc-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12486,7 +13152,7 @@
          "source_order": 1
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-cb4edcf60840488597998b82de2547f1",
+        "inference_id": "inference-f9f7973e5bfb49f5b9f7e8fcce3856fc",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12504,7 +13170,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 13,
-      "message_id": "wire-journal-0d9cae4f52964de8af2e328ae70c6123",
+      "message_id": "wire-journal-04e7444f74b6443fb46e748e10fc4a8c",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12528,7 +13194,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-cb4edcf60840488597998b82de2547f1"
+            "response_id": "inference-f9f7973e5bfb49f5b9f7e8fcce3856fc"
            },
            "content": null,
            "role": "assistant",
@@ -12557,18 +13223,18 @@
         ],
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
-        "head": "b27327e4b474f9d74267636ff67827044dea436e2468eaf39fec577b002710e8",
-        "journal_record_id": "0d9cae4f52964de8af2e328ae70c6123",
+        "head": "c47863968c358bb50b4cb8ad5770793e7e1e0ad19fd9f64097f26b977acfd421",
+        "journal_record_id": "04e7444f74b6443fb46e748e10fc4a8c",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "76ed6afbb716983d4f9ca294cdf978091d54ee33a980d9ee8b906396c9b2ad2d",
+        "previous_head": "3f7b2db3cba8f0610087fe01be35d241032556a120d0ce80ca126c917699faa0",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 0,
         "version": 1
        }
@@ -12578,7 +13244,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 14,
-      "message_id": "inference-6056a15809994df1b026db92cd15ea8b-assistant-tools",
+      "message_id": "inference-0434cdd06244421c897adbb15ac89e7f-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12603,7 +13269,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-6056a15809994df1b026db92cd15ea8b",
+        "inference_id": "inference-0434cdd06244421c897adbb15ac89e7f",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12620,7 +13286,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 15,
-      "message_id": "inference-6056a15809994df1b026db92cd15ea8b-tool-results",
+      "message_id": "inference-0434cdd06244421c897adbb15ac89e7f-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12631,7 +13297,7 @@
          "source_order": 3
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-6056a15809994df1b026db92cd15ea8b",
+        "inference_id": "inference-0434cdd06244421c897adbb15ac89e7f",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12649,7 +13315,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 16,
-      "message_id": "wire-journal-b46685836ef34e0d9202d031179fbc97",
+      "message_id": "wire-journal-4a420ceda1bc48b4bea198cdfdba54d7",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12673,7 +13339,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-6056a15809994df1b026db92cd15ea8b"
+            "response_id": "inference-0434cdd06244421c897adbb15ac89e7f"
            },
            "content": null,
            "role": "assistant",
@@ -12702,18 +13368,18 @@
         ],
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
-        "head": "0a837235a1af1fb61de9a7f8a76ab4552ecf488f3c7369247ee31cb75dc8f059",
-        "journal_record_id": "b46685836ef34e0d9202d031179fbc97",
+        "head": "f392c8292e7916a391a5ca719f5c34183333d55e29e0fec61837cb5b42997824",
+        "journal_record_id": "4a420ceda1bc48b4bea198cdfdba54d7",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "b27327e4b474f9d74267636ff67827044dea436e2468eaf39fec577b002710e8",
+        "previous_head": "c47863968c358bb50b4cb8ad5770793e7e1e0ad19fd9f64097f26b977acfd421",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 0,
         "version": 1
        }
@@ -12723,7 +13389,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 17,
-      "message_id": "inference-80c585f0adf84345b90f960ae6e05935-assistant-tools",
+      "message_id": "inference-88701fd6902d4349899bf56f27020f4e-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12748,7 +13414,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-80c585f0adf84345b90f960ae6e05935",
+        "inference_id": "inference-88701fd6902d4349899bf56f27020f4e",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12795,7 +13461,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 19,
-      "message_id": "inference-80c585f0adf84345b90f960ae6e05935-tool-results",
+      "message_id": "inference-88701fd6902d4349899bf56f27020f4e-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12806,7 +13472,7 @@
          "source_order": 5
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-80c585f0adf84345b90f960ae6e05935",
+        "inference_id": "inference-88701fd6902d4349899bf56f27020f4e",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -12824,7 +13490,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 20,
-      "message_id": "wire-journal-3fb01be666e647b8a5f64a193ea98863",
+      "message_id": "wire-journal-83abf83bf1c44ea09896bb2391b9da81",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12848,7 +13514,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-80c585f0adf84345b90f960ae6e05935"
+            "response_id": "inference-88701fd6902d4349899bf56f27020f4e"
            },
            "content": null,
            "role": "assistant",
@@ -12877,18 +13543,18 @@
         ],
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
-        "head": "9aeda80b38a9589d687ff3d2eb0692f7a02aa72d364f1cb369709065629de20b",
-        "journal_record_id": "3fb01be666e647b8a5f64a193ea98863",
+        "head": "455d4146fbdb9abdd2e542fd93aa389bbbec1332dd4c02340cc3cdeed1f26210",
+        "journal_record_id": "83abf83bf1c44ea09896bb2391b9da81",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "0a837235a1af1fb61de9a7f8a76ab4552ecf488f3c7369247ee31cb75dc8f059",
+        "previous_head": "f392c8292e7916a391a5ca719f5c34183333d55e29e0fec61837cb5b42997824",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 0,
         "version": 1
        }
@@ -12898,7 +13564,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 21,
-      "message_id": "inference-cb3553458ce443ceace2bb20bc83e48c-assistant-tools",
+      "message_id": "inference-2084c7d4a34a43c48ddcde2b99abfd41-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12923,7 +13589,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-cb3553458ce443ceace2bb20bc83e48c",
+        "inference_id": "inference-2084c7d4a34a43c48ddcde2b99abfd41",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -12974,7 +13640,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 23,
-      "message_id": "inference-cb3553458ce443ceace2bb20bc83e48c-tool-results",
+      "message_id": "inference-2084c7d4a34a43c48ddcde2b99abfd41-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -12985,7 +13651,7 @@
          "source_order": 7
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-cb3553458ce443ceace2bb20bc83e48c",
+        "inference_id": "inference-2084c7d4a34a43c48ddcde2b99abfd41",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -13003,7 +13669,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 24,
-      "message_id": "wire-journal-e0e3f3e96f4143e09a7ed7ac029e628e",
+      "message_id": "wire-journal-06c717ac10db4be09f8755f226e67b5c",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13027,7 +13693,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-cb3553458ce443ceace2bb20bc83e48c"
+            "response_id": "inference-2084c7d4a34a43c48ddcde2b99abfd41"
            },
            "content": null,
            "role": "assistant",
@@ -13056,18 +13722,18 @@
         ],
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
-        "head": "8ac9aa5d7e04f13453edd1c043c2c9ffc5b3eb45fedb1869d892e5c6d655504f",
-        "journal_record_id": "e0e3f3e96f4143e09a7ed7ac029e628e",
+        "head": "e1e543534bf6712fbdfc92b63aac8229f5cf2e2bf4505ff28d73a2a2f6bae6ff",
+        "journal_record_id": "06c717ac10db4be09f8755f226e67b5c",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "9aeda80b38a9589d687ff3d2eb0692f7a02aa72d364f1cb369709065629de20b",
+        "previous_head": "455d4146fbdb9abdd2e542fd93aa389bbbec1332dd4c02340cc3cdeed1f26210",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 0,
         "version": 1
        }
@@ -13077,7 +13743,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 25,
-      "message_id": "inference-6f6e81fa29ca4f348dfe1a0aa2a7ba8b-assistant-tools",
+      "message_id": "inference-ca495c8ba02b4d4391e18bda4cf98ec6-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13102,7 +13768,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-6f6e81fa29ca4f348dfe1a0aa2a7ba8b",
+        "inference_id": "inference-ca495c8ba02b4d4391e18bda4cf98ec6",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -13119,7 +13785,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 26,
-      "message_id": "inference-6f6e81fa29ca4f348dfe1a0aa2a7ba8b-tool-results",
+      "message_id": "inference-ca495c8ba02b4d4391e18bda4cf98ec6-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13130,7 +13796,7 @@
          "source_order": 9
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-6f6e81fa29ca4f348dfe1a0aa2a7ba8b",
+        "inference_id": "inference-ca495c8ba02b4d4391e18bda4cf98ec6",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -13148,7 +13814,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 27,
-      "message_id": "wire-journal-c21fb9e6c8244c2a8a88f380f83a3eb2",
+      "message_id": "wire-journal-fb6eefdd072d4d53bd14fe579a8357e1",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13172,7 +13838,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-6f6e81fa29ca4f348dfe1a0aa2a7ba8b"
+            "response_id": "inference-ca495c8ba02b4d4391e18bda4cf98ec6"
            },
            "content": null,
            "role": "assistant",
@@ -13201,18 +13867,18 @@
         ],
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
-        "head": "8091fa7c8f6c239b0c597d96a78dae5719ef3ac6ddb4586d97fba77c5827fc27",
-        "journal_record_id": "c21fb9e6c8244c2a8a88f380f83a3eb2",
+        "head": "3f32225afe38c573399249033ce39f62fc442a15bbf0237db7ea6cb582de8f04",
+        "journal_record_id": "fb6eefdd072d4d53bd14fe579a8357e1",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "8ac9aa5d7e04f13453edd1c043c2c9ffc5b3eb45fedb1869d892e5c6d655504f",
+        "previous_head": "e1e543534bf6712fbdfc92b63aac8229f5cf2e2bf4505ff28d73a2a2f6bae6ff",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 0,
         "version": 1
        }
@@ -13222,7 +13888,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 28,
-      "message_id": "inference-26b1a8b84c1944ea9885a44227b8f718-assistant-tools",
+      "message_id": "inference-9cd3dcbe781b4ff784c30b60814b8d1a-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13247,7 +13913,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-26b1a8b84c1944ea9885a44227b8f718",
+        "inference_id": "inference-9cd3dcbe781b4ff784c30b60814b8d1a",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -13264,7 +13930,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 29,
-      "message_id": "inference-26b1a8b84c1944ea9885a44227b8f718-tool-results",
+      "message_id": "inference-9cd3dcbe781b4ff784c30b60814b8d1a-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13275,7 +13941,7 @@
          "source_order": 11
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-26b1a8b84c1944ea9885a44227b8f718",
+        "inference_id": "inference-9cd3dcbe781b4ff784c30b60814b8d1a",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -13293,7 +13959,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 30,
-      "message_id": "wire-journal-f43a0b4262364c9e885c87c57a4ee4c1",
+      "message_id": "wire-journal-9e0e6436c5444f889aa0afba786a65e5",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13317,7 +13983,7 @@
              "provider_id": "standin",
              "reasoning_required": false
             },
-            "response_id": "inference-26b1a8b84c1944ea9885a44227b8f718"
+            "response_id": "inference-9cd3dcbe781b4ff784c30b60814b8d1a"
            },
            "content": null,
            "role": "assistant",
@@ -13346,18 +14012,18 @@
         ],
         "epoch": "9e00348304305c2ee08d82de",
         "generation": 0,
-        "head": "994420d50722f5eac86bfe3de9c37199543ba68cc95001705a387ee46b3ed0ea",
-        "journal_record_id": "f43a0b4262364c9e885c87c57a4ee4c1",
+        "head": "fc537e1a576641111b6c5d9a721bbc87dfb11bf697d01e11d89f6649db743424",
+        "journal_record_id": "9e0e6436c5444f889aa0afba786a65e5",
         "keyframe_bytes": 4674,
         "kind": "gm_wire_journal",
         "prefix_changed": false,
         "prefix_sha256": "47261e75bcb267f620e1a720cda1ce0c79bdc0f381aa257b53e3fd9fac64bf1d",
-        "previous_head": "8091fa7c8f6c239b0c597d96a78dae5719ef3ac6ddb4586d97fba77c5827fc27",
+        "previous_head": "3f32225afe38c573399249033ce39f62fc442a15bbf0237db7ea6cb582de8f04",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 0,
         "version": 1
        }
@@ -13367,7 +14033,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 31,
-      "message_id": "inference-9be1c997881e4940b567a589c247cfb6-assistant-tools",
+      "message_id": "inference-9b21deae882c44099af750c9c08c4182-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13392,7 +14058,7 @@
          ]
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-9be1c997881e4940b567a589c247cfb6",
+        "inference_id": "inference-9b21deae882c44099af750c9c08c4182",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -13409,7 +14075,7 @@
      {
       "session_id": "session-dm-790c4c479b2818ddd235a525",
       "sequence": 32,
-      "message_id": "inference-9be1c997881e4940b567a589c247cfb6-tool-results",
+      "message_id": "inference-9b21deae882c44099af750c9c08c4182-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -13420,7 +14086,7 @@
          "source_order": 13
         },
         "basis_message_id": "message-queue-1",
-        "inference_id": "inference-9be1c997881e4940b567a589c247cfb6",
+        "inference_id": "inference-9b21deae882c44099af750c9c08c4182",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -13445,11 +14111,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 5190,
+         "elapsed_ms": 6920,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 22,
+         "quiet_ms": 24,
          "revision": 29
         },
         "attempt_id": "attempt-queue-1",
@@ -16322,7 +16988,7 @@
   {
    "path": "config.yaml",
    "bytes": 1350,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-11T05:41:58.804825+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-13T17:58:07.239910+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -16342,10 +17008,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "bbae81465ebf4959b7031475907aff1d",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967716.149181,
-     "last_seen": 1796967716.149181,
+     "id": "30cb9630784247c280d30d3087cc9bf5",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184685.000405,
+     "last_seen": 1797184685.000405,
      "count": 1
     },
     {
@@ -16362,11 +17028,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 251.2,
-     "id": "ede31465a526418ea80de9ff377c08e6",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967716.1493087,
-     "last_seen": 1796967716.1493087,
+     "duration_ms": 197.7,
+     "id": "4ea969ff7528483cbc31f00f39726631",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184685.0006094,
+     "last_seen": 1797184685.0006094,
      "count": 1
     },
     {
@@ -16383,11 +17049,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 72.9,
-     "id": "f8c9af1d4c3e4d4b878d3ed40a9580a6",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967716.2222426,
-     "last_seen": 1796967716.2222426,
+     "duration_ms": 57.3,
+     "id": "8634d21d62e943ec867180a7ef3acbee",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184685.0579948,
+     "last_seen": 1797184685.0579948,
      "count": 1
     },
     {
@@ -16404,11 +17070,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2417.7,
-     "id": "22e0e5dc3d7f4ee1ad0c06a3ee0dbdd1",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967718.6400516,
-     "last_seen": 1796967718.6400516,
+     "duration_ms": 1984.9,
+     "id": "b9d7944954514fb1ad10baea2074219c",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184687.0429292,
+     "last_seen": 1797184687.0429292,
      "count": 1
     },
     {
@@ -16425,11 +17091,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.1,
-     "id": "5bfd2dc5d95d4ab7bc51a2d3be235baa",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967718.6401994,
-     "last_seen": 1796967718.6401994,
+     "duration_ms": 1.4,
+     "id": "68c5f3764b73445f9e5fd0d79b5ecd79",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184687.0430148,
+     "last_seen": 1797184687.0430148,
      "count": 1
     },
     {
@@ -16446,11 +17112,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 159.4,
-     "id": "019eebbddb764f3b80d026aa3cc64187",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967718.7995923,
-     "last_seen": 1796967718.7995923,
+     "duration_ms": 191.6,
+     "id": "9650cab99374465084552074e1fab411",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184687.234643,
+     "last_seen": 1797184687.234643,
      "count": 1
     },
     {
@@ -16467,11 +17133,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.8,
-     "id": "8b77378dc0ba49159c4f0d370a75663c",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967718.8014917,
-     "last_seen": 1796967718.8014917,
+     "duration_ms": 1.5,
+     "id": "7331c31a0b8b4ec5b6e026462ab46c53",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184687.23621,
+     "last_seen": 1797184687.23621,
      "count": 1
     },
     {
@@ -16488,11 +17154,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.8,
-     "id": "d3ea8492bcaa4fa392648ccbcd27ca79",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967718.8034596,
-     "last_seen": 1796967718.8034596,
+     "duration_ms": 1.3,
+     "id": "96ba817a126f40d4b973531d7e3916ad",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184687.237627,
+     "last_seen": 1797184687.237627,
      "count": 1
     },
     {
@@ -16509,11 +17175,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2907.5,
-     "id": "9fc29dc328f845729b3efb36f6226720",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967718.803604,
-     "last_seen": 1796967718.803604,
+     "duration_ms": 2436.2,
+     "id": "b232a3654fe04b2b936d2be3e5aa4bfb",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184687.2376902,
+     "last_seen": 1797184687.2376902,
      "count": 1
     },
     {
@@ -16530,11 +17196,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 8.0,
-     "id": "5fbb3f9128fc49dbb3577715a1a98491",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967718.8122633,
-     "last_seen": 1796967718.8122633,
+     "duration_ms": 7.8,
+     "id": "4b4493417669490a96f11b1c12e5cde3",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184687.2467241,
+     "last_seen": 1797184687.2467241,
      "count": 1
     },
     {
@@ -16551,11 +17217,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.3,
-     "id": "07589038328b4c30be50a36d672e2a2f",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967718.8129416,
-     "last_seen": 1796967718.8129416,
+     "duration_ms": 0.2,
+     "id": "e94d0085f94d45538c55eba69d3d536d",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184687.2472143,
+     "last_seen": 1797184687.2472143,
      "count": 1
     },
     {
@@ -16572,11 +17238,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 11330.8,
-     "id": "082c31b6c8834d08a47871b5ac3d6d84",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967730.1440375,
-     "last_seen": 1796967730.1440375,
+     "duration_ms": 13112.9,
+     "id": "9cc9517944694e50bd86fe9f7afa12a0",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184700.3602908,
+     "last_seen": 1797184700.3602908,
      "count": 1
     },
     {
@@ -16593,11 +17259,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 431.7,
-     "id": "10aa48166ad04864807bf6f479dd8db6",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967730.5765746,
-     "last_seen": 1796967730.5765746,
+     "duration_ms": 521.3,
+     "id": "1188d244d7804500b327934bcd8feaa2",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184700.882369,
+     "last_seen": 1797184700.882369,
      "count": 1
     },
     {
@@ -16614,11 +17280,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 103.9,
-     "id": "f230da2f843349458a3e302a2aefc637",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967730.6176116,
-     "last_seen": 1796967730.9533803,
+     "duration_ms": 169.7,
+     "id": "c35def5493ae4cbb9c2edf27ba485797",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184700.9473822,
+     "last_seen": 1797184701.5119457,
      "count": 7
     },
     {
@@ -16635,11 +17301,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 894.2,
-     "id": "eefc1a3587434e2597e787455ae2183a",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967731.8480852,
-     "last_seen": 1796967731.8480852,
+     "duration_ms": 1406.9,
+     "id": "33158c350c3340b3a65dc65a5b928160",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184702.91938,
+     "last_seen": 1797184702.91938,
      "count": 1
     },
     {
@@ -16656,11 +17322,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 709.7,
-     "id": "7a476fa36ceb4eb28e22d21defd8944a",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967732.558216,
-     "last_seen": 1796967732.558216,
+     "duration_ms": 1402.3,
+     "id": "9cb634288ba641afb2f7a7fbebfbf597",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184704.3222888,
+     "last_seen": 1797184704.3222888,
      "count": 1
     },
     {
@@ -16677,11 +17343,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3.6,
-     "id": "c25b69eb5d5241618cbf5a80fdaff246",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967732.5627117,
-     "last_seen": 1796967739.5951838,
+     "duration_ms": 5.5,
+     "id": "89ddbcc07d5647b8a34cfefd6c8191a9",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184704.3289058,
+     "last_seen": 1797184713.6861932,
      "count": 3
     },
     {
@@ -16698,11 +17364,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1586.6,
-     "id": "c758dedd0d694bce8e62082fff98f7e6",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967734.1496077,
-     "last_seen": 1796967734.1496077,
+     "duration_ms": 2093.7,
+     "id": "aeef9653e07a48f4a0c62bb20d5ca352",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184706.4229498,
+     "last_seen": 1797184706.4229498,
      "count": 1
     },
     {
@@ -16719,12 +17385,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.2,
-     "id": "d620b108aaa746a2b0f1f86e3f70d6bf",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967734.161418,
-     "last_seen": 1796967738.1550498,
-     "count": 3
+     "duration_ms": 6.3,
+     "id": "8187d9d194e241309832a8169dca93c3",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184706.434468,
+     "last_seen": 1797184712.4313176,
+     "count": 4
     },
     {
      "format": 1,
@@ -16740,11 +17406,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 5321.8,
-     "id": "2c2b609030124c7fb5516535eaf8e1f4",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967739.4760926,
-     "last_seen": 1796967739.4760926,
+     "duration_ms": 7083.0,
+     "id": "59ffdce2d7874096a4421d9b5b9ec9ef",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184713.5111568,
+     "last_seen": 1797184713.5111568,
      "count": 1
     },
     {
@@ -16761,11 +17427,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 75.6,
-     "id": "e4a895726b5b429882b8ffcf866e0720",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967739.552547,
-     "last_seen": 1796967739.552547,
+     "duration_ms": 110.6,
+     "id": "59a6da58288b43299c22f728825aaac5",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184713.6225429,
+     "last_seen": 1797184713.6225429,
      "count": 1
     },
     {
@@ -16782,11 +17448,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 18.7,
-     "id": "7bb6d9c627d04f3aad788ef6cdadcbd3",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967739.5719001,
-     "last_seen": 1796967739.5719001,
+     "duration_ms": 18.2,
+     "id": "dbedf64afebf402dbe95b99a11d6059d",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184713.6421602,
+     "last_seen": 1797184713.6421602,
      "count": 1
     },
     {
@@ -16803,11 +17469,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 17.5,
-     "id": "185ba91dbc3f4a8e987fb01cd6e6ae1e",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967739.5909872,
-     "last_seen": 1796967739.5909872,
+     "duration_ms": 36.9,
+     "id": "010460b390cd4edb8522c7c823ea41d3",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184713.6805222,
+     "last_seen": 1797184713.6805222,
      "count": 1
     },
     {
@@ -16825,10 +17491,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "33107aac11c24011944b0f8896ee6d74",
-     "session": "01d1d94146514338ac277ec0a1808dbd",
-     "first_seen": 1796967739.6212897,
-     "last_seen": 1796967739.6212897,
+     "id": "54e82a0a6b644cff806e0d5d47050281",
+     "session": "1260114a62a54102b97157dcfd00a6f8",
+     "first_seen": 1797184713.7162383,
+     "last_seen": 1797184713.7162383,
      "count": 1
     }
    ]
