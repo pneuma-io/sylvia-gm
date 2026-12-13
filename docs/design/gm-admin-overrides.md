@@ -319,7 +319,7 @@ The last column is the session or test that proves the row. Each restoring row h
 | The transcript: player messages, narration, NPC speech, dice and result cards, earlier override cards | `agent_session_messages`, `canonical_events` | Kept, marked. Buttons on result cards in reversed turns are disabled. | `admin-reverse-turn` and the browser session |
 | Saved thinking and provider continuations (response ids, a Claude Code or Codex session) | `provider_private_records`, `provider_*` evidence | Kept. Thinking stays under its turn, marked reversed. Continuations stay valid, because the GM's ledger is appended to, never rewritten (section 8). | `admin-reverse-turn`: the next GM request after the reversal |
 | A narration interruption (Retry) | `narration_interruptions` | Nothing to do: a new player message settles a Retry before the GM's next turn runs, and reversal only runs inside a GM turn. An old settled notice in a reversed turn is marked with it. | covered by the existing stop and resume sessions |
-| Effect events on committed actions (#917, Effects lane) | on the committed action, as that lane designs it | Kept, never replayed. The page's reversed marker is per action id, and the effects runtime skips any action in a reversed turn on reopen and redraw. The reversal itself plays no effects. | the browser session: reopen after a reversal plays nothing; agreed with the Effects lane |
+| Effect events on committed actions (#917, Effects lane) | on the committed action, as that lane designs it | Kept, never replayed. The owner collects effects to play only from committed actions newer than the panel's last seen revision (the effect collection in `sylvia-app` `authority/campaign_panels.rs`). A reversal re-commits no old action and records no effect step, so nothing in a reversed turn plays on reopen or redraw. No page flag is needed. If a later change ever re-revisions an old action, the guard goes in that owner filter. Agreed with the Effects lane, 14 Dec. | the browser session: reopen after a reversal plays nothing |
 | What a WebUI browser wrote in those turns | the same rows as the desktop: the WebUI is the same player through the same owner | As each row above | as above |
 | Character chats | their own files under `character-chats`, outside every campaign | Untouched: a character chat never writes to a campaign | none needed |
 | Idempotency records and turn rows | `idempotency_records`, `turns` | Kept. A replayed request returns its old receipt, and old turns stay completed; nothing reopens. | covered by the restore tests |
@@ -429,8 +429,7 @@ Small, from current main, each "Part of #670" except the last:
    refused card, the re-recordings, and the `admin-override-hp` and `admin-override-refused`
    sessions.
 3. **Save points and reversal.** `ReverseTurns`, the store's restore from before values, every
-   row of the table in section 7 with its session or test, the reversed strip and tags, Undo, and
-   the reversed marker the Effects lane's runtime reads.
+   row of the table in section 7 with its session or test, the reversed strip and tags, and Undo.
 4. **Exports, history and the marker.** The import check for labelled entries, the "Modified"
    tag (if decision 2 is yes), and the product-contract wording, which goes to the coordinator,
    who keeps `docs/product/alpha-launch-contract.md`. Then the live check: a real model, a player
