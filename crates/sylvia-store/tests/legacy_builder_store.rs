@@ -1,8 +1,7 @@
-//! The legacy Builder chat migration's store half against Python
-//! (`vectors/legacy_builder/generate_legacy_builder_store.py`): `retain_legacy_workspace` and
-//! `detach_legacy_builder_chat`, replayed on the same Python-made bases with the calls Python's
-//! migration made, and on the refusals; compared by outcome, the four session tables and the
-//! storage tree.
+//! The legacy Builder chat migration's store half against recorded runs
+//! (`vectors/legacy_builder`): `retain_legacy_workspace` and `detach_legacy_builder_chat`,
+//! replayed on the recorded bases with the recorded calls, and on the refusals; compared by
+//! outcome, the four session tables and the storage tree.
 
 mod common;
 
@@ -78,7 +77,7 @@ fn write_files(root: &Path, files: &Json) {
     }
 }
 
-/// Python's outcome record for a Rust result.
+/// The recorded outcome shape for a result.
 fn outcome(result: StoreResult<Json>) -> Json {
     match result {
         Ok(value) => serde_json::json!({"ok": value}),
@@ -86,7 +85,7 @@ fn outcome(result: StoreResult<Json>) -> Json {
             Some(coded) => {
                 serde_json::json!({"error": coded.error_type, "code": coded.code, "message": coded.message})
             }
-            // Python's own exceptions (`TypeError`, `ValueError`): the message is what Rust keeps.
+            // A fault: only the message is kept.
             None => match error {
                 StoreError::Other(message) => {
                     serde_json::json!({"error": "TypeError", "code": null, "message": message})
@@ -158,7 +157,7 @@ fn detach_matches_python_on_every_case() {
         }
         let calls = case["calls"].as_array().unwrap();
         if case.get("migration").is_some() {
-            // The calls Python's migration made, which all succeeded.
+            // The recorded calls, which all succeeded.
             for call in calls {
                 replay(&store, &root, call).unwrap_or_else(|error| panic!("{name}: {call}: {error:?}"));
             }

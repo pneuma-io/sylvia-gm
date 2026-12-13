@@ -1,8 +1,7 @@
-//! `test_actual_owner_startup_prepares_fresh_schema_before_bundles`: the built owner, launched on
-//! a fresh profile, finishes the fresh schema before it preinstalls the bundled packages. Python
-//! observes the schema version from inside each preinstall; here the order shows in what the
-//! launch leaves: the pre-migration copy of the fresh schema-3 profile holds no package at all,
-//! and the profile itself is at schema 12 with both bundled candidates.
+//! The built owner, launched on a fresh profile, finishes the fresh schema before it preinstalls
+//! the bundled packages. The order shows in what the launch leaves: the pre-migration copy of the
+//! fresh schema-3 profile holds no package at all, and the profile itself is at schema 12 with
+//! both bundled candidates.
 
 use serde_json::json;
 use std::io::{BufRead, BufReader, Write};

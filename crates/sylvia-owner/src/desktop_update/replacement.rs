@@ -1,6 +1,5 @@
-//! `application/desktop_update/replacement.py`: resumable portable file replacement, used only
-//! after the native process barrier. Old files are retained first, and each atomic
-//! replacement is reconciled by its exact byte identity.
+//! Resumable portable file replacement, used only after the native process barrier. Old files
+//! are retained first, and each atomic replacement is reconciled by its exact byte identity.
 
 use super::manifest::{
     bounded_json, payload_path, portable_payload_allowed, required_payloads, Manifest, PayloadFile,
@@ -17,7 +16,6 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
-/// `ReplacementPhase`.
 pub mod phase {
     pub const RETAINING: &str = "retaining";
     pub const PREPARED: &str = "prepared";
@@ -28,7 +26,7 @@ pub mod phase {
     pub const CONFIRMED: &str = "confirmed";
 }
 
-/// `REPLACEMENT_MOVES`, kept as data as Python's tests use it.
+/// The phases each replacement phase may move to, as data the tests check the moves against.
 pub const REPLACEMENT_MOVES: [(&str, &[&str]); 7] = {
     use phase::*;
     [
@@ -67,7 +65,6 @@ pub fn file_matches(path: &Path, row: &PayloadFile) -> CodedResult<bool> {
     }
 }
 
-/// `_require_file(path, row)`.
 pub fn require_file(path: &Path, row: &PayloadFile) -> CodedResult<()> {
     if !file_matches(path, row)? {
         return Err(update_error(
@@ -78,8 +75,7 @@ pub fn require_file(path: &Path, row: &PayloadFile) -> CodedResult<()> {
     Ok(())
 }
 
-/// `_copy(source, destination, row)`: a verified copy into a new file, checked on both sides
-/// afterwards.
+/// A verified copy into a new file, checked on both sides afterwards.
 pub fn copy_file(source: &Path, destination: &Path, row: &PayloadFile) -> CodedResult<()> {
     require_file(source, row)?;
     let parent = destination.parent().unwrap_or(Path::new(""));
@@ -136,8 +132,8 @@ pub fn portable_marker_valid(marker: &Json) -> bool {
     })
 }
 
-/// `_inventory(root)`: the portable copy's own hash manifest, every file in it checked, sorted
-/// by path, with the manifest itself last added.
+/// The portable copy's own hash manifest, every file in it checked, sorted by path, with the
+/// manifest itself last added.
 pub fn inventory(root: &Path) -> CodedResult<Vec<PayloadFile>> {
     let raw = checked_file(&root.join(ENTRY_MANIFEST), MANIFEST_LIMIT)?;
     let entries = bounded_json(&raw, MANIFEST_LIMIT)?;
@@ -223,7 +219,6 @@ pub struct PortableReplacement {
 }
 
 impl PortableReplacement {
-    /// `PortableReplacement(live, operation, manifest)`.
     pub fn new(live: &Path, operation: &Path, manifest: &Manifest) -> CodedResult<Self> {
         if manifest.distribution != "portable" {
             return Err(update_error(
@@ -252,7 +247,6 @@ impl PortableReplacement {
         })
     }
 
-    /// `_directories()`.
     fn directories(&self) -> CodedResult<()> {
         if directory_identity(&self.live)? != self.live_identity
             || directory_identity(&self.operation)? != self.operation_identity
@@ -262,7 +256,7 @@ impl PortableReplacement {
         Ok(())
     }
 
-    /// `_save(phase)`: the replacement receipt with the retained inventory.
+    /// Saves the replacement receipt with the retained inventory.
     fn save(&self, phase: &str) -> CodedResult<()> {
         self.directories()?;
         let mut row = JsonMap::new();
@@ -314,8 +308,8 @@ impl PortableReplacement {
         self.save(phase::PREPARED)
     }
 
-    /// `_restore_receipt()`: the retained inventory from the receipt, which must equal the
-    /// previous tree's own inventory. Returns the receipt's phase.
+    /// The retained inventory from the receipt, which must equal the previous tree's own
+    /// inventory. Returns the receipt's phase.
     fn restore_receipt(&mut self) -> CodedResult<String> {
         self.directories()?;
         let row = bounded_json(&checked_file(&self.journal, MANIFEST_LIMIT)?, MANIFEST_LIMIT)?;
@@ -385,7 +379,6 @@ impl PortableReplacement {
         Ok(phase.to_string())
     }
 
-    /// `_barrier(processes_exited)`.
     fn barrier(&self, processes_exited: &dyn Fn() -> CodedResult<bool>) -> CodedResult<()> {
         self.directories()?;
         if !processes_exited()? {

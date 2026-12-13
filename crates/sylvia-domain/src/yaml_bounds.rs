@@ -1,23 +1,14 @@
-//! Check YAML's composed graph before aliases or merges can expand into values.
+//! Check YAML's parsed graph before aliases or merges can expand into values.
 //!
-//! Callers run [`validate_yaml_graph`] from a `construct_document` hook
-//! (`sylvia_base::yaml::Hooks`), then call `Constructor::base_construct_document`.
-//! A [`YamlShapeError`] converts into `YamlError::Python { class: "YamlShapeError", .. }`, so a
-//! caller can tell it apart by class.
+//! Callers run [`validate_yaml_graph`] on `sylvia_base::yaml::parse`'s document, then construct it.
 
 use std::collections::{HashMap, HashSet};
-use sylvia_base::yaml::{NodeGraph, NodeId, NodeKind, YamlError};
+use sylvia_base::yaml::{NodeGraph, NodeId, NodeKind};
 
-/// A source graph exceeds its caller's size or nesting limits (a `ValueError`).
+/// A source graph exceeds its caller's size or nesting limits.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct YamlShapeError(pub &'static str);
-
-impl From<YamlShapeError> for YamlError {
-    fn from(error: YamlShapeError) -> Self {
-        YamlError::Python { class: "YamlShapeError", message: error.0.to_owned() }
-    }
-}
 
 /// The limits of one `validate_yaml_graph` call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,8 +16,8 @@ pub struct YamlGraphLimits {
     pub maximum_depth: usize,
     pub maximum_nodes: usize,
     pub maximum_object_members: Option<usize>,
-    /// `count_mapping_keys`: count each key as a node (the default). When false, only the
-    /// mapping and its values count, and every key must be a text, merge or value scalar.
+    /// Count each key as a node. When false, only the mapping and its values count, and every
+    /// key must be a text, merge or value scalar.
     pub count_mapping_keys: bool,
 }
 
@@ -42,7 +33,7 @@ struct Measure<'g> {
 }
 
 impl Measure<'_> {
-    /// `measure(node, depth)`: the expanded node count and height, each shared node measured once.
+    /// The expanded node count and height of `node`, each shared node measured once.
     fn measure(&mut self, node: NodeId, depth: usize) -> Result<(usize, usize), YamlShapeError> {
         let limits = self.limits;
         if depth > limits.maximum_depth {
@@ -101,8 +92,8 @@ impl Measure<'_> {
     }
 }
 
-/// `validate_yaml_graph(root, maximum_depth=..., ...)`: count expanded alias occurrences without
-/// allocating or walking the expanded tree. Recursion is bounded by `maximum_depth`.
+/// Count expanded alias occurrences without allocating or walking the expanded tree. Recursion
+/// is bounded by `maximum_depth`.
 pub fn validate_yaml_graph(
     graph: &NodeGraph,
     root: NodeId,

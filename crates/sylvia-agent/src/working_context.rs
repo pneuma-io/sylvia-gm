@@ -9,6 +9,7 @@
 //! `compact_saved_messages` (the explicit Compact request) and the `/compact` command's
 //! `compact_provider` run under the session loop's `run_compaction`.
 
+use crate::json_map::truthy;
 use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -22,10 +23,10 @@ use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk};
 use sylvia_provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use tokio::sync::{mpsc, oneshot};
 
-/// `CHECKPOINT_KIND`.
+/// The session message kind of a working-context checkpoint.
 pub const CHECKPOINT_KIND: &str = "working_context_checkpoint";
-/// `REBASE_SHARE`: ledger mode rebases when the wire's excess over the fixed term passes this
-/// share of the remaining budget.
+/// Ledger mode rebases when the wire's excess over the fixed term passes this share of the
+/// remaining budget.
 pub const REBASE_SHARE: f64 = 0.85;
 /// The window planned against when no source knows a model's window.
 pub const UNKNOWN_WINDOW: i64 = 65_536;
@@ -62,18 +63,6 @@ pub fn history_tool() -> Json {
 /// Canonical JSON text: compact, keys sorted, non-ASCII kept.
 fn compact(value: &Json) -> String {
     json::dumps(value, Dump::CANONICAL)
-}
-
-/// Whether a JSON value is set: missing, null, false, zero and empty values are not.
-fn truthy(value: Option<&Json>) -> bool {
-    match value {
-        None | Some(Json::Null) => false,
-        Some(Json::Bool(flag)) => *flag,
-        Some(Json::Number(number)) => number.as_f64() != Some(0.0),
-        Some(Json::String(text)) => !text.is_empty(),
-        Some(Json::Array(items)) => !items.is_empty(),
-        Some(Json::Object(map)) => !map.is_empty(),
-    }
 }
 
 fn role_is(message: &JsonMap, role: &str) -> bool {
@@ -205,7 +194,7 @@ fn indexed_groups(messages: &[JsonMap]) -> ProviderResult<(Vec<usize>, Vec<Group
         }
         let calls: Vec<Json> = match message.get("tool_calls") {
             Some(Json::Array(calls)) => calls.clone(),
-            Some(other) if truthy(Some(other)) => {
+            Some(other) if truthy(other) => {
                 return Err(internal("Working context tool calls are not a list"));
             }
             _ => Vec::new(),
@@ -229,7 +218,7 @@ fn indexed_groups(messages: &[JsonMap]) -> ProviderResult<(Vec<usize>, Vec<Group
                 pinned.extend(start..index);
                 continue;
             }
-            if truthy(message.get("content")) {
+            if message.get("content").is_some_and(truthy) {
                 keys.push(compact(&json!({"role": "assistant", "content": message["content"]})));
             }
             for call in &calls {
@@ -388,7 +377,7 @@ impl WorkingContextOptions {
     }
 }
 
-/// `uuid.uuid4().hex`.
+/// A random version-4 UUID as 32 lowercase hex digits.
 pub fn uuid4_hex() -> String {
     let mut bytes = [0u8; 16];
     getrandom::getrandom(&mut bytes).expect("the operating system's random source is available");
@@ -461,7 +450,7 @@ const CANNOT_SHORTEN: &str =
 /// unmodified source history.
 pub struct WorkingContextProvider {
     provider: Arc<dyn Provider>,
-    /// `records`: the valid checkpoints of this owner, oldest first.
+    /// The valid checkpoints of this owner, oldest first.
     records: Mutex<Vec<JsonMap>>,
     record_owner: Option<JsonMap>,
     save: SaveCheckpoint,
@@ -470,7 +459,7 @@ pub struct WorkingContextProvider {
     prepare_continuation: Option<PrepareContinuation>,
     /// The messages of the latest request.
     source: Mutex<Vec<JsonMap>>,
-    /// `history_retrieval_enabled`.
+    /// Whether history retrieval is allowed for the current request.
     history_retrieval_enabled: AtomicBool,
     request_context_id: Option<String>,
     pin_first_user: bool,
@@ -522,7 +511,7 @@ impl WorkingContextProvider {
         }
     }
 
-    /// `records`.
+    /// The valid checkpoints, oldest first.
     pub fn records(&self) -> Vec<JsonMap> {
         self.records.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
@@ -538,12 +527,12 @@ impl WorkingContextProvider {
             .extend(messages.iter().cloned());
     }
 
-    /// `history_retrieval_enabled = enabled`.
+    /// Allows or refuses history retrieval for the current request.
     pub fn set_history_retrieval_enabled(&self, enabled: bool) {
         self.history_retrieval_enabled.store(enabled, Ordering::SeqCst);
     }
 
-    /// `history_retrieval_enabled`.
+    /// Whether history retrieval is allowed for the current request.
     pub fn history_retrieval_enabled(&self) -> bool {
         self.history_retrieval_enabled.load(Ordering::SeqCst)
     }
@@ -640,11 +629,11 @@ impl WorkingContextProvider {
         group
             .messages
             .iter()
-            .any(|message| role_is(message, "user") && !truthy(message.get("_application_data")))
+            .any(|message| role_is(message, "user") && !message.get("_application_data").is_some_and(truthy))
     }
 
     fn has_fresh_data(group: &Group) -> bool {
-        group.messages.iter().any(|message| truthy(message.get("_fresh_application_data")))
+        group.messages.iter().any(|message| message.get("_fresh_application_data").is_some_and(truthy))
     }
 
     /// The indices of the first and last groups with the player's own words.
@@ -706,7 +695,7 @@ impl WorkingContextProvider {
         let agrees = origins.len() == projected.len()
             && origins.iter().zip(projected).all(|(origin, message)| match origin {
                 Some(index) => source[*index] == *message,
-                None => truthy(message.get("_application_data")),
+                None => message.get("_application_data").is_some_and(truthy),
             });
         if !agrees {
             return Err(internal("The working context's projection does not match its source"));
@@ -737,7 +726,7 @@ impl WorkingContextProvider {
         } else {
             match ["max_tokens", "max_output_tokens"]
                 .iter()
-                .find_map(|key| options.get(*key).filter(|v| truthy(Some(v))))
+                .find_map(|key| options.get(*key).filter(|v| truthy(v)))
             {
                 Some(value) => int_option(value)?,
                 None => self.output_allowance().unwrap_or(0),
@@ -1065,7 +1054,7 @@ impl WorkingContextProvider {
         };
         let characters: Vec<char> = text.chars().collect();
         let total = characters.len() as i64;
-        if let Some(query) = params.get("query").filter(|query| truthy(Some(query))) {
+        if let Some(query) = params.get("query").filter(|query| truthy(query)) {
             let Some(query) = query.as_str() else {
                 result.insert("error".into(), "query must be text".into());
                 return result;
@@ -1206,7 +1195,9 @@ pub fn sends_tool_choice_none(model: &ModelInfo) -> bool {
 
 /// Whether a chunk carries output (`content or reasoning_content or tool_call_delta`).
 fn has_output(chunk: &ProviderStreamChunk) -> bool {
-    !chunk.content.is_empty() || !chunk.reasoning_content.is_empty() || truthy(chunk.tool_call_delta.as_ref())
+    !chunk.content.is_empty()
+        || !chunk.reasoning_content.is_empty()
+        || chunk.tool_call_delta.as_ref().is_some_and(truthy)
 }
 
 fn length_reason(reason: Option<&str>) -> bool {

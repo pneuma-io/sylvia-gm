@@ -1,13 +1,11 @@
-//! aiohttp 3.14.3's `web.FileResponse` for the WebUI's download handles
-//! (`web_fileresponse.py`, with the request helpers it reads from `web_request.py` and
-//! `helpers.py`, and `email.utils.parsedate` from CPython 3.12): the strong `ETag`,
-//! `Last-Modified`, `Accept-Ranges`, `HEAD`, the four conditional headers (412 and 304), and a
-//! single byte range with `If-Range` (206 and 416).
+//! aiohttp 3.14.3's `web.FileResponse` for the WebUI's download handles, which the browser
+//! journeys pin: the strong `ETag`, `Last-Modified`, `Accept-Ranges`, `HEAD`, the four
+//! conditional headers (412 and 304), and a single byte range with `If-Range` (206 and 416).
 //!
-//! Not ported, as unreachable: the `.gz` and `.br` sibling lookup (a download handle names only
-//! a copy the host made of an owner's export, which never has a sibling) and the content-type
-//! guess (aiohttp's own `MimeTypes()` table has none of the four export suffixes, so it is
-//! always `application/octet-stream`).
+//! Left out, as unreachable: the `.gz` and `.br` sibling lookup (a download handle names only a
+//! copy the host made of an owner's export, which never has a sibling) and the content-type
+//! guess (none of the four export suffixes has a type, so it is always
+//! `application/octet-stream`).
 
 use std::path::Path;
 
@@ -46,7 +44,6 @@ pub struct Conditions<'a> {
     pub range: Option<&'a str>,
 }
 
-/// `ETag(value, is_weak)`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ETag {
     value: String,
@@ -64,7 +61,8 @@ fn etag_list() -> &'static regex::Regex {
     })
 }
 
-/// `_if_match_or_none_impl(header)`: `None` for a missing or empty header.
+/// The entity tags of an `If-Match` or `If-None-Match` header; `None` for a missing or empty
+/// header.
 fn etags(header: Option<&str>) -> Option<Vec<ETag>> {
     let header = header.filter(|header| !header.is_empty())?;
     if header == ETAG_ANY {
@@ -84,7 +82,6 @@ fn etags(header: Option<&str>) -> Option<Vec<ETag>> {
     Some(found)
 }
 
-/// `_etag_match(etag_value, etags, weak=)`.
 fn etag_match(value: &str, etags: &[ETag], weak: bool) -> bool {
     if etags.len() == 1 && etags[0].value == ETAG_ANY {
         return true;
@@ -120,13 +117,11 @@ const MONTHS: [&str; 24] = [
 ];
 const DAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-/// Python's `int(text)`.
 fn int(text: &str) -> Option<i64> {
     sylvia_base::text::parse_int(text).ok()
 }
 
-/// `email.utils.parsedate(data)[:6]`: `_parsedate_tz` without its time zone, which aiohttp's
-/// `parse_http_date` drops.
+/// An HTTP date's fields, without its time zone, which the date parse drops.
 fn parsedate(data: &str) -> Option<(i64, i64, i64, i64, i64, i64)> {
     let mut data: Vec<String> =
         data.split(sylvia_base::text::is_space).filter(|part| !part.is_empty()).map(str::to_owned).collect();
@@ -253,7 +248,6 @@ pub fn http_date_timestamp(text: Option<&str>) -> Option<f64> {
     Some((days_from_civil(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second) as f64)
 }
 
-/// `time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(seconds))`.
 pub fn http_date(seconds: i64) -> String {
     let days = seconds.div_euclid(86_400);
     let rest = seconds.rem_euclid(86_400);
@@ -278,8 +272,8 @@ pub fn http_date(seconds: i64) -> String {
     )
 }
 
-/// A digit string as an integer (Python's exact `int`), saturated where it cannot matter:
-/// anything that large is past every file's end.
+/// A digit string as an integer, saturated where it cannot matter: anything that large is past
+/// every file's end.
 fn digits(text: &str) -> Option<i128> {
     if text.is_empty() {
         return None;

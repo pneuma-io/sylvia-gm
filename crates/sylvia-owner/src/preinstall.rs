@@ -1,15 +1,14 @@
-//! The owner's startup installs of the bundled packages: `_preinstall_bundled_srd` and
-//! `_preinstall_bundled_riichi` in `owner_process.py`, run after storage preparation and before
-//! the owner reports ready. Each is idempotent: it installs only when no admitted candidate
-//! already holds the bundled packages at their versions, so installed content and same-version
-//! edits are kept.
+//! The owner's startup installs of the bundled packages, run after storage preparation and
+//! before the owner reports ready. Each is idempotent: it installs only when no admitted
+//! candidate already holds the bundled packages at their versions, so installed content and
+//! same-version edits are kept.
 //!
 //! The bundled SRD's archive is built from the shipped files, the same bytes on every machine.
-//! Re-validating its 14.5 MB runtime took most of a new profile's first start (#668), so the
-//! owner carries a pin: the SHA-256 of the archive the pin's test (and `cargo xtask srd-lite
-//! check`) ran through the full validation. An archive that hashes to the pin is installed
-//! without validating it again; any other archive is validated in full, as before. Either way
-//! the install admits, stages and publishes the same bytes, so the stored result is the same.
+//! Re-validating its 14.5 MB runtime took most of a new profile's first start, so the owner
+//! carries a pin: the SHA-256 of the archive the pin's test (and `cargo xtask srd-lite check`)
+//! ran through the full validation. An archive that hashes to the pin is installed without
+//! validating it again; any other archive is validated in full. Either way the install admits,
+//! stages and publishes the same bytes, so the stored result is the same.
 
 use sha2::{Digest, Sha256};
 use std::time::{Duration, Instant};
@@ -105,8 +104,8 @@ fn holds(candidate: &PackageCandidate, package_id: &str, version: &str) -> bool 
         .any(|entry| entry.package_id() == package_id && entry.version() == version)
 }
 
-/// `_preinstall_bundled_srd(bus)`: install the bundled SRD unless a candidate already holds it
-/// at the bundled version. `None` when nothing was installed.
+/// Installs the bundled SRD unless a candidate already holds it at the bundled version. `None`
+/// when nothing was installed.
 pub fn preinstall_bundled_srd(
     store: &mut AuthorityStore,
     bundled: &BundledPackages,
@@ -143,8 +142,8 @@ pub fn preinstall_bundled_srd_with(
     Ok(Some(SrdInstall { validation, validating }))
 }
 
-/// `_preinstall_bundled_riichi(bus)`: add the shipped Riichi closure once, unless one candidate
-/// already holds every package of it at its version.
+/// Adds the shipped Riichi closure once, unless one candidate already holds every package of it
+/// at its version.
 pub fn preinstall_bundled_riichi(store: &mut AuthorityStore, bundled: &BundledPackages) -> StoreResult<()> {
     let installed = store.package_candidates()?.iter().any(|candidate| {
         BUNDLED_RIICHI_PACKAGES.iter().all(|(package_id, version)| holds(candidate, package_id, version))
@@ -158,7 +157,7 @@ pub fn preinstall_bundled_riichi(store: &mut AuthorityStore, bundled: &BundledPa
     Ok(())
 }
 
-/// Both, in Python's order.
+/// The SRD, then Riichi.
 pub fn preinstall_bundled(store: &mut AuthorityStore, bundled: &BundledPackages) -> StoreResult<()> {
     preinstall_bundled_srd(store, bundled)?;
     preinstall_bundled_riichi(store, bundled)

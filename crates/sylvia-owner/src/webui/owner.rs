@@ -20,7 +20,6 @@ type Pending = Arc<Mutex<HashMap<String, oneshot::Sender<Result<Json, WebUIError
 
 /// The owner child and its pipes.
 pub struct OwnerProcess {
-    /// `data_root.resolve()`.
     pub data_root: PathBuf,
     program: PathBuf,
     child: tokio::sync::Mutex<Option<Child>>,
@@ -135,7 +134,6 @@ impl OwnerProcess {
         Ok(())
     }
 
-    /// `_write(payload, future)`.
     async fn write(
         &self,
         payload: &Json,
@@ -257,7 +255,7 @@ fn outcome_unknown() -> WebUIError {
     )
 }
 
-/// Python's `returncode`: the exit code, or minus the signal that ended the process.
+/// The exit code, or minus the signal that ended the process.
 fn exit_code(status: std::process::ExitStatus) -> i32 {
     #[cfg(unix)]
     {
@@ -275,7 +273,7 @@ fn fail_pending(pending: &Pending, message: &str) {
     }
 }
 
-/// `_receive()`: hand each reply to its waiting request.
+/// Hands each reply to its waiting request.
 async fn receive(mut stdout: BufReader<ChildStdout>, pending: Pending) {
     loop {
         let Some(line) = read_line(&mut stdout).await else { break };

@@ -2,14 +2,11 @@
 //! outcomes, one mechanic's receipt and the public result of a participant's isolated action.
 
 use crate::owner_port::TurnOwner;
+use crate::refusals::rejected;
 use indexmap::IndexMap;
 use serde_json::{json, Value as Json};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::CanonicalEventType;
-
-fn rejected(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("CommandRejected")
-}
 
 /// The exact committed queue outcomes, read back (their stored rolls and costs are never executed
 /// here). `None` when the sequence committed nothing.

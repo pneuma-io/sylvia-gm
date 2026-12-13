@@ -1,21 +1,19 @@
-//! `AuthorityOwner`'s own lifecycle: `_lifecycle` (`open`, `closing`, `closed`) and
-//! `_active_operations` under `_lifecycle_condition`, with `_operation()` and `_require_open()`.
+//! The owner's own lifecycle (open, closing, closed) and its count of active operations.
 //!
-//! Every owner operation holds an [`OperationGuard`] for its whole run ([`StoreHandle::operation`],
-//! Python's `with self._operation():`), taken while the owner is open; once the owner is closing
-//! or closed it is refused with Python's `RuntimeError` message, and never counted. Closing
+//! Every owner operation holds an [`OperationGuard`] for its whole run
+//! ([`StoreHandle::operation`]), taken while the owner is open; once the owner is closing or closed
+//! it is refused with [`OWNER_CLOSED`], and never counted. Closing
 //! (`sylvia_app::authority::owner_close::close_owner`) waits for the counted operations to finish,
 //! then runs its shutdown work, then marks the owner closed; a second close returns at once, and
 //! one that starts while another is closing waits for it.
 //!
-//! Python's refusal is an uncaught `RuntimeError`, so here it is a store fault carrying Python's
-//! message: the owner answers `internal_error`, as it does for Python's.
+//! The refusal is a store fault, so the owner answers `internal_error`.
 
 use crate::error::{StoreError, StoreResult};
 use crate::handle::StoreHandle;
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// Python's refusal of an operation on a closing or closed owner.
+/// The refusal of an operation on a closing or closed owner.
 pub const OWNER_CLOSED: &str = "Application authority owner is closed";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,7 +79,7 @@ impl OwnerLifecycle {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// `_operation()`: count one operation while the owner is open.
+    /// Count one operation while the owner is open.
     pub fn operation(self: &Arc<Self>) -> StoreResult<OperationGuard> {
         let mut state = self.lock();
         if state.phase != Phase::Open {
@@ -91,7 +89,6 @@ impl OwnerLifecycle {
         Ok(OperationGuard { lifecycle: Arc::clone(self) })
     }
 
-    /// `_require_open()`.
     pub fn ensure_open(&self) -> StoreResult<()> {
         if self.lock().phase == Phase::Open {
             Ok(())
@@ -147,13 +144,11 @@ impl StoreHandle {
         self.lifecycle().operation()
     }
 
-    /// `_require_open()`.
     pub fn ensure_open(&self) -> StoreResult<()> {
         self.lifecycle().ensure_open()
     }
 
-    /// The store's own `close()` on its thread; later store calls refuse as Python's closed
-    /// store does.
+    /// Close the store on its thread; later store calls are refused.
     pub async fn close_store(&self) -> StoreResult<()> {
         self.call(|store| {
             store.close();
@@ -179,7 +174,7 @@ mod tests {
         tokio::task::yield_now().await;
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         assert!(!closing.is_finished(), "close waits for the running operations");
-        // Python's `_operation` during the drain: refused, and not counted.
+        // An operation during the drain: refused, and not counted.
         assert_eq!(lifecycle.operation().unwrap_err().to_string(), OWNER_CLOSED);
         assert_eq!(lifecycle.ensure_open().unwrap_err().to_string(), OWNER_CLOSED);
         drop(nested);

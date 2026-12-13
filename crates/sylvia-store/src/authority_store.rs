@@ -23,7 +23,7 @@ pub struct AuthorityStore {
     pub(crate) created_new_database: bool,
     pub(crate) closed: bool,
     pub(crate) faults: Faults,
-    /// `_tools` and `_runtime_payloads`, shared with the store handle.
+    /// The package tool and runtime payload caches, shared with the store handle.
     pub(crate) tool_cache: std::sync::Arc<crate::tool_cache::ToolCache>,
 }
 
@@ -33,35 +33,34 @@ pub type StageFault = Box<dyn Fn(&str) -> StoreResult<()> + Send>;
 /// A fault run in place of a transaction's `COMMIT`, on its connection.
 pub type CommitFault = Box<dyn Fn(&rusqlite::Connection) -> StoreResult<()> + Send>;
 
-/// Python's private deterministic fault seams (`_before_commit` and its kin): tests set one to
-/// make an operation fail between its writes and its commit.
+/// Deterministic fault seams: tests set one to make an operation fail between its writes and its
+/// commit.
 #[derive(Default)]
 pub struct Faults {
-    /// `_before_commit`, in `commit_action`.
+    /// In `commit_action`.
     pub before_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_before_package_publication`, in `publish_package_archive`.
+    /// In `publish_package_archive`.
     pub before_package_publication: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_before_lifecycle_commit`, in `commit_lifecycle_operation`.
+    /// In `commit_lifecycle_operation`.
     pub before_lifecycle_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_after_lifecycle_commit`, in `commit_lifecycle_operation`: the lost acknowledgement.
+    /// In `commit_lifecycle_operation`, after the commit: the lost acknowledgement.
     pub after_lifecycle_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_export_failure_stage(stage)`, at each stage of a portable export.
+    /// At each stage of a portable export.
     pub export_stage: Option<StageFault>,
-    /// `_before_recovery_commit`, in `recover_campaign`.
+    /// In `recover_campaign`.
     pub before_recovery_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_after_recovery_commit`, in `recover_campaign`: the lost acknowledgement.
+    /// In `recover_campaign`, after the commit: the lost acknowledgement.
     pub after_recovery_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_before_activation_commit`, in `commit_package_activation`.
+    /// In `commit_package_activation`.
     pub before_activation_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
     /// In place of `COMMIT` in `commit_package_activation`: a commit that raises, after it
-    /// committed, rolled back or left the campaign changed (Python's commit proxy).
+    /// committed, rolled back or left the campaign changed.
     pub activation_commit: Option<CommitFault>,
-    /// `_after_activation_commit`, in `commit_package_activation`: the lost acknowledgement.
+    /// In `commit_package_activation`, after the commit: the lost acknowledgement.
     pub after_activation_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// After a migration step's writes and before its commit: `"reasoning"` (schema 11,
-    /// `_before_reasoning_migration_commit`) and `"effort"` (schema 12, where Python's tests make
-    /// `_apply_effort_migration` fail), at startup and in `ensure_campaign_schema`. Startup faults
-    /// need [`AuthorityStore::open_for_application_owner_with_faults`].
+    /// After a migration step's writes and before its commit: `"reasoning"` (schema 11) and
+    /// `"effort"` (schema 12), at startup and in `ensure_campaign_schema`. Startup faults need
+    /// [`AuthorityStore::open_for_application_owner_with_faults`].
     pub before_migration_commit: Option<StageFault>,
 }
 
@@ -111,7 +110,7 @@ impl AuthorityStore {
         self.created_new_database
     }
 
-    /// `_connect`: a read-write operation connection with Python's settings.
+    /// A read-write operation connection with the store's connection settings.
     pub fn connect(&self) -> StoreResult<Connection> {
         if self.closed {
             return Err(StoreError::Other("SQLite authority store is closed".into()));
@@ -128,7 +127,7 @@ impl AuthorityStore {
         Ok(connection)
     }
 
-    /// `_connect_read_only`: existing bytes, no persistent settings or side effects.
+    /// Existing bytes, no persistent settings or side effects.
     pub fn connect_read_only(&self) -> StoreResult<Connection> {
         if self.closed {
             return Err(StoreError::Other("SQLite authority store is closed".into()));
@@ -143,7 +142,7 @@ impl AuthorityStore {
         Ok(connection)
     }
 
-    /// `close`: release the owner lock. Later operations are refused.
+    /// Release the owner lock. Later operations are refused.
     pub fn close(&mut self) {
         if self.closed {
             return;
@@ -159,7 +158,7 @@ impl Drop for AuthorityStore {
     }
 }
 
-/// `Path.resolve()` (non-strict): absolute, with the existing part's links resolved.
+/// Absolute, with the existing part's links resolved.
 pub(crate) fn resolve(path: &Path) -> PathBuf {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     if let Ok(canonical) = std::fs::canonicalize(&absolute) {
@@ -174,7 +173,7 @@ pub(crate) fn resolve(path: &Path) -> PathBuf {
     }
 }
 
-/// Windows `canonicalize` returns `\\?\C:\...`; Python's `resolve()` returns `C:\...`.
+/// Windows `canonicalize` returns `\\?\C:\...`; the stored and compared form is `C:\...`.
 fn strip_verbatim(path: PathBuf) -> PathBuf {
     let text = path.to_string_lossy();
     if let Some(rest) = text.strip_prefix(r"\\?\") {

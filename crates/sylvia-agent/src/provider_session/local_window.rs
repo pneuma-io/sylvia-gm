@@ -217,8 +217,12 @@ mod tests {
     }
 
     fn ollama(id: &str, configured: Option<i64>) -> Fake {
+        declaring(id, Some(262_144), configured)
+    }
+
+    fn declaring(id: &str, declared: Option<i64>, configured: Option<i64>) -> Fake {
         let mut model = ModelInfo::new(id, "qwen3", "Ollama", "ollama", "local");
-        model.declared_context_window = Some(262_144);
+        model.declared_context_window = declared;
         model.configured_context_window = configured;
         model.max_output_tokens = Some(4_096);
         let mut model = model.post_init();
@@ -284,6 +288,22 @@ mod tests {
         );
         let huge = ollama("ollama/qwen3:4b", Some(1_000_000));
         assert_eq!(choose(&huge, &[], &opening(100), "a".repeat(32)).unwrap()["window"], 262_144);
+    }
+
+    /// A zero setting or a zero maximum is unset: the room rule never weighs a window of nothing.
+    #[test]
+    fn the_room_window_reads_a_zero_setting_or_maximum_as_unset() {
+        let room = |declared, configured| {
+            let provider = declaring("ollama/qwen3:4b", declared, configured);
+            let messages = [json!({"role": "system", "content": "w".repeat(3_000)})];
+            room_window(&provider, &[], &messages, &[], &BTreeSet::new())
+        };
+        assert_eq!(room(Some(0), Some(40_000)), Some(40_000));
+        assert_eq!(room(Some(262_144), Some(40_000)), Some(40_000));
+        assert_eq!(room(Some(20_000), Some(40_000)), Some(20_000));
+        let sized = room(Some(262_144), None);
+        assert!(sized.is_some_and(|window| window >= 32_768), "{sized:?}");
+        assert_eq!(room(Some(262_144), Some(0)), sized);
     }
 
     #[test]

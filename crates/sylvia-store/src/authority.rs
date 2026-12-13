@@ -1,9 +1,6 @@
-//! `application/authority.py` operations on top of the store, one by one.
-//!
-//! So far: `AuthorityOwner.campaign_index` with `_campaign_index_entry`, and the
-//! `CampaignIndexEntry` and `CampaignSessionIndexEntry` it returns (`sylvia_domain::authority`,
-//! where lane 4's opening reads take them; re-exported here). The owner's reply field order
-//! (`_json_value`) is lane 5's handler.
+//! Owner operations on top of the store: the campaign index, with the `CampaignIndexEntry` and
+//! `CampaignSessionIndexEntry` it returns (defined in `sylvia_domain::authority`, re-exported
+//! here).
 //!
 //! `rename_builder_chat` and `delete_builder_chat` are [`StoreHandle`](crate::StoreHandle)
 //! operations, because they hold the owner's lanes ([`crate::lanes`]) around the store call.
@@ -18,20 +15,18 @@ use sylvia_domain::session::SessionStatus;
 pub use sylvia_domain::authority::{CampaignIndexEntry, CampaignSessionIndexEntry};
 
 impl AuthorityStore {
-    /// `AuthorityOwner.campaign_index`: the store's index projected through
-    /// `_campaign_index_entry`. `_operation()` only refuses work once the owner is closed, which
-    /// the store's own closed check gives here.
+    /// The store's index as index entries. Work is refused once the owner is closed, which the
+    /// store's own closed check gives here.
     pub fn campaign_index_entries(&self) -> StoreResult<Vec<CampaignIndexEntry>> {
         Ok(self.campaign_index()?.iter().map(campaign_index_entry).collect())
     }
 }
 
-/// `AuthorityOwner._campaign_index_entry`.
 pub fn campaign_index_entry(record: &CampaignIndexRecord) -> CampaignIndexEntry {
     let campaign = &record.campaign;
     let package_count = record.package_lock.as_ref().map_or(0, |lock| lock.entries().len());
     let label_of = |package_id: &str| {
-        // `dict(record.package_labels)`: the last label given for an identity wins.
+        // The last label given for an identity wins.
         record
             .package_labels
             .iter()
@@ -156,18 +151,16 @@ pub fn campaign_index_entry(record: &CampaignIndexRecord) -> CampaignIndexEntry 
     }
 }
 
-/// `AuthorityOwner.delete_builder_chat`'s identity refusal.
+/// The refusal of a Builder chat identity that is not valid.
 fn invalid_builder_chat_identity() -> crate::error::StoreError {
     crate::error::rejected("Builder chat identity is invalid", "invalid_authority_identity")
 }
 
 impl crate::handle::StoreHandle {
-    /// `AuthorityOwner.rename_builder_chat`: `_operation()`, then `SessionApplication`'s
-    /// session lane (waiting for it), then the store's rename.
+    /// The session lane (waiting for it), then the store's rename.
     ///
-    /// `_operation()` refuses work once the owner is closing. Here the store thread outlives every
-    /// handle, so closing waits for each operation as Python's does, and a stopped store thread
-    /// fails like Python's `RuntimeError`, as an internal fault.
+    /// The store thread outlives every handle, so closing waits for each operation, and a stopped
+    /// store thread fails as an internal fault.
     pub async fn rename_builder_chat(
         &self,
         session_id: &str,
@@ -180,10 +173,9 @@ impl crate::handle::StoreHandle {
         self.call(move |store| store.rename_builder_chat(&session_id, &display_name, automatic)).await
     }
 
-    /// `AuthorityOwner.delete_builder_chat`: the identity and exact-confirmation checks, the
-    /// non-blocking `builder-chat:<id>` owner lane (refused, never queued, while Builder work
-    /// holds it), `_operation()`, `SessionApplication`'s session lane (waiting for it), then the
-    /// store's delete.
+    /// The identity and exact-confirmation checks, the non-blocking `builder-chat:<id>` owner lane
+    /// (refused, never queued, while Builder work holds it), the session lane (waiting for it),
+    /// then the store's delete.
     pub async fn delete_builder_chat(
         &self,
         session_id: &str,

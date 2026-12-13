@@ -1,8 +1,7 @@
-//! Function-level vectors for the Plan readers (`tests/vectors/plan_readers`, written by
-//! `generate_plan_reader_vectors.py`): the adventure lineage, chapter markers, endings, the
-//! accepted initial state and migration 9's seeding. Each case applies its SQL to a copy of its
-//! base database and calls the Rust function Python's module function was called as; every
-//! outcome, and every set of continuity records a write leaves, must be Python's.
+//! Function-level vectors for the Plan readers (`tests/vectors/plan_readers`): the adventure
+//! lineage, chapter markers, endings, the accepted initial state and migration 9's seeding. Each
+//! case applies its SQL to a copy of its base database and calls the reader; every outcome, and
+//! every set of continuity records a write leaves, must be the recorded one.
 
 mod common;
 
@@ -98,7 +97,7 @@ fn check(label: &str, connection: &Connection, got: StoreResult<Json>, want: &Js
                 error.rejection().unwrap_or_else(|| panic!("{label}: Rust fault {error:?}, Python {want}"));
             assert_eq!((coded.error_type, coded.message.as_str()), (Some("ValueError"), message), "{label}");
         }
-        // `json.JSONDecodeError`, a `ValueError`, with CPython's text (`sylvia_base::json`).
+        // A decode error, with the recorded text (`sylvia_base::json`).
         "JSONDecodeError" => {
             let coded =
                 error.rejection().unwrap_or_else(|| panic!("{label}: Rust fault {error:?}, Python {want}"));
@@ -111,7 +110,7 @@ fn check(label: &str, connection: &Connection, got: StoreResult<Json>, want: &Js
         _ => {
             // An uncaught exception (a `KeyError`, a `TypeError`, a SQLite error) is the owner's internal
             // fault, whose reply text is fixed; only the class of failure is compared. The store reads
-            // stored values by type, so a damaged value's fault text is Sylvia's, not Python's (#628).
+            // stored values by type, so a damaged value's fault text is not the recorded one.
             assert!(error.rejection().is_none(), "{label}: Rust rejection {error:?}, Python {want}");
         }
     }

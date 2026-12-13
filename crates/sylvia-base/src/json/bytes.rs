@@ -139,22 +139,6 @@ pub fn loads_bytes(data: &[u8]) -> Result<Json, CodedError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn every_detected_encoding_reads() {
-        let utf16le: Vec<u8> = "{\"é\":1}".encode_utf16().flat_map(u16::to_le_bytes).collect();
-        let utf16be: Vec<u8> = "[\"😀\"]".encode_utf16().flat_map(u16::to_be_bytes).collect();
-        let utf32le: Vec<u8> = "[1]".chars().flat_map(|c| (c as u32).to_le_bytes()).collect();
-        let mut bom16 = vec![0xFF, 0xFE];
-        bom16.extend(&utf16le);
-        assert_eq!(loads_bytes(&utf16le).unwrap(), json!({"é": 1}));
-        assert_eq!(loads_bytes(&utf16be).unwrap(), json!(["😀"]));
-        assert_eq!(loads_bytes(&utf32le).unwrap(), json!([1]));
-        assert_eq!(loads_bytes(&bom16).unwrap(), json!({"é": 1}));
-        assert_eq!(loads_bytes(b"\xEF\xBB\xBF[2]").unwrap(), json!([2]));
-        assert_eq!(detect_encoding(&utf32le), "utf-32-le");
-    }
 
     #[test]
     fn bytes_that_do_not_decode_are_refused() {

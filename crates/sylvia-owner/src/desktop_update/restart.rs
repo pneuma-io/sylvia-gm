@@ -1,5 +1,5 @@
-//! `application/desktop_update/restart.py`: one restart intent and the exact app, owner and
-//! data acknowledgement. Saved work is never replayed.
+//! One restart intent and the exact app, owner and data acknowledgement. Saved work is never
+//! replayed.
 
 use super::checkpoint::schema_identity;
 use super::manifest::{bounded_json, Version};
@@ -12,7 +12,6 @@ use crate::util::uuid4_hex;
 use std::path::{Path, PathBuf};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
-/// `RestartPhase`.
 pub mod phase {
     pub const PENDING: &str = "pending";
     pub const LAUNCHING: &str = "launching";
@@ -20,7 +19,7 @@ pub mod phase {
     pub const LAUNCH_FAILED: &str = "launch_failed";
 }
 
-/// `RESTART_MOVES`, kept as data as Python's tests use it.
+/// The phases each restart phase may move to, as data the tests check the moves against.
 pub const RESTART_MOVES: [(&str, &[&str]); 4] = {
     use phase::*;
     [
@@ -31,7 +30,6 @@ pub const RESTART_MOVES: [(&str, &[&str]); 4] = {
     ]
 };
 
-/// `MAX_RECOVERY_STARTS`.
 pub const MAX_RECOVERY_STARTS: usize = 64;
 
 const TICKET_KEYS: [&str; 11] = [
@@ -68,7 +66,6 @@ fn invalid_restart(message: &str) -> CodedError {
     update_error("invalid_restart", message)
 }
 
-/// `RestartHandshake`.
 #[derive(Debug, Clone)]
 pub struct RestartHandshake {
     pub root: PathBuf,
@@ -82,7 +79,6 @@ pub struct RestartHandshake {
 }
 
 impl RestartHandshake {
-    /// `RestartHandshake(data_root, identity, attempt, recovery=)`.
     pub fn new(data_root: &Path, identity: &str, attempt: &str, recovery: bool) -> CodedResult<Self> {
         let identity = operation_id_text(identity)?;
         let attempt = operation_id_text(attempt)?;
@@ -106,7 +102,7 @@ impl RestartHandshake {
         present(&if self.recovery { self.selection.clone() } else { self.stage.join("restart.json") })
     }
 
-    /// `_generation()`: the selected recovery start's folder.
+    /// The selected recovery start's folder.
     fn generation(&self) -> CodedResult<PathBuf> {
         let selected = bounded_json(&checked_file(&self.selection, 4096)?, super::manifest::MANIFEST_LIMIT)?;
         let valid = selected.as_object().is_some_and(|object| {
@@ -151,7 +147,6 @@ impl RestartHandshake {
         })
     }
 
-    /// `_check()`.
     fn check(&self) -> CodedResult<()> {
         if directory_identity(&self.root)? != self.root_identity
             || directory_identity(&self.stage)? != self.stage_identity
@@ -171,7 +166,7 @@ impl RestartHandshake {
         Ok(count)
     }
 
-    /// `_select_recovery(row)`: a new generation folder with its ticket, selected last.
+    /// A new generation folder with its ticket, selected last.
     fn select_recovery(&self, row: &JsonMap) -> CodedResult<()> {
         self.check()?;
         let generations = self.stage.join("rollback-starts");
@@ -270,7 +265,7 @@ impl RestartHandshake {
         Ok(nonce)
     }
 
-    /// `_load()`: the intent, checked against this attempt and data folder.
+    /// The intent, checked against this attempt and data folder.
     pub fn load(&self) -> CodedResult<JsonMap> {
         self.check()?;
         let row = bounded_json(&checked_file(&self.ticket()?, 8192)?, super::manifest::MANIFEST_LIMIT)?;
@@ -357,7 +352,7 @@ impl RestartHandshake {
         let row = self.load()?;
         let wrong =
             || update_error("wrong_restart", "The restarted app, owner or data context did not match.");
-        // Python's `or` chain: the phase first, then the nonce, which is validated only then.
+        // The phase first, then the nonce, which is validated only then.
         if !matches!(row["phase"].as_str(), Some(phase::LAUNCHING | phase::LAUNCHED)) {
             return Err(wrong());
         }

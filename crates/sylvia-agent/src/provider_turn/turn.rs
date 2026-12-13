@@ -30,6 +30,7 @@ use super::state::ProviderTurnState;
 use super::tool_batch::{execute_tool_batch, prepare_tool_batch, reconcile_tool_batch};
 use super::tool_checks::retry_rejected_tool_call;
 use super::{TurnEvents, TurnResult};
+use crate::json_map::object;
 use crate::provider_session::campaign_file::{
     campaign_file_arguments_establish_changes, validated_raw_response_blocks,
 };
@@ -42,6 +43,7 @@ use crate::provider_session::request::{contains_serialized_tool_call, release_pr
 use crate::provider_session::tagged::Tagged;
 use crate::provider_session::texts::{gm_system_contract_version, player_turn_text};
 use crate::provider_session::tools::{CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT, PREPARATION_INTENT_ARGUMENT};
+use crate::refusals::rejected_with;
 use crate::session_loop::{ProviderEvent, SessionProviderInput};
 use serde_json::{json, Value as Json};
 use std::sync::{Arc, OnceLock};
@@ -63,14 +65,6 @@ fn texts() -> &'static Json {
 
 fn text(key: &str) -> &'static str {
     texts()[key].as_str().expect("an exported control")
-}
-
-fn rejected(message: &str, code: &str) -> CodedError {
-    CodedError::new(code, message).with_error_type("CommandRejected")
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
 fn system(content: String) -> Tagged {
@@ -171,7 +165,7 @@ pub async fn prepare_turn_recovery(
     events: &mut dyn TurnEvents,
 ) -> TurnResult<()> {
     let Some(campaign_id) = input.session.campaign_id().map(str::to_owned) else {
-        return Err(rejected("A DM provider turn requires a campaign", "command_rejected").into());
+        return Err(rejected_with("A DM provider turn requires a campaign", "command_rejected").into());
     };
     state.locals.campaign_id = campaign_id.clone();
     let owner = adapter.turn_owner()?;
@@ -254,7 +248,7 @@ pub async fn prepare_turn_recovery(
     }
     if post_mechanics {
         let Some(receipt) = &input.retry_action_receipt else {
-            return Err(rejected(
+            return Err(rejected_with(
                 "Post-mechanics recovery requires its committed action receipt",
                 "retry_action_receipt_unavailable",
             )
@@ -344,7 +338,7 @@ pub fn restore_saved_turn_progress(
     state: &mut ProviderTurnState,
     input: &SessionProviderInput,
 ) -> CodedResult<()> {
-    let invalid = |message: &str| rejected(message, "provider_tool_evidence_invalid");
+    let invalid = |message: &str| rejected_with(message, "provider_tool_evidence_invalid");
     let basis = state.locals.basis_message_id.clone();
     for message in &input.history.messages {
         if message.kind() != SessionMessageKind::Evidence {
@@ -482,7 +476,7 @@ pub fn restore_saved_turn_progress(
 
 /// A held draft or a settled Campaign File result in the resumed suffix of the exchange.
 pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()> {
-    let invalid = |message: &str| rejected(message, "provider_tool_evidence_invalid");
+    let invalid = |message: &str| rejected_with(message, "provider_tool_evidence_invalid");
     let resumed = state.locals.resumed_messages.clone();
     for message in resumed.iter().map(|tagged| &tagged.message) {
         if message.get("role") == Some(&json!("assistant")) {

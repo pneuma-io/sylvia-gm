@@ -11,6 +11,10 @@
 //! to keep it as text"), so the validator never sees it; and `validate_ruleset`'s "YAML syntax
 //! error: ..." carries libyaml's wording for a broken document. (`validate_ruleset` itself reads
 //! with `safe_load`, which builds those types, as before; only tests call it.)
+//!
+//! And one more (`differences.md` D47): every YAML failure is one `validate_ruleset` finding in
+//! Sylvia's words, "YAML syntax error: ..." or "YAML value error: ...", where 0.4.1 raised a
+//! `ValueError` for some (`!!int x`, an impossible date).
 
 use serde_json::{json, Value as Json};
 use sha2::{Digest, Sha256};
@@ -51,9 +55,6 @@ fn outcome<T: serde::Serialize>(result: Result<T, EngineError>) -> Json {
 fn text_outcome(text: &str) -> Json {
     match validate_ruleset(text) {
         Ok(errors) => json!({"ok": errors}),
-        Err(RulesetTextError::Load(error)) => {
-            json!({"raise": error.class_name(), "message": error.to_string()})
-        }
         Err(RulesetTextError::Validation(error)) => {
             json!({"raise": error.kind.name(), "message": error.message})
         }
@@ -64,20 +65,22 @@ fn text_outcome(text: &str) -> Json {
 /// The refusal of a YAML type Sylvia does not read (#625).
 const REFUSED_TYPE: &str = "quote the value to keep it as text";
 
-/// Whether `actual` is `expected` up to #625's two YAML changes: a refused type, or libyaml's
-/// wording after "YAML syntax error: ".
+/// Whether `actual` is `expected` up to the YAML changes: a refused type (Y2), the wording of
+/// a YAML finding, or a YAML `ValueError` 0.4.1 raised that is a finding now (D47).
 fn same_but_yaml_wording(actual: &Json, expected: &Json) -> bool {
-    let syntax = |outcome: &Json| {
+    let finding = |outcome: &Json| {
         outcome["ok"]
             .as_array()
             .filter(|errors| errors.len() == 1)
             .and_then(|errors| errors[0].as_str())
-            .filter(|message| message.starts_with("YAML syntax error: "))
+            .filter(|message| {
+                message.starts_with("YAML syntax error: ") || message.starts_with("YAML value error: ")
+            })
             .map(str::to_owned)
     };
-    match (syntax(actual), syntax(expected)) {
+    match (finding(actual), finding(expected)) {
         (Some(_), Some(_)) => true,
-        (Some(message), None) => message.contains(REFUSED_TYPE),
+        (Some(message), None) => message.contains(REFUSED_TYPE) || expected["raise"] == "ValueError",
         _ => false,
     }
 }
@@ -87,7 +90,7 @@ fn same_but_yaml_wording(actual: &Json, expected: &Json) -> bool {
 /// The outcomes of one mutated document, with the keys `expected` records; `None` for a document
 /// Sylvia refuses to load (#625).
 fn actual_outcome(text: &str, expected: &Json) -> Option<Json> {
-    let loaded = match yaml::load(text, yaml::Loader::C, yaml::Hooks::default()) {
+    let loaded = match yaml::load(text, yaml::Options::default()) {
         Ok(loaded) => loaded,
         Err(error) if error.to_string().contains(REFUSED_TYPE) => return None,
         Err(error) => panic!("the generator wrote loadable YAML: {error:?}"),
@@ -229,7 +232,8 @@ fn yaml_text_validates_as_python() {
         }
         assert_same_json(&actual, &case["validate_text"], format!("{text:?}"));
     }
-    assert_eq!(reworded, 15, "texts that differ only in YAML wording");
+    // 15 YAML findings reworded, and 3 YAML `ValueError`s that are findings now (D47).
+    assert_eq!(reworded, 18, "texts that differ only in YAML wording");
     let checked =
         vectors["cases"].as_array().unwrap().iter().filter(|case| case.get("validate_text").is_some());
     assert!(checked.count() > 2000, "the small mutated documents also go through the text entry point");
@@ -240,8 +244,7 @@ fn yaml_text_validates_as_python() {
 #[test]
 fn aliased_branches_validate_as_copies() {
     let errors = |text: &str| {
-        let data =
-            yaml::load(text, yaml::Loader::C, yaml::Hooks::default()).unwrap().to_data().unwrap().unwrap();
+        let data = yaml::load(text, yaml::Options::default()).unwrap().to_data().unwrap().unwrap();
         validate_ruleset_data(&data).unwrap()
     };
     let aliased = "meta: {id: ok}\ntools:\n  t:\n    effects:\n      - do: &b [{bogus: 1}]\n        for_each: {do: *b}\n";
@@ -271,7 +274,7 @@ fn every_mutated_ruleset_validates_as_python() {
         }
         let case = &case;
         let text = case["text"].as_str().unwrap();
-        let loads = yaml::load(text, yaml::Loader::C, yaml::Hooks::default()).is_ok();
+        let loads = yaml::load(text, yaml::Options::default()).is_ok();
         if !loads {
             refused += 1;
             if let Some(expected) = case.get("validate_text") {

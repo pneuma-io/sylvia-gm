@@ -1,10 +1,9 @@
-//! Launch-time Builder-source purge reconciliation against Python's owner.
+//! Launch-time Builder-source purge reconciliation against recorded runs.
 //!
-//! Lane 3's generator (`sylvia-app/tests/vectors/generate_purge_runs.py`) leaves purge journals
-//! on disk in storage roots on two Python-made databases and records what Python's launch-time
-//! `reconcile_builder_source_purges` makes of each. Here the built owner launches on the same
-//! storage root: it must reach `ready` exactly when Python's reconciliation succeeded, and leave
-//! the campaign workspaces as Python's did.
+//! `sylvia-app/tests/vectors/purge` holds purge journals left on disk in storage roots on two
+//! recorded databases, and what the launch-time reconciliation made of each. Here the built
+//! owner launches on the same storage root: it must reach `ready` exactly when the recorded
+//! reconciliation succeeded, and leave the campaign workspaces as recorded.
 
 use flate2::read::GzDecoder;
 use serde_json::{json, Value as Json};

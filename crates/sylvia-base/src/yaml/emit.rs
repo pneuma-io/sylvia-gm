@@ -2,12 +2,43 @@
 //! in their order, non-ASCII characters as they are, block style, an 80-column best width and a
 //! two-space indent.
 
-use super::compose::{resolve_scalar, MAP_TAG, SEQ_TAG, STR_TAG};
-use super::error::YamlError;
-use super::events::EventKind;
+use super::parse::{resolve_scalar, MAP_TAG, SEQ_TAG, STR_TAG};
 use super::value::{Loaded, Object, ObjectId, Value};
 use crate::json::float_repr;
 use std::collections::HashMap;
+
+/// One event the serializer hands the emitter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum EventKind {
+    StreamStart,
+    StreamEnd,
+    DocumentStart,
+    DocumentEnd,
+    Alias {
+        anchor: String,
+    },
+    Scalar {
+        anchor: Option<String>,
+        tag: String,
+        /// `(plain_implicit, quoted_implicit)`.
+        implicit: (bool, bool),
+        value: String,
+        /// `None` for plain, else the quote or block indicator.
+        style: Option<char>,
+    },
+    SequenceStart {
+        anchor: Option<String>,
+        tag: String,
+        implicit: bool,
+    },
+    SequenceEnd,
+    MappingStart {
+        anchor: Option<String>,
+        tag: String,
+        implicit: bool,
+    },
+    MappingEnd,
+}
 
 // ── Representer: values to nodes ───────────────────────────────────────────────────────────
 
@@ -170,11 +201,11 @@ impl Serializer<'_> {
         let tag = self.nodes[node].tag;
         match &self.nodes[node].kind {
             RepKind::Scalar { value, style } => {
-                let detected = resolve_scalar(value, (true, false));
+                let detected = resolve_scalar(value);
                 let implicit = (tag == detected, tag == STR_TAG);
                 self.events.push(EventKind::Scalar {
                     anchor: alias,
-                    tag: Some(tag.to_owned()),
+                    tag: tag.to_owned(),
                     implicit,
                     value: value.clone(),
                     style: *style,
@@ -184,9 +215,8 @@ impl Serializer<'_> {
                 let items = items.clone();
                 self.events.push(EventKind::SequenceStart {
                     anchor: alias,
-                    tag: Some(tag.to_owned()),
+                    tag: tag.to_owned(),
                     implicit: tag == SEQ_TAG,
-                    flow_style: Some(false),
                 });
                 for item in items {
                     self.serialize_node(item);
@@ -197,9 +227,8 @@ impl Serializer<'_> {
                 let pairs = pairs.clone();
                 self.events.push(EventKind::MappingStart {
                     anchor: alias,
-                    tag: Some(tag.to_owned()),
+                    tag: tag.to_owned(),
                     implicit: tag == MAP_TAG,
-                    flow_style: Some(false),
                 });
                 for (key, value) in pairs {
                     self.serialize_node(key);
@@ -403,21 +432,6 @@ fn analyze_scalar(text: &str) -> Analysis {
     }
 }
 
-fn anchor_ok(anchor: &str) -> Result<String, YamlError> {
-    let emitter = |message: String| YamlError::Dump { class: "EmitterError", message };
-    if anchor.is_empty() {
-        return Err(emitter("anchor must not be empty".into()));
-    }
-    if let Some(ch) = anchor.chars().find(|c| !(c.is_ascii_alphanumeric() || *c == '-' || *c == '_')) {
-        return Err(emitter(format!(
-            "invalid character {} in the anchor: {}",
-            crate::text::repr(&ch.to_string()),
-            crate::text::repr(anchor)
-        )));
-    }
-    Ok(anchor.to_owned())
-}
-
 /// A tag as written, shortened to `!!` for the YAML tag prefix.
 fn prepare_tag(tag: &str) -> String {
     if tag == "!" {
@@ -473,8 +487,6 @@ struct Emitter<'e> {
     style: Option<Style>,
 }
 
-type EmitResult = Result<(), YamlError>;
-
 impl<'e> Emitter<'e> {
     fn event(&self) -> &'e EventKind {
         &self.events[self.position]
@@ -484,12 +496,11 @@ impl<'e> Emitter<'e> {
         self.events.get(self.position + 1)
     }
 
-    fn run(&mut self) -> EmitResult {
+    fn run(&mut self) {
         for position in 0..self.events.len() {
             self.position = position;
-            self.step()?;
+            self.step();
         }
-        Ok(())
     }
 
     fn pop_state(&mut self) -> State {
@@ -500,16 +511,15 @@ impl<'e> Emitter<'e> {
         self.indent = self.indents.pop().expect("the indent stack follows the events");
     }
 
-    fn step(&mut self) -> EmitResult {
+    fn step(&mut self) {
         let event = self.event();
         match self.state {
             State::StreamStart => {
                 self.state = State::DocumentStart { first: true };
             }
             State::DocumentStart { first } => match event {
-                EventKind::DocumentStart { explicit, .. } => {
-                    let implicit = first && !explicit && !self.check_empty_document();
-                    if !implicit {
+                EventKind::DocumentStart => {
+                    if !first {
                         self.write_indent();
                         self.write_indicator("---", true, false, false);
                     }
@@ -530,7 +540,7 @@ impl<'e> Emitter<'e> {
             }
             State::DocumentRoot => {
                 self.states.push(State::DocumentEnd);
-                self.expect_node(true, false, false)?;
+                self.expect_node(true, false, false);
             }
             State::Nothing => unreachable!("the serializer ends the stream"),
             State::FlowSequenceItem { first } => {
@@ -547,7 +557,7 @@ impl<'e> Emitter<'e> {
                         self.write_indent();
                     }
                     self.states.push(State::FlowSequenceItem { first: false });
-                    self.expect_node(false, false, false)?;
+                    self.expect_node(false, false, false);
                 }
             }
             State::FlowMappingKey { first } => {
@@ -565,18 +575,18 @@ impl<'e> Emitter<'e> {
                     }
                     if self.check_simple_key() {
                         self.states.push(State::FlowMappingSimpleValue);
-                        self.expect_node(false, true, true)?;
+                        self.expect_node(false, true, true);
                     } else {
                         self.write_indicator("?", true, false, false);
                         self.states.push(State::FlowMappingValue);
-                        self.expect_node(false, true, false)?;
+                        self.expect_node(false, true, false);
                     }
                 }
             }
             State::FlowMappingSimpleValue => {
                 self.write_indicator(":", false, false, false);
                 self.states.push(State::FlowMappingKey { first: false });
-                self.expect_node(false, true, false)?;
+                self.expect_node(false, true, false);
             }
             State::FlowMappingValue => {
                 if self.column > BEST_WIDTH {
@@ -584,7 +594,7 @@ impl<'e> Emitter<'e> {
                 }
                 self.write_indicator(":", true, false, false);
                 self.states.push(State::FlowMappingKey { first: false });
-                self.expect_node(false, true, false)?;
+                self.expect_node(false, true, false);
             }
             State::BlockSequenceItem { first } => {
                 if !first && matches!(event, EventKind::SequenceEnd) {
@@ -594,7 +604,7 @@ impl<'e> Emitter<'e> {
                     self.write_indent();
                     self.write_indicator("-", true, false, true);
                     self.states.push(State::BlockSequenceItem { first: false });
-                    self.expect_node(false, false, false)?;
+                    self.expect_node(false, false, false);
                 }
             }
             State::BlockMappingKey { first } => {
@@ -605,27 +615,26 @@ impl<'e> Emitter<'e> {
                     self.write_indent();
                     if self.check_simple_key() {
                         self.states.push(State::BlockMappingSimpleValue);
-                        self.expect_node(false, true, true)?;
+                        self.expect_node(false, true, true);
                     } else {
                         self.write_indicator("?", true, false, true);
                         self.states.push(State::BlockMappingValue);
-                        self.expect_node(false, true, false)?;
+                        self.expect_node(false, true, false);
                     }
                 }
             }
             State::BlockMappingSimpleValue => {
                 self.write_indicator(":", false, false, false);
                 self.states.push(State::BlockMappingKey { first: false });
-                self.expect_node(false, true, false)?;
+                self.expect_node(false, true, false);
             }
             State::BlockMappingValue => {
                 self.write_indent();
                 self.write_indicator(":", true, false, true);
                 self.states.push(State::BlockMappingKey { first: false });
-                self.expect_node(false, true, false)?;
+                self.expect_node(false, true, false);
             }
         }
-        Ok(())
     }
 
     fn increase_indent(&mut self, flow: bool, indentless: bool) {
@@ -637,28 +646,28 @@ impl<'e> Emitter<'e> {
         }
     }
 
-    fn expect_node(&mut self, root: bool, mapping: bool, simple_key: bool) -> EmitResult {
+    fn expect_node(&mut self, root: bool, mapping: bool, simple_key: bool) {
         self.root_context = root;
         self.mapping_context = mapping;
         self.simple_key_context = simple_key;
         let event = self.event();
         match event {
             EventKind::Alias { .. } => {
-                self.process_anchor("*")?;
+                self.process_anchor("*");
                 self.state = self.pop_state();
             }
             EventKind::Scalar { .. } => {
-                self.process_anchor("&")?;
+                self.process_anchor("&");
                 self.process_tag();
                 self.increase_indent(true, false);
                 self.process_scalar();
                 self.pop_indent();
                 self.state = self.pop_state();
             }
-            EventKind::SequenceStart { flow_style, .. } => {
-                self.process_anchor("&")?;
+            EventKind::SequenceStart { .. } => {
+                self.process_anchor("&");
                 self.process_tag();
-                if self.flow_level > 0 || *flow_style == Some(true) || self.check_empty_sequence() {
+                if self.flow_level > 0 || self.check_empty_sequence() {
                     self.write_indicator("[", true, true, false);
                     self.flow_level += 1;
                     self.increase_indent(true, false);
@@ -669,10 +678,10 @@ impl<'e> Emitter<'e> {
                     self.state = State::BlockSequenceItem { first: true };
                 }
             }
-            EventKind::MappingStart { flow_style, .. } => {
-                self.process_anchor("&")?;
+            EventKind::MappingStart { .. } => {
+                self.process_anchor("&");
                 self.process_tag();
-                if self.flow_level > 0 || *flow_style == Some(true) || self.check_empty_mapping() {
+                if self.flow_level > 0 || self.check_empty_mapping() {
                     self.write_indicator("{", true, true, false);
                     self.flow_level += 1;
                     self.increase_indent(true, false);
@@ -684,7 +693,6 @@ impl<'e> Emitter<'e> {
             }
             _ => unreachable!("the serializer writes a node here"),
         }
-        Ok(())
     }
 
     fn check_empty_sequence(&self) -> bool {
@@ -697,13 +705,6 @@ impl<'e> Emitter<'e> {
             && matches!(self.next_event(), Some(EventKind::MappingEnd))
     }
 
-    fn check_empty_document(&self) -> bool {
-        matches!(
-            self.next_event(),
-            Some(EventKind::Scalar { anchor: None, tag: None, value, .. }) if value.is_empty()
-        )
-    }
-
     fn check_simple_key(&mut self) -> bool {
         let mut length = 0;
         let event = self.event();
@@ -711,7 +712,7 @@ impl<'e> Emitter<'e> {
             EventKind::Alias { anchor } => (Some(anchor), None),
             EventKind::Scalar { anchor, tag, .. }
             | EventKind::SequenceStart { anchor, tag, .. }
-            | EventKind::MappingStart { anchor, tag, .. } => (anchor.as_ref(), tag.as_ref()),
+            | EventKind::MappingStart { anchor, tag, .. } => (anchor.as_ref(), Some(tag)),
             _ => (None, None),
         };
         if let Some(anchor) = anchor {
@@ -740,7 +741,7 @@ impl<'e> Emitter<'e> {
                 || self.check_empty_mapping())
     }
 
-    fn process_anchor(&mut self, indicator: &str) -> EmitResult {
+    fn process_anchor(&mut self, indicator: &str) {
         let anchor = match self.event() {
             EventKind::Alias { anchor } => Some(anchor),
             EventKind::Scalar { anchor, .. }
@@ -750,16 +751,10 @@ impl<'e> Emitter<'e> {
         };
         let Some(anchor) = anchor else {
             self.prepared_anchor = None;
-            return Ok(());
+            return;
         };
-        let prepared = match self.prepared_anchor.take() {
-            Some(prepared) => prepared,
-            None => anchor_ok(anchor)?,
-        };
-        if !prepared.is_empty() {
-            self.write_indicator(&format!("{indicator}{prepared}"), true, false, false);
-        }
-        Ok(())
+        let prepared = self.prepared_anchor.take().unwrap_or_else(|| anchor.clone());
+        self.write_indicator(&format!("{indicator}{prepared}"), true, false, false);
     }
 
     fn process_tag(&mut self) {
@@ -774,14 +769,7 @@ impl<'e> Emitter<'e> {
                     self.prepared_tag = None;
                     return;
                 }
-                match tag {
-                    None if implicit.0 => {
-                        self.prepared_tag = None;
-                        "!".to_owned()
-                    }
-                    None => unreachable!("the serializer tags every scalar"),
-                    Some(tag) => tag.clone(),
-                }
+                tag.clone()
             }
             EventKind::SequenceStart { tag, implicit, .. }
             | EventKind::MappingStart { tag, implicit, .. } => {
@@ -789,7 +777,7 @@ impl<'e> Emitter<'e> {
                     self.prepared_tag = None;
                     return;
                 }
-                tag.clone().expect("the serializer tags every collection")
+                tag.clone()
             }
             _ => return,
         };
@@ -847,8 +835,6 @@ impl<'e> Emitter<'e> {
             Style::Plain => self.write_plain(&text, split),
         }
     }
-
-    // Writers.
 
     fn write(&mut self, data: &str) {
         self.out.push_str(data);
@@ -1164,7 +1150,7 @@ impl<'e> Emitter<'e> {
 
 /// A loaded value as YAML text. Containers reached twice are anchored (`&id001`) and aliased; a
 /// date or datetime reached twice is written twice.
-pub fn safe_dump(loaded: &Loaded) -> Result<String, YamlError> {
+pub fn safe_dump(loaded: &Loaded) -> String {
     let root = loaded.root.clone().unwrap_or(Value::None);
     let mut representer = Representer { loaded, nodes: Vec::new(), represented: HashMap::new() };
     let root_node = representer.represent(&root);
@@ -1173,14 +1159,11 @@ pub fn safe_dump(loaded: &Loaded) -> Result<String, YamlError> {
         anchors: HashMap::new(),
         last_anchor_id: 0,
         serialized: std::collections::HashSet::new(),
-        events: vec![
-            EventKind::StreamStart,
-            EventKind::DocumentStart { explicit: false, version: None, tags: None },
-        ],
+        events: vec![EventKind::StreamStart, EventKind::DocumentStart],
     };
     serializer.anchor_node(root_node);
     serializer.serialize_node(root_node);
-    serializer.events.push(EventKind::DocumentEnd { explicit: false });
+    serializer.events.push(EventKind::DocumentEnd);
     serializer.events.push(EventKind::StreamEnd);
     let events = serializer.events;
     let mut emitter = Emitter {
@@ -1204,6 +1187,6 @@ pub fn safe_dump(loaded: &Loaded) -> Result<String, YamlError> {
         analysis: None,
         style: None,
     };
-    emitter.run()?;
-    Ok(emitter.out)
+    emitter.run();
+    emitter.out
 }

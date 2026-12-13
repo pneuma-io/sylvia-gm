@@ -1,9 +1,8 @@
 //! Campaign Plan rows: the `campaign_plans` row ([`PlanRow`]), the accepted adventure lineage
 //! ([`adventure_rows`]) and the plan record read from a row ([`read_plan`], [`plan_from_row`]).
 //!
-//! Python: `sqlite_sequel.adventure_rows`, `sqlite_session.plan_from_row` and `read_plan`. The
-//! sequel, continuity and session families all read plans, so the reads live here rather than in
-//! any one of them.
+//! The sequel, continuity and session families all read plans, so the reads live here rather than
+//! in any one of them.
 
 use crate::error::{value_error, StoreResult};
 use crate::json_text::{bind_json, field, json_loads, json_string, optional_field, session_payload};
@@ -27,12 +26,10 @@ impl PlanRow {
         Named { columns: &self.columns, values: self.values.clone() }
     }
 
-    /// `row["plan_id"]`.
     pub fn plan_id(&self) -> StoreResult<String> {
         self.named().text("plan_id")
     }
 
-    /// `json.loads(row["content_json"])`.
     pub fn content(&self) -> StoreResult<Json> {
         json_loads(&self.named().text("content_json")?)
     }
@@ -47,8 +44,8 @@ fn first_plan(
     Ok(if rows.is_empty() { None } else { Some(PlanRow { columns, values: rows.swap_remove(0) }) })
 }
 
-/// `adventure_rows`: follow only the accepted append lineage, oldest first; earlier Builder
-/// drafts are not adventures.
+/// Follow only the accepted append lineage, oldest first; earlier Builder drafts are not
+/// adventures.
 pub fn adventure_rows(connection: &Connection, campaign_id: &str) -> StoreResult<Vec<PlanRow>> {
     let mut row = first_plan(
         connection,
@@ -86,7 +83,6 @@ pub fn adventure_rows(connection: &Connection, campaign_id: &str) -> StoreResult
     Ok(result)
 }
 
-/// `sqlite_session.plan_from_row`.
 pub(crate) fn plan_from_row(row: &Named<'_>) -> StoreResult<CampaignPlan> {
     let provenance_text = row.text("provenance_json")?;
     let provenance = match crate::json_text::json_loads(&provenance_text)? {
@@ -120,7 +116,6 @@ pub(crate) fn plan_from_row(row: &Named<'_>) -> StoreResult<CampaignPlan> {
     })?)
 }
 
-/// `sqlite_session.read_plan`.
 pub(crate) fn read_plan(connection: &Connection, plan_id: &str) -> StoreResult<Option<CampaignPlan>> {
     match first(connection, "SELECT * FROM campaign_plans WHERE plan_id = ?", &[&plan_id])? {
         Some((columns, values)) => plan_from_row(&Named { columns: &columns, values }).map(Some),

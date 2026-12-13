@@ -1,6 +1,6 @@
 //! The update helper, the installed copy, the process barrier and the registry conversion
-//! against `vectors/generate_helper_vectors.py`, recorded from the Python snapshot on the same
-//! file trees with the same fakes.
+//! against recorded vectors (`tests/vectors/helper_vectors.json`) on the same file trees with
+//! the same fakes.
 
 mod support;
 
@@ -714,7 +714,7 @@ fn registry_values_convert_like_reg2py() {
             installed::UNINSTALL_VALUES.iter().map(|name| uninstall.get(*name).and_then(value)).collect();
         let default = (!case["product"].is_null()).then(|| value(&case["product"])).flatten();
         let got = match installed::registration_from(&values, default) {
-            // The row in its own order (Python's dict order), each value as its UTF-16 units.
+            // The row in its recorded order, each value as its UTF-16 units.
             Ok(row) => {
                 json!({"ok": J::Object(row.iter().map(|(name, units)| (name.clone(), json!(units))).collect())})
             }
@@ -745,7 +745,7 @@ fn helper_failures_report_python_codes() {
 }
 
 /// `run_nsis` on a verified installer Windows cannot start: one attempt, installer_unavailable
-/// with Python's words, no elevation, and the same operation folder afterwards.
+/// with the recorded words, no elevation, and the same operation folder afterwards.
 #[cfg(windows)]
 #[test]
 fn an_installer_windows_cannot_start_is_reported_once_like_python() {
@@ -790,8 +790,8 @@ fn walk(root: &Path) -> Vec<PathBuf> {
 }
 
 /// `run_nsis`'s child: the verified installer itself, run from its own folder with only the
-/// listed variables and its own temporary folder (Python's `env`, `cwd` and `executable`).
-/// Windows only: NSIS updating is, and `C:\app` is not an absolute destination elsewhere.
+/// listed variables and its own temporary folder. Windows only: NSIS updating is, and `C:\app`
+/// is not an absolute destination elsewhere.
 #[cfg(windows)]
 #[test]
 fn the_installer_child_has_only_the_listed_environment() {

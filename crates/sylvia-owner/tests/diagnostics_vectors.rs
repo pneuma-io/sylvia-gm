@@ -1,4 +1,4 @@
-//! Local diagnostics against `vectors/generate_diagnostics_vectors.py` (test_local_diagnostics.py):
+//! Local diagnostics against the recorded vectors (`tests/vectors/diagnostics_vectors.*.json`):
 //! repeat counts, rotation and expiry, legacy and unapproved fields, a failed save, a failing or
 //! unstartable writer, an interrupted replace and an abrupt death. Cases that arm the fault plan
 //! run only with sylvia-owner's test-only `fault-plan` feature.
@@ -68,7 +68,7 @@ fn alias(value: &J) -> J {
             other => other.clone(),
         }
     }
-    // Keys sorted as Python's sort_keys=True, so ids are numbered in the same order.
+    // Keys sorted as the vectors were, so ids are numbered in the same order.
     fn sorted(value: &J) -> J {
         match value {
             J::Object(map) => {
@@ -257,12 +257,12 @@ mod support_faults {
     }
 }
 
-/// The Python reference's version (`sylvia_gm.__version__`) these vectors were recorded at.
+/// The version these vectors were recorded at.
 const REFERENCE_VERSION: &str = "0.4.1";
 
-/// Rows seeded as the reference wrote them, but with this build's version: a seed stands for
-/// rows the running build wrote earlier, which the owner keeps (rows of another version are a
-/// different case). As `sylvia-compare` sends `${owner_version}` where Python's host sent its own.
+/// Rows seeded as recorded, but with this build's version: a seed stands for rows the running
+/// build wrote earlier, which the owner keeps (rows of another version are a different case).
+/// `sylvia-compare` sends `${owner_version}` in place of the recorded version for the same reason.
 fn seed_as_this_version(seeded: &[u8]) -> Vec<u8> {
     let Ok(text) = std::str::from_utf8(seeded) else { return seeded.to_vec() };
     let mut text = text.to_owned();
