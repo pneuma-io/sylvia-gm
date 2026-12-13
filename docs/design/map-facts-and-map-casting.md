@@ -109,6 +109,18 @@ collectors, so in a fight the creatures inside come from the map, never the GM's
 - **Ice Knife's burst** (5 ft around the target) and **Chain Lightning's extra bolts** (each
   within 30 ft of the primary target) measure from the target's space.
 
+As built in SRD Lite 0.3.33:
+
+- Thunderwave's cube is the Lightning Bolt prism with its height set to the cube's 15 ft.
+- Meteor Swarm's points are a new choice input, `meteor_swarm_points`, which a fight requires.
+  A creature's Cover is the least it has from any point whose sphere holds it, since one
+  exposed blast is enough.
+- Ice Knife's burst is every creature whose space is within 5 ft of the target's by the grid
+  rule, the target included, and the map's list replaces the GM's.
+- Chain Lightning's leaps stay the caster's choice, as the spell says; the map checks each one
+  is within 30 ft of the first target and refuses the cast if not.
+- Ice Knife was refused on the caster's last slot of its level (#948); 0.3.33 fixes it.
+
 A GM `targets` list given for one of these in a fight is ignored, and the result says which
 creatures were inside, as the five measured spells do now.
 
@@ -130,7 +142,10 @@ object, each built on the helper the family uses:
 | `point_sight` | the body can see the point | `resolve_srd_illumination_point_sight` |
 | `point_light` | the light at the point (`bright`, `dim`, `darkness`, `magical_darkness`) | the containing zone's ambient light, `resolve_srd_information_light` |
 | `space_free` | a creature of the spell's size fits at the point | the `placement` query `create_srd_source_actor_scene` runs |
-| `same_plane` | (extended) a point on the body's plane, or an object's plane | the bodies' `metadata.plane` |
+| `point_same_plane` | a point is on the body's plane | the planes of the zones containing the point |
+
+`point_same_plane` was first drawn as an extension of `same_plane`; it became its own fact so the
+facts tool needn't test what kind of thing `to` names.
 
 `resolve_srd_illumination_point_sight` refuses (and would fail the whole facts call) for a point
 outside the map or in no lit zone. The facts tool checks both first, as #291's E2b3 note asked,

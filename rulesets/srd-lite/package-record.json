@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "87c4ebe8c589899153b77b478a37a7c5579a18bb95b0f845ce590aa4e47da594",
+  "content_sha256": "c45a304d98b549afe0bd1b540376ee96823cb726158379d76cec51db93bc3c0a",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14722274,
+      "bytes": 14735101,
       "path": "runtime/ruleset.yaml",
-      "sha256": "b9d4725b78872934bdfe823f649f9885c8de48e1deeaa9441ec61e63eee8cacd"
+      "sha256": "12a5546e3ddfb2c8e1ec5e5759602cf53b476608c0692f927441378f6750c642"
     },
     {
       "bytes": 59661,
@@ -24920,6 +24920,18 @@
             "type": "array",
             "x-sylvia-gm-role": "choice"
           },
+          "meteor_swarm_points": {
+            "description": "Meteor Swarm's four points [x, y, z] on the map, each the centre of a 40-ft-radius sphere.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 4,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
           "minor_color": {
             "type": "string",
             "x-sylvia-gm-role": "choice"
@@ -27359,6 +27371,8 @@
             ],
             "meteor_swarm": [
               "ice_storm_ground_zone_ids",
+              "known_area",
+              "meteor_swarm_points",
               "witness_state_ids"
             ],
             "misty_step": [
@@ -30842,6 +30856,18 @@
             },
             "maxItems": 128,
             "minItems": 0,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
+          "meteor_swarm_points": {
+            "description": "Meteor Swarm's four points [x, y, z] on the map, each the centre of a 40-ft-radius sphere.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 4,
             "type": "array",
             "x-sylvia-gm-role": "choice"
           },
@@ -35265,6 +35291,18 @@
             "type": "array",
             "x-sylvia-gm-role": "choice"
           },
+          "meteor_swarm_points": {
+            "description": "Meteor Swarm's four points [x, y, z] on the map, each the centre of a 40-ft-radius sphere.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 4,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
           "minor_color": {
             "type": "string",
             "x-sylvia-gm-role": "choice"
@@ -37579,6 +37617,7 @@
             ],
             "meteor_swarm": [
               "ice_storm_ground_zone_ids",
+              "meteor_swarm_points",
               "witness_state_ids"
             ],
             "misty_step": [

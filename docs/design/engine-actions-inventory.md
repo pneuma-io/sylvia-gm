@@ -29,7 +29,7 @@ Inputs the host fills are counted, not listed.
 |---|---|
 | theatre of the mind only | 238 |
 | derived when saved | 16 |
-| always (caller) | 2779 |
+| always (caller) | 2783 |
 | always (GM rules) | 698 |
 
 ## Tools
@@ -1291,6 +1291,7 @@ Inputs the host fills are counted, not listed.
 | `memory_event_id` | optional | always (caller) | C1 |
 | `memory_mode` | optional | always (caller) | C1 |
 | `message_words` | optional | always (caller) | C1 |
+| `meteor_swarm_points` | optional | always (caller) | C1 |
 | `minor_color` | optional | always (caller) | C1 |
 | `minor_cube_face` | optional | always (caller) | C1 |
 | `minor_description` | optional | always (caller) | C1 |
@@ -4163,7 +4164,7 @@ Inputs the host fills are counted, not listed.
 | mass_cure_wounds | `caster_can_see_origin` (S1) | – | `environment_origin` (C1), `known_area` (C1) | – |
 | mass_healing_word | – | – | – | – |
 | mending | – | – | `object_break_id` (C1), `object_cells` (C1), `object_extent` (C1), `object_form` (C1), `object_materials` (C1), `object_mode` (C1), `object_point` (C1) | – |
-| meteor_swarm | `witness_state_ids` (S3) | – | `ice_storm_ground_zone_ids` (C1) | – |
+| meteor_swarm | `witness_state_ids` (S3) | – | `ice_storm_ground_zone_ids` (C1), `known_area` (C1), `meteor_swarm_points` (C1) | – |
 | misty_step | – | – | `all_targets_willing` (C1), `travel_companion_destination` (C1), `travel_destination` (C1), `travel_exploration_destinations` (C1) | – |
 | poison_spray | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
 | polymorph | – | – | `all_targets_willing` (C1), `target_willing` (C1), `transformation_appearance` (C1), `transformation_form` (C1), `transformation_forms` (C1) | `material_component_available` (A3), `transformation_accept_temporary_hp` (A3), `transformation_equipment` (A3), `transformation_seen_before` (A3) |
@@ -4287,7 +4288,7 @@ Inputs the host fills are counted, not listed.
 | mass_cure_wounds | `caster_can_see_origin` (S1) | – | `environment_origin` (C1) | – |
 | mass_healing_word | – | – | – | – |
 | mending | – | – | `object_break_id` (C1), `object_cells` (C1), `object_extent` (C1), `object_form` (C1), `object_materials` (C1), `object_mode` (C1), `object_point` (C1) | – |
-| meteor_swarm | `witness_state_ids` (S3) | – | `ice_storm_ground_zone_ids` (C1) | – |
+| meteor_swarm | `witness_state_ids` (S3) | – | `ice_storm_ground_zone_ids` (C1), `meteor_swarm_points` (C1) | – |
 | misty_step | – | – | `all_targets_willing` (C1), `travel_companion_destination` (C1), `travel_destination` (C1), `travel_exploration_destinations` (C1) | – |
 | poison_spray | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
 | polymorph | – | – | `all_targets_willing` (C1), `target_willing` (C1), `transformation_appearance` (C1), `transformation_form` (C1), `transformation_forms` (C1) | `material_component_available` (A3), `transformation_accept_temporary_hp` (A3), `transformation_equipment` (A3), `transformation_seen_before` (A3) |

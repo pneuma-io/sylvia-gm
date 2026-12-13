@@ -2501,3 +2501,204 @@ fn shatter_in_a_fight_finds_its_creatures_on_the_map() {
     let result = play(scenario);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The Rift bard with sorcerer levels granting `spells`, and two slots of each level up to the
+/// sorcerer's, for scenarios that need a spell the shipped party doesn't know.
+fn sorcerer_bard_with(spells: &[&str], level: u64) -> (J, J) {
+    let (mut bard, mut bard_state) = rift_member(0, "neri", Some("companion"));
+    bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": "sorcerer", "level": level}));
+    bard["data"]["level"] = json!(level + 1);
+    bard["data"]["spellcasting_grants"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"ability": "charisma", "source": "sorcerer", "spells": spells}));
+    for spell in spells {
+        bard_state["prepared_spells"].as_array_mut().unwrap().push(json!(spell));
+        let item = format!("{spell}_material");
+        bard_state["inventory"].as_array_mut().unwrap().push(json!(item));
+        bard_state["inventory_quantities"][&item] = json!(1);
+        bard_state["spell_materials"].as_array_mut().unwrap().push(json!({
+            "components": [format!("{spell}.1")], "id": item, "inventory_item": item,
+            "kind": "specific", "quantity": 1, "value_cp": 0}));
+    }
+    for slot in 1..=level.div_ceil(2).min(9) {
+        bard_state["resources"][format!("spell_slot_{slot}")] = json!(2);
+        bard_state["resource_maxima"][format!("spell_slot_{slot}")] = json!(2);
+    }
+    (bard, bard_state)
+}
+
+/// A second wolf with its own id and name.
+fn wolf_named(id: &str, name: &str) -> J {
+    let mut wolf = wolf();
+    wolf["arguments"]["creature_id"] = json!(id);
+    wolf["arguments"]["name"] = json!(name);
+    wolf
+}
+
+/// Ice Knife's burst in a fight takes the target and every creature within 5 ft of it from the
+/// map: the wolf beside the target is caught though the GM named only the target. The caster
+/// spends her last 1st-level slot, which Ice Knife refused before 0.3.33.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ice_knife_in_a_fight_bursts_around_its_target_on_the_map() {
+    let (bard, mut bard_state) = sorcerer_bard_with(&["ice_knife"], 1);
+    bard_state["resources"]["spell_slot_1"] = json!(1);
+    let scenario = json!({
+        "id": "measured-ice-knife",
+        "description": "The bard throws Ice Knife at a wolf; the map finds the wolf beside it.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 10, "value": 5}, {"sides": 6, "value": 3}, {"sides": 6, "value": 3},
+                  {"sides": 20, "value": 2}, {"sides": 20, "value": 2}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I throw Ice Knife at the wolf.",
+            "replies": [
+                wolf(),
+                wolf_named("wolf-2", "Near Wolf"),
+                wolf_named("wolf-3", "Far Wolf"),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast"),
+                                                 body("wolf-2", [35.0, 0.0, 0.0], "beast"),
+                                                 body("wolf-3", [45.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "ice_knife", "caster": "neri", "caster_state": "neri", "target": "wolf-1", "targets": ["wolf-1"],
+                    "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                    "somatic_component_available": true, "material_component_available": true,
+                    "material_item_ids": ["ice_knife_material"]})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
+                {"kind": "narration", "text": "The shard bursts into freezing splinters."}
+            ],
+            "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "tool_results", "path": [5, "result", "result", "result_card", "summary"], "equals": [
+                    {"label": "Caster", "value": "Neri Vale", "emphasis": false},
+                    {"label": "Spell slots spent", "value": 1, "emphasis": false},
+                    {"label": "Slot level", "value": 1, "emphasis": false},
+                    {"label": "Slots remaining", "value": 0, "emphasis": false},
+                    {"label": "Area damage rolled", "value": 6, "emphasis": false},
+                    {"label": "Material used", "value": "ice_knife_material (retained)", "emphasis": false},
+                    {"label": "Wolf", "value": "Hit; damage 5", "emphasis": false},
+                    {"label": "Wolf", "value": "Save failure; damage 6", "emphasis": false},
+                    {"label": "Near Wolf", "value": "Save failure; damage 6", "emphasis": false}]}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Chain Lightning's other targets must each be within 30 ft of its first target (SRD 5.2.1);
+/// in a fight the map measures it, so a wolf 40 ft from the first is refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn chain_lightning_in_a_fight_leaps_only_30_feet_on_the_map() {
+    let (bard, bard_state) = sorcerer_bard_with(&["chain_lightning"], 11);
+    let scenario = json!({
+        "id": "measured-chain-lightning",
+        "description": "The caster chains lightning to a wolf too far from the first.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I cast Chain Lightning at both wolves.",
+            "replies": [
+                wolf(),
+                wolf_named("wolf-2", "Far Wolf"),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [10.0, 0.0, 0.0], "beast"),
+                                                 body("wolf-2", [50.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "chain_lightning", "caster": "neri", "caster_state": "neri",
+                    "target": "wolf-1", "targets": ["wolf-1", "wolf-2"],
+                    "slot_resource": "spell_slot_6", "verbal_component_available": true,
+                    "somatic_component_available": true, "material_component_available": true,
+                    "material_item_ids": ["chain_lightning_material"]})),
+                tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
+                {"kind": "narration", "text": "The lightning cannot reach the far wolf."}
+            ],
+            "expect": [
+                {"subject": "tool_results", "path": [3, "result", "reason"], "equals":
+                    "Each of Chain Lightning's other targets must be within 30 feet of its first target on the map."}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Meteor Swarm in a fight finds its creatures from its four points on the map: a wolf inside
+/// all four spheres is affected once, and the far wolf the GM named is not affected.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn meteor_swarm_in_a_fight_finds_its_creatures_on_the_map() {
+    let (bard, bard_state) = sorcerer_bard_with(&["meteor_swarm"], 17);
+    let mut rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    rolls.extend((0..40).map(|_| json!({"sides": 6, "value": 1})));
+    rolls.push(json!({"sides": 20, "value": 2}));
+    let ones = vec![1; 20];
+    let component = |which: &str| {
+        [
+            json!({"label": format!("{which} damage component dice"), "value": ones, "emphasis": false,
+                   "equation": {"die_sides": 6, "roll": 20, "modifier": 0, "total": 20, "rolls": ones}}),
+            json!({"label": format!("{which} damage component rolled"), "value": 20, "emphasis": false}),
+        ]
+    };
+    let [first_dice, first_total] = component("First");
+    let [second_dice, second_total] = component("Second");
+    let scenario = json!({
+        "id": "measured-meteor-swarm",
+        "description": "The caster drops four meteors around one wolf; the map says who is inside.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": rolls,
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I cast Meteor Swarm on the wolves.",
+            "replies": [
+                wolf(),
+                wolf_named("wolf-2", "Far Wolf"),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [-40.0, -40.0, 0.0], "beast"),
+                                                 body("wolf-2", [50.0, 50.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "meteor_swarm", "caster": "neri", "caster_state": "neri",
+                    "targets": ["wolf-2"], "slot_resource": "spell_slot_9",
+                    "verbal_component_available": true, "somatic_component_available": true,
+                    "spell_arguments": {"meteor_swarm_points": [
+                        [-50, -50, 0], [-50, -40, 0], [-40, -50, 0], [-45, -45, 0]]}})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
+                {"kind": "narration", "text": "Four blazing orbs crash down."}
+            ],
+            "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "tool_results", "path": [4, "result", "result", "result_card", "summary"], "equals": [
+                    {"label": "Caster", "value": "Neri Vale", "emphasis": false},
+                    {"label": "Spell slots spent", "value": 1, "emphasis": false},
+                    {"label": "Slot level", "value": 9, "emphasis": false},
+                    {"label": "Slots remaining", "value": 1, "emphasis": false},
+                    first_dice, first_total, second_dice, second_total,
+                    {"label": "Wolf", "value": "Save failure; damage 11", "emphasis": false}]}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
