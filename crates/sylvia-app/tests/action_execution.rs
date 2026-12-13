@@ -1,9 +1,7 @@
-//! Game Master tool actions against Python (`tests/vectors/action_execution/
-//! action_execution_runs.json`, written by `generate_action_execution_runs.py`): every step of
-//! Python's `execute_action` on the Riichi game in play, replayed through
-//! `sylvia_app::authority::actions::execute_action` in order. Each receipt or refusal must be
-//! Python's (a `MechanicsRejected` with its details), and the final database must be Python's,
-//! row for row.
+//! Game Master tool actions against 0.4.1: every step of 0.4.1's `execute_action` on the Riichi
+//! game in play, replayed through `sylvia_app::authority::actions::execute_action` in order. Each
+//! receipt or refusal must be 0.4.1's (a `MechanicsRejected` with its details), and the final
+//! database must be 0.4.1's, row for row.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -77,7 +75,7 @@ fn receipt(execution: ActionExecution) -> Json {
     }
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing a database with 0.4.1's.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection

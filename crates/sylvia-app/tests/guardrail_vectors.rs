@@ -1,8 +1,7 @@
-//! Compare sylvia_app::path_guardrail with the frozen Python's `PathGuardrail`, on this platform.
+//! Compare sylvia_app::path_guardrail with 0.4.1's `PathGuardrail`, on this platform.
 //!
-//! Regenerate with `tests/vectors/generate_guardrail_vectors.py` on each platform (needs the
-//! snapshot's Python): Windows writes `guardrail_vectors.windows.json`, Linux
-//! `guardrail_vectors.linux.json`.
+//! on each platform (needs the snapshot's 0.4.1): Windows writes `guardrail_vectors.windows.json`,
+//! Linux `guardrail_vectors.linux.json`.
 
 use std::path::{Path, PathBuf};
 use sylvia_app::path_guardrail::PathGuardrail;
@@ -65,8 +64,8 @@ fn guardrail_matches_python_on_this_platform() {
             .replace("<ABSPARENT>", &parent_text)
     };
     // The Windows vectors were recorded with the temp folder on C:, and four cases name that
-    // drive (`C:relative.md`, and `/absolute.md` resolving to `C:bsolute.md`). Map it to the
-    // drive this tree was built on, so the test holds wherever TEMP is (#763).
+    // drive (`C:relative.md`, and `/absolute.md` resolving to `C:bsolute.md`). Map it to the
+    // drive this tree was built on, so the test holds wherever TEMP is.
     let drive = match root_text.as_bytes() {
         [letter, b':', ..] if cfg!(windows) && letter.is_ascii_alphabetic() => root_text[..2].to_uppercase(),
         _ => String::new(),

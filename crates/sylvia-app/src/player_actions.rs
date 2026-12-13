@@ -1,32 +1,148 @@
-//! `application/player_actions.py` above the store. The owner marker checks the store needs
-//! are `sylvia_domain::player_actions`; this module has the Ruleset's direct-control policy.
+//! Player actions above the store. The owner marker checks the store needs are
+//! `sylvia_domain::player_actions`; this module has the Ruleset's direct-control policy.
 
+use serde_json::json;
 use sylvia_base::text::strip;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::json_read::same_value;
+
+/// Whether the player confirms a direct action before it runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Confirmation {
+    None,
+    Required,
+}
+
+impl Confirmation {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "none" => Some(Self::None),
+            "required" => Some(Self::Required),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Required => "required",
+        }
+    }
+}
+
+/// When a direct action asks for its GM response.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResponsePolicy {
+    OnRequest,
+    Automatic,
+}
+
+impl ResponsePolicy {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "on_request" => Some(Self::OnRequest),
+            "automatic" => Some(Self::Automatic),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::OnRequest => "on_request",
+            Self::Automatic => "automatic",
+        }
+    }
+}
+
+/// What a control's spatial query asks its scene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpatialOperation {
+    Path,
+    Ray,
+    Exposure,
+    Area,
+    CrossedZones,
+}
+
+impl SpatialOperation {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "path" => Some(Self::Path),
+            "ray" => Some(Self::Ray),
+            "exposure" => Some(Self::Exposure),
+            "area" => Some(Self::Area),
+            "crossed_zones" => Some(Self::CrossedZones),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Path => "path",
+            Self::Ray => "ray",
+            Self::Exposure => "exposure",
+            Self::Area => "area",
+            Self::CrossedZones => "crossed_zones",
+        }
+    }
+}
+
+/// A condition the action must meet; when it does not, the player sees `reason`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ControlCheck {
+    pub condition: String,
+    pub reason: String,
+}
+
+/// A spatial query on `scene` whose result the control binds as `store_as`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ControlQuery {
+    pub store_as: String,
+    pub scene: String,
+    pub operation: SpatialOperation,
+    pub query: JsonMap,
+}
+
+/// A local scalar: `field` is the expression `value` when `condition` holds (always, when there
+/// is none), and null otherwise.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ControlCalculation {
+    pub field: String,
+    pub value: String,
+    pub condition: Option<String>,
+}
+
+/// The route a preflight owner chooses, drawn on `scene` with the preflight scalar `cost`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PreflightPath {
+    pub scene: String,
+    pub route: String,
+    pub cost: String,
+}
 
 /// `PlayerControls`: the Ruleset policy for confirming one direct action and requesting its GM
 /// response. `available` is false when the declaration is malformed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerControls {
-    pub confirmation: String,
-    pub response: String,
+    pub confirmation: Confirmation,
+    pub response: ResponsePolicy,
     pub preview: Option<JsonMap>,
     pub actor_parameter: Option<String>,
-    pub checks: Vec<JsonMap>,
-    pub queries: Vec<JsonMap>,
-    pub calculations: Vec<JsonMap>,
-    pub map_preview: Option<JsonMap>,
+    pub checks: Vec<ControlCheck>,
+    pub queries: Vec<ControlQuery>,
+    pub calculations: Vec<ControlCalculation>,
+    /// The queries a map preview draws, by operation, in declaration order.
+    pub map_preview: Option<Vec<(SpatialOperation, String)>>,
     pub available: bool,
     pub preflight: Vec<String>,
-    pub preflight_path: Option<JsonMap>,
+    pub preflight_path: Option<PreflightPath>,
 }
 
 impl Default for PlayerControls {
     fn default() -> Self {
         Self {
-            confirmation: "none".into(),
-            response: "on_request".into(),
+            confirmation: Confirmation::None,
+            response: ResponsePolicy::OnRequest,
             preview: None,
             actor_parameter: None,
             checks: Vec::new(),
@@ -44,6 +160,49 @@ impl PlayerControls {
     fn unavailable() -> Self {
         Self { available: false, ..Self::default() }
     }
+
+    /// The policy as JSON, each declaration in the shape it was declared in.
+    pub fn to_json(&self) -> Json {
+        let checks: Vec<Json> = self
+            .checks
+            .iter()
+            .map(|check| json!({"condition": check.condition, "reason": check.reason}))
+            .collect();
+        let queries: Vec<Json> = self
+            .queries
+            .iter()
+            .map(|query| {
+                json!({"store_as": query.store_as, "spatial_query": {
+                    "scene": query.scene, "operation": query.operation.as_str(), "query": query.query}})
+            })
+            .collect();
+        let calculations: Vec<Json> = self
+            .calculations
+            .iter()
+            .map(|calculation| {
+                let mut declared = json!({"set": {"field": calculation.field, "value": calculation.value}});
+                if let Some(condition) = &calculation.condition {
+                    declared["condition"] = condition.as_str().into();
+                }
+                declared
+            })
+            .collect();
+        let map_preview = self.map_preview.as_ref().map(|drawn| {
+            drawn
+                .iter()
+                .map(|(operation, name)| (operation.as_str().to_owned(), Json::from(name.as_str())))
+                .collect::<JsonMap>()
+        });
+        json!({
+            "confirmation": self.confirmation.as_str(), "response": self.response.as_str(),
+            "preview": self.preview, "actor_parameter": self.actor_parameter, "checks": checks,
+            "queries": queries, "calculations": calculations, "map_preview": map_preview,
+            "available": self.available, "preflight": self.preflight,
+            "preflight_path": self.preflight_path.as_ref().map(|path| {
+                json!({"scene": path.scene, "route": path.route, "cost": path.cost})
+            }),
+        })
+    }
 }
 
 fn keys_are(object: &JsonMap, keys: &[&str]) -> bool {
@@ -58,7 +217,6 @@ fn ident_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
-/// `_LOCAL_NAME.fullmatch(name)`: `_[A-Za-z][A-Za-z0-9_]{0,63}`.
 fn local_name(name: &str) -> bool {
     let mut chars = name.chars();
     chars.next() == Some('_')
@@ -67,14 +225,12 @@ fn local_name(name: &str) -> bool {
         && name.chars().skip(2).all(ident_char)
 }
 
-/// `re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,127}', name)`.
 fn preflight_name(name: &str) -> bool {
     name.chars().next().is_some_and(ident_start)
         && name.chars().count() <= 128
         && name.chars().all(ident_char)
 }
 
-/// `re.fullmatch(r'state\.[A-Za-z_][A-Za-z0-9_.]{0,127}', scene)`.
 fn preflight_scene(scene: &str) -> bool {
     let Some(rest) = scene.strip_prefix("state.") else {
         return false;
@@ -89,7 +245,6 @@ fn chars(text: &str) -> usize {
     text.chars().count()
 }
 
-/// `_valid_control_queries(queries, calculations)`.
 fn valid_control_queries(queries: &Json, calculations: &Json) -> bool {
     let (Json::Array(queries), Json::Array(calculations)) = (queries, calculations) else {
         return false;
@@ -148,8 +303,8 @@ fn valid_control_queries(queries: &Json, calculations: &Json) -> bool {
     true
 }
 
-/// `parse_player_controls(value)`: disable malformed direct controls without withdrawing the
-/// underlying chat mechanic. `None` stands for an absent declaration.
+/// Disable malformed direct controls without withdrawing the underlying chat mechanic. `None`
+/// stands for an absent declaration.
 pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
     let value = match value {
         None | Some(Json::Null) => return PlayerControls::default(),
@@ -236,35 +391,74 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
     let (Json::String(confirmation), Json::String(response)) = (&confirmation, &response) else {
         return PlayerControls::unavailable();
     };
-    if !matches!(confirmation.as_str(), "none" | "required")
-        || !matches!(response.as_str(), "on_request" | "automatic")
-        || preview.is_some_and(|preview| !preview.is_object())
+    let (Some(confirmation), Some(response)) =
+        (Confirmation::parse(confirmation), ResponsePolicy::parse(response))
+    else {
+        return PlayerControls::unavailable();
+    };
+    if preview.is_some_and(|preview| !preview.is_object())
         || actor_parameter
             .is_some_and(|name| !matches!(name, Json::String(name) if !name.is_empty() && chars(name) <= 128))
     {
         return PlayerControls::unavailable();
     }
-    let object = |value: &Json| value.as_object().cloned().unwrap_or_default();
+    // Every shape below was checked above.
+    let text = |value: &Json| value.as_str().unwrap_or_default().to_owned();
     PlayerControls {
-        confirmation: confirmation.clone(),
-        response: response.clone(),
-        preview: preview.map(object),
+        confirmation,
+        response,
+        preview: preview.and_then(Json::as_object).cloned(),
         actor_parameter: actor_parameter.and_then(Json::as_str).map(str::to_owned),
-        checks: checks.iter().map(object).collect(),
-        queries: queries.iter().map(object).collect(),
-        calculations: calculations.as_array().expect("checked above").iter().map(object).collect(),
-        map_preview: map_preview.map(object),
+        checks: checks
+            .iter()
+            .map(|check| ControlCheck {
+                condition: text(&check["condition"]),
+                reason: text(&check["reason"]),
+            })
+            .collect(),
+        queries: queries
+            .iter()
+            .map(|item| {
+                let body = &item["spatial_query"];
+                ControlQuery {
+                    store_as: text(&item["store_as"]),
+                    scene: text(&body["scene"]),
+                    operation: body["operation"]
+                        .as_str()
+                        .and_then(SpatialOperation::parse)
+                        .expect("a checked operation"),
+                    query: body["query"].as_object().cloned().unwrap_or_default(),
+                }
+            })
+            .collect(),
+        calculations: calculations
+            .as_array()
+            .expect("checked above")
+            .iter()
+            .map(|item| ControlCalculation {
+                field: text(&item["set"]["field"]),
+                value: text(&item["set"]["value"]),
+                condition: item.get("condition").and_then(Json::as_str).map(str::to_owned),
+            })
+            .collect(),
+        map_preview: map_preview.and_then(Json::as_object).map(|drawn| {
+            drawn
+                .iter()
+                .map(|(kind, name)| (SpatialOperation::parse(kind).expect("a checked operation"), text(name)))
+                .collect()
+        }),
         available: true,
         preflight: preflight.iter().filter_map(Json::as_str).map(str::to_owned).collect(),
-        preflight_path: preflight_path.map(object),
+        preflight_path: preflight_path.map(|path| PreflightPath {
+            scene: text(&path["scene"]),
+            route: text(&path["route"]),
+            cost: text(&path["cost"]),
+        }),
     }
 }
 
-// Ported by lane 3, for lane 2's review (the manager's split, 23 Nov 2026): the saved-outcome
-// readers the GM response context needs.
-
-/// `player_action_origins(snapshot)`: each action's saved owner marker origin, by action, the
-/// last marker of an action winning as a later dict entry does.
+/// Each action's saved owner marker origin, by action, the last marker of an action winning as a
+/// later dict entry does.
 pub fn player_action_origins(
     snapshot: &sylvia_domain::authority::CampaignSnapshot,
 ) -> Vec<(String, JsonMap)> {
@@ -282,8 +476,8 @@ pub fn player_action_origins(
     origins
 }
 
-/// `player_action_records(snapshot)`: every action with a saved origin, in snapshot order, as
-/// its saved outcome (its result without `spatial_evidence`).
+/// Every action with a saved origin, in snapshot order, as its saved outcome (its result without
+/// `spatial_evidence`).
 pub fn player_action_records(snapshot: &sylvia_domain::authority::CampaignSnapshot) -> Vec<JsonMap> {
     let origins = player_action_origins(snapshot);
     snapshot
@@ -312,9 +506,8 @@ pub fn player_action_records(snapshot: &sylvia_domain::authority::CampaignSnapsh
         .collect()
 }
 
-/// `player_action_request_matches(stored, request)`: every requested item equals the stored
-/// origin's, as Python compares (`1 == 1.0 == True`); a missing stored item is `None`, so it
-/// matches only a `None` request.
+/// Every requested item equals the stored origin's, compared by value (`1 == 1.0 == true`); a
+/// missing stored item is `None`, so it matches only a `None` request.
 pub fn player_action_request_matches(stored: Option<&JsonMap>, request: &JsonMap) -> bool {
     stored.is_some_and(|stored| {
         request.iter().all(|(key, value)| same_value(stored.get(key).unwrap_or(&Json::Null), value))
@@ -326,10 +519,9 @@ pub fn player_action_request_matches(stored: Option<&JsonMap>, request: &JsonMap
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::value_ops::py_type_name;
 
-/// `TypeError: unhashable type` when Python cannot put `value` in a set. The owner's action
-/// declarations, control scope and state are frozen, so the type is `FrozenJsonDict` or
-/// `FrozenJsonList` (differences row 48: a literal surface source is thawed, so Python names
-/// `dict` or `list` there).
+/// `TypeError: unhashable type` for a list or object `value`. The owner's action declarations,
+/// control scope and state are read-only, so the type is `FrozenJsonDict` or `FrozenJsonList`
+/// (a literal surface source is plain, so it is `dict` or `list` there; `differences.md`).
 fn hashable(value: &Json) -> DomainResult<()> {
     match value {
         Json::Object(_) => Err(DomainError::type_error("unhashable type: 'FrozenJsonDict'")),
@@ -338,7 +530,7 @@ fn hashable(value: &Json) -> DomainResult<()> {
     }
 }
 
-/// `isinstance(value, Sequence)`: a list, or text (whose characters are never mappings).
+/// A list, or text (whose characters are never mappings).
 fn sequence_items(value: Option<&Json>) -> Option<&[Json]> {
     match value {
         Some(Json::Array(items)) => Some(items),
@@ -374,8 +566,8 @@ fn subscript_id(value: &Json) -> DomainResult<&Json> {
     }
 }
 
-/// `validate_player_control(scope, parameters, actor_parameter)`: direct actor selection stays
-/// inside the Ruleset's current player decision scope (`project_player_control_scope`).
+/// Direct actor selection stays inside the Ruleset's current player decision scope
+/// (`project_player_control_scope`).
 pub fn validate_player_control(
     scope: Option<&JsonMap>,
     parameters: &JsonMap,
@@ -412,8 +604,7 @@ pub fn validate_player_control(
     }
 }
 
-/// `resolve_party_action_parameters(action, selection, data, allow_entity_ids=...)`: the chosen
-/// visible party member bound to the Ruleset's declared actor parameter.
+/// The chosen visible party member bound to the Ruleset's declared actor parameter.
 pub fn resolve_party_action_parameters(
     action: &JsonMap,
     selection: &Json,
@@ -453,8 +644,7 @@ pub fn resolve_party_action_parameters(
     Ok(parameters)
 }
 
-/// `retain_player_action_origin(outcome, origin)`: the UI provenance saved in the same
-/// transaction as the real mechanics result.
+/// The UI provenance saved in the same transaction as the real mechanics result.
 pub fn retain_player_action_origin(
     mut outcome: sylvia_domain::authority::MechanicOutcome,
     origin: Option<&JsonMap>,
@@ -468,8 +658,7 @@ pub fn retain_player_action_origin(
     outcome
 }
 
-/// `resolve_inventory_action_parameters(action, selection, data)`: an owned visible actor and
-/// bounded form data bound to a declared inventory operation.
+/// An owned visible actor and bounded form data bound to a declared inventory operation.
 pub fn resolve_inventory_action_parameters(
     action: &JsonMap,
     selection: &Json,

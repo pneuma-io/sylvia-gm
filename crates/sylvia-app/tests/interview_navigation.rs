@@ -1,7 +1,5 @@
-//! The Campaign Interview's navigation and its independent Builder launch against Python's owner
-//! (`tests/vectors/interview_navigation/interview_navigation_runs.json`, written by
-//! `generate_interview_navigation_runs.py`): each step replayed through
-//! `sylvia_app::authority::guided` (`navigate_guided_campaign_draft`,
+//! The Campaign Interview's navigation and its independent Builder launch against 0.4.1: each step
+//! replayed through `sylvia_app::authority::guided` (`navigate_guided_campaign_draft`,
 //! `start_interview_builder_chat`, `advance_guided_campaign_draft`), each answer compared with
 //! `json_difference`, then each final database row for row.
 

@@ -1,11 +1,11 @@
-//! A recovered campaign whose packages have no installed candidate purges (#380; differences.md
-//! row 62), and its archive can be recovered again afterwards.
+//! A recovered campaign whose packages have no installed candidate purges (`differences.md`), and
+//! its archive can be recovered again afterwards.
 //!
 //! The workshop export (the archive validation vectors' `workshop_exported`) holds the Riichi
-//! Ruleset and its Setting. Recovered into a fresh authority, only the workshop's lock roots
-//! them, so the purge's reclaim deletes their blobs. Python then refused the purge ("Campaign
-//! purge left invalid foreign keys") for the manifest files still naming those blobs, and the
-//! campaign stayed in Trash.
+//! Ruleset and its Setting. Recovered into a fresh authority, only the workshop's lock roots them,
+//! so the purge's reclaim deletes their blobs. 0.4.1 then refused the purge ("Campaign purge left
+//! invalid foreign keys") for the manifest files still naming those blobs, and the campaign stayed
+//! in Trash.
 
 use flate2::read::GzDecoder;
 use std::io::Read;

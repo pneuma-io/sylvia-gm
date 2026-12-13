@@ -1,9 +1,7 @@
-//! Plan admission against a Ruleset's required state, against Python (lane 1 test audit, P7:
-//! `tests/vectors/audit_plan_required_state/runs.json`, written by
-//! `generate_audit_plan_required_state_runs.py`): on an SRD Lite campaign written by its Builder,
-//! a Plan without the required starting state is refused (`plan_required_state_invalid`), one with
-//! the campaign's own state is admitted, and that admission replays. Each answer must be Python's,
-//! and the final database Python's, row for row.
+//! Plan admission against a Ruleset's required state, against 0.4.1: on an SRD Lite campaign
+//! written by its Builder, a Plan without the required starting state is refused
+//! (`plan_required_state_invalid`), one with the campaign's own state is admitted, and that
+//! admission replays. Each answer must be 0.4.1's, and the final database 0.4.1's, row for row.
 
 use flate2::read::GzDecoder;
 use serde_json::json;

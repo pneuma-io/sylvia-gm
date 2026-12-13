@@ -1,14 +1,9 @@
-//! Shipped SRD Lite content that guards a play decision (lane 1 test audit, content pins;
-//! `docs/rust-port/test-audit/lane-1.md`). The Python tests read these files directly; the Rust
-//! build ships the same files, so these checks keep the decisions pinned once Python retires:
+//! Shipped SRD Lite content that guards a play decision:
 //!
-//! - `tests/test_alpha_04_ruleset_neutral_package.py`: d20 tests only when the outcome is
-//!   uncertain and never invented competence; declared hostility starts combat, with no prose
-//!   de-escalation; the engine, not the model, binds the acting creature;
-//! - `tests/test_srd_lite_foundation.py`: the shipped spell catalogue names the Lite version that
-//!   ships it.
-//!
-//! Pure wording pins are not ported (the manager's policy for content pins, 30 Nov).
+//! - d20 tests only when the outcome is uncertain and never invented competence; declared
+//!   hostility starts combat, with no prose de-escalation; the engine, not the model, binds the
+//!   acting creature;
+//! - the shipped spell catalogue names the Lite version that ships it.
 
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
@@ -35,7 +30,7 @@ fn runtime_tools() -> Json {
     safe_load(&text).unwrap().to_json().unwrap()["tools"].clone()
 }
 
-/// The GM operating guide with its whitespace collapsed, as the Python test reads it.
+/// The GM operating guide with its whitespace collapsed.
 fn guide() -> String {
     let text = std::fs::read_to_string(ruleset().join("prompts").join("gm-operating-guide.md")).unwrap();
     text.split_whitespace().collect::<Vec<_>>().join(" ")

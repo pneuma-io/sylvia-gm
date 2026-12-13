@@ -1,5 +1,5 @@
-//! `ruleset_test_runtime_facts` against the frozen Python: what `ruleset_test_worker.run_archive`
-//! reads of a runtime through `_parse_runtime` (`vectors/generate_ruleset_test_runtime_vectors.py`).
+//! `ruleset_test_runtime_facts` against 0.4.1's recorded answers: what the Ruleset test worker
+//! reads of a runtime through the execution parse.
 
 use serde_json::Value;
 use sylvia_app::package_runtime::{ruleset_test_runtime_facts, PackageRuntimeFailure};

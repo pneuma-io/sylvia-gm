@@ -1,7 +1,4 @@
-//! Compare the No Ruleset mechanics check on held replies with Python.
-//!
-//! Regenerate with `tests/vectors/generate_ruleless_mechanics_vectors.py`. Every finding and
-//! correction was read back from `application/ruleless_play.py`.
+//! Compare the No Ruleset mechanics check on held replies with 0.4.1's findings and corrections.
 
 use serde_json::Value as J;
 use sylvia_app::ruleless_play::{mechanics_in_response, ruleless_mechanics_rejection};

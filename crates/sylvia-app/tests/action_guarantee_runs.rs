@@ -258,7 +258,7 @@ fn ending_the_turn_resolves_open_casts_first() {
     assert_eq!(listed[0]["result_card"]["title"], "Cast resolved");
 }
 
-/// A cast that can no longer complete at the boundary is released by its abandon exit.
+/// A cast that cannot complete at the boundary is released by its abandon exit.
 #[test]
 fn a_cast_that_can_no_longer_complete_is_released_at_the_turn_end() {
     let state = json!({"pending": {"a": {"kind": "cast", "status": "open", "valid": false}}});
@@ -431,7 +431,7 @@ fn measured(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>), Mech
     sylvia_app::action_guarantees::measure_facts(&mechanic, &throw_schema(), &context(state, parameters))
 }
 
-/// #291: on a map the engine measures the fact; the model need not give it, and what it gives is
+/// On a map the engine measures the fact; the model need not give it, and what it gives is
 /// overridden and reported.
 #[test]
 fn a_measured_fact_fills_and_overrides_the_input() {

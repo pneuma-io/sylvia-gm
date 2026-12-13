@@ -1,10 +1,7 @@
-//! The test audit's recording of the result cards, activity labels and shot cues Python's tests
-//! project themselves (`vectors/direct_projection_runs.json.gz`), against sylvia_app::result_cards,
-//! sylvia_app::result_card_admission and sylvia_engine::exec::shot_effects.
-//!
-//! Regenerate with `tests/vectors/generate_direct_projection_runs.py --record` (needs the snapshot's
-//! Python). The projections a package mechanic makes are replayed with its whole outcome by
-//! `package_mechanic_runs`.
+//! The recorded result cards, activity labels and shot cues 0.4.1's tests projected themselves
+//! (`vectors/direct_projection_runs.json.gz`), against sylvia_app::result_cards,
+//! sylvia_app::result_card_admission and sylvia_engine::exec::shot_effects. The projections a
+//! package mechanic makes are replayed with its whole outcome by `package_mechanic_runs`.
 
 mod shipped;
 

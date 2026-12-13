@@ -1,11 +1,9 @@
-//! Guided Campaign Drafts through the store handle, against Python's `AuthorityOwner`.
+//! Guided Campaign Drafts through the store handle, against 0.4.1's recorded runs.
 //!
-//! The paired run (`tests/vectors/guided`, written by `generate_guided_draft_runs.py`) replays
-//! `create_guided_campaign_draft` on a new profile: identity refusals, a first Draft, an exact
-//! replay, conflicting replays, a missing Builder session and a reused one. A second run
-//! (`generate_guided_advance_runs.py`) answers a Draft's Interview with
-//! `advance_guided_campaign_draft`. Each outcome must be Python's, and the database afterwards
-//! must match Python's.
+//! The paired run (`tests/vectors/guided`) replays a Draft's creation on a new profile: identity
+//! refusals, a first Draft, an exact replay, conflicting replays, a missing Builder session and a
+//! reused one. A second run answers a Draft's Interview. Each outcome must be 0.4.1's, and the
+//! database afterwards must match 0.4.1's.
 
 mod installed_base;
 
@@ -494,9 +492,9 @@ async fn guided_ruleset_matches_python() {
     let mut campaigns = std::collections::HashMap::new();
     let operations = record["operations"].as_array().unwrap();
     let outcomes = record["outcomes"].as_array().unwrap();
-    // #561 (`differences.md` row 66): the Ruleset campaign's finalize without a go-ahead for an
-    // unrated model (16) now starts it, as Python's finalize with one (17) did, and 17 replays it.
-    // Its handoff binds guidance without a go-ahead, so the handoff's payload hash differs.
+    // The Ruleset campaign's finalize without a go-ahead for an unrated model (16) starts it, as
+    // 0.4.1's finalize with one (17) did, and 17 replays it (`differences.md`). Its handoff binds
+    // guidance without a go-ahead, so the handoff's payload hash differs.
     let (without_go_ahead, with_go_ahead) = (16, 17);
     assert_eq!(operations[without_go_ahead]["model_guidance_override"], false);
     assert_eq!(operations[with_go_ahead]["model_guidance_override"], true);
@@ -525,8 +523,8 @@ async fn guided_ruleset_matches_python() {
     let dump = |path: &Path| {
         sylvia_compare::diff::normalise(&sylvia_compare::dbdump::dump(path).unwrap(), &rules).unwrap()
     };
-    // Python's rows, with that handoff's go-ahead and hash as #561 records them. The dump reads a
-    // JSON column as JSON, so the go-ahead appears both quoted inside text and as a value.
+    // 0.4.1's rows, with that handoff's go-ahead and hash as the differences record them. The dump
+    // reads a JSON column as JSON, so the go-ahead appears both quoted inside text and as a value.
     let python_text = dump(&python).to_string();
     let intended = python_text
         .replace(&old_sha, &new_sha)
@@ -538,9 +536,9 @@ async fn guided_ruleset_matches_python() {
     assert!(differences.is_empty(), "database differs from Python's: {differences:#?}");
 }
 
-/// A saved-library Start's participants and initial state through the guided binding
-/// (`generate_guided_party_runs.py`): every refusal, the binding, its replay and a conflicting
-/// replay, then a guided Interview that picks the saved Plan from the owner's storage root.
+/// A saved-library Start's participants and initial state through the guided binding: every
+/// refusal, the binding, its replay and a conflicting replay, then a guided Interview that picks
+/// the saved Plan from the owner's storage root.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn guided_party_matches_python() {
     let record = read_json("tests/vectors/guided/party_runs.json");
@@ -564,7 +562,7 @@ async fn guided_party_matches_python() {
     drop(handle);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
     // The package tables (the saved-Plan Interview installs the bundled Rift snapshot) must end
-    // exactly as Python's, by digest.
+    // exactly as 0.4.1's, by digest.
     let is_package = |table: &str| table == "packages" || table.starts_with("package_");
     let digests = installed_base::table_digests(&database);
     let ours: std::collections::BTreeMap<&String, &String> =
@@ -584,7 +582,7 @@ async fn guided_party_matches_python() {
         ours.len() == want.len() && differing.is_empty(),
         "package tables differ from Python's: {differing:?}"
     );
-    // Every other table: Python's database rebuilt from the base and the rows its run changed,
+    // Every other table: 0.4.1's database rebuilt from the base and the rows its run changed,
     // compared under the usual normalisation.
     let python = folder.join("python.sqlite3");
     std::fs::write(&python, gunzip("party_seed")).unwrap();
@@ -626,9 +624,9 @@ async fn answer_step(
     draft.current_step
 }
 
-/// A No Ruleset answer in the structured shape asks for a Plan and a party (#571); the 0.4.1
-/// shape keeps its five steps; and a 0.4.1 Draft moves onto the structured steps when its Ruleset
-/// step is answered again in the new shape.
+/// A No Ruleset answer in the structured shape asks for a Plan and a party; the 0.4.1 shape
+/// keeps its five steps; and a 0.4.1 Draft moves onto the structured steps when its Ruleset step
+/// is answered again in the new shape.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_structured_no_ruleset_interview_asks_for_a_plan_and_a_party() {
     let folder = work_folder("guided-no-ruleset-structured");

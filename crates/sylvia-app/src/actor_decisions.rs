@@ -1,5 +1,4 @@
-//! `application/actor_decisions.py`: a Ruleset's isolated participant decision, projected
-//! without assembling a GM prompt.
+//! A Ruleset's isolated participant decision, projected without assembling a GM prompt.
 
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
@@ -7,7 +6,6 @@ use sylvia_domain::authority::{CampaignState, ModelDecisionBoundary, ModelDecisi
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::schema_admission::validate_parameters;
 
-/// `ActorDecisionAction`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActorDecisionAction {
     pub identity: String,
@@ -16,7 +14,6 @@ pub struct ActorDecisionAction {
     pub arguments: JsonMap,
 }
 
-/// `ActorDecisionRequest`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActorDecisionRequest {
     pub campaign_id: String,
@@ -35,7 +32,7 @@ pub struct ActorDecisionRequest {
 }
 
 impl ActorDecisionRequest {
-    /// `observation_payload()`: the envelope's permitted observation and offered choices.
+    /// The envelope's permitted observation and offered choices.
     pub fn observation_payload(&self) -> JsonMap {
         let mut package = JsonMap::new();
         package.insert("id".into(), self.package_id.clone().into());
@@ -70,7 +67,6 @@ impl ActorDecisionRequest {
     }
 }
 
-/// `_path(value, path)`.
 fn path<'v>(value: &'v Json, steps: &Json) -> DomainResult<&'v Json> {
     let mut current = value;
     for step in steps.as_array().map(Vec::as_slice).unwrap_or_default() {
@@ -83,7 +79,7 @@ fn path<'v>(value: &'v Json, steps: &Json) -> DomainResult<&'v Json> {
     Ok(current)
 }
 
-/// `public_actor_observation(snapshot, declaration)`: only the Ruleset-declared public view.
+/// Only the Ruleset-declared public view.
 pub fn public_actor_observation(snapshot: &CampaignState, declaration: &JsonMap) -> DomainResult<JsonMap> {
     let reference = declaration.get("public_observation").unwrap_or(&Json::Null);
     let namespace = reference["namespace"].as_str().unwrap_or_default();
@@ -107,8 +103,7 @@ pub fn public_actor_observation(snapshot: &CampaignState, declaration: &JsonMap)
     }
 }
 
-/// `project_actor_decision(snapshot, boundary, declaration, turn_id=..., tool_schemas=...)`: one
-/// participant's offered operations and observation, bound to the same authority revision.
+/// One participant's offered operations and observation, bound to the same authority revision.
 pub fn project_actor_decision(
     snapshot: &CampaignState,
     boundary: Option<&ModelDecisionBoundary>,

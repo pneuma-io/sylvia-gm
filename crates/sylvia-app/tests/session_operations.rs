@@ -1,8 +1,6 @@
-//! The owner's smaller session operations against Python
-//! (`tests/vectors/session_operation/session_operation_runs.json`, written by
-//! `generate_session_operation_runs.py`): every step replayed on the same base through the Rust
-//! owner's functions, each answer or failure compared with Python's, then the final database
-//! row for row and table for table.
+//! The owner's smaller session operations against 0.4.1: every step replayed on the same base
+//! through the Rust owner's functions, each answer or failure compared with 0.4.1's, then the final
+//! database row for row and table for table.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -68,7 +66,7 @@ fn event(event: &CanonicalEvent) -> Json {
     })
 }
 
-/// Every table's rows, sorted, for comparing a database with Python's.
+/// Every table's rows, sorted, for comparing a database with 0.4.1's.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
     let tables: Vec<String> = connection
@@ -267,8 +265,8 @@ async fn session_operations_answer_and_store_as_pythons_owner() {
             Ok(value) => json!({"ok": value}),
             Err(error) => failure(error),
         };
-        // A message kind the live steering write refuses is Python's `TypeError`; the store raises
-        // it as a fault with Python's message (the owner's `internal_error` either way).
+        // A message kind the live steering write refuses is 0.4.1's `TypeError`; the store raises
+        // it as a fault with 0.4.1's message (the owner's `internal_error` either way).
         if got["error"] == "RustStoreError"
             && item["outcome"]["error"] == "TypeError"
             && got["message"] == item["outcome"]["message"]

@@ -11,7 +11,7 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_app::no_ruleset_workspace::{
-    check_no_ruleset_workspace, read_no_ruleset_workspace, NoRulesetWorkspace,
+    check_no_ruleset_workspace, read_no_ruleset_workspace, NoRulesetCheck, NoRulesetWorkspace,
 };
 use sylvia_base::{json, CodedResult, Json, JsonMap};
 use sylvia_domain::no_ruleset_world::{
@@ -72,6 +72,17 @@ fn upsert(items: &mut Vec<Json>, added: &[Json]) {
 
 // ---- check_no_ruleset_plan ----
 
+/// What a passing check found, for Builder.
+fn passed(found: &NoRulesetCheck) -> Json {
+    Json::from(Reply::done(vec![
+        ("acts", json!(found.acts)),
+        ("plan_entities", json!(found.plan_entities)),
+        ("world_entities", Json::from(found.world.entities.len())),
+        ("world_notes", Json::from(found.world.facts.len())),
+        ("sources", json!(found.sources)),
+    ]))
+}
+
 fn check(workspace: &Path) -> Json {
     let files = match read(workspace) {
         Ok(Some(files)) => files,
@@ -83,7 +94,7 @@ fn check(workspace: &Path) -> Json {
         Err(message) => return Json::from(Reply::error(&message)),
     };
     match check_no_ruleset_workspace(&files, &closure) {
-        Ok(found) => Json::Object(found.payload()),
+        Ok(found) => passed(&found),
         Err(error) => Json::from(Reply::error(error.message())),
     }
 }
@@ -317,15 +328,14 @@ fn propose(workspace: &Path, params: &JsonMap) -> Json {
             "companions": companions,
         });
         write_json(&workspace.join(PROPOSAL_FILE), &proposal)?;
-        let mut answer = checked.payload();
-        answer.insert("proposed".into(), Json::Bool(true));
-        answer.insert("alternatives".into(), Json::from(alternatives.len()));
-        answer.insert("companions".into(), Json::from(companions.len()));
-        answer.insert(
-            "next".into(),
-            Json::from("The player now sees the proposal. If they ask for changes, make them, check again and propose again."),
+        let mut answer = passed(&checked);
+        answer["proposed"] = Json::Bool(true);
+        answer["alternatives"] = Json::from(alternatives.len());
+        answer["companions"] = Json::from(companions.len());
+        answer["next"] = Json::from(
+            "The player now sees the proposal. If they ask for changes, make them, check again and propose again.",
         );
-        Ok(Json::Object(answer))
+        Ok(answer)
     })();
     proposal.unwrap_or_else(|message| Json::from(Reply::error(&message)))
 }

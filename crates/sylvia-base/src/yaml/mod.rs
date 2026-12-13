@@ -14,7 +14,8 @@
 //!
 //! Dates and times, binary data, sets, omaps and pairs are refused unless the caller asks for
 //! them ([`Options::unread_types`]): no Sylvia value can hold them, and quoting keeps the text.
-//! Integers beyond the signed 64-bit range are refused (`docs/rust-port/differences.md` D13).
+//! Integers beyond the signed 64-bit range are refused: they could not be stored or hashed
+//! unchanged.
 //!
 //! ```
 //! use sylvia_base::yaml;
@@ -59,31 +60,6 @@ pub fn safe_load_stream(text: &str, file: &str) -> Result<Loaded, YamlError> {
 
 /// A file's text: UTF-8, with `\r\n` and `\r` read as `\n`.
 pub fn read_text(bytes: &[u8]) -> Result<String, String> {
-    let text = String::from_utf8(bytes.to_vec()).map_err(|error| utf8_error_text(bytes, &error))?;
+    let text = crate::text::utf8_decode(bytes)?;
     Ok(if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n") } else { text })
-}
-
-/// The decode error's text for bytes that are not UTF-8.
-pub(crate) fn utf8_error_text(codes: &[u8], error: &std::string::FromUtf8Error) -> String {
-    let start = error.utf8_error().valid_up_to();
-    let byte = codes[start];
-    match error.utf8_error().error_len() {
-        None if codes.len() - start > 1 => {
-            format!(
-                "'utf-8' codec can't decode bytes in position {start}-{}: unexpected end of data",
-                codes.len() - 1
-            )
-        }
-        None => format!(
-            "'utf-8' codec can't decode byte 0x{byte:02x} in position {start}: unexpected end of data"
-        ),
-        Some(_) => {
-            let reason = if (0x80..=0xC1).contains(&byte) || byte >= 0xF5 {
-                "invalid start byte"
-            } else {
-                "invalid continuation byte"
-            };
-            format!("'utf-8' codec can't decode byte 0x{byte:02x} in position {start}: {reason}")
-        }
-    }
 }

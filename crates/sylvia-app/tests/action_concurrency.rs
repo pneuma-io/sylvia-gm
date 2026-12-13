@@ -1,7 +1,7 @@
-//! `test_concurrent_same_campaign_commands_serialize_before_revision_admission`, on the Riichi
-//! game Python's action runs play (`tests/vectors/action_execution`): two copies of Python's first
-//! legal move, each with its own action and key, race at the same revision. The campaign's work
-//! serializes them before revision admission, so exactly one commits (Python's receipt) and the
+//! `test_concurrent_same_campaign_commands_serialize_before_revision_admission`, on the Riichi game
+//! 0.4.1's action runs play (`tests/vectors/action_execution`): two copies of 0.4.1's first legal
+//! move, each with its own action and key, race at the same revision. The campaign's work
+//! serializes them before revision admission, so exactly one commits (0.4.1's receipt) and the
 //! other is `StaleRevision`, and the campaign advances once.
 
 use flate2::read::GzDecoder;

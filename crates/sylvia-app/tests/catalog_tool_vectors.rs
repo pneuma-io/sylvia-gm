@@ -1,6 +1,4 @@
-//! Compare sylvia-app::package_runtime's catalog-facing tool helpers with the frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_catalog_tool_vectors.py` (needs the snapshot's Python).
+//! Compare sylvia-app::package_runtime's catalog-facing tool helpers with 0.4.1's recorded answers.
 
 use serde_json::{json, Value as Json};
 use sylvia_app::package_runtime::{
@@ -41,12 +39,7 @@ fn failure(error: PackageRuntimeFailure) -> Json {
 }
 
 fn controls_json(controls: &PlayerControls) -> Json {
-    json!({
-        "confirmation": controls.confirmation, "response": controls.response, "preview": controls.preview,
-        "actor_parameter": controls.actor_parameter, "checks": controls.checks, "queries": controls.queries,
-        "calculations": controls.calculations, "map_preview": controls.map_preview, "available": controls.available,
-        "preflight": controls.preflight, "preflight_path": controls.preflight_path,
-    })
+    controls.to_json()
 }
 
 fn record(package_id: &str, declaration: &ToolDeclaration, runtime: &[u8]) -> Json {

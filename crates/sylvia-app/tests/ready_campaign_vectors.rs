@@ -1,8 +1,7 @@
-//! Compare `sylvia_app::ready_campaigns::ready_campaign_catalog` with the frozen Python on the
-//! shipped prepared-campaign inventory and on damaged copies of it.
+//! Compare `sylvia_app::ready_campaigns::ready_campaign_catalog` with 0.4.1's recorded answers on
+//! the shipped prepared-campaign inventory and on damaged copies of it.
 //!
-//! Regenerate with `tests/vectors/generate_ready_campaign_vectors.py` (needs the snapshot's
-//! Python). The owner commands are proven by the `ready-campaigns` comparison session.
+//! The owner commands are proven by the `ready-campaigns` comparison session.
 
 mod intended;
 

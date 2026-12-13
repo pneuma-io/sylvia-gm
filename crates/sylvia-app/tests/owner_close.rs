@@ -1,9 +1,8 @@
 //! The owner's shutdown, `sylvia_app::authority::owner_close::close_owner`:
-//! - against Python (`tests/vectors/owner_close/owner_close_runs.json`, written by
-//!   `generate_owner_close_runs.py`): a close during a live narration interrupts it once and
-//!   discards its prose, a second close returns at once, and later operations are refused; each
-//!   answer and cancel count compared, then the final database (interruption identities by order
-//!   of appearance);
+//! - against 0.4.1 (`tests/vectors/owner_close/owner_close_runs.json`): a close during a live
+//!   narration interrupts it once and discards its prose, a second close returns at once, and
+//!   later operations are refused; each answer and cancel count compared, then the final database
+//!   (interruption identities by order of appearance);
 //! - on its own: a close waits for an operation still held, refuses (without counting) one tried
 //!   while it drains, and finishes once the held one ends.
 
@@ -31,8 +30,8 @@ fn gunzip(path: &Path) -> Vec<u8> {
     bytes
 }
 
-/// The generator's failure. The closed owner's refusal is Python's uncaught `RuntimeError`, a
-/// store fault here with Python's message (the owner's `internal_error` either way).
+/// The recorded failure. The closed owner's refusal is an unchecked `RuntimeError`, a store fault
+/// here with 0.4.1's message (the owner's `internal_error` either way).
 fn failure(error: ActionError) -> Json {
     let (class, code, message) = match error {
         ActionError::Domain(error) => (
@@ -206,8 +205,8 @@ async fn a_close_waits_for_a_held_operation_and_refuses_new_ones() {
     };
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     assert!(!closing.is_finished(), "the close waits for the held operation");
-    // Python's `_operation()` during the drain: refused and not counted, so the close still
-    // finishes when the held operation ends.
+    // An operation during the drain: refused and not counted, so the close still finishes when the
+    // held operation ends.
     let refused = turns::current_open_turn(&handle, CAMPAIGN).await.unwrap_err();
     assert_eq!(refused.to_string(), OWNER_CLOSED);
     // The held operation still works while the owner drains.

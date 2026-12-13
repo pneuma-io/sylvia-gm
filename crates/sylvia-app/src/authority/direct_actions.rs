@@ -1,18 +1,17 @@
-//! A player's direct action from a declared control: `AuthorityOwner.player_action` with
-//! `_player_action_in_owned_work`, `_resolve_card_control`, `_check_player_action`,
-//! `_resolve_panel_control`, `_player_control_scope`, `_player_action_preview` and
-//! `_append_player_action_references`; and the two reads over the same controls,
-//! `panel_action_receipt` and `player_action_availability`.
+//! A player's direct action from a declared control, and the two reads over the same controls:
+//! [`panel_action_receipt`] and [`player_action_availability`].
 //!
 //! The action runs under the direct-action work (refused while GM work runs), is identified by
 //! its control (`player_control_origin`), previews or confirms the same visible intent, and
-//! executes through `_execute_action` with its origin. A control is a saved result card's button
-//! or a panel's action: an inventory, piece table, party or unit list, tactical grid, coordinate
-//! map or network graph surface, read through lane 2's projections. A panel's preview carries its
-//! segment preview, and a confirmation is checked again against the player-known map.
+//! executes as a GM action does, with its origin. A control is a saved result card's button or a
+//! panel's action: an inventory, piece table, party or unit list, tactical grid, coordinate map or
+//! network graph surface. A panel's preview carries its segment preview, and a confirmation is
+//! checked again against the player-known map.
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
 use crate::common::{rejected, rejected_with};
+use crate::player_actions::{Confirmation, ResponsePolicy};
+use serde_json::json;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -20,15 +19,17 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
+use sylvia_domain::package_library::Renderer;
+use sylvia_domain::player_actions::{control_kind, ControlKind};
 use sylvia_domain::DomainError;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
-/// `player_action(...)`'s arguments and answer, and a resolved control, are lane 2's shared
-/// types (`action_sequences`), which a sequence's owner calls use too.
+/// A player action's arguments and answer, and a resolved control, are shared with
+/// `action_sequences`, whose owner calls use them too.
 pub use crate::action_sequences::{PlayerActionAnswer, PlayerActionRequest, ResolvedControl};
 
-/// `AuthorityOwner.player_action(**request)`: the direct-action work, then the action.
+/// The direct-action work, then the action.
 pub async fn player_action(
     store: &StoreHandle,
     owner_id: &str,
@@ -47,8 +48,7 @@ pub async fn player_action(
     player_action_in_owned_work(store, owner_id, request).await
 }
 
-/// `_player_action_in_owned_work(...)`: preview or execute a declared player control through the
-/// shared action transaction.
+/// Preview or execute a declared player control through the shared action transaction.
 pub(crate) async fn player_action_in_owned_work(
     store: &StoreHandle,
     owner_id: &str,
@@ -68,25 +68,25 @@ pub(crate) async fn player_action_in_owned_work(
         .call(move |store| Ok(prepare(store, &owned, &origin_for_store)))
         .await?
         .map_err(ActionError::from)?;
-    let (control, token, policy, turn_id, writer) = match prepared {
+    let (control, token, confirmation, response, turn_id, writer) = match prepared {
         Prepared::Answer(answer) => {
             if let PlayerActionAnswer::Receipt(receipt) = &answer {
                 append_references(store, request.session_id.as_deref(), receipt).await?;
             }
             return Ok(answer);
         }
-        Prepared::Control { control, token, policy, turn_id, writer } => {
-            (control, token, policy, turn_id, writer)
+        Prepared::Control { control, token, confirmation, response, turn_id, writer } => {
+            (control, token, confirmation, response, turn_id, writer)
         }
     };
-    if control_requires_confirmation(&policy) && request.confirmation.as_deref() != Some(token.as_str()) {
+    if confirmation == Confirmation::Required && request.confirmation.as_deref() != Some(token.as_str()) {
         return Err(rejected_with(
             "Preview and confirm the current action first",
             "action_confirmation_required",
         ));
     }
     let mut origin = origin;
-    origin.insert("policy".into(), Json::Object(policy));
+    origin.insert("policy".into(), control_policy(confirmation, response));
     let command = ActionCommand {
         campaign_id: request.campaign_id.clone(),
         action_id: request.operation_id.clone(),
@@ -110,8 +110,9 @@ pub(crate) async fn player_action_in_owned_work(
     }
 }
 
-fn control_requires_confirmation(policy: &JsonMap) -> bool {
-    policy.get("confirmation").and_then(Json::as_str) == Some("required")
+/// The saved and confirmed policy values.
+fn control_policy(confirmation: Confirmation, response: ResponsePolicy) -> Json {
+    json!({"confirmation": confirmation.as_str(), "response": response.as_str()})
 }
 
 /// What the store-thread half decided.
@@ -123,13 +124,14 @@ enum Prepared {
     Control {
         control: Box<ResolvedControl>,
         token: String,
-        policy: JsonMap,
+        confirmation: Confirmation,
+        response: ResponsePolicy,
         turn_id: String,
         writer: WriterRole,
     },
 }
 
-/// A failure on the store thread: Python's exception unchanged, or a store failure.
+/// A failure on the store thread: the domain's error unchanged, or a store failure.
 pub(super) enum Failure {
     Domain(DomainError),
     Store(StoreError),
@@ -156,7 +158,7 @@ impl From<Failure> for ActionError {
     }
 }
 
-/// `_player_action_in_owned_work`'s reads and checks before its execution, on the store thread.
+/// The reads and checks before the execution, on the store thread.
 #[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
 fn prepare(
     store: &AuthorityStore,
@@ -216,7 +218,7 @@ fn prepare(
     if pending.is_some() {
         return Err(rejected("Resolve the pending mechanics choice first"));
     }
-    let panel = request.source.get("kind").and_then(Json::as_str) == Some("panel");
+    let panel = control_kind(&request.source) == Some(ControlKind::Panel);
     let control = if panel {
         resolve_panel_control(store, &snapshot, &request.source, &request.selection, request.preview_only)?
     } else {
@@ -252,24 +254,22 @@ fn prepare(
         control.actor_parameter.as_deref(),
     )?;
     check_player_action(&control.tool, &control.parameters, &snapshot.state, request.preview_only)?;
-    let mut policy = JsonMap::new();
-    policy.insert("confirmation".into(), controls.confirmation.as_str().into());
-    policy.insert("response".into(), controls.response.as_str().into());
     // Confirm the same visible intent; execution keeps the independently bound full-scene route.
     // The confirmed identity is the player's own selection, never the measured facts: the preview
     // and the execution must bind the same parameters, and a measured fact is filled on each.
-    let confirmation_parameters = if !request.preview_only && controls.confirmation == "required" && panel {
-        resolve_panel_control(store, &snapshot, &request.source, &request.selection, true)?.parameters
-    } else {
-        shown_parameters.clone()
-    };
+    let confirmation_parameters =
+        if !request.preview_only && controls.confirmation == Confirmation::Required && panel {
+            resolve_panel_control(store, &snapshot, &request.source, &request.selection, true)?.parameters
+        } else {
+            shown_parameters.clone()
+        };
     let mut identity = JsonMap::new();
     identity.insert("operation_id".into(), request.operation_id.as_str().into());
     identity.insert("origin".into(), Json::Object(origin.clone()));
     identity.insert("parameters".into(), Json::Object(confirmation_parameters));
     identity.insert("package_sha256".into(), control.tool.package_sha256.as_str().into());
     identity.insert("tool".into(), control.tool.name.as_str().into());
-    identity.insert("policy".into(), Json::Object(policy.clone()));
+    identity.insert("policy".into(), control_policy(controls.confirmation, controls.response));
     let token = sha256_hex(canonical_json_bytes(&Json::Object(identity)));
     if request.preview_only {
         let presentation = player_action_preview(
@@ -290,7 +290,7 @@ fn prepare(
         answer.insert("campaign_id".into(), campaign_id.into());
         answer.insert("revision".into(), request.expected_revision.into());
         answer.insert("label".into(), control.label.as_str().into());
-        // `selection or {}`.
+        // No selection is an empty one.
         let selection = if sylvia_domain::json_read::is_set(&request.selection) {
             request.selection.clone()
         } else {
@@ -298,7 +298,8 @@ fn prepare(
         };
         answer.insert("selection".into(), selection);
         answer.insert("actor".into(), actor.unwrap_or(Json::Null));
-        answer.insert("confirmation_required".into(), (controls.confirmation == "required").into());
+        answer
+            .insert("confirmation_required".into(), (controls.confirmation == Confirmation::Required).into());
         answer.insert("confirmation".into(), token.as_str().into());
         answer.insert("response".into(), controls.response.as_str().into());
         let preview = crate::result_cards::project_result_card(
@@ -307,23 +308,24 @@ fn prepare(
             &JsonMap::new(),
         );
         answer.insert("preview".into(), preview.map_or(Json::Null, Json::Object));
-        // `**(presentation or {})`: a key already present keeps its place.
+        // A key already present keeps its place.
         for (key, value) in presentation.unwrap_or_default() {
             answer.insert(key, value);
         }
         return Ok(Prepared::Answer(PlayerActionAnswer::Preview(owned_payload(&Json::Object(answer))?)));
     }
+    let (confirmation, response) = (controls.confirmation, controls.response);
     Ok(Prepared::Control {
         control: Box::new(control),
         token,
-        policy,
+        confirmation,
+        response,
         turn_id,
         writer: snapshot.state.writer,
     })
 }
 
-/// `_resolve_card_control(snapshot, source, selection)`: an immutable saved button, validated
-/// against the current package.
+/// An immutable saved button, validated against the current package.
 pub(super) fn resolve_card_control(
     store: &AuthorityStore,
     snapshot: &CampaignSnapshot,
@@ -340,8 +342,8 @@ pub(super) fn resolve_card_control(
         .iter()
         .find(|action| same_value(&Json::from(action.action_id.as_str()), &source_action));
     let card = original.and_then(|action| action.result.get("result_card"));
-    // `source["button_index"]`: a mechanics-choice source reaches here without one, and Python's
-    // `KeyError` escapes uncaught, before the card's checks.
+    // A mechanics-choice source reaches here without a button index, an unchecked failure before
+    // the card's checks.
     let Some(index) = source.get("button_index") else {
         return Err(DomainError::uncaught("KeyError", "'button_index'").into());
     };
@@ -380,8 +382,7 @@ pub(super) fn resolve_card_control(
     })
 }
 
-/// `_player_control_scope(snapshot)`: the player's actor identities, through the same Ruleset
-/// scope as the GM's context.
+/// The player's actor identities, through the same Ruleset scope as the GM's context.
 pub(super) fn player_control_scope(
     store: &AuthorityStore,
     state: &sylvia_domain::authority::CampaignState,
@@ -406,9 +407,9 @@ fn participants(state: &sylvia_domain::authority::CampaignState) -> JsonMap {
 }
 
 /// The facts the Ruleset measures, filled into a player control's inputs before they are checked,
-/// as execution fills them (#291). A panel action can then leave a measured input out, such as the
-/// Combat map attacks' distance and sight (#750), and the player's checks and preview see the value
-/// the action will use. A required fact Sylvia can't measure is refused by name; any other failed
+/// as execution fills them. A panel action can then leave a measured input out, such as the
+/// Combat map attacks' distance and sight, and the player's checks and preview see the value the
+/// action will use. A required fact Sylvia can't measure is refused by name; any other failed
 /// measuring run leaves the inputs as they are, and execution measures again.
 pub(super) fn with_measured_facts(
     mut control: crate::action_sequences::ResolvedControl,
@@ -447,8 +448,8 @@ pub(super) fn measured_parameters(
     }
 }
 
-/// `check_player_action(tool, parameters, snapshot, player_view)`: the package's own checks,
-/// at projection and right before execution; a player's view sees only known geometry.
+/// The package's own checks, at projection and right before execution; a player's view sees only
+/// known geometry.
 pub(super) fn check_player_action(
     tool: &super::content_reads::CatalogTool,
     parameters: &JsonMap,
@@ -481,8 +482,7 @@ pub(super) fn check_player_action(
     }
 }
 
-/// The current lock's player UI surfaces: `project_surfaces(...)` with the lock's capabilities,
-/// then `player_ui_surfaces`.
+/// The current lock's player UI surfaces, projected with the lock's capabilities.
 fn player_surfaces(store: &AuthorityStore, campaign_id: &str) -> Result<Vec<JsonMap>, Failure> {
     let lock = store.current_package_lock(campaign_id)?.package_lock;
     let capabilities: Vec<String> =
@@ -492,7 +492,7 @@ fn player_surfaces(store: &AuthorityStore, campaign_id: &str) -> Result<Vec<Json
     Ok(crate::launch_compatibility::player_ui_surfaces(&surfaces, &lock)?)
 }
 
-/// `next(item for item in items if item.get("id") == wanted)` over a list's mappings.
+/// The first mapping in a list whose `id` is `wanted`.
 fn find_by_id<'a>(items: Option<&'a Json>, wanted: &Json) -> Option<&'a JsonMap> {
     let Some(Json::Array(items)) = items else { return None };
     items
@@ -513,8 +513,8 @@ fn spatial_failure(error: sylvia_engine::spatial::SpatialError) -> Failure {
     DomainError::uncaught(class, error.to_string()).into()
 }
 
-/// A `TacticalGridError` as `except TacticalGridError` sees it: the invalid selection refusal,
-/// or Python's uncaught spatial failure passing through.
+/// A tactical grid error: the invalid selection refusal, or an unchecked spatial failure passing
+/// through.
 fn tactical_failure(error: crate::tactical_grid::TacticalGridError) -> Failure {
     match error {
         crate::tactical_grid::TacticalGridError::Invalid(_) => {
@@ -524,7 +524,7 @@ fn tactical_failure(error: crate::tactical_grid::TacticalGridError) -> Failure {
     }
 }
 
-/// `segment_preview`'s errors: every one is a failure Python lets through.
+/// A segment preview's errors: every one passes through unchecked.
 fn segment_failure(error: crate::tactical_grid::TacticalGridError) -> Failure {
     match error {
         crate::tactical_grid::TacticalGridError::Invalid(message) => {
@@ -534,8 +534,7 @@ fn segment_failure(error: crate::tactical_grid::TacticalGridError) -> Failure {
     }
 }
 
-/// `_resolve_panel_control(snapshot, source, selection, known_map=...)`: a current panel
-/// declaration, binding only its advertised selection fields.
+/// A current panel declaration, binding only its advertised selection fields.
 #[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
 pub(super) fn resolve_panel_control(
     store: &AuthorityStore,
@@ -570,7 +569,7 @@ pub(super) fn resolve_panel_control(
         rejected_with::<DomainError>("Panel mechanic is unavailable", "panel_action_unavailable")
     })?;
     let Some(Json::Object(fixed)) = action.get("params") else { return Err(invalid()) };
-    let renderer = surface.get("renderer").and_then(Json::as_str);
+    let renderer = Renderer::named(surface.get("renderer"));
     let surface_source = surface.get("source").unwrap_or(&Json::Null);
     let (state, participants) = (&snapshot.state.state, &snapshot.state.participants);
     let source_data = || -> Result<Json, Failure> {
@@ -584,14 +583,14 @@ pub(super) fn resolve_panel_control(
             }
             owned_payload(&Json::Object(fixed.clone()))?
         }
-        (Some(_), Some("inventory")) => {
+        (Some(_), Some(Renderer::Inventory)) => {
             crate::player_actions::resolve_inventory_action_parameters(action, selection, &source_data()?)?
         }
-        (Some(_), Some("piece_table")) => {
+        (Some(_), Some(Renderer::PieceTable)) => {
             let data = source_data()?;
             let declared = super::content_reads::decision_scope_declaration(store, &snapshot.state)?;
             let viewers = crate::decision_scope::player_viewer_ids(&snapshot.state, declared.as_ref());
-            // `frozenset(item["id"] for item in surface["actions"])`.
+            // The surface's action identities.
             let mut action_ids = BTreeSet::new();
             if let Some(Json::Array(actions)) = surface.get("actions") {
                 for item in actions {
@@ -606,21 +605,21 @@ pub(super) fn resolve_panel_control(
                 })
                 .map_err(|_| selection_invalid())?
         }
-        (Some(_), Some(kind @ ("party" | "unit_list"))) => {
+        (Some(_), Some(kind @ (Renderer::Party | Renderer::UnitList))) => {
             crate::player_actions::resolve_party_action_parameters(
                 action,
                 selection,
                 &source_data()?,
-                kind == "unit_list",
+                kind == Renderer::UnitList,
             )?
         }
-        (Some(_), Some(kind @ ("tactical_grid" | "coordinate_map"))) => {
+        (Some(_), Some(kind @ (Renderer::TacticalGrid | Renderer::CoordinateMap))) => {
             let (data, state_paths) = crate::tactical_grid::resolve_surface_source_with_state_paths(
                 surface_source,
                 state,
                 participants,
             )?;
-            let projection = if kind == "coordinate_map" {
+            let projection = if kind == Renderer::CoordinateMap {
                 let actions = surface.get("actions").unwrap_or(&Json::Null);
                 let actor =
                     crate::tactical_grid::coordinate_actor_reference(actions).map_err(tactical_failure)?;
@@ -648,7 +647,7 @@ pub(super) fn resolve_panel_control(
             )
             .map_err(tactical_failure)?
         }
-        (Some(_), Some("network_graph")) => {
+        (Some(_), Some(Renderer::NetworkGraph)) => {
             let data = source_data()?;
             let graph = |error: DomainError| -> Failure {
                 if error.python_class() == "NetworkGraphError" {
@@ -694,9 +693,8 @@ pub(super) fn resolve_panel_control(
     Ok(ResolvedControl { tool, parameters, label, actor_parameter })
 }
 
-/// `_player_action_preview(tool, parameters, snapshot, source, selection)`: display-only paths
-/// bound to the known geometry (a panel's segment preview), then the package's own preview;
-/// commitment keeps the full-scene parameters.
+/// Display-only paths bound to the known geometry (a panel's segment preview), then the package's
+/// own preview; commitment keeps the full-scene parameters.
 pub(super) fn player_action_preview(
     store: &AuthorityStore,
     tool: &super::content_reads::CatalogTool,
@@ -705,7 +703,7 @@ pub(super) fn player_action_preview(
     source: &Json,
     selection: &Json,
 ) -> Result<Option<JsonMap>, Failure> {
-    let panel = source.get("kind").and_then(Json::as_str) == Some("panel");
+    let panel = control_kind(source) == Some(ControlKind::Panel);
     let mut segment: Option<JsonMap> = None;
     if panel && sylvia_domain::json_read::is_set(selection) {
         let surfaces = player_surfaces(store, &snapshot.state.campaign_id)?;
@@ -740,7 +738,7 @@ pub(super) fn player_action_preview(
         }
     }
     let Some(previewer) = &tool.preview_player_action else { return Ok(None) };
-    // `except (CommandRejected, TypeError, ValueError, KeyError): return None`.
+    // A refusal, type, value or key error gives no preview.
     let parameters = if panel {
         match resolve_panel_control(store, snapshot, source, selection, true) {
             Ok(control) => control.parameters,
@@ -765,7 +763,7 @@ pub(super) fn player_action_preview(
     let presentation = previewer.preview(&parameters, &snapshot.state.state, &participants(&snapshot.state));
     match (presentation, segment) {
         (Some(presentation), Some(segment)) => {
-            // `{**segment, **presentation, "map_preview": presentation.get(...) or segment.get(...)}`.
+            // The segment, then the presentation, with the presentation's map preview, else the segment's.
             let map_preview = presentation
                 .get("map_preview")
                 .filter(|value| sylvia_domain::json_read::is_set(value))
@@ -783,8 +781,7 @@ pub(super) fn player_action_preview(
     }
 }
 
-/// `_append_player_action_references(session_id, receipt)`: the direct action's public call and
-/// result placed in its initiating session.
+/// The direct action's public call and result placed in its initiating session.
 pub(super) async fn append_references(
     store: &StoreHandle,
     session_id: Option<&str>,
@@ -815,8 +812,7 @@ pub(super) async fn append_references(
     Ok(())
 }
 
-/// `panel_action_receipt(...)`'s arguments: a panel control's identity, as `execute_panel_action`
-/// takes it.
+/// A panel control's identity, as `execute_panel_action` takes it.
 #[derive(Debug, Clone)]
 pub struct PanelActionReceipt {
     pub campaign_id: String,
@@ -824,15 +820,14 @@ pub struct PanelActionReceipt {
     pub panel_action_id: String,
     pub operation_id: String,
     pub expected_revision: i64,
-    /// `selection=None` is `Json::Null`.
+    /// No selection is `Json::Null`.
     pub selection: Json,
     pub session_id: Option<String>,
 }
 
-/// `AuthorityOwner.panel_action_receipt(...)`: a matching direct receipt recovered without
-/// preview, execution, dice or narration. The committed action's receipt, the awaiting choice's
-/// receipt, or `None`; the same operation with another control or selection is an
-/// `IdempotencyConflict`.
+/// A matching direct receipt recovered without preview, execution, dice or narration. The committed
+/// action's receipt, the awaiting choice's receipt, or `None`; the same operation with another
+/// control or selection is an `IdempotencyConflict`.
 pub async fn panel_action_receipt(
     store: &StoreHandle,
     request: &PanelActionReceipt,
@@ -890,8 +885,8 @@ fn receipt_on(
     Ok(None)
 }
 
-/// `except CommandRejected as error: reason = str(error)` and `except (TypeError, ValueError,
-/// KeyError): reason = "Choose the required action selections"`; anything else propagates.
+/// A refusal's reason is its message; a type, value or key error gives "Choose the required
+/// action selections"; anything else propagates.
 fn availability_reason(failure: Failure) -> Result<String, Failure> {
     const SELECTIONS: &str = "Choose the required action selections";
     match failure {
@@ -928,8 +923,8 @@ fn availability_reason(failure: Failure) -> Result<String, Failure> {
     }
 }
 
-/// One request's control checks, as `player_action_availability` runs them: the presentation it
-/// shows, or the failure that becomes its reason.
+/// One request's control checks: the presentation it shows, or the failure that becomes its
+/// reason.
 fn check_one(
     store: &AuthorityStore,
     snapshot: &CampaignSnapshot,
@@ -980,11 +975,10 @@ fn check_one(
     Ok(presentation)
 }
 
-/// `AuthorityOwner.player_action_availability(campaign_id=..., expected_revision=..., requests=...)`:
-/// each control's checks, without reserving actions, rolling dice or changing state. `requests` is
+/// Each control's checks, without reserving actions, rolling dice or changing state. `requests` is
 /// the value given; anything but a list of at most 256 `{"source", "selection"}` objects is
-/// refused. A busy campaign, a campaign not in play, no open TURN or a pending choice answers
-/// every request with that reason.
+/// refused. A busy campaign, a campaign not in play, no open TURN or a pending choice answers every
+/// request with that reason.
 pub async fn player_action_availability(
     store: &StoreHandle,
     campaign_id: &str,
@@ -1024,9 +1018,8 @@ fn availability_on(
     let action_ids: Vec<String> = requests
         .iter()
         .filter_map(|request| {
-            let source = request["source"].as_object()?;
-            let kind = source.get("kind");
-            if kind == Some(&Json::from("panel")) {
+            let source = &request["source"];
+            if control_kind(source) == Some(ControlKind::Panel) {
                 return None;
             }
             source.get("action_id")?.as_str().map(str::to_owned)
@@ -1086,7 +1079,7 @@ fn availability_on(
         let mut result = JsonMap::new();
         result.insert("available".into(), reason.is_none().into());
         result.insert("reason".into(), reason.map_or(Json::Null, Json::from));
-        // `**presentation`: a key already present takes the presentation's value in place.
+        // A key already present takes the presentation's value in place.
         for (key, value) in presentation {
             result.insert(key, value);
         }

@@ -1,5 +1,5 @@
-//! `builder/_package_materializer.py`: deterministically materialize one guarded Builder
-//! Ruleset draft, export the admitted archive, and name its install.
+//! Deterministically materialize one guarded Builder Ruleset draft, export the admitted archive,
+//! and name its install.
 
 use crate::common::rejected_with;
 use crate::package_materialization::{
@@ -17,13 +17,9 @@ use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::validate_portable_path;
 use sylvia_domain::ruleset_tests::{parse_ruleset_tests, RULESET_TESTS_PATH};
 
-/// `RULESET_DRAFT_DIRECTORY`.
 pub const RULESET_DRAFT_DIRECTORY: &str = "ruleset-draft";
-/// `RULESET_DRAFT_DESCRIPTOR`.
 pub const RULESET_DRAFT_DESCRIPTOR: &str = "package.json";
-/// `RULESET_DRAFT_FILES_DIRECTORY`.
 pub const RULESET_DRAFT_FILES_DIRECTORY: &str = "files";
-/// `RULESET_OUTPUT_DIRECTORY`.
 pub const RULESET_OUTPUT_DIRECTORY: &str = "output";
 
 const DESCRIPTOR_BYTE_LIMIT: usize = 2 * 1024 * 1024;
@@ -57,7 +53,7 @@ fn is_command_rejected(error: &DomainError) -> bool {
     error.python_class() == "CommandRejected"
 }
 
-/// Whether Python would catch the error as `OSError` (or one of its subclasses).
+/// Whether the error is a file system error.
 fn is_os_error(error: &DomainError) -> bool {
     matches!(
         error.python_class(),
@@ -81,7 +77,6 @@ pub(crate) fn resolve(path: &Path) -> PathBuf {
 
 // ── Descriptor ─────────────────────────────────────────────────────────────────────────────
 
-/// `_bounded_json_shape(value)`.
 pub(crate) fn bounded_json_shape(value: &Json) -> DomainResult<()> {
     let mut stack = vec![(value, 1usize)];
     let mut nodes = 0usize;
@@ -102,7 +97,7 @@ pub(crate) fn bounded_json_shape(value: &Json) -> DomainResult<()> {
     Ok(())
 }
 
-/// The body of `_read_descriptor`: any failure is the descriptor's one rejection.
+/// The descriptor read: any failure is the descriptor's one rejection.
 fn descriptor_value(path: &Path) -> Result<JsonMap, ()> {
     let size = std::fs::metadata(path).map_err(drop)?.len();
     if size > DESCRIPTOR_BYTE_LIMIT as u64 {
@@ -116,9 +111,8 @@ fn descriptor_value(path: &Path) -> Result<JsonMap, ()> {
         return Err(());
     }
     let text = std::str::from_utf8(&raw).map_err(drop)?;
-    // Duplicates and NaN/Infinity raise `ValueError`; an overflowing number is `inf`, which
-    // `thaw_json_value` refuses with `TypeError`; nesting of 128 levels or more passes
-    // Python's reader but not `_bounded_json_shape` (24 levels).
+    // Duplicates and NaN/Infinity are value errors; an overflowing number is infinite, which is a
+    // type error; nesting of 128 levels or more reads but fails the bounded shape check (24 levels).
     let hooked =
         loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }).map_err(drop)?;
     bounded_json_shape(&hooked.value).map_err(drop)?;
@@ -134,7 +128,6 @@ fn descriptor_value(path: &Path) -> Result<JsonMap, ()> {
     Ok(value)
 }
 
-/// `_read_descriptor(path)`.
 fn read_descriptor(path: &Path) -> DomainResult<JsonMap> {
     descriptor_value(path).map_err(|()| {
         rejected_with::<DomainError>("Builder ruleset descriptor is invalid", "builder_descriptor_invalid")
@@ -143,7 +136,7 @@ fn read_descriptor(path: &Path) -> DomainResult<JsonMap> {
 
 // ── Links ──────────────────────────────────────────────────────────────────────────────────
 
-/// `_is_reparse_point(path)`: a symbolic link, or a Windows reparse point such as a junction.
+/// A symbolic link, or a Windows reparse point such as a junction.
 fn is_reparse_point(path: &Path) -> DomainResult<bool> {
     let metadata = std::fs::symlink_metadata(path).map_err(|_| {
         rejected_with::<DomainError>("Builder ruleset payload is unavailable", "builder_payload_invalid")
@@ -162,7 +155,7 @@ pub(crate) fn reparse_attribute(_metadata: &std::fs::Metadata) -> bool {
     false
 }
 
-/// `_reject_reparse_chain(root, path)`: no link on the way from `path` up to `root`.
+/// No link on the way from `path` up to `root`.
 pub(crate) fn reject_reparse_chain(root: &Path, path: &Path) -> DomainResult<()> {
     let mut current = path.to_path_buf();
     loop {
@@ -193,7 +186,7 @@ pub(crate) fn reject_reparse_chain(root: &Path, path: &Path) -> DomainResult<()>
 
 // ── Payloads ───────────────────────────────────────────────────────────────────────────────
 
-/// `files_root.rglob("*")`: every entry below the root, not following directory links.
+/// Every entry below the root, not following directory links.
 fn every_entry(root: &Path, limit: usize) -> Result<Vec<PathBuf>, ()> {
     let mut entries = Vec::new();
     let mut directories = vec![root.to_path_buf()];
@@ -213,8 +206,8 @@ fn every_entry(root: &Path, limit: usize) -> Result<Vec<PathBuf>, ()> {
     Ok(entries)
 }
 
-/// The body of `_read_payloads`: `Err(None)` for the payload's one rejection, `Err(Some)` for
-/// a `CommandRejected` raised on the way.
+/// The payloads read: `Err(None)` for the payload's one rejection, `Err(Some)` for a
+/// `CommandRejected` raised on the way.
 fn payloads_from(files_root: &Path) -> Result<Payloads, Option<DomainError>> {
     if !files_root.is_dir() {
         return Err(None);
@@ -261,7 +254,6 @@ fn payloads_from(files_root: &Path) -> Result<Payloads, Option<DomainError>> {
     Ok(payloads)
 }
 
-/// `_read_payloads(files_root)`.
 pub(crate) fn read_payloads(files_root: &Path) -> DomainResult<Payloads> {
     payloads_from(files_root).map_err(|error| {
         error.unwrap_or_else(|| {
@@ -270,8 +262,7 @@ pub(crate) fn read_payloads(files_root: &Path) -> DomainResult<Payloads> {
     })
 }
 
-/// `_reject_derived_participant_hashes(record)`: generated schema hashes stay out of the
-/// untrusted descriptor.
+/// Generated schema hashes stay out of the untrusted descriptor.
 fn reject_derived_participant_hashes(record: &JsonMap) -> DomainResult<()> {
     let Some(Json::Array(artifacts)) = record.get("participant_artifacts") else { return Ok(()) };
     if artifacts.iter().any(|raw| raw.as_object().is_some_and(|raw| raw.contains_key("schema_sha256"))) {
@@ -326,8 +317,7 @@ fn materialize_draft(
     materialize_package_archive(&[NormalizedPackageDraft::new(record, payloads, 4)])
 }
 
-/// `materialize_ruleset_draft(workspace)`: build a Ruleset package without attaching a world
-/// or acquiring owner authority.
+/// Build a Ruleset package without attaching a world or acquiring owner authority.
 pub fn materialize_ruleset_draft(workspace: &Path) -> DomainResult<MaterializedPackageArchive> {
     let workspace = resolve(workspace);
     let draft_root = workspace.join(RULESET_DRAFT_DIRECTORY);
@@ -367,7 +357,6 @@ pub fn materialize_ruleset_draft(workspace: &Path) -> DomainResult<MaterializedP
 
 // ── Export ─────────────────────────────────────────────────────────────────────────────────
 
-/// `tempfile.NamedTemporaryFile(prefix=".candidate-", suffix=".tmp", dir=..., delete=False)`.
 fn temporary_file(directory: &Path) -> std::io::Result<(PathBuf, std::fs::File)> {
     const CHARACTERS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789_";
     let mut seed = std::time::SystemTime::now()
@@ -392,7 +381,7 @@ fn temporary_file(directory: &Path) -> std::io::Result<(PathBuf, std::fs::File)>
     Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, "No usable temporary file name found"))
 }
 
-/// The path relative to the workspace, with `/` separators (`relative_to(...).as_posix()`).
+/// The path relative to the workspace, with `/` separators.
 fn relative_posix(workspace: &Path, path: &Path) -> String {
     path.strip_prefix(workspace).unwrap_or(path).to_string_lossy().replace('\\', "/")
 }
@@ -434,8 +423,7 @@ fn export_candidate(workspace: &Path, materialized: &MaterializedPackageArchive)
     Ok(relative_posix(workspace, &target))
 }
 
-/// `export_ruleset_candidate(workspace, materialized)`: persist one admitted archive at a
-/// stable workspace-relative artifact path.
+/// Persist one admitted archive at a stable workspace-relative artifact path.
 pub fn export_ruleset_candidate(
     workspace: &Path,
     materialized: &MaterializedPackageArchive,
@@ -450,8 +438,7 @@ pub fn export_ruleset_candidate(
     }
 }
 
-/// `ruleset_install_id(session_id, closure)`: a stable, content-bound publication identity
-/// for lost-acknowledgement replay.
+/// A stable, content-bound publication identity for lost-acknowledgement replay.
 pub fn ruleset_install_id(session_id: &str, closure: &str) -> String {
     format!("builder-{}", sha256_hex(format!("{session_id}\0{closure}").as_bytes()))
 }

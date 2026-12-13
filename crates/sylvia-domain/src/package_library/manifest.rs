@@ -5,7 +5,7 @@ use super::{
     canonical_json_bytes, content_root_for_record, participant_schema_sha256, validate_portable_path_value,
     ExactPackageDependency, PackageFile,
 };
-use crate::authority::{owned_payload, validate_authority_identity_value, PackageRole};
+use crate::authority::{owned_payload, str_enum, validate_authority_identity_value, PackageRole};
 use crate::content::validate_content_shape;
 use crate::error::{DomainError, DomainResult};
 use crate::inventory::inventory_holding_schema;
@@ -54,19 +54,49 @@ pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "entity_creation.v1",
 ];
 
-const UI_RENDERERS: &[&str] = &[
-    "party",
-    "encounter",
-    "inventory",
-    "objectives",
-    "unit_list",
-    "key_value",
-    "text",
-    "tactical_grid",
-    "coordinate_map",
-    "network_graph",
-    "piece_table",
-];
+str_enum! {
+    /// How a UI surface draws its source.
+    Renderer {
+        Party = "party",
+        Encounter = "encounter",
+        Inventory = "inventory",
+        Objectives = "objectives",
+        UnitList = "unit_list",
+        KeyValue = "key_value",
+        Text = "text",
+        TacticalGrid = "tactical_grid",
+        CoordinateMap = "coordinate_map",
+        NetworkGraph = "network_graph",
+        PieceTable = "piece_table",
+    }
+}
+
+impl Renderer {
+    /// The renderer a surface's `renderer` value names, or `None` when it names none this release
+    /// knows.
+    pub fn named(value: Option<&Json>) -> Option<Self> {
+        value.and_then(Json::as_str).and_then(Self::parse)
+    }
+
+    /// A map of places: the tactical grid or the coordinate map.
+    pub fn is_map(self) -> bool {
+        matches!(self, Self::TacticalGrid | Self::CoordinateMap)
+    }
+
+    /// The dynamic selections the renderer's actions may bind, or `None` when it takes none.
+    fn selections(self) -> Option<&'static [&'static str]> {
+        Some(match self {
+            Self::PieceTable => &["piece"],
+            Self::Party | Self::UnitList => &["actor"],
+            Self::Inventory => &["actor", "declared_action"],
+            Self::CoordinateMap => &["actor", "target", "aim_point", "declared_action", "spell", "slot"],
+            Self::TacticalGrid => TACTICAL_UI_DYNAMIC_SELECTIONS,
+            Self::NetworkGraph => NETWORK_UI_DYNAMIC_SELECTIONS,
+            Self::Encounter | Self::Objectives | Self::KeyValue | Self::Text => return None,
+        })
+    }
+}
+
 const UI_PLACEMENTS: &[&str] = &["docked", "floating", "window"];
 pub const TACTICAL_UI_DYNAMIC_SELECTIONS: &[&str] = &[
     "actor",
@@ -103,19 +133,6 @@ pub const UI_DYNAMIC_SELECTIONS: &[&str] = &[
     "route_step",
     "remote_function",
 ];
-
-/// The dynamic selections a UI renderer may declare, or `None` for an unknown renderer.
-fn renderer_selections(renderer: &str) -> Option<&'static [&'static str]> {
-    Some(match renderer {
-        "piece_table" => &["piece"],
-        "party" | "unit_list" => &["actor"],
-        "inventory" => &["actor", "declared_action"],
-        "coordinate_map" => &["actor", "target", "aim_point", "declared_action", "spell", "slot"],
-        "tactical_grid" => TACTICAL_UI_DYNAMIC_SELECTIONS,
-        "network_graph" => NETWORK_UI_DYNAMIC_SELECTIONS,
-        _ => return None,
-    })
-}
 
 /// `value` as an integer, never a boolean or a float, at any JSON size.
 fn python_int(value: &Json) -> Option<i128> {
@@ -175,6 +192,11 @@ pub struct SurfaceDeclaration {
 }
 
 impl SurfaceDeclaration {
+    /// The surface's renderer, when it names one this release knows.
+    pub fn renderer_kind(&self) -> Option<Renderer> {
+        self.renderer.as_deref().and_then(Renderer::parse)
+    }
+
     /// A surface with only an identity and a capability, every other field at its default.
     pub fn plain(identity: String, capability: String) -> Self {
         Self {
@@ -586,11 +608,9 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
     }
     let title = safe_small_label(&item["title"], "UI surface title")?;
     let icon = safe_small_label(&item["icon"], "UI surface icon")?;
-    let renderer_value = &item["renderer"];
-    if !text_in(renderer_value, UI_RENDERERS) {
+    let Some(renderer) = item["renderer"].as_str().and_then(Renderer::parse) else {
         return Err(self::value("UI surface renderer is unsupported"));
-    }
-    let renderer = renderer_value.as_str().expect("a listed renderer is text");
+    };
     let group = match &item["group"] {
         Json::Null => None,
         other => Some(validate_authority_identity_value(other, "UI group", false)?.to_owned()),
@@ -642,7 +662,7 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
         }
         if action.contains_key("actor_reference") {
             action_fields.push("actor_reference");
-            if renderer != "coordinate_map" || binding_values.is_none() || !bound("actor") {
+            if renderer != Renderer::CoordinateMap || binding_values.is_none() || !bound("actor") {
                 return Err(self::value("Actor references require a coordinate map actor binding"));
             }
         }
@@ -650,7 +670,10 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
             action_fields.push("target_reference");
             let same_reference = action.get("target_reference").unwrap_or(&Json::Null)
                 == action.get("actor_reference").unwrap_or(&Json::Null);
-            if renderer != "coordinate_map" || binding_values.is_none() || !bound("target") || !same_reference
+            if renderer != Renderer::CoordinateMap
+                || binding_values.is_none()
+                || !bound("target")
+                || !same_reference
             {
                 return Err(self::value("Target references require the coordinate map actor reference"));
             }
@@ -672,10 +695,7 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
                 }
             };
             let has = |name: &str| sources.iter().any(|source| source.as_str() == Some(name));
-            if !["coordinate_map", "tactical_grid"].contains(&renderer)
-                || !has("actor")
-                || !(has("target") || has("aim_point"))
-            {
+            if !renderer.is_map() || !has("actor") || !(has("target") || has("aim_point")) {
                 return Err(self::value("Segment previews require declared spatial endpoints"));
             }
         }
@@ -688,7 +708,7 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
         }
         let params = object(&action["params"], "UI surface action parameters")?;
         if action.contains_key("bindings") {
-            let Some(selections) = renderer_selections(renderer) else {
+            let Some(selections) = renderer.selections() else {
                 return Err(self::value("UI selection bindings require an interactive renderer"));
             };
             let bindings = object(&action["bindings"], "UI surface selection bindings")?;
@@ -705,7 +725,7 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
                 }
             }
             if !invalid && distinct(&values).len() != bindings.len() {
-                let actor_exception = renderer == "coordinate_map"
+                let actor_exception = renderer == Renderer::CoordinateMap
                     && action.get("actor_reference").and_then(Json::as_str).is_some_and(|r| !r.is_empty())
                     && values.iter().all(|source| {
                         source.as_str() == Some("actor")
@@ -750,7 +770,7 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
         capability: capability.to_owned(),
         title: Some(title.to_owned()),
         icon: Some(icon.to_owned()),
-        renderer: Some(renderer.to_owned()),
+        renderer: Some(renderer.as_str().to_owned()),
         source: Some(surface_source(&item["source"], 0)?),
         group,
         order,

@@ -318,33 +318,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn splitlines_matches_python() {
-        assert_eq!(py_splitlines("a\r\nb\rc\n"), ["a", "b", "c"]);
-        assert_eq!(py_splitlines("a\n\nb"), ["a", "", "b"]);
-        assert_eq!(py_splitlines("a\u{2028}b\u{85}c"), ["a", "b", "c"]);
-        assert!(py_splitlines("").is_empty());
-    }
-
-    #[test]
-    fn an_overlay_mount_is_a_local_filesystem() {
-        // A live session's home and a container's root, with tmpfs and squashfs beside it.
-        let mountinfo = [
-            "25 1 0:22 / / rw,relatime - overlay overlay rw,lowerdir=/ro,upperdir=/rw/upper,workdir=/rw/work",
-            "26 25 0:23 / /dev/shm rw - tmpfs tmpfs rw",
-            "27 25 7:0 / /cdrom ro - squashfs /dev/loop0 ro",
-        ]
-        .join("\n");
-        let mountinfo = mountinfo.as_str();
-        let home = mount_filesystem_type(mountinfo, "/home/ubuntu/.local/share/com.pneuma-io.sylvia-gm");
-        assert_eq!(home.as_deref(), Some("overlay"));
-        assert_eq!(classify_filesystem(home.as_deref()), None);
-        let shm = mount_filesystem_type(mountinfo, "/dev/shm/x");
-        assert_eq!(classify_filesystem(shm.as_deref()), Some(VOLUME_UNSUPPORTED));
-        let cdrom = mount_filesystem_type(mountinfo, "/cdrom/x");
-        assert_eq!(classify_filesystem(cdrom.as_deref()), Some(VOLUME_UNSUPPORTED));
-    }
-
-    #[test]
     fn unescapes_octal_fields() {
         assert_eq!(unescape_mount_field("/my\\040disk"), "/my disk");
         assert_eq!(unescape_mount_field("/x\\04"), "/x\\04");

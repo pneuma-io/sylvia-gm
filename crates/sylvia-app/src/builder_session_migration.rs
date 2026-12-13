@@ -1,8 +1,8 @@
-//! `application/builder_session_migration.py`: upgrade former campaign-creation content chats
-//! without a return handshake, retaining each original launch and shared file snapshot.
+//! Upgrade former campaign-creation content chats without a return handshake, retaining each
+//! original launch and shared file snapshot.
 //!
 //! The owner is [`MigrationOwner`]: the reference owner and the store calls the migration makes.
-//! `AuthorityStore` implements it with lane 5's store half (`builder_launch_migration`).
+//! `AuthorityStore` implements it with the store half (`builder_launch_migration`).
 
 use crate::builder_references::{capture_launch_references, OwnerError, ReferenceOwner};
 use crate::bundled_packages::BundledPackages;
@@ -11,25 +11,21 @@ use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{list_items, member, python_text};
+use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_domain::value_ops::py_type_name;
 use sylvia_store::{AuthorityStore, StoreError};
 
 /// The owner `migrate_legacy_builder_chats` uses.
 pub trait MigrationOwner: ReferenceOwner {
-    /// `owner.legacy_builder_contexts()`.
     fn legacy_builder_contexts(&self) -> Result<Vec<SessionContext>, Self::Error>;
-    /// `owner.session_context(session_id)`.
     fn session_context(&self, session_id: &str) -> Result<SessionContext, Self::Error>;
-    /// `retain_legacy_workspace(storage_root, campaign_id=..., session_id=...)`.
     fn retain_legacy_workspace(
         &self,
         storage_root: &Path,
         campaign_id: Option<&str>,
         session_id: &str,
     ) -> Result<(), Self::Error>;
-    /// `owner.detach_legacy_builder_chat(session_id=..., expected_message_count=...,
-    /// launch_context=..., display_name=...)`.
     fn detach_legacy_builder_chat(
         &self,
         session_id: &str,
@@ -52,7 +48,7 @@ impl MigrationOwner for AuthorityStore {
         campaign_id: Option<&str>,
         session_id: &str,
     ) -> Result<(), StoreError> {
-        // Python's `"/" in value` on `None`.
+        // A missing campaign id is a type error.
         let campaign_id = campaign_id
             .ok_or_else(|| DomainError::type_error("argument of type 'NoneType' is not iterable"))?;
         sylvia_store::builder_launch_migration::retain_legacy_workspace(storage_root, campaign_id, session_id)
@@ -79,8 +75,8 @@ fn command_rejected(error: &DomainError) -> bool {
     matches!(error.python_class(), "CommandRejected" | "MechanicsRejected")
 }
 
-/// The class name Python reports for a stored payload value: loaded content is frozen, so its
-/// lists and mappings are `FrozenJsonList` and `FrozenJsonDict`.
+/// The class name reported for a stored payload value: loaded content is read-only, so its lists
+/// and mappings are `FrozenJsonList` and `FrozenJsonDict`.
 fn frozen_type_name(value: &Json) -> &'static str {
     match value {
         Json::Array(_) => "FrozenJsonList",
@@ -111,8 +107,7 @@ fn label_of(purpose: &str) -> Option<&'static str> {
     })
 }
 
-/// `migrate_legacy_builder_chats(owner, storage_root, catalog)`: run before owner requests
-/// begin; the migrated chat ids, in order.
+/// Run before owner requests begin; the migrated chat ids, in order.
 pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
     owner: &O,
     bundled: &BundledPackages,
@@ -125,10 +120,8 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
         let link = context
             .messages
             .iter()
+            .find(|message| message.content_kind() == Some(ContentKind::CreationSubflowLink))
             .map(|message| message.content())
-            .find(|content| {
-                content.get("kind").is_some_and(|kind| kind.as_str() == Some("creation_subflow_link"))
-            })
             .ok_or_else(|| DomainError::uncaught("StopIteration", ""))?
             .clone();
         let link_json = Json::Object(link.clone());
@@ -170,11 +163,8 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             .messages
             .iter()
             .rev()
-            .map(|message| message.content())
-            .find(|content| {
-                content.get("kind").is_some_and(|kind| kind.as_str() == Some("campaign_interview_state"))
-            })
-            .cloned()
+            .find(|message| message.content_kind() == Some(ContentKind::CampaignInterviewState))
+            .map(|message| message.content().clone())
             .unwrap_or_default();
         let message_of =
             |id: &str| original_context.messages.iter().rev().find(|message| message.message_id() == id);
@@ -280,7 +270,7 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             .filter_map(|step| selections.get(*step))
             .map(|selection| &selection["text"])
             // The chat's name, which players read, keeps the rule it was written with: the first
-            // answer that is set and not the number zero, as Python's `str()` shows it.
+            // answer that is set and not the number zero, shown as text.
             .find(|text| sylvia_domain::json_read::is_set(text) && text.as_f64() != Some(0.0))
             .map(python_text)
             .unwrap_or_else(|| "Campaign content".to_owned());

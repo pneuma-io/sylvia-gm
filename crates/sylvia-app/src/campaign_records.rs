@@ -1,4 +1,4 @@
-//! The Party and World panels of a No Ruleset campaign (#571, `docs/design/no-ruleset-campaigns.md`
+//! The Party and World panels of a No Ruleset campaign (`docs/design/no-ruleset-campaigns.md`
 //! section 6): player-known Campaign State records and their notes, drawn by the built-in
 //! `campaign_records` renderer.
 //!
@@ -23,9 +23,9 @@ const WORLD_SECTIONS: [(&str, &str, &[&str]); 4] = [
 const PARTY_KINDS: [&str; 2] = ["player_character", "companion"];
 /// Internal attributes the panels never show.
 const HIDDEN_ATTRIBUTES: [&str; 1] = ["source_card"];
-/// The most researched records (#722) the World panel lists: those Builder gathered for a
-/// one-prompt campaign's world file, origin `researched_world`. Party records and records the
-/// Game Master wrote are never capped; the count left out is the World surface's `omitted`.
+/// The most researched records the World panel lists: those Builder gathered for a one-prompt
+/// campaign's world file, origin `researched_world`. Party records and records the Game Master
+/// wrote are never capped; the count left out is the World surface's `omitted`.
 pub const MAX_RESEARCHED_RECORDS: usize = 300;
 const RESEARCHED_WORLD: &str = "researched_world";
 
@@ -100,17 +100,17 @@ fn surface(id: &str, title: &str, icon: &str, order: i64, size: i64, data: Json)
     }))
 }
 
-/// `record_surfaces(records)`: the Party and World panels over a campaign's current continuity
-/// records (entities and facts together, as `CampaignContinuityView::facts` holds them).
+/// The Party and World panels over a campaign's current continuity records (entities and facts
+/// together, as `CampaignContinuityView::facts` holds them).
 pub fn record_surfaces(records: &[JsonMap]) -> DomainResult<Vec<JsonMap>> {
     let mut entities: Vec<&JsonMap> = records
         .iter()
         .filter(|item| item.contains_key("entity_kind") && player_known(item))
         .filter(|item| text(item, "record_id") != Some(INVENTORY_RECORD_ID))
         .collect();
-    // A researched world can hold hundreds of records (#722): list at most
-    // MAX_RESEARCHED_RECORDS of them, the most recently changed. The rest are left out entirely,
-    // so their notes go under Notes (or under another record they name) and never reveal them.
+    // A researched world can hold hundreds of records: list at most MAX_RESEARCHED_RECORDS of them,
+    // the most recently changed. The rest are left out entirely, so their notes go under Notes (or
+    // under another record they name) and never reveal them.
     let researched = |entity: &&JsonMap| {
         text(entity, "origin") == Some(RESEARCHED_WORLD)
             && !PARTY_KINDS.contains(&text(entity, "entity_kind").unwrap_or("").to_lowercase().as_str())
@@ -265,9 +265,9 @@ mod tests {
         assert_eq!(notes, vec![&json!("rumour"), &json!("secret-ref")]);
     }
 
-    /// A researched world past the cap (#722): the most recently changed researched records are
-    /// listed in name order, the count left out is `omitted`, the party and the GM's own
-    /// records are never capped, and a note about a left-out record doesn't reveal it.
+    /// A researched world past the cap: the most recently changed researched records are listed in
+    /// name order, the count left out is `omitted`, the party and the GM's own records are never
+    /// capped, and a note about a left-out record doesn't reveal it.
     #[test]
     fn a_large_researched_world_is_capped_without_revealing_what_is_left_out() {
         let mut records = sample();

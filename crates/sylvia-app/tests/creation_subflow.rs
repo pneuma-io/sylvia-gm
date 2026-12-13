@@ -1,6 +1,4 @@
-//! The Campaign Interview's Creation Subflow against Python's owner
-//! (`tests/vectors/creation_subflow/creation_subflow_runs.json`, written by
-//! `generate_creation_subflow_runs.py`): each step replayed through
+//! The Campaign Interview's Creation Subflow against 0.4.1: each step replayed through
 //! `sylvia_app::authority::guided` (`start_guided_creation_subflow`,
 //! `return_guided_creation_subflow`, `advance_guided_campaign_draft`) and the store handle's
 //! `append_agent_message`, each answer compared with `json_difference`, then each final database

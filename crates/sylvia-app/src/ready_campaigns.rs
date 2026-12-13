@@ -1,11 +1,9 @@
-//! `application/ready_campaigns.py`: load the immutable prepared parties and start copies
-//! through ordinary campaign authority (`ready_campaign_catalog`, `start_ready_campaign`,
-//! `customize_ready_campaign`).
+//! Load the immutable prepared parties and start copies through ordinary campaign authority
+//! (`ready_campaign_catalog`, `start_ready_campaign`, `customize_ready_campaign`).
 //!
 //! The selection runs over the owner with its errors read back as domain errors
-//! ([`DomainOwner`]), so `resolve_ready_campaign` can sort them by Python's class as its
-//! `except` clauses do. The start then calls the owner's async authority while the
-//! prepared-start fence is held.
+//! (`DomainOwner`), so `resolve_ready_campaign` can sort them by class. The start then calls the
+//! owner's async authority while the prepared-start fence is held.
 
 use crate::builder_references::{DomainOwner, OwnerError, ReferenceOwner};
 use crate::bundled_packages::BundledPackages;
@@ -40,17 +38,15 @@ use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::campaign_confirmation::ReadyStartWork;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
-/// `_entries()`'s bound on the packaged inventory.
+/// The bound on the packaged inventory.
 const INVENTORY_BYTE_LIMIT: usize = 1024 * 1024;
 
-/// The members of one inventory row (`set(row) != {...}`).
+/// The members of one inventory row.
 const ROW_KEYS: [&str; 4] = ["bindings", "id", "party", "plan_content_sha256"];
 
-/// The exceptions `resolve_ready_campaign` catches, by Python's class.
+/// The errors `resolve_ready_campaign` catches, by class.
 enum Caught {
-    /// `except OSError`.
     Os,
-    /// `except (UnicodeError, ValueError, KeyError, TypeError, StopIteration)`.
     Content,
     /// Anything else, which passes through.
     Other,
@@ -89,8 +85,8 @@ fn as_object(value: &Json) -> Option<&JsonMap> {
 
 // ── The inventory ────────────────────────────────────────────────────────────────────────────
 
-/// `_entries()`: the packaged inventory read exclusively, each row with its `content_sha256`
-/// (the row and the shared provenance, canonically encoded).
+/// The packaged inventory read exclusively, each row with its `content_sha256` (the row and the
+/// shared provenance, canonically encoded).
 fn entries(bundled: &BundledPackages) -> DomainResult<Vec<JsonMap>> {
     let path = &bundled.sources.ready_campaigns;
     let raw = std::fs::read(path).map_err(|error| crate::workspace_files::os_error(&error, path))?;
@@ -146,7 +142,7 @@ fn entries(bundled: &BundledPackages) -> DomainResult<Vec<JsonMap>> {
         .collect())
 }
 
-/// `_entry(template_id, expected_content_sha256)`: one row, bound to its exact bundled Plan.
+/// One row, bound to its exact bundled Plan.
 fn entry(
     bundled: &BundledPackages,
     template_id: &str,
@@ -173,8 +169,7 @@ fn entry(
     Ok(row)
 }
 
-/// `ready_campaign_catalog()`: public scenario and character previews, without library
-/// discovery or provider work.
+/// Public scenario and character previews, without library discovery or provider work.
 pub fn ready_campaign_catalog(bundled: &BundledPackages) -> DomainResult<Vec<JsonMap>> {
     let mut result = Vec::new();
     for inventory in entries(bundled)? {
@@ -253,7 +248,6 @@ fn primary_entry(lock: &PackageLock) -> DomainResult<&PackageLockEntry> {
     lock.entries().iter().find(|entry| entry.role() == PackageRole::Primary).ok_or_else(stop_iteration)
 }
 
-/// `next(d for d in owner.exact_participant_declarations(...) if d.kind == "player_character")`.
 fn player_declaration<O: SelectionOwner<Error = DomainError>>(
     owner: &O,
     primary: &PackageLockEntry,
@@ -265,13 +259,12 @@ fn player_declaration<O: SelectionOwner<Error = DomainError>>(
         .ok_or_else(stop_iteration)
 }
 
-/// A `str` argument Python would pass through to a checker that refuses it.
+/// A text argument; another type is refused.
 fn text<'a>(value: &'a Json, what: &str) -> DomainResult<&'a str> {
     value.as_str().ok_or_else(|| DomainError::type_error(format!("{what} must be a string")))
 }
 
-/// `resolve_ready_campaign(owner, storage_root, template_id, expected_content_sha256)`: only the
-/// explicit party, admitted against the exact retained Plan and character declarations.
+/// Only the explicit party, admitted against the exact retained Plan and character declarations.
 pub fn resolve_ready_campaign<'a, O: SelectionOwner<Error = DomainError>>(
     owner: &'a O,
     bundled: &BundledPackages,
@@ -374,8 +367,7 @@ fn resolve_party<'a, O: SelectionOwner<Error = DomainError>>(
     Ok((selection, party))
 }
 
-/// `_validate_prepared_state(owner, selection, participants, initial_state)`: package-owned
-/// preparation checked without clearing queues or changing starting state.
+/// Package-owned preparation checked without clearing queues or changing starting state.
 fn validate_prepared_state<O: SelectionOwner<Error = DomainError>>(
     owner: &O,
     selection: &CampaignLibrarySelection<'_, O>,
@@ -417,8 +409,7 @@ fn validate_prepared_state<O: SelectionOwner<Error = DomainError>>(
 
 // ── The Plan copies ─────────────────────────────────────────────────────────────────────────
 
-/// `_check_plan_copy_path(storage_root, target)`: linked ancestors and paths outside the
-/// selected storage refused before file IO.
+/// Linked ancestors and paths outside the selected storage refused before file IO.
 fn check_plan_copy_path(storage_root: &Path, target: &Path) -> DomainResult<()> {
     let checked = (|| -> DomainResult<()> {
         let absolute = |path: &Path| {
@@ -451,7 +442,7 @@ fn check_plan_copy_path(storage_root: &Path, target: &Path) -> DomainResult<()> 
     })
 }
 
-/// `except CommandRejected`, by Python's class.
+/// Whether `error` is a `CommandRejected` refusal.
 fn is_command_rejected(error: &DomainError) -> bool {
     matches!(
         error.python_class(),
@@ -464,8 +455,7 @@ fn is_command_rejected(error: &DomainError) -> bool {
     )
 }
 
-/// `_copy_ready_plan(storage_root, campaign_id, plan)`: owned convenience copies, never
-/// overwriting edits or following linked directories.
+/// Owned convenience copies, never overwriting edits or following linked directories.
 fn copy_ready_plan(
     storage_root: &Path,
     campaign_id: &str,
@@ -496,7 +486,7 @@ fn copy_ready_plan(
             output.sync_all()
         })();
         if let Err(error) = written {
-            // Python's `with` closes the file; `delete=False` leaves it, as here.
+            // The temporary file is left, not deleted.
             return Err(crate::workspace_files::os_error(&error, &temporary));
         }
         let linked = check_plan_copy_path(storage_root, &target).and_then(|()| {
@@ -542,8 +532,8 @@ struct Prepared {
     markdown: String,
 }
 
-/// `_start_ready_campaign`'s first half, on the store thread: the party resolved and
-/// materialized, and its preparation checked.
+/// The first half of a start, on the store thread: the party resolved and materialized, and its
+/// preparation checked.
 fn prepare(
     store: &AuthorityStore,
     bundled: &BundledPackages,
@@ -581,12 +571,12 @@ fn prepare(
     })
 }
 
-/// `hashlib.sha256(value.encode()).hexdigest()[:24]`.
+/// The first 24 hex digits of the SHA-256 of `value`.
 fn suffix(value: &str) -> String {
     sha256_hex(value.as_bytes())[..24].to_owned()
 }
 
-/// The store's `CommandRejected` (`except CommandRejected`).
+/// The store's `CommandRejected`.
 fn store_command_rejected(error: &StoreError) -> bool {
     match error {
         StoreError::Coded(coded) => matches!(
@@ -603,9 +593,9 @@ fn store_command_rejected(error: &StoreError) -> bool {
     }
 }
 
-/// `start_ready_campaign(owner, storage_root, ...)`: start or resume one independent prepared
-/// copy without resolving or calling a provider. A template that turns out invalid is refused
-/// as "not created" only once the owner fences the identity against a lost earlier reply.
+/// Start or resume one independent prepared copy without resolving or calling a provider. A
+/// template that turns out invalid is refused as "not created" only once the owner fences the
+/// identity against a lost earlier reply.
 pub async fn start_ready_campaign(
     store: &StoreHandle,
     bundled: &Arc<BundledPackages>,
@@ -634,7 +624,7 @@ pub async fn start_ready_campaign(
     }
 }
 
-/// `_start_ready_campaign`: the explicit copy admitted while the prepared-start fence is held.
+/// The explicit copy admitted while the prepared-start fence is held.
 async fn start_held(
     store: &StoreHandle,
     bundled: &Arc<BundledPackages>,
@@ -729,7 +719,6 @@ async fn start_held(
     }
     // The owner retains the accepted Plan in SQLite. Files are independent convenience copies;
     // ordinary reopening and first play use the accepted content even after interrupted file IO.
-    // Two small files, written as Python writes them, on this task.
     copy_ready_plan(storage_root, &campaign_id, &prepared.payload, &prepared.markdown)?;
     let mut timing = JsonMap::new();
     timing.insert("resolve_party".into(), Json::from(milliseconds(resolved - started)));
@@ -745,15 +734,14 @@ async fn start_held(
     Ok(reply)
 }
 
-/// `(perf_counter() - started) * 1000`.
+/// A duration in milliseconds.
 fn milliseconds(duration: std::time::Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
 }
 
 // ── Customizing ─────────────────────────────────────────────────────────────────────────────
 
-/// `customize_ready_campaign(owner, storage_root, ...)`: independent editable party files for
-/// the ordinary custom campaign flow.
+/// Independent editable party files for the ordinary custom campaign flow.
 pub fn customize_ready_campaign(
     store: &AuthorityStore,
     bundled: &BundledPackages,

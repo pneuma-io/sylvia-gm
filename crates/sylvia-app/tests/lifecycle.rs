@@ -1,12 +1,10 @@
-//! Campaign rename, archive, restore and trash through the store handle, against Python's
-//! `AuthorityOwner`.
+//! Campaign rename, archive, restore and trash through the store handle, against 0.4.1.
 //!
-//! The paired run (`tests/vectors/lifecycle`, written by `generate_lifecycle_runs.py`) replays
-//! the five lifecycle operations on the session-page profile plus three guided Drafts: identity
-//! refusals, a missing campaign, a stale revision, busy campaign work, exact and conflicting
-//! replays, every transition with its session handling, both commit seams, and the Drafts' unbound
-//! basis, ambiguous sessions and active child work. Each outcome must be Python's, and the
-//! database afterwards must match Python's.
+//! The paired run replays the five lifecycle operations on the session-page profile plus three
+//! guided Drafts: identity refusals, a missing campaign, a stale revision, busy campaign work,
+//! exact and conflicting replays, every transition with its session handling, both commit seams,
+//! and the Drafts' unbound basis, ambiguous sessions and active child work. Each outcome must be
+//! 0.4.1's, and the database afterwards must match 0.4.1's.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -161,7 +159,7 @@ async fn lifecycle_operations_match_python() {
     for (index, op) in record["runs"].as_array().unwrap().iter().enumerate() {
         let label = format!("#{index} {} {}", op["op"], op["operation_id"]);
         *armed.lock().unwrap() = op["fault"].as_str().map(str::to_owned);
-        // Running campaign work, as `_begin_campaign_work` registers it for a turn.
+        // Running campaign work, as a turn registers it.
         let busy = if op["busy"].as_bool() == Some(true) {
             let campaign_id = text(op, "campaign_id").to_owned();
             let handle = &handle;
