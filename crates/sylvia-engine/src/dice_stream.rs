@@ -37,8 +37,7 @@ impl DiceStream {
     pub fn from_i128(seed: i128) -> Self {
         let magnitude = seed.unsigned_abs();
         let used = (4 - magnitude.leading_zeros() as usize / 32).max(1);
-        // Truncation is intended: these are the 32-bit limbs.
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(clippy::cast_possible_truncation, reason = "keeps the low 32 bits of each limb")]
         let key = (0..used).map(|limb| (magnitude >> (32 * limb)) as u32);
         Self { mt: Mt::new_with_key(key) }
     }

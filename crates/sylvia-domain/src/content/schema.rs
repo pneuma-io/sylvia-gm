@@ -340,7 +340,10 @@ impl<'a> Validator<'a> {
 
     /// The errors of `instance` against `schema`, with `path` and `schema_path` put in front,
     /// except an error from a `false` schema, which `jsonschema` yields before adding them.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     fn descend_at(
         &self,
         instance: Cow<'a, Json>,

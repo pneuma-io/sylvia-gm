@@ -85,7 +85,10 @@ pub(crate) fn is_command_rejected(error: &CodedError) -> bool {
 impl ProviderSessionAdapter {
     /// The adapter for one owner, provider and campaign context. `environment` is the process
     /// environment the context mode is read from.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     pub fn new(
         reads: Arc<dyn OpeningReads>,
         provider: Arc<dyn Provider>,

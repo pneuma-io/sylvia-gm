@@ -185,7 +185,7 @@ pub fn is_number(value: &Data) -> bool {
 }
 
 /// The value of an `int`, `bool` or `float` as a float.
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss, reason = "an integer meeting a float becomes the nearest float")]
 pub fn number(value: &Data) -> Option<f64> {
     match value {
         Data::Int(n) => Some(*n as f64),

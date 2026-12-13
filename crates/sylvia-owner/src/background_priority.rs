@@ -12,7 +12,7 @@ pub fn lower_current_thread() -> bool {
 
 // The one Windows call needs `unsafe`; nothing else here does.
 #[cfg(windows)]
-#[allow(unsafe_code)]
+#[expect(unsafe_code, reason = "the platform calls this code makes through FFI")]
 mod imp {
     use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_IDLE};
 
@@ -56,7 +56,7 @@ mod tests {
     }
 
     #[cfg(windows)]
-    #[allow(unsafe_code)]
+    #[expect(unsafe_code, reason = "the platform calls this code makes through FFI")]
     #[test]
     fn only_the_calling_thread_is_lowered() {
         use windows_sys::Win32::System::Threading::{

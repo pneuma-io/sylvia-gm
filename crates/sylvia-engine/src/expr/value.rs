@@ -395,7 +395,10 @@ fn int_float_cmp(int: i64, float: f64) -> Option<std::cmp::Ordering> {
     }
     // `float` lies inside the i64 range: compare with its integer part, then its fraction.
     let whole = float.trunc();
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the value is checked to be in range before the cast"
+    )]
     let whole_int = whole as i64;
     match int.cmp(&whole_int) {
         Ordering::Equal => {

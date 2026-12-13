@@ -678,7 +678,7 @@ pub async fn submit_builder_input(
 
 /// The Builder branch's work from `campaign_plan_authority` to `stream_builder_turn`'s
 /// arguments: each owner callback the turn's tools call.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
 fn assemble_turn(
     turn: &Arc<TurnOwner>,
     context: &SessionContext,

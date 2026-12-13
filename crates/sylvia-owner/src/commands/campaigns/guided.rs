@@ -249,7 +249,7 @@ params! {
 /// copy); any other purpose is the Creation Subflow. The order is: the copy and profile checks,
 /// the references, the child's model, then the launch's own arguments, then the chat start on a
 /// new child.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
 pub(crate) async fn handle_start_guided_creation_subflow(
     ctx: &DispatchContext,
     p: StartGuidedCreationSubflow,

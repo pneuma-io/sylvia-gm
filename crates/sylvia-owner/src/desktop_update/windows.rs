@@ -12,7 +12,7 @@
 //! - `LoadLibraryExW`, `GetProcAddress` and `SendMessageW` for the progress task dialog.
 //!   `TaskDialogIndirect` exists only in common controls 6, so it is found at run time: an
 //!   import would stop the executable starting at all without a common-controls 6 manifest.
-#![allow(unsafe_code)]
+#![expect(unsafe_code, reason = "the platform calls this module makes through FFI")]
 
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};

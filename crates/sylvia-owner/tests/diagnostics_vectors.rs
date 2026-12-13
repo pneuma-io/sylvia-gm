@@ -225,7 +225,10 @@ mod support_faults {
     }
 
     impl Steps {
-        #[allow(unused_variables)]
+        #[cfg_attr(
+            not(feature = "fault-plan"),
+            expect(unused_variables, reason = "the arguments are read only by the fault-plan build")
+        )]
         pub fn arm(&mut self, step: &J, root: &Path) -> J {
             #[cfg(feature = "fault-plan")]
             {

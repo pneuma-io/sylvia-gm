@@ -373,7 +373,10 @@ pub fn native_answers(state: &JournalState) -> IndexMap<i64, JsonMap> {
 }
 
 /// Session evidence for what one request's Claude Code session file contained.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 pub fn native_record(
     state: &JournalState,
     record_id: &str,

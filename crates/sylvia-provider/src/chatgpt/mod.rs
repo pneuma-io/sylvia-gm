@@ -931,7 +931,10 @@ impl ChatGPTProvider {
         outcome
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     async fn run_turn(
         &self,
         connection: &CodexConnection,

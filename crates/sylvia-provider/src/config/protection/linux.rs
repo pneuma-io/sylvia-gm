@@ -155,7 +155,6 @@ fn seal_with(key: &[u8], nonce: &[u8; NONCE_BYTES], value: &[u8]) -> Result<Vec<
 fn home() -> PathBuf {
     match std::env::var_os("HOME") {
         Some(home) => PathBuf::from(home),
-        #[allow(deprecated)] // `home_dir` reads the password database when HOME is unset.
         None => std::env::home_dir().unwrap_or_default(),
     }
 }

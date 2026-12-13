@@ -505,7 +505,10 @@ impl Bridge<'_> {
 
 /// The runner's stream bridged into session provider events. Returns the tool names the pass
 /// made.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 async fn run_stream(
     runner: &mut AgentRunner,
     user_text: &str,

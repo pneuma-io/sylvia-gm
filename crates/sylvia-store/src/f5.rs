@@ -39,7 +39,10 @@ fn published_manifests(connection: &Connection) -> StoreResult<Vec<PackageManife
 }
 
 /// The SHA-256 of one complete semantic adaptation request.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 pub(crate) fn adaptation_payload_sha256(
     source_campaign_id: &str,
     participant_id: &str,

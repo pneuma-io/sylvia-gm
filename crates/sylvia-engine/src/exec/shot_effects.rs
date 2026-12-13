@@ -243,7 +243,10 @@ fn entity_box(entity: &Json) -> BoxBounds {
 
 /// A near-miss endpoint beside the target, faded before the first visible obstacle, or
 /// `None`. `Err` is a `KeyError` for a non-box geometry volume.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 fn miss_destination(
     origin: &[f64],
     intended: &[f64],

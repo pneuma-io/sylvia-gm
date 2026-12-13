@@ -1458,7 +1458,6 @@ pub fn surfaces_for_lock(
 
 impl AuthorityStore {
     /// The current lock's surfaces.
-    #[allow(clippy::type_complexity)]
     pub fn package_surfaces_for_current_lock(
         &self,
         campaign_id: &str,

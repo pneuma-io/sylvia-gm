@@ -15,7 +15,6 @@ use sylvia_provider::Provider;
 /// [`fixed_ids::SEED_VARIABLE`] draws the adapter's `uuid4().hex` identities (actions, calls,
 /// inferences, transitions) from one fixed sequence instead, so the comparison sessions can
 /// play combat, whose initiative is seeded from action identities.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn provider_adapter(
     reads: Arc<dyn OpeningReads>,
     provider: Arc<dyn Provider>,

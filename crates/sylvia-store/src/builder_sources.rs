@@ -179,7 +179,7 @@ fn make_temporary_directory(parent: &Path, prefix: &str) -> std::io::Result<Path
         let mut random = [0u8; 6];
         getrandom::getrandom(&mut random).map_err(|error| std::io::Error::other(error.to_string()))?;
         let path = parent.join(format!("{prefix}{}.tmp", hex::encode(random)));
-        #[cfg_attr(not(unix), allow(unused_mut))]
+        #[cfg_attr(not(unix), expect(unused_mut, reason = "only Unix sets the mode"))]
         let mut builder = std::fs::DirBuilder::new();
         #[cfg(unix)]
         {

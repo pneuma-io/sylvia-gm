@@ -322,7 +322,11 @@ impl ContextLedger {
         )
     }
 
-    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_arguments,
+        clippy::too_many_lines,
+        reason = "takes each input separately and runs one long sequence; not yet split"
+    )]
     fn plan_with(
         &mut self,
         canonical: &[Tagged],

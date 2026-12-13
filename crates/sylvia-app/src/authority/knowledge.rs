@@ -447,7 +447,10 @@ struct Found {
 }
 
 impl Found {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     fn add(
         &mut self,
         source: &str,
@@ -1105,7 +1108,6 @@ fn read_on(
     read_package(store, campaign_id, &snapshot, structured.as_ref(), source, &path_value, maximum)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn read_participant(
     store: &AuthorityStore,
     work: &CampaignWork,

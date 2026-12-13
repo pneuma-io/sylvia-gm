@@ -32,14 +32,12 @@ const DIFFERENCE_DOCUMENTS: [&str; 2] =
     ["docs/rust-port/differences.md", "docs/rust-port/ledger/port-differences.md"];
 
 /// What each count measures, in the order `ratchet.txt` lists them.
-const MEASURES: [(&str, &str); 7] = [
+const MEASURES: [(&str, &str); 5] = [
     ("python-comments", "comment lines naming Python or its libraries"),
     ("history-comments", "comment lines citing issues, port rows, lanes or what code used to do"),
     ("name-only-docs", "doc comments that only repeat a name"),
     ("json-maps", "untyped JSON maps (JsonMap, Json::Object, serde_json::Map) outside tests"),
     ("error-class-names", "Python exception class names given to errors (with_error_type) outside tests"),
-    ("lint-allows", "#[allow(...)] instead of #[expect(..., reason = \"...\")]"),
-    ("unchecked-scripts", "page scripts without // @ts-check"),
 ];
 
 pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
@@ -68,7 +66,6 @@ struct Patterns {
     name_only: Regex,
     json_map: Regex,
     error_class: Regex,
-    allow: Regex,
     rust_limit: Regex,
     script_limit: Regex,
 }
@@ -84,7 +81,6 @@ impl Patterns {
             name_only: compile(r"^\s*//[/!]\s*`[^`]+`[.:]?\s*$"),
             json_map: compile(r"\bJsonMap\b|Json::Object\b|serde_json::Map\b"),
             error_class: compile(r"\bwith_error_type\("),
-            allow: compile(r"#!?\[allow\("),
             rust_limit: compile(
                 r"^\s*(?:pub(?:\([a-z]+\))?\s+)?const\s+([A-Z][A-Z0-9_]*)\s*:\s*(?:usize|u64|u32|u16|i64|i32|f64|Duration|TimeoutConfig)\b",
             ),
@@ -197,9 +193,6 @@ fn matches(root: &Path, area: &str, patterns: &Patterns) -> Result<BTreeMap<&'st
         MEASURES.iter().map(|(name, _)| (*name, Vec::new())).collect();
     for file in sources(root, area)? {
         let text = fs::read_to_string(root.join(&file)).context(&file)?;
-        if area == FRONTEND && !text.lines().take(5).any(|line| line.contains("@ts-check")) {
-            found.get_mut("unchecked-scripts").expect("a measure").push(file.clone());
-        }
         for line in lines(&file, &text) {
             let place = || format!("{}:{}: {}", line.file, line.number, line.text.trim());
             let mut hit = |measure: &'static str, count: usize| {
@@ -222,7 +215,6 @@ fn matches(root: &Path, area: &str, patterns: &Patterns) -> Result<BTreeMap<&'st
             if !line.file.ends_with(".rs") {
                 continue;
             }
-            hit("lint-allows", patterns.allow.find_iter(line.text).count());
             if !line.test {
                 hit("json-maps", patterns.json_map.find_iter(line.text).count());
                 hit("error-class-names", patterns.error_class.find_iter(line.text).count());

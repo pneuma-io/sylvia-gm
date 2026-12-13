@@ -17,19 +17,16 @@ use sylvia_store::StoreHandle;
 
 type SendFuture<'a, T> = Pin<Box<dyn Future<Output = SequenceResult<T>> + Send + 'a>>;
 
-#[allow(dead_code)]
 fn read_is_send<'a>(store: &'a StoreHandle, session: &'a str) -> SendFuture<'a, Option<JsonMap>> {
     Box::pin(async move { action_sequence(&AuthoritySequences::new(store, "owner"), session, None).await })
 }
 
-#[allow(dead_code)]
 fn compose_is_send<'a>(store: &'a StoreHandle, request: &'a ComposeRequest) -> SendFuture<'a, JsonMap> {
     Box::pin(
         async move { compose_action_sequence(&AuthoritySequences::new(store, "owner"), request, true).await },
     )
 }
 
-#[allow(dead_code)]
 fn execute_is_send<'a>(store: &'a StoreHandle, request: &'a ExecuteRequest) -> SendFuture<'a, JsonMap> {
     Box::pin(
         async move { execute_action_sequence(&AuthoritySequences::new(store, "owner"), request, true).await },

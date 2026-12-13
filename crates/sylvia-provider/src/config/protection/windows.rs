@@ -15,7 +15,7 @@ fn wipe(buffer: &mut [u8]) {
     std::hint::black_box(buffer);
 }
 
-#[allow(unsafe_code)]
+#[expect(unsafe_code, reason = "the platform calls this module makes through FFI")]
 mod ffi {
     use windows_sys::Win32::Foundation::LocalFree;
     use windows_sys::Win32::Security::Cryptography::{

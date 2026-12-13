@@ -297,7 +297,6 @@ fn is_int(value: &Json) -> bool {
 }
 
 /// Parse one exact playable Character File from the selected Setting package.
-#[allow(clippy::too_many_arguments)]
 pub fn parse_setting_character(
     source: &str,
     character_id: &str,
@@ -477,7 +476,10 @@ pub fn parse_setting_character(
 pub type ParticipantDraft = (String, JsonMap, JsonMap, JsonMap);
 
 /// Check authored input and calculate a complete character without saving or campaign access.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 pub fn validate_reusable_participant_draft(
     role: &str,
     summary: &str,
@@ -537,7 +539,10 @@ fn insert_bindings(
 }
 
 /// Validate and persist one immutable owner-local participant artifact.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 pub fn save_reusable_participant(
     storage_root: &Path,
     operation_id: &str,
@@ -845,7 +850,6 @@ pub fn load_reusable_participant(
 
 /// List participants compatible with one exact Setting and Ruleset schema; an incompatible record
 /// is skipped silently.
-#[allow(clippy::too_many_arguments)]
 pub fn compatible_reusable_participants(
     storage_root: &Path,
     package: &PackageLockEntry,

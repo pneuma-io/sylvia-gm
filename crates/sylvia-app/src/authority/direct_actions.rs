@@ -159,7 +159,7 @@ impl From<Failure> for ActionError {
 }
 
 /// The reads and checks before the execution, on the store thread.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
 fn prepare(
     store: &AuthorityStore,
     request: &PlayerActionRequest,
@@ -535,7 +535,7 @@ fn segment_failure(error: crate::tactical_grid::TacticalGridError) -> Failure {
 }
 
 /// A current panel declaration, binding only its advertised selection fields.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
 pub(super) fn resolve_panel_control(
     store: &AuthorityStore,
     snapshot: &CampaignSnapshot,

@@ -99,7 +99,10 @@ impl OpenAICompatProvider {
     /// `OpenAICompatProvider(base_url, api_key, model_info, retry_config, ..., default_headers)`.
     ///
     /// The arguments mirror Python's constructor, plus the SDK's environment and the transport.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     pub fn new(
         base_url: &str,
         api_key: Option<&str>,

@@ -6,7 +6,7 @@
 
 use crate::config::ConfigFailure;
 
-#[allow(unsafe_code)]
+#[expect(unsafe_code, reason = "the platform calls this module makes through FFI")]
 mod ffi {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;

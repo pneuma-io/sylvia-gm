@@ -1466,7 +1466,10 @@ impl WorkingContextProvider {
     /// The `except` clauses of `generate_stream`: a token limit before any output re-prepares
     /// with `force`; a rejected replayed thinking block strips them once; anything else (or any
     /// failure after output) is raised.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     async fn recover(
         &self,
         error: ProviderError,
