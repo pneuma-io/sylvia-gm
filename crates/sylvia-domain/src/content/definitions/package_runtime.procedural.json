@@ -107,6 +107,7 @@
      "list_push",
      "log",
      "narrate",
+     "play_effect",
      "publish",
      "random_table",
      "register_initiative_trigger",
@@ -254,6 +255,18 @@
      "contacts",
      "style",
      "target_kind"
+    ],
+    "play_effect": [
+     "scene",
+     "snapshot",
+     "recipe",
+     "source",
+     "targets",
+     "point",
+     "area",
+     "path",
+     "params",
+     "delay_ms"
     ],
     "for_each": [
      "collection",

@@ -18,7 +18,7 @@ mod session;
 
 pub use kind::QueryKind;
 pub use mutation::{mutate_spatial_scene, AdmittedSpatialMutation};
-pub use query::{admit_spatial_query, AdmittedSpatialQuery};
+pub use query::{admit_effect_area, admit_spatial_query, AdmittedSpatialQuery};
 pub use result::{admit_spatial_result, AdmittedSpatialResult};
 pub use scene::{admit_spatial_scene, AdmittedSpatialScene};
 pub use session::SpatialEngine;

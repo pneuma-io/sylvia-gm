@@ -1,0 +1,482 @@
+//! Builder's repair of a damaged saved campaign, on a copy (`docs/design/campaign-repair.md`).
+//!
+//! - Unpacking: a portable export becomes the repair folder Builder edits
+//!   ([`unpack_campaign_archive`]): `manifest.json`, one `authority/<table>.jsonl` per table with
+//!   its JSON columns nested where that is lossless, and each package's files under `packages/` to
+//!   read. The GM's private records go to a file outside the folder.
+//! - Packing: the folder back into a portable archive ([`pack_repair_folder`]), its derived
+//!   manifest fields recomputed and its package blobs taken from the original export. An unchanged
+//!   folder packs into the original archive's exact bytes.
+//! - Checking: the packed copy admitted into a disposable store and opened there as the app opens
+//!   a campaign ([`check_repair_folder`]).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
+use std::io::{Seek, Write};
+use std::path::{Path, PathBuf};
+use sylvia_base::hash::sha256_hex;
+use sylvia_base::{json, CodedError, Json};
+use sylvia_domain::package_archive::zipfile::{ZipArchive, ZipInfo, ZIP_STORED};
+use sylvia_domain::package_archive::zipfile_write::{StreamingZipWriter, ZipMember, ZipWriteError};
+use sylvia_domain::package_library::{canonical_json_bytes, validate_portable_path};
+use sylvia_store::archive_row::{remade_manifest_bytes, ArchiveMember, ArchiveRow};
+use sylvia_store::campaign_archive::{CapturedRows, PRIVATE_MEMBER_NAME, TABLES};
+use sylvia_store::{AuthorityStore, StoreHandle};
+
+const MANIFEST: &str = "manifest.json";
+const AUTHORITY: &str = "authority.jsonl";
+const BLOB_PREFIX: &str = "blobs/";
+/// Rows the unpack could not place in a table, kept in archive order and packed last.
+pub const UNSORTED_FILE: &str = "authority/unsorted.jsonl";
+const READ_CHUNK: usize = 65_536;
+
+/// A failure to read or write the repair copy itself, as opposed to a problem the check finds in
+/// its contents.
+#[derive(Debug)]
+pub enum RepairCopyError {
+    Unreadable(String),
+    Io(std::io::Error),
+}
+
+impl std::fmt::Display for RepairCopyError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unreadable(detail) => {
+                write!(f, "The campaign archive can't be read as a ZIP file: {detail}")
+            }
+            Self::Io(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl From<ZipWriteError> for RepairCopyError {
+    fn from(error: ZipWriteError) -> Self {
+        match error {
+            ZipWriteError::Io(error) => Self::Io(error),
+            ZipWriteError::Runtime(detail) => Self::Unreadable(detail.to_owned()),
+        }
+    }
+}
+
+impl From<std::io::Error> for RepairCopyError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+/// What the unpack wrote: the archive members it could not represent and whether it kept GM
+/// private records outside the folder.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UnpackedCopy {
+    pub skipped_members: Vec<String>,
+    pub private_records: bool,
+}
+
+/// What the pack wrote, and the folder files it did not use.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PackedCopy {
+    pub unused_files: Vec<String>,
+    pub missing_blobs: Vec<String>,
+}
+
+fn unreadable(error: impl std::fmt::Display) -> RepairCopyError {
+    RepairCopyError::Unreadable(error.to_string())
+}
+
+/// The whole member, read in chunks.
+fn read_member(archive: &ZipArchive<'_>, info: &ZipInfo) -> Result<Vec<u8>, RepairCopyError> {
+    let mut data = Vec::new();
+    archive
+        .read_chunks(info, READ_CHUNK, |chunk| -> Result<(), ()> {
+            data.extend_from_slice(chunk);
+            Ok(())
+        })
+        .map_err(|error| match error {
+            sylvia_domain::package_archive::zipfile::ReadError::Zip(error) => unreadable(error.message()),
+            sylvia_domain::package_archive::zipfile::ReadError::Caller(()) => unreadable("read stopped"),
+        })?;
+    Ok(data)
+}
+
+fn write_file(path: &Path, data: &[u8]) -> Result<(), RepairCopyError> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, data)?;
+    Ok(())
+}
+
+/// The text a `*_json` column holds, as nested JSON when it is an object or array that re-encodes
+/// to exactly the same bytes. A scalar stays text: `"null"` nested would read as no value at all.
+fn nested_if_lossless(text: &str) -> Option<Json> {
+    let value = json::loads(text).ok().filter(|value| value.is_object() || value.is_array())?;
+    (canonical_json_bytes(&value) == text.as_bytes()).then_some(value)
+}
+
+/// One authority line as the folder shows it: its row, and the line to write. A line that is not
+/// a canonical record of a known table stays as it was; one that names no table goes to the
+/// unsorted rows.
+fn folder_line(raw: &[u8]) -> (Option<ArchiveRow>, Vec<u8>) {
+    let Some(row) = ArchiveRow::parse_line(raw) else { return (None, raw.to_vec()) };
+    if row.line() != raw {
+        return (Some(row), raw.to_vec());
+    }
+    let nested = row.clone().map_columns(|column, value| match &value {
+        Json::String(text) if column.ends_with("_json") => nested_if_lossless(text).unwrap_or(value),
+        _ => value,
+    });
+    let line = nested.line();
+    (Some(row), line)
+}
+
+/// The `package_manifest_files` columns that place a package file in the folder.
+#[derive(serde::Deserialize)]
+struct ManifestFileRow {
+    package_id: String,
+    version: String,
+    portable_path: String,
+    blob_sha256: String,
+}
+
+/// The `package_blobs` column the pack needs.
+#[derive(serde::Deserialize)]
+struct BlobRow {
+    blob_sha256: String,
+}
+
+/// Export `archive` into `folder` for Builder, and the GM's private records into `private_out`.
+pub fn unpack_campaign_archive(
+    archive: &Path,
+    folder: &Path,
+    private_out: &Path,
+) -> Result<UnpackedCopy, RepairCopyError> {
+    let file = File::open(archive)?;
+    let zip = ZipArchive::open_file(&file).map_err(|error| unreadable(error.message()))?;
+    let mut copy = UnpackedCopy::default();
+    let mut blobs: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    let mut authority = None;
+    for info in zip.infos() {
+        let name = info.filename.as_str();
+        if name == MANIFEST {
+            write_file(&folder.join(MANIFEST), &read_member(&zip, info)?)?;
+        } else if name == AUTHORITY {
+            authority = Some(read_member(&zip, info)?);
+        } else if name == PRIVATE_MEMBER_NAME {
+            write_file(private_out, &read_member(&zip, info)?)?;
+            copy.private_records = true;
+        } else if let Some(sha256) = name.strip_prefix(BLOB_PREFIX).filter(|sha| is_hex64(sha)) {
+            blobs.insert(sha256.to_owned(), read_member(&zip, info)?);
+        } else {
+            copy.skipped_members.push(name.to_owned());
+        }
+    }
+    let mut tables: BTreeMap<&str, Vec<u8>> = BTreeMap::new();
+    let mut unsorted = Vec::new();
+    let mut files: Vec<ManifestFileRow> = Vec::new();
+    if let Some(authority) = authority {
+        for raw in authority.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
+            let (row, line) = folder_line(raw);
+            let table = row.as_ref().map(|row| row.table().name);
+            if let Some(file) = row
+                .filter(|row| row.table().name == "package_manifest_files")
+                .and_then(|row| serde_json::from_value(row.to_value()).ok())
+            {
+                files.push(file);
+            }
+            let target = match table {
+                Some(table) => tables.entry(table).or_default(),
+                None => &mut unsorted,
+            };
+            target.extend_from_slice(&line);
+            target.push(b'\n');
+        }
+    }
+    for (table, lines) in &tables {
+        write_file(&folder.join("authority").join(format!("{table}.jsonl")), lines)?;
+    }
+    if !unsorted.is_empty() {
+        write_file(&folder.join(UNSORTED_FILE), &unsorted)?;
+    }
+    for row in &files {
+        let (Ok(path), Some(data)) =
+            (validate_portable_path(&row.portable_path), blobs.get(&row.blob_sha256))
+        else {
+            continue;
+        };
+        let package = format!("{}@{}", row.package_id, row.version);
+        if validate_portable_path(&package).is_err() {
+            continue;
+        }
+        let target =
+            path.split('/').fold(folder.join("packages").join(package), |path, part| path.join(part));
+        write_file(&target, data)?;
+    }
+    Ok(copy)
+}
+
+fn is_hex64(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// One folder line as the archive holds it: nested JSON columns encoded back into their text. A
+/// line with nothing nested, or that does not parse, is kept byte for byte.
+fn archive_line(raw: &[u8]) -> (Option<ArchiveRow>, Vec<u8>) {
+    let Some(row) = ArchiveRow::parse_line(raw) else { return (None, raw.to_vec()) };
+    let nested =
+        |column: &str, value: &Json| column.ends_with("_json") && (value.is_object() || value.is_array());
+    if !row.columns().any(|(column, value)| nested(column, value)) {
+        return (Some(row), raw.to_vec());
+    }
+    let encoded = row.map_columns(|column, value| {
+        if nested(column, &value) {
+            Json::String(String::from_utf8(canonical_json_bytes(&value)).expect("JSON is UTF-8"))
+        } else {
+            value
+        }
+    });
+    let line = encoded.line();
+    (Some(encoded), line)
+}
+
+fn member(name: &str) -> ZipMember {
+    ZipMember {
+        filename: name.to_owned(),
+        date_time: (1980, 1, 1, 0, 0, 0),
+        compress_type: ZIP_STORED,
+        create_system: 3,
+        external_attr: 0o100600 << 16,
+    }
+}
+
+fn write_member<W: Write + Seek>(
+    zip: &mut StreamingZipWriter<W>,
+    name: &str,
+    data: &[u8],
+    members: &mut Vec<ArchiveMember>,
+) -> Result<(), RepairCopyError> {
+    let mut writer = zip.open_member(member(name), data.len() as u64)?;
+    writer.write(data)?;
+    writer.close()?;
+    members.push(ArchiveMember {
+        name: name.to_owned(),
+        byte_count: data.len() as i64,
+        sha256: sha256_hex(data),
+    });
+    Ok(())
+}
+
+/// The folder's files the pack does not read: anything outside `manifest.json`, the table files
+/// and `packages/`.
+fn unused_files(folder: &Path) -> Result<Vec<String>, RepairCopyError> {
+    let known: BTreeSet<String> = TABLES
+        .iter()
+        .map(|table| format!("authority/{}.jsonl", table.name))
+        .chain([MANIFEST.to_owned(), UNSORTED_FILE.to_owned()])
+        .collect();
+    let mut unused = Vec::new();
+    let mut pending = vec![folder.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        for entry in std::fs::read_dir(&directory)? {
+            let path = entry?.path();
+            let relative = path
+                .strip_prefix(folder)
+                .map(|relative| {
+                    relative
+                        .components()
+                        .map(|part| part.as_os_str().to_string_lossy())
+                        .collect::<Vec<_>>()
+                        .join("/")
+                })
+                .unwrap_or_default();
+            if relative == "packages" {
+                continue;
+            }
+            if path.is_dir() {
+                pending.push(path);
+            } else if !known.contains(&relative) {
+                unused.push(relative);
+            }
+        }
+    }
+    unused.sort();
+    Ok(unused)
+}
+
+/// Pack `folder` into a portable archive at `target`. Blobs come from `original`, the export the
+/// folder was made from; the GM's private records from `private_records` when it exists. The
+/// manifest is `manifest.json` with its counts, closure index, members and format version
+/// recomputed.
+pub fn pack_repair_folder(
+    folder: &Path,
+    original: &Path,
+    private_records: &Path,
+    target: &Path,
+) -> Result<PackedCopy, RepairCopyError> {
+    let mut packed = PackedCopy { unused_files: unused_files(folder)?, ..PackedCopy::default() };
+    let mut authority = Vec::new();
+    let mut rows = Vec::new();
+    let files = TABLES
+        .iter()
+        .map(|table| format!("authority/{}.jsonl", table.name))
+        .chain([UNSORTED_FILE.to_owned()]);
+    for file in files {
+        let path = file.split('/').fold(folder.to_path_buf(), |path, part| path.join(part));
+        let data = match std::fs::read(&path) {
+            Ok(data) => data,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.into()),
+        };
+        for raw in data.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
+            let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
+            let (parsed, line) = archive_line(raw);
+            rows.extend(parsed);
+            authority.extend_from_slice(&line);
+            authority.push(b'\n');
+        }
+    }
+    let blob_rows: Vec<BlobRow> = rows
+        .iter()
+        .filter(|row| row.table().name == "package_blobs")
+        .filter_map(|row| serde_json::from_value(row.to_value()).ok())
+        .collect();
+    let rows = CapturedRows::from_rows(rows);
+    let source = File::open(original)?;
+    let zip = ZipArchive::open_file(&source).map_err(|error| unreadable(error.message()))?;
+    let blob =
+        |sha256: &str| zip.infos().iter().find(|info| info.filename == format!("{BLOB_PREFIX}{sha256}"));
+    let mut output = File::create(target)?;
+    let mut writer = StreamingZipWriter::new(&mut output)?;
+    let mut members = Vec::new();
+    write_member(&mut writer, AUTHORITY, &authority, &mut members)?;
+    for BlobRow { blob_sha256 } in &blob_rows {
+        let sha256 = blob_sha256.as_str();
+        match blob(sha256) {
+            Some(info) => {
+                let data = read_member(&zip, info)?;
+                write_member(&mut writer, &format!("{BLOB_PREFIX}{sha256}"), &data, &mut members)?;
+            }
+            None => packed.missing_blobs.push(sha256.to_owned()),
+        }
+    }
+    let private = private_records.is_file();
+    if private {
+        write_member(&mut writer, PRIVATE_MEMBER_NAME, &std::fs::read(private_records)?, &mut members)?;
+    }
+    let base = std::fs::read(folder.join(MANIFEST))
+        .ok()
+        .and_then(|data| json::loads(&String::from_utf8_lossy(&data)).ok())
+        .unwrap_or(Json::Null);
+    let encoded = remade_manifest_bytes(&base, &rows, &members);
+    let mut ignored = Vec::new();
+    write_member(&mut writer, MANIFEST, &encoded, &mut ignored)?;
+    writer.finish()?;
+    output.flush()?;
+    Ok(packed)
+}
+
+/// Which part of the check a problem came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckStage {
+    /// Reading the folder back into an archive.
+    Pack,
+    /// The archive's admission, as importing a campaign file runs it.
+    Admission,
+    /// Opening the admitted campaign as the app does.
+    Open,
+}
+
+/// One problem the check found.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RepairProblem {
+    pub stage: CheckStage,
+    pub code: String,
+    pub message: String,
+    pub diagnostics: Vec<Json>,
+}
+
+/// The check's verdict: no problems means the copy can be used.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct RepairCheck {
+    pub problems: Vec<RepairProblem>,
+}
+
+impl RepairCheck {
+    pub fn passes(&self) -> bool {
+        self.problems.is_empty()
+    }
+}
+
+fn problem(stage: CheckStage, error: CodedError) -> RepairProblem {
+    RepairProblem { stage, code: error.code, message: error.message, diagnostics: error.diagnostics }
+}
+
+fn coded(error: sylvia_store::StoreError) -> CodedError {
+    match error {
+        sylvia_store::StoreError::Coded(coded) => coded,
+        other => CodedError::new("internal_error", other.to_string()),
+    }
+}
+
+/// Pack `folder`, admit the archive into a disposable store under `scratch` and open it there
+/// the way the app opens a campaign. `scratch` is emptied first and removed afterwards.
+pub async fn check_repair_folder(
+    folder: &Path,
+    original: &Path,
+    private_records: &Path,
+    scratch: &Path,
+) -> Result<RepairCheck, RepairCopyError> {
+    if scratch.exists() {
+        std::fs::remove_dir_all(scratch)?;
+    }
+    std::fs::create_dir_all(scratch)?;
+    let archive = scratch.join("repair.sylvia-gm-campaign");
+    let packed = pack_repair_folder(folder, original, private_records, &archive)?;
+    let mut check = RepairCheck::default();
+    for file in &packed.unused_files {
+        check.problems.push(RepairProblem {
+            stage: CheckStage::Pack,
+            code: "repair_file_unused".into(),
+            message: format!("{file} isn't part of the campaign's portable form, so the check didn't use it"),
+            diagnostics: Vec::new(),
+        });
+    }
+    for sha256 in &packed.missing_blobs {
+        check.problems.push(RepairProblem {
+            stage: CheckStage::Pack,
+            code: "repair_blob_missing".into(),
+            message: format!("package_blobs names {sha256}, which the original export doesn't hold"),
+            diagnostics: Vec::new(),
+        });
+    }
+    let database: PathBuf = scratch.join("authority.sqlite3");
+    let opened = database.clone();
+    let (store, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&opened, None))
+            .map_err(unreadable)?;
+    let result = open_checks(&store, &archive).await;
+    drop(store);
+    thread.join();
+    std::fs::remove_dir_all(scratch)?;
+    if let Err(found) = result {
+        check.problems.push(found);
+    }
+    Ok(check)
+}
+
+/// Admission, then the desktop snapshot, the player view and the tool catalog.
+async fn open_checks(store: &StoreHandle, archive: &Path) -> Result<(), RepairProblem> {
+    let recovered = crate::authority::portable::recover_campaign(store, "campaign-repair-check", archive)
+        .await
+        .map_err(|error| problem(CheckStage::Admission, coded(error)))?;
+    let campaign_id = recovered.campaign_id;
+    crate::authority::snapshots::desktop_snapshot(store, &campaign_id, false)
+        .await
+        .map_err(|error| problem(CheckStage::Open, coded(error)))?;
+    crate::authority::player_projection::player_projection(store, &campaign_id)
+        .await
+        .map_err(|error| problem(CheckStage::Open, error.into_coded()))?;
+    crate::authority::content_reads::catalog(store, &campaign_id, false)
+        .await
+        .map_err(|error| problem(CheckStage::Open, coded(error)))?;
+    Ok(())
+}

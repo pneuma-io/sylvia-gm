@@ -5,6 +5,7 @@
 pub mod aoe;
 pub mod bridge;
 pub mod context;
+pub mod effect_events;
 pub mod effects;
 pub mod error;
 pub mod handlers;

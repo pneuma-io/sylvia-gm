@@ -57,6 +57,10 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
             "target_kind",
         ],
     ),
+    (
+        "play_effect",
+        &["scene", "snapshot", "recipe", "source", "targets", "point", "area", "path", "params", "delay_ms"],
+    ),
     ("for_each", &["collection", "as", "do"]),
     ("sort", &["collection", "by", "direction"]),
     ("apply_ability_damage", &["target", "ability", "amount"]),
@@ -118,6 +122,7 @@ pub const NEUTRAL_EFFECT_HANDLERS: &[&str] = &[
     "list_push",
     "log",
     "narrate",
+    "play_effect",
     "publish",
     "random_table",
     "register_initiative_trigger",
