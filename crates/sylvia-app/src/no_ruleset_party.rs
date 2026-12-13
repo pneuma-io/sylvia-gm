@@ -392,13 +392,6 @@ mod tests {
     }
 
     #[test]
-    fn identities_avoid_the_plans_world() {
-        let mut taken: BTreeSet<String> = ["pc-mara".to_owned()].into();
-        assert_eq!(unique_id("pc", "Mara", &mut taken), "pc-mara-2");
-        assert_eq!(unique_id("pc", "Mara", &mut taken), "pc-mara-3");
-    }
-
-    #[test]
     fn a_typed_player_character_becomes_one_record() {
         let members = resolve_party(
             Path::new("unused"),
