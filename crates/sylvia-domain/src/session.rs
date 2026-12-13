@@ -4,11 +4,13 @@
 //! order and fails with the first message. Plain records keep public fields. Every error is a
 //! `ValueError` (or the `TypeError` of `owned_payload`).
 
+use crate::admin_override::{AdminOverrideEntry, OverrideOutcome};
 use crate::authority::{
     canonical_payload_is_safe, owned_payload, str_enum, validate_authority_identity, WriterRole,
 };
 use crate::error::{DomainError, DomainResult};
 use crate::model_capability::ModelGuidanceDecision;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, text, Json, JsonMap};
@@ -74,10 +76,82 @@ str_enum! {
         CreationSubflowReturn = "creation_subflow_return",
         GmTurnActivity = "gm_turn_activity",
         ImportRepairContext = "import_repair_context",
+        LabelledEntry = "labelled_entry",
         PlayerActionResponse = "player_action_response",
         PlayerActionResponseRetry = "player_action_response_retry",
         ProviderMechanicsActionContract = "provider_mechanics_action_contract",
         SessionAttemptTerminal = "session_attempt_terminal",
+    }
+}
+
+/// An entry in a campaign's history for something that happened outside normal play, stored as
+/// an `evidence` session message whose content kind is `labelled_entry`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "label", rename_all = "snake_case")]
+pub enum LabelledEntry {
+    AdminOverride(AdminOverrideEntry),
+    BuilderRepair(BuilderRepairEntry),
+}
+
+/// A saved campaign repaired by Builder on a copy.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BuilderRepairEntry {
+    pub summary: String,
+    pub backup_id: String,
+    pub changed_files: Vec<String>,
+}
+
+/// The session message content: `{"kind": "labelled_entry", "label": ..., ...}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LabelledEntryContent {
+    pub kind: LabelledEntryKind,
+    #[serde(flatten)]
+    pub entry: LabelledEntry,
+}
+
+/// The one content kind a labelled entry carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LabelledEntryKind {
+    LabelledEntry,
+}
+
+impl LabelledEntryContent {
+    pub fn new(entry: LabelledEntry) -> Self {
+        Self { kind: LabelledEntryKind::LabelledEntry, entry }
+    }
+
+    /// The saved content, if `content` is a labelled entry.
+    pub fn read(content: &Json) -> Option<Self> {
+        serde_json::from_value(content.clone()).ok()
+    }
+
+    pub fn to_json(&self) -> Json {
+        serde_json::to_value(self).expect("a labelled entry serialises")
+    }
+}
+
+impl LabelledEntry {
+    /// The entry as one plain line, the form the GM and a text export read.
+    pub fn line(&self) -> String {
+        match self {
+            Self::AdminOverride(entry) => {
+                let changes = entry.changes.iter().map(|change| change.text.as_str()).collect::<Vec<_>>();
+                let what = match entry.outcome {
+                    OverrideOutcome::Applied => changes.join("; "),
+                    OverrideOutcome::Refused => format!(
+                        "refused, nothing changed ({})",
+                        entry.refusal.as_deref().unwrap_or("invalid change")
+                    ),
+                };
+                format!(
+                    "GM admin override ({}): {what}. Reason: {}",
+                    entry.reason_kind.label().to_lowercase(),
+                    entry.reason
+                )
+            }
+            Self::BuilderRepair(entry) => format!("Repaired with Builder: {}", entry.summary),
+        }
     }
 }
 

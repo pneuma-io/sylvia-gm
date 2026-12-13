@@ -29,6 +29,7 @@
 
 #![warn(unreachable_pub)]
 
+pub mod admin_override;
 pub mod authority;
 pub mod campaign_ending;
 pub mod campaign_plan;

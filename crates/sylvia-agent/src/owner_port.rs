@@ -208,6 +208,31 @@ pub trait TurnOwner: OpeningReads {
         turn_id: Option<&'a str>,
     ) -> BoxFuture<'a, Result<JsonMap, AuthorityFailure>>;
 
+    /// Whether this owner offers the GM admin override (`gm_admin_override`) on every GM
+    /// session's tool list. The application owner always does; an owner without it (0.4.1's, in
+    /// the parity vectors) does not.
+    fn offers_admin_override(&self) -> bool {
+        false
+    }
+
+    /// One GM admin override applied, or refused with its refused card saved
+    /// (`gm_admin_override`). An owner without overrides refuses every call.
+    fn admin_override<'a>(
+        &'a self,
+        session_id: &'a str,
+        call_id: &'a str,
+        arguments: sylvia_domain::admin_override::AdminOverride,
+    ) -> BoxFuture<'a, Result<sylvia_domain::admin_override::AdminOverrideEntry, AuthorityFailure>> {
+        let _ = (session_id, call_id, arguments);
+        Box::pin(async {
+            Err(AuthorityFailure::Domain(DomainError::command_rejected_with(
+                "Admin overrides are unavailable",
+                "admin_override_unavailable",
+                Vec::new(),
+            )))
+        })
+    }
+
     /// The arguments as the MCP request gave them (the owner checks their types itself).
     fn search_campaign_knowledge<'a>(
         &'a self,

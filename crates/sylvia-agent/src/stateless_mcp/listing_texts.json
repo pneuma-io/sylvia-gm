@@ -442,5 +442,76 @@
    }
   },
   "fixed_plan_item_description": "Exact private Campaign Plan item identity from the current choices record."
+ },
+ "admin_override": {
+  "name": "gm_admin_override",
+  "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "reason_kind": {
+     "type": "string",
+     "enum": [
+      "player_request",
+      "correction"
+     ]
+    },
+    "reason": {
+     "type": "string",
+     "description": "Why, in one sentence the player reads."
+    },
+    "change": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "type": "string",
+       "enum": [
+        "set",
+        "reverse_turns"
+       ]
+      },
+      "values": {
+       "type": "array",
+       "description": "For set: every value to change, checked together.",
+       "items": {
+        "type": "object",
+        "properties": {
+         "path": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "value_json": {
+          "type": "string",
+          "description": "The new value as JSON: 9999, true, \"rope\"."
+         }
+        },
+        "required": [
+         "path",
+         "value_json"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "turns": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "For reverse_turns: how many player turns to undo."
+      }
+     },
+     "required": [
+      "kind"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "reason_kind",
+    "reason",
+    "change"
+   ],
+   "additionalProperties": false
+  }
  }
 }
