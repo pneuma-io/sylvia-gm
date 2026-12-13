@@ -20,7 +20,7 @@ function harness() {
   context.setTimeout ||= setTimeout;
   context.clearTimeout ||= clearTimeout;
   context.window.innerWidth = 1400;
-  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'], expose: {
+  runFrontend(context, { scripts: ['panel-workspace.js', 'effect-components.js', 'effect-playback.js', 'panel-host.js'], expose: {
     previewTest: ['state', 'renderTacticalGridPanel', 'panelActionCheckKey', 'updateTacticalSelection',
       'tacticalTargetSelection', 'tacticalPreviewMarkup', 'refreshPanelActionChecks', 'panelMarkup'] } });
   return context.window.previewTest;

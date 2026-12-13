@@ -6,7 +6,7 @@
   /**
    * @typedef {{ campaign_id: string, session_id: string, generation: string }} PanelContext
    * @typedef {{ presentation_sequence: number, playback_sequence: number }} EffectsSequence
-   * Shot effects waiting for every panel window that draws them; preparePendingEffects fills in the sequences and
+   * Effects waiting for every panel window that draws them; preparePendingEffects fills in the sequences and
    * window sets before anything reads them.
    * @typedef {{ context: PanelContext, revision: number, records: JsonRecord[], start: () => void, playback: number,
    *   workspace: number, required: Set<string>, ready: Set<string> }} PendingEffects
@@ -37,7 +37,7 @@
    */
   function create({ state, renderPanel, render, dispatch, selection, busy, status, visible = () => true }) {
     const store = window.SylviaPanelWorkspace.createStore(localStorage);
-    const effects = window.SylviaShotPlayback.create({ storage: localStorage });
+    const effects = window.SylviaEffectPlayback.create({ storage: localStorage });
     const child = window.__sylviaPanelContext || null;
     /** @type {Map<string, { resolve: (value: unknown) => void, reject: (reason: unknown) => void, timer: ReturnType<typeof setTimeout> }>} */
     const pending = new Map();
@@ -276,7 +276,7 @@
         layout = store.change({ type: 'inspection', value: state.characterInspection });
       }
       return {
-        projection: { ...state.panelProjection, shot_effects: [] },
+        projection: { ...state.panelProjection, effects: [] },
         layout,
         effects: effects.snapshot(),
         busy: busy(),
@@ -294,8 +294,8 @@
       if (browserWindows()) return new Set();
       const mapIds = new Set(
         records
-          .flatMap((record) => (Array.isArray(record?.shots) ? record.shots : []))
-          .map((shot) => shot?.map_id)
+          .flatMap((record) => (Array.isArray(record?.effects) ? record.effects : []))
+          .map((effect) => effect?.map_id)
           .filter((id) => typeof id === 'string' && id),
       );
       const surfaces = state.panelProjection?.surfaces || [];
@@ -345,7 +345,7 @@
           },
         }).catch(status);
       }
-      if (timedOut) status('A panel window was not ready for shot effects.');
+      if (timedOut) status('A panel window was not ready for effects.');
     }
 
     /** @param {PendingEffects} pendingEffect */
@@ -464,7 +464,7 @@
           loading: phase,
           actions: [],
         })),
-        shot_effects: [],
+        effects: [],
       };
     }
 
@@ -547,7 +547,7 @@
       )
         return false;
       const captured = { ...context };
-      const records = Array.isArray(projection.shot_effects) ? projection.shot_effects : [];
+      const records = Array.isArray(projection.effects) ? projection.effects : [];
       if (pendingEffects && sameContext(pendingEffects.context)) {
         const actions = new Map(pendingEffects.records.map((record) => [record?.action_id, record]));
         records.forEach((record) => actions.set(record?.action_id, record));
@@ -659,7 +659,7 @@
         effects.ingest(
           context.generation,
           pendingEffects.revision,
-          pendingEffects.records.map((record) => ({ ...record, shots: [] })),
+          pendingEffects.records.map((record) => ({ ...record, effects: [] })),
         );
       }
       pendingEffects = null;

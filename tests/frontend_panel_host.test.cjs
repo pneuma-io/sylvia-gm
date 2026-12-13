@@ -75,7 +75,7 @@ function renderer(bus, id, state, storage, context, options = {}) {
     crypto: webcrypto, CSS: {escape: value => String(value)}, Date: { now: () => clock.now },
     setTimeout: options.setTimeout || setTimeout, clearTimeout: options.clearTimeout || clearTimeout,
   };
-  for (const name of ['host-commands.js', 'panel-workspace.js', 'shot-playback.js', 'panel-host.js']) {
+  for (const name of ['host-commands.js', 'panel-workspace.js', 'effect-components.js', 'effect-playback.js', 'panel-host.js']) {
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend', name), 'utf8'), sandbox);
   }
   if (options.frontendTheme) {
@@ -182,20 +182,22 @@ function applyPreference(host, action) {
   click();
 }
 
-function burstRecord(revision = 3) {
+// Five missed rounds: each plays as a muzzle flash and a tracer.
+function burstRecord(revision = 3, delay = 0) {
   const shots = Array.from({ length: 5 }, (_, index) => ({
-    map_id: 'floor', origin: [1, 1, 1], destination: [4, 1, 1], delay_ms: index * 80,
+    map_id: 'floor', origin: [1, 1, 1], destination: [4, 1, 1], delay_ms: delay + index * 80,
     miss: true, contacts: [], style: {
       color: '#FFFFFF', width: 2, travel_ms: 90, impact_ms: 100, fire_sound: null, cues: {},
     },
   }));
-  return { action_id: `inline-shot-${revision}`, revision, shots, unavailable: false };
+  return shotRecord(`inline-shot-${revision}`, revision, shots);
 }
 
 
 
 const { createStore } = require('../src-tauri/frontend/panel-workspace.js');
 const { runFrontend } = require('./frontend_sources.cjs');
+const { shotRecord } = require('./frontend_effect_instances.cjs');
 const copy = value => JSON.parse(JSON.stringify(value));
 const panels = tree => !tree ? [] : tree.kind === 'tabs' ? Array.from(tree.panels)
   : [...panels(tree.first), ...panels(tree.second)];
@@ -382,18 +384,16 @@ test('dragging within the workspace reorders inline; an outside or cancelled rel
   assertInline(main, bus); main.host.leave();
 });
 
-test('inline shot playback starts after replacement paint without waiting for a detached renderer', async () => {
+test('inline effect playback starts after replacement paint without waiting for a detached renderer', async () => {
   const frames = [], clock = { now: 1000 }, bus = transport();
   const main = renderer(bus, 'main', state(), new Map(), null, {
     clock, renderCost: 1800, requestAnimationFrame: callback => frames.push(callback) });
   await main.host.init(); main.render();
   while (frames.length) frames.shift()(); await flush();
-  const record = burstRecord();
-  record.shots.forEach(shot => { shot.delay_ms += 10000; });
-  main.render({ ...main.state.panelProjection, revision: 3, shot_effects: [record] });
+  main.render({ ...main.state.panelProjection, revision: 3, effects: [burstRecord(3, 10000)] });
   assert.equal(main.host.effects.snapshot().active.length, 0, 'replacement has not painted');
   while (frames.length) frames.shift()(); await flush();
-  assert.equal(main.host.effects.snapshot().active.length, 5);
+  assert.equal(main.host.effects.snapshot().active.length, 10);
   assert.equal(main.host.effects.snapshot().active[0].start_ms, clock.now + 10000);
   const start = main.host.effects.snapshot().active[0].start_ms;
   main.host.changed({ type: 'move', panelId: 'party', destination: {
@@ -409,12 +409,12 @@ test('inline shot playback starts after replacement paint without waiting for a 
 test('historical and empty projections advance inline effects without replaying a backlog', async () => {
   const bus = transport(), main = renderer(bus, 'main', state(), new Map());
   await main.host.init();
-  main.render({ ...main.state.panelProjection, revision: 4, shot_effects: [burstRecord(3)] });
+  main.render({ ...main.state.panelProjection, revision: 4, effects: [burstRecord(3)] });
   assert.equal(main.host.effectRevision(), 4); assert.equal(main.host.effects.snapshot().active.length, 0);
-  main.render({ ...main.state.panelProjection, revision: 5, shot_effects: [] });
+  main.render({ ...main.state.panelProjection, revision: 5, effects: [] });
   assert.equal(main.host.effectRevision(), 5); assert.equal(main.host.effects.snapshot().active.length, 0);
-  main.render({ ...main.state.panelProjection, revision: 6, shot_effects: [burstRecord(6)] });
-  assert.equal(main.host.effects.snapshot().active.length, 5);
+  main.render({ ...main.state.panelProjection, revision: 6, effects: [burstRecord(6)] });
+  assert.equal(main.host.effects.snapshot().active.length, 10);
   const start = main.host.effects.snapshot().active[0].start_ms;
   main.render({ ...main.state.panelProjection, presentation_key: 'queue:changed' });
   assert.equal(main.host.effects.snapshot().active[0].start_ms, start);

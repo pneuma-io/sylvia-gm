@@ -205,7 +205,7 @@ function harness(stepIds = ['participants'], storage = null) {
   context.setTimeout ||= setTimeout;
   context.clearTimeout ||= clearTimeout;
   context.window.innerWidth = 1400;
-  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'], expose: { partyTest: [
+  runFrontend(context, { scripts: ['panel-workspace.js', 'effect-components.js', 'effect-playback.js', 'panel-host.js'], expose: { partyTest: [
     'state', 'createHostBridge', 'refreshCampaignPartyOptions', 'campaignPartyOptionsReady',
     'campaignPartySelectionProblem', 'updateCampaignPartyActionAvailability',
     'showConstructionPanel', 'toolPresentation', 'toolResultMarkup', 'wireBuilderResultActions',

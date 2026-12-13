@@ -21,7 +21,7 @@ async function shell(browser, pageName, withPolicy) {
     if (url.origin !== 'https://sylvia-security.test') return route.abort();
     const name = url.pathname.slice(1);
     if (!['app.html', 'panel.html', 'audit.html', ...APP_PARTS, 'audit.js', 'app.css', 'audit.css',
-      'panel-host.js', 'panel-workspace.js', 'shot-playback.js', 'campaign-plan-browser.js',
+      'panel-host.js', 'panel-workspace.js', 'effect-components.js', 'effect-playback.js', 'campaign-plan-browser.js',
       'assets/sylvia-portrait.png'].includes(name)) return route.abort();
     const body = frontendFile(name, { init: false, expose: { securityTest: ['state', 'renderNarrationMarkdown',
       'rulesetCardMarkup', 'panelMarkup', 'renderProviderValidation', 'renderAdminAuditTraces',

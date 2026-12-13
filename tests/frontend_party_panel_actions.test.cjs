@@ -82,7 +82,7 @@ function harness(playerControl, surface = partySurface()) {
   context.setTimeout ||= setTimeout;
   context.clearTimeout ||= clearTimeout;
   context.window.innerWidth = 1400;
-  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js', 'piece-table.js'],
+  runFrontend(context, { scripts: ['panel-workspace.js', 'effect-components.js', 'effect-playback.js', 'panel-host.js', 'piece-table.js'],
     expose: { partyTest: ['state', 'ensureSessionActivity', 'panelMarkup', 'tacticalSelection',
       'renderRulesetPanelProjection', 'dispatchPanelWindowRequest', 'applyPanelSelection'] },
     // The real renderRulesetPanels stays reachable as refreshPanels before the stand-in replaces it.

@@ -16,7 +16,7 @@ test('saved physical copies and authored versatile grips render and bind without
   const page = await browser.newPage();
   await page.route('https://sylvia-equipment.test/**',async route => {
    const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-   if (!['app.html','app.css',...APP_PARTS,'panel-workspace.js','shot-playback.js','panel-host.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
+   if (!['app.html','app.css',...APP_PARTS,'panel-workspace.js','effect-components.js', 'effect-playback.js','panel-host.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
    const body = frontendFile(name,{init:false,expose:{equipmentQA:['state','renderPreparedEquipment','inventoryEquipmentSelection']}});
    await route.fulfill({body,contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
   });

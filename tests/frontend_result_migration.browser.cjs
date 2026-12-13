@@ -18,7 +18,7 @@ test('migrated results, historical checks and Builder controls fit normal and na
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://sylvia-results.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-      if (!['app.html', 'app.css', ...APP_PARTS, 'panel-workspace.js', 'shot-playback.js',
+      if (!['app.html', 'app.css', ...APP_PARTS, 'panel-workspace.js', 'effect-components.js', 'effect-playback.js',
         'panel-host.js', 'assets/sylvia-portrait.png'].includes(name)) return route.abort();
       const body = frontendFile(name, { init: false, expose: { resultTest: ['wireBuilderResultActions', 'renderProjection',
         'initSidebarResize', 'wireControls'] } });

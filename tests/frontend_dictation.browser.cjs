@@ -17,7 +17,7 @@ async function withComposer(check) {
     await page.route('https://dictation.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
       const allowed = ['app.html', 'app.css', ...APP_PARTS, 'dictation.js', 'tile-table.css', 'tile-faces.js', 'tile-table.js', 'panel-workspace.js',
-        'panel-host.js', 'shot-playback.js', 'piece-table.js', 'campaign-plan-browser.js', 'assets/sylvia-portrait.png'];
+        'panel-host.js', 'effect-components.js', 'effect-playback.js', 'piece-table.js', 'campaign-plan-browser.js', 'assets/sylvia-portrait.png'];
       if (!allowed.includes(name)) return route.abort();
       const body = frontendFile(name, { init: false, expose: { dictationTest: ['state', 'wireControls',
         'refreshSessionInputAdmission', 'ensureSessionActivity', 'restoreSelectedSessionDraft',

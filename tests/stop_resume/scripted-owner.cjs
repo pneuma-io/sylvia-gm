@@ -252,7 +252,7 @@ class ScriptedOwner {
     campaign_panels: function ({ campaignId }) {
       const c = this.#byCampaign(campaignId);
       return { campaign_id: c.campaign_id, revision: c.revision, direct_actions_available: true, ruleset_id: null,
-        layout: null, player_control: null, response_action: null, shot_effects: [], surfaces: [{
+        layout: null, player_control: null, response_action: null, effects: [], surfaces: [{
           id: 'sylvia-inventory', title: 'Inventory', icon: '▣', renderer: 'generic_inventory', group: null,
           order: 30, default_size: 220, minimum_size: 120, default_placement: 'docked',
           allowed_placements: ['docked', 'floating', 'window'], actions: [], data: { characters: [] } }] };

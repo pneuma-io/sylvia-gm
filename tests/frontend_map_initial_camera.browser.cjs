@@ -13,7 +13,7 @@ test('negative-bounds empty maps focus arriving bodies and preserve user camera 
     const page = await browser.newPage({viewport: {width: 1440, height: 1100}});
     await page.route('https://sylvia-map-focus.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-      if (!['app.html',...APP_PARTS,'app.css','panel-host.js','panel-workspace.js','shot-playback.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
+      if (!['app.html',...APP_PARTS,'app.css','panel-host.js','panel-workspace.js','effect-components.js', 'effect-playback.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
       const body = frontendFile(name, {init: false, expose: {mapFocusTest: ['state', 'renderRulesetPanelProjection']}});
       await route.fulfill({body,contentType: name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
     });
@@ -23,7 +23,7 @@ test('negative-bounds empty maps focus arriving bodies and preserve user camera 
         document.getElementById('session-frame').style.display='flex';
         const api=window.mapFocusTest;
         Object.assign(api.state,{activeCampaignId:'negative-bounds',activeSessionId:'map-session',activeSessionRole:'dm',activeSnapshot:{revision:1},view:'session'});
-        window.mapFocusProjection={campaign_id:'negative-bounds',ruleset_id:'map-focus',revision:1,shot_effects:[],
+        window.mapFocusProjection={campaign_id:'negative-bounds',ruleset_id:'map-focus',revision:1,effects:[],
           player_control:{available:false,actors:[]},surfaces:[{id:'map',title:'Map',renderer:'coordinate_map',minimum_size:320,default_size:620,
             actions:[],data:{map_revision:1,map:{id:'negative-scene',bounds:{min:[-100,-100,-100],max:[100,100,100]},grid:{cell_size:5,unit:'ft',origin:[-100,-100]}},
               selection:{},geometry:[],terrain:[],zones:[],objectives:[],entities:populated?[{id:'hero',position:[0,0,0],height:6,footprint:{kind:'box',half_extents:[1,1]},display:{label:'Hero'}},{id:'guard',position:[5,0,0],height:6,footprint:{kind:'box',half_extents:[1,1]},display:{label:'Guard'}}]:[]}}]};
@@ -64,7 +64,7 @@ test(`zoom preserves the chosen world centre and visible bodies (${renderer})`, 
     const page = await browser.newPage({viewport: {width: 1402, height: 932}});
     await page.route('https://sylvia-map-zoom.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-      if (!['app.html',...APP_PARTS,'app.css','panel-host.js','panel-workspace.js','shot-playback.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
+      if (!['app.html',...APP_PARTS,'app.css','panel-host.js','panel-workspace.js','effect-components.js', 'effect-playback.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
       const body = frontendFile(name, {init: false, expose: {mapZoomTest: ['state', 'renderRulesetPanelProjection']}});
       await route.fulfill({body,contentType: name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
     });
@@ -74,7 +74,7 @@ test(`zoom preserves the chosen world centre and visible bodies (${renderer})`, 
       document.getElementById('session-frame').style.display='flex';
       const api=window.mapZoomTest;
       Object.assign(api.state,{activeCampaignId:'zoom-camera',activeSessionId:'zoom-session',activeSessionRole:'dm',activeSnapshot:{revision:1},view:'session'});
-      api.renderRulesetPanelProjection({campaign_id:'zoom-camera',ruleset_id:'zoom-camera',revision:1,shot_effects:[],
+      api.renderRulesetPanelProjection({campaign_id:'zoom-camera',ruleset_id:'zoom-camera',revision:1,effects:[],
         player_control:{available:false,actors:[]},surfaces:[{id:'map',title:'Map',renderer,minimum_size:320,default_size:620,
           actions:[],data:{map_revision:1,map:{id:'negative-scene',bounds:{min:[-100,-100,-5],max:[100,100,5]},
             grid:{cell_size:5,unit:'ft',origin:[-100,-100]}},selection:{},geometry:[],terrain:[],zones:[],objectives:[],

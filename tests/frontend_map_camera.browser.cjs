@@ -15,7 +15,7 @@ test(`${pageName}: tactical camera survives pending and settled action previews`
     await page.route('**/*', async route => {
       const name = new URL(route.request().url()).pathname.slice(1);
       if (!['app.html', 'panel.html', ...APP_PARTS, 'app.css', 'panel-workspace.js', 'panel-host.js',
-        'shot-playback.js', 'campaign-plan-browser.js', 'assets/sylvia-portrait.png'].includes(name)) return route.abort();
+        'effect-components.js', 'effect-playback.js', 'campaign-plan-browser.js', 'assets/sylvia-portrait.png'].includes(name)) return route.abort();
       const body = frontendFile(name, { init: false, expose: { cameraTest: ['state', 'renderRulesetPanelProjection',
         'updateTacticalSelection', 'tacticalTargetSelection'] } });
       await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
@@ -38,7 +38,7 @@ test(`${pageName}: tactical camera survives pending and settled action previews`
         actions: [{ id: 'fire', label: 'Fire', available: true, checks_required: true,
           map_preview_enabled: true, bindings: { attacker: 'actor', target: 'target', aim_point: 'aim_point' } }] };
       const projection = { campaign_id: 'camera-test', ruleset_id: 'camera-test', revision: 1,
-        shot_effects: [], surfaces: [map], player_control: { available: true, actors: [{ id: 'hero', name: 'Hero' }] } };
+        effects: [], surfaces: [map], player_control: { available: true, actors: [{ id: 'hero', name: 'Hero' }] } };
       Object.assign(api.state, { activeCampaignId: 'camera-test', activeSessionId: 'camera-session',
         activeSessionRole: 'dm', activeSnapshot: { revision: 1 }, view: 'session' });
       window.previewReplies = [];

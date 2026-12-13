@@ -17,7 +17,7 @@ test('composer and sidebar controls remain usable in the shipped shell', { timeo
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://sylvia-shell.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-      if (!['app.html', 'app.css', ...APP_PARTS, 'tutorials.js', 'tutorials.css', 'panel-workspace.js', 'shot-playback.js',
+      if (!['app.html', 'app.css', ...APP_PARTS, 'tutorials.js', 'tutorials.css', 'panel-workspace.js', 'effect-components.js', 'effect-playback.js',
         'panel-host.js', 'assets/sylvia-portrait.png'].includes(name)) return route.abort();
       const body = frontendFile(name, { init: false, expose: { shellTest: ['state', 'wireControls', 'initSidebarResize',
         'renderSessionModelState', 'renderSidebarState', 'refreshSessionInputAdmission', 'ensureSessionActivity',

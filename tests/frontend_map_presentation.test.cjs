@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { webcrypto } = require('node:crypto');
 const { runFrontend } = require('./frontend_sources.cjs');
+const { shotEffects, shotRecord } = require('./frontend_effect_instances.cjs');
 
 function element() {
   return {
@@ -115,7 +116,7 @@ function harness(options = {}) {
   context.clearTimeout ||= clearTimeout;
   context.window.innerWidth = 1400;
   context.window.requestAnimationFrame = (callback) => { frames.push(callback); return frames.length; };
-  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'], expose: { mapPresentationTest: [
+  runFrontend(context, { scripts: ['panel-workspace.js', 'effect-components.js', 'effect-playback.js', 'panel-host.js'], expose: { mapPresentationTest: [
     'state', 'renderTacticalGridPanel', 'renderRulesetPanels', 'actionReadinessMarkup', 'rulesetCardMarkup',
     'renderRulesetPanelProjection', 'gamePanels'] } });
   context.window.mapPresentationTest.state.bridge ||= {};
@@ -251,7 +252,7 @@ test('prepared actions offer the authored zone label and retain only current map
 test('Effects disclosure and focused controls survive same-session replacement renders', () => {
   const api = harness({ effectControls: true });
   const projection = { campaign_id: 'td', ruleset_id: 'td', revision: 2,
-    surfaces: [surface()], shot_effects: [] };
+    surfaces: [surface()], effects: [] };
   Object.assign(api.state, {
     activeCampaignId: 'td', activeSessionId: 'gm', activeSessionRole: 'dm',
   });
@@ -296,10 +297,35 @@ test('Effects disclosure and focused controls survive same-session replacement r
   assert.ok(current.controls.skip);
 });
 
+test('an effect the viewer may see that cannot play leaves the quiet notice; one that plays leaves none', () => {
+  const api = harness();
+  const projection = { campaign_id: 'td', ruleset_id: 'td', revision: 2, surfaces: [surface()], effects: [] };
+  const cue = { map_id: 'floor', origin: [1, 1, 1], destination: [3, 1, 1], delay_ms: 0,
+    miss: true, contacts: [], style: {
+      color: '#FFFFFF', width: 2, travel_ms: 90, impact_ms: 140, fire_sound: null, cues: {},
+    } };
+  const notice = /<p class="shot-effects-notice" role="status">Some effects are unavailable\. The action result is saved\.<\/p>/;
+  Object.assign(api.state, {
+    activeCampaignId: 'td', activeSessionId: 'gm', activeSessionRole: 'dm',
+  });
+  try {
+    api.renderRulesetPanelProjection(projection);
+    const html = api.node('ruleset-panels').innerHTML;
+    assert.doesNotMatch(html, notice);
+    assert.match(html, />Animated<\/option>/);
+    assert.match(html, />Still cues<\/option>/);
+    api.renderRulesetPanelProjection({ ...projection, revision: 3,
+      effects: [{ action_id: 'spell', revision: 3, unavailable: true, effects: [] }] });
+    assert.match(api.node('ruleset-panels').innerHTML, notice);
+    api.renderRulesetPanelProjection({ ...projection, revision: 4, effects: [shotRecord('shot', 4, [cue])] });
+    assert.doesNotMatch(api.node('ruleset-panels').innerHTML, notice);
+  } finally { api.gamePanels().leave(); }
+});
+
 test('Effects disclosure and focus do not cross session or panel identity', () => {
   const api = harness({ effectControls: true });
   const projection = { campaign_id: 'td', ruleset_id: 'td', revision: 2,
-    surfaces: [surface()], shot_effects: [] };
+    surfaces: [surface()], effects: [] };
   Object.assign(api.state, {
     activeCampaignId: 'td', activeSessionId: 'gm', activeSessionRole: 'dm',
   });
@@ -374,7 +400,7 @@ test('retracted or destroyed geometry leaves no physical shape or occupied-cell 
 test('panel refresh requests only new shots and redraws them into replacement map DOM', async () => {
   const api = harness(), requests = [];
   const projection = { campaign_id: 'td', ruleset_id: 'td', revision: 2, surfaces: [surface()],
-    shot_effects: [] };
+    effects: [] };
   const cue = { map_id: 'floor', origin: [1, 1, 1], destination: [3, 1, 1],
     delay_ms: 100, miss: true, contacts: [], style: {
       color: '#FFFFFF', width: 2, travel_ms: 100, impact_ms: 100, fire_sound: null, cues: {},
@@ -386,7 +412,7 @@ test('panel refresh requests only new shots and redraws them into replacement ma
     api.paint();
     assert.equal(api.gamePanels().effectRevision(), 2);
     projection.revision = 3;
-    projection.shot_effects = [{ action_id: 'shot', revision: 3, shots: [cue], unavailable: false }];
+    projection.effects = [shotRecord('shot', 3, [cue])];
     const overlay = () => ({ innerHTML: '', closest: () => ({ dataset: { panelId: 'map' } }) });
     api.overlays.push(overlay());
     await api.renderRulesetPanels('td');
@@ -394,7 +420,7 @@ test('panel refresh requests only new shots and redraws them into replacement ma
     assert.match(api.node('ruleset-panels').innerHTML, /data-shot-overlay/);
     assert.equal(api.gamePanels().effects.snapshot().active.length, 0);
     api.paint();
-    assert.equal(api.gamePanels().effects.snapshot().active.length, 1);
+    assert.equal(api.gamePanels().effects.snapshot().active.length, 2);
     api.advance(150);
     assert.match(api.overlays[0].innerHTML, /<line/);
     const started = api.gamePanels().effects.snapshot().active[0].start_ms;
@@ -403,7 +429,7 @@ test('panel refresh requests only new shots and redraws them into replacement ma
     api.advance(5);
     assert.match(api.overlays[0].innerHTML, /<line/);
     assert.equal(api.gamePanels().effects.snapshot().active[0].start_ms, started);
-    assert.equal(api.gamePanels().effects.snapshot().active.length, 1);
+    assert.equal(api.gamePanels().effects.snapshot().active.length, 2);
     assert.equal(requests[2][1], 3);
   } finally { api.gamePanels().leave(); }
 });
@@ -420,15 +446,12 @@ test('new shot timelines begin after the replacement map DOM is ready', () => {
   });
   const projection = {
     campaign_id: 'td', ruleset_id: 'td', revision: 3, surfaces: [surface()],
-    shot_effects: [{
-      action_id: 'burst', revision: 3, shots: [shot(0), shot(80), shot(160)],
-      unavailable: false,
-    }],
+    effects: [shotRecord('burst', 3, [shot(0), shot(80), shot(160)])],
   };
   Object.assign(api.state, {
     activeCampaignId: 'td', activeSessionId: 'gm', activeSessionRole: 'dm',
   });
-  api.renderRulesetPanelProjection({ ...projection, revision: 2, shot_effects: [] });
+  api.renderRulesetPanelProjection({ ...projection, revision: 2, effects: [] });
   timing.panelRenderMs = 250;
 
   api.renderRulesetPanelProjection(projection);
@@ -437,14 +460,14 @@ test('new shot timelines begin after the replacement map DOM is ready', () => {
   api.paint();
   assert.deepEqual(
     Array.from(api.gamePanels().effects.snapshot().active, (item) => item.start_ms),
-    [1282, 1362, 1442],
+    [1282, 1282, 1362, 1362, 1442, 1442],
   );
 });
 
 test('late map refreshes cannot replace a newer revision or a different session', async () => {
   const api = harness(), replies = [];
   const projection = (revision) => ({ campaign_id: 'td', ruleset_id: 'td', revision,
-    surfaces: [surface()], shot_effects: [] });
+    surfaces: [surface()], effects: [] });
   Object.assign(api.state, { activeCampaignId: 'td', activeSessionId: 'gm', activeSessionRole: 'dm',
     bridge: { campaign_panels: () => new Promise((resolve) => replies.push(resolve)) } });
   api.renderRulesetPanelProjection(projection(2));
@@ -475,7 +498,7 @@ test('restoring map scroll and layout cannot consume a new burst before its firs
     },
   });
   const projection = { campaign_id: 'td', ruleset_id: 'td', revision: 2,
-    surfaces: [surface()], shot_effects: [] };
+    surfaces: [surface()], effects: [] };
   Object.assign(api.state, {
     activeCampaignId: 'td', activeSessionId: 'gm', activeSessionRole: 'dm',
   });
@@ -484,15 +507,14 @@ test('restoring map scroll and layout cannot consume a new burst before its firs
   timing.panelLayoutMs = 250;
   try {
     api.renderRulesetPanelProjection({ ...projection, revision: 3,
-      shot_effects: [{ action_id: 'burst', revision: 3,
-        shots: [shot(0), shot(80), shot(160)] }] });
+      effects: [shotRecord('burst', 3, [shot(0), shot(80), shot(160)])] });
     assert.equal(api.gamePanels().effects.snapshot().active.length, 0);
     api.advance(16);
     assert.equal(api.gamePanels().effects.snapshot().active.length, 0);
     api.advance(16);
     assert.deepEqual(
       Array.from(api.gamePanels().effects.snapshot().active, (item) => item.start_ms),
-      [1282, 1362, 1442],
+      [1282, 1282, 1362, 1362, 1442, 1442],
     );
     api.advance(16);
     assert.match(api.overlays[0].innerHTML, /<line/);
@@ -502,7 +524,7 @@ test('restoring map scroll and layout cannot consume a new burst before its firs
 test('an empty concurrent rerender retains fresh effects until the replacement map paints', () => {
   const api = harness();
   const projection = { campaign_id: 'td', ruleset_id: 'td', revision: 2,
-    surfaces: [surface()], shot_effects: [] };
+    surfaces: [surface()], effects: [] };
   const cue = { map_id: 'floor', origin: [1, 1, 1], destination: [3, 1, 1], delay_ms: 0,
     miss: true, contacts: [], style: {
       color: '#FFFFFF', width: 2, travel_ms: 90, impact_ms: 140, fire_sound: null, cues: {},
@@ -514,13 +536,13 @@ test('an empty concurrent rerender retains fresh effects until the replacement m
   api.paint();
 
   api.renderRulesetPanelProjection({ ...projection, revision: 3,
-    shot_effects: [{ action_id: 'shot', revision: 3, shots: [cue] }] });
-  api.renderRulesetPanelProjection({ ...projection, revision: 3, shot_effects: [] });
+    effects: [shotRecord('shot', 3, [cue])] });
+  api.renderRulesetPanelProjection({ ...projection, revision: 3, effects: [] });
   assert.equal(api.gamePanels().effectRevision(), 2);
   api.paint();
 
   assert.equal(api.gamePanels().effectRevision(), 3);
-  assert.equal(api.gamePanels().effects.snapshot().active.length, 1);
+  assert.equal(api.gamePanels().effects.snapshot().active.length, 2);
 });
 
 test('a child render immediately draws the received owner timeline without changing its anchor', () => {
@@ -534,7 +556,7 @@ test('a child render immediately draws the received owner timeline without chang
   api.gamePanels().effects.receive({
     scope: ownerContext.generation,
     revision: 3,
-    active: [{ id: 'shot:0', start_ms: ownerStart, cue }],
+    active: [{ id: 'shot:s0.1', start_ms: ownerStart, effect: shotEffects(cue)[1] }],
     preferences: { visual: 'motion', volume: 0.5, muted: false },
   });
   Object.assign(api.state, {
@@ -543,7 +565,7 @@ test('a child render immediately draws the received owner timeline without chang
   api.overlays.push({ innerHTML: '', closest: () => ({ dataset: { panelId: 'map' } }) });
 
   api.renderRulesetPanelProjection({ campaign_id: 'td', ruleset_id: 'td', revision: 3,
-    surfaces: [surface()], shot_effects: [] });
+    surfaces: [surface()], effects: [] });
 
   assert.match(api.overlays[0].innerHTML, /<line/);
   assert.equal(api.gamePanels().effects.snapshot().active[0].start_ms, ownerStart);
@@ -551,13 +573,13 @@ test('a child render immediately draws the received owner timeline without chang
 
 test('leaving or skipping before paint cancels pending presentation without later replay', () => {
   const projection = { campaign_id: 'td', ruleset_id: 'td', revision: 2,
-    surfaces: [surface()], shot_effects: [] };
+    surfaces: [surface()], effects: [] };
   const cue = { map_id: 'floor', origin: [1, 1, 1], destination: [3, 1, 1], delay_ms: 0,
     miss: true, contacts: [], style: {
       color: '#FFFFFF', width: 2, travel_ms: 90, impact_ms: 140, fire_sound: null, cues: {},
     } };
   const fresh = { ...projection, revision: 3,
-    shot_effects: [{ action_id: 'shot', revision: 3, shots: [cue] }] };
+    effects: [shotRecord('shot', 3, [cue])] };
 
   const skipped = harness();
   Object.assign(skipped.state, {

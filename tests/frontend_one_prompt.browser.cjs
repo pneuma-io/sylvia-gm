@@ -14,7 +14,7 @@ async function openPage(browser) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.route(`${ORIGIN}/**`, async (route) => {
     const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-    if (!['app.html', ...APP_PARTS, 'app.css', 'panel-workspace.js', 'shot-playback.js', 'panel-host.js',
+    if (!['app.html', ...APP_PARTS, 'app.css', 'panel-workspace.js', 'effect-components.js', 'effect-playback.js', 'panel-host.js',
       'assets/sylvia-portrait.png'].includes(name)) return route.abort();
     const body = frontendFile(name, {
       init: false,
