@@ -421,8 +421,9 @@ fn packaged_sounds_need_a_good_file_and_a_source() {
     });
     assert!(half_sample.contains("has sound data that is not whole samples"), "{half_sample}");
     assert!(damaged(&|bytes| bytes[36..40].copy_from_slice(b"junk")).contains("has no sound data"));
-    assert!(damaged(&|bytes| set_u32(bytes, 40, 5000))
-        .contains("has a chunk that runs past the end of the file"));
+    assert!(
+        damaged(&|bytes| set_u32(bytes, 40, 5000)).contains("has a chunk that runs past the end of the file")
+    );
     assert!(changed("ui/sounds/shot.mp3", Some(mp3(0))).1.contains("has no audio frames"));
     let mut cut = mp3(1);
     cut.extend_from_slice(&[0xFF, 0xFB]);
