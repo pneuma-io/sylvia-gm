@@ -1,0 +1,330 @@
+# Builder repairs a damaged saved campaign on a copy
+
+Design for [#669](https://github.com/pneuma-io/sylvia-gm/issues/669). Daniel, 5 Dec 2026:
+"whatever is needed for that let's do it for 0.5".
+
+Sections 1 to 5 describe what the player gets. Sections 6 to 10 are for the reviewer.
+
+## 1. In short
+
+- **A damaged campaign offers Fix with Builder.** The offer appears in four places: when a campaign
+  won't open, when a rules update refuses it, when a `.sylvia-gm-campaign` file won't import, and on
+  the campaign's menu for "it opens, but something is wrong". A campaign damaged badly enough to
+  fail Sylvia's startup check no longer stops Sylvia from starting. It's set aside, with the same
+  offer.
+- **Builder works on a copy and never touches the original.** Sylvia exports the campaign into a
+  repair folder inside a new Builder chat. Builder reads and edits those files the way a coding
+  agent edits a project. It follows no fixed repair script.
+- **Play is paused while a repair is open.** The campaign shows "Builder is repairing this
+  campaign", with **Open repair chat** and **Cancel repair**. Cancelling unlocks the campaign and
+  changes nothing.
+- **Sylvia's own checks decide whether the copy works.** Builder can run **check this copy**
+  whenever it likes. The check runs the same admission that importing a campaign runs, then opens
+  the copy the way the app opens a campaign. It reports each problem by file, line and field.
+- **The player confirms a summary before anything changes.** That summary has Builder's
+  plain-words account plus Sylvia's own list of the changed fields. Confirming saves the original
+  as a backup, swaps in the repaired copy and adds "Repaired with Builder: <summary>" to the
+  campaign history. The GM and the player both see that entry.
+- **The original can always be restored.** The campaign menu lists its repair backups, and
+  restoring one is the same swap in reverse. Before a restore, the current version is backed up too.
+
+## 2. What exists today
+
+| Piece | Today | Where |
+|---|---|---|
+| Fix with Builder | Only for an imported package or Plan that fails its format check. Builder gets an editable copy in `repair-draft/` plus the diagnostics, checks it with `check_import_repair` and publishes it with `publish_import_repair`. | `sylvia-app/src/import_repair.rs`, `import_repair_sessions.rs`; `sylvia-agent/src/builder/submit.rs` (`run_import_repair`); `ruleset-browser.js` (`startImportRepair`) |
+| Builder's file tools | `read_file` (with partial reads and a version), `write_file`, `edit_file` (one exact replacement), `search_files` (glob or regex) and `delete_file`. All of them work inside the chat's own workspace and refuse paths outside it. | `sylvia-agent/src/builder/tools/handlers.rs`, `sylvia-app/src/path_guardrail.rs` |
+| Portable form | A `.sylvia-gm-campaign` file is a ZIP holding `authority.jsonl` (one `{"table", "row"}` line per row of 42 tables), each package blob, `provider-private.jsonl` (saved thinking and continuations) and `manifest.json` (counts, member hashes, closure index). Recovery validates it and inserts it under the original campaign id. A colliding id is refused. | `sylvia-store/src/campaign_archive.rs`, `export_writer.rs`, `archive_validation.rs`, `recovery_staging.rs`; `sylvia-app/src/authority/portable.rs` |
+| Format docs | `get_content_definition` already serves `portable_campaign_export` (v1 and v2). | `sylvia-domain/src/content/definitions/` |
+| Damage reports | Archive validation reports a code such as `portable_export_invalid_archive`. The startup verifier reports "Saved campaign records failed an integrity check". Neither says which row or field is wrong. | `archive_validation.rs`, `stored.rs` |
+| Purge | One transaction deletes every row of a campaign, then verifies the store. | `sylvia-store/src/purge.rs` |
+| Product contract | Builder never writes to a campaign during play. The GM is the only gameplay writer. | contract §4, §4.1 |
+
+## 3. Where the offer appears
+
+| Entry point | What the player sees | What the repair chat starts with |
+|---|---|---|
+| **The campaign won't open.** Opening it fails: the snapshot, player view, tool catalog or session context refuses, or the rail marks it `unavailable`. | The error card says what failed and offers **Fix with Builder**. | The exact refusal, the precise diagnostics and the version the campaign was last saved with. |
+| **A rules update refuses it.** The update preview reports conflicts or unsafe saved values. | Below the conflict list: **Fix with Builder**. | The conflicts, plus the snapshot the player tried to adopt. Here the check also runs that update's preview against the copy. |
+| **A campaign file won't import.** Recovering a `.sylvia-gm-campaign` file fails, but the file is a readable ZIP. | The import error offers **Fix with Builder**, as package and Plan imports do today. | The validation refusal. The original file is never changed. |
+| **The campaign menu: Fix with Builder…** For a campaign that opens but has something wrong with it. | A short dialog asks what's wrong, then opens the chat. | The player's description as the first message, plus the result of the check run on the fresh copy. |
+
+Each offer says, in one line, that the repair chat may show the campaign's secrets. Builder reads
+the whole campaign, including the Plan.
+
+**Sylvia refusing to start ([#920](https://github.com/pneuma-io/sylvia-gm/issues/920)).** The
+startup verifier checks the whole database. Today, if one campaign's rows are damaged badly enough
+to fail it, Sylvia shows "data unavailable" and doesn't start. That's the worst case this work
+exists for, since it's what a bug in an update or the compatibility code would cause. In 0.5:
+
+- The verifier's precise diagnostics (section 7) name the campaign whose rows fail.
+- Sylvia starts with that campaign **set aside**. Its rows stay untouched, it's left out of play
+  and writes, and it's listed as unavailable with the diagnostic.
+- Its card offers Fix with Builder like any campaign that won't open. The repair copy comes from an
+  export of its rows taken without the verifier.
+- Damage that can't be attributed to one campaign (shared tables such as packages, or the schema
+  itself) still stops the start. In that case the startup message shows the precise diagnostic, and
+  the database backup remains the way out.
+
+## 4. The repair
+
+### The repair copy and the play lock
+
+Starting a repair:
+
+1. Sylvia exports the campaign as Export does, **including saved thinking** so that the swap loses
+   nothing. The export goes to `campaign-repairs/<campaign_id>/<repair_id>/original.sylvia-gm-campaign`,
+   which is owner-private, sits outside the chat workspace and is never edited.
+2. It unpacks that file into the new Builder chat's workspace (section 6 gives the layout).
+3. It writes the repair record `campaign-repairs/<campaign_id>/repair.json`: the repair id, the
+   Builder session, the campaign revision the copy was taken at, the entry point and the
+   diagnostics.
+
+While that record exists, the campaign is **locked against play**. The owner refuses GM turns,
+WebUI remote players' actions and every other command that changes the campaign, all with the same
+plain reason: "Builder is repairing this campaign". Reading, exporting and archiving still work. The lock survives restarts because it's a file, like today's import-repair
+receipts.
+
+The lock is not what keeps the repair safe, though. The swap also refuses if the campaign's
+revision has moved since the copy was taken. A campaign can have one open repair at a time. Fix
+with Builder on a locked campaign reopens the existing repair chat.
+
+For an import that failed there's no campaign yet, so there's no lock and no swap. A copy that
+passes is recovered as a new campaign, and the file the player chose stays untouched.
+
+### Builder's tools
+
+Builder gets an ordinary capable agent's tools, copied from how Claude Code and OpenCode give an
+agent files (read, search, edit, write, list):
+
+- **The existing file tools, over the repair folder only.** In a repair chat the workspace *is* the
+  repair folder, so the existing guardrail is the sandbox and needs no new path rules. Listing
+  happens through `search_files` with a glob, as now.
+- **`get_content_definition`** for `portable_campaign_export`, and for any other format the copy
+  holds (Plan, Character File, package runtime).
+- **The Ruleset's files, to read.** Each package in the copy is unpacked under `packages/` as a
+  reference: its runtime, state schema and declarations.
+- **`check_campaign_repair`** (no arguments) runs the full check described below and returns
+  `passes` or the precise problems.
+- **`propose_campaign_repair { summary }`** runs the check. If it passes, the player sees the review
+  card. It never swaps anything; only the player's confirmation does.
+
+- **`drop_private_records { rows }`**, used only when the check reports a problem in the GM's
+  saved thinking or provider continuations (see below).
+
+There are no limits beyond the sandbox, Sylvia's own admission and the usual Builder turn rules: no
+step cap, no file cap and no list of fields Builder may touch. A package file Builder edits under
+`packages/` isn't used, because packages are fixed by their hash. The check says so precisely, and
+points at the lock rows as the thing to change instead.
+
+### The GM's private records stay out of the workspace
+
+`provider-private.jsonl` holds the GM's saved thinking and its provider continuations. It stays
+beside the original export, outside Builder's workspace, for two reasons:
+
+- Builder may run on a different provider from the GM, and the workspace is what Builder reads, so
+  putting the file there could send one provider's private state to another.
+- Continuations are signed provider data, so a hand edit can't repair one anyway.
+
+The pack step reattaches the file, so the swap loses nothing.
+
+If the check finds a problem in those records, its diagnostic names the rows and offers one remedy:
+dropping them. Builder asks for that with `drop_private_records`, and Sylvia removes the named rows
+from its copy of the file. Builder never edits them. The review card's change list shows the drop
+in plain words: "The GM's saved thinking for 3 earlier turns is removed".
+
+What dropping costs: the player loses those turns' saved Thinking in the chat. On its next turn the
+GM starts from the campaign's history rather than its provider continuation, the same as after a
+provider switch. No story, state or rules result is lost.
+
+### Check this copy
+
+The check does what the app would do with the copy:
+
+1. **Pack** the folder back into a `.sylvia-gm-campaign` archive. Sylvia recomputes the manifest's
+   hashes, counts and closure index, so Builder never maintains a hash. Package blobs come from the
+   original export, or from the installed library when the repaired lock points at an installed
+   package the copy didn't hold.
+2. **Validate** the archive exactly as importing a campaign would.
+3. **Recover** it into a disposable store in a temporary folder. That runs the store's own
+   startup verifier.
+4. **Open** it there as the app opens a campaign: the desktop snapshot, the player view, the tool
+   catalog, every participant's character state against its Ruleset state schema, and the GM's
+   session context. When the entry point was a rules update, the check also runs that update's
+   preview against the named snapshot.
+
+Each problem comes back as a typed diagnostic: file, line, field path, code, message and guidance.
+For example: `authority/campaign_state.jsonl` line 14, `$.row.value_json.hit_points`, "expected an
+integer, found \"twelve\"". Getting that precision is real work: today's validators refuse with a
+code or a generic message (section 7).
+
+### Review, swap and backup
+
+When `propose_campaign_repair` passes, the chat shows a **review card**:
+
+- Builder's summary, in its own words.
+- Sylvia's change list, worked out from the copy itself (Builder can't misreport it), in plain
+  words: "Character state, Mira: hit points "twelve" → 12", "Package lock: SRD Lite now pinned to
+  0.3.32 (was a missing version)", "History: message 212 completed (was cut off)".
+- **Repair campaign** and **Not yet**.
+
+**Repair campaign** asks the owner to apply the repair. The owner reruns the whole check (it
+doesn't trust Builder's earlier run) and then:
+
+1. Confirms that the campaign's revision still equals the one the copy was taken at.
+2. Keeps `original.sylvia-gm-campaign` as the **repair backup**, already written in step 1 of the
+   repair.
+3. In **one store transaction**, deletes the campaign's rows (the purge's row deletion, without
+   its package reclamation), inserts the repaired archive's rows (the recovery's insertion), adds
+   the history entry, advances the revision and runs the store verifiers before committing. If any
+   part fails, it rolls back and the original stays exactly as it was.
+4. Removes the repair record, which unlocks the campaign. The chat stays, read-only, as a record
+   of what was done.
+
+### Restoring the original
+
+The campaign menu's **Repair backups** lists each backup with its date, summary and size on disk.
+Backups accumulate until deleted, so the size is shown. **Restore**
+backs up the current version first, then applies the same swap from the chosen backup. The
+backup's file is checked like any import, and the history gets "Restored from the backup made
+before a Builder repair". Backups stay until the player deletes them from that list, or purges the
+campaign.
+
+### What an abandoned or failed repair leaves
+
+- **Cancel repair** (on the campaign or in the chat), or archiving the repair chat, deletes the
+  repair record and the unused original export. The campaign unlocks unchanged. The chat and its
+  edited files remain as an ordinary archived Builder chat.
+- A check that never passes changes nothing. The player can cancel at any time.
+- A swap that fails rolls back. The campaign stays locked with the repair still open, so the player
+  can try again or cancel.
+- If Sylvia closes in the middle of a repair, the repair record keeps the lock. The repair resumes
+  when the chat is opened, or ends with Cancel.
+
+## 5. The history entry
+
+"Repaired with Builder: <summary>" uses the labelled-entry mechanism that the GM admin override
+work (#670) adds, so a repair and an admin override show up the same way. The two lanes agreed it
+on 14 Dec:
+
+- The type is `LabelledEntry` in `sylvia-domain/src/session.rs`, with
+  `ContentKind::LabelledEntry = "labelled_entry"`. It's a serde enum tagged by `label`. This lane's
+  variant is `BuilderRepair { summary, backup_id, changed_files: Vec<String> }`. #670 owns the
+  type, the card frame in `session-render.js` and the GM-context line format. This lane adds only
+  its label's wording.
+- It's stored as an ordinary `evidence` message in the campaign's DM session. Content kinds live in
+  JSON rather than the SQL `CHECK` list, so it needs no schema migration, and `canonical_events`
+  doesn't change.
+- The player's chat shows it as a labelled card. The GM's context gets it as one
+  application-owned line (not player speech) at its place in the history.
+
+The swap writes the entry in the same transaction as the repaired rows, so the entry exists if and
+only if the repair does.
+
+**What the GM is sent.** A repaired campaign's GM context gains one line, the history entry. Other
+campaigns' GM requests stay byte-identical.
+
+## 6. The repair folder
+
+```
+manifest.json                 as exported; the check regenerates it, so edits here are ignored (the check says so)
+authority/<table>.jsonl       one {"table","row"} line per row, in export order, one file per table
+packages/<id>@<version>/…     each package's files, unpacked to read; the check uses the hash-pinned blobs
+```
+
+The folder departs from Export's layout in two ways, both so that it reads like files a person
+would edit:
+
+- **One file per table.** One file holding every row of 42 tables is too big to read whole, and
+  harder to search, than a file per table. The pack step joins the files in table order.
+- **JSON columns are written as nested JSON when that's lossless.** A `*_json` column
+  (`value_json`, `content_json`, `payload_json` and so on) holds JSON inside a JSON string.
+  Double-escaped text like that is where an agent's exact-replacement edit most often fails. On
+  unpack, a column whose string parses and re-encodes to exactly the same bytes is written as
+  nested JSON. Anything that doesn't round-trip byte for byte stays a string, which is itself a
+  sign that the column is the damage. The pack step re-encodes nested values canonically.
+
+An unchanged folder packs back into byte-identical authority content, and a test checks it. Sylvia's
+change list reads inside these columns anyway, so this doesn't add a second format to keep in step.
+If decoding turns out to make repairs worse in the scripted or live checks, I'll bring the case to
+the coordinator and we'll go back to strings.
+
+`provider-private.jsonl` isn't in the folder (section 4).
+
+## 7. Precise diagnostics
+
+This is the largest new piece. Both validators refuse without saying where:
+
+- **Archive validation** (`archive_validation.rs`): every non-coded failure is
+  `portable_export_invalid_archive`.
+- **The stored verifier** (`stored.rs`, `stored_campaigns.rs`, `f5.rs`, `stored_sessions.rs`): "Saved
+  campaign records failed an integrity check".
+
+Each refusal will carry a typed `RecordDiagnostic`: table, row key, the campaign id when the row
+belongs to one campaign, column, an optional JSON path, a stable code and a message. The campaign
+id is what lets startup set a campaign aside (#920). It goes beside the refusal's unchanged message and code. The repair
+check maps table + key to the repair folder's file and line. Startup, import and every existing
+reply keep their current messages, so recordings don't change. If attaching the diagnostic changes
+a recorded reply, that change is re-recorded under the #630 procedure and summarised in the PR.
+
+The open checks in step 4 (the snapshot, the state schema) already give field paths through the
+domain errors' `RulesetDiagnostic`s. The check keeps those diagnostics.
+
+## 8. Typed boundary
+
+New tool arguments and replies are serde types parsed at the boundary, following the pattern the
+Simplify lane (#916) publishes:
+
+- `CheckCampaignRepair {}` → `CampaignRepairCheck { status: Passes | Fails, diagnostics: Vec<RepairDiagnostic>, checks_run: Vec<CheckName> }`
+- `ProposeCampaignRepair { summary: String }` → `CampaignRepairProposal { status, diagnostics, change_list: Vec<RepairChange> }`
+- `DropPrivateRecords { rows: Vec<PrivateRecordKey> }` → `DroppedPrivateRecords { dropped: Vec<PrivateRecordKey> }`, then a fresh check
+
+The new owner commands are `start_campaign_repair`, `cancel_campaign_repair`,
+`review_campaign_repair`, `apply_campaign_repair`, `list_repair_backups` and
+`restore_repair_backup`. Each has typed params and replies. The repair record and the entry point
+are serde types too: `RepairEntry { OpenFailed, RulesUpdate { snapshot }, ImportFailed, Menu { description } }`.
+The repair has more than two states (open, proposed, applied, cancelled), so it gets an enum with
+its table of allowed moves (AGENTS.md "Code").
+
+## 9. Product contract wording
+
+For the coordinator to put in `docs/product/alpha-launch-contract.md` §4.1, after the
+imported-content Fix with Builder paragraph:
+
+> A saved campaign that won't open, fails a rules update or fails its checks offers **Fix with
+> Builder**, as does the campaign menu. Builder repairs a copy in an independent repair chat, with
+> ordinary file tools over that copy and Sylvia's diagnostics. The campaign is locked against play
+> while the repair is open. Sylvia's own admission and opening checks decide whether the copy is
+> usable. The player confirms a plain-words summary of the changes before Sylvia replaces the
+> campaign. The original is kept as a backup that the player can restore, and the campaign history
+> records the repair. Builder never writes to a campaign during play, and a cancelled or failed
+> repair changes nothing.
+
+§4's "Builder is not a competing campaign writer" still holds. A repair can only be applied to a
+campaign that is locked, and only by the player's confirmation.
+
+## 10. Pull requests and acceptance
+
+| # | PR | Checks |
+|---|---|---|
+| 1 | This design note | docs index |
+| 2 | Precise diagnostics from archive validation and the stored verifier (section 7) | store tests for each damaged-row case; `sessions` unchanged |
+| 3 | The repair copy: unpack, pack and `check_campaign_repair_folder` in `sylvia-app/src/campaign_repair.rs`, beside `import_repair.rs` | unchanged folder packs byte-identical; each damaged case gives the expected file, line and path |
+| 4 | Start, cancel and the play lock; the Builder repair chat with `check_campaign_repair` and `propose_campaign_repair` | owner tests: lock refuses play, cancel unlocks unchanged, restart keeps lock |
+| 5 | Review, swap, backup, history entry and restore | fault tests: failure at each swap step leaves the original; stale revision refused; restore round-trips |
+| 6 | Start with a damaged campaign set aside (#920) | store tests: one damaged campaign starts the rest; shared-table damage still refuses with the diagnostic |
+| 7 | The screens: offers on the four entry points and the set-aside card, locked banner, review card, Repair backups | `frontend`, `browser`; real screenshots |
+| 8 | Scripted acceptance sessions, then the live check | new recorded sessions |
+
+**Acceptance, from #669:**
+
+- Three scripted sessions, each through the public path: a scripted Builder repairs (a) a broken
+  state value, (b) a broken package lock and (c) a truncated history entry. In each, the repaired
+  campaign passes admission and opens, and its original backup restores.
+- A failed repair and an abandoned repair leave the campaign byte-identical: the same export
+  before and after.
+- A store with one campaign damaged so badly that it fails the startup check starts normally,
+  with that campaign set aside and repairable (#920).
+- One live check with an Opus-class model on a campaign broken in a way none of the scripts cover,
+  using the coordinator's sign-in.
+- The contract wording above, added by the coordinator.
