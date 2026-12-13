@@ -8,7 +8,7 @@
 //! store through [`BlockingStore`], one store job per `AuthorityOwner` method, while the turn
 //! holds the owner's operation.
 
-use super::campaign_repair_tools::{campaign_repair_tools, ChangesRun, CheckRun};
+use super::campaign_repair_tools::{campaign_repair_tools, ChangesRun, CheckRun, DropRun, RepairRuns};
 use super::character_tools::{
     ParticipantInput, ParticipantPublisher, ParticipantReader, SourceProfileResolver,
 };
@@ -41,7 +41,7 @@ use sylvia_app::campaign_library_selection::{
 use sylvia_app::campaign_plan_sources::{
     campaign_plan_sources, read_installed_setting, validate_retained_campaign_plan, CampaignPlanToolAuthority,
 };
-use sylvia_app::campaign_repair::{check_repair_folder, repair_changes};
+use sylvia_app::campaign_repair::{check_repair_folder, drop_private_records, repair_changes};
 use sylvia_app::campaign_repair_sessions::{repair_folder, RepairContext, ORIGINAL, PRIVATE_RECORDS};
 use sylvia_app::library_sources::{LibraryOwner, LibrarySourceReader};
 use sylvia_app::reusable_participants::ReusableParticipant;
@@ -425,8 +425,9 @@ impl LibrarySources for LibraryReader {
     }
 }
 
-/// A campaign repair chat's `check_campaign_repair` and `propose_campaign_repair`, run on its
-/// workspace against the repair's original export; none for any other chat. One check runs at a
+/// A campaign repair chat's `check_campaign_repair`, `propose_campaign_repair` and
+/// `drop_private_records`, run on its workspace against the repair's original export and its copy
+/// of the GM's private records; none for any other chat. One check runs at a
 /// time, since each uses the repair's scratch folder.
 fn campaign_repair_tools_for(
     turn: &Arc<TurnOwner>,
@@ -453,12 +454,14 @@ fn campaign_repair_tools_for(
         })
     };
     let changes: ChangesRun = {
-        let turn = Arc::clone(turn);
+        let (turn, folder) = (Arc::clone(turn), Arc::clone(&folder));
         Arc::new(move || {
-            repair_changes(&folder.join(ORIGINAL), &turn.workspace).map_err(|error| error.to_string())
+            repair_changes(&folder.join(ORIGINAL), &turn.workspace, &folder.join(PRIVATE_RECORDS))
+                .map_err(|error| error.to_string())
         })
     };
-    campaign_repair_tools(checking, changes)
+    let drop: DropRun = Arc::new(move |lines| drop_private_records(&folder.join(PRIVATE_RECORDS), lines));
+    campaign_repair_tools(RepairRuns { check: checking, changes, drop })
         .map_err(|error| DomainError::uncaught("RuntimeError", error.message))
 }
 

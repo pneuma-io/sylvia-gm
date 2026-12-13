@@ -1,12 +1,14 @@
 //! The tools of a Builder chat repairing a saved campaign (`docs/design/campaign-repair.md`
-//! section 4). Builder edits the repair folder with the ordinary file tools; these two run
-//! Sylvia's own check on it:
+//! section 4). Builder edits the repair folder with the ordinary file tools; these run Sylvia's
+//! own check on it:
 //!
 //! - `check_campaign_repair` packs the folder, admits it and opens it as the app would, and
 //!   reports `passes` or each problem at its file, line and column.
 //! - `propose_campaign_repair { summary }` runs the same check and, when it passes, answers with
 //!   the rows the repair changes for the player's review. It never changes the campaign: only the
 //!   player's confirmation does.
+//! - `drop_private_records { lines }` removes damaged rows of the GM's private records, which sit
+//!   outside the workspace and can't be edited, then checks again.
 //!
 //! Arguments and replies are serde types, parsed and written at the tool boundary.
 
@@ -16,13 +18,24 @@ use crate::tool_reply::Reply;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use sylvia_app::campaign_repair::{CampaignRepairCheck, CheckStatus, RepairChange, RepairCheck};
+use sylvia_app::campaign_repair::{
+    CampaignRepairCheck, CheckStatus, DropRefused, DroppedRecord, RepairChange, RepairCheck,
+};
 use sylvia_base::{CodedResult, Json};
 
 /// The check of this chat's repair folder.
 pub type CheckRun = Arc<dyn Fn() -> Result<RepairCheck, String> + Send + Sync>;
 /// The rows this chat's repair folder changes against the original export.
 pub type ChangesRun = Arc<dyn Fn() -> Result<Vec<RepairChange>, String> + Send + Sync>;
+/// Drop these lines of the repair's copy of the GM's private records.
+pub type DropRun = Arc<dyn Fn(&[u64]) -> Result<Vec<DroppedRecord>, DropRefused> + Send + Sync>;
+
+/// What the repair chat's tools run.
+pub struct RepairRuns {
+    pub check: CheckRun,
+    pub changes: ChangesRun,
+    pub drop: DropRun,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,6 +45,20 @@ struct CheckCampaignRepair {}
 #[serde(deny_unknown_fields)]
 struct ProposeCampaignRepair {
     summary: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DropPrivateRecords {
+    lines: Vec<u64>,
+}
+
+/// `drop_private_records`'s reply: what went, then a fresh check.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct DroppedPrivateRecords {
+    dropped: Vec<DroppedRecord>,
+    #[serde(flatten)]
+    check: CampaignRepairCheck,
 }
 
 /// `propose_campaign_repair`'s reply: the check, and when it passes, the rows the player reviews.
@@ -62,8 +89,39 @@ fn arguments<T: DeserializeOwned>(params: Json) -> Result<T, Json> {
         .map_err(|error| Json::from(Reply::coded("builder_tool_parameters_invalid", error.to_string())))
 }
 
-/// The repair chat's two tools.
-pub fn campaign_repair_tools(check: CheckRun, changes: ChangesRun) -> CodedResult<Vec<ToolSpec>> {
+/// The repair chat's tools.
+pub fn campaign_repair_tools(runs: RepairRuns) -> CodedResult<Vec<ToolSpec>> {
+    let RepairRuns { check, changes, drop } = runs;
+    let dropping: ToolHandler = {
+        let check = Arc::clone(&check);
+        Arc::new(move |params| {
+            let DropPrivateRecords { lines } = match arguments(Json::from(params.clone())) {
+                Ok(arguments) => arguments,
+                Err(refused) => return Ok(refused),
+            };
+            if lines.is_empty() {
+                return Ok(Json::from(Reply::coded(
+                    "builder_tool_parameters_invalid",
+                    "lines names at least one private record line",
+                )));
+            }
+            let dropped = match drop(&lines) {
+                Ok(dropped) => dropped,
+                Err(DropRefused::NoSuchLines(missing)) => {
+                    let missing: Vec<String> = missing.iter().map(u64::to_string).collect();
+                    return Ok(Json::from(Reply::coded(
+                        "private_record_line_missing",
+                        format!(
+                            "The GM's private records have no line {}; nothing was dropped",
+                            missing.join(", ")
+                        ),
+                    )));
+                }
+                Err(DropRefused::Copy(error)) => return Err(error.to_string()),
+            };
+            answer(true, DroppedPrivateRecords { dropped, check: CampaignRepairCheck::from(&check()?) })
+        })
+    };
     let checking: ToolHandler = {
         let check = Arc::clone(&check);
         Arc::new(move |params| {
@@ -93,7 +151,11 @@ pub fn campaign_repair_tools(check: CheckRun, changes: ChangesRun) -> CodedResul
     let tool = |name: &str, handler: ToolHandler| {
         ToolSpec::from_openai_schema(exported_definition(name), handler, &[ToolsetName::BUILDER_TOOLS])
     };
-    Ok(vec![tool("check_campaign_repair", checking)?, tool("propose_campaign_repair", proposing)?])
+    Ok(vec![
+        tool("check_campaign_repair", checking)?,
+        tool("propose_campaign_repair", proposing)?,
+        tool("drop_private_records", dropping)?,
+    ])
 }
 
 #[cfg(test)]
@@ -128,7 +190,15 @@ mod tests {
                 change: RowChange::Changed { columns: vec!["value_json".into()] },
             }])
         });
-        campaign_repair_tools(Arc::new(move || Ok(check.clone())), changes).unwrap()
+        let drop: DropRun = Arc::new(|lines| match lines {
+            [3] => Ok(vec![DroppedRecord {
+                line: 3,
+                key: vec![json!("session-dm"), json!("attempt-1"), json!(0)],
+            }]),
+            _ => Err(DropRefused::NoSuchLines(lines.to_vec())),
+        });
+        campaign_repair_tools(RepairRuns { check: Arc::new(move || Ok(check.clone())), changes, drop })
+            .unwrap()
     }
 
     fn call(tool: &ToolSpec, params: Json) -> Json {
@@ -140,7 +210,7 @@ mod tests {
         let tools = repair_tools(broken());
         assert_eq!(
             tools.iter().map(|tool| tool.name.as_str()).collect::<Vec<_>>(),
-            ["check_campaign_repair", "propose_campaign_repair"]
+            ["check_campaign_repair", "propose_campaign_repair", "drop_private_records"]
         );
         let reply = call(&tools[0], json!({}));
         assert_eq!(reply.as_object().unwrap().keys().next().map(String::as_str), Some("success"));
@@ -188,6 +258,23 @@ mod tests {
             let reply = call(tool, params.clone());
             assert_eq!(reply["success"], false, "{params}");
             assert_eq!(reply["error_code"], "builder_tool_parameters_invalid", "{params}");
+        }
+    }
+
+    #[test]
+    fn dropping_a_private_record_says_what_went_and_checks_again() {
+        let tools = repair_tools(RepairCheck::default());
+        let reply = call(&tools[2], json!({"lines": [3]}));
+        assert_eq!(reply["success"], true);
+        assert_eq!(reply["dropped"], json!([{"line": 3, "key": ["session-dm", "attempt-1", 0]}]));
+        assert_eq!(reply["status"], "passes");
+        let missing = call(&tools[2], json!({"lines": [9, 12]}));
+        assert_eq!(missing["success"], false);
+        assert_eq!(missing["error_code"], "private_record_line_missing");
+        assert_eq!(missing["error"], "The GM's private records have no line 9, 12; nothing was dropped");
+        for params in [json!({"lines": []}), json!({}), json!({"lines": ["3"]})] {
+            let refused = call(&tools[2], params.clone());
+            assert_eq!(refused["error_code"], "builder_tool_parameters_invalid", "{params}");
         }
     }
 }
