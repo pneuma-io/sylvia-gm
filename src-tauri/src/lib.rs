@@ -309,6 +309,9 @@ fn start_owner(
                         startup::drive_refused_text(&data, drive, filesystem.as_deref(), portable),
                     );
                 }
+                startup::StartFailure::DataRefused if startup::newer_data_refused(&error) => {
+                    error_box(startup::TITLE_NEWER_DATA, startup::newer_data_text(&data));
+                }
                 startup::StartFailure::DataRefused => {
                     error_box(startup::TITLE_DATA_UNAVAILABLE, startup::data_refused_text(&data, None));
                 }

@@ -426,6 +426,14 @@ async fn serve(
                         .get("database_path")
                         .and_then(Json::as_str)
                         .and_then(|text| resolve_database_path(Path::new(text)));
+                    // Saved data a newer Sylvia GM wrote is refused by the store's identity
+                    // check; say that, so the player updates instead of suspecting damage.
+                    if database.as_deref().is_some_and(sylvia_store::saved_data_is_newer) {
+                        let code = crate::startup_refusal::SAVED_DATA_NEWER_VERSION;
+                        replies.send(crate::startup_refusal::newer_version_reply());
+                        eprintln!("Sylvia GM owner startup refused: {code}");
+                        return EXIT_STARTUP_FAILED;
+                    }
                     if let Some((code, filesystem)) =
                         database.and_then(|database| crate::startup_refusal::for_database(&database))
                     {
