@@ -10,7 +10,9 @@ use serde_json::{json, Value};
 use std::path::Path;
 use sylvia_domain::package_archive::zipfile::ZipArchive;
 
-const MAX_ARCHIVE_BYTES: u64 = 256 * 1024 * 1024;
+// Guards the scan against an archive that unpacks without end. It is not a limit on a release's
+// size, so it sits well above the portable ZIP's unpacked size.
+const MAX_ARCHIVE_BYTES: u64 = 1024 * 1024 * 1024;
 const ARCHIVE_SUFFIXES: [&str; 4] = [".zip", ".sylvia-gm-package", ".sylvia-gm-plan", ".sylvia-gm-campaign"];
 
 /// The list's names, lower case, each once: it must live outside the release source.
