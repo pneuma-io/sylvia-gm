@@ -1,7 +1,7 @@
 # Harness gates and radical simplification: outcome (#789, #744)
 
 **Before:** main `6cba9513` (8 Dec 2026), the commit the review was measured on. Ratchet counts are from A1's first baseline (`33ffed0d`).
-**After:** main `16791da9` (13 Dec 2026), with every #789 and #744 pull request merged.
+**After:** main `55b82973` (13 Dec 2026), with every #789 and #744 code change merged (the last, C8's #915).
 **Status:** supporting evidence. It records what the two issues changed and what is left; it selects no new work.
 
 ## What was asked
@@ -17,19 +17,19 @@ Rust figures are non-test code, counted the same way at both commits (`#[cfg(tes
 
 | Area | Code lines | Change | Comment lines | Change | `if` | match arms | Python-mapped files | Test lines |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| sylvia-app | 38,963 → 39,189 | +1% | 3,574 → 3,619 | +1% | 2,389 → 2,424 | 1,870 → 1,853 | 83 → 83 | 26,218 → 26,693 |
-| sylvia-agent | 32,745 → 32,934 | +1% | 3,564 → 3,079 | -14% | 2,084 → 2,099 | 1,689 → 1,710 | 81 → 0 | 14,241 → 16,783 |
+| sylvia-app | 38,963 → 39,366 | +1% | 3,574 → 2,784 | -22% | 2,389 → 2,425 | 1,870 → 1,869 | 83 → 0 | 26,218 → 26,420 |
+| sylvia-agent | 32,745 → 32,964 | +1% | 3,564 → 3,081 | -14% | 2,084 → 2,099 | 1,689 → 1,710 | 81 → 0 | 14,241 → 16,783 |
 | sylvia-store | 27,651 → 27,456 | -1% | 2,553 → 1,887 | -26% | 1,564 → 1,554 | 1,060 → 1,047 | 68 → 0 | 5,134 → 5,140 |
-| sylvia-owner | 25,175 → 25,835 | +3% | 3,378 → 2,879 | -15% | 1,386 → 1,368 | 1,171 → 1,229 | 77 → 4 | 12,758 → 15,328 |
-| sylvia-provider | 24,797 → 24,853 | +0% | 3,216 → 3,188 | -1% | 1,650 → 1,609 | 1,651 → 1,577 | 68 → 31 | 13,950 → 15,049 |
-| sylvia-engine | 17,668 → 17,908 | +1% | 1,559 → 1,175 | -25% | 1,295 → 1,299 | 1,551 → 1,588 | 47 → 3 | 3,108 → 3,756 |
-| sylvia-domain | 11,838 → 11,868 | +0% | 1,227 → 1,076 | -12% | 861 → 867 | 575 → 576 | 38 → 3 | 3,912 → 4,130 |
-| xtask | 9,015 → 10,118 | +12% | 748 → 858 | +15% | 620 → 698 | 320 → 376 | 6 → 0 | 1,161 → 1,371 |
+| sylvia-owner | 25,175 → 25,856 | +3% | 3,378 → 2,878 | -15% | 1,386 → 1,368 | 1,171 → 1,229 | 77 → 4 | 12,758 → 15,334 |
+| sylvia-provider | 24,797 → 24,855 | +0% | 3,216 → 3,187 | -1% | 1,650 → 1,609 | 1,651 → 1,570 | 68 → 31 | 13,950 → 15,049 |
+| sylvia-engine | 17,668 → 17,932 | +1% | 1,559 → 1,174 | -25% | 1,295 → 1,299 | 1,551 → 1,588 | 47 → 3 | 3,108 → 3,756 |
+| sylvia-domain | 11,838 → 11,914 | +1% | 1,227 → 1,086 | -11% | 861 → 865 | 575 → 576 | 38 → 3 | 3,912 → 4,130 |
+| xtask | 9,015 → 10,110 | +12% | 748 → 858 | +15% | 620 → 697 | 320 → 376 | 6 → 0 | 1,161 → 1,371 |
 | src-tauri/src | 7,908 → 7,539 | -5% | 265 → 263 | -1% | 398 → 401 | 111 → 109 | 0 → 0 | 881 → 752 |
-| sylvia-base | 4,886 → 4,104 | -16% | 831 → 674 | -19% | 415 → 355 | 445 → 379 | 15 → 0 | 1,758 → 1,773 |
+| sylvia-base | 4,886 → 4,027 | -18% | 831 → 671 | -19% | 415 → 348 | 445 → 371 | 15 → 0 | 1,758 → 1,767 |
 | sylvia-compare | 3,687 → 4,218 | +14% | 616 → 731 | +19% | 245 → 284 | 236 → 268 | 4 → 0 | 962 → 1,197 |
 | sylvia-update-signing | 289 → 290 | +0% | 55 → 53 | -4% | 14 → 14 | 0 → 0 | 0 → 0 | 130 → 143 |
-| **Rust total** | **204,622 → 206,312** | **+1%** | **21,586 → 19,482** | **-10%** | **12,921 → 12,972** | **10,679 → 10,712** | **487 → 124** | **84,213 → 92,115** |
+| **Rust total** | **204,622 → 206,527** | **+1%** | **21,586 → 18,653** | **-14%** | **12,921 → 12,963** | **10,679 → 10,713** | **487 → 41** | **84,213 → 91,842** |
 | frontend (page scripts) | 20,071 → 28,197 | +40% | 1,620 → 3,708 | +129% | 2,257 → 2,349 | – | – | – |
 
 The frontend grew for two reasons, neither of them new behaviour:
@@ -42,8 +42,8 @@ The frontend grew for two reasons, neither of them new behaviour:
 
 | Area | Python comments | History comments | Name-only docs | JSON maps | Python error names |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| sylvia-app | 1,205 → 1,194 | 180 → 186 | 318 → 310 | 1,860 → 1,875 | 3 → 2 |
-| sylvia-agent | 1,087 → 310 | 110 → 39 | 346 → 12 | 1,769 → 1,686 | 121 → 101 |
+| sylvia-app | 1,205 → 0 | 180 → 0 | 318 → 1 | 1,860 → 1,853 | 3 → 2 |
+| sylvia-agent | 1,087 → 310 | 110 → 39 | 346 → 12 | 1,769 → 1,684 | 121 → 101 |
 | sylvia-store | 837 → 0 | 53 → 0 | 345 → 0 | 574 → 569 | 10 → 10 |
 | sylvia-owner | 772 → 23 | 188 → 1 | 278 → 6 | 825 → 720 | 62 → 30 |
 | sylvia-provider | 918 → 485 | 195 → 147 | 252 → 107 | 559 → 558 | 3 → 2 |
@@ -56,21 +56,21 @@ The frontend grew for two reasons, neither of them new behaviour:
 | sylvia-update-signing | – | 1 → 0 | – | – | – |
 | src-tauri/frontend | – | 34 → 1 | – | – | – |
 | tests | 18 → 12 | 41 → 0 | – | – | – |
-| **Total** | **5,912 → 2,191** | **909 → 411** | **2,031 → 447** | **6,242 → 6,060** | **205 → 151** |
+| **Total** | **5,912 → 997** | **909 → 225** | **2,031 → 138** | **6,242 → 6,036** | **205 → 151** |
 
 ## Against the target
 
-**2–4x was not reached.** Rust code is about the same size: +1% (204,622 → 206,312 lines) over the whole workspace. The review expected 2–3x in the GM turn, owner commands and provider plumbing, and about 1.5–2x overall. B1, the pilot, measured −3% code and −19% comments in `provider_turn/`, and the later lanes found the same pattern:
+**2–4x was not reached.** Rust code is about the same size: +1% (204,622 → 206,527 lines) over the whole workspace. The review expected 2–3x in the GM turn, owner commands and provider plumbing, and about 1.5–2x overall. B1, the pilot, measured −3% code and −19% comments in `provider_turn/`, and the later lanes found the same pattern:
 - **Restructuring didn't shrink the code.** Typed states, enums and parameter structs replaced loose maps and string tags, but each new type brought its own definitions and conversions. The recorded sessions pin every reply byte by byte, so behaviour-preserving rewrites kept the same cases.
 - **The gate removals added code.** Asking the player instead of ending the turn (B2, B3), queueing messages while the GM works, Retry and Discard in place, and longer retries (A3) are new behaviour with their own tests.
 - **New tools and checks added code.** xtask gained the ratchet, `deps`, `affected`, `audit`, `owner-features` and doc-id checks. sylvia-compare gained session features the new recordings needed.
 
 **What did shrink:**
-- comment lines, by 10% (21,586 → 19,482 lines);
-- Python-mapped files, from 487 to 124;
-- Python comments, from 5,912 to 2,191;
-- name-only docs, from 2,031 to 447;
-- history comments, from 909 to 411.
+- comment lines, by 14% (21,586 → 18,653 lines);
+- Python-mapped files, from 487 to 41;
+- Python comments, from 5,912 to 997;
+- name-only docs, from 2,031 to 138;
+- history comments, from 909 to 225.
 
 **What changed shape** (the review's §6.2 verdicts):
 
@@ -83,7 +83,7 @@ The frontend grew for two reasons, neither of them new behaviour:
 | httpx/urllib copies | **Replaced by crates** (C2 #846): proxies through hyper-util's matcher, Retry-After through `httpdate`. Each departure is a named row (93, 94). |
 | Claude and ChatGPT modules | **Merged by job** (C2 #851): `claude::{transcript, process, install}` and `chatgpt::{thread, process, account}`. |
 | Store recovery and continuity | **Typed rows and enums** (C7 #905, #906); formats and hashes unchanged. |
-| App authority and tool results | **Typed** (C3, #883–#897): message content kinds as a `ContentKind`, typed control kinds, a typed panel `Renderer`, and typed checks, queries, calculations, map previews and paths. Builder replies are built in the agent. |
+| App authority and tool results | **Typed** (C3, #882–#897): `ContentKind` for message content, `ControlKind` and typed player controls (checks, queries, calculations, map previews, confirmation, response policy) instead of `JsonMap`s re-read after validation, a `Renderer` enum for panel renderers, and one shared copy of the refusal helpers in place of 28. Builder's replies are built in the agent. The JSON the app writes and returns is unchanged, byte for byte. |
 | Engine and domain | **Comments, enums and properties** (C6). The domain's JSON maps stay, because its fixed-shape builders produce the hashed, stored form. |
 | Desktop update, dictation | **Kept**, comments only, as planned. |
 | Frontend | **Strict tsc on every page script** (A2, C5) with the shared `JsonRecord` type; ESLint and Prettier in check.sh. |
@@ -101,7 +101,7 @@ The frontend grew for two reasons, neither of them new behaviour:
 ## Left from the plan
 
 - **Typing the ledger's context owner** (C9's optional item): not done. The owner is whatever map the campaign declares, so a type would only rename the untyped map. The coordinator agreed (13 Dec).
-- **The remaining ratchet counts:** Python comments, history comments, name-only docs, JSON maps and Python error names. They are above zero and can only fall. Most of what's left is in sylvia-app (its comment sweep is C3's #884) and sylvia-provider's wire code, which quotes the SDK behaviour it reproduces.
+- **The remaining ratchet counts:** Python comments, history comments, name-only docs, JSON maps and Python error names. They are above zero and can only fall. Most of the Python comments left are in sylvia-provider's wire code, which quotes the SDK behaviour it reproduces, and in sylvia-agent. Most of the JSON maps are in sylvia-app and sylvia-agent, where tool arguments and replies are still JSON objects.
 - **A `TurnPhase` enum and a state-machine test of it** (B1's plan): replaced by grouped obligation fields and a model test of the mistake count, for the reason in the table above.
 - **SylviaBench before and after B1** couldn't run (sylviabench#9). A live 8-turn campaign on the Claude Code route, before and after, took its place, as the coordinator agreed.
 - **Later, as agreed on 8 Dec:**
