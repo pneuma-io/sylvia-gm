@@ -17,6 +17,7 @@ pub mod action_execution;
 pub mod actions;
 pub mod activation;
 pub mod admin_overrides;
+pub mod archive_row;
 pub mod archive_validation;
 pub mod authority;
 pub mod authority_store;

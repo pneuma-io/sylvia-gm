@@ -19,8 +19,9 @@ use sylvia_domain::content::{validate_content_shape, RULESET_TESTS_PATH};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
-    ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS, ENGINE_FEATURE_SPATIAL_CLEARANCE,
-    ENGINE_FEATURE_SPATIAL_MUTATION, ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID,
+    ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS,
+    ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
+    ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID,
 };
 use sylvia_domain::panel_layout::PANEL_LAYOUT_PATH;
 use sylvia_domain::ruleset_tests::validate_ruleset_tests;
@@ -696,6 +697,10 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                 }
                 if item.contains("shot_effect") {
                     add(ENGINE_FEATURE_SHOT_EFFECTS);
+                    add(ENGINE_FEATURE_TACTICAL_GRID);
+                }
+                if item.contains("play_effect") {
+                    add(ENGINE_FEATURE_EFFECTS);
                     add(ENGINE_FEATURE_TACTICAL_GRID);
                 }
                 if item.contains("occupies_cells") {

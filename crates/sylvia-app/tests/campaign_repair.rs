@@ -1,0 +1,168 @@
+//! The repair copy of a saved campaign (`docs/design/campaign-repair.md`): unpacked for Builder,
+//! packed back, and checked. The archive is the archive validation vectors' `story_exported`, a
+//! campaign in play with state, history and the GM's private records.
+
+use flate2::read::GzDecoder;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use sylvia_app::campaign_repair::{
+    check_repair_folder, pack_repair_folder, unpack_campaign_archive, CheckStage, RepairCheck,
+};
+
+fn story_archive() -> Vec<u8> {
+    let vectors =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../sylvia-store/tests/vectors/archive_validation");
+    let record: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(vectors.join("validation_runs.json")).unwrap())
+            .unwrap();
+    let mut data = Vec::new();
+    GzDecoder::new(std::fs::File::open(vectors.join("archives.bin.gz")).unwrap())
+        .read_to_end(&mut data)
+        .unwrap();
+    let case =
+        record["cases"].as_array().unwrap().iter().find(|case| case["name"] == "story_exported").unwrap();
+    let (offset, length) =
+        (case["offset"].as_u64().unwrap() as usize, case["length"].as_u64().unwrap() as usize);
+    data[offset..offset + length].to_vec()
+}
+
+/// A fresh folder holding the original export, its repair folder and the private records file.
+struct Copy {
+    root: PathBuf,
+    original: PathBuf,
+    folder: PathBuf,
+    private: PathBuf,
+}
+
+impl Copy {
+    fn new(name: &str) -> Self {
+        let root =
+            Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("campaign-repair").join(name);
+        if root.exists() {
+            std::fs::remove_dir_all(&root).unwrap();
+        }
+        std::fs::create_dir_all(&root).unwrap();
+        let original = root.join("original.sylvia-gm-campaign");
+        std::fs::write(&original, story_archive()).unwrap();
+        let copy = Self {
+            folder: root.join("folder"),
+            private: root.join("provider-private.jsonl"),
+            original,
+            root,
+        };
+        unpack_campaign_archive(&copy.original, &copy.folder, &copy.private).unwrap();
+        copy
+    }
+
+    fn table(&self, table: &str) -> PathBuf {
+        self.folder.join("authority").join(format!("{table}.jsonl"))
+    }
+
+    /// Replace the first occurrence of `from` in a table file.
+    fn edit(&self, table: &str, from: &str, to: &str) {
+        let text = std::fs::read_to_string(self.table(table)).unwrap();
+        assert!(text.contains(from), "{table} has no {from:?}:\n{text}");
+        std::fs::write(self.table(table), text.replacen(from, to, 1)).unwrap();
+    }
+
+    async fn check(&self) -> RepairCheck {
+        check_repair_folder(&self.folder, &self.original, &self.private, &self.root.join("scratch"))
+            .await
+            .unwrap()
+    }
+}
+
+impl Drop for Copy {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+#[test]
+fn an_unchanged_folder_packs_into_the_original_bytes() {
+    let copy = Copy::new("round-trip");
+    let packed = copy.root.join("packed.sylvia-gm-campaign");
+    let result = pack_repair_folder(&copy.folder, &copy.original, &copy.private, &packed).unwrap();
+    assert!(result.unused_files.is_empty() && result.missing_blobs.is_empty(), "{result:?}");
+    assert!(std::fs::read(&packed).unwrap() == std::fs::read(&copy.original).unwrap(), "the archive changed");
+}
+
+#[test]
+fn the_folder_reads_like_files_a_person_would_edit() {
+    let copy = Copy::new("layout");
+    assert!(copy.folder.join("manifest.json").is_file());
+    assert!(copy.private.is_file(), "the GM's private records are kept outside the folder");
+    assert!(!copy.folder.join("provider-private.jsonl").exists());
+    let messages = std::fs::read_to_string(copy.table("agent_session_messages")).unwrap();
+    assert_eq!(messages.lines().count(), 13);
+    assert!(
+        messages.contains("\"content_json\":{"),
+        "a lossless JSON column is nested, not escaped text:\n{messages}"
+    );
+    let packages = std::fs::read_dir(copy.folder.join("packages")).unwrap().count();
+    assert!(packages > 0, "each package's files are unpacked to read");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unchanged_copy_passes_the_check() {
+    let check = Copy::new("passes").check().await;
+    assert!(check.passes(), "{check:#?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_outside_the_portable_form_is_reported() {
+    let copy = Copy::new("unused");
+    std::fs::write(copy.folder.join("notes.md"), "scratch").unwrap();
+    let check = copy.check().await;
+    assert_eq!(check.problems.len(), 1, "{check:#?}");
+    assert_eq!(check.problems[0].stage, CheckStage::Pack);
+    assert_eq!(check.problems[0].code, "repair_file_unused");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_truncated_history_entry_fails_the_check() {
+    let copy = Copy::new("history");
+    let messages = std::fs::read_to_string(copy.table("agent_session_messages")).unwrap();
+    let last = messages.lines().last().unwrap();
+    let cut = &last[..last.len() / 2];
+    std::fs::write(copy.table("agent_session_messages"), messages.replacen(last, cut, 1)).unwrap();
+    let check = copy.check().await;
+    assert!(!check.passes(), "a cut-off message must not pass");
+    eprintln!("truncated history: {check:#?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_broken_package_lock_fails_the_check() {
+    let copy = Copy::new("lock");
+    let memberships = std::fs::read_to_string(copy.table("campaign_lock_memberships")).unwrap();
+    let sha = memberships.split("\"content_sha256\":\"").nth(1).unwrap()[..64].to_owned();
+    copy.edit("campaign_lock_memberships", &sha, &"0".repeat(64));
+    let check = copy.check().await;
+    assert!(!check.passes(), "a lock naming a missing package must not pass");
+    eprintln!("broken lock: {check:#?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_broken_state_value_fails_the_check() {
+    let copy = Copy::new("state");
+    let state = std::fs::read_to_string(copy.table("campaign_state")).unwrap();
+    eprintln!("state row: {state}");
+    let value_at = state.find("\"value_json\":").unwrap() + "\"value_json\":".len();
+    let rest = &state[value_at..];
+    let broken = format!(
+        "{}\"value_json\":\"{{not json\"{}",
+        &state[..value_at - "\"value_json\":".len()],
+        skip_value(rest)
+    );
+    std::fs::write(copy.table("campaign_state"), broken).unwrap();
+    let check = copy.check().await;
+    assert!(!check.passes(), "a state value that isn't JSON must not pass");
+    eprintln!("broken state: {check:#?}");
+}
+
+/// The text after the JSON value `text` starts with.
+fn skip_value(text: &str) -> &str {
+    let mut stream = serde_json::Deserializer::from_str(text).into_iter::<serde_json::Value>();
+    stream.next().unwrap().unwrap();
+    &text[stream.byte_offset()..]
+}

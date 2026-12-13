@@ -150,6 +150,7 @@ pub(crate) fn execute_effect(
         E::SpatialQuery => handle_spatial_query(&body, effect_map, ctx),
         E::SpatialMutation => handle_spatial_mutation(&body, effect_map, ctx),
         E::ShotEffect => handle_shot_effect(&body, ctx),
+        E::PlayEffect => handle_play_effect(&body, ctx),
         E::Aoe => super::aoe::handle_aoe(&body, effect_map, ctx, host),
     };
     result.map_err(|error| error.in_effect(name))
@@ -638,6 +639,32 @@ fn handle_shot_effect(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<()
     }
     let resolved = resolve_spatial_input(body, ctx);
     ctx.state_bridge.as_deref_mut().expect("checked above").record_shot_effect(&resolved)
+}
+
+/// A cosmetic effect event, which never undoes mechanics when its presentation fails. Its
+/// `params` name published fields and are read at commit, so they are taken unresolved.
+fn handle_play_effect(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
+    if !ctx.state_bridge.as_deref().is_some_and(|bridge| bridge.supports_spatial()) {
+        return Ok(());
+    }
+    let Value::Dict(map) = body else {
+        return Err(ExecError::effect("play_effect", "body must be an object"));
+    };
+    let params: Vec<(String, String)> = match map.get("params") {
+        Some(Value::Dict(params)) => params
+            .iter()
+            .filter_map(|(name, field)| match field {
+                Value::Str(field) => Some((name.clone(), field.to_string())),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let request = Value::dict(
+        map.iter().filter(|(key, _)| *key != "params").map(|(k, v)| (k.clone(), v.clone())).collect(),
+    );
+    let resolved = resolve_spatial_input(&request, ctx);
+    ctx.state_bridge.as_deref_mut().expect("checked above").record_effect(&resolved, &params)
 }
 
 /// One neutral exact-object patch through the package-local bridge.

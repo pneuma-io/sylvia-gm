@@ -308,8 +308,8 @@ campaign that is locked, and only by the player's confirmation.
 | # | PR | Checks |
 |---|---|---|
 | 1 | This design note | docs index |
-| 2 | Precise diagnostics from archive validation and the stored verifier (section 7) | store tests for each damaged-row case; `sessions` unchanged |
-| 3 | The repair copy: unpack, pack and `check_campaign_repair_folder` in `sylvia-app/src/campaign_repair.rs`, beside `import_repair.rs` | unchanged folder packs byte-identical; each damaged case gives the expected file, line and path |
+| 2 | The repair copy: unpack, pack and `check_repair_folder` in `sylvia-app/src/campaign_repair.rs`, beside `import_repair.rs`. It comes first because the damaged cases in PR 3 are measured through it. | unchanged folder packs byte-identical; the three acceptance damages fail the check |
+| 3 | Precise diagnostics from archive validation and the stored verifier (section 7), mapped to the folder's file, line and field | each damaged case gives the expected file, line and path; `sessions` unchanged |
 | 4 | Start, cancel and the play lock; the Builder repair chat with `check_campaign_repair` and `propose_campaign_repair` | owner tests: lock refuses play, cancel unlocks unchanged, restart keeps lock |
 | 5 | Review, swap, backup, history entry and restore | fault tests: failure at each swap step leaves the original; stale revision refused; restore round-trips |
 | 6 | Start with a damaged campaign set aside (#920) | store tests: one damaged campaign starts the rest; shared-table damage still refuses with the diagnostic |
