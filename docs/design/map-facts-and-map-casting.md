@@ -15,10 +15,11 @@ Measured on main `a97de8c7`, SRD Lite 0.3.32.
   it can be seen or reached, how it is lit, or who is inside an area.** The map already knows,
   so a Fireball that the GM described as catching three goblins catches the creatures that are
   actually in its sphere, and a Thunderwave can't hit a wolf 30 ft away.
-- **The party casts every spell the panel can bind from the Combat map**, not only single-target
+- **The party casts from the Combat map 106 of the 117 Lite spells**, not only single-target
   ones: pick a point for Fireball or Sleep, aim Burning Hands, tick up to three creatures for
-  Bless, touch an object for Light, or just press Shield of Faith on yourself. The GM narrates
-  the result as it does now.
+  Bless, split Magic Missile's darts, choose Command's word, touch an object for Light, or just
+  press False Life. The 11 left are reactions, a smite cast with a hit, castings of a minute or
+  more, and spells whose choice is free text (5.1). The GM narrates the result as it does now.
 - **After a fight, nothing treats the fight's map as the present.** Outside a fight, the GM gives
   these facts from the story, as the package already asks.
 
@@ -109,8 +110,13 @@ collectors, so in a fight the creatures inside come from the map, never the GM's
   within 30 ft of the primary target) measure from the target's space.
 
 A GM `targets` list given for one of these in a fight is ignored, and the result says which
-creatures were inside, as the five measured spells do now. Outside a fight they keep their
-current behaviour (the GM says who is inside).
+creatures were inside, as the five measured spells do now.
+
+Outside a fight, in theatre of the mind, they keep their current behaviour: the GM says who is
+inside. The same holds in **mapped exploration** (the map kept after a fight): once 4.5 takes the
+creature bodies off the map, there is nothing current to measure, so the GM's list is used for
+these eight as for the area spells that measure today, and the result says the list came from
+the GM's account of the scene, not the map.
 
 ### 4.2 New facts in `measure_srd_action_facts`
 
@@ -178,64 +184,232 @@ moves them between fights except the spells that record their moves.
 | Point, area, summon, light, plane (this table's section 3) | **Now** | Measurement of the saved map. |
 | `fear_source_in_sight` (15 tools; the panel sends `false`) | **Now**, for recorded sources | Fear and the timed sources record their source (`timed_condition_frightened`); sight from the Frightened creature to any recorded source is measured. Frightened from `apply_srd_condition` records none ("unowned"), so the GM's value stands there, as for `target_is_charmer`. |
 | Routes: `safe_route`, `blocked_route`, `shortest_route`, `route_blocked`, `flee_distance`, `visible_fear_casters` (Fear's turn, Command's Flee and Approach) | **Now** | The engine has path queries (`path`, `circle_route`) and the movement code already uses them. |
-| `outside_enemy_line_of_sight`, `heavily_obscured` (Hide) | `heavily_obscured` **now** (obscuring zones at the hider); `outside_enemy_line_of_sight` with allegiance below | Obscurement is on the map; "enemy" is not recorded. |
+| `outside_enemy_line_of_sight`, `heavily_obscured` (Hide) | `heavily_obscured` **now** (obscuring zones at the hider); `outside_enemy_line_of_sight` with sides (#926) | Obscurement is on the map; "enemy" needs the recorded sides. |
 | Opportunity-attack sight (`trigger_opportunity_attack`, `prepare_srd_coordinate_opportunity`) | **Now** | The mover is in the pending movement (`pending_srd_movement`); a `mover` side reads it. |
 | `cast_srd_reaction_spell`'s facts | **Now** | From its named caster (4.3). |
 | Terrain and plane: `difficult_terrain`, `current_plane`, `dismount_ground_supported` | **Now** | Difficult-terrain zones, a body's plane and the ground under a point are on the map. |
 | `end_in_air`, `jump_distance` | Stay the caller's choice | They say what the mover does (land or stay aloft, how far to jump), not a fact. |
 | The steed's `established_*` and `mount_*` | Stay as they are | Outside a fight they are fictional by design; in a fight the steed tools check the bodies themselves. |
 | `resolve_srd_sight`'s `distance`, `lighting`, `obstruction` | Stay rulings | A query about something the GM describes, not a saved body. |
-| Allies and hostility: `enemy_within_5_feet`, `close_enemy_can_see_caster`, `calm_allies`, `caster_allies`, `fighting_caster_targets`, `enemy_states`, `close_enemy_incapacitated`, `outside_enemy_line_of_sight` | **Follow-up issue**: record who is on whose side | Not a measurement: Sylvia records no allegiance, and recorded hostility covers only creatures that have fought each other. What counts as "your allies" is a product decision (party and companions? charmed creatures? summons?) for Daniel, with its own saved record and panel. |
-| A creature's stat-block attack (21 inputs) | **Follow-up issue**: save prepared creatures' attacks | A new record of `prepare_srd_creature` (attack names, bonuses, damage, ranges, reach) and the creature panel that shows it; the map plays no part. |
-| Components and the spellbook (36) | **Follow-up issue**: model gagging, bound hands and Silence | Nothing records them yet. Magical Silence could be a zone fact once its zone is on the map. |
+| Allies and hostility: `enemy_within_5_feet`, `close_enemy_can_see_caster`, `calm_allies`, `caster_allies`, `fighting_caster_targets`, `enemy_states`, `close_enemy_incapacitated`, `outside_enemy_line_of_sight` | **0.5, #926**: record each creature's side in a fight | Needs a new record first: Sylvia records no sides, and recorded hostility covers only creatures that have fought each other. The GM assigns a side when placing a creature (`combat_scenes`); the party's characters, companions and summons are on the party's side by default; a tool changes a side mid-fight; being Charmed doesn't change it by itself. Tokens show their side without relying on colour. #926 has its own short design note. |
+| A creature's stat-block attack (21 inputs) | **0.5, #927**: save prepared creatures' attacks | Needs a new record of `prepare_srd_creature` (attack names, bonuses, damage, ranges, reach) and the creature panel that shows it; the map plays no part. |
+| Components and the spellbook (36) | **0.5, #928**: record gagging, free hands, focuses and Silence | Nothing records them yet. Magical Silence becomes a zone fact at the caster's place. |
 | Weapon hands (24) | Stay | An active weapon set already decides them; without one, finesse is the attacker's choice. |
-| `sleepless_targets` | **Follow-up issue** with the trait record | Sleep immunity comes from traits that aren't saved uniformly. |
+| `sleepless_targets` | **0.5, #929**: record condition immunities from traits | Sleep immunity comes from traits that aren't saved in one form yet. |
 | `source_save_dc` | **Now** | Store the DC on the timed condition source when it's installed (Fear, the control spells); read it back. |
 | `npc_modifier`, `base_passive_perception`, `target_is_charmer` on the two opportunity-attack resolvers | Stay | #291's reasons hold: the value depends on the call's mode, is re-derived by the tool itself, or has no side to read. |
+
+The four issues (#926 to #929) are 0.5 work, not later work. This lane picks them up after #828
+unless another worker is free first.
 
 ## 5. Casting from the map (#828)
 
 ### 5.1 The castable list says each spell's shape
 
-`record_srd_castable_spells` lists every prepared spell the panel can bind, not only
-single-target ones. Each entry gains `shape`:
+`record_srd_castable_spells` lists every prepared spell the panel can cast, not only
+single-target ones. Each entry gains `shape`, its pick limits per slot, and any extra choices:
 
-| Shape | The player picks | The cast binds | Spells (examples) |
+| Shape | The player picks | The cast binds |
+|---|---|---|
+| `target` | one creature | `target` |
+| `target` or `object` | one creature or one object | `target` or the spell's object input |
+| `targets` | distinct creatures, up to the limit for the chosen slot | `targets` |
+| `targets`, repeats | a count per creature, totalling at most the spell's darts, rays or beams | `projectile_targets` or `attack_targets` (the package already allows repeats there) |
+| `point` | a point | the spell's point input (`environment_origin`, `sunburst_origin`, `created_actor_position`, ...) |
+| `points` | several points (Fire Storm's cubes, Meteor Swarm's four) | `fire_storm_cubes`, Meteor Swarm's new points input (4.1) |
+| `aim` | a direction from the caster | `instant_area_direction`, with the caster as apex |
+| `point_targets` | a point, then up to the limit of creatures in its area | the point and `targets` |
+| `wall` | a point and an orientation | the wall's origin and axis inputs |
+| `self` | nothing | the caster |
+| `object` | an object on the map | the spell's object input |
+
+**Extra choices.** Where a spell needs a choice from a closed list in its contract (a damage
+type, Command's word, a condition, a skill, an ability), the entry lists the options and the
+panel offers them beside the picker. Where the contract types the choice as free text but the
+spell's options are a closed list (Greater Restoration's effect, Alter Self's option,
+Thaumaturgy's effect), 0.3.34 narrows the input to an enum, which is a reviewed-compatible rules
+update. A choice is left to the GM only when it is genuinely open: free text, or a form chosen
+from outside the package.
+
+Weapons for Shillelagh and True Strike come from the caster's wielded weapons, which are
+recorded.
+
+`x-sylvia-gm-castable-spells`, the host's projection and `cast_choice_valid` carry the new fields.
+A list from an older package without `shape` reads as `target`, so saved lists keep working.
+
+**Every Lite spell.** Of the 117 spells in the Lite catalogue, 106 are cast from the panel. A
+spell shows only when it is prepared and the caster can cast it this turn.
+
+| Spell | Shape | Choice beside the picker | Picks |
 |---|---|---|---|
-| `target` | one creature | `target` | Sacred Flame, Guiding Bolt, Healing Word |
-| `targets` | up to `max_targets` creatures (from the spell and slot) | `targets` | Bless, Bane, Command, Hold Person, Magic Missile's darts |
-| `point` | a point within range | the spell's point (`environment_origin`, `sunburst_origin`, ...) | Fireball, Sleep, Shatter, Fog Cloud, Misty Step |
-| `aim` | a direction from the caster | `instant_area_direction` (apex the caster) | Burning Hands, Thunderwave, Cone of Cold, Lightning Bolt, Fear |
-| `point_targets` | a point, then up to N creatures in its area | point and `targets` | Mass Cure Wounds |
-| `self` | nothing | the caster only | Shield of Faith on yourself, False Life, Blur |
-| `object` | an object on the map | the spell's object input | Light, Mending |
+| Acid Arrow | `target` |  |  |
+| Acid Splash | `point` |  |  |
+| Aid | `targets` |  | 3, +1 per slot above 2 |
+| Alter Self | `self` | option: Aquatic Adaptation or Natural Weapons; Change Appearance stays with the GM (free description) |  |
+| Arcane Eye | `point` |  |  |
+| Aura of Life | `self` |  |  |
+| Bane | `targets` |  | 3, +1 per slot above 1 |
+| Beacon of Hope | `targets` |  | any number |
+| Befuddlement | `target` |  |  |
+| Bless | `targets` |  | 3, +1 per slot above 1 |
+| Blight | `target` |  |  |
+| Blindness/Deafness | `targets` | Blinded or Deafened, per creature | 1, +1 per slot above 2 |
+| Blur | `self` |  |  |
+| Burning Hands | `aim` |  |  |
+| Chain Lightning | `targets` |  | the first is the primary target; 3 more within 30 ft of it, +1 per slot above 6 |
+| Charm Monster | `targets` |  | 1, +1 per slot above 4 |
+| Chill Touch | `target` |  |  |
+| Chromatic Orb | `target` | damage type: acid, cold, fire, lightning, poison or thunder |  |
+| Circle of Death | `point` |  |  |
+| Cloud of Daggers | `point` |  |  |
+| Command | `targets` | word: Approach, Drop, Flee, Grovel or Halt | 1, +1 per slot above 1 |
+| Cone of Cold | `aim` |  |  |
+| Cure Wounds | `target` |  |  |
+| Darkvision | `target` |  |  |
+| Daylight | `point` or `object` |  |  |
+| Death Ward | `target` |  |  |
+| Disintegrate | `target` or `object` | an object is a Wall of Force or Resilient Sphere on the map |  |
+| Dispel Magic | `target` or `object` | a magical effect with no token on the map stays with the GM |  |
+| Dissonant Whispers | `target` |  |  |
+| Dragon’s Breath | `target` | damage type: acid, cold, fire, lightning or poison |  |
+| Eldritch Blast | `targets`, repeats |  | beams by caster level: 1, 2 at 5, 3 at 11, 4 at 17 |
+| Enhance Ability | `targets` | ability per creature: Strength, Dexterity, Intelligence, Wisdom or Charisma | 1, +1 per slot above 2 |
+| Etherealness | `self` |  | at slot 8 or 9 also up to 3 willing creatures per slot above 7 (`targets`, the caster included) |
+| False Life | `self` |  |  |
+| Fear | `aim` |  |  |
+| Find Steed | `point` | creature type: Celestial, Fey or Fiend |  |
+| Finger of Death | `target` |  |  |
+| Fire Bolt | `target` or `object` |  |  |
+| Fire Shield | `self` | warm or chill |  |
+| Fire Storm | `points` |  | up to ten 10-ft cubes, each touching another |
+| Fireball | `point` |  |  |
+| Flame Strike | `point` |  |  |
+| Fly | `targets` |  | 1, +1 per slot above 3 |
+| Fog Cloud | `point` |  |  |
+| Freedom of Movement | `targets` |  | 1, +1 per slot above 4 |
+| Freezing Sphere | `point` |  |  |
+| Greater Restoration | `target` | what it ends, from the spell's list |  |
+| Guardian of Faith | `point` |  |  |
+| Guidance | `target` | skill |  |
+| Guiding Bolt | `target` |  |  |
+| Harm | `target` |  |  |
+| Heal | `target` |  |  |
+| Healing Word | `target` |  |  |
+| Hex | `target` | ability |  |
+| Hold Monster | `targets` |  | 1, +1 per slot above 5 |
+| Hold Person | `targets` |  | 1, +1 per slot above 2 |
+| Hunter’s Mark | `target` |  |  |
+| Ice Knife | `target` |  |  |
+| Ice Storm | `point` |  |  |
+| Inflict Wounds | `target` |  |  |
+| Insect Plague | `point` |  |  |
+| Lesser Restoration | `target` | condition: Blinded, Deafened, Paralyzed or Poisoned |  |
+| Light | `object` |  |  |
+| Lightning Bolt | `aim` |  |  |
+| Longstrider | `targets` |  | 1, +1 per slot above 1 |
+| Mage Armor | `target` |  |  |
+| Mage Hand | `point` |  |  |
+| Magic Missile | `targets`, repeats |  | 3, +1 per slot above 1 (darts) |
+| Mass Cure Wounds | `point_targets` |  | up to 6 in the 30-ft sphere |
+| Mass Healing Word | `targets` |  | up to 6 |
+| Meteor Swarm | `points` |  | four points |
+| Misty Step | `point` |  |  |
+| Poison Spray | `target` |  |  |
+| Power Word Heal | `target` |  |  |
+| Power Word Kill | `target` |  |  |
+| Power Word Stun | `target` |  |  |
+| Protection from Energy | `target` | damage type: acid, cold, fire, lightning or thunder |  |
+| Protection from Evil and Good | `target` |  |  |
+| Ray of Frost | `target` |  |  |
+| Ray of Sickness | `target` |  |  |
+| Revivify | `target` | a creature that died in the last minute |  |
+| Sacred Flame | `target` |  |  |
+| Scorching Ray | `targets`, repeats |  | 3, +1 per slot above 2 (rays) |
+| Shatter | `point` |  |  |
+| Shield of Faith | `target` |  |  |
+| Shillelagh | `self` | the club or quarterstaff, from the caster's wielded weapons |  |
+| Shocking Grasp | `target` |  |  |
+| Sleep | `point` |  |  |
+| Sleet Storm | `point` |  |  |
+| Spare the Dying | `target` |  |  |
+| Speak with Animals | `self` |  |  |
+| Starry Wisp | `target` |  |  |
+| Stinking Cloud | `point` |  |  |
+| Stoneskin | `target` |  |  |
+| Summon Dragon | `point` |  |  |
+| Sunburst | `point` |  |  |
+| Thaumaturgy | `point` or `object` | the effect, from the spell's list; one that needs free text (a sound, a description) stays with the GM |  |
+| Thunderwave | `aim` |  |  |
+| Tree Stride | `self` |  |  |
+| True Strike | `target` | the weapon, from the caster's wielded weapons; weapon or radiant damage |  |
+| Vicious Mockery | `target` |  |  |
+| Vitriolic Sphere | `point` |  |  |
+| Wall of Fire | `wall` | line or ring; which side burns |  |
+| Wall of Stone | `wall` |  |  |
+| Web | `point` | on the floor or filling the cube |  |
+| Zone of Truth | `point` |  |  |
 
-A spell that also needs a choice the panel can't make (Command's word, Polymorph's form, a damage
-type) isn't listed, so the GM still casts it in the story. `x-sylvia-gm-castable-spells`, the
-host's projection and `cast_choice_valid` carry `shape` and `max_targets` through; a list from an
-older package without `shape` reads as `target`, so saved lists keep working.
+The other 11 aren't offered from the palette:
 
-### 5.2 The palette
+| Spell | Why the panel doesn't offer it |
+|---|---|
+| Commune | 1-minute casting; the questions are free text |
+| Contact Other Plane | 1-minute casting; the questions are free text |
+| Counterspell | a reaction, cast when its trigger happens rather than on the caster's turn; the reaction prompt is outside #828 |
+| Divine Smite | cast as part of a hit, so it belongs with the attack's result rather than the palette |
+| Foresight | 1-minute casting |
+| Geas | 1-minute casting; the command is free text |
+| Legend Lore | 10-minute casting; the subject is free text |
+| Mending | 1-minute casting |
+| Polymorph | the beast form is a stat block from outside the package's prepared creatures |
+| Shield | a reaction, cast when its trigger happens rather than on the caster's turn; the reaction prompt is outside #828 |
+| Suggestion | the suggested course of action is free text |
 
-One cast button per listed spell, as now. Choosing it shows the picker its shape needs, using the
-coordinate map's existing selections (`aim_point`, `area`, `orientation`) and one new one: a
-**creature list**, ticked on the map up to the spell's limit, with a count ("2 of 3"). The
-preview draws the area the engine will use (the owner's `_lite_pending_area_shapes`), so what the
-player sees before committing is the area that resolves.
+### 5.2 Slot level
 
-### 5.3 The owner checks the choice
+The slot comes first, from the slots the entry lists (the existing `slot` selection), and the
+picker's limits follow it:
 
-The owner (`authority/direct_actions.rs`) checks the shape the way it checks one target now: the
-spell is on the actor's list with that shape, a `targets` choice names distinct creatures on the
-map, no more than `max_targets`, and a point is inside the map. Everything else (range, sight,
-area membership) is the engine's, through the same cast as the GM's. A refusal shows on the
-panel as now.
+- `targets` and `point_targets`: the limit is the spell's count at that slot (Bless at slot 3
+  picks up to 5).
+- Repeats: the total is the darts, rays or beams at that slot. For Eldritch Blast the total comes
+  from the caster's level, since cantrips have no slot.
+- Areas whose size depends on the slot: the preview draws the size for the chosen slot.
 
-### 5.4 Effects
+Changing the slot after picking keeps the picks that still fit and says which were dropped, for
+example "Bless at slot 1 takes 3; Oren and Bram are still chosen". The entry carries the limits
+per slot (`limits: {"1": 3, "2": 4, ...}`), so the panel never works the rule out itself.
+
+### 5.3 The palette
+
+There is one cast button per listed spell, as now. Choosing it shows the slot, then the picker
+its shape needs, using the coordinate map's existing selections (`aim_point`, `area`,
+`orientation`) and two new ones:
+
+- a **creature list**, ticked on the map up to the limit, with a count ("2 of 3");
+- for repeats, a **count per creature** (+ and -), with the total shown ("3 of 4 darts").
+
+The preview draws the area the engine will use (the owner's `_lite_pending_area_shapes`), so
+the area the player sees before committing is the area that resolves.
+
+### 5.4 The owner checks the choice
+
+The owner (`authority/direct_actions.rs`) checks the shape the way it checks one target now:
+
+- the spell is on the actor's list with that shape, at a slot it lists;
+- a `targets` choice names distinct creatures on the map, no more than the slot's limit;
+- a repeats choice names creatures on the map, and their counts total no more than the limit;
+- a point is inside the map;
+- each extra choice is one of the entry's options.
+
+Everything else (range, sight, area membership) is the engine's, through the same cast as the
+GM's. A refusal shows on the panel as now.
+
+### 5.5 Effects
 
 The Effects lane (#917) draws spell effects over the same map from the committed cast: its
 targets and the area shape the engine recorded. This lane adds no drawing of its own beyond the
-picker's preview; the two lanes agree the file regions in `tactical-map.js` before either edits
+picker's preview. The two lanes agree the file regions in `tactical-map.js` before either edits
 it.
 
 ## 6. Tests
@@ -249,19 +423,24 @@ it.
   family reads the fact, and at most one otherwise.
 - **The guarantee test** (`action_guarantee.rs`): every action tool still keeps the promise; the
   mapped-exploration differential run of 4.5 is a new shape in it.
-- **Panel**: a host test of `cast_choice_valid` for each shape; browser tests of the pickers.
+- **Panel**: a host test of `cast_choice_valid` for each shape, including repeats, slot limits
+  and extra choices; browser tests of the pickers.
+- **Castable list**: for each of the 106 spells, a scenario casts it from its castable entry
+  through the owner, so every listed shape really binds.
 
 ## 7. Pull requests
 
 1. This design (docs only).
 2. Host: the fact `with` inputs (4.2), admission and `package_problems`. Synthetic tests.
 3. **SRD Lite 0.3.33** (#747): 4.1–4.6, the catalogue test, the re-seed and re-record. One bump,
-   in the recording slot, after the Effects lane's bump if theirs is ready first.
+   in the recording slot. It goes before the Effects lane's first bump, so their effect steps
+   are written once against the families that now measure.
 4. Host and panel (#828): shape-aware `castable_spells`, owner validation, the creature-list
    selection and the pickers.
-5. **SRD Lite 0.3.34** (#828): `record_srd_castable_spells` lists every bindable spell with its
-   shape; panel cast actions per shape.
-6. Follow-up issues opened for the four groups in 4.6.
+5. **SRD Lite 0.3.34** (#828): `record_srd_castable_spells` lists the 106 spells with their
+   shapes, limits and choices; the free-text inputs narrowed to enums (5.1); panel cast actions
+   per shape.
+6. #926 to #929 (4.6), each starting with its own design note where it adds a saved record.
 
 Each code PR runs the complete check on boat.dev and the affected Windows parts, including
 `srd-scenarios-*` and `action-guarantee-*`.
