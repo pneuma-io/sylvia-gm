@@ -161,7 +161,10 @@ impl Rules {
                 },
             ],
             volatile_files: Vec::new(),
-            optional_files: Vec::new(),
+            // The diagnostics writer stages each snapshot here and renames it into place, and
+            // the owner's shutdown waits at most a second for that last write. A slow disk can
+            // end the run between the two, in any session, and nothing ever reads the file.
+            optional_files: vec![r"^diagnostics/runtime\.pending\.jsonl$".into()],
             ignore_headers_row_8: Vec::new(),
             header_name_case_row_next: false,
             // A stored JSON value's formatting: canonical text is hashed (package identities,
@@ -722,6 +725,23 @@ mod tests {
         // A volatile file must still exist, and any other file still counts.
         let missing = json!({"files": [{"path": "z", "bytes": 1}]});
         assert!(!compare(&normal(&without), &normal(&missing), 10).is_empty());
+    }
+
+    #[test]
+    fn a_left_over_diagnostics_replacement_is_optional_in_every_session() {
+        // A session that declares only its diagnostics folder volatile, as most do.
+        let session = Rules { volatile_files: vec!["^diagnostics/".into()], ..Rules::default() };
+        let rules = Rules::defaults().merged(session);
+        let reference = json!({"files": [{"path": "diagnostics/runtime.jsonl", "bytes": 1}]});
+        let left_over = json!({"files": [{"path": "diagnostics/runtime.jsonl", "bytes": 9},
+                                         {"path": "diagnostics/runtime.pending.jsonl", "bytes": 4}]});
+        let normal = |value| normalise(value, &rules).unwrap();
+        assert!(compare(&normal(&reference), &normal(&left_over), 10).is_empty());
+        assert!(compare(&normal(&left_over), &normal(&reference), 10).is_empty());
+        // Any other extra file in the diagnostics folder still counts.
+        let extra = json!({"files": [{"path": "diagnostics/runtime.jsonl", "bytes": 1},
+                                     {"path": "diagnostics/other.jsonl", "bytes": 4}]});
+        assert!(!compare(&normal(&reference), &normal(&extra), 10).is_empty());
     }
 
     #[test]

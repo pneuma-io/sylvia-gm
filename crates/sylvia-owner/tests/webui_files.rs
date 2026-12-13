@@ -1,10 +1,10 @@
-//! The WebUI host's exports, downloads and uploads against
-//! `vectors/generate_webui_file_vectors.py`: the real `sylvia-gm` host, started with
-//! `SYLVIA_GM_OWNER_EXECUTABLE` naming this test binary, which then runs as the generator's
-//! stand-in owner (`STANDIN` there) over the owner pipe. Every recorded step is sent as the
-//! same raw HTTP/1.1 request, and the response, what the owner was handed and the data folder
-//! must be what Python's `LocalWebUI` gave. (`harness = false`: the stand-in must answer
-//! before any test harness reads its arguments.)
+//! The WebUI host's exports, downloads and uploads against the recorded vectors
+//! (`tests/vectors/webui_file_vectors.json`): the real `sylvia-gm` host, started with
+//! `SYLVIA_GM_OWNER_EXECUTABLE` naming this test binary, which then runs as the recorded
+//! stand-in owner over the owner pipe. Every recorded step is sent as the same raw HTTP/1.1
+//! request, and the response, what the owner was handed and the data folder must be as
+//! recorded. (`harness = false`: the stand-in must answer before any test harness reads its
+//! arguments.)
 
 use serde_json::{json, Value as J};
 use sha2::Digest;
@@ -42,7 +42,6 @@ fn export_bytes(method: &str, identity: &str) -> Vec<u8> {
     format!("{method}:{identity}:").into_bytes().into_iter().cycle().take(1000).collect()
 }
 
-/// `relative_source(data_root, path)`.
 fn relative_source(data_root: &Path, path: &str) -> String {
     let relative = Path::new(path).strip_prefix(data_root).expect("under the data folder");
     let text = relative.to_string_lossy().replace('\\', "/");
@@ -172,7 +171,6 @@ fn multipart(parts: &[J], boundary: &str) -> Vec<u8> {
     body
 }
 
-/// `request_bytes(step, values)`.
 fn request_bytes(step: &J, values: &BTreeMap<String, String>, boundary: &str) -> Vec<u8> {
     let fill = |text: &str| {
         let mut text = text.to_owned();
@@ -421,8 +419,8 @@ fn drive() {
     let mut files_before_cleanup = J::Null;
     for (index, step) in steps.iter().enumerate() {
         if index + 1 == steps.len() {
-            // Python lists the folder after Stop, which changes no file; here the host removes
-            // its downloads as soon as it stops.
+            // The recorded run lists the folder after Stop, which changes no file; here the host
+            // removes its downloads as soon as it stops.
             files_before_cleanup = listing(&data_root, &aliases);
         }
         let response = parse_response(&send(port, &request_bytes(step, &values, &boundary)));

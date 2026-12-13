@@ -1,9 +1,8 @@
-//! `application/desktop_update/preparation.py`: one verified download, an immutable copy of
-//! the application and a coherent data checkpoint, bound to one preparation attempt.
+//! One verified download, an immutable copy of the application and a coherent data
+//! checkpoint, bound to one preparation attempt.
 //!
-//! Both distributions are complete: a portable copy replaces its files itself
-//! (`replacement.py`), an installed copy runs its retained, verified NSIS installers
-//! (`installed.py`).
+//! Both distributions are complete: a portable copy replaces its files itself, an installed
+//! copy runs its retained, verified NSIS installers.
 
 use super::checkpoint::{acquire_update_data_lock, DataCheckpoint, STORAGE_COMPATIBILITY};
 use super::installed::{run_nsis, InstalledReplacement, Installer, Registration, WindowsRegistration};
@@ -38,21 +37,19 @@ const SELECTED_PHASES: [&str; 10] = [
     phase::CONFIRMED,
 ];
 
-/// `new_attempt()`.
 pub fn new_attempt() -> String {
     uuid4_hex()
 }
 
-/// The replacement a prepared update applies: Python's `PortableReplacement` or
-/// `InstalledReplacement`.
+/// The replacement a prepared update applies: portable or installed.
 #[derive(Debug, Clone)]
 pub enum Replacement {
     Portable(Box<PortableReplacement>),
     Installed(Box<InstalledReplacement>),
 }
 
-/// The registration an installed copy is checked against and the installer it runs:
-/// `registration=` and `run_installer=` in Python, the real ones unless a test gives others.
+/// The registration an installed copy is checked against and the installer it runs: the real
+/// ones unless a test gives others.
 #[derive(Clone)]
 pub struct InstalledHooks {
     pub registration: Arc<dyn Registration>,
@@ -119,7 +116,6 @@ impl Replacement {
     }
 }
 
-/// `PreparedUpdate`.
 #[derive(Debug, Clone)]
 pub struct PreparedUpdate {
     pub root: PathBuf,
@@ -216,7 +212,6 @@ impl PreparedUpdate {
         self
     }
 
-    /// `_check()`.
     fn check(&self) -> CodedResult<()> {
         if directory_identity(&self.root)? != self.root_identity
             || directory_identity(&self.live)? != self.live_identity
@@ -254,7 +249,7 @@ impl PreparedUpdate {
         Ok(self.replacement.as_mut().expect("made above"))
     }
 
-    /// `_selected(phases)`: this operation is still the selected one, in one of `phases`.
+    /// This operation is still the selected one, in one of `phases`.
     fn selected(&self, phases: &[&str]) -> CodedResult<()> {
         self.check()?;
         let row = self.store.load()?;
@@ -269,7 +264,7 @@ impl PreparedUpdate {
         Ok(())
     }
 
-    /// `_checkpoint_binding()`: the checkpoint receipt's size and hash, and its contract.
+    /// The checkpoint receipt's size and hash, and its contract.
     pub fn checkpoint_binding(&self) -> CodedResult<JsonMap> {
         let raw = checked_file(&self.stage.join("data-checkpoint/checkpoint.json"), 16 * 1024)?;
         let row = bounded_json(&raw, 16 * 1024)?;

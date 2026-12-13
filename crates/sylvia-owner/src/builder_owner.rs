@@ -1,6 +1,5 @@
 //! The application owner as the Builder's submit branch uses it
-//! (`sylvia_agent::builder::turn::BuilderOwner`), over the dispatch context's store (lane 1's B3b,
-//! reviewed by lane 5).
+//! (`sylvia_agent::builder::turn::BuilderOwner`), over the dispatch context's store.
 
 use crate::dispatch_types::DispatchContext;
 use std::path::{Path, PathBuf};

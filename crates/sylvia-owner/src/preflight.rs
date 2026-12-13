@@ -1,15 +1,15 @@
-//! `owner_process._preflight_guided_start`: prove the mandatory opening request fits the
-//! selected model before a guided handoff commits.
+//! Proves the mandatory opening request fits the selected model before a guided handoff
+//! commits.
 //!
-//! Lane 3's `finalize_campaign_construction` handler calls [`preflight_guided_start`] where
-//! Python's calls `_preflight_guided_start`. The opening is assembled as the GM's first request
-//! would be (P3's `ProviderSessionAdapter::messages` and the tool projection) for an unsaved
-//! preflight session, and measured by the context-fitting wrapper without being sent.
+//! The `finalize_campaign_construction` handler calls [`preflight_guided_start`]. The opening is
+//! assembled as the GM's first request would be (`ProviderSessionAdapter::messages` and the tool
+//! projection) for an unsaved preflight session, and measured by the context-fitting wrapper
+//! without being sent.
 //!
-//! As in Python, the opening is measured as assembled, in ledger mode too: the context
-//! ledger's tags change nothing a request carries, and the ledger itself plans only real
-//! requests.
+//! The opening is measured as assembled, in ledger mode too: the context ledger's tags change
+//! nothing a request carries, and the ledger itself plans only real requests.
 
+use crate::commands::params::rejected;
 use crate::dispatch_types::Failure;
 use crate::owner_reads::OwnerReads;
 use crate::services::ProviderResolver;
@@ -35,18 +35,20 @@ use sylvia_provider::context_fit::context_fitted_provider;
 use sylvia_provider::reasoning::bind_session_reasoning;
 use sylvia_provider::Provider;
 
-/// The owner and bus reads the preflight adds to the request assembly's.
+/// The owner and bus reads the preflight adds to the request assembly's. A trait because
+/// `opening_preflights_match_python` (`tests/opening_preflight_vectors.rs`) stands in recorded
+/// reads for it.
 pub trait PreflightReads: OpeningReads {
-    /// `campaign_index()`.
+    /// The campaign rail's entries.
     fn campaign_index(&self) -> BoxFuture<'_, CodedResult<Vec<CampaignIndexEntry>>>;
 
-    /// `admin_full_audit_enabled()`.
+    /// Whether the admin full audit is on.
     fn admin_full_audit_enabled(&self) -> BoxFuture<'_, CodedResult<bool>>;
 
     /// `record_admin_full_audit`, the owner's synchronous in-memory sink.
     fn admin_full_audit_sink(&self) -> AuditSink;
 
-    /// `campaign_knowledge_catalog_for_plan(campaign_id, structured_plan)`.
+    /// The campaign knowledge catalog for the structured Plan.
     fn campaign_knowledge_catalog_for_plan<'a>(
         &'a self,
         campaign_id: &'a str,
@@ -57,7 +59,7 @@ pub trait PreflightReads: OpeningReads {
     fn catalog<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<ModelMechanicsTool>>>;
 }
 
-/// `_preflight_guided_start`'s keyword arguments.
+/// The guided start being checked.
 pub struct GuidedStartPreflight<'a> {
     pub owner_id: &'a str,
     pub campaign_id: &'a str,
@@ -65,17 +67,12 @@ pub struct GuidedStartPreflight<'a> {
     pub model_id: &'a str,
     pub plan_text: &'a str,
     pub structured_plan: Option<&'a JsonMap>,
-    pub gm_system_prompt: Option<&'a str>,
     pub reasoning_effort: Option<&'a str>,
 }
 
-/// Python's bare `next(...)` on an exhausted generator.
-fn stop_iteration() -> CodedError {
+/// The internal fault for a campaign or session the preflight cannot find.
+fn not_found() -> CodedError {
     CodedError::new("internal_error", "").with_error_type("StopIteration")
-}
-
-fn rejected(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("CommandRejected")
 }
 
 /// A domain check's failure as the owner treats it: a `ValueError` is a rejection, any other
@@ -86,10 +83,10 @@ fn domain(error: sylvia_domain::error::DomainError) -> CodedError {
     CodedError::new(code, error.message()).with_error_type(class)
 }
 
-/// `_preflight_guided_start(...)`: assemble and measure the mandatory opening request.
+/// Assembles and measures the mandatory opening request.
 ///
-/// `rank` is [`rank_references`] (lane 3's ranker) and `environment` the process environment
-/// the context mode is read from.
+/// `rank` is [`rank_references`] and `environment` the process environment the context mode is
+/// read from.
 pub async fn preflight_guided_start(
     reads: Arc<dyn PreflightReads>,
     resolver: &dyn ProviderResolver,
@@ -99,9 +96,9 @@ pub async fn preflight_guided_start(
 ) -> Result<(), Failure> {
     let campaign_id = request.campaign_id;
     let index = reads.campaign_index().await?;
-    let campaign = index.iter().find(|entry| entry.campaign_id == campaign_id).ok_or_else(stop_iteration)?;
+    let campaign = index.iter().find(|entry| entry.campaign_id == campaign_id).ok_or_else(not_found)?;
     let builder_session =
-        campaign.sessions.iter().find(|session| session.role == "builder").ok_or_else(stop_iteration)?;
+        campaign.sessions.iter().find(|session| session.role == "builder").ok_or_else(not_found)?;
     let builder_context = reads.session_context(&builder_session.session_id).await?;
     let interviewed = builder_context.messages.iter().any(|message| {
         message.kind() == SessionMessageKind::Evidence
@@ -183,7 +180,6 @@ pub async fn preflight_guided_start(
         Arc::clone(&reads) as Arc<dyn OpeningReads>,
         Arc::clone(&preflight_provider) as Arc<dyn Provider>,
         request.owner_id,
-        request.gm_system_prompt.map(str::to_owned),
         Some(request.plan_text.to_owned()),
         request.structured_plan.cloned(),
         knowledge,
@@ -210,12 +206,12 @@ pub async fn preflight_guided_start(
     };
     let mut options = JsonMap::new();
     options.insert("max_tokens".into(), max_tokens);
-    // A refusal here is Python's `TokenLimitError`, the owner's provider-error reply.
+    // A refusal here is a token-limit error, answered as the owner's provider-error reply.
     preflight_provider.admit_request(&messages, Some(&tools), &options)?;
     Ok(())
 }
 
-/// The owner's reads, as the preflight takes them: lane 3's [`OwnerReads`] already answers
+/// The owner's reads, as the preflight takes them: [`OwnerReads`] already answers
 /// `OpeningReads`, and its preflight reads are plain methods, so this is delegation only.
 impl PreflightReads for OwnerReads {
     fn campaign_index(&self) -> BoxFuture<'_, CodedResult<Vec<CampaignIndexEntry>>> {
@@ -249,9 +245,8 @@ impl PreflightReads for OwnerReads {
     }
 }
 
-/// `application/knowledge_search.rank_references` for the request assembly's memory selection:
-/// lane 3's ranker over the same references. Its `KeyError` for a reference missing a field is
-/// Python's internal fault.
+/// The request assembly's memory selection, ranked by the application's knowledge search. A
+/// reference missing a field is an internal fault.
 pub fn rank_references(query: &str, references: &[KnowledgeReference]) -> CodedResult<Vec<JsonMap>> {
     let candidates: Vec<knowledge_search::KnowledgeReference> = references
         .iter()

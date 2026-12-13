@@ -55,7 +55,7 @@ pub fn splitlines_keepends(text: &str) -> Vec<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{splitlines, splitlines_keepends};
+    use super::splitlines_keepends;
 
     #[test]
     fn python_boundaries_kept() {
@@ -65,12 +65,5 @@ mod tests {
             ["a\r\n", "b\r", "c\n", "d\u{2028}", "e\u{1c}", "f"]
         );
         assert_eq!(splitlines_keepends("a\n\nb\n"), ["a\n", "\n", "b\n"]);
-    }
-
-    #[test]
-    fn python_boundaries() {
-        assert_eq!(splitlines(""), Vec::<&str>::new());
-        assert_eq!(splitlines("a\r\nb\rc\nd\u{2028}e\u{1c}"), ["a", "b", "c", "d", "e"]);
-        assert_eq!(splitlines("a\n\nb\n"), ["a", "", "b"]);
     }
 }

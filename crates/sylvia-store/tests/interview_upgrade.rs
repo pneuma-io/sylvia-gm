@@ -1,7 +1,6 @@
-//! `test_owner_upgrades_v9_campaign_and_independent_chat_without_changing_history` against Python
-//! (`tests/vectors/interview_upgrade`, written by `generate_interview_upgrade_vectors.py`): a
-//! schema-9 profile with an Interview and an independent Builder chat, opened by the Rust owner,
-//! reaches Python's upgraded database (schema and every row), with its pre-migration copy kept.
+//! A schema-9 profile with an Interview and an independent Builder chat, opened by the owner,
+//! reaches the recorded upgraded database (`tests/vectors/interview_upgrade`): schema and every
+//! row, with its pre-migration copy kept.
 
 mod common;
 

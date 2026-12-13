@@ -1,7 +1,8 @@
-//! A Retry's interruption resolved by its action's event reopens (#467; differences.md row 61).
+//! A Retry's interruption resolved by its action's event reopens (an intended difference,
+//! `docs/rust-port/differences.md`).
 //!
 //! `resolve_interruption` accepts an event of the interruption's `last_action_id`, which is how
-//! a Retry that ends without TALK is resolved. Python's startup verifier then refused the
+//! a Retry that ends without TALK is resolved. 0.4.1's startup verifier then refused the
 //! database ("Saved campaign records failed an integrity check"). The `story` seed (the
 //! `stored_authority` vectors' base) has one action, `action-1`, in `turn-2`: its events are
 //! sequences 3 to 8, and the two TALK events 1 and 2 belong to attempts `att-1` and `att-2`.

@@ -1,8 +1,7 @@
-//! `interfaces/ruleset_test_worker.py`: the dedicated local worker for disposable Ruleset
-//! scenarios, without application credentials. The owner executable runs it for
-//! `--ruleset-test-worker --archive X --result Y` (lane 1's `sylvia_app::ruleset_testing` starts
-//! it). It admits the exact package, runs its own saved cases in fresh campaign stores through
-//! lane 1's `run_scenario`, and writes only a structured result.
+//! The dedicated local worker for disposable Ruleset scenarios, without application
+//! credentials. The owner executable runs it for `--ruleset-test-worker --archive X --result Y`
+//! (`sylvia_app::ruleset_testing` starts it). It admits the exact package, runs its own saved
+//! cases in fresh campaign stores through `run_scenario`, and writes only a structured result.
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
@@ -16,7 +15,7 @@ use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::closure_sha256;
 use sylvia_domain::ruleset_tests::{parse_ruleset_tests, RULESET_TESTS_PATH};
 
-/// `args.archive.stat().st_size > 128 * 1024 * 1024`.
+/// The largest archive the worker reads, in bytes.
 const ARCHIVE_LIMIT: u64 = 128 * 1024 * 1024;
 
 /// The coverage keys whose any entry makes passing scenarios `incomplete_coverage`.
@@ -48,7 +47,7 @@ impl From<PackageRuntimeFailure> for Raised {
     }
 }
 
-/// `type(error).__name__` of the `OSError` Python raises for this failure.
+/// The file error class this failure is reported as.
 fn os_class(error: &std::io::Error) -> &'static str {
     match error.kind() {
         std::io::ErrorKind::NotFound => "FileNotFoundError",
@@ -66,8 +65,8 @@ impl From<std::io::Error> for Raised {
     }
 }
 
-/// `tempfile.TemporaryDirectory(prefix="scenario-", dir=root)`: a fresh private folder, removed
-/// by [`ScenarioFolder::cleanup`] (whose failure Python raises).
+/// A fresh private `scenario-` folder under the root, removed by [`ScenarioFolder::cleanup`],
+/// whose failure is reported.
 struct ScenarioFolder(PathBuf);
 
 impl ScenarioFolder {
@@ -100,7 +99,7 @@ impl ScenarioFolder {
     }
 }
 
-/// `{"status": ..., "scenarios": [], "message": ...}`.
+/// The result for a Ruleset with no saved test scenarios.
 fn missing_tests() -> JsonMap {
     let mut result = JsonMap::new();
     result.insert("status".into(), "missing_tests".into());
@@ -110,7 +109,7 @@ fn missing_tests() -> JsonMap {
 }
 
 /// The owner a scenario's turns read and act through: `OwnerReads` over the scenario's own store
-/// (lane 1's `run_scenario` owner factory).
+/// (`run_scenario`'s owner factory).
 pub fn scenario_owner(
     store: sylvia_store::StoreHandle,
     owner_id: &str,
@@ -275,8 +274,7 @@ pub fn main(arguments: &[OsString]) -> i32 {
             value
         }
     };
-    // `args.result.write_text(json.dumps(result, ensure_ascii=True), encoding="utf-8")`: a
-    // failed write escapes, as in Python (a traceback and exit 1).
+    // The result as ASCII-escaped JSON. A failed write is a crash (a traceback and exit 1).
     if let Err(error) = std::fs::write(&result, json::dumps(&Json::Object(value), Dump::DEFAULT)) {
         eprintln!("{}: {error}", os_class(&error));
         return 1;
@@ -293,7 +291,7 @@ mod tests {
     fn a_coverage_gap_is_true_or_a_non_empty_list() {
         assert!(coverage_gap(Some(&json!(true))));
         assert!(coverage_gap(Some(&json!(["move"]))));
-        // Python's `bool()` also counted `1`, `"x"` and `{"a": 1}` (#628, VO4).
+        // Other truthy values are not a gap.
         for value in [json!(false), json!([]), json!(null), json!(1), json!("x"), json!({"a": 1})] {
             assert!(!coverage_gap(Some(&value)), "{value}");
         }

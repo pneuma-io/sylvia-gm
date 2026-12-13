@@ -6,8 +6,7 @@ use crate::rows::{named_rows, stored_text};
 use rusqlite::Connection;
 use sylvia_base::{CodedError, Json, JsonMap};
 
-/// `participant_data_history(connection, campaign_id, participant_id, current)`: `current` first,
-/// then each earlier value, walking the contiguous reverse history.
+/// `current` first, then each earlier value, walking the contiguous reverse history.
 pub(crate) fn participant_data_history(
     connection: &Connection,
     campaign_id: &str,
@@ -26,8 +25,8 @@ pub(crate) fn participant_data_history(
     .1;
     for row in rows {
         let payload = sylvia_base::json::loads(&stored_text(&row[0])?).map_err(json_error)?;
-        // Python calls `payload.get`: an `AttributeError` on anything but an object, which no
-        // caller catches. (The stored-authority verifier refuses such event payloads first.)
+        // Anything but an object is a fault. (The stored-authority verifier refuses such event
+        // payloads first.)
         let Json::Object(payload) = payload else {
             let class = match payload {
                 Json::Array(_) => "list",

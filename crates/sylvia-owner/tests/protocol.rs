@@ -64,7 +64,7 @@ fn launch_validation_and_shutdown() {
     let mut owner = Session::start();
     owner.launch(&folder);
 
-    // The same texts the Python owner gives for malformed requests.
+    // Malformed requests get the protocol's fixed texts.
     owner.send("not json");
     assert_eq!(
         owner.read(),
@@ -96,8 +96,8 @@ fn launch_validation_and_shutdown() {
         r#"{"id":"c","ok":false,"error":{"code":"invalid_owner_request","message":"Display load identity must be a bounded string"}}"#
     );
 
-    // An unknown method is rejected with Python's words.
-    // Every command error carries its local diagnostics record's identity.
+    // An unknown method is rejected; every command error carries its local diagnostics record's
+    // identity.
     owner.send(r#"{"id":"d","method":"no_such_method","params":{}}"#);
     let reply = owner.read();
     let prefix = r#"{"id":"d","ok":false,"error":{"code":"command_rejected","message":"Unsupported owner method: no_such_method","diagnostics":[],"diagnostic_id":""#;
@@ -137,9 +137,8 @@ fn a_bad_launch_ends_the_owner_without_a_reply() {
 
 #[test]
 fn a_launch_without_a_database_path_is_refused_by_the_update_check() {
-    // Python's `owner_startup_context` reads `database_path` first: without one it raises
-    // `invalid_restart`, which the owner answers with its update refusal (checked against the
-    // Python owner on this input).
+    // The startup context needs `database_path` first: without one it is `invalid_restart`,
+    // which the owner answers with its update refusal.
     let mut owner = Session::start();
     owner.send(r#"{"type":"hello"}"#);
     assert_eq!(

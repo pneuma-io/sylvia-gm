@@ -1,18 +1,17 @@
 //! A test-only fault plan for the desktop update's file operations (the `fault-plan` feature).
 //!
-//! Python's tests reach their failure cases by monkeypatching a handful of primitives: a module's
-//! `os.replace`, `_copy`, `Path.unlink`, `shutil.disk_usage` and `atomic_receipt`. Each of those
-//! primitives has one named check at its Rust call site (`installed.replace`, `replacement.copy`,
+//! Each primitive a failure case needs (a replace, a copy, an unlink, a free-space read, a
+//! receipt write) has one named check at its call site (`installed.replace`, `replacement.copy`,
 //! ...). Without the feature every check is an inline no-op and nothing else here exists, so the
 //! shipped owner is unchanged; `docs/rust-port/check.sh` refuses the feature in the shipped graph.
 //!
 //! With the feature, a vector test arms a plan (`arm`). Each entry names a point and a path
 //! filter inside that test's own folder, lets a number of matching calls through, then fails the
-//! next ones (once, or until the plan is dropped), as the Python generator's wrappers do. An entry
-//! may also leave a partial file before failing, write a file just after a matching call succeeds,
-//! or report a volume's free space. The plan is process-global, because the helper and preparation
-//! code may run on another thread; arming holds a lock until the plan is dropped, so plans never
-//! overlap, and dropping clears it even when a test panics.
+//! next ones (once, or until the plan is dropped). An entry may also leave a partial file before
+//! failing, write a file just after a matching call succeeds, or report a volume's free space.
+//! The plan is process-global, because the helper and preparation code may run on another
+//! thread; arming holds a lock until the plan is dropped, so plans never overlap, and dropping
+//! clears it even when a test panics.
 
 use std::path::Path;
 
@@ -84,7 +83,7 @@ pub fn rename(point: &str, source: &Path, target: &Path) -> sylvia_base::CodedRe
     after(point, Some(source), target).map_err(|error| coded(&error))
 }
 
-/// `_copy(source, destination, row)` behind the named check.
+/// A replacement copy behind the named check.
 pub fn copy(
     point: &str,
     source: &Path,

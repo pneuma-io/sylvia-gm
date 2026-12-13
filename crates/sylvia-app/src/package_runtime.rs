@@ -11,7 +11,7 @@
 use crate::player_actions::{parse_player_controls, PlayerControls};
 use crate::result_card_admission::{validate_activity_label, validate_result_card_declaration};
 use std::collections::HashSet;
-use sylvia_base::yaml::{self, Constructor, Data, Hooks, Loader, NodeId, NodeKind, Value, YamlError};
+use sylvia_base::yaml::{self, Data, Keys, Options};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::content::{validate_content_shape, ContentShapeError};
 use sylvia_domain::error::RulesetDiagnostic;
@@ -35,7 +35,6 @@ const MAX_RUNTIME_DEPTH: usize = 64;
 /// (`sylvia_engine::exec::shape`) is separate.
 const MAX_RUNTIME_NODES: usize = 600_000;
 const MAX_OBJECT_MEMBERS: usize = 25_000;
-const MERGE_TAG: &str = "tag:yaml.org,2002:merge";
 
 /// An admitted package's executable bytes are invalid or inconsistent.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,68 +91,32 @@ const GRAPH_LIMITS: YamlGraphLimits = YamlGraphLimits {
     count_mapping_keys: false,
 };
 
-/// Check the source graph before construction.
-fn bounded_document(constructor: &mut Constructor, root: NodeId) -> Result<Option<Value>, YamlError> {
-    validate_yaml_graph(constructor.graph, root, GRAPH_LIMITS)?;
-    constructor.base_construct_document(root)
-}
-
-/// Every authored key is unique text, before merges.
-fn unique_keys_flatten(constructor: &mut Constructor, node: NodeId) -> Result<(), YamlError> {
-    if !constructor.flagged.contains(&node) {
-        let NodeKind::Mapping(pairs) = constructor.graph.node(node).kind.clone() else {
-            unreachable!("flatten_mapping is called on mappings")
-        };
-        let mut seen: Vec<String> = Vec::new();
-        for (key_node, _) in pairs {
-            let key = if constructor.graph.node(key_node).tag == MERGE_TAG {
-                Value::Str("<<".into())
-            } else {
-                constructor.construct_object(key_node, false)?
-            };
-            match key {
-                Value::Str(text) if !seen.contains(&text) => seen.push(text),
-                _ => {
-                    return Err(YamlError::Python {
-                        class: "ValueError",
-                        message: "Runtime fields must be unique text keys".into(),
-                    })
-                }
-            }
-        }
-        constructor.flagged.insert(node);
-    }
-    constructor.base_flatten_mapping(node)
-}
-
 /// The raw runtime document as the execution loader builds it, the graph checked first, for readers
 /// that need the authored tables rather than [`RuntimeTables`].
 pub fn load_bounded_runtime_yaml(runtime_bytes: &[u8]) -> Result<Data, PackageRuntimeFailure> {
     load_yaml(runtime_bytes, false)
 }
 
-/// Both loaders check the node graph first; only the authoring loader refuses duplicate keys.
+/// Read a runtime's YAML: its node graph is checked against [`GRAPH_LIMITS`] before any alias
+/// expands, and when `authoring`, every key a mapping is written with must be unique text. A
+/// graph over the limits is refused with the limit's message; any other YAML failure is refused
+/// as invalid.
 fn load_yaml(runtime_bytes: &[u8], authoring: bool) -> Outcome<Data> {
     const INVALID: &str = "Package runtime YAML is invalid";
     let Ok(text) = std::str::from_utf8(runtime_bytes) else {
         return reject(INVALID);
     };
-    let hooks = Hooks {
-        construct_document: Some(bounded_document),
-        flatten_mapping: if authoring { Some(unique_keys_flatten) } else { None },
-        ..Hooks::default()
+    let Ok(document) = yaml::parse(text) else {
+        return reject(INVALID);
     };
-    let loaded = match yaml::load(text, Loader::C, hooks) {
-        Ok(loaded) => loaded,
-        Err(YamlError::Python { class: "YamlShapeError", message }) => return reject(message),
-        Err(error) if error.is_yaml_error() => return reject(INVALID),
-        Err(YamlError::Python { class, message }) => {
-            if matches!(class, "ValueError" | "TypeError" | "RecursionError" | "UnicodeDecodeError") {
-                return reject(INVALID);
-            }
-            return Err(PackageRuntimeFailure::Uncaught { class, message });
+    if let Some(root) = document.root {
+        if let Err(error) = validate_yaml_graph(&document.graph, root, GRAPH_LIMITS) {
+            return reject(error.0);
         }
-        Err(_) => return reject(INVALID),
+    }
+    let keys = if authoring { Keys::UniqueWrittenText } else { Keys::LastWins };
+    let Ok(loaded) = document.construct(Options { keys, unread_types: false }) else {
+        return reject(INVALID);
     };
     // The graph check refused recursive aliases before construction, so the value is a tree.
     Ok(loaded

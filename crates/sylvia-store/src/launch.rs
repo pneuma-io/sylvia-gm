@@ -1,10 +1,7 @@
-//! The owner's launch pieces: `infrastructure/launch_handshake.py` (the per-launch secret and
-//! its HMAC transcript), `infrastructure/owner_process_probe.py` (the second-instance probe) and
-//! the store half of `LocalOwnerSupervisor.acquire_owner` (take the lock by opening the store,
-//! then issue the credential).
-//!
-//! The supervisor's decision, its command routing and `complete_handshake` are lane 5's
-//! (`interfaces/local_owner.py`); they call these.
+//! The owner's launch pieces: the per-launch secret and its HMAC transcript, the second-instance
+//! probe, and the store half of acquiring the owner (take the lock by opening the store, then
+//! issue the credential). The supervisor's decision, its command routing and the handshake's
+//! completion live in `sylvia-owner` and call these.
 
 use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
@@ -17,10 +14,9 @@ use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use sylvia_base::CodedError;
 
-/// `_HANDSHAKE_TRANSCRIPT`.
 pub const HANDSHAKE_TRANSCRIPT: &[u8] = b"sylvia-gm-f6-local-owner-handshake-v1";
 
-/// `LaunchHandshakeError(message)`: a `RuntimeError` with no code of its own.
+/// A `RuntimeError` with no code of its own.
 pub fn launch_handshake_error(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("LaunchHandshakeError")
 }
@@ -31,8 +27,8 @@ fn response_for(secret: &[u8]) -> String {
     hex::encode(mac.finalize().into_bytes())
 }
 
-/// `bytes.fromhex(text)` (CPython 3.12): ASCII whitespace may come before each pair and at the
-/// end, never inside one; anything else, including a non-ASCII character, is refused.
+/// ASCII whitespace may come before each pair and at the end, never inside one; anything else,
+/// including a non-ASCII character, is refused.
 fn py_fromhex(text: &str) -> Option<Vec<u8>> {
     fn digit(byte: u8) -> Option<u8> {
         (byte as char).to_digit(16).and_then(|value| u8::try_from(value).ok())
@@ -58,10 +54,10 @@ fn py_fromhex(text: &str) -> Option<Vec<u8>> {
     }
 }
 
-/// `derive_owner_response(secret_hex)`: the owner's answer to the injected secret.
+/// The owner's answer to the injected secret.
 ///
-/// As in Python, any 64-character text `bytes.fromhex` accepts is a secret: whitespace between
-/// pairs gives a shorter key, and 64 spaces give the empty key.
+/// Any 64-character hex text is a secret, and whitespace between pairs is skipped: it gives a
+/// shorter key, and 64 spaces give the empty key.
 pub fn derive_owner_response(secret_hex: &str) -> Result<String, CodedError> {
     if secret_hex.chars().count() != 64 {
         return Err(launch_handshake_error("Owner secret must be 64 hex characters"));
@@ -71,7 +67,7 @@ pub fn derive_owner_response(secret_hex: &str) -> Result<String, CodedError> {
     Ok(response_for(&secret))
 }
 
-/// `OwnerCredential`: what the supervisor injects into the owner process.
+/// What the supervisor injects into the owner process.
 #[derive(Clone, PartialEq, Eq)]
 pub struct OwnerCredential {
     /// A 256-bit ephemeral bearer secret as 64 lowercase hex characters.
@@ -81,18 +77,17 @@ pub struct OwnerCredential {
 }
 
 impl std::fmt::Debug for OwnerCredential {
-    /// Never prints the secret (Python's dataclass `repr` would; nothing logs it).
+    /// Never prints the secret.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str("OwnerCredential(<sealed>)")
     }
 }
 
-/// `_Sealed`.
 struct Sealed {
     secret: [u8; 32],
 }
 
-/// `LaunchHandshake`: one-shot per-launch state. `issue` → inject the secret → `verify`.
+/// One-shot per-launch state. `issue` → inject the secret → `verify`.
 #[derive(Default)]
 pub struct LaunchHandshake {
     sealed: Option<Sealed>,
@@ -105,8 +100,8 @@ impl std::fmt::Debug for LaunchHandshake {
     }
 }
 
-/// Python's `hmac.compare_digest(a, b)` on two `str`: refuses non-ASCII text with a
-/// `TypeError`, otherwise compares in time independent of where they differ.
+/// Compare two ASCII texts in time independent of where they differ; non-ASCII text is a type
+/// fault.
 fn compare_digest(left: &str, right: &str) -> Result<bool, CodedError> {
     if !left.is_ascii() || !right.is_ascii() {
         return Err(CodedError::rejected("comparing strings with non-ASCII characters is not supported")
@@ -126,7 +121,7 @@ impl LaunchHandshake {
         Self::default()
     }
 
-    /// `issue`: a fresh credential. May be called exactly once.
+    /// A fresh credential. May be called exactly once.
     pub fn issue(&mut self) -> Result<OwnerCredential, CodedError> {
         if self.done {
             return Err(launch_handshake_error("Launch handshake already consumed"));
@@ -141,8 +136,8 @@ impl LaunchHandshake {
         Ok(OwnerCredential { secret_hex: hex::encode(secret), expected_response_hex: response })
     }
 
-    /// `verify`: prove the owner produced the expected response. The secret is erased first,
-    /// so after any outcome the handshake will not issue or verify again.
+    /// Prove the owner produced the expected response. The secret is erased first, so after any
+    /// outcome the handshake will not issue or verify again.
     pub fn verify(&mut self, response_hex: &str) -> Result<(), CodedError> {
         let sealed = self.sealed.take();
         self.done = true;
@@ -158,12 +153,10 @@ impl LaunchHandshake {
         Ok(())
     }
 
-    /// `issued`.
     pub fn issued(&self) -> bool {
         self.sealed.is_some()
     }
 
-    /// `consumed`.
     pub fn consumed(&self) -> bool {
         self.done && self.sealed.is_none()
     }
@@ -175,7 +168,6 @@ impl LaunchHandshake {
     }
 }
 
-/// `OwnerProbeResult`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OwnerProbeResult {
     /// Another process holds the owner lock for this database.
@@ -186,7 +178,7 @@ pub struct OwnerProbeResult {
     pub reason: &'static str,
 }
 
-/// `_probe_lock_file`: try the lock without keeping it.
+/// Try the lock without keeping it.
 fn probe_lock_file(lock_path: &Path) -> std::io::Result<(bool, &'static str)> {
     let mut probe = OpenOptions::new().read(true).append(true).create(true).open(lock_path)?;
     if probe.seek(SeekFrom::End(0))? == 0 {
@@ -207,8 +199,8 @@ fn probe_lock_file(lock_path: &Path) -> std::io::Result<(bool, &'static str)> {
     }
 }
 
-/// `probe_owner_live`: whether an owner holds the lock for `database_path`, without keeping
-/// it and without opening the database.
+/// Whether an owner holds the lock for `database_path`, without keeping it and without opening the
+/// database.
 pub fn probe_owner_live(database_path: &Path) -> std::io::Result<OwnerProbeResult> {
     let resolved = crate::authority_store::resolve(database_path);
     let mut name = resolved.file_name().unwrap_or_default().to_os_string();
@@ -221,7 +213,7 @@ pub fn probe_owner_live(database_path: &Path) -> std::io::Result<OwnerProbeResul
     Ok(OwnerProbeResult { owner_live, lock_path, reason })
 }
 
-/// `write_recover_hint`: a human-readable recovery hint beside the lock of a stale owner.
+/// A human-readable recovery hint beside the lock of a stale owner.
 pub fn write_recover_hint(database_path: &Path, message: &str) -> std::io::Result<PathBuf> {
     let resolved = crate::authority_store::resolve(database_path);
     let mut name = resolved.file_name().unwrap_or_default().to_os_string();
@@ -247,8 +239,8 @@ pub struct AcquiredOwner {
     pub credential: OwnerCredential,
 }
 
-/// The store half of `LocalOwnerSupervisor.acquire_owner`: open the authority on its thread,
-/// which takes the owner lock (a held lock is Python's `OwnerConflict`), then issue the
+/// The store half of acquiring the owner: open the authority on its thread, which takes the
+/// owner lock (a held lock is `OwnerConflict`), then issue the
 /// handshake, so a concurrent second instance sees the owner live before any credential exists.
 pub fn acquire_owner(
     database_path: &Path,

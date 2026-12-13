@@ -1,5 +1,5 @@
-//! The migration SQL, digests and identities against `sql/schema_vectors.json`, which
-//! `sql/generate_sql.py` wrote from the frozen Python modules.
+//! The migration SQL, digests and identities against `sql/schema_vectors.json`, recorded from the
+//! frozen 0.4.1 schema.
 
 mod common;
 
@@ -13,7 +13,7 @@ fn vectors() -> Json {
 
 #[test]
 fn bundled_sqlite_is_the_chosen_library() {
-    // The vectors were generated with the Python reference environment's SQLite 3.49.1; the
+    // The vectors were recorded with the reference environment's SQLite 3.49.1; the
     // build bundles 3.54.1 for CVE-2026-119375, and the vectors below still hold on it. A
     // dependency bump that changes the bundled library fails here, so it is a decision that
     // reruns these vectors, not a silent change to stored schema text.

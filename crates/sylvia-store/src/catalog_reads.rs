@@ -1,7 +1,5 @@
-//! The store reads behind a campaign's tool catalog and its knowledge bindings, from
-//! `sqlite_authority.py` (`package_catalog_basis`, `compatible_package_binding`,
-//! `package_lock_lineage`) and `sqlite_packages.py` (`declared_tool`,
-//! `compatible_binding_entries`, `lock_lineage`).
+//! The store reads behind a campaign's tool catalog and its knowledge bindings: the catalog
+//! basis, declared tools, compatible bindings and the lock lineage.
 
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::{current_lock_record, parse_canonical, read_lock_record};
@@ -55,7 +53,6 @@ fn state_predicate(item: &Json) -> StoreResult<StatePredicate> {
     })
 }
 
-/// `sqlite_packages.declared_tool(connection, identity)`.
 pub(crate) fn declared_tool(
     connection: &Connection,
     identity: (&str, &str, &str, &str),
@@ -93,8 +90,7 @@ pub(crate) fn declared_tool(
     }))
 }
 
-/// `sqlite_packages.compatible_binding_entries(connection, campaign_id, source_identity)`: the
-/// entries from the current lock back to the exact source, following only this campaign's
+/// The entries from the current lock back to the exact source, following only this campaign's
 /// committed compatible transitions; none when the chain does not reach it.
 pub(crate) fn compatible_binding_entries(
     connection: &Connection,
@@ -155,8 +151,7 @@ pub(crate) fn compatible_binding_entries(
 }
 
 impl AuthorityStore {
-    /// `package_catalog_basis(campaign_id)`: availability and the exact package-bound
-    /// declarations, in one transaction.
+    /// Availability and the exact package-bound declarations, in one transaction.
     pub fn package_catalog_basis(&self, campaign_id: &str) -> StoreResult<CatalogBasis> {
         let connection = self.connect()?;
         connection.execute_batch("BEGIN")?;
@@ -165,8 +160,7 @@ impl AuthorityStore {
         Ok(basis)
     }
 
-    /// `compatible_package_binding(campaign_id, identity)`: a retained binding resolved only
-    /// through this campaign's compatible lineage.
+    /// A retained binding resolved only through this campaign's compatible lineage.
     pub fn compatible_package_binding(
         &self,
         campaign_id: &str,
@@ -179,7 +173,7 @@ impl AuthorityStore {
         Ok(entries?.into_iter().next())
     }
 
-    /// `package_lock_lineage(campaign_id)`: every lock the campaign has had, oldest first.
+    /// Every lock the campaign has had, oldest first.
     pub fn package_lock_lineage(&self, campaign_id: &str) -> StoreResult<Vec<PackageLockRecord>> {
         crate::stored_campaigns::lock_lineage(&self.connect()?, campaign_id)
     }
@@ -254,7 +248,7 @@ mod tests {
         assert!(!state_predicate(&predicate(Json::Null)).unwrap().negated);
         assert!(state_predicate(&predicate(json!(true))).unwrap().negated);
         assert!(!state_predicate(&predicate(json!(false))).unwrap().negated);
-        // Python's `bool()` took any truthy value (VS6); another type is a damaged record.
+        // Only a JSON bool is a flag; another type is a damaged record.
         for value in [json!(1), json!("yes"), json!([true]), json!({"x": 1})] {
             assert!(
                 matches!(state_predicate(&predicate(value.clone())), Err(StoreError::Other(_))),

@@ -10,7 +10,7 @@ fn text(value: &str) -> Data {
 }
 
 fn loaded(yaml: &str) -> Vec<(Data, Data)> {
-    match yaml::load(yaml, yaml::Loader::C, yaml::Hooks::default()).unwrap().to_data().unwrap() {
+    match yaml::load(yaml, yaml::Options::default()).unwrap().to_data().unwrap() {
         Some(Data::Dict(pairs)) => pairs,
         other => panic!("not a mapping: {other:?}"),
     }

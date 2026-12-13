@@ -1,4 +1,4 @@
-//! Campaign commands: `interfaces/commands/campaigns.py`, one file per feature.
+//! Campaign commands, one file per feature.
 //!
 //! - [`library`]: the campaign rail, rename, archive, trash, restore and purge, exports,
 //!   recovery imports and the reusable library entries;

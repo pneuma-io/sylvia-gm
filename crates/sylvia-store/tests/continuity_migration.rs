@@ -1,9 +1,6 @@
-//! Schema 9's continuity migration over legacy DM evidence against Python
-//! (`tests/vectors/continuity_migration.json`, written by
-//! `generate_continuity_migration_vectors.py` on
-//! `test_campaign_continuity_migration_materializes_legacy_session_evidence`'s fixture): the same
-//! setup, `apply_continuity_migration` inside `BEGIN IMMEDIATE`, and every table's rows must be
-//! Python's; a rollback leaves no continuity table.
+//! Schema 9's continuity migration over legacy DM evidence against the recorded result
+//! (`tests/vectors/continuity_migration.json`): the same setup, `apply_continuity_migration`
+//! inside `BEGIN IMMEDIATE`, and every table's rows must be the recorded ones; a rollback leaves no continuity table.
 
 mod common;
 

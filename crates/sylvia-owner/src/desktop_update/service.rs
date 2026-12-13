@@ -1,12 +1,10 @@
-//! `application/desktop_update/service.py`: the owner's lazy boundary for the desktop's fixed
-//! updater operations.
+//! The owner's lazy boundary for the desktop's fixed updater operations.
 //!
-//! From 0.4.2 a build trusts the release keys of its compiled-in trust list ([`public_keys`],
-//! #615) and supports only `windows-x86_64`. A build whose list is empty refuses every action but
-//! `state` (`trust_not_configured` or `unsupported_target`) and `state` returns the `unavailable`
-//! view, as 0.4.1 did; the `desktop-update` session checks that. Tests reach the keyed paths with
-//! their own keys through [`DesktopUpdateService::with_trust`], the way Python's tests patch
-//! `PUBLIC_KEYS`.
+//! A build trusts the release keys of its compiled-in trust list ([`public_keys`]) and supports
+//! only `windows-x86_64`. A build whose list is empty refuses every action but `state`
+//! (`trust_not_configured` or `unsupported_target`), and `state` returns the `unavailable`
+//! view; the `desktop-update` session checks that. Tests reach the keyed paths with their own
+//! keys through [`DesktopUpdateService::with_trust`].
 
 use super::controller::{Setup, UpdateController, SOURCE};
 use super::launch::Installation;
@@ -66,7 +64,7 @@ pub fn trusted_keys(text: &str) -> Option<BTreeMap<String, [u8; 32]>> {
     Some(keys)
 }
 
-/// Makes the transport a restored controller uses (Python constructs `HttpsTransport()`).
+/// Makes the transport a restored controller uses.
 pub type TransportFactory = Arc<dyn Fn() -> Arc<dyn Transport> + Send + Sync>;
 
 /// `reserved(identity)` and `release(identity)` from the run loop.
@@ -88,7 +86,6 @@ struct Inner {
     generation: u64,
 }
 
-/// `DesktopUpdateService`.
 pub struct DesktopUpdateService {
     storage: PathBuf,
     root: PathBuf,
@@ -123,7 +120,6 @@ fn invalid_request() -> CodedError {
 }
 
 impl DesktopUpdateService {
-    /// `DesktopUpdateService(storage_root, installation=, backup_database=, reserved=, release=)`.
     pub fn new(
         storage_root: &Path,
         installation: Option<Installation>,
@@ -179,8 +175,8 @@ impl DesktopUpdateService {
         &self.storage
     }
 
-    /// `_restore(target, distribution, keyring)`: build the controller in the background, so
-    /// reading a retained update (which may hash a large download) never blocks the owner.
+    /// Builds the controller in the background, so reading a retained update (which may hash a
+    /// large download) never blocks the owner.
     fn restore(&self, inner: &mut Inner, target: &str, distribution: &str, keyring: KeyRing) {
         let generation = inner.generation;
         inner.restore.error = None;
@@ -368,9 +364,9 @@ impl DesktopUpdateService {
         Ok(result)
     }
 
-    /// `_prepare(...)`: an update launch context, the same copy, no engineering overrides and a
-    /// reservation of the idle owner; then the checkpoint and file preparation run as the
-    /// controller's operation, which releases the reservation if it fails.
+    /// An update launch context, the same copy, no engineering overrides and a reservation of
+    /// the idle owner; then the checkpoint and file preparation run as the controller's
+    /// operation, which releases the reservation if it fails.
     fn prepare(
         &self,
         controller: &UpdateController,
@@ -425,8 +421,8 @@ impl DesktopUpdateService {
         controller.prepare(identity, action, on_failure)
     }
 
-    /// `_handoff(...)`: private owner-pipe metadata for the native helper launch, never a
-    /// renderer-selected path or executable.
+    /// Private owner-pipe metadata for the native helper launch, never a renderer-selected path
+    /// or executable.
     fn handoff(
         &self,
         controller: &UpdateController,
@@ -474,7 +470,6 @@ impl DesktopUpdateService {
         Ok(result)
     }
 
-    /// `_release_if_reserved(identity)`.
     fn release_if_reserved(&self, identity: &str) -> CodedResult<()> {
         if let (Some(reserved), Some(release)) = (&self.reserved, &self.release) {
             if reserved(identity) {
@@ -539,8 +534,8 @@ impl DesktopUpdateService {
         controller.arm_shutdown(identity)
     }
 
-    /// Wait for the background restore and the controller's running operation, as Python's
-    /// tests join `_restore_thread` and then `controller.wait()`. Only the vector tests call it.
+    /// Waits for the background restore and then the controller's running operation. Only the
+    /// vector tests call it.
     #[doc(hidden)]
     pub async fn wait_for_workers(&self) {
         loop {

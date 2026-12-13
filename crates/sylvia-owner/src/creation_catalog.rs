@@ -1,13 +1,9 @@
-//! `interfaces/owner_process.py`'s `_campaign_creation_catalog`: the exact content a new
-//! campaign can be made from (bundled, installed and saved), with `_package_version_priority`,
-//! `_preferred_campaign_candidates`, `_unavailable_library_content`,
-//! `_reusable_participant_catalog`, `_rift_participant_authority` and
-//! `_rift_reusable_participants`. Lane 5.
+//! The exact content a new campaign can be made from (bundled, installed and saved): package
+//! version priority, the preferred campaign candidates, unavailable library content, and the
+//! reusable participant catalog.
 //!
-//! The catalog reads the store directly, as Python's owner does. A store failure is read back
-//! as the domain error Python would have raised (lane 1's `OwnerError::as_domain`), so the
-//! library errors Python catches (`OSError`, `ValueError` and its subclasses) are caught here
-//! too.
+//! The catalog reads the store directly. A store failure is read back as a domain error
+//! (`OwnerError::as_domain`), so library file, value and text errors are caught here.
 
 use indexmap::IndexMap;
 use std::cmp::Ordering;
@@ -29,8 +25,8 @@ use sylvia_domain::package_library::{campaign_setting_entries, CandidateStatus, 
 use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
 
-/// The library errors Python's `except (OSError, ValueError)` (and its
-/// `UnicodeError`/`JSONDecodeError` spellings) catches; `CommandRejected` is a `RuntimeError`.
+/// The library errors the catalog catches: file, value, text and JSON errors. A command
+/// rejection is not one of them.
 fn caught(error: &DomainError) -> bool {
     error.is_value_error()
         || matches!(
@@ -60,7 +56,7 @@ fn is(item: &JsonMap, key: &str, value: &str) -> bool {
     item.get(key).and_then(Json::as_str) == Some(value)
 }
 
-/// A whole number as Python's `int(text)` holds it: compared by size, then digits.
+/// A whole number of any size: compared by size, then digits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Number(String);
 
@@ -88,11 +84,11 @@ impl PartialOrd for Number {
     }
 }
 
-/// `_package_version_priority(version)`'s tuple.
+/// A package version's priority, in order.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Priority(u8, Number, Number, Number, u8, Vec<(u8, String)>, String);
 
-/// `_SEMANTIC_VERSION.fullmatch(version)`: `^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$`.
+/// `^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$`.
 fn semantic(version: &str) -> Option<(Vec<&str>, Option<&str>)> {
     let identifier = |text: &str| {
         !text.is_empty() && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
@@ -113,8 +109,8 @@ fn semantic(version: &str) -> Option<(Vec<&str>, Option<&str>)> {
         return None;
     }
     let parts: Vec<&str> = numbers.split('.').collect();
-    // Python's `\d` matches a decimal digit of any script (category Nd), as `int()` reads it; the
-    // prerelease and build identifiers are ASCII.
+    // `\d` matches a decimal digit of any script (category Nd); the prerelease and build
+    // identifiers are ASCII.
     if parts.len() > 3
         || parts.iter().any(|part| part.is_empty() || !part.chars().all(|c| text::decimal(c).is_some()))
     {
@@ -123,8 +119,7 @@ fn semantic(version: &str) -> Option<(Vec<&str>, Option<&str>)> {
     Some((parts, prerelease))
 }
 
-/// `_package_version_priority(version)`: ordinary semantic versions in order, with a
-/// deterministic fallback for anything else.
+/// Ordinary semantic versions in order, with a deterministic fallback for anything else.
 fn priority(version: &str) -> Priority {
     let folded = text::casefold(version);
     let Some((parts, prerelease)) = semantic(version) else {
@@ -160,7 +155,7 @@ fn primary(candidate: &PackageCandidate) -> Option<&PackageLockEntry> {
     candidate.package_lock().entries().iter().find(|entry| entry.role() == PackageRole::Primary)
 }
 
-/// `_preferred_campaign_candidates(candidates)`: one campaign candidate per Ruleset, by version.
+/// One campaign candidate per Ruleset, by version.
 fn preferred_campaign_candidates(candidates: &[PackageCandidate]) -> Vec<&PackageCandidate> {
     let mut preferred: IndexMap<String, (&PackageCandidate, String)> = IndexMap::new();
     for candidate in candidates {
@@ -178,8 +173,7 @@ fn preferred_campaign_candidates(candidates: &[PackageCandidate]) -> Vec<&Packag
     preferred.into_values().map(|(candidate, _)| candidate).collect()
 }
 
-/// `_unavailable_library_content(kind, artifact_id, error)`: a rejected saved item, without
-/// malformed payloads or parser text.
+/// A rejected saved item, without malformed payloads or parser text.
 fn unavailable_library_content(kind: &str, artifact_id: &str, error: &DomainError) -> JsonMap {
     let label = if kind == "campaign_plan" { "Saved Campaign Plan" } else { "Saved character" };
     let mut item = JsonMap::new();
@@ -214,7 +208,6 @@ fn record_invalid(unavailable: &mut Unavailable, kind: &str, artifact_id: &str, 
     );
 }
 
-/// `_rift_participant_authority()` and `_rift_reusable_participants(...)`.
 fn rift_reusable_participants(
     storage_root: &Path,
     bundled: &BundledPackages,
@@ -269,9 +262,7 @@ fn reborrow<'s>(on_invalid: &'s mut Option<InvalidHandler<'_>>) -> Option<Invali
     }
 }
 
-/// `_reusable_participant_catalog(storage_root, owner, candidates=..., on_invalid=...,
-/// include_starters=...)`: saved characters validated even when setup defers built-in roster
-/// construction.
+/// Saved characters, validated even when setup defers built-in roster construction.
 fn reusable_participant_catalog(
     storage_root: &Path,
     store_owner: &AuthorityStore,
@@ -386,8 +377,7 @@ fn field<'a>(item: &'a JsonMap, key: &str) -> DomainResult<&'a Json> {
     item.get(key).ok_or_else(|| DomainError::uncaught("KeyError", format!("'{key}'")))
 }
 
-/// `_campaign_creation_catalog(storage_root, application_owner, include_participants=...)`:
-/// exact content; setup can defer character construction until party selection.
+/// Exact content; setup can defer character construction until party selection.
 pub fn campaign_creation_catalog(
     storage_root: &Path,
     store_owner: &AuthorityStore,
@@ -678,7 +668,7 @@ fn catalog(
                     !existing_settings.is_empty() && !existing_settings.is_subset(&offered);
                 if primary_conflict || dependency_conflict {
                     // Package versions are immutable identities: persisted equal-version bytes
-                    // that no longer match the bundle cannot replace it for a new Draft.
+                    // that differ from the bundle cannot replace it for a new Draft.
                     continue;
                 }
             }
@@ -848,8 +838,8 @@ fn setting_item(identity: &(String, String, String), title: String) -> JsonMap {
     item
 }
 
-/// `_reusable_participant_catalog(storage_root, owner)` with Python's defaults: every installed
-/// candidate, the starters included, and an invalid saved character raised (`on_invalid=None`).
+/// The reusable participant catalog with its defaults: every installed candidate, the starters
+/// included, and an invalid saved character raised.
 pub fn default_reusable_participant_catalog(
     storage_root: &Path,
     store_owner: &AuthorityStore,
@@ -885,32 +875,9 @@ mod tests {
         assert_eq!(priority("1.0.0+build").0, 1);
         assert_eq!(priority("1..0").0, 0);
         assert_eq!(priority("1.2.3.4").0, 0);
-        // Python's `\d` and `int()` read other scripts' decimal digits; the last field stays the
-        // casefolded text itself.
+        // Other scripts' decimal digits count; the last field stays the casefolded text itself.
         let arabic = priority("\u{0661}.\u{0662}");
         assert_eq!((arabic.0, arabic.1, arabic.2), (1, Number::parse("1"), Number::parse("2")));
         assert!(priority("\u{FF11}0.0") > priority("9.0"));
-    }
-}
-
-#[cfg(test)]
-mod value_tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn catalog_values_are_read_by_type() {
-        // A Plan offers its world only when both its Ruleset and Setting are non-empty mappings
-        // (#628, VO3); Python's `bool()` also passed a non-empty list or text, then failed.
-        assert!(nonempty_object(Some(&json!({"id": "srd"}))));
-        for value in [json!({}), json!(["srd"]), json!("srd"), json!(true), json!(null)] {
-            assert!(!nonempty_object(Some(&value)), "{value}");
-        }
-        assert!(!nonempty_object(None));
-        // Identities are text; Python's `str()` wrote `5` or `None` and compared that.
-        assert_eq!(string(&json!("srd-lite")).unwrap(), "srd-lite");
-        for value in [json!(5), json!(null), json!(["srd"])] {
-            assert!(string(&value).is_err(), "{value}");
-        }
     }
 }

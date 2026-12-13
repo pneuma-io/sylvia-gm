@@ -1,5 +1,7 @@
 # Owner command burn-down
 
+A record of the port. The owner's methods are now listed in `crates/sylvia-owner/src/method.rs`.
+
 Python snapshot `0da1010feb5a520f917f5d69ff8553ddb174e9e7`. 125 registry commands and 12 run-loop methods; #561 removed `model_guidance`, leaving 124.
 
 A command is done when the Rust owner answers it and a comparison session covering it

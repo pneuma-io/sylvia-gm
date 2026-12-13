@@ -1,5 +1,5 @@
-//! Whole transcriptions on the shipped native libraries against faster-whisper 1.2.1 and the
-//! worker's `local_dictation.transcribe` (`vectors/generate_dictation_transcribe_vectors.py`):
+//! Whole transcriptions on the shipped native libraries against faster-whisper 1.2.1's recorded
+//! results (`tests/vectors/dictation_transcribe_vectors.json`):
 //! for each SAPI clip, a silence and generated noise, the worker's WAV, the decoded audio, the
 //! VAD's probabilities and speech chunks, the features of the kept audio, every segment (text,
 //! tokens, times, temperature and, by their bits, the scores), the detected language and the
@@ -37,7 +37,7 @@ fn wav_samples(bytes: &[u8]) -> (u32, Vec<u8>) {
     panic!("no data chunk")
 }
 
-/// Python's `wave` writer with one channel, two-byte samples (`Recording.stop`).
+/// The worker's WAV: one channel, two-byte samples, as `Recording::stop` writes it.
 fn worker_wav(rate: u32, pcm: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(44 + pcm.len());
     let length = pcm.len() as u32;

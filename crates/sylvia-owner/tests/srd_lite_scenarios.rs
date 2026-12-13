@@ -3,9 +3,8 @@
 //! ships, through the Builder's scenario runner (`run_scenario`, the owner's `scenario_owner`).
 //!
 //! Each scenario reproduces a play problem a release fight found, and states what the engine
-//! must do instead (#291's instances: #325 and the rest). The party is the shipped Rift
-//! Awakening party, built as a ready campaign builds it (`verify_initial_character_state` over
-//! the Character File's state).
+//! must do instead. The party is the shipped Rift Awakening party, built as a ready campaign
+//! builds it (`verify_initial_character_state` over the Character File's state).
 
 use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
@@ -288,10 +287,10 @@ fn a_ready_party_fight_starts_and_the_bard_dodges() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #325: Sleep (a creature-area spell) at a point beside a wolf, with the ready party's bard on
-/// the map. The party's characters have no saved `creature_type`, and every attempt in the
-/// 0.4.1 release fights was refused with "Cone creature proxy needs its actual typed mechanics
-/// actor". The cast must begin, and its window complete.
+/// Sleep (a creature-area spell) at a point beside a wolf, with the ready party's bard on the
+/// map. The party's characters have no saved `creature_type`; the cast must still begin (not be
+/// refused with "Cone creature proxy needs its actual typed mechanics actor"), and its window
+/// complete.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn sleep_resolves_with_the_ready_party_on_the_map() {
@@ -371,7 +370,7 @@ fn sleep_reaches_a_point_at_its_range_diagonally() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #686: the same Sleep, with the bard as the player character. Starting the fight leaves her
+/// The same Sleep, with the bard as the player character. Starting the fight leaves her
 /// declared intent pending, so the GM is offered only the tools that resolve it; casting must be
 /// among them.
 #[test]
@@ -2041,7 +2040,7 @@ fn the_cast_settles() -> J {
         {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 7}]})
 }
 
-/// #779: Stop Session after the GM's turn committed a cast leaves no Retry for the stopped turn,
+/// Stop Session after the GM's turn committed a cast leaves no Retry for the stopped turn,
 /// which Stop Session completed. After Resume a stale Retry is refused and changes nothing, and
 /// the player's new message starts the resumed turn, where the GM settles the open window.
 #[test]
@@ -2066,7 +2065,7 @@ fn a_stop_after_a_committed_cast_plays_on() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #779: a campaign an older owner stopped after a committed cast still offers Retry for its
+/// A campaign an older owner stopped after a committed cast still offers Retry for its
 /// completed turn, which nothing could carry on. Resume settles it, and play goes on.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]

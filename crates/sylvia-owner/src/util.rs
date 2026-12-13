@@ -1,4 +1,4 @@
-//! Small Python standard-library behaviours the owner relies on.
+//! Small helpers: rounding, temporary files, plain paths and the bundled files' root.
 
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
@@ -17,15 +17,12 @@ pub fn uuid4_hex() -> String {
     hex::encode(bytes)
 }
 
-/// `round(value, 1)` for a finite float. Rust's fixed-precision formatting is correctly
-/// rounded with ties to even, as Python's `round` is.
+/// Rounds a finite float to one decimal, correctly rounded with ties to even.
 pub fn python_round1(value: f64) -> f64 {
     format!("{value:.1}").parse().unwrap_or(value)
 }
 
-/// `tempfile.NamedTemporaryFile(mode="wb", dir=, prefix=, suffix=, delete=False)`: a new
-/// file with eight random characters from Python's alphabet between prefix and suffix,
-/// created exclusively.
+/// A new file with eight random characters between prefix and suffix, created exclusively.
 pub fn named_temporary(directory: &Path, prefix: &str, suffix: &str) -> std::io::Result<(PathBuf, File)> {
     const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789_";
     // `tempfile.TMP_MAX` attempts before giving up.
@@ -45,7 +42,7 @@ pub fn named_temporary(directory: &Path, prefix: &str, suffix: &str) -> std::io:
     Err(last.unwrap_or_else(|| std::io::Error::other("no temporary name was free")))
 }
 
-/// A path without Windows' `\\?\` prefix, as Python prints it.
+/// A path without Windows' `\\?\` prefix.
 pub fn plain_path(path: &Path) -> String {
     let text = path.to_string_lossy().into_owned();
     if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
@@ -76,8 +73,7 @@ pub fn source_root() -> PathBuf {
 /// Plans and `app-data/campaign` data), laid out as in the repository: a packaged build's
 /// staged resources folder ([`sylvia_base::resources::packaged_root`]), else, in a development
 /// build, the source checkout (a release build expects its stage:
-/// [`sylvia_base::resources::expected_root`]). Python's frozen owner read the same files from
-/// its bundle.
+/// [`sylvia_base::resources::expected_root`]).
 pub fn bundled_root() -> PathBuf {
     sylvia_base::resources::packaged_root().unwrap_or_else(unstaged_root)
 }

@@ -5,7 +5,7 @@
 //!
 //! Every native file is checked against its SHA-256 before anything loads it: a different
 //! library must never silently give different transcripts. A folder that does not match fails
-//! the load, which the worker answers as Python answers a failed `WhisperModel(...)`.
+//! the load, which the worker answers as a failed model load.
 
 use super::engine::{self, Engine};
 use super::openblas::OpenBlas;

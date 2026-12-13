@@ -26,6 +26,7 @@ use super::turn::{
 use crate::provider_turn::TurnFailure;
 use crate::session_loop::campaign::CampaignSessionLoop;
 use crate::session_loop::{SessionFailure, SessionInputKind, SessionRunRequest};
+use crate::tool_reply::Reply;
 use indexmap::IndexMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -376,7 +377,7 @@ impl SharedSelection {
 
 /// A successful source selection's answer, with the references it captured.
 fn selected(references: JsonMap) -> Json {
-    serde_json::json!({"success": true, "references": references})
+    Reply::done(vec![("references", Json::Object(references))]).into()
 }
 
 impl SourceSelection for SharedSelection {
