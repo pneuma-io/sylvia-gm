@@ -19,14 +19,14 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use sylvia_app::campaign_repair::{
-    CampaignRepairCheck, CheckStatus, DropRefused, DroppedRecord, RepairChange, RepairCheck,
+    CampaignRepairCheck, CheckStatus, DropRefused, DroppedRecord, RepairChange, RepairChanges, RepairCheck,
 };
 use sylvia_base::{CodedResult, Json};
 
 /// The check of this chat's repair folder.
 pub type CheckRun = Arc<dyn Fn() -> Result<RepairCheck, String> + Send + Sync>;
 /// The rows this chat's repair folder changes against the original export.
-pub type ChangesRun = Arc<dyn Fn() -> Result<Vec<RepairChange>, String> + Send + Sync>;
+pub type ChangesRun = Arc<dyn Fn() -> Result<RepairChanges, String> + Send + Sync>;
 /// Drop these lines of the repair's copy of the GM's private records.
 pub type DropRun = Arc<dyn Fn(&[u64]) -> Result<Vec<DroppedRecord>, DropRefused> + Send + Sync>;
 
@@ -69,6 +69,11 @@ struct CampaignRepairProposal {
     #[serde(flatten)]
     check: CampaignRepairCheck,
     changes: Vec<RepairChange>,
+    /// Saved records the pack only rewrote in the standard form, their contents the same.
+    rewritten_in_standard_form: usize,
+    /// That count in one plain line for the player, when there are any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rewritten_note: Option<String>,
 }
 
 /// A reply as the model reads it: `success`, then the reply's own fields.
@@ -145,8 +150,18 @@ pub fn campaign_repair_tools(runs: RepairRuns) -> CodedResult<Vec<ToolSpec>> {
         }
         let result = CampaignRepairCheck::from(&check()?);
         let passes = result.status == CheckStatus::Passes;
-        let changes = if passes { changes()? } else { Vec::new() };
-        answer(passes, CampaignRepairProposal { summary, check: result, changes })
+        let changes = if passes { changes()? } else { RepairChanges::default() };
+        let rewritten_note = changes.rewritten_note();
+        answer(
+            passes,
+            CampaignRepairProposal {
+                summary,
+                check: result,
+                changes: changes.rows,
+                rewritten_in_standard_form: changes.rewritten,
+                rewritten_note,
+            },
+        )
     });
     let tool = |name: &str, handler: ToolHandler| {
         ToolSpec::from_openai_schema(exported_definition(name), handler, &[ToolsetName::BUILDER_TOOLS])
@@ -184,11 +199,14 @@ mod tests {
 
     fn repair_tools(check: RepairCheck) -> Vec<ToolSpec> {
         let changes: ChangesRun = Arc::new(|| {
-            Ok(vec![RepairChange {
-                table: "campaign_state",
-                key: vec![json!("campaign-story")],
-                change: RowChange::Changed { columns: vec!["value_json".into()] },
-            }])
+            Ok(RepairChanges {
+                rewritten: 2,
+                rows: vec![RepairChange {
+                    table: "campaign_state",
+                    key: vec![json!("campaign-story")],
+                    change: RowChange::Changed { columns: vec!["value_json".into()] },
+                }],
+            })
         });
         let drop: DropRun = Arc::new(|lines| match lines {
             [3] => Ok(vec![DroppedRecord {
@@ -230,6 +248,7 @@ mod tests {
         assert_eq!(reply["success"], false);
         assert_eq!(reply["status"], "fails");
         assert_eq!(reply["changes"], json!([]));
+        assert_eq!(reply.get("rewritten_note"), None);
         assert_eq!(reply["problems"].as_array().unwrap().len(), 1);
     }
 
@@ -240,6 +259,11 @@ mod tests {
         assert_eq!(reply["success"], true);
         assert_eq!(reply["status"], "passes");
         assert_eq!(reply["summary"], "Fixed the state value");
+        assert_eq!(reply["rewritten_in_standard_form"], 2);
+        assert_eq!(
+            reply["rewritten_note"],
+            "2 saved records were rewritten in the standard form; their contents are the same"
+        );
         assert_eq!(
             reply["changes"],
             json!([{"table": "campaign_state", "key": ["campaign-story"], "change": "changed", "columns": ["value_json"]}])

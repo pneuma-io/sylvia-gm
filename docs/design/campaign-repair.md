@@ -114,8 +114,9 @@ agent files (read, search, edit, write, list):
 
 There are no limits beyond the sandbox, Sylvia's own admission and the usual Builder turn rules: no
 step cap, no file cap and no list of fields Builder may touch. A package file Builder edits under
-`packages/` isn't used, because packages are fixed by their hash. The check says so precisely, and
-points at the lock rows as the thing to change instead.
+`packages/` isn't used, because packages are fixed by their hash. The check reports each changed,
+added or removed file there as a `repair_package_file_changed` problem, and points at the lock rows
+as the thing to change instead.
 
 ### The GM's private records stay out of the workspace
 
@@ -248,7 +249,15 @@ would edit:
   nested JSON. Anything that doesn't round-trip byte for byte stays a string, which is itself a
   sign that the column is the damage. The pack step re-encodes nested values canonically.
 
-An unchanged folder packs back into byte-identical authority content, and a test checks it. Sylvia's
+The pack writes every line that reads as a row of a known table in that table's canonical form,
+so Builder's spacing and key order never matter. Only a line that doesn't read as a row is kept as
+it is, for admission to refuse where it is. A damaged original whose only fault was a line's form
+is fixed with no edit, so the proposal also counts the records the pack rewrote without changing
+what they hold, and the review says so in one line: "3 saved records were rewritten in the standard
+form; their contents are the same". A repair that fixed something never reads as no change.
+
+An unchanged folder made from a valid archive packs back into byte-identical authority content,
+and a test checks it. Sylvia's
 change list reads inside these columns anyway, so this doesn't add a second format to keep in step.
 If decoding turns out to make repairs worse in the scripted or live checks, I'll bring the case to
 the coordinator and we'll go back to strings.
@@ -322,6 +331,7 @@ campaign that is locked, and only by the player's confirmation.
 | 4a | Start, cancel and the play lock: `start_campaign_repair` and `cancel_campaign_repair`, and the owner's `writes` mark on campaign-changing methods | owner tests: lock refuses play, cancel unlocks unchanged, restart keeps lock |
 | 4b | The Builder repair chat's tools and instructions: `check_campaign_repair` and `propose_campaign_repair`, with the change list | agent tests: each tool's typed reply and refusals; app tests: the change list and each problem's place |
 | 4c | `drop_private_records`: private-record diagnostics that name the rows, and the drop | store and agent tests: a damaged private row is named; dropping it passes the check |
+| 4d | The pack's one rule: every row in its table's canonical form; edits under `packages/` reported; blobs streamed rather than held in memory; the rewritten-record count in the proposal | app tests: a spacing or key-order edit passes; a non-canonical original is rewritten with no edit and counted; an object in a JSON column shows as changed; package file edits are reported |
 | 5 | Review, swap, backup, history entry and restore | fault tests: failure at each swap step leaves the original; stale revision refused; restore round-trips |
 | 6 | Start with a damaged campaign set aside (#920) | store tests: one damaged campaign starts the rest; shared-table damage still refuses with the diagnostic |
 | 7 | The screens: offers on the four entry points and the set-aside card, locked banner, review card, Repair backups | `frontend`, `browser`; real screenshots |
