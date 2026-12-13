@@ -116,10 +116,11 @@ fn value_schema<'s>(schema: &'s JsonMap, value: &Json) -> DomainResult<Cow<'s, J
 /// `x-sylvia-gm-fact` on an input (docs/design/engine-actions.md, section 4): the fact the engine
 /// measures for it, between the inputs named `from` and `to`, with `aggregate` when `to` is a
 /// list. A side may name several inputs, of which a call gives one (a spell's own origin input).
+/// `with` lists inputs the fact passes to the measuring tool besides its sides.
 fn validate_fact_annotation(fact: &Json, label: &str) -> DomainResult<()> {
     let invalid = || rejected(format!("{label} has an invalid x-sylvia-gm-fact"));
     let Json::Object(fact) = fact else { return Err(invalid()) };
-    if fact.keys().any(|key| !["fact", "from", "to", "aggregate"].contains(&key.as_str())) {
+    if fact.keys().any(|key| !["fact", "from", "to", "aggregate", "with"].contains(&key.as_str())) {
         return Err(invalid());
     }
     if !fact.get("fact").and_then(Json::as_str).is_some_and(|name| !name.is_empty()) {
@@ -134,6 +135,11 @@ fn validate_fact_annotation(fact: &Json, label: &str) -> DomainResult<()> {
         if fact.get(key).is_some_and(|value| !named(value)) {
             return Err(invalid());
         }
+    }
+    let listed =
+        |value: &Json| matches!(value, Json::Array(names) if !names.is_empty() && names.iter().all(name));
+    if fact.get("with").is_some_and(|value| !listed(value)) {
+        return Err(invalid());
     }
     if fact
         .get("aggregate")
@@ -866,6 +872,12 @@ mod tests {
                          "x-sylvia-gm-fact": {"fact": "half_cover", "to": "targets", "aggregate": "filter"}})),
             Ok(())
         );
+        // A fact passing other inputs to the measuring tool.
+        assert_eq!(
+            input(json!({"type": "boolean", "x-sylvia-gm-fact": {"fact": "space_free", "from": "caster",
+                                                                  "to": "position", "with": ["spell", "height"]}})),
+            Ok(())
+        );
         assert_eq!(input(json!({"type": "string", "x-sylvia-gm-role": "choice"})), Ok(()));
         assert_eq!(input(json!({"type": "string", "x-sylvia-gm-role": "ruling"})), Ok(()));
         for bad in [
@@ -875,6 +887,8 @@ mod tests {
             json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "unit": "ft"}}),
             json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "to": []}}),
             json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "to": ["origin", ""]}}),
+            json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "with": "spell"}}),
+            json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "with": []}}),
         ] {
             assert_eq!(input(bad), Err("input has an invalid x-sylvia-gm-fact".into()));
         }

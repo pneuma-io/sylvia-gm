@@ -357,15 +357,15 @@ fn a_runtime_without_the_section_is_unchanged() {
     assert_eq!(state_after(&json!({}), &outcome)["pending"]["a"]["valid"], false);
 }
 
-/// A runtime whose facts tool measures `distance` between two spots saved in state, or says why
-/// it can't.
+/// A runtime whose facts tool measures `distance` between two spots saved in state, and `reach`
+/// (whether that distance is within the `reach` the fact passes along), or says why it can't.
 const FACTS_RUNTIME: &str = r"
 sylvia_gm_runtime:
   format: 1
   state_namespace: test.guarantees
 action_guarantees:
   format: 1
-  facts: {tool: measure_facts, supports: [distance]}
+  facts: {tool: measure_facts, supports: [distance, reach]}
 tools:
   measure_facts:
     parameters:
@@ -379,9 +379,17 @@ tools:
           do:
             - condition: _request.from in spots and _request.to in spots
               on_true:
-                - list_push:
-                    list: _facts
-                    value: {input: '_request[''input'']', value: 'abs(spots[_request.to] - spots[_request.from])'}
+                - condition: _request.fact == 'reach'
+                  on_true:
+                    - set: {field: _passed, value: '_request[''with'']'}
+                    - set: {field: _gap, value: 'abs(spots[_request.to] - spots[_request.from])'}
+                    - list_push:
+                        list: _facts
+                        value: {input: '_request[''input'']', value: '_gap <= _passed.reach'}
+                  on_false:
+                    - list_push:
+                        list: _facts
+                        value: {input: '_request[''input'']', value: 'abs(spots[_request.to] - spots[_request.from])'}
               on_false:
                 - list_push:
                     list: _facts
@@ -394,6 +402,14 @@ tools:
       - {name: target_distance, type: number, required: false}
     effects:
       - set: {field: state.thrown_at, value: target_distance}
+  poke:
+    parameters:
+      - {name: thrower, type: string}
+      - {name: target, type: string}
+      - {name: reach, type: number}
+      - {name: in_reach, type: boolean, required: false}
+    effects:
+      - set: {field: state.poked, value: in_reach}
   throw_either:
     parameters:
       - {name: thrower, type: string}
@@ -584,6 +600,73 @@ fn a_failed_measurement_keeps_the_gm_values_and_says_so() {
     let reason =
         refusal(measure(json!({"thrower": "bard", "target": "wolf"})).map(|_| MechanicOutcome::default()));
     assert!(reason.contains("Sylvia can't measure input 'target_distance' (The map is damaged)"), "{reason}");
+}
+
+/// `poke`, whose `in_reach` fact passes the call's `reach` to the measuring tool.
+fn poke_schema() -> JsonMap {
+    json!({"type": "object", "additionalProperties": false, "required": ["thrower", "target", "reach"],
+           "properties": {
+               "thrower": {"type": "string", "x-sylvia-gm-role": "choice"},
+               "target": {"type": "string", "x-sylvia-gm-role": "choice"},
+               "reach": {"type": "number", "x-sylvia-gm-role": "choice"},
+               "in_reach": {"type": "boolean",
+                            "x-sylvia-gm-fact": {"fact": "reach", "from": "thrower", "to": "target",
+                                                 "with": ["reach"]}}}})
+    .as_object()
+    .unwrap()
+    .clone()
+}
+
+/// A fact may pass other inputs of the call to the measuring tool (`with`), which answers using
+/// them; the package check reads each name it lists.
+#[test]
+fn a_fact_passes_its_with_inputs_to_the_measuring_tool() {
+    let inputs = [
+        ("thrower", "string", true),
+        ("target", "string", true),
+        ("reach", "number", true),
+        ("in_reach", "boolean", false),
+    ];
+    let mechanic = materialize_package_mechanic(
+        NAMESPACE,
+        "1.0.0",
+        &"c".repeat(64),
+        &declaration("poke", &inputs),
+        FACTS_RUNTIME.as_bytes(),
+    )
+    .unwrap();
+    let mapped = json!({"spots": {"bard": 0, "wolf": 25}});
+    let measure = |parameters: Json| {
+        sylvia_app::action_guarantees::measure_facts(&mechanic, &poke_schema(), &context(&mapped, parameters))
+            .unwrap()
+    };
+    let (parameters, derived) = measure(json!({"thrower": "bard", "target": "wolf", "reach": 30}));
+    assert_eq!(parameters["in_reach"], true);
+    assert_eq!(derived, [json!({"input": "in_reach", "value": true, "source": "measured"})]);
+    let (parameters, _) =
+        measure(json!({"thrower": "bard", "target": "wolf", "reach": 10, "in_reach": true}));
+    assert_eq!(parameters["in_reach"], false);
+    let tools = |schema: JsonMap| vec![ToolDeclaration { input_schema: schema, ..declaration("poke", &[]) }];
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(
+            NAMESPACE,
+            &tools(poke_schema()),
+            FACTS_RUNTIME.as_bytes()
+        ),
+        Vec::<String>::new()
+    );
+    let mut wrong = poke_schema();
+    wrong["properties"]["in_reach"]["x-sylvia-gm-fact"]["with"] = json!(["reach", "length"]);
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(NAMESPACE, &tools(wrong), FACTS_RUNTIME.as_bytes()),
+        ["poke.in_reach's fact with 'length' is not an input of poke"]
+    );
+    let mut single = poke_schema();
+    single["properties"]["in_reach"]["x-sylvia-gm-fact"]["with"] = json!("reach");
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(NAMESPACE, &tools(single), FACTS_RUNTIME.as_bytes()),
+        ["poke.in_reach's fact with isn't a list of inputs"]
+    );
 }
 
 #[test]

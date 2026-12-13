@@ -457,6 +457,20 @@ pub fn measure_facts(
                 request.insert("from".into(), from);
                 request.insert("to".into(), to);
                 request.insert("aggregate".into(), fact.get("aggregate").cloned().unwrap_or(Json::Null));
+                // Inputs the fact passes along (`with`), each the call's value or null: what the
+                // measuring tool needs besides the two sides, such as the size of the creature a
+                // space must fit. A fact without `with` asks exactly as before.
+                if let Some(Json::Array(names)) = fact.get("with") {
+                    let passed: JsonMap = names
+                        .iter()
+                        .filter_map(Json::as_str)
+                        .map(|input| {
+                            let value = parameters.get(input).filter(|value| !value.is_null());
+                            (input.to_owned(), value.cloned().unwrap_or(Json::Null))
+                        })
+                        .collect();
+                    request.insert("with".into(), Json::Object(passed));
+                }
                 requests.push(Json::Object(request));
             }
             (Err(given), _) | (_, Err(given)) => ambiguous.push((*name, given)),
@@ -615,13 +629,17 @@ pub fn package_problems(
                             ));
                         }
                     }
-                    for side in ["from", "to"] {
-                        // A side names one input, or several of which a call gives one.
+                    for side in ["from", "to", "with"] {
+                        // A side names one input, or several of which a call gives one; `with`
+                        // names the inputs the fact passes along.
                         let named: Vec<&str> = match fact.get(side) {
                             Some(Json::String(input)) => vec![input.as_str()],
                             Some(Json::Array(inputs)) => inputs.iter().filter_map(Json::as_str).collect(),
                             _ => Vec::new(),
                         };
+                        if side == "with" && fact.get(side).is_some_and(|value| !value.is_array()) {
+                            problems.push(format!("{label}'s fact with isn't a list of inputs"));
+                        }
                         for input in named.into_iter().filter(|input| !properties.contains_key(*input)) {
                             problems.push(format!(
                                 "{label}'s fact {side} '{input}' is not an input of {}",
