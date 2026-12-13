@@ -116,6 +116,50 @@ pub struct ActionEffects {
     pub revision: i64,
     pub unavailable: bool,
     pub effects: Vec<EffectInstance>,
+    /// Why each effect that can't play can't, for the owner's diagnostics; never sent to the page.
+    #[serde(skip)]
+    pub problems: Vec<EffectProblem>,
+}
+
+/// Why one effect can't play. Only ids, the recipe's name and a fixed code: no card text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EffectProblem {
+    /// The effect event's or shot cue's place in its list; `None` when the whole list is lost.
+    pub index: Option<usize>,
+    pub recipe: Option<String>,
+    pub code: &'static str,
+}
+
+impl EffectProblem {
+    fn new(index: Option<usize>, recipe: Option<&str>, code: &'static str) -> Self {
+        Self { index, recipe: recipe.map(str::to_owned), code }
+    }
+}
+
+/// The owner's safe mechanics diagnostic for an effect that can't play.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct EffectDiagnostic<'a> {
+    pub kind: &'static str,
+    pub privacy: &'static str,
+    pub campaign_id: &'a str,
+    pub action_id: &'a str,
+    pub effect_index: Option<usize>,
+    pub recipe: Option<&'a str>,
+    pub problem_code: &'static str,
+}
+
+impl<'a> EffectDiagnostic<'a> {
+    pub fn new(campaign_id: &'a str, action_id: &'a str, problem: &'a EffectProblem) -> Self {
+        Self {
+            kind: "effect_unavailable",
+            privacy: "safe_metadata_only",
+            campaign_id,
+            action_id,
+            effect_index: problem.index,
+            recipe: problem.recipe.as_deref(),
+            problem_code: problem.code,
+        }
+    }
 }
 
 /// The parts every instance of one step shares.
@@ -571,29 +615,46 @@ pub fn resolve_action_effects(
         revision,
         unavailable: false,
         effects: Vec::new(),
+        problems: Vec::new(),
     };
     if let Some(events) = events {
         match serde_json::from_value::<EffectPresentation>(events.clone()) {
             Ok(presentation) => {
-                resolved.unavailable |= presentation.unavailable;
+                if presentation.unavailable {
+                    resolved.unavailable = true;
+                    resolved.problems.push(EffectProblem::new(None, None, "effect_not_projected"));
+                }
                 let card = card_values(result.result_card);
                 for (index, event) in presentation.events.iter().enumerate() {
                     match file.and_then(|file| resolve_event(file, event, index, &card)) {
                         Some(instances) => resolved.effects.extend(instances),
-                        None => resolved.unavailable = true,
+                        None => {
+                            resolved.unavailable = true;
+                            let code = if file.is_some() { "effect_recipe_unknown" } else { "effects_file_unreadable" };
+                            resolved.problems.push(EffectProblem::new(Some(index), Some(&event.recipe), code));
+                        }
                     }
                 }
             }
-            Err(_) => resolved.unavailable = true,
+            Err(_) => {
+                resolved.unavailable = true;
+                resolved.problems.push(EffectProblem::new(None, None, "effects_unreadable"));
+            }
         }
+    }
+    if shots.and_then(|shots| shots.get("unavailable")).and_then(Json::as_bool) == Some(true) {
+        // The saved flag marks a shot hidden from this viewer or one that failed to project; the
+        // record can't say which, so the code says both.
+        resolved.problems.push(EffectProblem::new(None, None, "shot_cue_hidden_or_invalid"));
     }
     let cues = shots.and_then(|shots| shots.get("shots")).and_then(Json::as_array).into_iter().flatten();
     for (index, cue) in cues.enumerate() {
-        if let Ok(cue) = serde_json::from_value::<ShotCue>(cue.clone()) {
-            resolved.effects.extend(shot_instances(&cue, index));
+        match serde_json::from_value::<ShotCue>(cue.clone()) {
+            Ok(cue) => resolved.effects.extend(shot_instances(&cue, index)),
+            Err(_) => resolved.problems.push(EffectProblem::new(Some(index), None, "shot_cue_unreadable")),
         }
     }
-    // Nothing to draw and nothing to report reaches the page as no record at all, so a step about
-    // something hidden can't be told from no step.
-    (resolved.unavailable || !resolved.effects.is_empty()).then_some(resolved)
+    // Nothing to draw, report or log is no record at all, so a step about something hidden can't
+    // be told from no step. The page gets only records that draw something or are unavailable.
+    (resolved.unavailable || !resolved.effects.is_empty() || !resolved.problems.is_empty()).then_some(resolved)
 }

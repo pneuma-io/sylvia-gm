@@ -1,7 +1,9 @@
 //! Saved effect events and frozen shot cues, resolved into the instances a page draws.
 
 use serde_json::json;
-use sylvia_app::effect_resolution::{resolve_action_effects, ActionEffects, ActionResultParts};
+use sylvia_app::effect_resolution::{
+    resolve_action_effects, ActionEffects, ActionResultParts, EffectDiagnostic, EffectProblem,
+};
 use sylvia_base::Json;
 use sylvia_domain::effects_file::{parse_effects_file, EffectsFile};
 use sylvia_domain::package_library::canonical_json_bytes;
@@ -93,6 +95,56 @@ fn a_label_shows_only_a_value_the_card_shows() {
     let card = json!({"version": 1, "summary": [{"label": "Damage", "value": "hidden"}], "details": []});
     let resolved = resolve(presentation(vec![event("fire_bolt")]), Some(card)).unwrap();
     assert!(instances(&resolved).as_array().unwrap().iter().all(|item| item.get("label").is_none()));
+}
+
+#[test]
+fn a_hidden_label_drops_only_the_label() {
+    // The owner-side rule is the only gate: a viewer whose card doesn't show the damage gets the
+    // same instances with no label, and nothing else about the event changes.
+    let card = json!({"version": 1, "summary": [{"label": "Damage", "value": 22}], "details": []});
+    let shown = instances(&resolve(presentation(vec![event("fire_bolt")]), Some(card)).unwrap());
+    let hidden = instances(&resolve(presentation(vec![event("fire_bolt")]), None).unwrap());
+    let mut without_label = shown.clone();
+    let mut dropped = 0;
+    for item in without_label.as_array_mut().unwrap() {
+        dropped += usize::from(item.as_object_mut().unwrap().remove("label").is_some());
+    }
+    assert_eq!(dropped, 1, "{shown}");
+    assert_eq!(without_label, hidden);
+}
+
+#[test]
+fn an_effect_that_cannot_play_is_logged_with_its_ids() {
+    let resolved = resolve(presentation(vec![event("fire_bolt"), event("nope")]), None).unwrap();
+    assert_eq!(resolved.problems, [EffectProblem { index: Some(1), recipe: Some("nope".into()), code: "effect_recipe_unknown" }]);
+    let diagnostic = serde_json::to_value(EffectDiagnostic::new("campaign-1", "action-1", &resolved.problems[0])).unwrap();
+    assert_eq!(
+        diagnostic,
+        json!({
+            "kind": "effect_unavailable", "privacy": "safe_metadata_only", "campaign_id": "campaign-1",
+            "action_id": "action-1", "effect_index": 1, "recipe": "nope", "problem_code": "effect_recipe_unknown"
+        })
+    );
+    // The page never sees the problems.
+    assert!(serde_json::to_value(&resolved).unwrap().get("problems").is_none());
+
+    let codes = |parts: ActionResultParts<'_>, file: Option<&EffectsFile>| -> Vec<&'static str> {
+        resolve_action_effects("action-1", 7, parts, file).unwrap().problems.iter().map(|problem| problem.code).collect()
+    };
+    let events = presentation(vec![event("fire_bolt")]);
+    assert_eq!(codes(ActionResultParts { effects: Some(&events), ..Default::default() }, None), ["effects_file_unreadable"]);
+    let lost = json!({"version": 1, "events": [], "unavailable": true});
+    assert_eq!(codes(ActionResultParts { effects: Some(&lost), ..Default::default() }, None), ["effect_not_projected"]);
+    let bad = json!({"version": 1, "events": "bad", "unavailable": false});
+    assert_eq!(codes(ActionResultParts { effects: Some(&bad), ..Default::default() }, None), ["effects_unreadable"]);
+    // A shot cue that can't be read is logged but tells the player nothing: no unavailable flag,
+    // nothing to draw.
+    let shots = json!({"shots": [{"map_id": 3}], "unavailable": false});
+    let resolved =
+        resolve_action_effects("action-1", 7, ActionResultParts { shot_effects: Some(&shots), ..Default::default() }, None)
+            .unwrap();
+    assert!(!resolved.unavailable && resolved.effects.is_empty());
+    assert_eq!(resolved.problems, [EffectProblem { index: Some(0), recipe: None, code: "shot_cue_unreadable" }]);
 }
 
 #[test]

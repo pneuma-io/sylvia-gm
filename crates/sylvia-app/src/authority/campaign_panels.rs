@@ -16,7 +16,7 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::Renderer;
 use sylvia_domain::panel_layout::{parse_panel_layout, PANEL_LAYOUT_BYTE_LIMIT, PANEL_LAYOUT_PATH};
 use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_BYTE_LIMIT, EFFECTS_PATH};
-use crate::effect_resolution::{resolve_action_effects, ActionResultParts};
+use crate::effect_resolution::{resolve_action_effects, ActionResultParts, EffectDiagnostic};
 use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
 use sylvia_domain::DomainError;
 use sylvia_store::snapshots::DisplayQuery;
@@ -248,9 +248,18 @@ pub async fn campaign_panels(
     let live = Live { busy: store.lanes().work.count(campaign_id) != 0 };
     let transitioning = store.lanes().work.ensure_not_transitioning(campaign_id).err();
     let (campaign, after) = (campaign_id.to_owned(), after_revision.cloned());
-    let answer: StoreResult<Result<JsonMap, ActionError>> =
+    let answer: StoreResult<Result<(JsonMap, Vec<Json>), ActionError>> =
         store.call(move |store| Ok(panels_on(store, &campaign, after.as_ref(), &live, transitioning))).await;
-    answer?
+    let (panels, diagnostics) = answer??;
+    // An effect that can't play goes to the owner's safe mechanics diagnostics (the admin Full
+    // Audit page and its export) once per action, even when the player is told nothing.
+    let kept = if diagnostics.is_empty() { Vec::new() } else { store.narration().mechanics_diagnostics() };
+    for diagnostic in diagnostics.into_iter().filter(|diagnostic| !kept.contains(diagnostic)) {
+        if let Some(diagnostic) = diagnostic.as_object() {
+            store.narration().record_mechanics_diagnostic(diagnostic.clone());
+        }
+    }
+    Ok(panels)
 }
 
 #[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
@@ -260,7 +269,7 @@ fn panels_on(
     after_revision: Option<&Json>,
     live: &Live,
     transitioning: Option<sylvia_store::StoreError>,
-) -> Result<JsonMap, ActionError> {
+) -> Result<(JsonMap, Vec<Json>), ActionError> {
     let query = DisplayQuery {
         actions_after_revision: after_revision.and_then(Json::as_i64),
         ..DisplayQuery::default()
@@ -450,7 +459,7 @@ fn panels_on(
         )?;
         effects_file = bytes.and_then(|bytes| parse_effects_file(&bytes).ok());
     }
-    let effects: Vec<Json> = new_actions
+    let resolved: Vec<_> = new_actions
         .iter()
         .filter_map(|action| {
             let parts = ActionResultParts {
@@ -460,9 +469,22 @@ fn panels_on(
             };
             resolve_action_effects(&action.action_id, action.resulting_revision, parts, effects_file.as_ref())
         })
-        .map(|resolved| serde_json::to_value(resolved).expect("effects serialize"))
         .collect();
-    Ok(owned_payload(&serde_json::json!({
+    let diagnostics = resolved
+        .iter()
+        .flat_map(|action| {
+            action.problems.iter().map(|problem| {
+                let diagnostic = EffectDiagnostic::new(&snapshot.state.campaign_id, &action.action_id, problem);
+                serde_json::to_value(diagnostic).expect("diagnostics serialize")
+            })
+        })
+        .collect();
+    let effects: Vec<Json> = resolved
+        .iter()
+        .filter(|action| action.unavailable || !action.effects.is_empty())
+        .map(|action| serde_json::to_value(action).expect("effects serialize"))
+        .collect();
+    let panels = owned_payload(&serde_json::json!({
         "campaign_id": snapshot.state.campaign_id,
         "revision": revision,
         "direct_actions_available": actions_available,
@@ -472,5 +494,6 @@ fn panels_on(
         "response_action": response_action,
         "surfaces": Json::Array(linked_surfaces.into_iter().map(Json::Object).collect()),
         "effects": effects,
-    }))?)
+    }))?;
+    Ok((panels, diagnostics))
 }
