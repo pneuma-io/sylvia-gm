@@ -540,6 +540,12 @@ time, projection to the map) to SVG markup, with its moving and still forms. `pr
 its tracks with the Web Animations API on the prop drawing's named parts. Nothing in either file
 names a Ruleset, a spell or a weapon.
 
+Effects reach the screen from one place: `startPendingEffects` in `panel-host.js`, which hands an
+action's records to `effect-playback.js`. Every instance's start time counts from that moment,
+not from when the action committed, so holding the release holds the whole effect with its
+timing intact. When the GM's response reaches the player in beats (#956), the effect is released
+with its beat there and nowhere else; panel windows draw what the main window released.
+
 ### Rendering and cost
 
 - **Drawn in the map's existing effect overlay,** the SVG layer in map coordinates that tracers

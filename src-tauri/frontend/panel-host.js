@@ -326,6 +326,9 @@
       );
     }
 
+    // The one place effects are released to the screen. Every instance's start time counts from
+    // this call, not from when its action committed, so holding the call holds the whole effect
+    // with its timing intact; panel windows draw what this window released.
     function startPendingEffects(timedOut = false) {
       const pendingEffect = pendingEffects;
       if (
