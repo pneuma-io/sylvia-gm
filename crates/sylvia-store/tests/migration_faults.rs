@@ -1,7 +1,5 @@
-//! Migrations that fail before they commit, as `tests/test_private_provider_records.py`,
-//! `tests/test_session_reasoning_preferences.py` and `tests/test_fresh_profile_schema.py` fail
-//! them: the profile stays exactly at its version and a retry reaches the state Python recorded
-//! (`tests/vectors/schema_fixtures.json`, over the Python-made fixtures).
+//! Migrations that fail before they commit: the profile stays exactly at its version and a retry
+//! reaches the recorded state (`tests/vectors/schema_fixtures.json`, over the recorded fixtures).
 
 mod common;
 
@@ -40,14 +38,14 @@ fn fault_at(failing: &'static str, seen: &Arc<Mutex<Vec<String>>>) -> Faults {
 }
 
 /// The state without its migration-source listing: the backup is taken before the step begins,
-/// so an interrupted step keeps it, as Python's does.
+/// so an interrupted step keeps it.
 fn schema_state(state: &Json) -> Json {
     let mut state = state.clone();
     state.as_object_mut().expect("a state").remove("migration_sources");
     state
 }
 
-/// Schema 10 interrupted before the reasoning commit (`_before_reasoning_migration_commit`), and
+/// Schema 10 interrupted before the reasoning commit, and
 /// schema 11 with the effort migration failing after its writes.
 #[test]
 fn an_interrupted_startup_upgrade_rolls_back_and_reopens_as_in_python() {
@@ -66,7 +64,6 @@ fn an_interrupted_startup_upgrade_rolls_back_and_reopens_as_in_python() {
         .map(drop)
         .expect_err("the interrupted upgrade is refused");
         let StoreError::Coded(coded) = refused else { panic!("{fixture}: {refused:?}") };
-        // `pytest.raises(RuntimeError, match="stored integrity could not be verified")`.
         assert_eq!(coded.error_type, Some("SchemaIdentityError"), "{fixture}");
         assert_eq!(coded.message, "Authority stored integrity could not be verified", "{fixture}");
         assert_eq!(*seen.lock().expect("stages"), stages, "{fixture}");
@@ -88,8 +85,8 @@ fn an_interrupted_startup_upgrade_rolls_back_and_reopens_as_in_python() {
     }
 }
 
-/// `test_fresh_migration_failure_rolls_back_and_can_retry`: the fresh schema-3 profile's
-/// advance to 12 fails after the effort migration's writes.
+/// The fresh schema-3 profile's advance to 12 fails after the effort migration's writes, rolls
+/// back and can be retried.
 #[test]
 fn a_fresh_migration_that_fails_rolls_back_and_can_retry() {
     let record = common::read_json("tests/vectors/schema_fixtures.json");
@@ -111,8 +108,8 @@ fn a_fresh_migration_that_fails_rolls_back_and_can_retry() {
     assert_same_json(&common::state(&folder), &record["fresh"]["state"], "fresh retried");
 }
 
-/// `test_fresh_schema_backup_failure_leaves_retryable_predecessor`, with a real refusal: a file
-/// where the `migration-sources` folder belongs.
+/// A failed fresh-schema backup leaves a retryable predecessor, with a real refusal: a file where
+/// the `migration-sources` folder belongs.
 #[test]
 fn a_fresh_backup_failure_leaves_a_retryable_predecessor() {
     let record = common::read_json("tests/vectors/schema_fixtures.json");
@@ -131,8 +128,8 @@ fn a_fresh_backup_failure_leaves_a_retryable_predecessor() {
     assert_same_json(&common::state(&folder), &record["fresh"]["state"], "fresh retried");
 }
 
-/// `test_open_rejects_user_version_one_database_without_f1_schema`: Python's refusal, recorded
-/// from its owner (`SchemaIdentityError`, `schema_identity_mismatch`, no "no such table").
+/// A `user_version` 1 database without the schema-1 tables is refused as a schema identity
+/// mismatch, not as a missing table.
 #[test]
 fn a_schema_1_database_without_the_f1_schema_is_refused() {
     let folder = common::work_folder("migration-fault-schema-1");
@@ -147,8 +144,7 @@ fn a_schema_1_database_without_the_f1_schema_is_refused() {
     assert_eq!(coded.message, "Authority schema identity could not be verified");
 }
 
-/// `test_distinct_installed_and_portable_database_owners_can_coexist`: owner locks are per
-/// database, so an installed and a portable owner run at once.
+/// Owner locks are per database, so an installed and a portable owner run at once.
 #[test]
 fn owners_of_two_databases_run_at_the_same_time() {
     let folder = common::work_folder("migration-fault-two-owners");

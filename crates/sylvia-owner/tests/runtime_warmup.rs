@@ -1,4 +1,4 @@
-//! #575: what the owner warms after `ready`. On a new profile, the bundled SRD Lite, which the
+//! What the owner warms after `ready`. On a new profile, the bundled SRD Lite, which the
 //! first campaign uses. With campaigns, their primary packages, each once. The bytes it reads
 //! are the ones the first tool read then finds in the owner's runtime slot.
 

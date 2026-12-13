@@ -1,5 +1,5 @@
-//! `application/desktop_update/recovery.py`: a deliberate rollback that holds data ownership
-//! across the checkpoint and the application replacement.
+//! A deliberate rollback that holds data ownership across the checkpoint and the application
+//! replacement.
 
 use super::checkpoint::{
     acquire_update_data_lock, DataCheckpoint, RESTORE_CONFIRMATION, STORAGE_COMPATIBILITY,
@@ -15,7 +15,7 @@ use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 /// `KEEP_DATA`: keep the newer data with the restored application.
 pub const KEEP_DATA: &str = "Keep current data";
 
-/// `_RECOVERABLE`: the phases of a prepared attempt that recovery may act on.
+/// The phases of a prepared attempt that recovery may act on.
 const RECOVERABLE: [&str; 10] = [
     phase::PREPARED,
     phase::CLOSING,
@@ -52,7 +52,6 @@ fn holding<T>(
 }
 
 impl RecoveryOperation {
-    /// `RecoveryOperation(prepared)`.
     pub fn new(prepared: PreparedUpdate) -> CodedResult<Self> {
         let checkpoint = DataCheckpoint::new(&prepared.root.join("authority.sqlite3"), &prepared.stage)?;
         let compatibility =
@@ -67,7 +66,7 @@ impl RecoveryOperation {
         })
     }
 
-    /// `_phase()`: the selected attempt's recoverable phase.
+    /// The selected attempt's recoverable phase.
     pub fn phase(&mut self) -> CodedResult<String> {
         self.prepared.require_selected(Some(self.compatibility))?;
         let row = self.prepared.store.load()?;
@@ -79,8 +78,8 @@ impl RecoveryOperation {
         }
     }
 
-    /// `_started_compatibility()`: the contract of the owner the update started, from its
-    /// restart intent, or the checkpoint's when none was written.
+    /// The contract of the owner the update started, from its restart intent, or the
+    /// checkpoint's when none was written.
     fn started_compatibility(&self) -> CodedResult<i64> {
         let original = RestartHandshake::new(
             &self.prepared.root,
@@ -183,7 +182,7 @@ impl RecoveryOperation {
         holding(operation_lock, || self.rollback_locked(choice, processes_exited))
     }
 
-    /// `_rollback_locked(choice, processes_exited)`, under the operation lock.
+    /// Rolls back; the caller holds the operation lock.
     pub fn rollback_locked(
         &mut self,
         choice: &str,
@@ -246,7 +245,7 @@ impl RecoveryOperation {
         })
     }
 
-    /// `_owner_compatibility(owner_identity)`: the restored owner must be the checkpoint's.
+    /// The restored owner must be the checkpoint's.
     fn owner_compatibility(&self, owner_identity: &Json) -> CodedResult<i64> {
         let checkpoint = self.checkpoint.load(STORAGE_COMPATIBILITY)?;
         let mut expected = JsonMap::new();
@@ -338,7 +337,7 @@ impl RecoveryOperation {
     }
 }
 
-/// The error a recovery reply reports for Python's `OwnerConflict` (another owner holds the data).
+/// Whether a recovery error means another owner holds the data.
 pub fn owner_conflict(error: &CodedError) -> bool {
     error.error_type == Some("OwnerConflict")
 }

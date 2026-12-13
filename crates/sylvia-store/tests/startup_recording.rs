@@ -1,4 +1,4 @@
-//! A database the Rust store creates on an empty folder against the Python owner's `startup`
+//! A database the store creates on an empty folder against the recorded `startup`
 //! recordings: same `sqlite_master`, pragmas, `schema_migrations` and
 //! `authority_schema_extensions`, and the same pre-migration copy in the file list.
 

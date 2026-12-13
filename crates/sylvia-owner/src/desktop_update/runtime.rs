@@ -1,11 +1,8 @@
-//! `application/desktop_update/runtime.py`: launch hygiene for the update helper's children.
-//! Nothing here persists an environment or changes an operating-system setting.
+//! Launch hygiene for the update helper's children. Nothing here persists an environment or
+//! changes an operating-system setting.
 //!
-//! Ported: `child_environment`. Two of Python's steps belong to its PyInstaller packaging
-//! and have no counterpart in a Rust build: `PYINSTALLER_RESET_ENVIRONMENT` is still set (a
-//! Python child started by a Rust helper would honour it the same way), and the `PATH`
-//! clean-up only applies inside a PyInstaller extraction folder (`sys._MEIPASS`), which a
-//! Rust executable never has. `system_child_libraries` comes with the helper.
+//! `PYINSTALLER_RESET_ENVIRONMENT` is still set, so an older packaged child started by this
+//! helper resets its environment.
 
 use super::update_error;
 use std::ffi::OsString;

@@ -1,10 +1,5 @@
-//! `application/desktop_update/transport.py`: the fixed official request rules and the
-//! verification-only download staging.
-//!
-//! Ported here: `official_request`, the redirect and final-location rules of
-//! `OfficialRedirects` and `HttpsTransport.open`, `content_length`, `metadata_bytes` and
-//! `download_artifact`, over a [`Transport`] the caller supplies. The HTTPS client itself
-//! (`HttpsTransport`) is `super::https`.
+//! The fixed official request rules and the verification-only download staging, over a
+//! [`Transport`] the caller supplies. The HTTPS client itself is `super::https`.
 
 use super::manifest::{Manifest, MANIFEST_LIMIT};
 use super::storage::stage_identity;
@@ -15,19 +10,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use sylvia_base::{CodedError, CodedResult};
 
-/// `_CHUNK`.
 pub const CHUNK: usize = 256 * 1024;
 /// A `threading.Event` used only as a cancellation flag.
 #[derive(Debug, Clone, Default)]
 pub struct Cancel(Arc<AtomicBool>);
 
 impl Cancel {
-    /// `event.set()`.
     pub fn set(&self) {
         self.0.store(true, Ordering::SeqCst);
     }
 
-    /// `event.is_set()`.
     pub fn is_set(&self) -> bool {
         self.0.load(Ordering::SeqCst)
     }
@@ -86,7 +78,6 @@ fn cancelled_error() -> CodedError {
     update_error("cancelled", "The update download was cancelled. The current app is unchanged.")
 }
 
-/// `_cancelled(cancel)`.
 pub fn check_cancelled(cancel: &Cancel) -> CodedResult<()> {
     if cancel.is_set() {
         Err(cancelled_error())
@@ -95,7 +86,6 @@ pub fn check_cancelled(cancel: &Cancel) -> CodedResult<()> {
     }
 }
 
-/// `_read(response, maximum, cancel)`.
 fn read(response: &mut dyn Response, maximum: usize, cancel: &Cancel) -> CodedResult<Vec<u8>> {
     check_cancelled(cancel)?;
     let result = match response.read(maximum) {
@@ -155,7 +145,6 @@ fn file_failure(error: &std::io::Error, cancel: &Cancel) -> CodedError {
     }
 }
 
-/// `checked_stage()`.
 fn checked_stage(stage: &Path) -> CodedResult<super::storage::Identity> {
     match stage_identity(stage) {
         Ok(Some(identity)) => Ok(identity),
@@ -163,10 +152,9 @@ fn checked_stage(stage: &Path) -> CodedResult<super::storage::Identity> {
     }
 }
 
-/// `download_artifact(transport, manifest, stage, cancel, progress)`: only a complete,
-/// matching artifact is published as `artifact.verified`. Like Python, a refused or broken
-/// download leaves `artifact.partial` behind, and a later retry refuses with
-/// `staging_exists` until it is reconciled.
+/// Only a complete, matching artifact is published as `artifact.verified`. A refused or broken
+/// download leaves `artifact.partial` behind, and a later retry refuses with `staging_exists`
+/// until it is reconciled.
 pub fn download_artifact(
     transport: &dyn Transport,
     manifest: &Manifest,

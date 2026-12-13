@@ -1,8 +1,9 @@
 //! Saved session messages projected into ordinary provider context, and native continuation
 //! attached after context selection.
 
-use super::{frozen_in, frozen_type_name, rejected, rejected_code, type_error};
+use super::{frozen_in, frozen_type_name};
 use crate::native_continuation::attach_chat_metadata;
+use crate::refusals::{rejected, rejected_with, type_error};
 use crate::working_context::CHECKPOINT_KIND;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -295,7 +296,7 @@ pub fn builder_native_request(
                     message.insert("reasoning_content".into(), native["reasoning_content"].clone());
                 }
                 _ if required("reasoning_required") => {
-                    return Err(rejected_code(
+                    return Err(rejected_with(
                         "Saved Builder reasoning required by this provider is unavailable; restore a backup or an export including Thinking.",
                         "provider_native_continuation_missing",
                     ));
@@ -330,7 +331,7 @@ pub fn builder_native_request(
                         .map(|call| call.get("id").cloned().unwrap_or(Json::Null))
                         .collect();
                     if ids.len() != saved.len() || ids.iter().zip(&saved).any(|(a, b)| a != b) {
-                        return Err(rejected_code(
+                        return Err(rejected_with(
                             "Saved native Builder continuation does not match this exchange",
                             "provider_native_continuation_mismatch",
                         ));
@@ -338,7 +339,7 @@ pub fn builder_native_request(
                     message.insert("anthropic_content".into(), blocks);
                 }
                 _ if required("anthropic_required") => {
-                    return Err(rejected_code(
+                    return Err(rejected_with(
                         "Saved native Builder data is unavailable; restore a backup or an export including Thinking.",
                         "provider_native_continuation_missing",
                     ));

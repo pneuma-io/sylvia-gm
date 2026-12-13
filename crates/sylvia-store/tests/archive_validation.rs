@@ -1,6 +1,6 @@
-//! Portable campaign archive validation against Python (`tests/vectors/archive_validation`,
-//! written by `generate_archive_validation_runs.py`): four archives Python's owner exported and
-//! 72 damaged copies of them, each validated from its file. Every verdict must be Python's: the
+//! Portable campaign archive validation against recorded verdicts
+//! (`tests/vectors/archive_validation`): four archives 0.4.1 exported and 72 damaged copies of
+//! them, each validated from its file. Every verdict must be the recorded one: the
 //! same manifest, or the same refusal.
 
 mod common;

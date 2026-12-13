@@ -1,5 +1,5 @@
-//! The desktop updater's checks against vectors generated from the Python snapshot by
-//! `vectors/generate_update_vectors.py` (CPython 3.12.11, `cryptography` 50 on OpenSSL 3.0).
+//! The desktop updater's checks against the recorded vectors
+//! (`tests/vectors/update_vectors.json`, recorded with `cryptography` 50 on OpenSSL 3.0).
 
 mod support;
 
@@ -27,7 +27,7 @@ fn rows(name: &str) -> &'static [J] {
     vectors()[name].as_array().expect("a list of cases")
 }
 
-/// Python's `outcome(call)`: `{"ok": value}` or `{"error": [code, message]}`.
+/// A call's outcome as the vectors record it: `{"ok": value}` or `{"error": [code, message]}`.
 fn outcome<T>(result: CodedResult<T>, ok: impl FnOnce(T) -> J) -> J {
     match result {
         Ok(value) => json!({"ok": ok(value)}),
@@ -127,7 +127,7 @@ fn release_locations_are_never_looser_than_python() {
         compare("official_request", case["url"].to_string(), got, &case["result"]);
     }
     for case in rows("redirects") {
-        // Python's `redirect_request` returns the next request (`is None` is false) once allowed.
+        // An allowed redirect is recorded as `false`: the next request was not `None`.
         let got = outcome(check_redirect(case["url"].as_str().unwrap()), |()| json!(false));
         compare("check_redirect", case["url"].to_string(), got, &case["result"]);
     }
@@ -136,7 +136,7 @@ fn release_locations_are_never_looser_than_python() {
         compare("check_final_location", case["url"].to_string(), got, &case["trusted"]);
     }
     assert!(looser.is_empty(), "{} looser than Python:\n{}", looser.len(), looser.join("\n"));
-    // The count of deliberate tightenings over Python's cases; a change here needs a reason.
+    // The count of deliberate tightenings over the recorded cases; a change here needs a reason.
     assert_eq!(
         tightened.len(),
         TIGHTENED_PYTHON_CASES,
@@ -149,7 +149,7 @@ fn release_locations_are_never_looser_than_python() {
     );
 }
 
-/// How many of Python's accepted cases the exact-form rule refuses.
+/// How many recorded accepted cases the exact-form rule refuses.
 const TIGHTENED_PYTHON_CASES: usize = 28;
 
 #[test]
@@ -183,7 +183,7 @@ fn signatures_verify_like_openssl() {
 
 /// Cases whose Rust outcome is an agreed difference (`docs/rust-port/differences.md`).
 fn declared_difference(name: &str) -> Option<J> {
-    // Row 1: an integer wider than 64 bits is refused when the JSON is read.
+    // An integer wider than 64 bits is refused when the JSON is read.
     (name == "big integer size")
         .then(|| json!({"error": ["invalid_metadata", "Release metadata could not be read."]}))
 }

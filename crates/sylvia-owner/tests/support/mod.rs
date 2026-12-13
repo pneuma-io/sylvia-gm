@@ -51,7 +51,6 @@ impl Hold {
         assert!(!timeout.timed_out() && state.0, "no read was held");
     }
 
-    /// `gate.set()`.
     pub fn release(&self) {
         self.state.lock().unwrap().1 = true;
         self.changed.notify_all();
@@ -185,7 +184,8 @@ pub fn temporary_folder(name: &str) -> Folder {
     Folder(PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text)))
 }
 
-/// Python's `outcome(call)`: an `UpdateError` by code and message, any other exception by class.
+/// A call's outcome as the vectors record it: an `UpdateError` by code and message, any other
+/// error by class.
 pub fn outcome(result: CodedResult<J>) -> J {
     match result {
         Ok(value) => json!({"ok": value}),
@@ -343,7 +343,6 @@ impl FaultSteps {
         json!({"ok": null})
     }
 
-    /// `{"op": "clear_faults"}`.
     pub fn clear(&mut self) -> J {
         #[cfg(feature = "fault-plan")]
         {
@@ -353,7 +352,7 @@ impl FaultSteps {
     }
 }
 
-/// A directory alias, as the Python generator makes one: a junction on Windows (`mklink /J`), a
+/// A directory alias as the recorded trees have one: a junction on Windows (`mklink /J`), a
 /// symbolic link elsewhere.
 pub fn make_alias(link: &Path, target: &Path) {
     std::fs::create_dir_all(target).unwrap();

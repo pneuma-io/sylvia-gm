@@ -1,5 +1,5 @@
 //! Run the calling thread at idle priority, for background work that must leave the CPU to the
-//! player (#575's runtime warm-up). Only the calling thread changes: on Windows through
+//! player (the runtime warm-up). Only the calling thread changes: on Windows through
 //! `SetThreadPriority`, and on Linux through `setpriority(PRIO_PROCESS, 0)`, which there sets
 //! the calling thread's nice value (the nice value is per thread on Linux). Elsewhere it does
 //! nothing. A failure leaves the thread at its normal priority: the work still runs, only less
@@ -16,7 +16,7 @@ pub fn lower_current_thread() -> bool {
 mod imp {
     use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_IDLE};
 
-    pub fn lower_current_thread() -> bool {
+    pub(crate) fn lower_current_thread() -> bool {
         // SAFETY: GetCurrentThread returns a pseudo-handle for this thread, valid for the call.
         unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_IDLE) != 0 }
     }
@@ -27,14 +27,14 @@ mod imp {
     /// The lowest priority a nice value gives.
     const IDLE_NICE: i32 = 19;
 
-    pub fn lower_current_thread() -> bool {
+    pub(crate) fn lower_current_thread() -> bool {
         rustix::process::setpriority_process(None, IDLE_NICE).is_ok()
     }
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
 mod imp {
-    pub fn lower_current_thread() -> bool {
+    pub(crate) fn lower_current_thread() -> bool {
         false
     }
 }

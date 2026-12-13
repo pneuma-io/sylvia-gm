@@ -1,8 +1,8 @@
 //! Application manifests (Windows, MSVC).
 //!
 //! - The executables (`sylvia-gm-owner`, whose `--desktop-update-helper` mode is the update
-//!   helper, and `sylvia-gm`) embed `sylvia-gm-owner.manifest`: `longPathAware`, as `python.exe`
-//!   declares it, and the common-controls 6 dependency the helper's task dialog needs.
+//!   helper, and `sylvia-gm`) embed `sylvia-gm-owner.manifest`: `longPathAware`, and the
+//!   common-controls 6 dependency the helper's task dialog needs.
 //! - Test binaries embed `tests/common-controls-6.manifest`, so the update status window's task
 //!   dialog can be tested (`tests/progress_dialog.rs`).
 

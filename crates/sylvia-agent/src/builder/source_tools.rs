@@ -9,6 +9,7 @@
 use super::context::exported_definition;
 use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use super::{py_family, PyFamily};
+use crate::tool_reply::Reply;
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
@@ -70,14 +71,6 @@ impl CampaignContent {
 const REFERENCE_REASONS: [&str; 4] =
     ["package_file_oversized", "package_unavailable", "package_file_unavailable", "package_corrupt"];
 
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
-
-fn failure(code: &str) -> Json {
-    Json::Object(object(vec![("success", Json::Bool(false)), ("code", code.into())]))
-}
-
 fn tool(name: &str, handler: ToolHandler) -> CodedResult<ToolSpec> {
     ToolSpec::from_openai_schema(exported_definition(name), handler, &[ToolsetName::BUILDER_TOOLS])
 }
@@ -136,8 +129,7 @@ fn workspace_path(guardrail: &PathGuardrail, target: &Path) -> String {
 /// The selection refusal (`except CommandRejected`); anything else escapes the handler.
 fn selection_refused(error: DomainError) -> Result<Json, String> {
     if py_family(&error) == PyFamily::CommandRejected {
-        Ok(Json::Object(object(vec![
-            ("success", Json::Bool(false)),
+        Ok(Json::from(Reply::refused(vec![
             ("code", "builder_source_selection_rejected".into()),
             ("error", error.message().into()),
         ])))
@@ -153,7 +145,7 @@ pub fn builder_source_tool(selection: Arc<dyn SourceSelection>) -> CodedResult<T
         Arc::new(move |params: &JsonMap| {
             let ruleset_id = params.get("ruleset_id").and_then(Json::as_str).filter(|id| !id.is_empty());
             let Some(ruleset_id) = ruleset_id.filter(|_| params.len() == 1) else {
-                return Ok(failure("builder_source_parameters_invalid"));
+                return Ok(Reply::code("builder_source_parameters_invalid").into());
             };
             selection.select(ruleset_id).or_else(selection_refused)
         }),
@@ -175,7 +167,7 @@ pub fn builder_setting_source_tool(selection: Arc<dyn SourceSelection>) -> Coded
                 Some(_) => None,
             };
             let (true, Some(setting_id), Some(candidate_id)) = (keys, setting_id, candidate) else {
-                return Ok(failure("builder_source_parameters_invalid"));
+                return Ok(Reply::code("builder_source_parameters_invalid").into());
             };
             selection.select_setting(candidate_id, setting_id).or_else(selection_refused)
         }),
@@ -189,13 +181,13 @@ pub fn builder_setting_source_tool(selection: Arc<dyn SourceSelection>) -> Coded
 fn reference_failure(code: &str, error: &DomainError) -> Option<Json> {
     match py_family(error) {
         PyFamily::CommandRejected | PyFamily::Authority => {
-            let mut answer = object(vec![("success", Json::Bool(false)), ("code", code.into())]);
+            let mut answer = Reply::code(code).into_map();
             if let Some(reason) = error.code().filter(|reason| REFERENCE_REASONS.contains(reason)) {
                 answer.insert("reason".into(), reason.into());
             }
             Some(Json::Object(answer))
         }
-        PyFamily::Os | PyFamily::Unicode | PyFamily::Value => Some(failure(code)),
+        PyFamily::Os | PyFamily::Unicode | PyFamily::Value => Some(Reply::code(code).into()),
         PyFamily::Type | PyFamily::Other => None,
     }
 }
@@ -209,20 +201,19 @@ fn inspect_page(params: &JsonMap, references: &References) -> Result<Json, Strin
     };
     let (Some(offset), Some(limit)) = (bound(params, "offset", 0, 0), bound(params, "limit", default, 1))
     else {
-        return Ok(failure("reference_page_invalid"));
+        return Ok(Reply::code("reference_page_invalid").into());
     };
     if action == Some("list") {
         let query = match params.get("query") {
             None => String::new(),
             Some(Json::String(query)) if text::len(query) <= 120 => query.clone(),
-            Some(_) => return Ok(failure("reference_query_invalid")),
+            Some(_) => return Ok(Reply::code("reference_query_invalid").into()),
         };
         let folded = casefold(&query);
         let paths: Vec<String> =
             references.paths.iter().filter(|path| casefold(path).contains(&folded)).cloned().collect();
         let (shown, end) = page(&paths, offset, limit.min(100));
-        return Ok(Json::Object(object(vec![
-            ("success", Json::Bool(true)),
+        return Ok(Json::from(Reply::done(vec![
             ("paths", shown.into_iter().map(Json::String).collect()),
             ("total", paths.len().into()),
             ("next_offset", next_offset(end, paths.len())),
@@ -233,13 +224,13 @@ fn inspect_page(params: &JsonMap, references: &References) -> Result<Json, Strin
         .and_then(Json::as_str)
         .filter(|path| references.paths.iter().any(|known| known == path));
     let (Some(action @ ("read" | "find")), Some(path)) = (action, path) else {
-        return Ok(failure("reference_path_unavailable"));
+        return Ok(Reply::code("reference_path_unavailable").into());
     };
     let query = params.get("query");
     if action == "find"
         && !matches!(query, Some(Json::String(text)) if !text.is_empty() && text::len(text) <= 120)
     {
-        return Ok(failure("reference_query_invalid"));
+        return Ok(Reply::code("reference_query_invalid").into());
     }
     let content: Vec<char> = match (references.read)(path) {
         Ok(text) => text.chars().collect(),
@@ -263,16 +254,14 @@ fn inspect_page(params: &JsonMap, references: &References) -> Result<Json, Strin
             cursor = found + needle.len();
         }
         let next = if find(&content, &needle, cursor).is_some() { cursor.into() } else { Json::Null };
-        return Ok(Json::Object(object(vec![
-            ("success", Json::Bool(true)),
+        return Ok(Json::from(Reply::done(vec![
             ("path", path.into()),
             ("matches", Json::Array(matches)),
             ("next_offset", next),
         ])));
     }
     let (shown, end) = page(&content, offset, limit.min(32000));
-    Ok(Json::Object(object(vec![
-        ("success", Json::Bool(true)),
+    Ok(Json::from(Reply::done(vec![
         ("path", path.into()),
         ("content", chars_to_string(&shown).into()),
         ("total_characters", content.len().into()),
@@ -282,16 +271,18 @@ fn inspect_page(params: &JsonMap, references: &References) -> Result<Json, Strin
 
 /// `read_many`'s pages, each checked before any is read.
 fn read_many(params: &JsonMap, references: &References) -> Result<Json, String> {
-    let Some(Json::Array(pages)) = params.get("pages") else { return Ok(failure("reference_batch_invalid")) };
+    let Some(Json::Array(pages)) = params.get("pages") else {
+        return Ok(Reply::code("reference_batch_invalid").into());
+    };
     if !(1..=4).contains(&pages.len()) {
-        return Ok(failure("reference_batch_invalid"));
+        return Ok(Reply::code("reference_batch_invalid").into());
     }
     let mut budget = 0;
     let mut checked = Vec::new();
     for page in pages {
-        let Json::Object(page) = page else { return Ok(failure("reference_batch_invalid")) };
+        let Json::Object(page) = page else { return Ok(Reply::code("reference_batch_invalid").into()) };
         if page.keys().any(|key| !matches!(key.as_str(), "path" | "offset" | "limit")) {
-            return Ok(failure("reference_batch_invalid"));
+            return Ok(Reply::code("reference_batch_invalid").into());
         }
         let known = page
             .get("path")
@@ -299,13 +290,13 @@ fn read_many(params: &JsonMap, references: &References) -> Result<Json, String> 
             .is_some_and(|path| references.paths.iter().any(|p| p == path));
         let limit = bound(page, "limit", 8000, 1).filter(|limit| *limit <= 32000);
         let (true, Some(_), Some(limit)) = (known, bound(page, "offset", 0, 0), limit) else {
-            return Ok(failure("reference_batch_invalid"));
+            return Ok(Reply::code("reference_batch_invalid").into());
         };
         budget += limit;
         checked.push(page);
     }
     if budget > 32000 {
-        return Ok(failure("reference_batch_invalid"));
+        return Ok(Reply::code("reference_batch_invalid").into());
     }
     let mut results = Vec::new();
     for page in checked {
@@ -320,7 +311,7 @@ fn read_many(params: &JsonMap, references: &References) -> Result<Json, String> 
             return Ok(Json::Object(answer));
         }
     }
-    Ok(Json::Object(object(vec![("success", Json::Bool(true)), ("pages", Json::Array(results))])))
+    Ok(Json::from(Reply::done(vec![("pages", Json::Array(results))])))
 }
 
 /// `inspect_builder_references`: paging through the
@@ -331,7 +322,7 @@ pub fn builder_reference_tool(source: ReferenceSource) -> CodedResult<ToolSpec> 
         Arc::new(move |params: &JsonMap| {
             let references = source().map_err(|error| error.message().to_owned())?;
             let Some(references) = references else {
-                return Ok(failure("builder_ruleset_selection_required"));
+                return Ok(Reply::code("builder_ruleset_selection_required").into());
             };
             if params.get("action").and_then(Json::as_str) == Some("read_many") {
                 read_many(params, &references)
@@ -345,8 +336,7 @@ pub fn builder_reference_tool(source: ReferenceSource) -> CodedResult<ToolSpec> 
 /// A workspace write's stale refusal, as the copy tools report it.
 fn stale(error: &DomainError) -> Option<Json> {
     (error.python_class() == "StaleWorkspaceFileError").then(|| {
-        Json::Object(object(vec![
-            ("success", Json::Bool(false)),
+        Json::from(Reply::refused(vec![
             ("error_code", "stale_file".into()),
             ("error", error.message().into()),
         ]))
@@ -362,7 +352,7 @@ pub fn builder_reference_copy_tool(source: ReferenceSource, workspace: &Path) ->
         Arc::new(move |params: &JsonMap| {
             let references = source().map_err(|error| error.message().to_owned())?;
             let Some(references) = references else {
-                return Ok(failure("builder_ruleset_selection_required"));
+                return Ok(Reply::code("builder_ruleset_selection_required").into());
             };
             let keys_ok = params
                 .keys()
@@ -380,10 +370,10 @@ pub fn builder_reference_copy_tool(source: ReferenceSource, workspace: &Path) ->
             let (true, Some(source_path), Some(destination), true) =
                 (keys_ok, source_path, destination, expected_ok)
             else {
-                return Ok(failure("reference_copy_parameters_invalid"));
+                return Ok(Reply::code("reference_copy_parameters_invalid").into());
             };
             let Ok(target) = guardrail.validate(destination, true) else {
-                return Ok(failure("reference_copy_path_denied"));
+                return Ok(Reply::code("reference_copy_path_denied").into());
             };
             let outcome = (references.read)(source_path).and_then(|content| {
                 let version = write_text(&target, &content, expected.and_then(Json::as_str))?;
@@ -399,8 +389,7 @@ pub fn builder_reference_copy_tool(source: ReferenceSource, workspace: &Path) ->
                         .ok_or_else(|| error.message().to_owned());
                 }
             };
-            Ok(Json::Object(object(vec![
-                ("success", Json::Bool(true)),
+            Ok(Json::from(Reply::done(vec![
                 ("source_path", source_path.into()),
                 ("path", workspace_path(&guardrail, &target).into()),
                 ("bytes_written", content.len().into()),
@@ -438,15 +427,14 @@ fn inspect_library(
         let query = match params.get("query") {
             None => String::new(),
             Some(Json::String(query)) if text::len(query) <= 120 => query.clone(),
-            Some(_) => return Ok(Ok(failure("library_source_query_invalid"))),
+            Some(_) => return Ok(Ok(Reply::code("library_source_query_invalid").into())),
         };
         let candidates = match reader.candidates(&query) {
             Ok(candidates) => candidates,
             Err(error) => return Ok(Err(error)),
         };
         let (shown, end) = page(&candidates, offset, limit.min(20));
-        return Ok(Ok(Json::Object(object(vec![
-            ("success", Json::Bool(true)),
+        return Ok(Ok(Json::from(Reply::done(vec![
             ("candidates", shown.into_iter().map(Json::Object).collect()),
             ("total", candidates.len().into()),
             ("next_offset", next_offset(end, candidates.len())),
@@ -454,7 +442,7 @@ fn inspect_library(
     }
     let Some(candidate_id) = params.get("candidate_id").and_then(Json::as_str).filter(|id| !id.is_empty())
     else {
-        return Ok(Ok(failure("library_source_candidate_required")));
+        return Ok(Ok(Reply::code("library_source_candidate_required").into()));
     };
     if action == Some("files") {
         let source = match reader.files(candidate_id) {
@@ -463,7 +451,7 @@ fn inspect_library(
         };
         let paths = required(&source, "paths")?.as_array().cloned().unwrap_or_default();
         let (shown, end) = page(&paths, offset, limit.min(100));
-        let mut answer = object(vec![("success", Json::Bool(true))]);
+        let mut answer = Reply::done(Vec::new()).into_map();
         answer.extend(source.iter().filter(|(key, _)| *key != "paths").map(|(k, v)| (k.clone(), v.clone())));
         answer.insert("paths".into(), Json::Array(shown));
         answer.insert("total".into(), paths.len().into());
@@ -472,7 +460,7 @@ fn inspect_library(
     }
     let path = params.get("path").and_then(Json::as_str);
     let (Some(action @ ("read" | "record")), Some(path)) = (action, path) else {
-        return Ok(Ok(failure("library_source_path_unavailable")));
+        return Ok(Ok(Reply::code("library_source_path_unavailable").into()));
     };
     let source = match if action == "read" {
         reader.read(candidate_id, path)
@@ -487,7 +475,7 @@ fn inspect_library(
         other => return Err(format!("object of type '{}' has no len()", type_name(other))),
     };
     let (shown, end) = page(&content, offset, limit.min(32000));
-    let mut answer = object(vec![("success", Json::Bool(true))]);
+    let mut answer = Reply::done(Vec::new()).into_map();
     answer.extend(source.iter().filter(|(key, _)| *key != "content").map(|(k, v)| (k.clone(), v.clone())));
     answer.insert("content".into(), chars_to_string(&shown).into());
     answer.insert("total_characters".into(), content.len().into());
@@ -514,12 +502,11 @@ pub fn library_source_tool(reader: Arc<dyn LibrarySources>) -> CodedResult<ToolS
         Arc::new(move |params: &JsonMap| {
             let declared = ["action", "candidate_id", "path", "query", "offset", "limit"];
             if params.keys().any(|key| !declared.contains(&key.as_str())) {
-                return Ok(failure("library_source_parameters_invalid"));
+                return Ok(Reply::code("library_source_parameters_invalid").into());
             }
             let action = params.get("action").and_then(Json::as_str);
             if params.contains_key("query") && action != Some("candidates") {
-                return Ok(Json::Object(object(vec![
-                    ("success", Json::Bool(false)),
+                return Ok(Json::from(Reply::refused(vec![
                     ("code", "library_source_query_unsupported".into()),
                     (
                         "message",
@@ -534,12 +521,11 @@ pub fn library_source_tool(reader: Arc<dyn LibrarySources>) -> CodedResult<ToolS
             let (Some(offset), Some(limit)) =
                 (bound(params, "offset", 0, 0), bound(params, "limit", default, 1))
             else {
-                return Ok(failure("library_source_page_invalid"));
+                return Ok(Reply::code("library_source_page_invalid").into());
             };
             match inspect_library(reader.as_ref(), params, action, offset, limit)? {
                 Ok(answer) => Ok(answer),
-                Err(error) if library_caught(&error) => Ok(Json::Object(object(vec![
-                    ("success", Json::Bool(false)),
+                Err(error) if library_caught(&error) => Ok(Json::from(Reply::refused(vec![
                     ("code", "library_source_unavailable".into()),
                     (
                         "message",
@@ -595,12 +581,12 @@ pub fn library_source_copy_tool(reader: Arc<dyn LibrarySources>, workspace: &Pat
                 destination,
             )
             else {
-                return Ok(failure("library_source_copy_parameters_invalid"));
+                return Ok(Reply::code("library_source_copy_parameters_invalid").into());
             };
             let Ok(target) = guardrail.validate(destination, true) else {
-                return Ok(failure("library_source_copy_path_denied"));
+                return Ok(Reply::code("library_source_copy_path_denied").into());
             };
-            let unavailable = || Ok(failure("library_source_copy_unavailable"));
+            let unavailable = || Ok(Reply::code("library_source_copy_unavailable").into());
             let source = match if source_type == "file" {
                 reader.read(candidate_id, source_path)
             } else {
@@ -612,8 +598,7 @@ pub fn library_source_copy_tool(reader: Arc<dyn LibrarySources>, workspace: &Pat
             };
             let actual_closure = source.get("closure_sha256").cloned().unwrap_or(Json::Null);
             if actual_closure.as_str() != Some(expected_closure) {
-                return Ok(Json::Object(object(vec![
-                    ("success", Json::Bool(false)),
+                return Ok(Json::from(Reply::refused(vec![
                     ("code", "library_source_copy_changed".into()),
                     ("candidate_id", candidate_id.into()),
                     ("closure_sha256", actual_closure),
@@ -646,8 +631,7 @@ pub fn library_source_copy_tool(reader: Arc<dyn LibrarySources>, workspace: &Pat
                     };
                 }
             };
-            Ok(Json::Object(object(vec![
-                ("success", Json::Bool(true)),
+            Ok(Json::from(Reply::done(vec![
                 ("candidate_id", candidate_id.into()),
                 ("closure_sha256", actual_closure),
                 ("source_type", source_type.into()),
@@ -674,8 +658,7 @@ pub fn campaign_setting_tool(publisher: SettingPublisher, checking: bool) -> Cod
         name,
         Arc::new(move |params: &JsonMap| {
             let invalid = || {
-                Ok(Json::Object(object(vec![
-                    ("success", Json::Bool(false)),
+                Ok(Json::from(Reply::refused(vec![
                     ("status", "rejected".into()),
                     ("code", "campaign_setting_invalid".into()),
                 ])))
@@ -695,7 +678,7 @@ pub fn campaign_setting_tool(publisher: SettingPublisher, checking: bool) -> Cod
             };
             match publisher(package_id, version, title) {
                 Ok(result) => {
-                    let mut answer = object(vec![("success", Json::Bool(true))]);
+                    let mut answer = Reply::done(Vec::new()).into_map();
                     if checking {
                         answer.insert("status".into(), "valid_draft".into());
                     }
@@ -723,8 +706,7 @@ pub fn campaign_setting_tool(publisher: SettingPublisher, checking: bool) -> Cod
                         })
                         .collect();
                     let message: String = error.message().chars().take(240).collect();
-                    Ok(Json::Object(object(vec![
-                        ("success", Json::Bool(false)),
+                    Ok(Json::from(Reply::refused(vec![
                         ("status", "rejected".into()),
                         ("code", error.code().unwrap_or("campaign_setting_invalid").into()),
                         ("message", message.into()),
@@ -745,8 +727,7 @@ pub fn campaign_content_tools(authority: CampaignContent) -> CodedResult<Vec<Too
         "discover_campaign_content",
         Arc::new(move |params: &JsonMap| {
             let rejected = || {
-                Ok(Json::Object(object(vec![
-                    ("success", Json::Bool(false)),
+                Ok(Json::from(Reply::refused(vec![
                     ("status", "rejected".into()),
                     ("code", "campaign_content_query_invalid".into()),
                 ])))
@@ -774,8 +755,7 @@ pub fn campaign_content_tools(authority: CampaignContent) -> CodedResult<Vec<Too
                 })
                 .map(Json::Object)
                 .collect();
-            Ok(Json::Object(object(vec![
-                ("success", Json::Bool(true)),
+            Ok(Json::from(Reply::done(vec![
                 ("status", if matches.is_empty() { "no_matches" } else { "available" }.into()),
                 ("query", text::strip(&query).into()),
                 ("items", Json::Array(matches)),
@@ -786,11 +766,7 @@ pub fn campaign_content_tools(authority: CampaignContent) -> CodedResult<Vec<Too
         "prepare_campaign_setup",
         Arc::new(move |params: &JsonMap| {
             let rejected = |code: &str| {
-                Ok(Json::Object(object(vec![
-                    ("success", Json::Bool(false)),
-                    ("status", "rejected".into()),
-                    ("code", code.into()),
-                ])))
+                Ok(Json::from(Reply::refused(vec![("status", "rejected".into()), ("code", code.into())])))
             };
             let plan_id = params.get("campaign_plan_id").and_then(Json::as_str).filter(|id| !id.is_empty());
             let Some(plan_id) = plan_id.filter(|_| params.len() == 1) else {
@@ -802,8 +778,7 @@ pub fn campaign_content_tools(authority: CampaignContent) -> CodedResult<Vec<Too
                     && item.get("id").and_then(Json::as_str) == Some(plan_id)
             });
             let Some(plan) = plan else { return rejected("campaign_plan_unavailable") };
-            let mut prepared = object(vec![
-                ("success", Json::Bool(true)),
+            let mut prepared = Reply::done(vec![
                 ("status", "setup_ready".into()),
                 ("campaign_plan_id", plan_id.into()),
                 ("title", plan.get("title").cloned().unwrap_or_else(|| plan_id.into())),
@@ -814,7 +789,7 @@ pub fn campaign_content_tools(authority: CampaignContent) -> CodedResult<Vec<Too
                      not started."
                         .into(),
                 ),
-            ]);
+            ]).into_map();
             if let Some(setup_id) = plan.get("setup_id").and_then(Json::as_str).filter(|id| !id.is_empty()) {
                 prepared.insert("setup_id".into(), setup_id.into());
             }

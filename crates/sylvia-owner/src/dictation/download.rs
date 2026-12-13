@@ -1,10 +1,9 @@
-//! The model download of `prepare_model`: one `GET` per model file on the downloads' HTTPS client
+//! The model download: one `GET` per model file on the downloads' HTTPS client
 //! (`sylvia_provider::download`), with the caller's `User-Agent` and timeout.
 //!
 //! - **Trust:** this machine's (`download::Trust::System`: the operating system's verifier on
 //!   Windows, the system store on Linux).
-//! - **Proxies:** the system's, read at the first download of the process (as Python's
-//!   `urlopen` built its opener once).
+//! - **Proxies:** the system's, read at the first download of the process.
 //! - **Redirects:** `http` and `https` locations are followed, at most 10, the same location at
 //!   most 4 times. The files are checked against their pinned size and SHA-256 afterwards.
 //!

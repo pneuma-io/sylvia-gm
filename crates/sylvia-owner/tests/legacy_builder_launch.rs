@@ -1,11 +1,10 @@
-//! Launch on profiles with and without former campaign-creation content chats
-//! (`vectors/generate_legacy_builder_profiles.py`, built with Python's own test set-up).
+//! Launch on profiles with and without former campaign-creation content chats (the recorded
+//! profiles in `tests/vectors/legacy_builder`).
 //!
-//! The owner migrates a profile that has them at launch (lane 1's `migrate_legacy_builder_chats`
-//! against the campaign creation catalog), and starts every other profile as before. The read
-//! that finds them must find exactly what Python's `legacy_builder_contexts()` finds, and must
-//! not create session tables in a fresh database. The migration's own results are proven in
-//! `creation_catalog_vectors`.
+//! The owner migrates a profile that has them at launch (`migrate_legacy_builder_chats` against
+//! the campaign creation catalog), and starts every other profile as before. The read that finds
+//! them must find exactly the recorded chats, and must not create session tables in a fresh
+//! database. The migration's own results are proven in `creation_catalog_vectors`.
 
 use flate2::read::GzDecoder;
 use serde_json::{json, Value as Json};

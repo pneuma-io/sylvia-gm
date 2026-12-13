@@ -20,7 +20,6 @@ pub(crate) fn provider_adapter(
     reads: Arc<dyn OpeningReads>,
     provider: Arc<dyn Provider>,
     owner_id: &str,
-    gm_system_prompt: Option<String>,
     campaign_plan_text: Option<String>,
     campaign_plan: Option<JsonMap>,
     campaign_knowledge: Option<JsonMap>,
@@ -30,7 +29,7 @@ pub(crate) fn provider_adapter(
         reads,
         provider,
         owner_id,
-        gm_system_prompt,
+        None,
         sylvia_provider::types::SILENCE_SECONDS,
         campaign_plan_text,
         campaign_plan,
@@ -45,8 +44,7 @@ pub(crate) fn provider_adapter(
 }
 
 /// Fixed identities for the comparison sessions. Never in a shipped build: check.sh refuses a
-/// shipped dependency graph that enables the feature. Python's side is
-/// `crates/sylvia-compare/fixtures/fixed-ids/owner.py`, which draws the same sequence.
+/// shipped dependency graph that enables the feature.
 #[cfg(feature = "fixed-ids")]
 pub(crate) mod fixed_ids {
     use sha2::{Digest, Sha256};
@@ -55,8 +53,7 @@ pub(crate) mod fixed_ids {
     /// The environment variable that holds the seed.
     pub(crate) const SEED_VARIABLE: &str = "SYLVIA_GM_FIXED_IDS";
 
-    /// The process's next draw: one sequence for every adapter, as Python's patched modules
-    /// share one.
+    /// The process's next draw: one sequence shared by every adapter.
     static NEXT: AtomicU64 = AtomicU64::new(0);
 
     /// The next identity of the process's sequence.
@@ -80,7 +77,7 @@ pub(crate) mod fixed_ids {
 
         #[test]
         fn fixed_ids_are_pythons_version_4_values() {
-            // Python: `uuid.UUID(bytes=hashlib.sha256(b"combat:0").digest()[:16], version=4).hex`.
+            // A version 4 UUID from the first 16 bytes of `sha256("combat:0")`, as hex.
             assert_eq!(fixed_id("combat", 0), "555285c057ad4b1b91b1de204f80d5f3");
             assert_eq!(fixed_id("combat", 1), "590f97f0fb3c40bb8276189c466bacf1");
         }

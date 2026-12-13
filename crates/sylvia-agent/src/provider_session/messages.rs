@@ -7,7 +7,7 @@
 //! stripped later.
 
 use super::context::{
-    canonical_player_narration as canonical_player_narration_of, rejected, saved_action_sequence_results,
+    canonical_player_narration as canonical_player_narration_of, saved_action_sequence_results,
     ProviderSessionAdapter, SessionProviderInput,
 };
 use super::tagged::{Tagged, HOST_RECORD_KEY, LEDGER_KEY, STABLE_KEY};
@@ -18,6 +18,7 @@ use super::texts::{
 };
 use crate::campaign_memory::RankReferences;
 use crate::provider_turn::decisions::looks_like_private_deliberation;
+use crate::refusals::{rejected, rejected_with};
 use serde_json::{json, Value as Json};
 use std::collections::{HashMap, HashSet};
 use sylvia_base::json::{self, Dump};
@@ -25,10 +26,6 @@ use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
-
-fn coded(code: &str, message: &str) -> CodedError {
-    CodedError::new(code, message).with_error_type("CommandRejected")
-}
 
 fn kind_of(message: &SessionMessage) -> Option<&str> {
     message.content().get("kind").and_then(Json::as_str)
@@ -99,7 +96,7 @@ fn held_narration<'a>(content: &'a JsonMap, refusal: &str) -> CodedResult<(&'a J
         {
             Ok((assistant, narration))
         }
-        _ => Err(coded("provider_tool_evidence_invalid", refusal)),
+        _ => Err(rejected_with(refusal, "provider_tool_evidence_invalid")),
     }
 }
 
@@ -185,9 +182,9 @@ impl ProviderSessionAdapter {
                 .iter()
                 .any(|contract| !matches!(contract, Some(Json::String(text)) if !text.is_empty()))
         {
-            return Err(coded(
-                "gm_system_contract_invalid",
+            return Err(rejected_with(
                 "The persisted GM system contract is unavailable or ambiguous",
+                "gm_system_contract_invalid",
             ));
         }
         let system_contract = match persisted_contracts.first() {
@@ -421,9 +418,9 @@ impl ProviderSessionAdapter {
                             drop_key(&mut tool_calls_by_inference, &mut tool_results_by_inference, &key);
                             continue;
                         }
-                        return Err(coded(
-                            "provider_tool_evidence_invalid",
+                        return Err(rejected_with(
                             "Persisted provider tool-call evidence is invalid",
+                            "provider_tool_evidence_invalid",
                         ));
                     }
                     let mut normalized = assistant.cloned().unwrap_or_default();
@@ -453,9 +450,9 @@ impl ProviderSessionAdapter {
                             drop_key(&mut tool_calls_by_inference, &mut tool_results_by_inference, &key);
                             continue;
                         }
-                        return Err(coded(
-                            "provider_tool_evidence_invalid",
+                        return Err(rejected_with(
                             "Persisted provider tool-result evidence is invalid",
+                            "provider_tool_evidence_invalid",
                         ));
                     }
                     if !invalid_historical.contains(&key) {

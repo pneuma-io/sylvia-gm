@@ -41,22 +41,19 @@ use tools::{
 /// What [`validate_ruleset`] raises instead of returning findings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RulesetTextError {
-    /// A YAML load error that is not a syntax error (`ValueError` from `!!int x` or an
-    /// impossible `!!timestamp`).
-    Load(YamlError),
     /// A `TypeError` from validation itself.
     Validation(EngineError),
     /// Aliases that make the document contain itself (`differences.md` row 25).
     Recursive,
 }
 
-/// Loads the YAML, reporting a YAML error as the one finding
-/// `"YAML syntax error: {error}"`, then runs [`validate_ruleset_data`].
+/// Loads the YAML, reporting a YAML error as the one finding (`"YAML syntax error: …"` or
+/// `"YAML value error: …"`), then runs [`validate_ruleset_data`].
 pub fn validate_ruleset(yaml_content: &str) -> Result<Errors, RulesetTextError> {
     let loaded = match yaml::safe_load(yaml_content) {
         Ok(loaded) => loaded,
-        Err(error) if error.is_yaml_error() => return Ok(vec![format!("YAML syntax error: {error}")]),
-        Err(error) => return Err(RulesetTextError::Load(error)),
+        Err(YamlError::Syntax(message)) => return Ok(vec![format!("YAML syntax error: {message}")]),
+        Err(error) => return Ok(vec![format!("YAML value error: {error}")]),
     };
     let data = loaded.to_data().map_err(|_| RulesetTextError::Recursive)?.unwrap_or(Data::None);
     validate_ruleset_data(&data).map_err(RulesetTextError::Validation)

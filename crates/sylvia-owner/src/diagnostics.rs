@@ -1,17 +1,12 @@
-//! Bounded, content-free owner diagnostics and deliberate local report snapshots:
-//! `interfaces/_local_diagnostics.py`.
+//! Bounded, content-free owner diagnostics and deliberate local report snapshots.
 //!
 //! Only the constants below admit text into automatic records. Error messages, request ids,
 //! arguments, names, paths and model or tool payloads never cross this boundary. The writer
 //! owns two files: a 512 KiB snapshot (`diagnostics/runtime.jsonl`) and its 512 KiB atomic
 //! replacement (`runtime.pending.jsonl`).
 //!
-//! One deliberate reading of Python's `runtime` field: Python writes `packaged` for a frozen
-//! (PyInstaller) build and `source` otherwise. The Rust owner is always compiled, so a release
-//! build writes `packaged` and a debug build, the counterpart of running from source, writes
-//! `source`.
+//! The `runtime` field is `packaged` for a release build and `source` for a debug build.
 
-use crate::commands::REGISTRY;
 use crate::util::{python_round1, uuid4_hex};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -20,26 +15,19 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
-/// `MAX_SNAPSHOT_BYTES`.
 pub const MAX_SNAPSHOT_BYTES: usize = 512 * 1024;
-/// `MAX_STORAGE_BYTES`.
 pub const MAX_STORAGE_BYTES: usize = 2 * MAX_SNAPSHOT_BYTES;
-/// `MAX_RECORDS`.
 pub const MAX_RECORDS: usize = 512;
-/// `MAX_AGE_SECONDS`.
 pub const MAX_AGE_SECONDS: f64 = 7.0 * 24.0 * 60.0 * 60.0;
 const WRITE_INTERVAL: Duration = Duration::from_secs(1);
 const RETRY_INTERVAL: Duration = Duration::from_secs(30);
 /// `MAX_REPORT_TEXT`, in characters.
 pub const MAX_REPORT_TEXT: usize = 4000;
-/// `MAX_REPORT_BYTES`.
 pub const MAX_REPORT_BYTES: usize = 2 * 1024 * 1024;
-/// `MAX_CLIENT_FAULT_DELTA`.
 pub const MAX_CLIENT_FAULT_DELTA: i64 = 65535;
 /// `2**31 - 1`, the largest count a record keeps.
 const MAX_COUNT: i64 = 2_147_483_647;
 
-/// `sylvia_gm.__version__`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const EVENTS: &[&str] = &[
@@ -52,11 +40,11 @@ const EVENTS: &[&str] = &[
     "provider_warning",
     "renderer_error",
     "renderer_rejection",
-    // One start-up step's duration before `ready` (#668); its `operation` names the step.
+    // One start-up step's duration before `ready`; its `operation` names the step.
     "startup_step",
 ];
 
-/// The start-up steps a `startup_step` record names, in launch order (#668).
+/// The start-up steps a `startup_step` record names, in launch order.
 pub const STARTUP_STEPS: &[&str] = &[
     // Taking the owner lock and the startup migrations, with any pre-migration backups.
     "startup_open_store",
@@ -83,7 +71,7 @@ const ERROR_CODES: &[&str] = &[
     "stale_character",
     "display_load_cancelled",
     "other_rejection",
-    // A data folder on a drive the store refuses (#658; `startup_refusal`).
+    // A data folder on a drive the store refuses (`startup_refusal`).
     "data_folder_removable",
     "data_folder_network",
     "data_folder_memory",
@@ -128,13 +116,13 @@ const ERROR_TYPES: &[&str] = &[
     "none",
 ];
 
-/// `OPERATIONS`: the registry commands recorded by diagnostics (`DIAGNOSTIC_OPERATIONS`).
+/// The operations recorded under their own name.
 fn is_operation(name: &str) -> bool {
-    REGISTRY.iter().any(|command| command.diagnostics && command.name == name)
+    crate::method::Method::parse(name).is_some_and(crate::method::Method::diagnostics)
         || STARTUP_STEPS.contains(&name)
 }
 
-/// `_choice`: the value when it is one of `choices`, otherwise the fallback.
+/// The value when it is one of `choices`, otherwise the fallback.
 fn choice(value: Option<&Json>, choices: impl Fn(&str) -> bool, fallback: &str) -> String {
     match value {
         Some(Json::String(text)) if choices(text) => text.clone(),
@@ -142,11 +130,10 @@ fn choice(value: Option<&Json>, choices: impl Fn(&str) -> bool, fallback: &str) 
     }
 }
 
-/// `_number`: a finite, non-negative number clamped to `maximum` and rounded to 0.1, else 0.0.
-/// Booleans are not numbers here.
+/// A finite, non-negative number clamped to `maximum` and rounded to 0.1, else 0.0. Booleans are
+/// not numbers here.
 fn number(value: Option<&Json>, maximum: f64) -> f64 {
     let Some(Json::Number(value)) = value else { return 0.0 };
-    // Python converts an int beyond float range with OverflowError (0.0); serde has no such int.
     let Some(numeric) = value.as_f64() else { return 0.0 };
     if !numeric.is_finite() {
         return 0.0;
@@ -158,8 +145,8 @@ fn float(value: f64) -> Json {
     serde_json::Number::from_f64(value).map_or(Json::Null, Json::Number)
 }
 
-/// `_OS_NAMES`: the fixed OS name for a Rust `target_os` (`std::env::consts::OS`), as Python
-/// names its `sys.platform` (`win32`, `linux`, `darwin`); anything else is `other`.
+/// The fixed OS name for a Rust `target_os` (`std::env::consts::OS`): `win32`, `linux` or
+/// `darwin`; anything else is `other`.
 pub fn os_name(target_os: &str) -> &'static str {
     match target_os {
         "windows" => "windows",
@@ -169,7 +156,7 @@ pub fn os_name(target_os: &str) -> &'static str {
     }
 }
 
-/// `_platform()`: a fixed OS name and, on Windows, the numeric OS version.
+/// A fixed OS name and, on Windows, the numeric OS version.
 pub fn platform() -> Json {
     let mut result = JsonMap::new();
     result.insert("os".into(), os_name(std::env::consts::OS).into());
@@ -191,7 +178,7 @@ fn runtime() -> &'static str {
     }
 }
 
-/// `_encode(records)`: one compact ASCII JSON line per record.
+/// One compact ASCII JSON line per record.
 pub fn encode(records: &[JsonMap]) -> Vec<u8> {
     let mut out = Vec::new();
     for row in records {
@@ -232,7 +219,7 @@ pub fn project(fields: &JsonMap) -> JsonMap {
     row
 }
 
-/// Python compares `row.get("format") != 1`, which `1`, `1.0` and `True` all pass.
+/// A `format` of 1: `1`, `1.0` and `true` all pass.
 fn is_format_one(value: Option<&Json>) -> bool {
     match value {
         Some(Json::Bool(flag)) => *flag,
@@ -294,18 +281,15 @@ fn value_error(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("ValueError")
 }
 
-/// `time.time()`.
 pub fn wall_clock() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |elapsed| elapsed.as_secs_f64())
 }
 
 impl LocalDiagnostics {
-    /// `LocalDiagnostics(storage_root)`.
     pub fn new(storage_root: &Path) -> Self {
         Self::with_clock(storage_root, Box::new(wall_clock))
     }
 
-    /// `LocalDiagnostics(storage_root, clock=clock)`.
     pub fn with_clock(storage_root: &Path, clock: Box<dyn Fn() -> f64 + Send + Sync>) -> Self {
         let path = storage_root.join("diagnostics").join("runtime.jsonl");
         let pending_path = path.with_file_name("runtime.pending.jsonl");
@@ -359,7 +343,7 @@ impl LocalDiagnostics {
         self.shared.inner.lock().expect("diagnostics lock")
     }
 
-    /// `_load`: read a bounded current-format snapshot. Legacy or raw objects are never kept.
+    /// Reads a bounded current-format snapshot. Legacy or raw objects are never kept.
     fn load(&self) {
         let path = &self.shared.path;
         let Ok(metadata) = std::fs::metadata(path) else { return };
@@ -472,7 +456,7 @@ impl LocalDiagnostics {
         identity
     }
 
-    /// One start-up step's duration (#668): `step` is one of [`STARTUP_STEPS`].
+    /// One start-up step's duration: `step` is one of [`STARTUP_STEPS`].
     pub fn record_startup_step(&self, step: &str, elapsed: Duration) {
         debug_assert!(STARTUP_STEPS.contains(&step), "unknown start-up step {step}");
         self.record(
@@ -576,7 +560,6 @@ impl LocalDiagnostics {
         Ok(Json::Object(result))
     }
 
-    /// `cancel(preview_id)`.
     pub fn cancel(&self, preview_id: &str) {
         let mut inner = self.lock();
         if inner.pending_report.as_ref().is_some_and(|(identity, _)| identity == preview_id) {
@@ -649,10 +632,9 @@ impl LocalDiagnostics {
     }
 }
 
-/// The optional fields of [`LocalDiagnostics::record`], Python's keyword arguments.
+/// The optional fields of [`LocalDiagnostics::record`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Fields<'a> {
-    /// `operation=`.
     pub operation: Option<&'a str>,
     /// `outcome=` (default `ok`).
     pub outcome: Option<&'a str>,
@@ -660,7 +642,6 @@ pub struct Fields<'a> {
     pub error_code: Option<&'a str>,
     /// `error_type=` (default `none`).
     pub error_type: Option<&'a str>,
-    /// `duration_ms=`.
     pub duration_ms: Option<f64>,
     /// `count_delta=` (default 1).
     pub count_delta: Option<i64>,
@@ -694,7 +675,7 @@ fn bytes_splitlines(data: &[u8]) -> Vec<&[u8]> {
     lines
 }
 
-/// `_snapshot()`: drop expired records, then copy the rest.
+/// Drops expired records, then copies the rest.
 fn snapshot(shared: &Shared) -> (u64, Vec<JsonMap>) {
     let mut inner = shared.inner.lock().expect("diagnostics lock");
     let cutoff = (shared.clock)() - MAX_AGE_SECONDS;
@@ -708,7 +689,7 @@ fn snapshot(shared: &Shared) -> (u64, Vec<JsonMap>) {
     (inner.generation, inner.records.iter().map(|(_, row)| row.clone()).collect())
 }
 
-/// `_write_snapshot(rows)`: flush a replacement, then publish it atomically.
+/// Flushes a replacement, then publishes it atomically.
 fn write_snapshot(shared: &Shared, mut rows: Vec<JsonMap>) -> std::io::Result<()> {
     crate::desktop_update::faults::before("diagnostics.write", None, &shared.path)?;
     let mut data = encode(&rows);
@@ -734,7 +715,7 @@ fn write_snapshot(shared: &Shared, mut rows: Vec<JsonMap>) -> std::io::Result<()
     }
 }
 
-/// `_writer()`: write whenever the records changed, at most once a second.
+/// Writes whenever the records changed, at most once a second.
 fn writer(shared: &Shared) {
     loop {
         let (generation, rows) = snapshot(shared);
@@ -854,8 +835,8 @@ mod tests {
         let second = diagnostics.record("command_completed", fields);
         assert_eq!(first, second, "one minute of matching outcomes is one record");
         assert_eq!(first.len(), 32);
-        // `close` waits at most a second for its final write (Python's bound); under load the
-        // write can land later, so wait for it.
+        // `close` waits at most a second for its final write; under load the write can land
+        // later, so wait for it.
         diagnostics.close();
         let text = written(&root, "owner_stopped");
         assert_eq!(events_in(&text), ["owner_started", "command_completed", "owner_stopped"]);

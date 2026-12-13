@@ -1,5 +1,5 @@
-//! The frozen portable archive ABI against Python (`tests/vectors/campaign_archive`, written by
-//! `generate_campaign_archive_vectors.py`): the portable tables, every source schema claim, the
+//! The frozen portable archive ABI against its recorded vectors (`tests/vectors/campaign_archive`):
+//! the portable tables, every source schema claim, the
 //! expected lineages, and `validate_migration_provenance` on valid and damaged provenance.
 
 mod common;

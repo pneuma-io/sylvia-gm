@@ -1,7 +1,6 @@
-//! The desktop update controller and service against scenarios recorded from the Python
-//! snapshot by `vectors/generate_controller_vectors.py` over the same scripted transport.
-//! Operation identities are random in both, so 32-digit hex values are aliased in order of
-//! first appearance before comparing.
+//! The desktop update controller and service against recorded scenarios
+//! (`tests/vectors/controller_vectors.json`) over a scripted transport. Operation identities are
+//! random, so 32-digit hex values are aliased in order of first appearance before comparing.
 
 mod support;
 

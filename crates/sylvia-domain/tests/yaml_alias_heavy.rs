@@ -2,18 +2,19 @@
 //!
 //! The 17 alias-heavy texts the architecture review skipped (`vectors/yaml_alias_heavy.json`:
 //! billion-laughs style alias trees, and large rule files whose `*` is mostly multiplication)
-//! are composed, checked with the runtime and the source limits the product uses, and loaded
-//! through a bounded `construct_document` hook. Composing builds one node per written node (an
-//! alias is a reference, never a copy), so the graph stays small however large the expansion
-//! would be; the bounds count the expansion without performing it, and refuse before
-//! construction. The outcomes were recorded from main's loader before #625 replaced it.
+//! are parsed, checked with the runtime and the source limits the product uses, and constructed
+//! when the check passes. Parsing builds one node per written node (an alias is a reference,
+//! never a copy), so the graph stays small however large the expansion would be; the bounds
+//! count the expansion without performing it, and refuse before construction. The outcomes were
+//! recorded from main's loader before #625 replaced it; a text main refused while constructing
+//! (`ConstructorError`) is refused with a value error now.
 //!
 //! `SYLVIA_YAML_ALIAS_WRITE=1` rewrites the recorded outcomes; only on the commit that defines
 //! them.
 
 use serde_json::{json, Value as Json};
 use std::time::{Duration, Instant};
-use sylvia_base::yaml::{self, Constructor, Hooks, Loader, NodeId, Value, YamlError};
+use sylvia_base::yaml::{self, Options, YamlError};
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 
 /// The package runtime loader's limits (`sylvia_app::package_runtime::GRAPH_LIMITS`; 600,000 nodes
@@ -33,42 +34,33 @@ const SOURCE: YamlGraphLimits = YamlGraphLimits {
     count_mapping_keys: true,
 };
 
-fn bounded_runtime(constructor: &mut Constructor, root: NodeId) -> Result<Option<Value>, YamlError> {
-    validate_yaml_graph(constructor.graph, root, RUNTIME)?;
-    constructor.base_construct_document(root)
-}
-
-fn bounded_source(constructor: &mut Constructor, root: NodeId) -> Result<Option<Value>, YamlError> {
-    validate_yaml_graph(constructor.graph, root, SOURCE)?;
-    constructor.base_construct_document(root)
-}
-
-fn outcome(text: &str, loader: Loader) -> Json {
-    let composed = match yaml::compose(text, loader) {
-        Ok(composed) => composed,
-        Err(error) => return json!({"compose": error.class_name()}),
+fn outcome(text: &str) -> Json {
+    let document = match yaml::parse(text) {
+        Ok(document) => document,
+        Err(error) => return json!({"compose": error.to_string()}),
     };
-    let Some(root) = composed.root else { return json!({"compose": "empty"}) };
-    let nodes = composed.graph.nodes.len();
-    // Composing copies nothing: no more nodes than characters in the text.
+    let Some(root) = document.root else { return json!({"compose": "empty"}) };
+    let nodes = document.graph.nodes.len();
+    // Parsing copies nothing: no more nodes than characters in the text.
     assert!(nodes <= text.len(), "{nodes} nodes from {} characters", text.len());
-    let check = |limits| match validate_yaml_graph(&composed.graph, root, limits) {
+    let check = |limits| match validate_yaml_graph(&document.graph, root, limits) {
         Ok(()) => json!("ok"),
         Err(error) => json!(error.0),
     };
-    let load = |hook: fn(&mut Constructor, NodeId) -> Result<Option<Value>, YamlError>| {
-        let hooks = Hooks { construct_document: Some(hook), ..Hooks::default() };
-        match yaml::load(text, loader, hooks) {
+    let load = |limits| match validate_yaml_graph(&document.graph, root, limits) {
+        Err(_) => json!("YamlShapeError"),
+        Ok(()) => match document.construct(Options::default()) {
             Ok(_) => json!("loaded"),
-            Err(error) => json!(error.class_name()),
-        }
+            Err(YamlError::Value(_)) => json!("ConstructorError"),
+            Err(error) => json!(error.to_string()),
+        },
     };
     json!({
         "nodes": nodes,
         "runtime": check(RUNTIME),
         "source": check(SOURCE),
-        "load_runtime": load(bounded_runtime),
-        "load_source": load(bounded_source),
+        "load_runtime": load(RUNTIME),
+        "load_source": load(SOURCE),
     })
 }
 
@@ -83,7 +75,7 @@ fn alias_heavy_yaml_is_bounded_before_expansion() {
     for case in cases {
         let text = case["text"].as_str().unwrap().to_owned();
         let started = Instant::now();
-        let actual = outcome(&text, Loader::C);
+        let actual = outcome(&text);
         // A bound that expanded first would take far longer than this.
         assert!(started.elapsed() < Duration::from_secs(20), "{}: {:?}", case["source"], started.elapsed());
         if write {

@@ -3,11 +3,10 @@
 //!
 //! Free space moves while the two run, so values are compared within 64 MiB, and the refusal
 //! decision the updater makes (`free < needed + 16 MiB`) is compared at a threshold far from
-//! both. The test needs the reference interpreter, so it is ignored by default; reference
-//! tooling, like the vector generators (rule 8). Run it with:
+//! both. The test needs a Python interpreter, so it is ignored by default. Run it with:
 //!
 //! ```text
-//! SYLVIA_REFERENCE_PYTHON=<repo>/.venv/Scripts/python.exe \
+//! SYLVIA_REFERENCE_PYTHON=<python executable> \
 //!     cargo test -p sylvia-owner --test disk_free_reference -- --ignored
 //! ```
 

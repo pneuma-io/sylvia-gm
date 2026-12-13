@@ -1,16 +1,12 @@
-//! The owner's provider resolver (lane 4): `owner_process.run`'s `resolve_provider`,
-//! `list_model_choices` and `reload_configured_provider` closures around one
-//! [`ConfiguredProviderResolver`].
+//! The owner's provider resolver: resolving a session's provider, listing the model choices and
+//! reloading the configuration, around one [`ConfiguredProviderResolver`].
 //!
-//! As in Python, the resolver is built from `storage_root/config.yaml` the first time it is
-//! needed, and a failed build is tried again on the next call. A reload builds the replacement
-//! first and swaps it in only when that succeeds.
+//! The resolver is built from `storage_root/config.yaml` the first time it is needed, and a
+//! failed build is tried again on the next call. A reload builds the replacement first and swaps
+//! it in only when that succeeds.
 //!
 //! Providers come from the real [`DefaultProviderFactory`], and local discovery is the real
-//! `discover_provider_models` ([`OwnerRuntimes`]); the account runtimes are not ported yet.
-//!
-//! `_release_unoffered_model_threads` (after a reload) belongs to the account runtimes, which
-//! are not ported yet.
+//! `discover_provider_models` ([`OwnerRuntimes`]).
 
 use crate::services::ProviderResolver;
 use futures_util::future::BoxFuture;
@@ -30,8 +26,8 @@ use sylvia_provider::factory::DefaultProviderFactory;
 use sylvia_provider::provider::Provider;
 use sylvia_provider::registry::ProviderFactory;
 
-/// The services the resolver calls: local model discovery over the network (Python's
-/// `discover_provider_models`), and the ChatGPT account, which is not ported yet.
+/// The services the resolver calls: local model discovery over the network, and the ChatGPT
+/// account's reasoning refresh, which answers that nothing changed.
 pub struct OwnerRuntimes {
     sources: ResolverSources,
     clients: Arc<ClientFor>,
@@ -45,7 +41,7 @@ impl OwnerRuntimes {
 }
 
 impl RuntimeHooks for OwnerRuntimes {
-    /// No ChatGPT runtime yet: Python's answer when the account is unavailable.
+    /// Nothing refreshed, as when the account is unavailable.
     fn refresh_subscription_reasoning(&self, _storage_root: &Path) -> bool {
         false
     }
@@ -130,8 +126,7 @@ impl OwnerProviders {
         .map_err(|error| error.into_coded())
     }
 
-    /// The current resolver, built on first use (`resolver_lock` held while building, as in
-    /// Python).
+    /// The current resolver, built on first use with the lock held while building.
     fn resolver(&self) -> CodedResult<Arc<ConfiguredProviderResolver>> {
         let mut current = self.current.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(resolver) = current.as_ref() {
