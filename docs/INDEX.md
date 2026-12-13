@@ -104,6 +104,7 @@ boundary and the latest direct human task determine what may be worked on now.
 | [`research/campaign-knowledge-search-2026-09-25.md`](research/campaign-knowledge-search-2026-09-25.md) | Source-level matching probe and comparison of direct navigation, ranked lexical discovery and semantic retrieval informing AR-25; the ticket and active plan own its subsequently agreed scope and readiness. |
 | [`research/ar01-campaign-coherence-review-2026-09-26.md`](research/ar01-campaign-coherence-review-2026-09-26.md) | Source review, reproduced recall/export gaps and focused gameplay recommendations; AR-34/35/36 and the active plan own the selected implementation and verification. |
 | [`research/sylvia-context-budgets-and-compaction-2026-09-13.md`](research/sylvia-context-budgets-and-compaction-2026-09-13.md) | PES-104 request-size evidence, output-budget semantics, Codex lifecycle limitations, and proposed saved-history/working-context separation; not an implementation selection. |
+| [`research/simplification-outcome-2026-12.md`](research/simplification-outcome-2026-12.md) | What #789 (harness gates, lint rules, comments) and #744 (radical simplification) changed: per-crate size, branch and ratchet counts before and after, the review's verdicts against what landed, and what was left; not an implementation selection. |
 
 Supporting evidence cannot select product behavior, grant side-effect authority, or override
 an active contract.
