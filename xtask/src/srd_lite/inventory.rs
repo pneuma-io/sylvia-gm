@@ -37,6 +37,12 @@ const FACTS: &[(&str, &str, &str)] = &[
     ("cover", SCENE, "S9"),
     ("half_cover", SCENE, "S9"),
     ("three_quarters_cover", SCENE, "S9"),
+    ("point_distance", SCENE, "S2"),
+    ("point_clear_path", SCENE, "S4"),
+    ("point_sight", SCENE, "S1"),
+    ("point_light", SCENE, "S6"),
+    ("point_same_plane", SCENE, "S7"),
+    ("space_free", SCENE, "S8"),
     ("mounted", SAVED, "R1"),
     ("charmed_by", SAVED, "R3"),
     ("medicine_modifier", SAVED, "R4"),
@@ -57,6 +63,9 @@ const REASONS: &[(&str, &str)] = &[
     ("S3", "Who can perceive the event, from the map and saved senses."),
     ("S4", "Line of effect or a route through saved geometry, measured from the map."),
     ("S5", "Reach or touch between saved bodies, measured from the map."),
+    ("S6", "The light at a point, from the map's lit zones and saved light sources."),
+    ("S7", "Whether a point is on a creature's plane, from the map's zones."),
+    ("S8", "Whether a created creature's space is free, from saved bodies and geometry."),
     ("S9", "Cover from saved walls, objects and bodies, measured from the map."),
 ];
 

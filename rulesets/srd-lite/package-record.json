@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "5d1b7e3ce9e0c6ae3649fc654290cb29e7663ff51040013f4690e622c2bb598e",
+  "content_sha256": "db32a15fbbdd8a35595e5ec826c9914608f3d7110f5d9d53c15346df0ca9088e",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -27327,9 +27327,7 @@
               "environment_origin",
               "known_area"
             ],
-            "mass_healing_word": [
-              "caster_can_see_origin"
-            ],
+            "mass_healing_word": [],
             "mending": [
               "object_break_id",
               "object_cells",
@@ -37525,9 +37523,7 @@
               "caster_can_see_origin",
               "environment_origin"
             ],
-            "mass_healing_word": [
-              "caster_can_see_origin"
-            ],
+            "mass_healing_word": [],
             "mending": [
               "object_break_id",
               "object_cells",

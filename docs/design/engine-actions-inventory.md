@@ -27,10 +27,10 @@ Inputs the host fills are counted, not listed.
 
 | After | Inputs |
 |---|---|
-| theatre of the mind only | 206 |
+| theatre of the mind only | 238 |
 | derived when saved | 16 |
 | always (caller) | 2758 |
-| always (GM rules) | 769 |
+| always (GM rules) | 735 |
 
 ## Tools
 
@@ -891,11 +891,11 @@ Inputs the host fills are counted, not listed.
 | `close_enemy_can_see_caster` | optional | always (GM rules) | A3 |
 | `close_enemy_incapacitated` | optional | always (GM rules) | A3 |
 | `cover` | optional | theatre of the mind only | S9 |
-| `created_actor_clear_path` | optional | always (GM rules) | A3 |
-| `created_actor_distance` | optional | always (GM rules) | A3 |
+| `created_actor_clear_path` | optional | theatre of the mind only | S4 |
+| `created_actor_distance` | optional | theatre of the mind only | S2 |
 | `created_actor_placement` | optional | always (caller) | C1 |
-| `created_actor_space_unoccupied` | optional | always (GM rules) | A3 |
-| `created_actor_space_visible` | optional | always (GM rules) | A3 |
+| `created_actor_space_unoccupied` | optional | theatre of the mind only | S8 |
+| `created_actor_space_visible` | optional | theatre of the mind only | S1 |
 | `deafened_targets` | optional | always (caller) | C1 |
 | `dexterity_targets` | optional | always (caller) | C1 |
 | `disadvantage` | optional | always (GM rules) | A3 |
@@ -913,8 +913,8 @@ Inputs the host fills are counted, not listed.
 | `mage_hand_placement` | optional | always (caller) | C1 |
 | `material_item_ids` | optional | always (caller) | C1 |
 | `object_component_ids` | optional | always (caller) | C1 |
-| `origin_distance` | optional | always (GM rules) | A3 |
-| `origin_has_clear_path` | optional | always (GM rules) | A3 |
+| `origin_distance` | optional | theatre of the mind only | S2 |
+| `origin_has_clear_path` | optional | theatre of the mind only | S4 |
 | `shatter_object_targets` | optional | always (caller) | C1 |
 | `slot_resource` | optional | always (caller) | C1 |
 | `somatic_component_available` | optional | always (GM rules) | A3 |
@@ -1548,11 +1548,11 @@ Inputs the host fills are counted, not listed.
 | `close_enemy_can_see_caster` | optional | always (GM rules) | A3 |
 | `close_enemy_incapacitated` | optional | always (GM rules) | A3 |
 | `cover` | optional | theatre of the mind only | S9 |
-| `created_actor_clear_path` | optional | always (GM rules) | A3 |
-| `created_actor_distance` | optional | always (GM rules) | A3 |
+| `created_actor_clear_path` | optional | theatre of the mind only | S4 |
+| `created_actor_distance` | optional | theatre of the mind only | S2 |
 | `created_actor_placement` | optional | always (caller) | C1 |
-| `created_actor_space_unoccupied` | optional | always (GM rules) | A3 |
-| `created_actor_space_visible` | optional | always (GM rules) | A3 |
+| `created_actor_space_unoccupied` | optional | theatre of the mind only | S8 |
+| `created_actor_space_visible` | optional | theatre of the mind only | S1 |
 | `deafened_targets` | optional | always (caller) | C1 |
 | `dexterity_targets` | optional | always (caller) | C1 |
 | `disadvantage` | optional | always (GM rules) | A3 |
@@ -1570,8 +1570,8 @@ Inputs the host fills are counted, not listed.
 | `mage_hand_placement` | optional | always (caller) | C1 |
 | `material_item_ids` | optional | always (caller) | C1 |
 | `object_component_ids` | optional | always (caller) | C1 |
-| `origin_distance` | optional | always (GM rules) | A3 |
-| `origin_has_clear_path` | optional | always (GM rules) | A3 |
+| `origin_distance` | optional | theatre of the mind only | S2 |
+| `origin_has_clear_path` | optional | theatre of the mind only | S4 |
 | `shatter_object_targets` | optional | always (caller) | C1 |
 | `slot_resource` | optional | always (caller) | C1 |
 | `somatic_component_available` | optional | always (GM rules) | A3 |
@@ -1641,7 +1641,7 @@ Inputs the host fills are counted, not listed.
 | `caster_allies` | optional | always (GM rules) | A3 |
 | `caster_can_hear_target` | optional | always (GM rules) | A3 |
 | `caster_can_see_all_targets` | optional | always (GM rules) | A3 |
-| `caster_can_see_origin` | optional | always (GM rules) | A3 |
+| `caster_can_see_origin` | optional | theatre of the mind only | S1 |
 | `caster_can_see_summon_space` | optional | always (GM rules) | A3 |
 | `caster_can_see_target` | optional | always (GM rules) | A3 |
 | `caster_can_touch_all_targets` | optional | always (GM rules) | A3 |
@@ -1673,7 +1673,7 @@ Inputs the host fills are counted, not listed.
 | `contingent_trigger` | optional | always (caller) | C1 |
 | `cover` | optional | always (GM rules) | A3 |
 | `created_actor_height` | optional | always (caller) | C1 |
-| `created_actor_lighting` | optional | always (GM rules) | A3 |
+| `created_actor_lighting` | optional | theatre of the mind only | S6 |
 | `created_actor_position` | optional | always (caller) | C1 |
 | `created_creature_type` | optional | always (caller) | C1 |
 | `created_individual_id` | optional | always (caller) | C1 |
@@ -1857,7 +1857,7 @@ Inputs the host fills are counted, not listed.
 | `imprisonment_trigger_observable` | optional | always (caller) | C1 |
 | `information_familiar` | optional | always (caller) | C1 |
 | `information_kind` | optional | always (caller) | C1 |
-| `information_lighting` | optional | always (GM rules) | A3 |
+| `information_lighting` | optional | theatre of the mind only | S6 |
 | `information_obvious_place` | optional | always (caller) | C1 |
 | `information_position` | optional | always (caller) | C1 |
 | `information_seen_close` | optional | always (caller) | C1 |
@@ -1908,7 +1908,7 @@ Inputs the host fills are counted, not listed.
 | `minor_output_id` | optional | always (caller) | C1 |
 | `minor_point` | optional | always (caller) | C1 |
 | `minor_retire_source_id` | optional | always (caller) | C1 |
-| `minor_same_plane` | optional | always (GM rules) | A3 |
+| `minor_same_plane` | optional | theatre of the mind only | S7 |
 | `minor_scent` | optional | always (caller) | C1 |
 | `minor_water_mode` | optional | always (caller) | C1 |
 | `mirage_corner` | optional | always (caller) | C1 |
@@ -1944,8 +1944,8 @@ Inputs the host fills are counted, not listed.
 | `object_quantity` | optional | always (caller) | C1 |
 | `object_shape` | optional | always (caller) | C1 |
 | `object_target_id` | optional | always (caller) | C1 |
-| `origin_distance` | optional | always (GM rules) | A3 |
-| `origin_has_clear_path` | optional | always (GM rules) | A3 |
+| `origin_distance` | optional | theatre of the mind only | S2 |
+| `origin_has_clear_path` | optional | theatre of the mind only | S4 |
 | `passwall_depth` | optional | always (caller) | C1 |
 | `passwall_face` | optional | always (caller) | C1 |
 | `passwall_height` | optional | always (caller) | C1 |
@@ -4114,7 +4114,7 @@ Inputs the host fills are counted, not listed.
 | acid_splash | `witness_state_ids` (S3) | – | `environment_origin` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | – |
 | aid | – | – | – | `material_component_available` (A3) |
 | alter_self | – | – | `all_targets_willing` (C1), `target_willing` (C1), `transformation_appearance` (C1), `transformation_form` (C1), `transformation_forms` (C1), `transformation_option` (C1), `transformation_same_basic_shape` (C1) | `transformation_accept_temporary_hp` (A3), `transformation_equipment` (A3), `transformation_same_size` (A3), `transformation_seen_before` (A3) |
-| arcane_eye | – | – | `information_kind` (C1), `information_position` (C1), `information_sense` (C1), `information_subject` (C1) | `information_lighting` (A3), `material_component_available` (A3) |
+| arcane_eye | `information_lighting` (S6) | – | `information_kind` (C1), `information_position` (C1), `information_sense` (C1), `information_subject` (C1) | `material_component_available` (A3) |
 | aura_of_life | – | – | – | – |
 | bane | – | – | – | `material_component_available` (A3) |
 | beacon_of_hope | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3) |
@@ -4149,7 +4149,7 @@ Inputs the host fills are counted, not listed.
 | etherealness | – | – | `all_targets_willing` (C1) | – |
 | false_life | – | – | – | `material_component_available` (A3) |
 | fear | – | – | `environment_origin` (C1), `instant_area_apex` (C1), `instant_area_direction` (C1), `instant_area_include_origin` (C1), `known_area` (C1) | `fighting_caster_targets` (A3), `material_component_available` (A3), `sleepless_targets` (A3) |
-| find_steed | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `created_creature_type` (C1), `created_individual_id` (C1) | `created_actor_lighting` (A3), `return_created_individual` (A3) |
+| find_steed | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `created_creature_type` (C1), `created_individual_id` (C1) | `return_created_individual` (A3) |
 | finger_of_death | `witness_state_ids` (S3) | – | – | – |
 | fire_bolt | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `fire_bolt_object_facts` (A3) |
 | fire_shield | – | – | `actor_spell_choice` (C1), `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
@@ -4163,7 +4163,7 @@ Inputs the host fills are counted, not listed.
 | freezing_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | geas | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3), `geas_suicidal` (A3) |
 | greater_restoration | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
-| guardian_of_faith | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `force_id` (C1) | `created_actor_lighting` (A3) |
+| guardian_of_faith | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `force_id` (C1) | – |
 | guidance | – | – | `selected_skill` (C1), `target_willing` (C1) | – |
 | guiding_bolt | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
 | harm | `witness_state_ids` (S3) | – | – | – |
@@ -4187,8 +4187,8 @@ Inputs the host fills are counted, not listed.
 | mage_armour | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
 | mage_hand | – | – | `utility_form_id` (C1), `utility_object_id` (C1), `utility_operation` (C1), `utility_output_id` (C1), `utility_point` (C1) | – |
 | magic_missile | – | – | `attack_targets` (C1), `projectile_targets` (C1) | – |
-| mass_cure_wounds | – | – | `environment_origin` (C1), `known_area` (C1) | `caster_can_see_origin` (A3) |
-| mass_healing_word | – | – | – | `caster_can_see_origin` (A3) |
+| mass_cure_wounds | `caster_can_see_origin` (S1) | – | `environment_origin` (C1), `known_area` (C1) | – |
+| mass_healing_word | – | – | – | – |
 | mending | – | – | `object_break_id` (C1), `object_cells` (C1), `object_extent` (C1), `object_form` (C1), `object_materials` (C1), `object_mode` (C1), `object_point` (C1) | – |
 | meteor_swarm | `witness_state_ids` (S3) | – | `ice_storm_ground_zone_ids` (C1) | – |
 | misty_step | – | – | `all_targets_willing` (C1), `travel_companion_destination` (C1), `travel_destination` (C1), `travel_exploration_destinations` (C1) | – |
@@ -4217,9 +4217,9 @@ Inputs the host fills are counted, not listed.
 | stinking_cloud | – | – | `environment_origin` (C1), `known_area` (C1) | `material_component_available` (A3) |
 | stoneskin | – | – | `selected_damage_type` (C1), `target_willing` (C1) | `material_component_available` (A3) |
 | suggestion | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `activity_achievable` (A3), `activity_harmful` (A3), `caster_allies` (A3), `material_component_available` (A3) |
-| summon_dragon | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `selected_damage_type` (C1), `summon_id` (C1) | `created_actor_lighting` (A3), `material_component_available` (A3) |
-| sunburst | `witness_state_ids` (S3) | – | `sunburst_origin` (C1), `sunburst_plane` (C1) | `caster_can_see_origin` (A3), `material_component_available` (A3) |
-| thaumaturgy | – | – | `minor_color` (C1), `minor_cube_face` (C1), `minor_description` (C1), `minor_earth_material` (C1), `minor_earth_mode` (C1), `minor_form_id` (C1), `minor_mode` (C1), `minor_object_id` (C1), `minor_operation` (C1), `minor_output_id` (C1), `minor_point` (C1), `minor_retire_source_id` (C1), `minor_scent` (C1), `minor_water_mode` (C1) | `minor_same_plane` (A3) |
+| summon_dragon | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `selected_damage_type` (C1), `summon_id` (C1) | `material_component_available` (A3) |
+| sunburst | `caster_can_see_origin` (S1), `witness_state_ids` (S3) | – | `sunburst_origin` (C1), `sunburst_plane` (C1) | `material_component_available` (A3) |
+| thaumaturgy | `minor_same_plane` (S7) | – | `minor_color` (C1), `minor_cube_face` (C1), `minor_description` (C1), `minor_earth_material` (C1), `minor_earth_mode` (C1), `minor_form_id` (C1), `minor_mode` (C1), `minor_object_id` (C1), `minor_operation` (C1), `minor_output_id` (C1), `minor_point` (C1), `minor_retire_source_id` (C1), `minor_scent` (C1), `minor_water_mode` (C1) | – |
 | thunderwave | `witness_state_ids` (S3) | – | – | – |
 | tree_stride | – | – | `all_targets_willing` (C1) | – |
 | true_strike | – | – | `minor_elementals_damage_type` (C1), `true_strike_attack_mode` (C1), `true_strike_damage_choice` (C1), `true_strike_two_handed` (C1), `true_strike_weapon` (C1) | `material_component_available` (A3) |
@@ -4238,7 +4238,7 @@ Inputs the host fills are counted, not listed.
 | acid_splash | `witness_state_ids` (S3) | – | `environment_origin` (C1), `thunderwave_unsecured_objects` (C1) | – |
 | aid | – | – | – | `material_component_available` (A3) |
 | alter_self | – | – | `all_targets_willing` (C1), `target_willing` (C1), `transformation_appearance` (C1), `transformation_form` (C1), `transformation_forms` (C1), `transformation_option` (C1), `transformation_same_basic_shape` (C1) | `transformation_accept_temporary_hp` (A3), `transformation_equipment` (A3), `transformation_same_size` (A3), `transformation_seen_before` (A3) |
-| arcane_eye | – | – | `information_kind` (C1), `information_position` (C1), `information_sense` (C1), `information_subject` (C1) | `information_lighting` (A3), `material_component_available` (A3) |
+| arcane_eye | `information_lighting` (S6) | – | `information_kind` (C1), `information_position` (C1), `information_sense` (C1), `information_subject` (C1) | `material_component_available` (A3) |
 | aura_of_life | – | – | – | – |
 | bane | – | – | – | `material_component_available` (A3) |
 | beacon_of_hope | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3) |
@@ -4273,7 +4273,7 @@ Inputs the host fills are counted, not listed.
 | etherealness | – | – | `all_targets_willing` (C1) | – |
 | false_life | – | – | – | `material_component_available` (A3) |
 | fear | – | – | `environment_origin` (C1), `instant_area_apex` (C1), `instant_area_direction` (C1), `instant_area_include_origin` (C1) | `fighting_caster_targets` (A3), `material_component_available` (A3), `sleepless_targets` (A3) |
-| find_steed | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `created_creature_type` (C1), `created_individual_id` (C1) | `created_actor_lighting` (A3), `return_created_individual` (A3) |
+| find_steed | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `created_creature_type` (C1), `created_individual_id` (C1) | `return_created_individual` (A3) |
 | finger_of_death | `witness_state_ids` (S3) | – | – | – |
 | fire_bolt | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `fire_bolt_object_facts` (A3) |
 | fire_shield | – | – | `actor_spell_choice` (C1), `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
@@ -4287,7 +4287,7 @@ Inputs the host fills are counted, not listed.
 | freezing_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | geas | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3), `geas_suicidal` (A3) |
 | greater_restoration | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
-| guardian_of_faith | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `force_id` (C1) | `created_actor_lighting` (A3) |
+| guardian_of_faith | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `force_id` (C1) | – |
 | guidance | – | – | `selected_skill` (C1), `target_willing` (C1) | – |
 | guiding_bolt | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `minor_elementals_damage_type` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
 | harm | `witness_state_ids` (S3) | – | – | – |
@@ -4311,8 +4311,8 @@ Inputs the host fills are counted, not listed.
 | mage_armour | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
 | mage_hand | – | – | `utility_form_id` (C1), `utility_object_id` (C1), `utility_operation` (C1), `utility_output_id` (C1), `utility_point` (C1) | – |
 | magic_missile | – | – | `projectile_targets` (C1) | – |
-| mass_cure_wounds | – | – | `environment_origin` (C1) | `caster_can_see_origin` (A3) |
-| mass_healing_word | – | – | – | `caster_can_see_origin` (A3) |
+| mass_cure_wounds | `caster_can_see_origin` (S1) | – | `environment_origin` (C1) | – |
+| mass_healing_word | – | – | – | – |
 | mending | – | – | `object_break_id` (C1), `object_cells` (C1), `object_extent` (C1), `object_form` (C1), `object_materials` (C1), `object_mode` (C1), `object_point` (C1) | – |
 | meteor_swarm | `witness_state_ids` (S3) | – | `ice_storm_ground_zone_ids` (C1) | – |
 | misty_step | – | – | `all_targets_willing` (C1), `travel_companion_destination` (C1), `travel_destination` (C1), `travel_exploration_destinations` (C1) | – |
@@ -4341,9 +4341,9 @@ Inputs the host fills are counted, not listed.
 | stinking_cloud | – | – | `environment_origin` (C1), `known_area` (C1) | `material_component_available` (A3) |
 | stoneskin | – | – | `selected_damage_type` (C1), `target_willing` (C1) | `material_component_available` (A3) |
 | suggestion | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `activity_achievable` (A3), `activity_harmful` (A3), `caster_allies` (A3), `material_component_available` (A3) |
-| summon_dragon | – | – | `created_actor_height` (C1), `created_actor_position` (C1), `selected_damage_type` (C1), `summon_id` (C1) | `created_actor_lighting` (A3), `material_component_available` (A3) |
-| sunburst | `witness_state_ids` (S3) | – | `sunburst_origin` (C1), `sunburst_plane` (C1) | `caster_can_see_origin` (A3), `material_component_available` (A3) |
-| thaumaturgy | – | – | `minor_color` (C1), `minor_cube_face` (C1), `minor_description` (C1), `minor_earth_material` (C1), `minor_earth_mode` (C1), `minor_form_id` (C1), `minor_mode` (C1), `minor_object_id` (C1), `minor_operation` (C1), `minor_output_id` (C1), `minor_point` (C1), `minor_retire_source_id` (C1), `minor_scent` (C1), `minor_water_mode` (C1) | `minor_same_plane` (A3) |
+| summon_dragon | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `selected_damage_type` (C1), `summon_id` (C1) | `material_component_available` (A3) |
+| sunburst | `caster_can_see_origin` (S1), `witness_state_ids` (S3) | – | `sunburst_origin` (C1), `sunburst_plane` (C1) | `material_component_available` (A3) |
+| thaumaturgy | `minor_same_plane` (S7) | – | `minor_color` (C1), `minor_cube_face` (C1), `minor_description` (C1), `minor_earth_material` (C1), `minor_earth_mode` (C1), `minor_form_id` (C1), `minor_mode` (C1), `minor_object_id` (C1), `minor_operation` (C1), `minor_output_id` (C1), `minor_point` (C1), `minor_retire_source_id` (C1), `minor_scent` (C1), `minor_water_mode` (C1) | – |
 | thunderwave | `witness_state_ids` (S3) | – | – | – |
 | tree_stride | – | – | `all_targets_willing` (C1) | – |
 | true_strike | – | – | `minor_elementals_damage_type` (C1), `true_strike_attack_mode` (C1), `true_strike_damage_choice` (C1), `true_strike_two_handed` (C1), `true_strike_weapon` (C1) | `material_component_available` (A3) |
@@ -4369,4 +4369,7 @@ Inputs the host fills are counted, not listed.
 | S3 | Who can perceive the event, from the map and saved senses. |
 | S4 | Line of effect or a route through saved geometry, measured from the map. |
 | S5 | Reach or touch between saved bodies, measured from the map. |
+| S6 | The light at a point, from the map's lit zones and saved light sources. |
+| S7 | Whether a point is on a creature's plane, from the map's zones. |
+| S8 | Whether a created creature's space is free, from saved bodies and geometry. |
 | S9 | Cover from saved walls, objects and bodies, measured from the map. |

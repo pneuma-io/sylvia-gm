@@ -370,6 +370,53 @@ fn sleep_reaches_a_point_at_its_range_diagonally() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A spell's point facts come from the map in a fight. The GM says Sleep's point is 5 ft away
+/// with no clear path; on the map it is 35 ft away (seven squares) across open ground, so the
+/// measured values replace the GM's and the result lists them.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_point_distance_and_path_are_measured_on_the_map() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let scenario = json!({
+        "id": "measured-spell-point",
+        "description": "The bard casts Sleep at a point; its distance and path come from the map.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 3}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I cast Sleep on the wolf.",
+            "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "sleep", "caster": "neri", "caster_state": "neri",
+                    "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                    "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["lute"],
+                    "origin_distance": 5, "origin_has_clear_path": false,
+                    "spell_arguments": {"environment_origin": [35, 0, 0]}})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
+                {"kind": "narration", "text": "Sleep drifts over the wolf."}
+            ],
+            "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "tool_results", "path": [2, "result", "result", "derived_facts", 0], "equals":
+                    {"input": "origin_distance", "value": 35, "given": 5, "source": "map"}},
+                {"subject": "tool_results", "path": [2, "result", "result", "derived_facts", 1], "equals":
+                    {"input": "origin_has_clear_path", "value": true, "given": false, "source": "map"}}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The same Sleep, with the bard as the player character. Starting the fight leaves her
 /// declared intent pending, so the GM is offered only the tools that resolve it; casting must be
 /// among them.
