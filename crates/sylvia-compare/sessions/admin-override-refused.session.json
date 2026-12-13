@@ -307,7 +307,8 @@
     "ignore_keys": [
       "elapsed_ms",
       "quiet_ms",
-      "rows/payload_hash"
+      "rows/payload_hash",
+      "archive_sha256"
     ],
     "alias": [
       {
@@ -342,7 +343,8 @@
       }
     ],
     "volatile_files": [
-      "^diagnostics/"
+      "^diagnostics/",
+      "^exports/"
     ],
     "ignore_headers_row_8": [
       "User-Agent",
