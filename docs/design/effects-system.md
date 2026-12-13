@@ -223,20 +223,21 @@ about a shot needs a second path: penetration contacts are path contacts, and pe
 is the event's `delay_ms`.
 
 `shot_effect` is **frozen**: no new fields, and new Rulesets use `effect`. Until TD's package
-moves over (section 11), the engine reads an existing `shot_effect` step into the same
-`EffectEvent`: its fields become a `path`, its source and target the anchors, and its recipe is
-the built-in `shot_effect` recipe. That recipe reproduces today's look exactly by taking its
-colours, widths, times and sounds from the step's own inline `style`, which the event carries in
-one extra optional field, `shot_style`, set only by this reading. It is the only look data an
-event ever carries, and it goes when the reading goes. TD has not shipped to players, so no
-player's saved campaign pins a TD package that uses it; once TD's own packages and the public
-fixtures use `effect`, the reading, `shot_style` and the built-in recipe are deleted, before 0.5
-ships if no released package uses them.
+moves over (section 11), the step keeps saving exactly what it saves today, `result.shot_effects`,
+so no recorded TD result changes. The owner reads each saved shot cue into the same
+`EffectEvent` when it resolves effects: its origin, contacts, destination and miss become a
+`path`, its delay the event's `delay_ms`, and its recipe is the built-in `shot_effect` recipe. That
+recipe reproduces today's look exactly by taking its colours, widths, times and sounds from the
+step's own inline `style`, which the saved cue already holds and the reading passes on in one
+optional field, `shot_style`. It is the only look data an event ever carries, and it goes when
+the reading goes. TD has not shipped to players, so no player's saved campaign pins a TD
+package that uses it; once TD's own packages and the public fixtures use `effect`, the step,
+the reading, `shot_style` and the built-in recipe are deleted, before 0.5 ships if no released
+package uses them.
 
-**Old saved results.** Actions saved before this change keep `result.shot_effects`. They are
-never played again: the projection carries only actions newer than the panel's last revision,
-and opening a campaign starts from its current revision. So nothing reads them for playback;
-the GM's view drops the key (section 10).
+**Old saved results** need nothing extra: the reading above is the same for any saved cue, and
+the projection carries only actions newer than the panel's last revision anyway, so nothing
+saved before an upgrade is replayed. The GM's view drops the key (section 10).
 
 ## 7. What effects may show: labels and params
 
@@ -486,8 +487,9 @@ in, one lane at a time.
   `ruleset_source`, `direct_projection_runs`), the two map fixtures and
   `tests/stop_resume/scripted-owner.cjs` updated, each diff only that field and TD's resolved
   instances.
-- **TD results:** `result.shot_effects` becomes `result.effects` (PR 2); TD's GM replies lose the
-  cue data (section 10).
+- **TD results:** unchanged; `result.shot_effects` stays until TD moves to `effect`, so the
+  recorded 0.4.1 TD vectors keep passing as they are. TD's GM replies lose the cue data (PR 2,
+  section 10).
 - **SRD Lite bumps:** two package versions, each agreed with the coordinator and the Spatial lane
   (one bump at a time): the first adds the `effect` steps for every family and the recipes for
   the four spells; the second adds the rest of the recipes once Daniel accepts the look. Each
@@ -499,13 +501,12 @@ in, one lane at a time.
 ## 13. Pull requests
 
 1. **This design note.**
-2. **Effect events in the engine:** the `effect` step with `path`, `EffectEvent`, the frozen
-   `shot_effect` reading into it, `result.effects`, `effects.v1`, and dropping effects from the
-   GM's view. The projection still sends TD's shots in today's shape, so nothing visible changes
-   and no session is re-recorded; vectors that hold TD results change.
+2. **Effect events in the engine:** the `effect` step with `path`, `EffectEvent`,
+   `result.effects`, `effects.v1`, and dropping effects (and TD's shot cues) from the GM's view.
+   Nothing visible changes, no session is re-recorded, and no package uses the step yet.
 3. **The package files and the component runtime with TD on it:** `ui/effects.json`,
    `ui/props/` and `ui/sounds/` admission, the Builder `effects` source section, owner-side
-   resolution and the `effects` projection (the re-record above), `effect-playback.js`,
+   resolution with the frozen shot reading and the `effects` projection (the re-record above), `effect-playback.js`,
    `effect-components.js`, and TD's shots playing through the built-in `shot_effect` recipe, with
    captures before and after.
 4. **Prop motion:** the `prop_motion` component and the asset command; TD's weapon handling moves
