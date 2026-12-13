@@ -295,6 +295,12 @@ fn exclusions(value: &Json, active: &[String], message: &'static str) -> Admit<V
     Ok(names)
 }
 
+/// An effect's area against one admitted scene, admitted and normalized as a query's area is:
+/// a sphere, cone, prism, box or cylinder inside the map; `None` for any other value.
+pub fn admit_effect_area(scene: &AdmittedSpatialScene, value: &Json) -> Option<Json> {
+    area_shape(value, &scene_bounds(scene.payload()), QUERY_INVALID, "$.area").ok()
+}
+
 /// Validates a bounded query against one admitted scene.
 pub fn admit_spatial_query(
     scene: &AdmittedSpatialScene,

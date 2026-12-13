@@ -10,7 +10,8 @@ Sections 1 to 4 are the product parts for Daniel. Sections 5 to 14 are for the r
 
 - **A small library of effect pieces ("components") is built into Sylvia:** a projectile, a beam,
   an area burst in each shape the engine resolves, an impact, a cue on a token, appear and
-  vanish, forced movement, a lasting zone's look, and motion of a drawn prop such as a weapon.
+  vanish, forced movement, the look of a lasting zone or of a lasting link between two tokens,
+  and motion of a drawn prop such as a weapon.
   Every piece has a sound slot. Each piece has a moving form, a still form for reduced motion,
   and nothing at all when effects are off.
 - **A Ruleset describes its effects as data.** Its package carries `ui/effects.json`, made of
@@ -79,7 +80,7 @@ Everything else here is an engineering call, made in this note.
 
 ## 4. What changes for Ruleset authors
 
-A Ruleset that wants effects declares the engine feature `effects.v1`, adds an `effect` step to
+A Ruleset that wants effects declares the engine feature `effects.v1`, adds a `play_effect` step to
 the mechanics whose result should show something, and ships `ui/effects.json` (with
 `ui/props/` and `ui/sounds/` if its recipes use them). Builder's Ruleset source gets an
 `effects` section that becomes that file, as `panel_layout` becomes `ui/panel-layout.json`. A
@@ -97,19 +98,24 @@ shapes, not code).
 | Component | Anchors | Styles (first set) | Moving form | Still form |
 | --- | --- | --- | --- | --- |
 | `projectile` | source or path origin, to each target, a point or along the path | `orb`, `dart`, `bead`, `tracer`, `thrown` | head travels over `travel_ms` with a fading trail; optional `curve` (bend), `arc` (height), `count` and `stagger_ms`; along a path it follows the contacts; a miss ends beside the target (section 6) | the path as a line, fading |
-| `beam` | source to each target, or along the path | `ray`, `lance`, `chain` (target to target) | grows to the target, holds, fades | the line, fading |
-| `area_burst` | the engine's area: sphere, cylinder, cone, line or cube | `blast`, `frost`, `flash`, `shock`, `cloud` | fills the exact area from its origin outward, ring at the edge, fades | the area's outline and a light fill, fading |
-| `impact` | each target, each path contact, the path origin, or a point | `flare`, `shatter`, `splash`, `muzzle`, `ricochet`, `stop`, `spall`, `tick` | short flash and particles; intensity from the target's outcome | a marker, fading |
+| `beam` | source to each target, or along the path | `ray`, `lance`, `chain` (target to target), `tether` (soft, for care and repair) | grows to the target, holds, fades | the line, fading |
+| `area_burst` | the engine's area (sphere, cylinder, cone, line, cube or a set of cells), or a segment | `blast`, `frost`, `flash`, `shock`, `cloud`, `breach` (along a segment) | fills the exact area from its origin outward, ring at the edge, fades; inside the reach the engine worked out when the area is clipped by walls; optional inner rings at the area's bands | the area's outline and a light fill, fading |
+| `impact` | each target, each path contact, the path origin, a point, the aim point or a segment | `flare`, `shatter`, `splash`, `muzzle`, `ricochet`, `stop`, `spall`, `tick` | short flash and particles; size from the target's outcome and intensity | a marker, fading |
 | `token_cue` | a token | `damage`, `heal`, `buff`, `debuff`, `condition_on`, `condition_off` | ring pulse and, when allowed (section 7), a short label rising from the token ("−22", "Prone") | the ring and label, fading |
-| `appear` / `vanish` | a point or token | `summon`, `teleport`, `smoke` | shimmer in or out | a ring, fading |
-| `forced_movement` | a token's old and new position | `shove`, `pull`, `slide` | streak and fading ghost from old to new | a dashed arrow, fading |
-| `lasting_zone` | a saved map zone | `cloud`, `fire`, `darkness`, `light`, `web`, `wall` | the zone's pattern with a slow drift or flicker while it exists | the pattern, still |
+| `appear` / `vanish` | a point or token | `summon`, `teleport`, `smoke`, `deploy` (mechanical), `wreck` (breaks up, leaves debris) | shimmer in or out | a ring, fading |
+| `forced_movement` | each move's old and new position | `shove`, `pull`, `slide` | streak and fading ghost from old to new | a dashed arrow, fading |
+| `lasting_zone` | a saved map zone, any admitted shape | `cloud`, `fire`, `darkness`, `light`, `web`, `wall`, `watch` (outline and light hatch), `fortify` (still outline) | the zone's pattern with a slow drift or flicker while it exists; a change of size or state eases over 600 ms | the pattern, still |
+| `lasting_link` | two tokens the scene links | `tether`, `bond` | a line between the two tokens, following them, with a slow pulse while the link exists | the line, still |
 | `prop_motion` | the source's prop drawing, in any panel showing it | keyframe tracks on the drawing's named parts | the tracks, with a caption per phase ("Magazine out") | none; the caption shows the end state |
 
-`lasting_zone` differs from the rest: it is how the map draws a zone that is saved in the scene
-(Fog Cloud, Wall of Fire), for as long as it exists, not a timed playback. Its arrival is an
-ordinary timed recipe (an `appear` or `area_burst`). Its slow motion is a CSS animation on the
-zone's drawing, which costs nothing per frame, and stops under reduced motion.
+`lasting_zone` and `lasting_link` differ from the rest: they are how the map draws something
+saved in the scene, for as long as it exists, not a timed playback (section 8, "Lasting
+looks"). A zone is a Fog Cloud, a Wall of Fire or a guarded area; a link is a concentration
+tether, a Hex or a grapple. Each is drawn from the scene as the player knows it at every map
+update, so when a saved zone grows, shrinks or changes state (a cloud that spreads, then fades),
+the drawing follows it, easing from the old size and look to the new one. Their arrival and end
+are ordinary timed recipes (an `appear` or `area_burst`, a `vanish`). Slow motion is a CSS
+animation on the drawing, which costs nothing per frame, and stops under reduced motion.
 
 **Adding a style.** A new look that no style covers is one new function in
 `effect-components.js` beside its component's other styles, with its moving and still forms, its
@@ -123,13 +129,15 @@ A recipe is an ordered list of steps. Each step is one component with its fields
 - `start`: `after_previous` (the default) or `with_previous`. "After" means at the previous
   step's key moment: arrival for a projectile or beam, start for anything else.
 - `delay_ms`: added to that (0 to 2000).
-- `anchor`: `source`, `targets`, `point`, `area`, `path`, `path_origin` or `path_contacts`. A
-  step anchored on `targets` makes one instance per target, and an `after_previous` step on
-  `targets` follows the same target's projectile, so Magic Missile's three flashes land with
-  their own darts. A step on `path_contacts` makes one instance per contact, each at the moment
-  the projectile reaches it.
-- `when`: which target outcomes (`hit`, `miss`, `failed`, `saved`) or, on `path_contacts`, which
-  contact kinds (`character`, `cover`, `penetration`, `stop`) it plays for; all by default.
+- `anchor`: `source`, `targets`, `point`, `aim`, `area`, `segment`, `moves`, `path`,
+  `path_origin` or `path_contacts`. A step anchored on `targets` makes one instance per target,
+  and an `after_previous` step on `targets` follows the same target's projectile, so Magic
+  Missile's three flashes land with their own darts. A step on `path_contacts` makes one
+  instance per contact, each at the moment the projectile reaches it, and a step on `moves` one
+  per moved token.
+- `when`: which target outcomes (`hit`, `critical`, `miss`, `failed`, `saved`) or, on
+  `path_contacts`, which contact kinds (`character`, `cover`, `penetration`, `stop`) it plays for;
+  all by default.
 - `sound`: a name from the file's sound table, or none.
 
 A recipe from start to last fade is at most 4 seconds; admission refuses a longer one. Effects
@@ -140,19 +148,26 @@ action is never held.
 
 ## 6. Facts from the engine: one step, one event
 
-### The `effect` step
+### The `play_effect` step
 
-A Ruleset mechanic records an effect with one step:
+A Ruleset mechanic records an effect with one step, `play_effect` (not plain `effect`, which is
+already an ordinary key in Ruleset data, such as a condition level's text):
 
 ```yaml
-- effect:
+- play_effect:
     recipe: '{_spell_id}'          # a recipe name in ui/effects.json
     scene: state.spatial_scene
     snapshot: '{_cast_snapshot}'   # the snapshot the mechanic measured with
     source: '{caster_id}'          # an entity id, or omitted
-    targets: '{_effect_targets}'   # [{id, outcome}], outcome: hit | miss | failed | saved
-    point: '{area_origin}'         # optional map point (a Fireball's centre)
-    area: '{_cast_area}'           # optional: the same area object the mechanic queried with
+    targets: '{_effect_targets}'   # [{id, outcome, intensity}], outcome: hit | critical | miss | failed | saved
+                                   #   intensity: optional 1 to 4 (a distance band, a degree of effect)
+    point: '{area_origin}'         # optional map point (a Fireball's centre, where a thrown flask landed)
+    aim_point: '{_aim_point}'      # optional: where it was aimed, when it landed elsewhere
+    area: '{_cast_area}'           # optional: the same area object the mechanic queried with,
+                                   #   or {shape: cells, cells: [[x, y], ...]}; optional bands: [radius, ...]
+    area_clip: line_of_effect      # optional: draw only what the area reaches from its origin
+    segment: '{_border_id}'        # optional: a geometry id, such as a wall section or a door
+    moves: '{_pushed}'             # optional: [{id, from}], tokens moved by the mechanic
     path:                          # optional: a resolved physical path
       origin: '{actor.muzzle}'
       target: '{_target_id}'       # the entity or zone it was aimed at
@@ -172,7 +187,18 @@ failure never undoes the mechanic. It:
    numbers are refused at build time by the schema validator and at run time by the parse);
 2. reads each entity's position from the snapshot, so the Ruleset names ids, not coordinates;
 3. admits `area` with the spatial engine's own area admission (sphere, cone, prism for lines and
-   cubes, cylinder), so the effect draws exactly the area the mechanic measured;
+   cubes, cylinder), so the effect draws exactly the area the mechanic measured. A cell set is
+   admitted as cells inside the map on its grid (at most 1,024); `bands` are up to four radii
+   inside a sphere or cylinder, each smaller than the last. With `area_clip: line_of_effect` the
+   engine works out the area's reach from its origin past the scene's player-known blocking
+   geometry (a fan of rays through the compiled scene, at most 256 points) and records it as a
+   polygon in the area, so a blast in a corridor stops at its walls and the drawing never shows
+   a wall the player doesn't know about. The other anchors are admitted the same way:
+   - `segment` names a geometry the player knows; the engine records its footprint's long edge
+     as two points;
+   - `aim_point` is admitted like `point`;
+   - each of `moves` names a visible entity; its new position is read from the snapshot and its
+     old one is `from`, so the event holds both ends of a shove, a pull or a slide;
 4. admits `path` exactly as `shot_effect` does today: every contact names a known, visible
    entity or geometry inside the map, and a missed path gets the near-miss end point beside its
    target, clipped before the first visible obstacle. So a missed Fire Bolt and a missed rifle
@@ -195,48 +221,73 @@ struct EffectEvent {
     map_id: String,
     delay_ms: u32,
     source: Option<Anchor>,          // {id, point}
-    targets: Vec<TargetAnchor>,      // {id, point, outcome}
+    targets: Vec<TargetAnchor>,      // {id, point, outcome, intensity, miss_point}
     point: Option<Point>,
-    area: Option<Area>,              // tagged: sphere | cone | prism | cylinder | box
+    aim_point: Option<Point>,
+    area: Option<Area>,              // tagged: sphere | cone | prism | cylinder | box | cells,
+                                     //   with optional bands and reach (a polygon)
+    segment: Option<Segment>,        // {id, from, to}
+    moves: Vec<Move>,                // {id, from, to}
     path: Option<Path>,              // {origin, contacts: [{point, cue}], destination, miss}
     params: EffectParams,            // at most 8 short strings or numbers
 }
 ```
 
 Facts only: no colour, size, timing or sound. Saved on the committed action under
-`result.effects` as `{version: 1, events: [...], unavailable: bool}`.
+`result.effects` as `{version: 1, events: [...], unavailable: bool}`. Every field after
+`targets` is optional, so the fields added after the first engine PR (`aim_point`, `segment`,
+`moves`, `intensity`, cells, bands, reach and the `critical` outcome) keep version 1.
+
+### Any mechanic, any number of times
+
+A mechanic may record several `play_effect` steps, and any mechanic may record one: an attack,
+a reaction, a step the Ruleset runs at a turn's end. Effects play in the order the action
+recorded them, each after its own `delay_ms`. Prop motion hangs off whichever event names its
+recipe, so a prop can move as part of an attack (the attack's effects, then its prop's
+motion), not only in an action of its own.
+
+### What the player knows is the scene's
+
+Effects never decide what the player knows. Every position, source, target, segment, move and
+zone comes from the scene's player-known view, the same one the map draws from: an entity,
+geometry or zone the player knows has a player display, and nothing else is shown. A Ruleset
+with its own knowledge model keeps that view as the player side's knowledge, and effects follow
+it: a hidden caster's area spell shows only where it lands, a zone only an enemy knows about is
+never drawn, and a creature shown at the position the player knows anchors there, never at its
+true one. An event about something the player side can't know is left out by the same rule.
 
 ### Where SRD Lite calls it
 
 SRD Lite resolves its 117 spells through about 45 shared families (`spell_attack_damage`,
-`instantaneous_area_save_damage`, `single_target_save_damage` and so on). One `effect` step goes
+`instantaneous_area_save_damage`, `single_target_save_damage` and so on). One `play_effect` step goes
 at each family's resolution point, with `recipe: '{_ms}'` (the spell's id) and the family's own
 targets, outcomes, area and damage type. So the effect steps are per family, and the per-spell
 choice is in `ui/effects.json`.
 
 ### TD, and the frozen `shot_effect` step
 
-TD's shots become `effect` steps with a `path`, `delay_ms` at the fire rate, and a recipe in
+TD's shots become `play_effect` steps with a `path`, `delay_ms` at the fire rate, and a recipe in
 TD's `ui/effects.json` holding today's look (tracer colour and width, travel and impact times,
 the muzzle, ricochet, stop, spall and tick impacts with their colours, and the sounds). Nothing
 about a shot needs a second path: penetration contacts are path contacts, and per-round spacing
 is the event's `delay_ms`.
 
-`shot_effect` is **frozen**: no new fields, and new Rulesets use `effect`. Until TD's package
-moves over (section 11), the engine reads an existing `shot_effect` step into the same
-`EffectEvent`: its fields become a `path`, its source and target the anchors, and its recipe is
-the built-in `shot_effect` recipe. That recipe reproduces today's look exactly by taking its
-colours, widths, times and sounds from the step's own inline `style`, which the event carries in
-one extra optional field, `shot_style`, set only by this reading. It is the only look data an
-event ever carries, and it goes when the reading goes. TD has not shipped to players, so no
-player's saved campaign pins a TD package that uses it; once TD's own packages and the public
-fixtures use `effect`, the reading, `shot_style` and the built-in recipe are deleted, before 0.5
-ships if no released package uses them.
+`shot_effect` is **frozen**: no new fields, and new Rulesets use `play_effect`. Until TD's package
+moves over (section 11), the step keeps saving exactly what it saves today, `result.shot_effects`,
+so no recorded TD result changes. The owner reads each saved shot cue into the same
+`EffectEvent` when it resolves effects: its origin, contacts, destination and miss become a
+`path`, its delay the event's `delay_ms`, and its recipe is the built-in `shot_effect` recipe. That
+recipe reproduces today's look exactly by taking its colours, widths, times and sounds from the
+step's own inline `style`, which the saved cue already holds and the reading passes on in one
+optional field, `shot_style`. It is the only look data an event ever carries, and it goes when
+the reading goes. TD has not shipped to players, so no player's saved campaign pins a TD
+package that uses it; once TD's own packages and the public fixtures use `play_effect`, the step,
+the reading, `shot_style` and the built-in recipe are deleted, before 0.5 ships if no released
+package uses them.
 
-**Old saved results.** Actions saved before this change keep `result.shot_effects`. They are
-never played again: the projection carries only actions newer than the panel's last revision,
-and opening a campaign starts from its current revision. So nothing reads them for playback;
-the GM's view drops the key (section 10).
+**Old saved results** need nothing extra: the reading above is the same for any saved cue, and
+the projection carries only actions newer than the panel's last revision anyway, so nothing
+saved before an upgrade is replayed. The GM's view drops the key (section 10).
 
 ## 7. What effects may show: labels and params
 
@@ -316,6 +367,27 @@ Canonical JSON like `ui/panel-layout.json`, at most 64 KiB:
 - Colours are `#RRGGBB`; every number has a range; component, style, anchor, outcome and easing
   names are closed enums; unknown fields are refused.
 
+### Lasting looks
+
+`ui/effects.json` has one more table, `lasting`, saying how the map draws the zones and links
+saved in the scene. Each entry picks the scene's player display `kind`, then a component, a
+style and a palette, with a look per display `state`:
+
+```json
+"lasting": {
+  "fog_cloud": {"component": "lasting_zone", "style": "cloud", "palette": "mist",
+                "states": {"dense": {"opacity": 0.85}, "fading": {"opacity": 0.4}}},
+  "guarded": {"component": "lasting_zone", "style": "watch", "palette": "ally"},
+  "concentration": {"component": "lasting_link", "style": "tether", "palette": "arcane"}
+}
+```
+
+A zone drawn this way is any shape the scene admits. A link is an entity whose player display
+names another entity the player knows (`link`, an entity id, with the link's `kind` and
+`state`). Both of those, a cell-set zone shape and the display's `link`, are additions to the
+spatial scene format, which the Spatial lane owns; this note asks for them and doesn't define
+them (section 11). A kind with no entry is drawn as the map draws zones today.
+
 ### Prop drawings: `ui/props/*.svg`
 
 A prop is a drawing a panel shows for an entity, such as a weapon on its card, a spellbook, a bow
@@ -369,7 +441,7 @@ checks, run where the archive is admitted (beside `parse_panel_layout`), so a ba
 the package with the file and the field named. It also checks that every `use`, palette, sound,
 prop and prop part resolves, that every recipe fits in 4 seconds, that every file under `ui/props/`
 and `ui/sounds/` is used, and that the primary Ruleset declares `effects.v1`. Ruleset source
-build checks that every literal `recipe:` in an `effect` step names a recipe in the file; a
+build checks that every literal `recipe:` in a `play_effect` step names a recipe in the file; a
 templated name (`'{_ms}'`) is checked by the Ruleset's tests, and at run time an unknown name
 marks the action's effects unavailable rather than failing.
 
@@ -390,7 +462,9 @@ hash through one owner command and caches them. So:
 
 - the frontend holds no recipe logic and no Ruleset knowledge, only components;
 - the saved action keeps the facts, so a later package with a new look shows the new look;
-- the projection carries only actions newer than the panel's revision, so there is no backlog.
+- the projection carries only actions newer than the panel's revision, so there is no backlog;
+- lasting looks are resolved from the scene at every map update, not from actions, so opening a
+  campaign shows every zone and link that exists, and nothing that has ended.
 
 ### The frontend runtime
 
@@ -455,8 +529,9 @@ to the new instances.
 
 **Weapon handling.** `rig-motion.js` works out reload, cycle and fire by comparing a weapon's
 saved state before and after, using TD's field names, and draws TD's three rigs from drawings
-built into the app. In the end state, TD's reload, cycle and fire mechanics record `effect`
-steps (`recipe: reload_magazine`, the reloading unit as source), its `ui/effects.json` holds the
+built into the app. In the end state, TD's mechanics record `play_effect` steps for every
+handling phase, from whichever action the handling happens in (section 6, "Any mechanic, any
+number of times"), its `ui/effects.json` holds the
 prop tracks, its `ui/props/` holds the rig drawings, and its weapon data names each weapon's
 prop. Until that package exists, `rig-motion.js` and its drawings stay as they are, frozen in
 the same way as `shot_effect`. They are deleted in the PR that brings in TD's new package and the
@@ -465,14 +540,40 @@ regenerated public fixtures; TD has not shipped, so no saved player campaign nee
 **What this needs from the TD thread** (arranged through the coordinator; nothing from TD's
 private material goes into a public PR beyond generic component and style names):
 
-1. a TD package version with `effect` steps for its shots (with `path`), reload, cycle and fire;
+1. a TD package version with `play_effect` steps for its shots (with `path`), reload, cycle and fire;
    an `ui/effects.json` with its shot and weapon-handling recipes; its rig drawings under
    `ui/props/`; and each weapon's `prop` in its data. The public engine fixtures are regenerated
    from it by the TD thread;
 2. the list of TD's remaining effects and animations beyond today's, read in place as a private
-   local file, so each maps to a component and style or is named as a new style.
+   local file, so each maps to a component and style or is named as a new style. Done: every
+   item maps to the components above. That list is what added the following generic pieces,
+   each of which SRD Lite or any other Ruleset can use too:
+   - **an area clipped by walls** (`area_clip: line_of_effect`): a Fireball in a corridor;
+   - **bands inside an area** and a target's **intensity**: rings inside a blast, and a
+     stronger flash on a target nearer its centre;
+   - **the `critical` outcome**: a critical hit's stronger impact;
+   - **cell-set areas and zones**: an area made of grid squares;
+   - **lasting zones that follow the saved zone**: a spreading Fog Cloud, a Darkness that
+     fades;
+   - **lasting links**: a concentration tether, Hex, a grapple;
+   - **segments**: a Shatter on a door, a wall section breaking (`breach`);
+   - **an aim point**: a thrown object that lands short or wide shows the aim and the landing;
+   - **moves**: a shove, a pull, Thunderwave's push;
+   - styles `tether`, `bond`, `deploy`, `wreck`, `watch` and `fortify`.
 
-Until then TD shows exactly what it shows now.
+**Not effects.** Four things on that list belong to the map, not to effects:
+- a door's swing, and a wall section that becomes an opening, are changes to the scene's
+  geometry, drawn by the map (an effect marks the moment with an `impact` or `breach` on the
+  segment);
+- a cloud cutting sightlines is the scene's sight rules;
+- stance (crouching, prone) is token art from the display's `stance`;
+- a marker where something was last seen is part of the player-known view itself (above).
+
+These go to the Spatial lane and the TD thread, as do the two scene additions above (cell-set
+zones and the display's `link`). Until the scene has them, a cell-set area can still play as a
+timed `area_burst` when it is set, and a link shows as a condition on each token.
+
+Until TD's package moves over, TD shows exactly what it shows now.
 
 ## 12. Recorded sessions, vectors and Ruleset bytes
 
@@ -486,10 +587,11 @@ in, one lane at a time.
   `ruleset_source`, `direct_projection_runs`), the two map fixtures and
   `tests/stop_resume/scripted-owner.cjs` updated, each diff only that field and TD's resolved
   instances.
-- **TD results:** `result.shot_effects` becomes `result.effects` (PR 2); TD's GM replies lose the
-  cue data (section 10).
+- **TD results:** unchanged; `result.shot_effects` stays until TD moves to `play_effect`, so the
+  recorded 0.4.1 TD vectors keep passing as they are. TD's GM replies lose the cue data (PR 2,
+  section 10).
 - **SRD Lite bumps:** two package versions, each agreed with the coordinator and the Spatial lane
-  (one bump at a time): the first adds the `effect` steps for every family and the recipes for
+  (one bump at a time): the first adds the `play_effect` steps for every family and the recipes for
   the four spells; the second adds the rest of the recipes once Daniel accepts the look. Each
   carries its re-seed and re-record; spell results gain `effects`; GM requests are unchanged.
 - **Product contract:** the effects paragraph widens from "TD gunfire as the first use" to spells,
@@ -499,18 +601,21 @@ in, one lane at a time.
 ## 13. Pull requests
 
 1. **This design note.**
-2. **Effect events in the engine:** the `effect` step with `path`, `EffectEvent`, the frozen
-   `shot_effect` reading into it, `result.effects`, `effects.v1`, and dropping effects from the
-   GM's view. The projection still sends TD's shots in today's shape, so nothing visible changes
-   and no session is re-recorded; vectors that hold TD results change.
-3. **The package files and the component runtime with TD on it:** `ui/effects.json`,
+2. **Effect events in the engine:** the `play_effect` step with `path`, `EffectEvent`,
+   `result.effects`, `effects.v1`, and dropping effects (and TD's shot cues) from the GM's view.
+   Nothing visible changes, no session is re-recorded, and no package uses the step yet.
+   **2b. Event additions:** `aim_point`, `segment`, `moves`, target `intensity`, the `critical`
+   outcome, cell-set areas, bands and `area_clip` in the step and the event, with engine tests.
+   Small and engine-only, before PR 3 fixes the file format.
+3. **The package files and the component runtime with TD on it:** `ui/effects.json` (with its
+   `lasting` table),
    `ui/props/` and `ui/sounds/` admission, the Builder `effects` source section, owner-side
-   resolution and the `effects` projection (the re-record above), `effect-playback.js`,
+   resolution with the frozen shot reading and the `effects` projection (the re-record above), `effect-playback.js`,
    `effect-components.js`, and TD's shots playing through the built-in `shot_effect` recipe, with
    captures before and after.
 4. **Prop motion:** the `prop_motion` component and the asset command; TD's weapon handling moves
    over when TD's package arrives (section 11).
-5. **The four spells:** SRD Lite's first bump with the `effect` steps and four recipes; real
+5. **The four spells:** SRD Lite's first bump with the `play_effect` steps and four recipes; real
    captures (video and stills) in the app; the cost measurement. **Stop for Daniel's look.**
 6. **The roster:** the second SRD Lite bump with recipes for every spell with a visible result,
    grouped by shape and damage type; then TD's remaining effects as the TD thread's package

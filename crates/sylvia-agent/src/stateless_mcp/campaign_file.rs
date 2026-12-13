@@ -569,52 +569,6 @@ pub async fn commit_campaign_file(
     Ok(payload)
 }
 
-/// The server's `call_tool` for `search_campaign_knowledge`, past the protocol check.
-async fn server_search_knowledge(
-    owner: &dyn TurnOwner,
-    campaign_id: &str,
-    arguments: &JsonMap,
-) -> Result<JsonMap, AuthorityFailure> {
-    meta_text(campaign_id)?;
-    let invalid = || rejected("MCP knowledge search parameters are invalid", "command_rejected");
-    if !arguments.keys().all(|key| matches!(key.as_str(), "query" | "sources" | "limit" | "offset")) {
-        return Err(invalid());
-    }
-    let query = arguments.get("query").cloned().unwrap_or(Json::Null);
-    let sources = arguments.get("sources").cloned().unwrap_or(Json::Null);
-    let limit = arguments.get("limit").cloned().unwrap_or_else(|| json!(5));
-    let offset = arguments.get("offset").cloned().unwrap_or_else(|| json!(0));
-    let integer = |value: &Json| value.as_i64().is_some() || value.as_u64().is_some();
-    let sources_ok = match &sources {
-        Json::Null => true,
-        Json::Array(items) => items.iter().all(Json::is_string),
-        _ => false,
-    };
-    if !query.is_string() || !sources_ok || !integer(&limit) || !integer(&offset) {
-        return Err(invalid());
-    }
-    let sources = (!sources.is_null()).then_some(sources);
-    owner.search_campaign_knowledge(campaign_id, &query, sources.as_ref(), &limit, &offset).await
-}
-
-/// The server's `call_tool` for `read_campaign_reference`, past the protocol check.
-async fn server_read_reference(
-    owner: &dyn TurnOwner,
-    campaign_id: &str,
-    arguments: &JsonMap,
-) -> Result<JsonMap, AuthorityFailure> {
-    meta_text(campaign_id)?;
-    let keys: BTreeSet<&str> = arguments.keys().map(String::as_str).collect();
-    if keys != BTreeSet::from(["source", "path"]) {
-        return Err(rejected("MCP reference parameters are invalid", "command_rejected"));
-    }
-    let (source, path) = (&arguments["source"], &arguments["path"]);
-    if !source.is_string() || !path.is_string() {
-        return Err(rejected("MCP reference parameters are invalid", "command_rejected"));
-    }
-    owner.read_campaign_reference(campaign_id, source, path).await
-}
-
 /// A read's refusal: `CommandRejected(f"{prefix}: {detail[:500]}")`, where the detail is the
 /// error result's text.
 fn read_refusal(prefix: &str, payload: &JsonMap) -> AuthorityFailure {
@@ -636,14 +590,24 @@ pub async fn search_knowledge(
     offset: i64,
     session_id: Option<&str>,
 ) -> Result<JsonMap, AuthorityFailure> {
-    let mut arguments =
-        object(vec![("query", json!(query)), ("limit", json!(limit)), ("offset", json!(offset))]);
-    if let Some(sources) = sources {
-        arguments.insert("sources".into(), json!(sources));
-    }
     client_listing(owner, campaign_id, session_id).await?;
-    let (payload, is_error) =
-        handled(server_search_knowledge(owner, campaign_id, &arguments).await).map_err(listing_refusal)?;
+    // The server's `call_tool`, past the protocol check; the turn has parsed the arguments.
+    let outcome = match meta_text(campaign_id) {
+        Ok(()) => {
+            let sources_value = sources.map(|sources| json!(sources));
+            owner
+                .search_campaign_knowledge(
+                    campaign_id,
+                    &json!(query),
+                    sources_value.as_ref(),
+                    &json!(limit),
+                    &json!(offset),
+                )
+                .await
+        }
+        Err(failure) => Err(failure),
+    };
+    let (payload, is_error) = handled(outcome).map_err(listing_refusal)?;
     owner.record_admin_full_audit(object(vec![
         ("kind", json!("mcp_search_campaign_knowledge")),
         ("campaign_id", json!(campaign_id)),
@@ -670,9 +634,12 @@ pub async fn read_reference(
     session_id: Option<&str>,
 ) -> Result<JsonMap, AuthorityFailure> {
     client_listing(owner, campaign_id, session_id).await?;
-    let arguments = object(vec![("source", json!(source)), ("path", json!(path))]);
-    let (payload, is_error) =
-        handled(server_read_reference(owner, campaign_id, &arguments).await).map_err(listing_refusal)?;
+    // The server's `call_tool`, past the protocol check; the turn has parsed the arguments.
+    let outcome = match meta_text(campaign_id) {
+        Ok(()) => owner.read_campaign_reference(campaign_id, &json!(source), &json!(path)).await,
+        Err(failure) => Err(failure),
+    };
+    let (payload, is_error) = handled(outcome).map_err(listing_refusal)?;
     owner.record_admin_full_audit(object(vec![
         ("kind", json!("mcp_read_campaign_reference")),
         ("campaign_id", json!(campaign_id)),

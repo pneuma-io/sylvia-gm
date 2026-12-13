@@ -13,7 +13,6 @@ sylvia-base.workspace = true
 sylvia-domain.workspace = true
 sylvia-engine.workspace = true
 sylvia-store.workspace = true
-# Typed requests serialised once at a boundary (`action_guarantees::FactRequest`).
 serde.workspace = true
 serde_json.workspace = true
 # Python lookaround in the No Ruleset mechanics patterns (docs/rust-port/sites/regex-sites.md).
