@@ -361137,8 +361137,6 @@ tools:
       error: The selected spell slot is below the spell's base level.
     - condition: slot_resource == 'no_slot' or (caster_state.resources[slot_resource] != null)
       error: The caster does not own the selected spell slot resource.
-    - condition: slot_resource == 'no_slot' or (caster_state.resources[slot_resource] >= 1)
-      error: The caster has no selected spell slot remaining.
     effects:
     - call: initialize_srd_lite_constants_edf6727b634f
       export_context: '*'
