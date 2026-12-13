@@ -2381,3 +2381,123 @@ fn a_group_fight_turn_reaches_every_combatant() {
         "the bard's castable spells: {castable}"
     );
 }
+
+/// Thunderwave in a fight finds its creatures on the map: the 15-ft cube from the bard's side
+/// facing the wolves holds the near wolf and not the far one, whatever list the GM gives.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn thunderwave_in_a_fight_finds_its_creatures_on_the_map() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let mut far_wolf = wolf();
+    far_wolf["arguments"]["creature_id"] = json!("wolf-2");
+    far_wolf["arguments"]["name"] = json!("Far Wolf");
+    let scenario = json!({
+        "id": "measured-thunderwave",
+        "description": "The bard casts Thunderwave at two wolves; the map says which is inside.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 8, "value": 4},
+                  {"sides": 8, "value": 4}, {"sides": 20, "value": 3}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I cast Thunderwave at the wolves.",
+            "replies": [
+                wolf(),
+                far_wolf,
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [10.0, 0.0, 0.0], "beast"),
+                                                 body("wolf-2", [40.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "thunderwave", "caster": "neri", "caster_state": "neri",
+                    "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                    "somatic_component_available": true, "targets": ["wolf-2"],
+                    "spell_arguments": {"instant_area_direction": [1, 0]}})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
+                {"kind": "narration", "text": "Thunder rolls out from the bard."}
+            ],
+            "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "tool_results", "path": [4, "result", "result", "result_card", "summary"], "equals": [
+                    {"label": "Caster", "value": "Neri Vale", "emphasis": false},
+                    {"label": "Spell slots spent", "value": 1, "emphasis": false},
+                    {"label": "Slot level", "value": 1, "emphasis": false},
+                    {"label": "Slots remaining", "value": 1, "emphasis": false},
+                    {"label": "Damage dice", "value": [4, 4], "emphasis": false, "equation":
+                        {"die_sides": 8, "roll": 8, "modifier": 0, "total": 8, "rolls": [4, 4]}},
+                    {"label": "Damage rolled", "value": 8, "emphasis": false},
+                    {"label": "Wolf", "value": "Save failure; damage 8", "emphasis": false}]}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Shatter in a fight finds its creatures on the map: the 10-ft sphere at the chosen point holds
+/// the near wolf, not the far one the GM named.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn shatter_in_a_fight_finds_its_creatures_on_the_map() {
+    let (mut bard, mut bard_state) = rift_member(0, "neri", Some("companion"));
+    bard["data"]["spellcasting_grants"][0]["spells"].as_array_mut().unwrap().push(json!("shatter"));
+    bard["data"]["classes"][0]["level"] = json!(3);
+    bard["data"]["level"] = json!(3);
+    bard_state["prepared_spells"].as_array_mut().unwrap().push(json!("shatter"));
+    bard_state["resources"]["spell_slot_2"] = json!(1);
+    bard_state["resource_maxima"]["spell_slot_2"] = json!(1);
+    let mut far_wolf = wolf();
+    far_wolf["arguments"]["creature_id"] = json!("wolf-2");
+    far_wolf["arguments"]["name"] = json!("Far Wolf");
+    let scenario = json!({
+        "id": "measured-shatter",
+        "description": "The bard casts Shatter between two wolves; the map says which is inside.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 8, "value": 4},
+                  {"sides": 8, "value": 4}, {"sides": 8, "value": 4}, {"sides": 20, "value": 3}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I cast Shatter on the wolves.",
+            "replies": [
+                wolf(),
+                far_wolf,
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast"),
+                                                 body("wolf-2", [50.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "shatter", "caster": "neri", "caster_state": "neri",
+                    "slot_resource": "spell_slot_2", "verbal_component_available": true,
+                    "somatic_component_available": true, "material_component_available": true,
+                    "material_item_ids": ["lute"], "targets": ["wolf-2"],
+                    "spell_arguments": {"environment_origin": [30, 0, 3]}})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
+                {"kind": "narration", "text": "A ringing crack splits the air."}
+            ],
+            "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "tool_results", "path": [4, "result", "result", "result_card", "summary"], "equals": [
+                    {"label": "Caster", "value": "Neri Vale", "emphasis": false},
+                    {"label": "Spell slots spent", "value": 1, "emphasis": false},
+                    {"label": "Slot level", "value": 2, "emphasis": false},
+                    {"label": "Slots remaining", "value": 0, "emphasis": false},
+                    {"label": "Damage dice", "value": [4, 4, 4], "emphasis": false, "equation":
+                        {"die_sides": 8, "roll": 12, "modifier": 0, "total": 12, "rolls": [4, 4, 4]}},
+                    {"label": "Damage rolled", "value": 12, "emphasis": false},
+                    {"label": "Material used", "value": "lute (retained)", "emphasis": false},
+                    {"label": "Wolf", "value": "Save failure; damage 11", "emphasis": false}]}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

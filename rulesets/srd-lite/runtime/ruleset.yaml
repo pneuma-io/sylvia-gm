@@ -68109,7 +68109,8 @@ tools:
           field: _instant_cast_origin_distance
           value: _flame_dispatch_origin_distance
     - condition: combat.encounter_active == true and (spell == 'acid_splash' or spell == 'burning_hands'
-        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt')
+        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt' or spell == 'thunderwave'
+        or spell == 'cone_of_cold' or spell == 'shatter' or spell == 'freezing_sphere' or spell == 'vitriolic_sphere')
       on_true:
       - call: qualify_srd_lite_instant_combat_area
         params:
@@ -74501,7 +74502,8 @@ tools:
           field: _instant_cast_origin_distance
           value: origin_distance
     - condition: combat.encounter_active == true and (spell == 'acid_splash' or spell == 'burning_hands'
-        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt')
+        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt' or spell == 'thunderwave'
+        or spell == 'cone_of_cold' or spell == 'shatter' or spell == 'freezing_sphere' or spell == 'vitriolic_sphere')
       on_true:
       - call: qualify_srd_lite_instant_combat_area
         params:
@@ -100725,7 +100727,8 @@ tools:
           field: _instant_cast_origin_distance
           value: _flame_dispatch_origin_distance
     - condition: combat.encounter_active == true and (spell == 'acid_splash' or spell == 'burning_hands'
-        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt')
+        or spell == 'circle_of_death' or spell == 'fireball' or spell == 'lightning_bolt' or spell == 'thunderwave'
+        or spell == 'cone_of_cold' or spell == 'shatter' or spell == 'freezing_sphere' or spell == 'vitriolic_sphere')
       on_true:
       - call: qualify_srd_lite_instant_combat_area
         params:
@@ -347664,7 +347667,8 @@ tools:
       store_as: _info_snapshot
     - require:
         condition: spell == 'acid_splash' or spell == 'burning_hands' or spell == 'circle_of_death' or
-          spell == 'fireball' or spell == 'lightning_bolt'
+          spell == 'fireball' or spell == 'lightning_bolt' or spell == 'thunderwave' or spell == 'cone_of_cold'
+          or spell == 'shatter' or spell == 'freezing_sphere' or spell == 'vitriolic_sphere'
         error: Use this owner for the selected immediate area spells.
     - set:
         field: _instant_profile
@@ -347672,11 +347676,20 @@ tools:
     - require:
         condition: _instant_profile.family == 'instantaneous_area_save_damage'
         error: Use the approved immediate area profile.
-    - condition: spell == 'burning_hands' or spell == 'lightning_bolt'
+    - condition: spell == 'burning_hands' or spell == 'lightning_bolt' or spell == 'thunderwave' or spell
+        == 'cone_of_cold'
       on_true:
       - set:
           field: _instant_rectangle
-          value: spell == 'lightning_bolt'
+          value: spell == 'lightning_bolt' or spell == 'thunderwave'
+      - set:
+          field: _instant_height
+          value: instant_area_height
+      - condition: spell == 'thunderwave'
+        on_true:
+        - set:
+            field: _instant_height
+            value: _instant_profile.area_size_feet
       - call: collect_srd_cone_creature_targets
         params:
           source_state: '{_caster_state_id}'
@@ -347686,7 +347699,7 @@ tools:
           direction: '{instant_area_direction}'
           rectangular: '{_instant_rectangle}'
           up: '{instant_area_up}'
-          height_feet: '{instant_area_height}'
+          height_feet: '{_instant_height}'
           include_origin: '{instant_area_include_origin}'
         export_context:
           _srd_cone_targets: _srd_cone_targets

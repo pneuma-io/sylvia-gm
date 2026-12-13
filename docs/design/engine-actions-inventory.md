@@ -29,7 +29,7 @@ Inputs the host fills are counted, not listed.
 |---|---|
 | theatre of the mind only | 238 |
 | derived when saved | 16 |
-| always (caller) | 2758 |
+| always (caller) | 2779 |
 | always (GM rules) | 698 |
 
 ## Tools
@@ -4105,7 +4105,7 @@ Inputs the host fills are counted, not listed.
 | cloud_of_daggers | – | – | `environment_origin` (C1), `known_area` (C1) | – |
 | command | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3) |
 | commune | – | – | `all_targets_willing` (C1), `message_words` (C1) | `material_component_available` (A3) |
-| cone_of_cold | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| cone_of_cold | `witness_state_ids` (S3) | – | `instant_area_apex` (C1), `instant_area_direction` (C1), `instant_area_include_origin` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | contact_other_plane | – | – | `all_targets_willing` (C1), `message_words` (C1) | `spellbook_readable` (A3) |
 | counterspell | – | – | `reaction_trigger_id` (C1) | – |
 | cure_wounds | – | – | – | – |
@@ -4133,7 +4133,7 @@ Inputs the host fills are counted, not listed.
 | fog_cloud | – | – | `environment_origin` (C1), `known_area` (C1) | – |
 | foresight | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
 | freedom_of_movement | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
-| freezing_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| freezing_sphere | `witness_state_ids` (S3) | – | `environment_origin` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | geas | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3), `geas_suicidal` (A3) |
 | greater_restoration | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
 | guardian_of_faith | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `force_id` (C1) | – |
@@ -4177,7 +4177,7 @@ Inputs the host fills are counted, not listed.
 | revivify | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
 | sacred_flame | `witness_state_ids` (S3) | – | `attack_targets` (C1), `object_target_id` (C1) | – |
 | scorching_ray | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1) | – |
-| shatter | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| shatter | `witness_state_ids` (S3) | – | `environment_origin` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | shield | – | – | `reaction_trigger_id` (C1) | – |
 | shield_of_faith | – | – | – | `material_component_available` (A3) |
 | shillelagh | – | – | `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
@@ -4193,11 +4193,11 @@ Inputs the host fills are counted, not listed.
 | summon_dragon | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `selected_damage_type` (C1), `summon_id` (C1) | `material_component_available` (A3) |
 | sunburst | `caster_can_see_origin` (S1), `witness_state_ids` (S3) | – | `sunburst_origin` (C1), `sunburst_plane` (C1) | `material_component_available` (A3) |
 | thaumaturgy | `minor_same_plane` (S7) | – | `minor_color` (C1), `minor_cube_face` (C1), `minor_description` (C1), `minor_earth_material` (C1), `minor_earth_mode` (C1), `minor_form_id` (C1), `minor_mode` (C1), `minor_object_id` (C1), `minor_operation` (C1), `minor_output_id` (C1), `minor_point` (C1), `minor_retire_source_id` (C1), `minor_scent` (C1), `minor_water_mode` (C1) | – |
-| thunderwave | `witness_state_ids` (S3) | – | – | – |
+| thunderwave | `witness_state_ids` (S3) | – | `instant_area_apex` (C1), `instant_area_direction` (C1), `known_area` (C1) | – |
 | tree_stride | – | – | `all_targets_willing` (C1) | – |
 | true_strike | – | – | `minor_elementals_damage_type` (C1), `true_strike_attack_mode` (C1), `true_strike_damage_choice` (C1), `true_strike_two_handed` (C1), `true_strike_weapon` (C1) | `material_component_available` (A3) |
 | vicious_mockery | `witness_state_ids` (S3) | – | `attack_targets` (C1), `object_target_id` (C1) | – |
-| vitriolic_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| vitriolic_sphere | `witness_state_ids` (S3) | – | `environment_origin` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | wall_of_fire | – | – | `environment_fire_ring_diameter` (C1), `environment_fire_wall_length` (C1), `environment_fire_wall_shape` (C1), `environment_fire_wall_side` (C1), `environment_origin` (C1), `environment_wall_axis` (C1) | `material_component_available` (A3) |
 | wall_of_stone | – | – | `solid_wall_axis` (C1), `solid_wall_origin` (C1) | `material_component_available` (A3) |
 | web | – | – | `environment_origin` (C1), `environment_web_anchor_ids` (C1), `environment_web_layer` (C1), `known_area` (C1) | `material_component_available` (A3) |
@@ -4229,7 +4229,7 @@ Inputs the host fills are counted, not listed.
 | cloud_of_daggers | – | – | `environment_origin` (C1), `known_area` (C1) | – |
 | command | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3) |
 | commune | – | – | `all_targets_willing` (C1), `message_words` (C1) | `material_component_available` (A3) |
-| cone_of_cold | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| cone_of_cold | `witness_state_ids` (S3) | – | `instant_area_apex` (C1), `instant_area_direction` (C1), `instant_area_include_origin` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | contact_other_plane | – | – | `all_targets_willing` (C1), `divination_contact_target` (C1), `message_words` (C1) | `spellbook_readable` (A3) |
 | counterspell | – | – | `reaction_trigger_id` (C1) | – |
 | cure_wounds | – | – | – | – |
@@ -4257,7 +4257,7 @@ Inputs the host fills are counted, not listed.
 | fog_cloud | – | – | `environment_origin` (C1), `known_area` (C1) | – |
 | foresight | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
 | freedom_of_movement | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
-| freezing_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| freezing_sphere | `witness_state_ids` (S3) | – | `environment_origin` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | geas | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3), `geas_suicidal` (A3) |
 | greater_restoration | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
 | guardian_of_faith | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `force_id` (C1) | – |
@@ -4301,7 +4301,7 @@ Inputs the host fills are counted, not listed.
 | revivify | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
 | sacred_flame | `witness_state_ids` (S3) | – | `attack_targets` (C1), `object_target_id` (C1) | – |
 | scorching_ray | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1) | – |
-| shatter | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| shatter | `witness_state_ids` (S3) | – | `environment_origin` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | shield | – | – | `reaction_trigger_id` (C1) | – |
 | shield_of_faith | – | – | – | `material_component_available` (A3) |
 | shillelagh | – | – | `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
@@ -4317,11 +4317,11 @@ Inputs the host fills are counted, not listed.
 | summon_dragon | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `selected_damage_type` (C1), `summon_id` (C1) | `material_component_available` (A3) |
 | sunburst | `caster_can_see_origin` (S1), `witness_state_ids` (S3) | – | `sunburst_origin` (C1), `sunburst_plane` (C1) | `material_component_available` (A3) |
 | thaumaturgy | `minor_same_plane` (S7) | – | `minor_color` (C1), `minor_cube_face` (C1), `minor_description` (C1), `minor_earth_material` (C1), `minor_earth_mode` (C1), `minor_form_id` (C1), `minor_mode` (C1), `minor_object_id` (C1), `minor_operation` (C1), `minor_output_id` (C1), `minor_point` (C1), `minor_retire_source_id` (C1), `minor_scent` (C1), `minor_water_mode` (C1) | – |
-| thunderwave | `witness_state_ids` (S3) | – | – | – |
+| thunderwave | `witness_state_ids` (S3) | – | `instant_area_apex` (C1), `instant_area_direction` (C1) | – |
 | tree_stride | – | – | `all_targets_willing` (C1) | – |
 | true_strike | – | – | `minor_elementals_damage_type` (C1), `true_strike_attack_mode` (C1), `true_strike_damage_choice` (C1), `true_strike_two_handed` (C1), `true_strike_weapon` (C1) | `material_component_available` (A3) |
 | vicious_mockery | `witness_state_ids` (S3) | – | `attack_targets` (C1), `object_target_id` (C1) | – |
-| vitriolic_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
+| vitriolic_sphere | `witness_state_ids` (S3) | – | `environment_origin` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | wall_of_fire | – | – | `environment_fire_ring_diameter` (C1), `environment_fire_wall_length` (C1), `environment_fire_wall_shape` (C1), `environment_fire_wall_side` (C1), `environment_origin` (C1), `environment_wall_axis` (C1) | `material_component_available` (A3) |
 | wall_of_stone | – | – | `solid_wall_axis` (C1), `solid_wall_origin` (C1) | `material_component_available` (A3) |
 | web | – | – | `environment_origin` (C1), `environment_web_anchor_ids` (C1), `environment_web_layer` (C1), `known_area` (C1) | `material_component_available` (A3) |

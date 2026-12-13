@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "815a7de27f6cf6be0b46d01c6965c714328bd8acf18f9f5fb5adfdc20fecb98b",
+  "content_sha256": "87c4ebe8c589899153b77b478a37a7c5579a18bb95b0f845ce590aa4e47da594",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14721370,
+      "bytes": 14722274,
       "path": "runtime/ruleset.yaml",
-      "sha256": "4c60c9e36b673a66d50d5fef958a0a214c77f4e5daa5c42b9d78166a8112a86f"
+      "sha256": "b9d4725b78872934bdfe823f649f9885c8de48e1deeaa9441ec61e63eee8cacd"
     },
     {
       "bytes": 59661,
@@ -27044,6 +27044,10 @@
               "message_words"
             ],
             "cone_of_cold": [
+              "instant_area_apex",
+              "instant_area_direction",
+              "instant_area_include_origin",
+              "known_area",
               "material_component_available",
               "thunderwave_unsecured_objects",
               "witness_state_ids"
@@ -27199,6 +27203,8 @@
               "target_willing"
             ],
             "freezing_sphere": [
+              "environment_origin",
+              "known_area",
               "material_component_available",
               "thunderwave_unsecured_objects",
               "witness_state_ids"
@@ -27437,6 +27443,8 @@
               "witness_state_ids"
             ],
             "shatter": [
+              "environment_origin",
+              "known_area",
               "material_component_available",
               "thunderwave_unsecured_objects",
               "witness_state_ids"
@@ -27547,6 +27555,9 @@
               "minor_water_mode"
             ],
             "thunderwave": [
+              "instant_area_apex",
+              "instant_area_direction",
+              "known_area",
               "witness_state_ids"
             ],
             "tree_stride": [
@@ -27566,6 +27577,8 @@
               "witness_state_ids"
             ],
             "vitriolic_sphere": [
+              "environment_origin",
+              "known_area",
               "material_component_available",
               "thunderwave_unsecured_objects",
               "witness_state_ids"
@@ -37260,6 +37273,9 @@
               "message_words"
             ],
             "cone_of_cold": [
+              "instant_area_apex",
+              "instant_area_direction",
+              "instant_area_include_origin",
               "material_component_available",
               "thunderwave_unsecured_objects",
               "witness_state_ids"
@@ -37412,6 +37428,7 @@
               "target_willing"
             ],
             "freezing_sphere": [
+              "environment_origin",
               "material_component_available",
               "thunderwave_unsecured_objects",
               "witness_state_ids"
@@ -37646,6 +37663,7 @@
               "witness_state_ids"
             ],
             "shatter": [
+              "environment_origin",
               "material_component_available",
               "thunderwave_unsecured_objects",
               "witness_state_ids"
@@ -37755,6 +37773,8 @@
               "minor_water_mode"
             ],
             "thunderwave": [
+              "instant_area_apex",
+              "instant_area_direction",
               "witness_state_ids"
             ],
             "tree_stride": [
@@ -37774,6 +37794,7 @@
               "witness_state_ids"
             ],
             "vitriolic_sphere": [
+              "environment_origin",
               "material_component_available",
               "thunderwave_unsecured_objects",
               "witness_state_ids"
