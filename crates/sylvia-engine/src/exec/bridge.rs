@@ -116,6 +116,11 @@ pub trait StateBridge {
     fn record_shot_effect(&mut self, _request: &Value) -> Result<(), ExecError> {
         Ok(())
     }
+    /// Records a `play_effect` step with the published fields its params read; a bridge without
+    /// a spatial part ignores it.
+    fn record_effect(&mut self, _request: &Value, _params: &[(String, String)]) -> Result<(), ExecError> {
+        Ok(())
+    }
 }
 
 /// Mappings to dicts with text keys, sequences to lists, the rest as is. Dice results stay
@@ -536,6 +541,13 @@ impl StateBridge for MemoryStateBridge {
         // The scene read touches only package state, never the spatial part held aside here.
         let mut spatial = std::mem::take(&mut self.spatial);
         let result = spatial.record_shot(request, |path| self.scene_at(path));
+        self.spatial = spatial;
+        result
+    }
+
+    fn record_effect(&mut self, request: &Value, params: &[(String, String)]) -> Result<(), ExecError> {
+        let mut spatial = std::mem::take(&mut self.spatial);
+        let result = spatial.record_effect(request, params, |path| self.scene_at(path));
         self.spatial = spatial;
         result
     }

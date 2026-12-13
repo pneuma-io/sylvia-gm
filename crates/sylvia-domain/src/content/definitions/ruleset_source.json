@@ -1947,6 +1947,7 @@
       "on_false",
       "on_true",
       "params",
+      "play_effect",
       "publish",
       "random_table",
       "register_initiative_trigger",
