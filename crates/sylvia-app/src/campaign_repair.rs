@@ -15,14 +15,12 @@ use std::fs::File;
 use std::io::{Seek, Write};
 use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{json, CodedError, Json, JsonMap};
+use sylvia_base::{json, CodedError, Json};
 use sylvia_domain::package_archive::zipfile::{ZipArchive, ZipInfo, ZIP_STORED};
 use sylvia_domain::package_archive::zipfile_write::{StreamingZipWriter, ZipMember, ZipWriteError};
 use sylvia_domain::package_library::{canonical_json_bytes, validate_portable_path};
-use sylvia_store::campaign_archive::{
-    closure_index, json_bytes, CapturedRows, FORMAT_VERSION, MANIFEST_FIELDS, PRIVATE_FORMAT_VERSION,
-    PRIVATE_MEMBER_NAME, TABLES,
-};
+use sylvia_store::archive_row::{remade_manifest_bytes, ArchiveMember, ArchiveRow};
+use sylvia_store::campaign_archive::{CapturedRows, PRIVATE_MEMBER_NAME, TABLES};
 use sylvia_store::{AuthorityStore, StoreHandle};
 
 const MANIFEST: &str = "manifest.json";
@@ -111,41 +109,24 @@ fn write_file(path: &Path, data: &[u8]) -> Result<(), RepairCopyError> {
 /// The text a `*_json` column holds, as nested JSON when it is an object or array that re-encodes
 /// to exactly the same bytes. A scalar stays text: `"null"` nested would read as no value at all.
 fn nested_if_lossless(text: &str) -> Option<Json> {
-    let value = json::loads(text).ok().filter(|value| matches!(value, Json::Object(_) | Json::Array(_)))?;
+    let value = json::loads(text).ok().filter(|value| value.is_object() || value.is_array())?;
     (canonical_json_bytes(&value) == text.as_bytes()).then_some(value)
 }
 
-/// One authority line as the folder shows it: its table and the line to write. A line that is not
-/// a canonical record of a known table stays as it was and goes to the unsorted rows.
-fn folder_line(raw: &[u8]) -> (Option<&'static str>, Vec<u8>) {
-    let Some((table, row)) = std::str::from_utf8(raw).ok().and_then(|text| record_parts(text)) else {
-        return (None, raw.to_vec());
-    };
-    let record = record(table, row.clone());
-    if json_bytes(&record) != raw {
-        return (Some(table), raw.to_vec());
+/// One authority line as the folder shows it: its row, and the line to write. A line that is not
+/// a canonical record of a known table stays as it was; one that names no table goes to the
+/// unsorted rows.
+fn folder_line(raw: &[u8]) -> (Option<ArchiveRow>, Vec<u8>) {
+    let Some(row) = ArchiveRow::parse_line(raw) else { return (None, raw.to_vec()) };
+    if row.line() != raw {
+        return (Some(row), raw.to_vec());
     }
-    let mut nested = JsonMap::new();
-    for (column, value) in row {
-        let value = match &value {
-            Json::String(text) if column.ends_with("_json") => nested_if_lossless(text).unwrap_or(value),
-            _ => value,
-        };
-        nested.insert(column, value);
-    }
-    (Some(table), json_bytes(&self::record(table, nested)))
-}
-
-/// `{"table", "row"}` of a parsed line naming a known table.
-fn record_parts(text: &str) -> Option<(&'static str, JsonMap)> {
-    let Json::Object(mut item) = json::loads(text).ok()? else { return None };
-    let table = TABLES.iter().find(|table| item.get("table").and_then(Json::as_str) == Some(table.name))?;
-    let Some(Json::Object(row)) = item.shift_remove("row") else { return None };
-    Some((table.name, row))
-}
-
-fn record(table: &str, row: JsonMap) -> Json {
-    serde_json::json!({"table": table, "row": row})
+    let nested = row.clone().map_columns(|column, value| match &value {
+        Json::String(text) if column.ends_with("_json") => nested_if_lossless(text).unwrap_or(value),
+        _ => value,
+    });
+    let line = nested.line();
+    (Some(row), line)
 }
 
 /// The `package_manifest_files` columns that place a package file in the folder.
@@ -161,14 +142,6 @@ struct ManifestFileRow {
 #[derive(serde::Deserialize)]
 struct BlobRow {
     blob_sha256: String,
-}
-
-/// One `non_manifest_members` entry.
-#[derive(serde::Serialize)]
-struct Member {
-    name: String,
-    byte_count: i64,
-    sha256: String,
 }
 
 /// Export `archive` into `folder` for Builder, and the GM's private records into `private_out`.
@@ -202,12 +175,13 @@ pub fn unpack_campaign_archive(
     let mut files: Vec<ManifestFileRow> = Vec::new();
     if let Some(authority) = authority {
         for raw in authority.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
-            let (table, line) = folder_line(raw);
-            if table == Some("package_manifest_files") {
-                let row = std::str::from_utf8(raw).ok().and_then(record_parts);
-                if let Some(row) = row.and_then(|(_, row)| serde_json::from_value(row.into()).ok()) {
-                    files.push(row);
-                }
+            let (row, line) = folder_line(raw);
+            let table = row.as_ref().map(|row| row.table().name);
+            if let Some(file) = row
+                .filter(|row| row.table().name == "package_manifest_files")
+                .and_then(|row| serde_json::from_value(row.to_value()).ok())
+            {
+                files.push(file);
             }
             let target = match table {
                 Some(table) => tables.entry(table).or_default(),
@@ -246,28 +220,22 @@ fn is_hex64(text: &str) -> bool {
 
 /// One folder line as the archive holds it: nested JSON columns encoded back into their text. A
 /// line with nothing nested, or that does not parse, is kept byte for byte.
-fn archive_line(raw: &[u8]) -> (Option<(&'static str, JsonMap)>, Vec<u8>) {
-    let Some((table, row)) = std::str::from_utf8(raw).ok().and_then(record_parts) else {
-        return (None, raw.to_vec());
-    };
-    let nested = row.iter().any(|(column, value)| {
-        column.ends_with("_json") && matches!(value, Json::Object(_) | Json::Array(_))
-    });
-    if !nested {
-        return (Some((table, row)), raw.to_vec());
+fn archive_line(raw: &[u8]) -> (Option<ArchiveRow>, Vec<u8>) {
+    let Some(row) = ArchiveRow::parse_line(raw) else { return (None, raw.to_vec()) };
+    let nested =
+        |column: &str, value: &Json| column.ends_with("_json") && (value.is_object() || value.is_array());
+    if !row.columns().any(|(column, value)| nested(column, value)) {
+        return (Some(row), raw.to_vec());
     }
-    let encoded: JsonMap = row
-        .into_iter()
-        .map(|(column, value)| match value {
-            Json::Object(_) | Json::Array(_) if column.ends_with("_json") => {
-                let text = String::from_utf8(canonical_json_bytes(&value)).expect("JSON is UTF-8");
-                (column, Json::String(text))
-            }
-            other => (column, other),
-        })
-        .collect();
-    let line = json_bytes(&record(table, encoded.clone()));
-    (Some((table, encoded)), line)
+    let encoded = row.map_columns(|column, value| {
+        if nested(column, &value) {
+            Json::String(String::from_utf8(canonical_json_bytes(&value)).expect("JSON is UTF-8"))
+        } else {
+            value
+        }
+    });
+    let line = encoded.line();
+    (Some(encoded), line)
 }
 
 fn member(name: &str) -> ZipMember {
@@ -284,12 +252,16 @@ fn write_member<W: Write + Seek>(
     zip: &mut StreamingZipWriter<W>,
     name: &str,
     data: &[u8],
-    members: &mut Vec<Member>,
+    members: &mut Vec<ArchiveMember>,
 ) -> Result<(), RepairCopyError> {
     let mut writer = zip.open_member(member(name), data.len() as u64)?;
     writer.write(data)?;
     writer.close()?;
-    members.push(Member { name: name.to_owned(), byte_count: data.len() as i64, sha256: sha256_hex(data) });
+    members.push(ArchiveMember {
+        name: name.to_owned(),
+        byte_count: data.len() as i64,
+        sha256: sha256_hex(data),
+    });
     Ok(())
 }
 
@@ -342,8 +314,7 @@ pub fn pack_repair_folder(
 ) -> Result<PackedCopy, RepairCopyError> {
     let mut packed = PackedCopy { unused_files: unused_files(folder)?, ..PackedCopy::default() };
     let mut authority = Vec::new();
-    let mut rows: Vec<(&'static str, Vec<JsonMap>)> =
-        TABLES.iter().map(|table| (table.name, Vec::new())).collect();
+    let mut rows = Vec::new();
     let files = TABLES
         .iter()
         .map(|table| format!("authority/{}.jsonl", table.name))
@@ -358,14 +329,17 @@ pub fn pack_repair_folder(
         for raw in data.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
             let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
             let (parsed, line) = archive_line(raw);
-            if let Some((table, row)) = parsed {
-                rows.iter_mut().find(|(name, _)| *name == table).expect("a known table").1.push(row);
-            }
+            rows.extend(parsed);
             authority.extend_from_slice(&line);
             authority.push(b'\n');
         }
     }
-    let rows = CapturedRows(rows);
+    let blob_rows: Vec<BlobRow> = rows
+        .iter()
+        .filter(|row| row.table().name == "package_blobs")
+        .filter_map(|row| serde_json::from_value(row.to_value()).ok())
+        .collect();
+    let rows = CapturedRows::from_rows(rows);
     let source = File::open(original)?;
     let zip = ZipArchive::open_file(&source).map_err(|error| unreadable(error.message()))?;
     let blob =
@@ -374,11 +348,8 @@ pub fn pack_repair_folder(
     let mut writer = StreamingZipWriter::new(&mut output)?;
     let mut members = Vec::new();
     write_member(&mut writer, AUTHORITY, &authority, &mut members)?;
-    let mut blob_count = 0i64;
-    for row in rows.get("package_blobs") {
-        let Ok(BlobRow { blob_sha256 }) = serde_json::from_value(row.clone().into()) else { continue };
+    for BlobRow { blob_sha256 } in &blob_rows {
         let sha256 = blob_sha256.as_str();
-        blob_count += 1;
         match blob(sha256) {
             Some(info) => {
                 let data = read_member(&zip, info)?;
@@ -391,35 +362,11 @@ pub fn pack_repair_folder(
     if private {
         write_member(&mut writer, PRIVATE_MEMBER_NAME, &std::fs::read(private_records)?, &mut members)?;
     }
-    let base = match std::fs::read(folder.join(MANIFEST))
+    let base = std::fs::read(folder.join(MANIFEST))
         .ok()
         .and_then(|data| json::loads(&String::from_utf8_lossy(&data)).ok())
-    {
-        Some(Json::Object(base)) => base,
-        _ => JsonMap::new(),
-    };
-    let mut counts = JsonMap::new();
-    for (table, table_rows) in &rows.0 {
-        counts.insert((*table).into(), (table_rows.len() as i64).into());
-    }
-    let total: i64 = rows.0.iter().map(|(_, table_rows)| table_rows.len() as i64).sum();
-    let mut manifest = JsonMap::new();
-    for field in MANIFEST_FIELDS {
-        let value = match field {
-            "format_version" => Json::from(if private { PRIVATE_FORMAT_VERSION } else { FORMAT_VERSION }),
-            "authority_record_count" => Json::from(total),
-            "table_row_counts" => Json::Object(counts.clone()),
-            "blob_count" => Json::from(blob_count),
-            "closure_index" => closure_index(&rows),
-            "non_manifest_members" => serde_json::to_value(&members).expect("members serialize"),
-            other => match base.get(other) {
-                Some(value) => value.clone(),
-                None => continue,
-            },
-        };
-        manifest.insert(field.into(), value);
-    }
-    let encoded = json_bytes(&Json::Object(manifest));
+        .unwrap_or(Json::Null);
+    let encoded = remade_manifest_bytes(&base, &rows, &members);
     let mut ignored = Vec::new();
     write_member(&mut writer, MANIFEST, &encoded, &mut ignored)?;
     writer.finish()?;
