@@ -15,6 +15,8 @@ use sylvia_domain::json_read::is_set;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::Renderer;
 use sylvia_domain::panel_layout::{parse_panel_layout, PANEL_LAYOUT_BYTE_LIMIT, PANEL_LAYOUT_PATH};
+use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_BYTE_LIMIT, EFFECTS_PATH};
+use crate::effect_resolution::{resolve_action_effects, ActionResultParts};
 use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
 use sylvia_domain::DomainError;
 use sylvia_store::snapshots::DisplayQuery;
@@ -428,23 +430,37 @@ fn panels_on(
             layout = Json::Object(parse_panel_layout(&bytes, &ui)?);
         }
     }
-    let shot_effects: Vec<Json> = snapshot
+    // The Ruleset's effect looks, read only when there is a new action to show. A file that no
+    // longer parses shows that action's effects as unavailable and never blocks the panels.
+    let new_actions: Vec<_> = snapshot
         .actions
         .iter()
         .filter(|action| {
-            after.is_some_and(|after| action.resulting_revision > after)
-                && action.status == ActionStatus::Committed
-                && matches!(action.result.get("shot_effects"), Some(Json::Object(_)))
+            after.is_some_and(|after| action.resulting_revision > after) && action.status == ActionStatus::Committed
         })
-        .map(|action| {
-            let effects = action.result["shot_effects"].as_object().expect("checked");
-            serde_json::json!({
-                "action_id": action.action_id,
-                "revision": action.resulting_revision,
-                "shots": effects.get("shots").cloned().unwrap_or_else(|| Json::Array(Vec::new())),
-                "unavailable": effects.get("unavailable").cloned().unwrap_or(Json::Bool(false)),
-            })
+        .collect();
+    let mut effects_file = None;
+    if let Some(primary) = primary.filter(|_| !new_actions.is_empty()) {
+        let bytes = store.package_file_bytes(
+            primary.package_id(),
+            primary.version(),
+            primary.sha256(),
+            EFFECTS_PATH,
+            EFFECTS_BYTE_LIMIT as i64,
+        )?;
+        effects_file = bytes.and_then(|bytes| parse_effects_file(&bytes).ok());
+    }
+    let effects: Vec<Json> = new_actions
+        .iter()
+        .filter_map(|action| {
+            let parts = ActionResultParts {
+                effects: action.result.get("effects"),
+                shot_effects: action.result.get("shot_effects"),
+                result_card: action.result.get("result_card"),
+            };
+            resolve_action_effects(&action.action_id, action.resulting_revision, parts, effects_file.as_ref())
         })
+        .map(|resolved| serde_json::to_value(resolved).expect("effects serialize"))
         .collect();
     Ok(owned_payload(&serde_json::json!({
         "campaign_id": snapshot.state.campaign_id,
@@ -455,6 +471,6 @@ fn panels_on(
         "player_control": control_scope.map_or(Json::Null, Json::Object),
         "response_action": response_action,
         "surfaces": Json::Array(linked_surfaces.into_iter().map(Json::Object).collect()),
-        "shot_effects": shot_effects,
+        "effects": effects,
     }))?)
 }

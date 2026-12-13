@@ -10,7 +10,7 @@
 use crate::error::{DomainError, DomainResult, RulesetDiagnostic};
 use crate::package_library::{parse_canonical_json_bytes, JsonShapeLimits};
 use serde::de::DeserializeOwned;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::Json;
 
@@ -109,7 +109,7 @@ pub enum PaletteChoice {
     Inline(Palette),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Waveform {
     Noise,
@@ -119,7 +119,7 @@ pub enum Waveform {
     Sawtooth,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Filter {
     Lowpass,
@@ -128,18 +128,18 @@ pub enum Filter {
 }
 
 /// One layer of a synthesized sound: a waveform swept from `frequency` to `end_frequency`.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SoundLayer {
     pub waveform: Waveform,
     pub frequency: f64,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_frequency: Option<f64>,
     pub duration_ms: u32,
     pub volume: f64,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attack_ms: Option<u32>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filter: Option<Filter>,
 }
 
@@ -150,7 +150,7 @@ struct SynthesizedSound {
 }
 
 /// A sound file in the package, under `ui/sounds/`.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PackagedSound {
     pub file: String,
@@ -164,7 +164,7 @@ pub enum Sound {
 }
 
 /// The components a recipe step can use. The lasting components are in [`LastingComponent`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Component {
     Projectile,
@@ -178,7 +178,7 @@ pub enum Component {
 }
 
 /// The built-in drawings. Each component accepts its own closed list ([`Component::styles`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Style {
     Orb,

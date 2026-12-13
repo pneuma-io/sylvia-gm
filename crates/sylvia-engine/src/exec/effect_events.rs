@@ -161,7 +161,7 @@ pub struct EffectEvent {
 }
 
 /// What a committed action saves under `result.effects`.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EffectPresentation {
     pub version: u8,
     pub events: Vec<EffectEvent>,

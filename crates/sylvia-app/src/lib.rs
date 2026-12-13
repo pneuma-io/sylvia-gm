@@ -32,6 +32,7 @@ pub mod character_rules;
 mod common;
 pub mod compatible_character_copy;
 pub mod decision_scope;
+pub mod effect_resolution;
 pub mod import_repair;
 pub mod import_repair_sessions;
 pub mod initial_character_state;
