@@ -1,6 +1,6 @@
 //! Shared helpers: a work folder per test and the database state the fixtures record.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};

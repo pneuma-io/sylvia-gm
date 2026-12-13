@@ -2,7 +2,7 @@
 //! a temporary folder that is removed afterwards, and the scenario record (outcomes, file
 //! listings and their normalization) the preparation and helper generators share.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 use serde_json::{json, Value as J};
 use std::path::Path;
@@ -320,7 +320,10 @@ pub struct FaultSteps {
 
 impl FaultSteps {
     /// `{"op": "fault", "faults": [...]}`, with paths relative to the scenario's folder.
-    #[allow(unused_variables)]
+    #[cfg_attr(
+        not(feature = "fault-plan"),
+        expect(unused_variables, reason = "the arguments are read only by the fault-plan build")
+    )]
     pub fn arm(&mut self, op: &J, root: &Path) -> J {
         #[cfg(feature = "fault-plan")]
         {

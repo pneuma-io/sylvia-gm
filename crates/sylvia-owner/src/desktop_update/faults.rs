@@ -17,7 +17,10 @@ use std::path::Path;
 
 /// Before a primitive runs: the planned failure, if one matches.
 #[inline]
-#[allow(unused_variables)]
+#[cfg_attr(
+    not(feature = "fault-plan"),
+    expect(unused_variables, reason = "the arguments are read only by the fault-plan build")
+)]
 pub fn before(point: &str, source: Option<&Path>, target: &Path) -> std::io::Result<()> {
     #[cfg(feature = "fault-plan")]
     return plan::fail(point, source, target, false);
@@ -28,7 +31,10 @@ pub fn before(point: &str, source: Option<&Path>, target: &Path) -> std::io::Res
 /// After a primitive succeeded: a planned late failure (a lost acknowledgement), or a planned
 /// change to another file, if one matches.
 #[inline]
-#[allow(unused_variables)]
+#[cfg_attr(
+    not(feature = "fault-plan"),
+    expect(unused_variables, reason = "the arguments are read only by the fault-plan build")
+)]
 pub fn after(point: &str, source: Option<&Path>, target: &Path) -> std::io::Result<()> {
     #[cfg(feature = "fault-plan")]
     {
@@ -40,7 +46,10 @@ pub fn after(point: &str, source: Option<&Path>, target: &Path) -> std::io::Resu
 
 /// A volume's free space as the plan reports it (the actual value when nothing matches).
 #[inline]
-#[allow(unused_variables)]
+#[cfg_attr(
+    not(feature = "fault-plan"),
+    expect(unused_variables, reason = "the arguments are read only by the fault-plan build")
+)]
 pub fn free_space(point: &str, path: &Path, actual: u64) -> u64 {
     #[cfg(feature = "fault-plan")]
     return plan::free_space(point, path, actual);
@@ -59,7 +68,10 @@ pub fn coded(error: &std::io::Error) -> sylvia_base::CodedError {
 }
 
 /// `UpdateStore.save(identity, phase, ...)` behind the `storage.save` check, with its phase.
-#[allow(unused_variables)]
+#[cfg_attr(
+    not(feature = "fault-plan"),
+    expect(unused_variables, reason = "the arguments are read only by the fault-plan build")
+)]
 pub fn save_check(path: &Path, phase: &str) -> sylvia_base::CodedResult<()> {
     #[cfg(feature = "fault-plan")]
     let _phase = plan::Phase::set(Some(phase));
@@ -167,10 +179,10 @@ mod plan {
     static PHASE: Mutex<Option<String>> = Mutex::new(None);
 
     /// Sets the receipt phase for its checks; dropping it clears the phase.
-    pub struct Phase;
+    pub(super) struct Phase;
 
     impl Phase {
-        pub fn set(phase: Option<&str>) -> Self {
+        pub(super) fn set(phase: Option<&str>) -> Self {
             *PHASE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = phase.map(str::to_owned);
             Phase
         }
@@ -241,7 +253,7 @@ mod plan {
 
     /// A planned update error, carried inside an `io::Error` to the call site's `coded`.
     #[derive(Debug)]
-    pub struct UpdateFault {
+    pub(super) struct UpdateFault {
         pub code: String,
         pub message: String,
     }

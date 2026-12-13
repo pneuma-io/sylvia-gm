@@ -13,7 +13,7 @@
 //! The digest, per table, is the SHA-256 of its name, row count and rows sorted by their encoding
 //! (each value a type tag, an 8-byte big-endian length and its bytes).
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 use flate2::read::GzDecoder;
 use rusqlite::types::Value;

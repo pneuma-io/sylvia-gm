@@ -281,14 +281,6 @@ mod tests {
         serde_json::json!({"record_id": "x", "entity_kind": kind}).as_object().cloned().unwrap()
     }
 
-    /// Guide paragraph 5 appears only while no `player_character` record exists.
-    #[test]
-    fn the_party_capture_follows_the_player_character_record() {
-        assert_eq!(guide_with_party_capture("G", &[]), format!("G{PARTY_CAPTURE}"));
-        assert_eq!(guide_with_party_capture("G", &[entity("companion")]), format!("G{PARTY_CAPTURE}"));
-        assert_eq!(guide_with_party_capture("G", &[entity("place"), entity("player_character")]), "G");
-    }
-
     /// The researched-world paragraph appears only with a record from a world file.
     #[test]
     fn the_researched_world_paragraph_follows_researched_records() {

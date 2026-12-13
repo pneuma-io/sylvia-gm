@@ -386,9 +386,9 @@ pub(crate) async fn execute_action_in_work(
 
 /// The work a resolution holds: a player action's direct work, or ordinary campaign work.
 enum Work {
-    #[allow(dead_code)] // Held for its drop.
+    #[expect(dead_code, reason = "held for its drop")]
     Direct(sylvia_store::work::DirectActionGuard),
-    #[allow(dead_code)] // Held for its drop.
+    #[expect(dead_code, reason = "held for its drop")]
     Campaign(sylvia_store::work::CampaignWorkGuard),
 }
 
@@ -483,7 +483,10 @@ fn measured_inputs(
 
 /// The admission, the parameter checks, the mechanic and its outcome checks, on the store thread,
 /// with the tool's pending projection held for the run.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "takes each input separately; not yet grouped into a parameter struct"
+)]
 fn execute_on(
     store: &AuthorityStore,
     narration: &sylvia_store::narration::NarrationState,
@@ -871,7 +874,6 @@ pub async fn resolve_mechanics_choice(
 }
 
 /// The resumed mechanic on the store thread: any failure leaves the reservation in place.
-#[allow(clippy::too_many_arguments)]
 fn resolve_on(
     store: &AuthorityStore,
     pending: &sylvia_domain::authority::PendingMechanicsAction,

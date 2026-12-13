@@ -13,7 +13,7 @@
 //! PyAV's `AudioResampler(format="s16", layout="mono", rate=16000)` builds a filter graph in
 //! which FFmpeg inserts `aresample` with default options; this is the same libswresample with
 //! the same (default) options, fed the same groups and flushed the same way.
-#![allow(unsafe_code)]
+#![expect(unsafe_code, reason = "the platform calls this module makes through FFI")]
 
 use std::ffi::{c_int, c_uint, c_void, OsStr};
 use std::os::windows::ffi::OsStrExt;

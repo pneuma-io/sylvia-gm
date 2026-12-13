@@ -377,7 +377,7 @@ fn discover_recovery_manifest(raw: &File) -> StoreResult<(String, i64)> {
 }
 
 /// The authority lines and blobs spooled, with each table's and blob's range.
-#[allow(clippy::type_complexity)]
+#[expect(clippy::type_complexity, reason = "not yet given a named type")]
 fn stage_recovery_members(
     raw: &File,
     authority_spool: &mut File,

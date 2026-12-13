@@ -2,7 +2,7 @@
 //! from Python's `plain()` dumps, and an owner that answers each read from the recording, in
 //! order, checking the names and arguments.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 pub mod replay;
 pub mod turn_state;

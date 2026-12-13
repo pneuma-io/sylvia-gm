@@ -1,3 +1,7 @@
+#![allow(
+    dead_code,
+    reason = "release_sidecar.rs starts its own packaged owner, so not every test binary spawns this one"
+)]
 use std::time::{Duration, Instant};
 use sylvia_gm::OwnerBridge;
 
@@ -20,7 +24,6 @@ pub fn await_clean_shutdown(bridge: &OwnerBridge) {
     }
 }
 
-#[allow(dead_code)] // release_sidecar.rs starts its own packaged owner
 /// The owner these tests run against: the workspace build's (`cargo build -p sylvia-owner`).
 pub fn spawn_test_owner(database: &std::path::Path) -> Result<OwnerBridge, String> {
     OwnerBridge::spawn_rust(database)

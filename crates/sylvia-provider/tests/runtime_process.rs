@@ -674,7 +674,7 @@ fn main() {
         fake_parent();
         return;
     }
-    #[allow(unused_mut)]
+    #[cfg_attr(not(target_os = "linux"), expect(unused_mut, reason = "only Linux adds a test"))]
     let mut tests: Vec<(&str, fn())> = vec![
         ("context_windows", context_windows),
         ("environments", environments),

@@ -18,7 +18,7 @@
 //! `SYLVIA_VECTOR_DIFFS=<file>` appends every case that is neither identical nor an internal-fault
 //! pair to that file, one JSON line each, for review.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 use serde_json::{json, Value as Json};
 use std::io::Write;

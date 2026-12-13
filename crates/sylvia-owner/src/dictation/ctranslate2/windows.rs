@@ -9,7 +9,7 @@
 //! Rule 9 module, Windows only, behind the `dictation` feature. One call: `LoadLibraryExW` with
 //! the DLL's full path and `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32`;
 //! never freed.
-#![allow(unsafe_code)]
+#![expect(unsafe_code, reason = "the platform calls this module makes through FFI")]
 
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;

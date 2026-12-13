@@ -5,7 +5,7 @@
 //! turn a recorded Python literal into Sylvia's form, so a test can check that only the notation
 //! changed.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses only part of this shared module")]
 
 use serde_json::{Map, Value};
 

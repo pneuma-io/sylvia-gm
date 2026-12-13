@@ -143,7 +143,10 @@ fn identity_value(identity: Identity) -> Json {
 impl PreparedUpdate {
     /// `PreparedUpdate(data_root, live, identity, attempt, current=, target=, distribution=,
     /// verify=)`: the signed download and its retained artifacts, verified again.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     pub fn new(
         data_root: &Path,
         live: &Path,

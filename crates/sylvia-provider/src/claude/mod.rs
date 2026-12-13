@@ -602,7 +602,10 @@ impl ClaudeProvider {
 
     /// Serve the request in the kept process, a new prompt or the waiting call's
     /// answer.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     async fn continue_kept(
         &self,
         kept: &Arc<KeptProcess>,
@@ -823,7 +826,10 @@ impl ClaudeProvider {
         outcome
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     async fn fresh_step(
         &self,
         messages: &[Json],
@@ -1028,7 +1034,10 @@ impl ClaudeProvider {
     }
 
     /// Read one native reply to its end, a Sylvia tool call or a result.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     async fn run_events(
         &self,
         connection: &ClaudeConnection,
@@ -1083,7 +1092,10 @@ impl ClaudeProvider {
         co.yield_item(Ok(chunk)).await;
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes each input separately; not yet grouped into a parameter struct"
+    )]
     async fn read_reply(
         &self,
         connection: &ClaudeConnection,
