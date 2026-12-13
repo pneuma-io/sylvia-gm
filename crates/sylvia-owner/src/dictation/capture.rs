@@ -1,16 +1,13 @@
-//! Microphone capture on cpal's WASAPI host, in place of `sounddevice` (PortAudio). Windows,
-//! `dictation` feature.
+//! Microphone capture on cpal's WASAPI host. Windows, `dictation` feature.
 //!
-//! The device list is WASAPI's capture endpoints by their friendly names, the names PortAudio's
-//! WASAPI host reports too, under one host, `Windows WASAPI`, at each endpoint's mix rate. So a
-//! device's id is built as Python builds it (`device_id`), but from a different list: PortAudio
-//! also lists every device under MME, DirectSound and WDM-KS, and its indexes differ. A saved
-//! PortAudio id is matched to the same device by its identity hash: [`previous_identities`]
-//! gives the hashes the same endpoint had under MME, DirectSound and WASAPI (difference row 38).
+//! The device list is WASAPI's capture endpoints by their friendly names, under one host,
+//! `Windows WASAPI`, at each endpoint's mix rate. An id saved from the earlier PortAudio device
+//! list (which also listed every device under MME, DirectSound and WDM-KS, with other indexes) is
+//! matched to the same device by its identity hash: [`previous_identities`] gives the hashes the
+//! same endpoint had under MME, DirectSound and WASAPI.
 //!
-//! A stream opens the endpoint's own shared-mode format and is downmixed to mono here, where
-//! PortAudio asked the host for one channel; the recording's rate is the endpoint's rate, as
-//! Python's is the listed device's `default_samplerate`.
+//! A stream opens the endpoint's own shared-mode format and is downmixed to mono here; the
+//! recording's rate is the endpoint's rate.
 
 use super::{CaptureSink, DeviceRow, Flow, Raised, Sound, Stream, StreamError};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -264,7 +261,7 @@ mod tests {
 
     #[test]
     fn previous_identities_are_portaudios_ids_for_the_same_endpoint() {
-        // `_device_id`'s hash for a device PortAudio listed under MME, DirectSound and WASAPI.
+        // The id hash of a device PortAudio listed under MME, DirectSound and WASAPI.
         let name = "Microphone (Example USB Audio)";
         let python = |host: &str, rate: &str| {
             let digest = hex::encode(Sha256::digest(format!("{host}\n{name}\n{rate}").as_bytes()));

@@ -1,6 +1,6 @@
-//! Paired runs for sessions and messages, part 1 (`tests/vectors/sessions`, written by
-//! `generate_session_runs.py`): from Python's starting database, the Rust store runs each run's
-//! operations and must give Python's outcomes and a database that dumps the same.
+//! Recorded runs for sessions and messages, part 1 (`tests/vectors/sessions`): from each run's
+//! recorded starting database, the store runs the operations and must give the recorded outcomes
+//! and a database that dumps the same.
 
 mod common;
 
@@ -134,7 +134,7 @@ fn check(label: &str, got: StoreResult<Json>, want: &Json) {
                 panic!("{label}: Rust fault {error:?}, Python {want}")
             };
             assert_eq!(coded.error_type, kind.as_str(), "{label}: type");
-            // Python's ValueError carries no code; its owner replies `command_rejected`.
+            // A value refusal carries no code; the owner replies `command_rejected`.
             let code = want["code"].as_str().unwrap_or("command_rejected");
             assert_eq!(coded.code, code, "{label}: code");
             assert_eq!(coded.message, want["message"].as_str().unwrap(), "{label}: message");

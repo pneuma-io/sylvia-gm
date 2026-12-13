@@ -1,5 +1,5 @@
-//! Databases the Python store made, opened by the Rust store: each must reach exactly the
-//! state, or the refusal, that `tests/vectors/schema_fixtures.json` records for Python.
+//! Databases 0.4.1 made, opened by the store: each must reach exactly the state, or the refusal,
+//! that `tests/vectors/schema_fixtures.json` records.
 
 mod common;
 
@@ -18,7 +18,7 @@ fn fixture_bytes(name: &str) -> Vec<u8> {
     bytes
 }
 
-/// Python's recorded outcome against what Rust did, with the full schema on a mismatch.
+/// The recorded outcome against the store's, with the full schema on a mismatch.
 fn compare(label: &str, expected: &Json, folder: &Path, result: StoreResult<()>, schemas: &Json) {
     match (expected.get("error"), result) {
         (Some(error), Err(got)) => {
@@ -114,9 +114,9 @@ fn written_by(bytes: &[u8]) -> u32 {
 
 #[test]
 fn databases_written_by_linux_python_sqlite_3_45_1_open_with_the_bundled_library() {
-    // The Linux reference environment (Ubuntu 24.04's CPython 3.12.3) ships SQLite 3.45.1; the
-    // Rust build bundles 3.54.1. These two fixtures were made on Linux by the same generator,
-    // and must reach the same states as Python recorded for the Windows-made ones.
+    // The Linux reference environment (Ubuntu 24.04) ships SQLite 3.45.1; the build bundles
+    // 3.54.1. These two fixtures were made on Linux by the same generator,
+    // and must reach the same states as recorded for the Windows-made ones.
     assert_eq!(written_by(&fixture_bytes("v3")), 3_049_001, "Windows fixtures are 3.49.1");
     let record = common::read_json("tests/vectors/schema_fixtures.json");
     let schemas = &record["schemas"];

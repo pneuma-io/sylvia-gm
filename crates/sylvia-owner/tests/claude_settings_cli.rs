@@ -1,9 +1,8 @@
-//! `sylvia-gm-owner claude-settings` against Python's `claude_settings.main()`
-//! (`tests/vectors/generate_claude_settings_cli_vectors.py`, one vector file per platform): each
+//! `sylvia-gm-owner claude-settings` against the recorded vectors (one file per platform): each
 //! case runs the built owner in a fresh work folder that is also its home and profile, offline,
 //! and compares the exit code and the exact bytes of stdout and stderr. The cases cover the
 //! usage and help, every option, prefixes and their ambiguity, `--option=value`, the order
-//! errors are found in, Python's `int()`, the `-h` forms, unrecognized words, the `--config`
+//! errors are found in, integer parsing, the `-h` forms, unrecognized words, the `--config`
 //! name check, and the actions refused before Sylvia's copy is installed.
 
 use std::path::Path;

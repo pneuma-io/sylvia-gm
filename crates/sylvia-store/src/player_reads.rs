@@ -1,6 +1,6 @@
-//! Reads behind a GM response's saved player actions, from `sqlite_authority.py`:
-//! `campaign_session_contexts`, `response_window_actions` and `player_action_markers`. All three
-//! read through a read-only connection, as Python's do.
+//! Reads behind a GM response's saved player actions: the campaign's session contexts, the
+//! actions in a response window, and the player action markers. All three read through a
+//! read-only connection.
 
 use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
@@ -12,15 +12,14 @@ use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::session::SessionContext;
 
-/// `json.dumps(values)` of a list of strings, Python's default spacing and escaping.
+/// A list of strings as JSON text in the default form (`", "` separators, ASCII escapes).
 fn json_list(values: &[&str]) -> String {
     json::dumps(&Json::Array(values.iter().map(|value| Json::from(*value)).collect()), Dump::DEFAULT)
 }
 
 impl AuthorityStore {
-    /// `campaign_session_contexts(campaign_id, evidence_kinds=...)`: every session of the
-    /// campaign with its messages, or, when `evidence_kinds` is given, only its evidence messages
-    /// of those kinds.
+    /// Every session of the campaign with its messages, or, when `evidence_kinds` is given, only
+    /// its evidence messages of those kinds.
     pub fn campaign_session_contexts(
         &self,
         campaign_id: &str,
@@ -76,8 +75,8 @@ impl AuthorityStore {
         Ok(contexts)
     }
 
-    /// `response_window_actions(campaign_id, response_attempts=..., through=...)`: the actions
-    /// since the last ordinary TALK at the cursor, a TALK of a response attempt not counting.
+    /// The actions since the last ordinary TALK at the cursor, a TALK of a response attempt not
+    /// counting.
     pub fn response_window_actions(
         &self,
         campaign_id: &str,
@@ -102,8 +101,8 @@ impl AuthorityStore {
         rows.iter().map(|row| stored_text(&row[0])).collect::<StoreResult<_>>()
     }
 
-    /// `player_action_markers(campaign_id, action_ids, marker_kind)`: each selected action's
-    /// identity, turn, status and saved origin marker (its last of `marker_kind`), in commit order.
+    /// Each selected action's identity, turn, status and saved origin marker (its last of
+    /// `marker_kind`), in commit order.
     pub fn player_action_markers(
         &self,
         campaign_id: &str,
@@ -145,9 +144,8 @@ impl AuthorityStore {
 }
 
 impl AuthorityStore {
-    /// `current_campaign_entities(campaign_id)`: each entity record's latest active version, for
-    /// panels (not the action or audit history). A predecessor before migration 9 has none, and
-    /// reading a panel never migrates it.
+    /// Each entity record's latest active version, for panels (not the action or audit history). A
+    /// predecessor before migration 9 has none, and reading a panel never migrates it.
     pub fn current_campaign_entities(&self, campaign_id: &str) -> StoreResult<Vec<JsonMap>> {
         let connection = self.connect()?;
         let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;

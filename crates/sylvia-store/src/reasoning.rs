@@ -1,22 +1,17 @@
-//! Private provider records, kept apart from ordinary session messages, from
-//! `sqlite_reasoning.py`: `append_record`, `finish_attempt`, `inspection_index`, `read_thinking`,
-//! `read_continuation` and `read_actor_context`, with the store's `provider_continuation` and
-//! `actor_context`. The table itself (`MIGRATION_11_SQL`) is in [`crate::schema`].
+//! Private provider records, kept apart from ordinary session messages: appending one, finishing
+//! an attempt, the inspection index, thinking, continuations and actor context. The table itself
+//! (migration 11) is in [`crate::schema`].
 //!
 //! Each function runs on the caller's connection, inside the caller's transaction where it
-//! writes, as Python's do.
+//! writes.
 
 use crate::authority_store::AuthorityStore;
-use crate::error::{authority_coded, json_error, StoreError, StoreResult};
+use crate::error::{authority_coded, command_rejected, json_error, StoreError, StoreResult};
 use crate::rows::{named_rows, stored_text};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use sylvia_base::json;
 use sylvia_base::{Json, JsonMap};
-
-fn rejected(message: &str) -> StoreError {
-    crate::error::rejected(message, "command_rejected")
-}
 
 /// One private provider record's identity and content, as `append_record` takes it.
 #[derive(Debug, Clone, Copy)]
@@ -33,8 +28,8 @@ pub struct PrivateRecord<'a> {
     pub payload: &'a str,
 }
 
-/// `append_record(connection, ...)`: retain exact ingress data once. A replay with the same data
-/// is accepted; a conflicting replay never replaces private content.
+/// Retain exact ingress data once. A replay with the same data is accepted; a conflicting replay
+/// never replaces private content.
 pub fn append_record(connection: &Connection, record: &PrivateRecord<'_>) -> StoreResult<()> {
     let texts = [
         record.session_id,
@@ -50,12 +45,12 @@ pub fn append_record(connection: &Connection, record: &PrivateRecord<'_>) -> Sto
         || !matches!(record.kind, "thinking" | "continuation")
         || record.payload.is_empty()
     {
-        return Err(rejected("Invalid private provider record"));
+        return Err(command_rejected("Invalid private provider record"));
     }
     if record.kind == "continuation" {
-        // `json.loads(payload)`: a `ValueError` or a non-object is refused.
+        // Text that does not decode, or a non-object, is refused.
         if !matches!(json::loads(record.payload), Ok(Json::Object(_))) {
-            return Err(rejected("Invalid native continuation record"));
+            return Err(command_rejected("Invalid native continuation record"));
         }
     }
     let exists = |table: &str| -> StoreResult<bool> {
@@ -65,7 +60,7 @@ pub fn append_record(connection: &Connection, record: &PrivateRecord<'_>) -> Sto
     let agent = exists("agent_sessions")?;
     let builder = exists("standalone_builder_chats")?;
     if agent == builder {
-        return Err(rejected("Private provider record requires one known session"));
+        return Err(command_rejected("Private provider record requires one known session"));
     }
     let values = [
         record.response_id,
@@ -105,7 +100,7 @@ pub fn append_record(connection: &Connection, record: &PrivateRecord<'_>) -> Sto
     )?
     .1;
     if !terminal.is_empty() {
-        return Err(rejected("Private provider attempt is already terminal"));
+        return Err(command_rejected("Private provider attempt is already terminal"));
     }
     let owner = |known: bool| if known { Some(record.session_id) } else { None };
     connection.execute(
@@ -131,8 +126,7 @@ pub fn append_record(connection: &Connection, record: &PrivateRecord<'_>) -> Sto
     Ok(())
 }
 
-/// `finish_attempt(connection, session_id, attempt_id, completed=...)`: the attempt's partial
-/// records made terminal. An attempt without records gains none.
+/// The attempt's partial records made terminal. An attempt without records gains none.
 pub fn finish_attempt(
     connection: &Connection,
     session_id: &str,
@@ -147,7 +141,7 @@ pub fn finish_attempt(
     Ok(())
 }
 
-/// A stored value as Python's `sqlite3` returns it, in JSON.
+/// A stored value as JSON.
 fn value_json(value: &Value) -> Json {
     match value {
         Value::Null => Json::Null,
@@ -158,8 +152,8 @@ fn value_json(value: &Value) -> Json {
     }
 }
 
-/// `inspection_index(connection, session_id)`: each thinking attempt's availability and
-/// correlation, never its text or any continuation content.
+/// Each thinking attempt's availability and correlation, never its text or any continuation
+/// content.
 pub fn inspection_index(connection: &Connection, session_id: &str) -> StoreResult<Vec<JsonMap>> {
     let rows = named_rows(
         connection,
@@ -181,8 +175,7 @@ pub fn inspection_index(connection: &Connection, session_id: &str) -> StoreResul
         .collect())
 }
 
-/// `read_thinking(connection, session_id, attempt_id, response_id)`: one response's thinking
-/// text, in order, or `None` when it has none.
+/// One response's thinking text, in order, or `None` when it has none.
 pub fn read_thinking(
     connection: &Connection,
     session_id: &str,
@@ -202,8 +195,7 @@ pub fn read_thinking(
     Ok(Some(rows.iter().map(|row| stored_text(&row[0])).collect::<StoreResult<_>>()?))
 }
 
-/// `read_continuation(connection, session_id, response_id, provider_id=..., model_id=...)`: the
-/// exact native data, only for its originating provider, model and response.
+/// The exact native data, only for its originating provider, model and response.
 pub fn read_continuation(
     connection: &Connection,
     session_id: &str,
@@ -221,12 +213,11 @@ pub fn read_continuation(
     match rows.as_slice() {
         [] => Ok(None),
         [row] => json::loads(&stored_text(&row[0])?).map(Some).map_err(json_error),
-        _ => Err(rejected("Native continuation identity is ambiguous")),
+        _ => Err(command_rejected("Native continuation identity is ambiguous")),
     }
 }
 
-/// `read_actor_context(connection, session_id, context_id, provider_id=..., model_id=...)`: one
-/// private participant's stored exchanges assembled, the last record's context carrying every
+/// One private participant's stored exchanges assembled, the last record's context carrying every
 /// record's messages.
 pub fn read_actor_context(
     connection: &Connection,
@@ -236,7 +227,7 @@ pub fn read_actor_context(
     model_id: &str,
 ) -> StoreResult<Option<JsonMap>> {
     if context_id.len() != 64 || !context_id.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')) {
-        return Err(rejected("Invalid actor context identity"));
+        return Err(command_rejected("Invalid actor context identity"));
     }
     let pattern = format!("actor-context-{context_id}-%");
     let rows = named_rows(
@@ -250,7 +241,7 @@ pub fn read_actor_context(
     if rows.is_empty() {
         return Ok(None);
     }
-    let invalid = || rejected("Actor context ownership is invalid");
+    let invalid = || command_rejected("Actor context ownership is invalid");
     let mut messages = Vec::new();
     let mut last = JsonMap::new();
     for row in &rows {
@@ -283,8 +274,8 @@ fn has_private_records(connection: &Connection) -> StoreResult<bool> {
 }
 
 impl AuthorityStore {
-    /// `append_private_provider_record(record)`: commit private ingress on its own, apart from
-    /// ordinary history and Full Audit capture, advancing the profile to schema 12 first.
+    /// Commit private ingress on its own, apart from ordinary history and Full Audit capture,
+    /// advancing the profile to schema 12 first.
     pub fn append_private_provider_record(
         &self,
         record: &sylvia_domain::provider_records::ProviderPrivateRecord,
@@ -317,8 +308,7 @@ impl AuthorityStore {
         result
     }
 
-    /// `finish_private_provider_attempt(session_id, attempt_id, completed=...)`: the attempt's
-    /// partial records made terminal; nothing before schema 11.
+    /// The attempt's partial records made terminal; nothing before schema 11.
     pub fn finish_private_provider_attempt(
         &self,
         session_id: &str,
@@ -341,8 +331,8 @@ impl AuthorityStore {
         result
     }
 
-    /// `inspect_provider_thinking(session_id, attempt_id, response_id)`: one deliberately
-    /// selected response's readable thinking, never native bytes; nothing before schema 11.
+    /// One deliberately selected response's readable thinking, never native bytes; nothing before
+    /// schema 11.
     pub fn inspect_provider_thinking(
         &self,
         session_id: &str,
@@ -356,7 +346,6 @@ impl AuthorityStore {
         read_thinking(&connection, session_id, attempt_id, response_id)
     }
 
-    /// `provider_continuation(session_id, response_id, provider_id=..., model_id=...)`.
     pub fn provider_continuation(
         &self,
         session_id: &str,
@@ -371,7 +360,6 @@ impl AuthorityStore {
         read_continuation(&connection, session_id, response_id, provider_id, model_id)
     }
 
-    /// `actor_context(session_id, context_id, provider_id=..., model_id=...)`.
     pub fn actor_context(
         &self,
         session_id: &str,
@@ -386,7 +374,7 @@ impl AuthorityStore {
         read_actor_context(&connection, session_id, context_id, provider_id, model_id)
     }
 
-    /// `current_package_lock(campaign_id)`: the campaign's current lock record.
+    /// The campaign's current lock record.
     pub fn current_package_lock(
         &self,
         campaign_id: &str,

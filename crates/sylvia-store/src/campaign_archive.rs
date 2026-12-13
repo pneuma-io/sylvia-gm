@@ -1,33 +1,24 @@
-//! The frozen portable campaign archive ABI from `campaign_archive.py` that the store's verifiers
+//! The frozen portable campaign archive format that the store's verifiers
 //! and the export share: the format identity, the portable table projection and its schema-claim
 //! hash (`authority_columns`, `source_authority_schema_claim_sha256`), and the migration
 //! provenance a portable archive records (`validate_migration_provenance`, with its expected
 //! lineages).
 //!
-//! The tables were written once from Python's `TABLES_IN_ORDER`, `TABLE_COLUMNS` and
-//! `TABLE_KEYS`; `tests/campaign_archive.rs` checks them, every schema claim and the lineages
-//! against Python's values.
+//! The tables are frozen: `tests/campaign_archive.rs` checks them, every schema claim and the
+//! lineages against the values 0.4.1 recorded.
 
 use crate::error::{StoreError, StoreResult};
 use crate::json_text::json_int;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
-/// `FORMAT_ID`.
 pub const FORMAT_ID: &str = "sylvia-gm-campaign-export";
-/// `FORMAT_VERSION`.
 pub const FORMAT_VERSION: i64 = 1;
-/// `PRODUCT_ID`.
 pub const PRODUCT_ID: &str = "sylvia-gm";
-/// `PRODUCT_GENERATION`.
 pub const PRODUCT_GENERATION: &str = "alpha";
-/// `PREDECESSOR_SOURCE_AUTHORITY_SCHEMA_VERSION`.
 pub const PREDECESSOR_SOURCE_AUTHORITY_SCHEMA_VERSION: i64 = 9;
-/// `PRE_REASONING_SOURCE_AUTHORITY_SCHEMA_VERSION`.
 pub const PRE_REASONING_SOURCE_AUTHORITY_SCHEMA_VERSION: i64 = 10;
-/// `PRE_EFFORT_SOURCE_AUTHORITY_SCHEMA_VERSION`.
 pub const PRE_EFFORT_SOURCE_AUTHORITY_SCHEMA_VERSION: i64 = 11;
-/// `SOURCE_AUTHORITY_SCHEMA_VERSION`.
 pub const SOURCE_AUTHORITY_SCHEMA_VERSION: i64 = 12;
 /// Every source schema an archive may claim.
 pub const SOURCE_AUTHORITY_SCHEMA_VERSIONS: [i64; 4] = [
@@ -544,17 +535,13 @@ pub const TABLES: &[ArchiveTable] = &[
     },
 ];
 
-/// `MIGRATION_PROVENANCE_FIELDS`.
 pub const MIGRATION_PROVENANCE_FIELDS: [&str; 2] = ["schema_migrations", "schema_extensions"];
-/// `SCHEMA_MIGRATION_FIELDS`.
 pub const SCHEMA_MIGRATION_FIELDS: [&str; 3] = ["version", "applied_name", "sql_sha256"];
-/// `SCHEMA_EXTENSION_FIELDS`.
 pub const SCHEMA_EXTENSION_FIELDS: [&str; 4] =
     ["extension_name", "extension_sha256", "predecessor_migration_name", "predecessor_sql_sha256"];
 
-/// `EXPECTED_SCHEMA_MIGRATION_PROVENANCE`: migrations 1 to 12 as a schema-12 archive records them.
-/// The predecessor (schema 9) lineage is the first nine, the pre-reasoning (10) the first ten and
-/// the pre-effort (11) the first eleven.
+/// Migrations 1 to 12 as a schema-12 archive records them. The predecessor (schema 9) lineage is
+/// the first nine, the pre-reasoning (10) the first ten and the pre-effort (11) the first eleven.
 pub const EXPECTED_SCHEMA_MIGRATION_PROVENANCE: [(i64, &str, &str); 12] = [
     (1, "f1_neutral_authority", "6c416e59e5d38a3018845a8cb320b24e3bff74a169377735db048c01d4bff8d1"),
     (2, "f2_provisional_event_protocol", "71e1c58545c1f8ce9f8bca24810987648a35c4779bbcdeecff947c8181b1b193"),
@@ -596,7 +583,6 @@ pub const EXPECTED_SCHEMA_EXTENSION_PROVENANCE: [(&str, &str, &str, &str); 3] = 
     ),
 ];
 
-/// `PURGE_SCHEMA_EXTENSION_PROVENANCE`.
 pub const PURGE_SCHEMA_EXTENSION_PROVENANCE: (&str, &str, &str, &str) = (
     "f5_campaign_purge_v1",
     "1de84ac0fe9870ee106630aad69f12281322121cbc549f5f396192f0a384cd3b",
@@ -615,12 +601,11 @@ pub fn expected_migrations(source_schema_version: i64) -> &'static [(i64, &'stat
     &EXPECTED_SCHEMA_MIGRATION_PROVENANCE[..count]
 }
 
-/// `_failure(code)`: `CommandRejected("Portable campaign export is invalid", code=code)`.
 pub fn failure(code: &str) -> StoreError {
     crate::error::rejected("Portable campaign export is invalid", code)
 }
 
-/// `_json_bytes(value)`: insertion order, compact, not ASCII-escaped.
+/// Insertion order, compact, not ASCII-escaped.
 pub fn json_bytes(value: &Json) -> Vec<u8> {
     json::dump_bytes(value, Dump::CANONICAL.sorted(false))
 }
@@ -630,8 +615,7 @@ pub fn table(name: &str) -> Option<&'static ArchiveTable> {
     TABLES.iter().find(|table| table.name == name)
 }
 
-/// `authority_columns(table, source_schema_version)`: archives made before effort preferences
-/// export `agent_sessions` without its last two columns.
+/// Archives made before effort preferences export `agent_sessions` without its last two columns.
 pub fn authority_columns(table: &ArchiveTable, source_schema_version: i64) -> &'static [&'static str] {
     if table.name == "agent_sessions" && source_schema_version <= PRE_EFFORT_SOURCE_AUTHORITY_SCHEMA_VERSION {
         &table.columns[..table.columns.len() - 2]
@@ -640,8 +624,7 @@ pub fn authority_columns(table: &ArchiveTable, source_schema_version: i64) -> &'
     }
 }
 
-/// `source_authority_schema_claim_sha256(source_schema_version)`: the hash of the frozen
-/// portable projection.
+/// The hash of the frozen portable projection.
 pub fn source_authority_schema_claim_sha256(source_schema_version: i64) -> String {
     let tables: Vec<Json> = TABLES
         .iter()
@@ -667,7 +650,6 @@ pub fn source_authority_schema_claim_sha256(source_schema_version: i64) -> Strin
     sylvia_base::hash::sha256_hex(json_bytes(&Json::Object(preimage)))
 }
 
-/// `re.fullmatch(r"[a-z0-9][a-z0-9_]{0,127}", value)`.
 fn valid_provenance_name(value: &Json) -> bool {
     let Json::String(text) = value else { return false };
     let bytes = text.as_bytes();
@@ -677,7 +659,6 @@ fn valid_provenance_name(value: &Json) -> bool {
         && bytes.iter().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_')
 }
 
-/// `re.fullmatch(r"[0-9a-f]{64}", value)`.
 fn valid_sha256(value: &Json) -> bool {
     matches!(value, Json::String(text)
         if text.len() == 64 && text.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)))
@@ -695,9 +676,8 @@ fn as_int(value: &Json) -> i64 {
     json_int(value).unwrap_or(-1)
 }
 
-/// `extension_names != sorted(extension_names) or len(extension_names) != len(set(...))`.
-/// Python orders strings with strings and numbers with numbers; anything else is its
-/// `TypeError`, a fault rather than a refusal.
+/// Strings order with strings and numbers with numbers; comparing anything else is a fault
+/// rather than a refusal.
 fn names_sorted_and_unique(names: &[&Json]) -> StoreResult<bool> {
     if names.len() < 2 {
         return Ok(true);
@@ -814,10 +794,10 @@ pub fn validate_migration_provenance(
     Ok(())
 }
 
-/// `PRIVATE_FORMAT_VERSION`: an archive that carries the private provider member.
+/// An archive that carries the private provider member.
 pub const PRIVATE_FORMAT_VERSION: i64 = 2;
 
-/// `LIMITS`, in Python's order (`checked_archive_ledger` refuses the first one exceeded).
+/// The archive limits, in check order: the first one exceeded is the refusal.
 pub const LIMITS: [(&str, i64); 9] = [
     ("member_count", 65_536),
     ("authority_record_count", 1_000_000),
@@ -835,7 +815,6 @@ pub fn limit(name: &str) -> i64 {
     LIMITS.iter().find(|(limit, _)| *limit == name).map_or(0, |(_, value)| *value)
 }
 
-/// `MANIFEST_FIELDS`.
 pub const MANIFEST_FIELDS: [&str; 14] = [
     "format_id",
     "format_version",
@@ -853,10 +832,9 @@ pub const MANIFEST_FIELDS: [&str; 14] = [
     "non_manifest_members",
 ];
 
-/// `private_records_archive.MEMBER_NAME`.
 pub const PRIVATE_MEMBER_NAME: &str = "provider-private.jsonl";
 
-/// `canonical_authority_record(table, row)`: one JSONL line of the authority member.
+/// One JSONL line of the authority member.
 pub fn canonical_authority_record(table: &str, row: &JsonMap) -> Vec<u8> {
     let mut record = JsonMap::new();
     record.insert("table".into(), table.into());
@@ -866,14 +844,12 @@ pub fn canonical_authority_record(table: &str, row: &JsonMap) -> Vec<u8> {
     bytes
 }
 
-/// `canonical_authority_record_size(table, row)`. Python counts it piecewise to bound memory;
-/// the count is the record's length.
+/// The length of a row's canonical authority record.
 pub fn canonical_authority_record_size(table: &str, row: &JsonMap) -> usize {
     canonical_authority_record(table, row).len()
 }
 
-/// `checked_archive_ledger(**values)`: every named limit, in [`LIMITS`] order (a value not
-/// given is zero).
+/// Every named limit, in [`LIMITS`] order (a value not given is zero).
 pub fn checked_archive_ledger(values: &[(&str, i64)]) -> StoreResult<()> {
     for (name, maximum) in LIMITS {
         let value = values.iter().find(|(key, _)| *key == name).map_or(0, |(_, value)| *value);
@@ -904,7 +880,6 @@ fn text_of(value: &Json) -> String {
     }
 }
 
-/// `closure_index(rows_by_table)`.
 pub fn closure_index(rows: &CapturedRows) -> Json {
     let identities = |table: &str, column: &str| -> Json {
         let set: std::collections::BTreeSet<String> =
@@ -956,7 +931,7 @@ pub struct ManifestInput<'a> {
     pub non_manifest_members: &'a [JsonMap],
 }
 
-/// `make_manifest(...)`: the archive manifest in `MANIFEST_FIELDS` order.
+/// The archive manifest in `MANIFEST_FIELDS` order.
 pub fn make_manifest(input: &ManifestInput<'_>) -> StoreResult<JsonMap> {
     if input.source_schema_version != SOURCE_AUTHORITY_SCHEMA_VERSION
         || input.source_schema_identity_sha256
@@ -1009,7 +984,6 @@ pub fn make_manifest(input: &ManifestInput<'_>) -> StoreResult<JsonMap> {
     Ok(manifest)
 }
 
-/// `manifest_bytes(manifest)`.
 pub fn manifest_bytes(manifest: &JsonMap) -> StoreResult<Vec<u8>> {
     if !manifest.keys().map(String::as_str).eq(MANIFEST_FIELDS) {
         return Err(failure("portable_export_invalid_manifest"));

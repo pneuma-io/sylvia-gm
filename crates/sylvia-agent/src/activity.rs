@@ -1,7 +1,8 @@
 //! A small, private-content-free snapshot of one admitted response attempt.
 
+use crate::refusals::value_error;
 use std::sync::{Arc, Mutex};
-use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
+use sylvia_base::{CodedResult, Json, JsonMap};
 
 /// The tool-name prefix `operation_category` strips: `^tool_[a-f0-9]{12}_`.
 fn strip_tool_prefix(name: &str) -> &str {
@@ -57,7 +58,7 @@ pub fn operation_category(name: Option<&str>) -> &'static str {
 /// A monotonic clock in seconds (`time.monotonic`).
 pub type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
 
-/// `time.monotonic`.
+/// Seconds since this clock was made, never going backwards.
 pub fn monotonic() -> Clock {
     let start = std::time::Instant::now();
     Arc::new(move || start.elapsed().as_secs_f64())
@@ -87,10 +88,6 @@ impl std::fmt::Debug for AttemptProgress {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("AttemptProgress").field("state", &self.state).finish_non_exhaustive()
     }
-}
-
-fn value_error(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("ValueError")
 }
 
 impl AttemptProgress {

@@ -1,5 +1,4 @@
-//! `application/desktop_update/progress.py`: one helper-owned Windows dialog reports the real
-//! stages, with no invented percentage.
+//! One helper-owned Windows dialog reports the real stages, with no invented percentage.
 //!
 //! The window state ([`ProgressWindow`]) and the dialog's notification rules
 //! ([`DialogCallback`]) are plain code, tested with fakes in every check. Only
@@ -9,7 +8,6 @@ use super::update_error;
 use std::sync::{Arc, Condvar, Mutex};
 use sylvia_base::{CodedError, CodedResult};
 
-/// `ProgressPhase`.
 pub mod phase {
     pub const WAITING: &str = "waiting";
     pub const APPLYING: &str = "applying";
@@ -17,7 +15,7 @@ pub mod phase {
     pub const VERIFYING: &str = "verifying";
     pub const STARTING: &str = "starting";
     pub const CONFIRMING: &str = "confirming";
-    /// Every phase, in Python's order.
+    /// Every phase, in order.
     pub const ALL: [&str; 6] = [WAITING, APPLYING, RESTORING, VERIFYING, STARTING, CONFIRMING];
 }
 
@@ -31,7 +29,6 @@ pub const PROGRESS_MOVES: [(&str, &[&str]); 6] = [
     (phase::CONFIRMING, &phase::ALL),
 ];
 
-/// `STAGES`.
 pub fn stage_text(phase: &str) -> Option<&'static str> {
     Some(match phase {
         phase::WAITING => "Waiting for Sylvia and its owned background work to close.",
@@ -44,7 +41,6 @@ pub fn stage_text(phase: &str) -> Option<&'static str> {
     })
 }
 
-/// `_ERRORS`.
 fn error_text(code: &str) -> &'static str {
     match code {
         "file_access" => "An application file could not be replaced. Close programs using this copy of Sylvia. If it still fails, keep the recovery files for repair.",
@@ -101,7 +97,6 @@ impl Shared {
         self.changed.notify_all();
     }
 
-    /// `snapshot()`.
     pub fn snapshot(&self) -> Snapshot {
         let state = self.lock();
         if let Some(failure) = &state.failure {
@@ -117,7 +112,6 @@ impl Shared {
         (stage_text(state.phase).unwrap_or_default().to_string(), false, state.finished)
     }
 
-    /// `done.is_set()`.
     pub fn is_done(&self) -> bool {
         self.lock().done
     }
@@ -154,7 +148,6 @@ pub struct ProgressWindow {
 }
 
 impl ProgressWindow {
-    /// `ProgressWindow(runner)`.
     pub fn new(runner: impl FnOnce(Arc<Shared>) + Send + 'static) -> Self {
         let shared = Arc::new(Shared::default());
         shared.lock().phase = phase::WAITING;
@@ -210,7 +203,6 @@ impl ProgressWindow {
 }
 
 impl Progress for ProgressWindow {
-    /// `stage(phase)`.
     fn stage(&mut self, phase: &str) -> CodedResult<()> {
         let Some(known) = phase::ALL.iter().find(|known| **known == phase) else {
             return Err(
@@ -225,7 +217,6 @@ impl Progress for ProgressWindow {
         Ok(())
     }
 
-    /// `close()`.
     fn close(&mut self) {
         self.shared.lock().finished = true;
         self.join();
@@ -250,7 +241,6 @@ pub mod message {
     pub const TDM_ENABLE_BUTTON: u32 = 1135;
     /// The one button.
     pub const CLOSE_BUTTON: usize = 1000;
-    /// `TDF_CALLBACK_TIMER | TDF_SHOW_MARQUEE_PROGRESS_BAR | TDF_CAN_BE_MINIMIZED`.
     pub const FLAGS: i32 = 0x800 | 0x400 | 0x8000;
 }
 
@@ -261,8 +251,8 @@ pub trait Messages {
     fn send_text(&mut self, window: isize, message: u32, wparam: usize, text: &str);
 }
 
-/// The `notify` callback of `_windows_dialog`: it captures only this dialog, never finds
-/// another window, refuses an early Close and never sends to a destroyed window.
+/// The task dialog's notification callback: it captures only this dialog, never finds another
+/// window, refuses an early Close and never sends to a destroyed window.
 pub struct DialogCallback<M: Messages> {
     pub state: Arc<Shared>,
     pub messages: M,
@@ -329,8 +319,7 @@ mod native {
         }
     }
 
-    /// `_windows_dialog(state)`.
-    pub fn dialog(state: Arc<Shared>) -> CodedResult<()> {
+    pub(crate) fn dialog(state: Arc<Shared>) -> CodedResult<()> {
         let text = DialogText {
             title: "Sylvia GM application update",
             instruction: "Updating Sylvia GM",
@@ -458,7 +447,6 @@ mod tests {
         }
     }
 
-    /// Python's `test_task_dialog_packing_callback_timer_and_own_window_close_rules...`.
     #[test]
     fn the_dialog_callback_keeps_to_its_own_window_and_close_rules() {
         use message::*;

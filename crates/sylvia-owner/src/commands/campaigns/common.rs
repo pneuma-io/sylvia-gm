@@ -1,30 +1,26 @@
 //! What several campaign command files share: the refusal and failure replies, and the Campaign
 //! Plan file the Builder writes, which saving a reusable Plan and finalizing construction both read.
 
+use crate::commands::params::rejected;
 use sylvia_base::{CodedResult, Json, JsonMap};
 
-/// `_MAX_CAMPAIGN_PLAN_BYTES`.
+/// A Campaign Plan file's usability limit, in bytes.
 pub(super) const MAX_CAMPAIGN_PLAN_BYTES: usize = 1024 * 1024;
 
-pub(super) fn rejected(message: &str) -> sylvia_base::CodedError {
-    sylvia_base::CodedError::rejected(message).with_error_type("CommandRejected")
-}
-
-/// An uncaught `OSError` from a file step.
+/// A file step's failure: an internal error.
 pub(super) fn os_failure(error: &std::io::Error) -> sylvia_base::CodedError {
     crate::desktop_update::storage::os_error(error)
 }
 
-/// A lane 1 domain failure: Python's `ValueError` or `CommandRejected` as the owner's rejection,
-/// anything else its internal error.
+/// A domain failure: a bad value or refusal as the owner's rejection, anything else its internal
+/// error.
 pub(super) fn domain_failure(error: sylvia_domain::DomainError) -> sylvia_base::CodedError {
     error.rejection().unwrap_or_else(|| {
         sylvia_base::CodedError::new("internal_error", error.message()).with_error_type(error.python_class())
     })
 }
 
-/// `_campaign_plan_text(storage_root, campaign_id)`: the readable Campaign Plan the Builder
-/// wrote, `campaigns/<campaign_id>/campaign-plan.md`.
+/// The readable Campaign Plan the Builder wrote, `campaigns/<campaign_id>/campaign-plan.md`.
 pub(super) fn campaign_plan_text(storage_root: &std::path::Path, campaign_id: &str) -> CodedResult<String> {
     let path = storage_root.join("campaigns").join(campaign_id).join("campaign-plan.md");
     if !path.is_file() {
@@ -42,14 +38,13 @@ pub(super) fn campaign_plan_text(storage_root: &std::path::Path, campaign_id: &s
     Ok(text)
 }
 
-/// `_campaign_plan_payload(storage_root, campaign_id)`: the optional structured Campaign Plan
-/// beside its readable rendering, `campaign-plan.json`.
+/// The optional structured Campaign Plan beside its readable rendering, `campaign-plan.json`.
 pub(super) fn campaign_plan_payload(
     storage_root: &std::path::Path,
     campaign_id: &str,
 ) -> CodedResult<Option<JsonMap>> {
     let path = storage_root.join("campaigns").join(campaign_id).join("campaign-plan.json");
-    // `Path.exists()` follows links and answers false for a broken one.
+    // A broken link counts as no file.
     if std::fs::metadata(&path).is_err() {
         return Ok(None);
     }
@@ -61,8 +56,8 @@ pub(super) fn campaign_plan_payload(
     if std::fs::metadata(&path).map_err(|_| unreadable())?.len() > MAX_CAMPAIGN_PLAN_BYTES as u64 {
         return Err(too_large());
     }
-    // `read_text(encoding="utf-8")` translates newlines before `json.loads`; JSON treats a
-    // carriage return between tokens as whitespace and refuses one inside a string either way.
+    // JSON treats a carriage return between tokens as whitespace and refuses one inside a string,
+    // so newlines need no translation.
     let bytes = std::fs::read(&path).map_err(|_| unreadable())?;
     let text = String::from_utf8(bytes).map_err(|_| unreadable())?;
     match sylvia_base::json::loads(&text) {
@@ -72,7 +67,7 @@ pub(super) fn campaign_plan_payload(
     }
 }
 
-/// `_json_value(ModelGuidanceDecision)`: the dataclass fields in declaration order.
+/// A model guidance decision's reply: its fields in declaration order.
 pub(crate) fn model_guidance_value(
     decision: &sylvia_domain::model_capability::ModelGuidanceDecision,
 ) -> Json {

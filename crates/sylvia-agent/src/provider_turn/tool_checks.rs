@@ -10,6 +10,7 @@ use super::state::{chosen, ProviderTurnState};
 use crate::argument_contracts::{
     argument_contract, read_tool_arguments, selected_schema, unwrap_arguments, ContractTool, CONTRACT_KEY,
 };
+use crate::json_map::object;
 use crate::owner_port::AuthorityRefusal;
 use crate::provider_session::campaign_file::{
     campaign_file_arguments_establish_changes, campaign_file_empty_collection_paths,
@@ -35,10 +36,6 @@ fn texts() -> &'static Json {
 /// One instruction text from `tool_batch_texts.json`.
 pub(crate) fn instruction(key: &str) -> &'static str {
     texts()["instructions"][key].as_str().unwrap_or_else(|| panic!("no exported instruction {key}"))
-}
-
-fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
-    pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
 /// Count each refused call once; the same category also stays in the saved tool evidence.

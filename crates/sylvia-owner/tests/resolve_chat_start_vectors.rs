@@ -1,11 +1,11 @@
-//! `chat_start::resolve_chat_start` against Python's `_chat_start.resolve_chat_start`
-//! (`tests/vectors/generate_resolve_chat_start_vectors.py`): every catalog row, role, saved
-//! `chat_defaults` mapping and set of chosen parameters must give Python's `ChatStart`, or its
-//! failure with the same class, code and message.
+//! `chat_start::resolve_chat_start` against the recorded vectors
+//! (`tests/vectors/resolve_chat_start_vectors.json`): every catalog row, role, saved
+//! `chat_defaults` mapping and set of chosen parameters must give the recorded `ChatStart`, or
+//! its failure with the same class, code and message.
 
 use serde_json::{json, Value as J};
 use sylvia_base::CodedError;
-use sylvia_owner::chat_start::resolve_chat_start;
+use sylvia_owner::chat_start::{resolve_chat_start, ChatChoice};
 use sylvia_provider::config::data_from_json;
 
 fn failure(error: CodedError) -> J {
@@ -30,6 +30,8 @@ fn resolved_starts_match_python() {
         let defaults = &document["defaults"][case["defaults"].as_u64().unwrap() as usize];
         let params = document["params"][case["params"].as_u64().unwrap() as usize].as_object().unwrap();
         let defaults = data_from_json(defaults).unwrap();
+        let chosen = |key: &str| params.get(key).filter(|value| !value.is_null()).cloned();
+        let params = &ChatChoice { reasoning_effort: chosen("reasoning_effort"), speed: chosen("speed") };
         let role = case["role"].as_str().unwrap();
         let got = match case["row"].as_u64() {
             Some(index) => {

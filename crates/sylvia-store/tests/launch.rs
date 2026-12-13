@@ -1,5 +1,5 @@
-//! The launch handshake against `tests/vectors/handshake_vectors.json` and lane 5's two vector
-//! files, the second-instance probe and the store half of `acquire_owner`.
+//! The launch handshake against `tests/vectors/handshake_vectors.json` and the provider's two
+//! vector files, the second-instance probe and the store half of `acquire_owner`.
 
 mod common;
 

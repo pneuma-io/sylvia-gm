@@ -1,6 +1,5 @@
-//! `interfaces/_session_reasoning.py`: a saved chat's reasoning and speed selection, read from
-//! the configured catalog's safe capability projection. `catalog_model_info` is lane 4's
-//! (`commands::providers::catalog_model_info`, ported with `set_chat_defaults`).
+//! A saved chat's reasoning and speed selection, read from the configured catalog's safe
+//! capability projection (`commands::provider_config::catalog_model_info`).
 
 use crate::commands::provider_config::catalog_model_info;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -9,7 +8,7 @@ use sylvia_provider::reasoning::select_reasoning;
 use sylvia_provider::speed::select_speed;
 use sylvia_provider::types::ModelInfo;
 
-/// `session.reasoning_effort` as `select_reasoning`'s `requested`: Python's `None`, or the text.
+/// `session.reasoning_effort` as `select_reasoning`'s `requested`: none, or the text.
 fn requested(value: &Option<String>) -> Option<Option<&str>> {
     value.as_deref().map(Some)
 }
@@ -47,8 +46,8 @@ pub fn validate_model_preferences(session: &SessionRecordFields, choices: &[Json
     Ok(())
 }
 
-/// Whether the session's model can use the next-reply effort a 0.4.1 profile left (#605); true
-/// when there is none.
+/// Whether the session's model can use the next-reply effort a 0.4.1 profile left; true when
+/// there is none.
 pub fn leftover_effort_applies(session: &SessionRecordFields, choices: &[Json]) -> CodedResult<bool> {
     let value = &session.reasoning_effort_once;
     if value.is_none() {

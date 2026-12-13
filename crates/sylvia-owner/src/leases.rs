@@ -1,18 +1,15 @@
-//! `interfaces/local_owner.py`: the supervisor's lease tracking. One narration lease per live
-//! GM narration attempt and one provider-work lease per live Builder, compaction or other
-//! provider stream, each keyed by `(campaign_id, attempt_id)`, with the renderer attachment
-//! timer and the disconnect-grace timer Python arms with `threading.Timer`.
+//! The supervisor's lease tracking. One narration lease per live GM narration attempt and one
+//! provider-work lease per live Builder, compaction or other provider stream, each keyed by
+//! `(campaign_id, attempt_id)`, with a renderer attachment timer and a disconnect-grace timer.
 //!
-//! The loop's lifecycle hooks track and release them (`on_narration_started=supervisor.
-//! track_narration_attempt`, ...); the stream commands heartbeat, disconnect and reconnect
-//! them; a desktop update reservation is refused while any is held; shutdown cancels them.
+//! The loop's lifecycle hooks track and release them ([`Leases::loop_hooks`]); the stream
+//! commands heartbeat, disconnect and reconnect them; a desktop update reservation is refused
+//! while any is held; shutdown cancels them.
 //!
-//! Python holds `_leases_lock` across the owner calls of a narration operation. Here the leases
-//! live behind a plain mutex that is never held across an `await`, and a separate async mutex
-//! (`narration_ops`) runs the narration operations one at a time, as the held lock does. The
-//! hooks only take the plain mutex, as Python's `track` and `release` only hold the lock
-//! briefly; a lease a hook replaced while an operation awaited the owner is noticed by its
-//! identity, as Python's timers notice `current is not lease`.
+//! The leases live behind a plain mutex that is never held across an `await`, and a separate
+//! async mutex (`narration_ops`) runs the narration operations one at a time. The hooks only
+//! take the plain mutex, briefly; a lease a hook replaced while an operation awaited the owner
+//! is noticed by its identity.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -58,7 +55,7 @@ fn key(campaign_id: &str, attempt_id: &str) -> Key {
 
 /// `NarrationLease` and `ProviderWorkLease` (the narration one also keeps its `turn_id`).
 struct Lease {
-    /// Python compares lease objects (`current is not lease`); this is that identity.
+    /// This lease's identity, so a timer or operation notices that its lease was replaced.
     id: u64,
     cancel: Cancel,
     deadline: Option<f64>,
@@ -80,10 +77,10 @@ impl Lease {
     }
 }
 
-/// The supervisor's lifecycle state behind `_lifecycle_lock`.
+/// The supervisor's lifecycle state, behind its own lock.
 #[derive(Default)]
 struct Lifecycle {
-    /// `_desktop_update_operation`.
+    /// The desktop update operation holding the update reservation, if any.
     update_operation: Option<String>,
 }
 
@@ -109,9 +106,7 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-pub(crate) fn rejected(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("CommandRejected")
-}
+use crate::commands::params::{refused, rejected};
 
 /// `except CommandRejected`: an owner refusal, as opposed to an internal failure.
 fn is_rejection(error: &ActionError) -> bool {
@@ -154,10 +149,9 @@ impl std::fmt::Debug for Leases {
 }
 
 impl Leases {
-    /// `LocalOwnerSupervisor(disconnect_grace_seconds=..., attachment_lease_seconds=...,
-    /// initial_attachment_lease_seconds=..., clock=...)`, over the owner's store. The
-    /// durations are the owner's own constants, so Python's argument checks have nothing to refuse
-    /// beyond these assertions.
+    /// The supervisor over the owner's store, with its disconnect grace, attachment lease and
+    /// initial attachment lease in seconds, and its clock. The durations are the owner's own
+    /// constants, so these assertions are the only checks.
     pub fn new(
         store: StoreHandle,
         disconnect_grace: f64,
@@ -228,9 +222,8 @@ impl Leases {
     // Narration
     // ------------------------------------------------------------------
 
-    /// `track_narration_attempt(campaign_id, attempt_id, cancel)`: the loop's
-    /// `on_narration_started`. A shutdown or an update reservation refuses it, after calling
-    /// `cancel`.
+    /// The loop's `on_narration_started`: tracks a narration attempt. A shutdown or an update
+    /// reservation refuses it, after calling `cancel`.
     pub fn track_narration(&self, campaign_id: &str, attempt_id: &str, cancel: Cancel) -> CodedResult<()> {
         let blocked_for_update = {
             let lifecycle = locked(&self.inner.lifecycle);
@@ -250,11 +243,7 @@ impl Leases {
         // `except Exception: logger.warning(...)`: a Rust callback cannot raise.
         cancel();
         if blocked_for_update {
-            return Err(CodedError::new(
-                "update_in_progress",
-                "Update preparation blocks narration-work admission",
-            )
-            .with_error_type("CommandRejected"));
+            return Err(refused("update_in_progress", "Update preparation blocks narration-work admission"));
         }
         Err(rejected("Owner shutdown blocks narration-work admission"))
     }
@@ -266,7 +255,7 @@ impl Leases {
         }
     }
 
-    /// `_arm_attachment_timer(lease)`: arm or renew the renderer attachment deadline.
+    /// Arms or renews the renderer attachment deadline.
     fn arm_narration_attachment(&self, campaign_id: &str, attempt_id: &str, lease: &mut Lease) {
         if let Some(timer) = lease.attachment_timer.take() {
             timer.abort();
@@ -284,7 +273,7 @@ impl Leases {
         }));
     }
 
-    /// `_on_attachment_expired`: a missed renderer heartbeat becomes the normal disconnect grace.
+    /// A missed renderer heartbeat becomes the normal disconnect grace.
     async fn on_narration_attachment_expired(&self, key: Key, expected_deadline: f64) {
         let _ops = self.inner.narration_ops.lock().await;
         let id = {
@@ -307,7 +296,7 @@ impl Leases {
             Err(error) if is_rejection(&error) => {
                 leases.remove(&key);
             }
-            // Python lets any other exception end the timer thread, leaving the lease as it is.
+            // Any other failure ends the timer, leaving the lease as it is.
             Err(_) => {}
             Ok(deadline) => {
                 if let Some(lease) = leases.get_mut(&key).filter(|lease| lease.id == id) {
@@ -318,7 +307,7 @@ impl Leases {
         }
     }
 
-    /// `_arm_grace_timer(lease)`: the cancellation timer for one disconnected lease.
+    /// Arms the cancellation timer for one disconnected lease.
     fn arm_narration_grace(&self, key: &Key, lease: &mut Lease) {
         if let Some(timer) = lease.timer.take() {
             timer.abort();
@@ -330,7 +319,7 @@ impl Leases {
         }));
     }
 
-    /// `_on_grace_expired`: expire the lease's attempt through the owner, once.
+    /// Expires the lease's attempt through the owner, once.
     async fn on_narration_grace_expired(&self, key: Key, id: u64) {
         let _ops = self.inner.narration_ops.lock().await;
         {
@@ -402,7 +391,7 @@ impl Leases {
                 self.arm_narration_attachment(campaign_id, attempt_id, lease);
                 (lease.attachment_deadline.unwrap_or_default(), lease.attachment_generation)
             }
-            // Replaced while the owner answered: Python renews the detached lease, whose timer
+            // Replaced while the owner answered: the detached lease is renewed, and its timer
             // then finds another lease and does nothing.
             None => (self.now() + self.inner.attachment_lease, generation),
         }))
@@ -544,7 +533,7 @@ impl Leases {
                 self.arm_narration_attachment(campaign_id, attempt_id, lease);
                 lease.attachment_generation
             }
-            // Replaced while the owner replayed: Python advances the detached lease.
+            // Replaced while the owner replayed: the detached lease advances.
             None => generation + 1,
         };
         Ok(StreamAttachment::Attached((replay, generation)))
@@ -581,18 +570,14 @@ impl Leases {
             return Err(rejected("Owner shutdown blocks provider-work admission"));
         }
         if lifecycle.update_operation.is_some() {
-            return Err(CodedError::new(
-                "update_in_progress",
-                "Update preparation blocks provider-work admission",
-            )
-            .with_error_type("CommandRejected"));
+            return Err(refused("update_in_progress", "Update preparation blocks provider-work admission"));
         }
         let mut lease = self.new_lease(cancel);
         let mut leases = locked(&self.inner.provider);
         let key = key(campaign_id, attempt_id);
         locked(&self.inner.provider_expired).remove(&key);
         self.arm_provider_attachment(&key, &mut lease);
-        // Python replaces the earlier lease; its timers then find another lease and do nothing.
+        // The earlier lease is replaced; its timers then find another lease and do nothing.
         if let Some(mut previous) = leases.insert(key, lease) {
             previous.stop_timers();
         }
@@ -606,7 +591,7 @@ impl Leases {
         }
     }
 
-    /// `_arm_provider_attachment_timer(lease)`.
+    /// Arms or renews a provider stream's attachment deadline.
     fn arm_provider_attachment(&self, key: &Key, lease: &mut Lease) {
         if let Some(timer) = lease.attachment_timer.take() {
             timer.abort();
@@ -624,7 +609,7 @@ impl Leases {
         }));
     }
 
-    /// `_on_provider_attachment_expired`: a missed heartbeat starts the disconnect grace.
+    /// A missed heartbeat starts the disconnect grace.
     fn on_provider_attachment_expired(&self, key: &Key, expected_deadline: f64) {
         let mut leases = locked(&self.inner.provider);
         let Some(lease) = leases.get_mut(key) else { return };
@@ -640,7 +625,7 @@ impl Leases {
         self.arm_provider_grace(key, lease);
     }
 
-    /// `_arm_provider_grace_timer(lease)`.
+    /// Arms the cancellation timer for one disconnected provider stream.
     fn arm_provider_grace(&self, key: &Key, lease: &mut Lease) {
         if let Some(timer) = lease.timer.take() {
             timer.abort();
@@ -652,7 +637,7 @@ impl Leases {
         }));
     }
 
-    /// `_on_provider_grace_expired`: cancel the stream once its grace has passed.
+    /// Cancels the stream once its grace has passed.
     fn on_provider_grace_expired(&self, key: &Key, id: u64) {
         let mut leases = locked(&self.inner.provider);
         let Some(lease) = leases.get_mut(key).filter(|lease| lease.id == id) else { return };
@@ -669,7 +654,8 @@ impl Leases {
         locked(&self.inner.provider_expired).contains(&key(campaign_id, attempt_id))
     }
 
-    /// `_require_provider_generation(lease, expected_generation)`.
+    /// Refuses a stale attachment generation, or a missing one once the first attachment was
+    /// claimed or replaced.
     fn require_provider_generation(lease: &Lease, expected_generation: Option<i64>) -> CodedResult<()> {
         match expected_generation {
             None if lease.attachment_generation != 1 || lease.attachment_claimed => {
@@ -794,7 +780,7 @@ impl Leases {
         Ok(())
     }
 
-    /// `desktop_update_operation()`.
+    /// The desktop update operation holding the update reservation, if any.
     pub fn desktop_update_operation(&self) -> Option<String> {
         locked(&self.inner.lifecycle).update_operation.clone()
     }
@@ -862,9 +848,8 @@ impl Leases {
     }
 }
 
-/// `threading.Timer(delay, callback)`: after `delay` seconds, run `callback` on a task of its
-/// own, so aborting the timer (`timer.cancel()`) only ever stops the wait, never a callback that
-/// has started, as Python's `Timer.cancel` cannot stop one either. A dropped supervisor ends it.
+/// After `delay` seconds, runs `callback` on a task of its own, so aborting the timer only ever
+/// stops the wait, never a callback that has started. A dropped supervisor ends it.
 fn after<F, Fut>(delay: f64, inner: Weak<Inner>, callback: F) -> JoinHandle<()>
 where
     F: FnOnce(Leases) -> Fut + Send + 'static,

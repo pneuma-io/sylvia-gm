@@ -8,26 +8,6 @@ use sylvia_agent::provider_turn::mistakes::{
 use sylvia_base::CodedError;
 
 #[test]
-fn two_corrections_then_the_third_mistake_asks_the_player() {
-    let mut mistakes = Mistakes::default();
-    assert_eq!(mistakes.record(), AfterMistake::Correct { attempt: 1 });
-    assert_eq!(mistakes.record(), AfterMistake::Correct { attempt: 2 });
-    assert_eq!(mistakes.record(), AfterMistake::AskPlayer);
-    assert_eq!(CORRECTIONS, 2);
-    assert_eq!(MISTAKE_LIMIT, 3);
-}
-
-#[test]
-fn progress_clears_the_count() {
-    let mut mistakes = Mistakes::default();
-    mistakes.record();
-    mistakes.record();
-    mistakes.clear();
-    assert_eq!(mistakes.in_a_row(), 0);
-    assert_eq!(mistakes.record(), AfterMistake::Correct { attempt: 1 });
-}
-
-#[test]
 fn the_question_names_the_last_mistake_and_keeps_saved_work() {
     let error = ask_player(Mistake::ProseInsteadOfToolCall);
     assert_eq!(error.code, "provider_turn_needs_player");

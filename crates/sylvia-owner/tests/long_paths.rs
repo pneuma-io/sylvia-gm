@@ -1,6 +1,6 @@
 //! The owner executables' application manifest (`sylvia-gm-owner.manifest`, embedded by
 //! `build.rs`) and what it is for: with `LongPathsEnabled=1`, the owner works on a storage path
-//! longer than MAX_PATH (260 characters), as Python's `python.exe` (also `longPathAware`) does.
+//! longer than MAX_PATH (260 characters).
 //!
 //! The manifest is read back from the built executables' resources, with the PE format parsed
 //! here. Windows only.
@@ -140,7 +140,7 @@ fn the_executables_declare_long_paths_and_common_controls_6() {
 #[test]
 fn the_owner_starts_on_storage_longer_than_max_path() {
     if !windows::long_paths_enabled() {
-        // Without the system setting, `longPathAware` changes nothing; Python would fail too.
+        // Without the system setting, `longPathAware` changes nothing.
         eprintln!("LongPathsEnabled is not 1 on this machine: skipped");
         return;
     }

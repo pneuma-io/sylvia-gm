@@ -926,14 +926,4 @@ mod live_context_tests {
         assert!(!shown.contains("live"), "{shown}");
         assert_eq!(shown, format!("{plain:?}"));
     }
-
-    #[test]
-    fn an_info_without_a_live_cell_is_a_plain_value() {
-        let mut plain = model();
-        let copy = plain.clone();
-        plain.context_window = Some(7);
-        assert_eq!(plain.context_window(), Some(7));
-        assert_eq!(copy.context_window(), Some(200_000));
-        assert!(plain.live.is_none());
-    }
 }

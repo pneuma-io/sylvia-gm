@@ -1,10 +1,10 @@
-//! Bounded workers for expensive, cancellable desktop projections: `interfaces/_display_reads.py`.
+//! Bounded workers for expensive, cancellable desktop projections.
 //!
-//! Python runs display reads on a two-thread pool. A read still queued when the desktop
-//! cancels its load identity is answered `display_load_cancelled` at once, before the
-//! cancel request's own reply; a read already running finishes normally. A read whose load
-//! identity was cancelled earlier is answered `display_load_cancelled` when its turn comes.
-//! Two worker tasks taking jobs from one queue keep Python's first-in, first-out order.
+//! Display reads run on two workers taking jobs from one queue, first in, first out. A read
+//! still queued when the desktop cancels its load identity is answered `display_load_cancelled`
+//! at once, before the cancel request's own reply; a read already running finishes normally. A
+//! read whose load identity was cancelled earlier is answered `display_load_cancelled` when its
+//! turn comes.
 
 use std::collections::VecDeque;
 use std::future::Future;
@@ -42,7 +42,7 @@ struct State {
     closing: bool,
 }
 
-/// `DisplayReads(cancelled_reply)`.
+/// The two display-read workers and their queue, with the reply for a cancelled read.
 pub struct DisplayReads {
     state: Arc<Mutex<State>>,
     queue: mpsc::UnboundedSender<Job>,
@@ -86,7 +86,7 @@ impl DisplayReads {
         Self { state, queue, cancelled_reply, settled }
     }
 
-    /// `submit(request_id, load_id, execute)`.
+    /// Queues one read under its request and, when given, its load identity.
     pub fn submit(&self, request_id: String, load_id: Option<String>, work: ReadJob) {
         let serial = {
             let mut state = self.state.lock().expect("display read lock");
@@ -113,8 +113,8 @@ impl DisplayReads {
             state.pending = kept;
             queued.into_iter().map(|pending| pending.request_id).collect()
         };
-        // Python's future callbacks answer the cancelled reads during cancel(), so these
-        // replies come before the cancel request's own. The workers skip those jobs.
+        // The cancelled reads are answered here, so their replies come before the cancel
+        // request's own. The workers skip those jobs.
         for request_id in queued {
             (self.cancelled_reply)(&request_id);
         }

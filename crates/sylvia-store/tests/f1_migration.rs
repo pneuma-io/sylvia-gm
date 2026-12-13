@@ -1,8 +1,6 @@
-//! An exact F1 database (`_f1_seed`) migrated at startup against Python (`tests/vectors/f1_migration`,
-//! written by `generate_f1_migration_vectors.py`): `test_f2_migrates_an_exact_f1_database_without_changing_its_f1_snapshot`
-//! and `test_f3_migrates_exact_f2_schema_without_inventing_missing_package_bytes`. The Rust owner
-//! reaches Python's migrated database, schema and every row: migrations 2 and 3 recorded, the F1
-//! rows unchanged, and no package bytes invented.
+//! An exact F1 database migrated at startup against the recorded result
+//! (`tests/vectors/f1_migration`). The owner reaches the recorded migrated database, schema and
+//! every row: migrations 2 and 3 recorded, the F1 rows unchanged, and no package bytes invented.
 
 mod common;
 

@@ -4,11 +4,11 @@
 //! on the standard search path, which never includes a packaged build's `resources\native`.
 //! Loading it here first, by full path, puts the module in the process under its name, so the
 //! delay-load finds it already loaded; `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` resolves its
-//! `libiomp5md.dll` beside it. No process-wide search path changes (#611).
+//! `libiomp5md.dll` beside it. No process-wide search path changes.
 //!
-//! Rule 9 module (requested by the 0.4.2 coordinator for #611), Windows only, behind the
-//! `dictation` feature. One call: `LoadLibraryExW` with the DLL's full path and
-//! `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32`; never freed.
+//! Rule 9 module, Windows only, behind the `dictation` feature. One call: `LoadLibraryExW` with
+//! the DLL's full path and `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32`;
+//! never freed.
 #![allow(unsafe_code)]
 
 use std::ffi::OsStr;

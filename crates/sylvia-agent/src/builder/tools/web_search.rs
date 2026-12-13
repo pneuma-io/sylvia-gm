@@ -7,6 +7,7 @@
 //! beyond Unicode `White_Space`, so every pattern spells it out. A page the tokenizer refuses
 //! answers the refusal's text, which the tool raises.
 
+use crate::tool_reply::Reply;
 use fancy_regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -1020,13 +1021,6 @@ pub const SEARCH_ENDPOINT: &str = "https://html.duckduckgo.com/html/";
 /// The `User-Agent` the search sends.
 const USER_AGENT: &str = "Sylvia GM-Builder/0.1 (+local desktop agent)";
 
-fn failure(error: String) -> Json {
-    let mut answer = JsonMap::new();
-    answer.insert("success".into(), Json::Bool(false));
-    answer.insert("error".into(), Json::from(error));
-    Json::Object(answer)
-}
-
 /// `tool_web_search(params, context)`: current public sources through DuckDuckGo's HTML
 /// endpoint (`SEARCH_ENDPOINT`; a test names its own). An error is the exception the tool
 /// raises.
@@ -1036,10 +1030,10 @@ pub fn tool_web_search_at(params: &JsonMap, endpoint: &str, tokenizer: Tokenizer
     let Some(Json::String(query)) =
         query.filter(|query| query.as_str().is_some_and(|text| !strip(text).is_empty()))
     else {
-        return Ok(failure("Web search query must be nonempty text".into()));
+        return Ok(Json::from(Reply::error("Web search query must be nonempty text")));
     };
     let Some(limit) = limit.as_i64().filter(|limit| (1..=10).contains(limit)) else {
-        return Ok(failure("Web search limit must be an integer from 1 to 10".into()));
+        return Ok(Json::from(Reply::error("Web search limit must be an integer from 1 to 10")));
     };
     let query = strip(query).to_owned();
     // A client of its own, from the environment's proxies and certificates.
@@ -1066,19 +1060,15 @@ pub fn tool_web_search_at(params: &JsonMap, endpoint: &str, tokenizer: Tokenizer
     let response = match fetched {
         Ok(response) => response,
         Err(sylvia_provider::net::HttpxFailure::Http(error)) => {
-            return Ok(failure(format!("Web search failed: {}", error.class)));
+            return Ok(Json::from(Reply::error(format!("Web search failed: {}", error.class))));
         }
         Err(sylvia_provider::net::HttpxFailure::Client(message)) => return Err(message),
     };
     if let Err(error) = response.raise_for_status() {
-        return Ok(failure(format!("Web search failed: {}", error.class)));
+        return Ok(Json::from(Reply::error(format!("Web search failed: {}", error.class))));
     }
     let results = search_results_with(&response.text(), tokenizer)?;
     let limited: Vec<Json> =
         results.into_iter().take(usize::try_from(limit).unwrap_or(0)).map(Json::Object).collect();
-    let mut answer = JsonMap::new();
-    answer.insert("success".into(), Json::Bool(true));
-    answer.insert("query".into(), Json::from(query));
-    answer.insert("results".into(), Json::Array(limited));
-    Ok(Json::Object(answer))
+    Ok(Reply::done(vec![("query", Json::from(query)), ("results", Json::Array(limited))]).into())
 }

@@ -1,15 +1,16 @@
-//! `sylvia_owner::session_reasoning` against the real `_session_reasoning.py`
-//! (`tests/vectors/generate_session_reasoning_vectors.py`): 210 sessions (both roles, five
-//! models, saved and next-reply efforts including the special and unsupported values), each with
+//! `sylvia_owner::session_reasoning` against the recorded vectors
+//! (`tests/vectors/session_reasoning_vectors.json`): 210 sessions (both roles, five models, saved
+//! and next-reply efforts including the special and unsupported values), each with
 //! `reasoning_state` for three next-reply models, `speed_state` for four saved speeds and the
 //! same three models, and `validate_model_preferences` in both modes. A payload is compared as
 //! text, so key order counts; a refusal by its message.
 //!
-//! #605 removed next-reply choices: a model switch now checks only the chat's saved effort, and
-//! clears a next-reply effort a 0.4.1 profile left when the new model can't use it. Python's
-//! verdicts still decide both: `validate_model_preferences` follows Python's `once=False`
-//! verdict for the same session without a next-reply effort (with the refusal's new wording), and
-//! `leftover_effort_applies` follows Python's `once=True` verdict on the next-reply effort.
+//! There are no next-reply choices: a model switch checks only the chat's saved effort, and
+//! clears a next-reply effort a 0.4.1 profile left when the new model can't use it. The recorded
+//! verdicts still decide both: `validate_model_preferences` follows the recorded `once=False`
+//! verdict for the same session without a next-reply effort (with the refusal's new wording),
+//! and `leftover_effort_applies` follows the recorded `once=True` verdict on the next-reply
+//! effort.
 
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
@@ -59,7 +60,7 @@ fn session_reasoning_matches_python() {
     let speeds: Vec<Option<String>> = vectors["speeds"].as_array().unwrap().iter().map(text).collect();
     let cases = vectors["cases"].as_array().unwrap();
     assert_eq!(cases.len(), 210);
-    // Python's `once=False` verdict for each session without a next-reply effort.
+    // The recorded `once=False` verdict for each session without a next-reply effort.
     let saved_verdicts: std::collections::HashMap<String, &Json> = cases
         .iter()
         .filter(|case| case["session"]["reasoning_effort_once"].is_null())
@@ -79,7 +80,7 @@ fn session_reasoning_matches_python() {
             ..SessionRecordFields::default()
         };
         let mut check = |label: String, got: Json, want: &Json| {
-            // As text: `serde_json`'s equality ignores key order, which Python's payloads fix.
+            // As text: `serde_json`'s equality ignores key order, which the recorded payloads fix.
             let (got, want) = (got.to_string(), want.to_string());
             if got != want {
                 failures.push(format!("#{index} {spec} {label}\n  Rust   {got}\n  Python {want}"));
