@@ -57,6 +57,7 @@ words such as `FINAL`, `LOCKED`, `AUTHORITATIVE`, or `SOURCE OF TRUTH`.
 |---|---|
 | [`architecture/alpha-architecture-contract.md`](architecture/alpha-architecture-contract.md) | Cross-layer mechanisms, ownership, persistence, events, packages, sessions, lifecycle, desktop boundaries, and architecture acceptance. |
 | [`architecture/harness-limits.md`](architecture/harness-limits.md) | The register of every limit the harness declares (sizes, counts, retries, timeouts), each with its reason and the leading harness that does the same (contract §9.4). |
+| [`architecture/tool-arguments.md`](architecture/tool-arguments.md) | How a GM or Builder tool parses its arguments into a type where they enter and builds its reply from one. |
 
 ## Active development-process authority
 
@@ -139,6 +140,7 @@ the complete documentation set. Their original dates and evidence limits remain 
 | [`reference/content-formats.md`](reference/content-formats.md) | Installed content-definition retrieval, examples and validation owners; a supporting implementation reference. |
 | [`design/engine-actions.md`](design/engine-actions.md) | The #291 design: facts the engine works out from game state, no accept-then-fail, an exit for every pending state, precise refusals, the build-time check, the guarantee test and its pull requests. |
 | [`design/engine-actions-inventory.md`](design/engine-actions-inventory.md) | Every input of every public SRD Lite tool, with where its value comes from after #291. Generated; see the design. |
+| [`design/map-facts-and-map-casting.md`](design/map-facts-and-map-casting.md) | The #747 and #828 design: the survey of every point, area and summon input in SRD Lite, the facts that measure them in a fight, area spells finding their own creatures, the fight's map after the fight, decisions for the harder groups, spells cast from the Combat map by shape, and its pull requests. |
 | [`design/no-ruleset-campaigns.md`](design/no-ruleset-campaigns.md) | The #571 design: the No Ruleset interview (Plan, party from character cards), the party and world as Campaign State records with notes, the GM guide and context, the Party and World panels, 0.4.1 campaigns, the sessions that change and its pull requests. |
 | [`design/effects-system.md`](design/effects-system.md) | The #917 design: the effect components, the files a Ruleset ships (`ui/effects.json` recipes, `ui/props/` drawings, `ui/sounds/` with their licences), the engine's `effect` step and its one typed event, what effects may show, TD's shots and weapon handling on the components, rendering cost, settings and the GM's view, and its pull requests. |
 | [`design/one-prompt-campaigns.md`](design/one-prompt-campaigns.md) | The #722 design: one prompt to a No Ruleset campaign; Builder's research tools (the provider's own web tools first, Sylvia's `web_fetch` and `web_search` otherwise) compared with an agent in T3 Code, the world file for large casts, the build and setup screens, and its pull requests. |
