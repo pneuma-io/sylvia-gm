@@ -30,7 +30,7 @@ Inputs the host fills are counted, not listed.
 | theatre of the mind only | 238 |
 | derived when saved | 16 |
 | always (caller) | 2758 |
-| always (GM rules) | 735 |
+| always (GM rules) | 698 |
 
 ## Tools
 
@@ -201,7 +201,6 @@ Inputs the host fills are counted, not listed.
 | `alarm_mode` | optional | always (caller) | C1 |
 | `all_attack_targets_have_clear_path` | optional | theatre of the mind only | S4 |
 | `all_targets_have_clear_path` | optional | theatre of the mind only | S4 |
-| `all_targets_in_area` | optional | always (GM rules) | A3 |
 | `all_targets_willing` | optional | always (caller) | C1 |
 | `animated_actor_ids` | optional | always (caller) | C1 |
 | `animated_bodies` | optional | always (caller) | C1 |
@@ -238,7 +237,6 @@ Inputs the host fills are counted, not listed.
 | `caster_can_hear_target` | optional | theatre of the mind only | S1 |
 | `caster_can_see_all_targets` | optional | theatre of the mind only | S1 |
 | `caster_can_see_origin` | optional | always (GM rules) | A3 |
-| `caster_can_see_summon_space` | optional | always (GM rules) | A3 |
 | `caster_can_see_target` | optional | theatre of the mind only | S1 |
 | `caster_can_touch_all_targets` | optional | theatre of the mind only | S5 |
 | `caster_can_touch_target` | optional | theatre of the mind only | S5 |
@@ -423,7 +421,6 @@ Inputs the host fills are counted, not listed.
 | `hand_target` | optional | always (caller) | C2 |
 | `healing_allocations` | optional | always (caller) | C1 |
 | `heated_object_id` | optional | always (caller) | C1 |
-| `hound_lighting` | optional | always (GM rules) | A3 |
 | `hound_password` | optional | always (caller) | C1 |
 | `ice_storm_ground_zone_ids` | optional | always (caller) | C1 |
 | `illumination_color` | optional | always (caller) | C1 |
@@ -432,7 +429,6 @@ Inputs the host fills are counted, not listed.
 | `illumination_points` | optional | always (caller) | C1 |
 | `illumination_position` | optional | always (caller) | C1 |
 | `illusion_description` | optional | always (caller) | C1 |
-| `illusion_lighting` | optional | always (GM rules) | A3 |
 | `illusion_minor_mode` | optional | always (caller) | C1 |
 | `illusion_opaque` | optional | always (caller) | C1 |
 | `illusion_performance_seconds` | optional | always (caller) | C1 |
@@ -474,7 +470,6 @@ Inputs the host fills are counted, not listed.
 | `mansion_floor_cells` | optional | always (caller) | C1 |
 | `mansion_furnishings` | optional | always (caller) | C1 |
 | `mansion_id` | optional | always (caller) | C1 |
-| `mansion_lighting` | optional | always (GM rules) | A3 |
 | `mansion_servants` | optional | always (caller) | C1 |
 | `mansion_wall_thickness` | optional | always (caller) | C1 |
 | `mask_chosen_creatures` | optional | always (caller) | C1 |
@@ -556,7 +551,6 @@ Inputs the host fills are counted, not listed.
 | `phantom_steed_appearance` | optional | always (caller) | C1 |
 | `phantom_steed_height` | optional | always (caller) | C1 |
 | `phantom_steed_id` | optional | always (caller) | C1 |
-| `phantom_steed_lighting` | optional | always (GM rules) | A3 |
 | `phantom_steed_position` | optional | always (caller) | C1 |
 | `planar_ally` | optional | always (caller) | C1 |
 | `planar_ally_position` | optional | always (caller) | C1 |
@@ -589,7 +583,6 @@ Inputs the host fills are counted, not listed.
 | `rope_trick_door_depth` | optional | always (caller) | C1 |
 | `rope_trick_floor_cells` | optional | always (caller) | C1 |
 | `rope_trick_id` | optional | always (caller) | C1 |
-| `rope_trick_lighting` | optional | always (GM rules) | A3 |
 | `rope_trick_rope` | optional | always (caller) | C1 |
 | `rope_trick_wall_thickness` | optional | always (caller) | C1 |
 | `script_apparent` | optional | always (caller) | C1 |
@@ -627,9 +620,7 @@ Inputs the host fills are counted, not listed.
 | `spellbook_readable` | optional | always (GM rules) | A3 |
 | `storm_cloud_point` | optional | always (caller) | C1 |
 | `strength_targets` | optional | always (caller) | C1 |
-| `summon_distance` | optional | always (GM rules) | A3 |
 | `summon_id` | optional | always (caller) | C1 |
-| `summon_space_unoccupied` | optional | always (GM rules) | A3 |
 | `sunbeam_apex` | optional | always (caller) | C1 |
 | `sunbeam_direction` | optional | always (caller) | C1 |
 | `sunbeam_height` | optional | always (caller) | C1 |
@@ -708,7 +699,7 @@ Inputs the host fills are counted, not listed.
 | `wish_target` | optional | always (caller) | C2 |
 | `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-3 more filled by the host and never shown to the model.
+12 more filled by the host and never shown to the model.
 
 ### `begin_srd_character_attack`
 
@@ -996,7 +987,6 @@ Inputs the host fills are counted, not listed.
 | `alarm_mode` | optional | always (caller) | C1 |
 | `all_attack_targets_have_clear_path` | optional | theatre of the mind only | S4 |
 | `all_targets_have_clear_path` | optional | theatre of the mind only | S4 |
-| `all_targets_in_area` | optional | always (GM rules) | A3 |
 | `all_targets_willing` | optional | always (caller) | C1 |
 | `animated_actor_ids` | optional | always (caller) | C1 |
 | `animated_bodies` | optional | always (caller) | C1 |
@@ -1033,7 +1023,6 @@ Inputs the host fills are counted, not listed.
 | `caster_can_hear_target` | optional | theatre of the mind only | S1 |
 | `caster_can_see_all_targets` | optional | theatre of the mind only | S1 |
 | `caster_can_see_origin` | optional | always (GM rules) | A3 |
-| `caster_can_see_summon_space` | optional | always (GM rules) | A3 |
 | `caster_can_see_target` | optional | theatre of the mind only | S1 |
 | `caster_can_touch_all_targets` | optional | theatre of the mind only | S5 |
 | `caster_can_touch_target` | optional | theatre of the mind only | S5 |
@@ -1226,7 +1215,6 @@ Inputs the host fills are counted, not listed.
 | `hand_target` | optional | always (caller) | C2 |
 | `healing_allocations` | optional | always (caller) | C1 |
 | `heated_object_id` | optional | always (caller) | C1 |
-| `hound_lighting` | optional | always (GM rules) | A3 |
 | `hound_password` | optional | always (caller) | C1 |
 | `ice_storm_ground_zone_ids` | optional | always (caller) | C1 |
 | `illumination_color` | optional | always (caller) | C1 |
@@ -1235,7 +1223,6 @@ Inputs the host fills are counted, not listed.
 | `illumination_points` | optional | always (caller) | C1 |
 | `illumination_position` | optional | always (caller) | C1 |
 | `illusion_description` | optional | always (caller) | C1 |
-| `illusion_lighting` | optional | always (GM rules) | A3 |
 | `illusion_minor_mode` | optional | always (caller) | C1 |
 | `illusion_opaque` | optional | always (caller) | C1 |
 | `illusion_performance_seconds` | optional | always (caller) | C1 |
@@ -1288,7 +1275,6 @@ Inputs the host fills are counted, not listed.
 | `mansion_floor_cells` | optional | always (caller) | C1 |
 | `mansion_furnishings` | optional | always (caller) | C1 |
 | `mansion_id` | optional | always (caller) | C1 |
-| `mansion_lighting` | optional | always (GM rules) | A3 |
 | `mansion_servants` | optional | always (caller) | C1 |
 | `mansion_wall_thickness` | optional | always (caller) | C1 |
 | `mask_chosen_creatures` | optional | always (caller) | C1 |
@@ -1370,7 +1356,6 @@ Inputs the host fills are counted, not listed.
 | `phantom_steed_appearance` | optional | always (caller) | C1 |
 | `phantom_steed_height` | optional | always (caller) | C1 |
 | `phantom_steed_id` | optional | always (caller) | C1 |
-| `phantom_steed_lighting` | optional | always (GM rules) | A3 |
 | `phantom_steed_position` | optional | always (caller) | C1 |
 | `planar_ally` | optional | always (caller) | C1 |
 | `planar_ally_position` | optional | always (caller) | C1 |
@@ -1403,7 +1388,6 @@ Inputs the host fills are counted, not listed.
 | `rope_trick_door_depth` | optional | always (caller) | C1 |
 | `rope_trick_floor_cells` | optional | always (caller) | C1 |
 | `rope_trick_id` | optional | always (caller) | C1 |
-| `rope_trick_lighting` | optional | always (GM rules) | A3 |
 | `rope_trick_rope` | optional | always (caller) | C1 |
 | `rope_trick_wall_thickness` | optional | always (caller) | C1 |
 | `script_apparent` | optional | always (caller) | C1 |
@@ -1441,9 +1425,7 @@ Inputs the host fills are counted, not listed.
 | `spellbook_readable` | optional | always (GM rules) | A3 |
 | `storm_cloud_point` | optional | always (caller) | C1 |
 | `strength_targets` | optional | always (caller) | C1 |
-| `summon_distance` | optional | always (GM rules) | A3 |
 | `summon_id` | optional | always (caller) | C1 |
-| `summon_space_unoccupied` | optional | always (GM rules) | A3 |
 | `sunbeam_apex` | optional | always (caller) | C1 |
 | `sunbeam_direction` | optional | always (caller) | C1 |
 | `sunbeam_height` | optional | always (caller) | C1 |
@@ -1522,7 +1504,7 @@ Inputs the host fills are counted, not listed.
 | `wish_target` | optional | always (caller) | C2 |
 | `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-3 more filled by the host and never shown to the model.
+12 more filled by the host and never shown to the model.
 
 ### `cast_spell_outside_combat`
 
@@ -1605,7 +1587,6 @@ Inputs the host fills are counted, not listed.
 | `alarm_mode` | optional | always (caller) | C1 |
 | `all_attack_targets_have_clear_path` | optional | always (GM rules) | A3 |
 | `all_targets_have_clear_path` | optional | always (GM rules) | A3 |
-| `all_targets_in_area` | optional | always (GM rules) | A3 |
 | `all_targets_willing` | optional | always (caller) | C1 |
 | `animated_actor_ids` | optional | always (caller) | C1 |
 | `animated_bodies` | optional | always (caller) | C1 |
@@ -1642,7 +1623,6 @@ Inputs the host fills are counted, not listed.
 | `caster_can_hear_target` | optional | always (GM rules) | A3 |
 | `caster_can_see_all_targets` | optional | always (GM rules) | A3 |
 | `caster_can_see_origin` | optional | theatre of the mind only | S1 |
-| `caster_can_see_summon_space` | optional | always (GM rules) | A3 |
 | `caster_can_see_target` | optional | always (GM rules) | A3 |
 | `caster_can_touch_all_targets` | optional | always (GM rules) | A3 |
 | `caster_can_touch_target` | optional | always (GM rules) | A3 |
@@ -1827,7 +1807,6 @@ Inputs the host fills are counted, not listed.
 | `hand_target` | optional | always (caller) | C2 |
 | `healing_allocations` | optional | always (caller) | C1 |
 | `heated_object_id` | optional | always (caller) | C1 |
-| `hound_lighting` | optional | always (GM rules) | A3 |
 | `hound_password` | optional | always (caller) | C1 |
 | `ice_storm_ground_zone_ids` | optional | always (caller) | C1 |
 | `illumination_color` | optional | always (caller) | C1 |
@@ -1836,7 +1815,6 @@ Inputs the host fills are counted, not listed.
 | `illumination_points` | optional | always (caller) | C1 |
 | `illumination_position` | optional | always (caller) | C1 |
 | `illusion_description` | optional | always (caller) | C1 |
-| `illusion_lighting` | optional | always (GM rules) | A3 |
 | `illusion_minor_mode` | optional | always (caller) | C1 |
 | `illusion_opaque` | optional | always (caller) | C1 |
 | `illusion_performance_seconds` | optional | always (caller) | C1 |
@@ -1878,7 +1856,6 @@ Inputs the host fills are counted, not listed.
 | `mansion_floor_cells` | optional | always (caller) | C1 |
 | `mansion_furnishings` | optional | always (caller) | C1 |
 | `mansion_id` | optional | always (caller) | C1 |
-| `mansion_lighting` | optional | always (GM rules) | A3 |
 | `mansion_servants` | optional | always (caller) | C1 |
 | `mansion_wall_thickness` | optional | always (caller) | C1 |
 | `mask_chosen_creatures` | optional | always (caller) | C1 |
@@ -1960,7 +1937,6 @@ Inputs the host fills are counted, not listed.
 | `phantom_steed_appearance` | optional | always (caller) | C1 |
 | `phantom_steed_height` | optional | always (caller) | C1 |
 | `phantom_steed_id` | optional | always (caller) | C1 |
-| `phantom_steed_lighting` | optional | always (GM rules) | A3 |
 | `phantom_steed_position` | optional | always (caller) | C1 |
 | `planar_ally` | optional | always (caller) | C1 |
 | `planar_ally_position` | optional | always (caller) | C1 |
@@ -1993,7 +1969,6 @@ Inputs the host fills are counted, not listed.
 | `rope_trick_door_depth` | optional | always (caller) | C1 |
 | `rope_trick_floor_cells` | optional | always (caller) | C1 |
 | `rope_trick_id` | optional | always (caller) | C1 |
-| `rope_trick_lighting` | optional | always (GM rules) | A3 |
 | `rope_trick_rope` | optional | always (caller) | C1 |
 | `rope_trick_wall_thickness` | optional | always (caller) | C1 |
 | `script_apparent` | optional | always (caller) | C1 |
@@ -2031,9 +2006,7 @@ Inputs the host fills are counted, not listed.
 | `spellbook_readable` | optional | always (GM rules) | A3 |
 | `storm_cloud_point` | optional | always (caller) | C1 |
 | `strength_targets` | optional | always (caller) | C1 |
-| `summon_distance` | optional | always (GM rules) | A3 |
 | `summon_id` | optional | always (caller) | C1 |
-| `summon_space_unoccupied` | optional | always (GM rules) | A3 |
 | `sunbeam_apex` | optional | always (caller) | C1 |
 | `sunbeam_direction` | optional | always (caller) | C1 |
 | `sunbeam_height` | optional | always (caller) | C1 |
@@ -2112,7 +2085,7 @@ Inputs the host fills are counted, not listed.
 | `wish_target` | optional | always (caller) | C2 |
 | `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-3 more filled by the host and never shown to the model.
+12 more filled by the host and never shown to the model.
 
 ### `change_srd_character_shield`
 
@@ -4117,7 +4090,7 @@ Inputs the host fills are counted, not listed.
 | arcane_eye | `information_lighting` (S6) | – | `information_kind` (C1), `information_position` (C1), `information_sense` (C1), `information_subject` (C1) | `material_component_available` (A3) |
 | aura_of_life | – | – | – | – |
 | bane | – | – | – | `material_component_available` (A3) |
-| beacon_of_hope | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3) |
+| beacon_of_hope | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3) |
 | befuddlement | `witness_state_ids` (S3) | – | – | `material_component_available` (A3) |
 | bless | – | – | – | `material_component_available` (A3) |
 | blight | `witness_state_ids` (S3) | – | – | – |
@@ -4152,14 +4125,14 @@ Inputs the host fills are counted, not listed.
 | find_steed | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `created_creature_type` (C1), `created_individual_id` (C1) | `return_created_individual` (A3) |
 | finger_of_death | `witness_state_ids` (S3) | – | – | – |
 | fire_bolt | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `fire_bolt_object_facts` (A3) |
-| fire_shield | – | – | `actor_spell_choice` (C1), `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| fire_shield | – | – | `actor_spell_choice` (C1), `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
 | fire_storm | `witness_state_ids` (S3) | – | `fire_storm_cubes` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | – |
 | fireball | `witness_state_ids` (S3) | – | `environment_origin` (C1), `known_area` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | flame_strike | `witness_state_ids` (S3) | – | `environment_origin` (C1), `ice_storm_ground_zone_ids` (C1), `known_area` (C1) | `material_component_available` (A3) |
 | fly | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
 | fog_cloud | – | – | `environment_origin` (C1), `known_area` (C1) | – |
-| foresight | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
-| freedom_of_movement | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| foresight | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| freedom_of_movement | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
 | freezing_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | geas | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3), `geas_suicidal` (A3) |
 | greater_restoration | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
@@ -4207,7 +4180,7 @@ Inputs the host fills are counted, not listed.
 | shatter | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | shield | – | – | `reaction_trigger_id` (C1) | – |
 | shield_of_faith | – | – | – | `material_component_available` (A3) |
-| shillelagh | – | – | `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| shillelagh | – | – | `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
 | shocking_grasp | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
 | sleep | – | – | `environment_origin` (C1), `instant_area_apex` (C1), `instant_area_direction` (C1), `instant_area_include_origin` (C1), `known_area` (C1) | `fighting_caster_targets` (A3), `material_component_available` (A3), `sleepless_targets` (A3) |
 | sleet_storm | – | – | `environment_cylinder_face` (C1), `environment_origin` (C1), `known_area` (C1) | `material_component_available` (A3) |
@@ -4241,7 +4214,7 @@ Inputs the host fills are counted, not listed.
 | arcane_eye | `information_lighting` (S6) | – | `information_kind` (C1), `information_position` (C1), `information_sense` (C1), `information_subject` (C1) | `material_component_available` (A3) |
 | aura_of_life | – | – | – | – |
 | bane | – | – | – | `material_component_available` (A3) |
-| beacon_of_hope | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3) |
+| beacon_of_hope | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3) |
 | befuddlement | `witness_state_ids` (S3) | – | – | `material_component_available` (A3) |
 | bless | – | – | – | `material_component_available` (A3) |
 | blight | `witness_state_ids` (S3) | – | – | – |
@@ -4276,14 +4249,14 @@ Inputs the host fills are counted, not listed.
 | find_steed | `created_actor_lighting` (S6) | – | `created_actor_height` (C1), `created_actor_position` (C1), `created_creature_type` (C1), `created_individual_id` (C1) | `return_created_individual` (A3) |
 | finger_of_death | `witness_state_ids` (S3) | – | – | – |
 | fire_bolt | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | `fire_bolt_object_facts` (A3) |
-| fire_shield | – | – | `actor_spell_choice` (C1), `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| fire_shield | – | – | `actor_spell_choice` (C1), `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
 | fire_storm | `witness_state_ids` (S3) | – | `fire_storm_cubes` (C1), `thunderwave_unsecured_objects` (C1) | – |
 | fireball | `witness_state_ids` (S3) | – | `environment_origin` (C1), `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | flame_strike | `witness_state_ids` (S3) | – | `environment_origin` (C1), `ice_storm_ground_zone_ids` (C1) | `material_component_available` (A3) |
 | fly | – | – | `all_targets_willing` (C1), `target_willing` (C1) | `material_component_available` (A3) |
 | fog_cloud | – | – | `environment_origin` (C1), `known_area` (C1) | – |
-| foresight | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
-| freedom_of_movement | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| foresight | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| freedom_of_movement | – | – | `all_targets_willing` (C1), `calm_indifference_targets` (C1), `target_willing` (C1) | `actor_spell_weapon` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
 | freezing_sphere | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | geas | – | – | `activity_words` (C1), `command` (C1), `geas_command` (C1) | `caster_allies` (A3), `geas_suicidal` (A3) |
 | greater_restoration | – | – | `recovery_choice` (C1), `recovery_effect` (C1), `recovery_item` (C1), `recovery_position` (C1), `recovery_source_id` (C1), `recovery_surface` (C1) | `material_component_available` (A3) |
@@ -4331,7 +4304,7 @@ Inputs the host fills are counted, not listed.
 | shatter | `witness_state_ids` (S3) | – | `thunderwave_unsecured_objects` (C1) | `material_component_available` (A3) |
 | shield | – | – | `reaction_trigger_id` (C1) | – |
 | shield_of_faith | – | – | – | `material_component_available` (A3) |
-| shillelagh | – | – | `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `all_targets_in_area` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
+| shillelagh | – | – | `calm_indifference_targets` (C1) | `actor_spell_weapon` (A3), `actor_spell_weapon_hand` (A3), `calm_allies` (A3), `calm_indifferent_toward` (A3), `material_component_available` (A3) |
 | shocking_grasp | `target_can_see_caster` (S1), `witness_state_ids` (S3) | – | `attack_targets` (C1), `minor_elementals_damage_type` (C1), `object_target_id` (C1), `selected_damage_type` (C1), `sorcerous_burst_extra_dice` (C1), `sorcerous_burst_extra_dice_limit` (C1) | – |
 | sleep | – | – | `environment_origin` (C1), `instant_area_apex` (C1), `instant_area_direction` (C1), `instant_area_include_origin` (C1) | `fighting_caster_targets` (A3), `material_component_available` (A3), `sleepless_targets` (A3) |
 | sleet_storm | – | – | `environment_cylinder_face` (C1), `environment_origin` (C1), `known_area` (C1) | `material_component_available` (A3) |

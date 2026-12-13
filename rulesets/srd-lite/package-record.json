@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "db32a15fbbdd8a35595e5ec826c9914608f3d7110f5d9d53c15346df0ca9088e",
+  "content_sha256": "815a7de27f6cf6be0b46d01c6965c714328bd8acf18f9f5fb5adfdc20fecb98b",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14721140,
+      "bytes": 14721370,
       "path": "runtime/ruleset.yaml",
-      "sha256": "722822b13904fea67807d3da0452e532bfead013918cb3165bd6dba50a621c26"
+      "sha256": "4c60c9e36b673a66d50d5fef958a0a214c77f4e5daa5c42b9d78166a8112a86f"
     },
     {
       "bytes": 59661,
@@ -16871,6 +16871,7 @@
           },
           "all_targets_in_area": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "all_targets_willing": {
@@ -17211,6 +17212,7 @@
           },
           "caster_can_see_summon_space": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "caster_can_see_target": {
@@ -18717,6 +18719,7 @@
               "magical_darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "hound_password": {
@@ -18776,6 +18779,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "illusion_minor_mode": {
@@ -19110,6 +19114,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "mansion_servants": {
@@ -19823,6 +19828,7 @@
               "magical_darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "phantom_steed_position": {
@@ -20055,6 +20061,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "rope_trick_rope": {
@@ -20457,6 +20464,7 @@
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
             "type": "integer",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -20466,6 +20474,7 @@
           },
           "summon_space_unoccupied": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "sunbeam_apex": {
@@ -22358,6 +22367,7 @@
           },
           "all_targets_in_area": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "all_targets_willing": {
@@ -22706,6 +22716,7 @@
           },
           "caster_can_see_summon_space": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "caster_can_see_target": {
@@ -24275,6 +24286,7 @@
               "magical_darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "hound_password": {
@@ -24334,6 +24346,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "illusion_minor_mode": {
@@ -24739,6 +24752,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "mansion_servants": {
@@ -25472,6 +25486,7 @@
               "magical_darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "phantom_steed_position": {
@@ -25704,6 +25719,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "rope_trick_rope": {
@@ -26216,6 +26232,7 @@
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
             "type": "integer",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -26225,6 +26242,7 @@
           },
           "summon_space_unoccupied": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "sunbeam_apex": {
@@ -26947,7 +26965,6 @@
             ],
             "beacon_of_hope": [
               "actor_spell_weapon",
-              "all_targets_in_area",
               "all_targets_willing",
               "calm_allies",
               "calm_indifference_targets",
@@ -27129,7 +27146,6 @@
               "actor_spell_choice",
               "actor_spell_weapon",
               "actor_spell_weapon_hand",
-              "all_targets_in_area",
               "calm_allies",
               "calm_indifference_targets",
               "calm_indifferent_toward",
@@ -27166,7 +27182,6 @@
             ],
             "foresight": [
               "actor_spell_weapon",
-              "all_targets_in_area",
               "all_targets_willing",
               "calm_allies",
               "calm_indifference_targets",
@@ -27176,7 +27191,6 @@
             ],
             "freedom_of_movement": [
               "actor_spell_weapon",
-              "all_targets_in_area",
               "all_targets_willing",
               "calm_allies",
               "calm_indifference_targets",
@@ -27436,7 +27450,6 @@
             "shillelagh": [
               "actor_spell_weapon",
               "actor_spell_weapon_hand",
-              "all_targets_in_area",
               "calm_allies",
               "calm_indifference_targets",
               "calm_indifferent_toward",
@@ -28293,6 +28306,7 @@
           },
           "all_targets_in_area": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "all_targets_willing": {
@@ -28633,6 +28647,7 @@
           },
           "caster_can_see_summon_space": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "caster_can_see_target": {
@@ -30186,6 +30201,7 @@
               "magical_darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "hound_password": {
@@ -30245,6 +30261,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "illusion_minor_mode": {
@@ -30647,6 +30664,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "mansion_servants": {
@@ -31360,6 +31378,7 @@
               "magical_darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "phantom_steed_position": {
@@ -31592,6 +31611,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "rope_trick_rope": {
@@ -31865,6 +31885,7 @@
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
             "type": "integer",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -31874,6 +31895,7 @@
           },
           "summon_space_unoccupied": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "sunbeam_apex": {
@@ -32669,6 +32691,7 @@
           },
           "all_targets_in_area": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "all_targets_willing": {
@@ -33017,6 +33040,7 @@
           },
           "caster_can_see_summon_space": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "caster_can_see_target": {
@@ -34594,6 +34618,7 @@
               "magical_darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "hound_password": {
@@ -34653,6 +34678,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "illusion_minor_mode": {
@@ -35058,6 +35084,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "mansion_servants": {
@@ -35791,6 +35818,7 @@
               "magical_darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "phantom_steed_position": {
@@ -36023,6 +36051,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "rope_trick_rope": {
@@ -36422,6 +36451,7 @@
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
             "type": "integer",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -36431,6 +36461,7 @@
           },
           "summon_space_unoccupied": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "sunbeam_apex": {
@@ -37152,7 +37183,6 @@
             ],
             "beacon_of_hope": [
               "actor_spell_weapon",
-              "all_targets_in_area",
               "all_targets_willing",
               "calm_allies",
               "calm_indifference_targets",
@@ -37332,7 +37362,6 @@
               "actor_spell_choice",
               "actor_spell_weapon",
               "actor_spell_weapon_hand",
-              "all_targets_in_area",
               "calm_allies",
               "calm_indifference_targets",
               "calm_indifferent_toward",
@@ -37366,7 +37395,6 @@
             ],
             "foresight": [
               "actor_spell_weapon",
-              "all_targets_in_area",
               "all_targets_willing",
               "calm_allies",
               "calm_indifference_targets",
@@ -37376,7 +37404,6 @@
             ],
             "freedom_of_movement": [
               "actor_spell_weapon",
-              "all_targets_in_area",
               "all_targets_willing",
               "calm_allies",
               "calm_indifference_targets",
@@ -37632,7 +37659,6 @@
             "shillelagh": [
               "actor_spell_weapon",
               "actor_spell_weapon_hand",
-              "all_targets_in_area",
               "calm_allies",
               "calm_indifference_targets",
               "calm_indifferent_toward",
@@ -37939,6 +37965,7 @@
           },
           "all_targets_in_area": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "all_targets_willing": {
@@ -38268,6 +38295,7 @@
           },
           "caster_can_see_summon_space": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "caster_can_see_target": {
@@ -39751,6 +39779,7 @@
               "magical_darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "hound_password": {
@@ -39810,6 +39839,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "illusion_minor_mode": {
@@ -40148,6 +40178,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "mansion_servants": {
@@ -40881,6 +40912,7 @@
               "magical_darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "phantom_steed_position": {
@@ -41113,6 +41145,7 @@
               "darkness"
             ],
             "type": "string",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "rope_trick_rope": {
@@ -41516,6 +41549,7 @@
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
             "type": "integer",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -41525,6 +41559,7 @@
           },
           "summon_space_unoccupied": {
             "type": "boolean",
+            "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-role": "ruling"
           },
           "sunbeam_apex": {

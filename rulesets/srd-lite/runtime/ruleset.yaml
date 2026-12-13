@@ -370215,6 +370215,7 @@ parameter_declarations:
     - magical_darkness
   param_phantom_steed_lighting_bc012b389be8693a:
     name: phantom_steed_lighting
+    model_hidden: true
     type: enum
     required: false
     default: bright
@@ -370225,6 +370226,7 @@ parameter_declarations:
     - magical_darkness
   param_illusion_lighting_7e846f6961e07461:
     name: illusion_lighting
+    model_hidden: true
     type: enum
     required: false
     default: bright
@@ -370243,6 +370245,7 @@ parameter_declarations:
     - darkness
   param_mansion_lighting_e699b4b779c770ee:
     name: mansion_lighting
+    model_hidden: true
     type: enum
     required: false
     default: bright
@@ -370252,6 +370255,7 @@ parameter_declarations:
     - darkness
   param_rope_trick_lighting_13c0e3566b709af5:
     name: rope_trick_lighting
+    model_hidden: true
     type: enum
     required: false
     default: bright
@@ -375283,6 +375287,7 @@ parameter_declarations:
     default: false
   param_all_targets_in_area_28dc48b523135778:
     name: all_targets_in_area
+    model_hidden: true
     type: boolean
     required: false
     default: false
@@ -375889,6 +375894,7 @@ parameter_declarations:
       automatically.
   param_hound_lighting_4cd99dcbc5c5864d:
     name: hound_lighting
+    model_hidden: true
     type: enum
     required: false
     enum_values:
@@ -376285,6 +376291,7 @@ parameter_declarations:
     description: Damage dice only; select one exact enum value and do not include a modifier.
   param_summon_distance_eebcbd1d4a1b3754:
     name: summon_distance
+    model_hidden: true
     type: integer
     minimum: 0
     required: false
@@ -377090,6 +377097,7 @@ parameter_declarations:
     - magical_darkness
   param_hound_lighting_edeeea524db1f3c2:
     name: hound_lighting
+    model_hidden: true
     type: enum
     required: false
     enum_values:
@@ -379522,6 +379530,7 @@ parameter_declarations:
     required: false
   param_caster_can_see_summon_space_b5adc8e67004ee15:
     name: caster_can_see_summon_space
+    model_hidden: true
     type: boolean
     required: false
   param_caster_can_see_target_6be67dbb977ac28a:
@@ -380131,6 +380140,7 @@ parameter_declarations:
     name: summon_id
   param_summon_space_unoccupied_bddaba8c65bf4d3d:
     name: summon_space_unoccupied
+    model_hidden: true
     type: boolean
     required: false
   param_summon_state_1f637394cffebef3:
