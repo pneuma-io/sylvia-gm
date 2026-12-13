@@ -120,7 +120,10 @@ fn refusals_name_the_field() {
         (edited(&format!("{step}/glow"), json!(1)), "recipes.fire_bolt.steps[0]: unknown field `glow`"),
         (edited(&format!("{step}/style"), json!("blast")), "recipes.fire_bolt.steps[0].style: not a style"),
         (edited(&format!("{step}/component"), json!("prop_motion")), "unknown variant `prop_motion`"),
-        (edited("/recipes/fireball/steps/1/anchor", json!("targets")), "recipes.fireball.steps[1].anchor:"),
+        (
+            edited("/recipes/fireball/steps/1/anchor", json!("targets")),
+            "recipes.fireball.steps[1].anchor: this component is not drawn at this anchor",
+        ),
         (
             edited("/recipes/fireball/steps/1/size", json!(3)),
             "steps[1].size: this component does not use the field",
@@ -390,6 +393,37 @@ fn packaged_sounds_need_a_good_file_and_a_source() {
     mixed.extend_from_slice(&[0xFF, 0xFB, 0x94, 0x00]);
     mixed.resize(start + 384, 0);
     assert!(changed("ui/sounds/shot.mp3", Some(mixed)).1.contains("changes sample rate between frames"));
+    assert!(damaged(&|bytes| bytes[8..12].copy_from_slice(b"WAVX")).contains("is not a WAV file"));
+    let fast = changed("ui/sounds/thud.wav", Some(wav_at(100, 16, 96000, 1))).1;
+    assert!(fast.contains("is not mono or stereo at 8000 to 48000 Hz"), "{fast}");
+    let set_u32 = |bytes: &mut Vec<u8>, at: usize, value: usize| {
+        bytes[at..at + 4].copy_from_slice(&u32::try_from(value).unwrap().to_le_bytes());
+    };
+    let half_sample = damaged(&|bytes| {
+        bytes.pop();
+        let (riff, data) = (bytes.len() - 8, bytes.len() - 44);
+        set_u32(bytes, 4, riff);
+        set_u32(bytes, 40, data);
+    });
+    assert!(half_sample.contains("has sound data that is not whole samples"), "{half_sample}");
+    assert!(damaged(&|bytes| bytes[36..40].copy_from_slice(b"junk")).contains("has no sound data"));
+    assert!(
+        damaged(&|bytes| set_u32(bytes, 40, 5000)).contains("has a chunk that runs past the end of the file")
+    );
+    assert!(changed("ui/sounds/shot.mp3", Some(mp3(0))).1.contains("has no audio frames"));
+    let mut cut = mp3(1);
+    cut.extend_from_slice(&[0xFF, 0xFB]);
+    assert!(changed("ui/sounds/shot.mp3", Some(cut)).1.contains("ends inside a frame header at byte"));
+    let mut silent = BTreeMap::from([
+        ("ui/effects.json".to_owned(), canonical_json_bytes(&example())),
+        (source.to_owned(), sources(json!({}))),
+    ]);
+    assert_eq!(
+        refusal(&silent),
+        (source.to_owned(), format!("{source}: is not used: the package has no sound files"))
+    );
+    silent.remove(source);
+    assert!(check_effect_files("pneuma.test", &silent).unwrap().is_some());
     let (file, message) = changed("ui/sounds/thud.wav", Some(vec![0; 300_000]));
     assert_eq!((file.as_str(), message.as_str()), ("ui/sounds/thud.wav", "ui/sounds/thud.wav: is 300000 bytes, above its limit"));
     let bad_sources = [
