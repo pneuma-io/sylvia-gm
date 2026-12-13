@@ -3,7 +3,8 @@
 //! The vectors stay as Python recorded them. `vectors/intended_628.json` lists each case whose
 //! outcome changed on purpose, with the `differences.md` row (`VA…`) that explains it: a damaged
 //! value that Python read with `str()`, iterated, hashed or took as truthy, and the text of an
-//! internal fault. A test passes its recorded outcome through [`expected`], which gives the listed
+//! internal fault; and (`VA5`) a Builder tool's arguments refused by its schema check. A
+//! test passes its recorded outcome through [`expected`], which gives the listed
 //! outcome instead for such a case, and calls [`assert_all_met`] at its end.
 //!
 //! `SYLVIA_VECTOR_DIFFS=<file>` appends every unlisted case whose outcome differs to that file, one

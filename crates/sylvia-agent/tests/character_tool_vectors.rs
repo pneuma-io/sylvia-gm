@@ -7,6 +7,8 @@
 //! markers, expanded here as the generator expands them.
 
 use indexmap::IndexMap;
+mod intended;
+
 use serde_json::{json, Value as J};
 use std::collections::VecDeque;
 use std::path::Path;
@@ -368,6 +370,11 @@ fn build(case: &J, script: &Script, workspace: &Path) -> Result<Vec<ToolSpec>, S
 
 #[test]
 fn character_tools_match_python() {
+    // An outcome changed on purpose is listed in `vectors/intended_628.json`.
+    let check = |case: String, found: &J, recorded: &J| {
+        let recorded = intended::expected("character_tools", &case, found, recorded);
+        assert_same_json(found, &recorded, case);
+    };
     for (index, compact) in vectors()["cases"].as_array().unwrap().iter().enumerate() {
         let case = expand(compact);
         let label = format!("case {index} ({})", case["tool"]);
@@ -398,13 +405,14 @@ fn character_tools_match_python() {
             } else {
                 answer(&tools[0], call)
             };
-            assert_same_json(&found, &expected_answer(recorded), format!("{label} call {call}"));
+            check(format!("{label} call {call}"), &found, &expected_answer(recorded));
         }
-        assert_same_json(
+        check(
+            format!("{label} callbacks"),
             &J::Array(script.calls.lock().unwrap().clone()),
             &compact["callback_calls"],
-            format!("{label} callbacks"),
         );
-        assert_same_json(&workspace.files(), &compact["files_after"], format!("{label} files"));
+        check(format!("{label} files"), &workspace.files(), &compact["files_after"]);
     }
+    intended::assert_all_met("character_tools");
 }

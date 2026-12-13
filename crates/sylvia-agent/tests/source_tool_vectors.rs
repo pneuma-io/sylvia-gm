@@ -5,6 +5,8 @@
 //! Regenerate with `tests/vectors/generate_source_tool_vectors.py`. Values are compared with
 //! `assert_same_json`, so key order counts.
 
+mod intended;
+
 use serde_json::{json, Value as J};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -290,6 +292,11 @@ fn build(case: &J, script: &Script, workspace: &std::path::Path) -> Vec<ToolSpec
 
 #[test]
 fn source_tools_match_python() {
+    // An outcome changed on purpose is listed in `vectors/intended_628.json`.
+    let check = |case: String, found: &J, recorded: &J| {
+        let recorded = intended::expected("source_tools", &case, found, recorded);
+        assert_same_json(found, &recorded, case);
+    };
     for (index, case) in vectors()["cases"].as_array().unwrap().iter().enumerate() {
         let label = format!("case {index} ({})", case["tool"]);
         let script = Script::new(&case["outcomes"]);
@@ -307,13 +314,14 @@ fn source_tools_match_python() {
             } else {
                 answer(&tools[0], call)
             };
-            assert_same_json(&found, &expected_answer(recorded), format!("{label} call {call}"));
+            check(format!("{label} call {call}"), &found, &expected_answer(recorded));
         }
-        assert_same_json(
+        check(
+            format!("{label} callbacks"),
             &J::Array(script.calls.lock().unwrap().clone()),
             &case["callback_calls"],
-            format!("{label} callbacks"),
         );
-        assert_same_json(&workspace.files(), &case["files_after"], format!("{label} files"));
+        check(format!("{label} files"), &workspace.files(), &case["files_after"]);
     }
+    intended::assert_all_met("source_tools");
 }
