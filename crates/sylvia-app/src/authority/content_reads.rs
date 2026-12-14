@@ -36,16 +36,12 @@ pub async fn ruleset_gm_operating_guide(
     let id = campaign_id.to_owned();
     store
         .call(move |store| {
-            let snapshot = store.snapshot(&id)?;
-            let Some(primary) = snapshot
-                .state
-                .package_lock
-                .entries()
-                .iter()
-                .find(|entry| entry.role() == PackageRole::Primary)
+            let head = store.campaign_head(&id)?;
+            let Some(primary) =
+                head.state.package_lock.entries().iter().find(|entry| entry.role() == PackageRole::Primary)
             else {
                 let entities = store.current_campaign_entities(&id)?;
-                return Ok(ruleless_gm_guide_for(&snapshot.state, &entities));
+                return Ok(ruleless_gm_guide_for(&head.state, &entities));
             };
             let Some(value) = store.package_file_bytes(
                 primary.package_id(),
@@ -454,8 +450,8 @@ pub(super) fn campaign_setting_knowledge(
     else {
         return Err(rejected("Campaign Setting knowledge binding is invalid"));
     };
-    let snapshot = store.snapshot(campaign_id)?;
-    let entries = snapshot.state.package_lock.entries();
+    let head = store.campaign_head(campaign_id)?;
+    let entries = head.state.package_lock.entries();
     let locked = |version: &str, sha: &str| {
         entries.iter().any(|entry| {
             (entry.package_id(), entry.version(), entry.sha256()) == (package_id.as_str(), version, sha)

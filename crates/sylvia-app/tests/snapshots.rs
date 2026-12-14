@@ -4,7 +4,8 @@
 //! campaigns of the participant profile declare engine-private state and a decision scope, so their
 //! `model_context_snapshot` hides that state and projects the boundary through `decision_scope`,
 //! as 0.4.1 does. Each `snapshot` read is also read as a `campaign_head`, which must equal the
-//! snapshot's head field for field (or refuse the same way).
+//! snapshot's head field for field (or refuse the same way), and each of its actions is read alone
+//! as a `campaign_action`, which must equal the snapshot's action.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -266,6 +267,7 @@ async fn snapshots_match_python() {
     assert_eq!(runs.len(), 261);
     let mut failures = Vec::new();
     let (mut heads_compared, mut heads_with_history, mut heads_differ) = (0, 0, Vec::new());
+    let (mut actions_with_reads, mut actions_differ) = (0, Vec::new());
     let mut current: Option<(String, StoreHandle, sylvia_store::StoreThread)> = None;
     for (index, run) in runs.iter().enumerate() {
         let name = run["base"].as_str().unwrap();
@@ -311,6 +313,28 @@ async fn snapshots_match_python() {
                 };
                 if !same {
                     heads_differ.push(format!("#{index} {name} {campaign_id}"));
+                }
+                // Each action read alone must be the snapshot's action; an unknown one is absent.
+                if let Ok(full) = &full {
+                    let mut asked: Vec<String> =
+                        full.actions.iter().map(|item| item.action_id.clone()).collect();
+                    asked.push("action-never-recorded".to_owned());
+                    let wanted = campaign_id.clone();
+                    let found = handle
+                        .call(move |store| {
+                            asked
+                                .iter()
+                                .map(|id| store.campaign_action(&wanted, id))
+                                .collect::<StoreResult<Vec<_>>>()
+                        })
+                        .await
+                        .unwrap();
+                    actions_with_reads += full.actions.len();
+                    let expected: Vec<Option<ActionRecord>> =
+                        full.actions.iter().cloned().map(Some).chain([None]).collect();
+                    if found != expected {
+                        actions_differ.push(format!("#{index} {name} {campaign_id}"));
+                    }
                 }
                 outcome(full.map(|snapshot| {
                     snapshot_json(
@@ -369,6 +393,13 @@ async fn snapshots_match_python() {
         "{} of {heads_compared} campaign heads differ from their snapshot's head:\n{}",
         heads_differ.len(),
         heads_differ.join("\n")
+    );
+    assert!(actions_with_reads > 0, "no snapshot read had actions to read alone");
+    assert!(
+        actions_differ.is_empty(),
+        "{} campaigns read an action alone differently from their snapshot:\n{}",
+        actions_differ.len(),
+        actions_differ.join("\n")
     );
 }
 
