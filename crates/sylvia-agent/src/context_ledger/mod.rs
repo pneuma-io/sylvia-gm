@@ -22,7 +22,7 @@ use sylvia_provider::model_facts::claude_model_facts;
 
 use crate::tool_loader::CALLABLE_LABEL;
 
-#[cfg(feature = "frozen-gm-texts")]
+#[cfg(feature = "replay-041")]
 static SHAPE_041: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Comparison tests only (`docs/rust-port/differences.md` D52): build 0.4.1's request shape,
@@ -30,7 +30,7 @@ static SHAPE_041: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// state twice in a decision request and the callable-tools record whole each time it changed,
 /// so a replay of 0.4.1's recordings still compares its requests byte for byte. Every test of a
 /// binary that calls it gets that shape.
-#[cfg(feature = "frozen-gm-texts")]
+#[cfg(feature = "replay-041")]
 pub fn use_041_request_shape() {
     SHAPE_041.store(true, std::sync::atomic::Ordering::Relaxed);
 }
@@ -38,11 +38,11 @@ pub fn use_041_request_shape() {
 /// Whether the request sends each part once (#968): always, outside the comparison tests that
 /// ask for 0.4.1's shape.
 pub(crate) fn sends_once() -> bool {
-    #[cfg(feature = "frozen-gm-texts")]
+    #[cfg(feature = "replay-041")]
     {
         !SHAPE_041.load(std::sync::atomic::Ordering::Relaxed)
     }
-    #[cfg(not(feature = "frozen-gm-texts"))]
+    #[cfg(not(feature = "replay-041"))]
     {
         true
     }

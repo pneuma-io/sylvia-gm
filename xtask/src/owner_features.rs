@@ -13,7 +13,7 @@ use crate::util::{capture, Result};
 const DEPENDENCY_TEST_FEATURES: [(&str, &str); 4] = [
     ("sylvia-engine", "vector-hooks"),
     ("sylvia-provider", "test-trust"),
-    ("sylvia-agent", "frozen-gm-texts"),
+    ("sylvia-agent", "replay-041"),
     ("ed25519-dalek", "pkcs8"),
 ];
 
