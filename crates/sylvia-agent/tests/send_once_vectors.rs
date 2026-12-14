@@ -3,6 +3,11 @@
 //! copy from the request brings back the full form.
 
 use serde_json::{json, Value as Json};
+use std::sync::{Arc, Mutex};
+use sylvia_agent::context_ledger::journal::native_record;
+use sylvia_agent::context_ledger::ledger::{ContextLedger, WireFrame};
+use sylvia_agent::context_ledger::tools::{CALLABLE_ADDED, CALLABLE_CHANGE_NOTE, CALLABLE_REMOVED};
+use sylvia_agent::context_ledger::{Deferral, Tagged, STABLE_KEY};
 use sylvia_agent::provider_session::control_texts::gm_decision_control_message;
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{ModelDecisionActor, ModelDecisionBoundary, ModelDecisionOwner};
@@ -68,4 +73,375 @@ fn decision_request_keeps_a_state_no_eligible_actor_carries() {
     // No eligible actors at all.
     let data = data_of(&gm_decision_control_message(&decision(state.clone(), &[])));
     assert_eq!(data["actor_state"], state);
+}
+
+// ── the callable-tools record (change 4) ──────────────────────────────────────────────────
+
+const CALLABLE: &str = "SYLVIA_GM_CALLABLE_TOOLS";
+
+fn tool(name: &str) -> JsonMap {
+    map(json!({"type": "function", "function": {
+        "name": name, "description": format!("Operation {name}."),
+        "parameters": {"type": "object", "properties": {}},
+    }}))
+}
+
+/// Forty listed tools, as a long Ruleset list is, with names as long as a Ruleset's.
+fn catalog() -> Vec<JsonMap> {
+    (0..40).map(|index| tool(&format!("tool_5e1d_resolve_{index:02}_operation"))).collect()
+}
+
+/// The catalog without the tools numbered in `withheld`.
+fn offered(withheld: &[usize]) -> Vec<JsonMap> {
+    catalog()
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| !withheld.contains(index))
+        .map(|(_, tool)| tool)
+        .collect()
+}
+
+/// Half the catalog callable (20 of 40, so the full record names twenty tools), and `also`
+/// withheld besides.
+fn half(also: &[usize]) -> Vec<JsonMap> {
+    let mut withheld: Vec<usize> = (20..40).collect();
+    withheld.extend_from_slice(also);
+    offered(&withheld)
+}
+
+fn canonical(turns: usize) -> Vec<Tagged> {
+    let mut messages = vec![Tagged::with(
+        map(json!({"role": "system", "content": "You are the Game Master."})),
+        STABLE_KEY,
+        json!(true),
+    )];
+    for turn in 0..turns {
+        messages.push(Tagged::plain(map(json!({"role": "user", "content": format!("Player turn {turn}.")}))));
+    }
+    messages
+}
+
+/// A route's ledger and the journal records it has saved.
+struct Route {
+    ledger: ContextLedger,
+    saved: Arc<Mutex<Vec<Json>>>,
+    fixed: bool,
+}
+
+impl Route {
+    fn new(transport: &str, fixed: Option<Vec<JsonMap>>, deferral: Option<Deferral>) -> Self {
+        Self::with_saved(transport, fixed, deferral, Arc::default())
+    }
+
+    fn with_saved(
+        transport: &str,
+        fixed: Option<Vec<JsonMap>>,
+        deferral: Option<Deferral>,
+        saved: Arc<Mutex<Vec<Json>>>,
+    ) -> Self {
+        let fixed_given = fixed.is_some();
+        let core = deferral.map(|_| ["tool_5e1d_resolve_00_operation".to_owned()].into_iter().collect());
+        let counter = Arc::new(Mutex::new(0_u32));
+        let ledger = ContextLedger::new(
+            "session-968",
+            None,
+            Some(transport.to_owned()),
+            fixed,
+            core,
+            deferral,
+            Arc::new(move || {
+                let mut next = counter.lock().unwrap();
+                *next += 1;
+                format!("journal-record-{next}")
+            }),
+        );
+        Self { ledger, saved, fixed: fixed_given }
+    }
+
+    /// A route whose list grows with what each request offers (no fixed catalog).
+    fn fixed_free(&self) -> bool {
+        !self.fixed
+    }
+
+    /// One request offering `tools`; its record is saved and the frame committed.
+    fn request(&mut self, context: &str, turns: usize, tools: &[JsonMap]) -> WireFrame {
+        let saved = Arc::clone(&self.saved);
+        let records = move || saved.lock().unwrap().clone();
+        let frame = self
+            .ledger
+            .plan(&canonical(turns), context, &records, Some(tools), true, false)
+            .expect("a frame");
+        if let Some(record) = &frame.record {
+            self.saved.lock().unwrap().push(Json::Object(record.clone()));
+        }
+        self.ledger.commit(&frame);
+        if self.ledger.transport.as_deref() == Some("claude_code") {
+            // The kept Claude Code process's records for this request, collected and saved as
+            // the route does (`ledger_route`), so the next request continues the generation.
+            let boundary = frame.state.entries.len();
+            let saved =
+                native_record(&frame.state, "native-968", None, boundary, "collected", None, &[], None);
+            self.saved.lock().unwrap().push(Json::Object(saved));
+            let mut native = JsonMap::new();
+            native.insert("status".into(), "collected".into());
+            native.insert("records".into(), Json::Array(Vec::new()));
+            self.ledger.state.as_mut().unwrap().native.insert(boundary as i64, native);
+        }
+        frame
+    }
+}
+
+/// The callable-tools records a frame appended, in order.
+fn callable_records(frame: &WireFrame, before: usize) -> Vec<String> {
+    frame.state.entries[before..]
+        .iter()
+        .filter(|entry| entry.get("l").and_then(Json::as_str) == Some(CALLABLE))
+        .map(|entry| entry["m"]["content"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn is_change(record: &str) -> bool {
+    record.contains(CALLABLE_CHANGE_NOTE)
+}
+
+/// Every route the ledger serves a callable record on: plain API (system role), a lifting
+/// transport (sealed user record), a fixed catalog with argument choices, the provider's own
+/// deferral (Claude Code) and Sylvia's loader (local models).
+fn routes() -> Vec<(&'static str, Route)> {
+    vec![
+        ("openai_responses", Route::new("openai_responses", None, None)),
+        ("anthropic_messages", Route::new("anthropic_messages", None, None)),
+        ("chatgpt fixed catalog", Route::new("codex_app_server", Some(catalog()), None)),
+        ("claude_code deferred", Route::new("claude_code", Some(catalog()), Some(Deferral::Provider))),
+        ("ollama loader", Route::new("ollama_native", Some(catalog()), Some(Deferral::Loader))),
+    ]
+}
+
+/// Ten of the forty callable (the full record names those ten), without the ones in `also`.
+fn ten(also: &[usize]) -> Vec<JsonMap> {
+    first(10, &[])
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| !also.contains(index))
+        .map(|(_, tool)| tool)
+        .collect()
+}
+
+#[test]
+fn callable_tools_after_the_first_full_list_are_sent_as_a_change() {
+    for (name, mut route) in routes() {
+        // The whole catalog offered once, so a route whose list grows with what it is offered
+        // lists all forty, as a fixed catalog does.
+        let all = route.request("context-1", 1, &catalog());
+        let before = all.state.entries.len();
+        let opening = route.request("context-1", 1, &ten(&[]));
+        let records = callable_records(&opening, before);
+        assert_eq!(records.len(), 1, "{name}: one full record");
+        assert!(!is_change(&records[0]), "{name}: the first record is full: {}", records[0]);
+        let full_len = records[0].len();
+
+        let before = opening.state.entries.len();
+        let second = route.request("context-1", 2, &ten(&[7]));
+        let records = callable_records(&second, before);
+        assert_eq!(records.len(), 1, "{name}: one record for the change");
+        assert!(is_change(&records[0]), "{name}: sent as a change: {}", records[0]);
+        assert!(records[0].contains(CALLABLE_REMOVED), "{name}: {}", records[0]);
+        assert!(records[0].contains("07_operation"), "{name}: {}", records[0]);
+        assert!(!records[0].contains(CALLABLE_ADDED), "{name}: {}", records[0]);
+        assert!(records[0].len() < full_len, "{name}: the change is shorter than the list: {}", records[0]);
+
+        // Unchanged: nothing is appended.
+        let before = second.state.entries.len();
+        let same = route.request("context-1", 3, &ten(&[7]));
+        assert!(callable_records(&same, before).is_empty(), "{name}: unchanged sends nothing");
+
+        // The next change builds on the change before it: 7 is callable again, 9 is withdrawn.
+        let before = same.state.entries.len();
+        let third = route.request("context-1", 4, &ten(&[9]));
+        let records = callable_records(&third, before);
+        assert_eq!(records.len(), 1, "{name}");
+        assert!(is_change(&records[0]), "{name}: {}", records[0]);
+        assert_eq!(named(&records[0], CALLABLE_ADDED), ["07"], "{name}: {}", records[0]);
+        assert_eq!(named(&records[0], CALLABLE_REMOVED), ["09"], "{name}: {}", records[0]);
+        // A tool the full list withheld is named as added.
+        let before = third.state.entries.len();
+        let fourth = route.request("context-1", 5, &first(10, &[20]));
+        let records = callable_records(&fourth, before);
+        assert!(is_change(&records[0]), "{name}: {}", records[0]);
+        assert_eq!(named(&records[0], CALLABLE_ADDED), ["09", "20"], "{name}: {}", records[0]);
+    }
+}
+
+/// The tool numbers a change record names after `opening`.
+fn named(record: &str, opening: &str) -> Vec<String> {
+    let Some(start) = record.find(opening) else { return Vec::new() };
+    let list = &record[start + opening.len()..];
+    list[..list.find('.').unwrap_or(list.len())]
+        .split(", ")
+        .map(|name| name.trim_start_matches("tool_5e1d_resolve_").trim_end_matches("_operation").to_owned())
+        .collect()
+}
+
+#[test]
+fn a_tool_added_then_withdrawn_is_named_as_withdrawn() {
+    for (name, mut route) in routes() {
+        route.request("context-1", 1, &catalog());
+        let full = route.request("context-1", 1, &ten(&[]));
+        let before = full.state.entries.len();
+        let added = route.request("context-1", 2, &first(10, &[20]));
+        let records = callable_records(&added, before);
+        assert_eq!(named(&records[0], CALLABLE_ADDED), ["20"], "{name}: {}", records[0]);
+        // Back to the full record's set: a short change that withdraws the added tool, never
+        // the full list again and never silence.
+        let before = added.state.entries.len();
+        let back = route.request("context-1", 3, &ten(&[]));
+        let records = callable_records(&back, before);
+        assert_eq!(records.len(), 1, "{name}: {records:?}");
+        assert!(is_change(&records[0]), "{name}: {}", records[0]);
+        assert_eq!(named(&records[0], CALLABLE_REMOVED), ["20"], "{name}: {}", records[0]);
+        assert!(!records[0].contains(CALLABLE_ADDED), "{name}: {}", records[0]);
+    }
+}
+
+#[test]
+fn a_change_bigger_than_the_list_sends_the_list() {
+    let mut route = Route::new("openai_responses", None, None);
+    let first = route.request("context-1", 1, &offered(&[]));
+    let before = first.state.entries.len();
+    // Thirty withdrawn: the full record names the ten still callable, shorter than a change.
+    let withheld: Vec<usize> = (10..40).collect();
+    let next = route.request("context-1", 2, &offered(&withheld));
+    let records = callable_records(&next, before);
+    assert_eq!(records.len(), 1);
+    assert!(!is_change(&records[0]), "the full list: {}", records[0]);
+    assert!(records[0].contains("only these listed tools can be called"));
+    // The new full record is the base of the next change.
+    let before = next.state.entries.len();
+    let after = route.request("context-1", 3, &offered(&(11..40).collect::<Vec<_>>()));
+    let records = callable_records(&after, before);
+    assert!(is_change(&records[0]) || records[0].len() < 400, "{}", records[0]);
+}
+
+/// The first `count` catalog tools, and the ones numbered in `also`.
+fn first(count: usize, also: &[usize]) -> Vec<JsonMap> {
+    catalog()
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| *index < count || also.contains(index))
+        .map(|(_, tool)| tool)
+        .collect()
+}
+
+#[test]
+fn a_longer_list_keeps_the_change_only_under_a_record_that_names_the_callable() {
+    for (name, mut route) in routes().into_iter().filter(|(_, route)| route.fixed_free()) {
+        // The list grows as tools are offered (the API's appended definitions).
+        route.request("context-1", 1, &first(20, &[]));
+        let base = route.request("context-1", 2, &first(5, &[]));
+        let records = callable_records(&base, 0);
+        let full = records.last().unwrap();
+        assert!(full.contains("only these listed tools can be called"), "{name}: {full}");
+        // A newly listed tool that is callable: the record named only the callable, so it still
+        // holds for the longer list and the new tool is named as added.
+        // Both later steps belong to the same response (no new player message).
+        let before = base.state.entries.len();
+        let longer = route.request("context-1", 2, &first(5, &[20]));
+        let records = callable_records(&longer, before);
+        assert_eq!(records.len(), 1, "{name}: {records:?}");
+        assert!(is_change(&records[0]), "{name}: {}", records[0]);
+        assert!(
+            records[0].contains(CALLABLE_ADDED) && records[0].contains("20_operation"),
+            "{name}: {}",
+            records[0]
+        );
+        // The list grows again in the same response: the change builds on the one before (its
+        // full record still names only the callable), so it names the new tool.
+        let before = longer.state.entries.len();
+        let again = route.request("context-1", 2, &first(5, &[20, 21]));
+        let records = callable_records(&again, before);
+        assert_eq!(records.len(), 1, "{name}: {records:?}");
+        assert!(is_change(&records[0]), "{name}: {}", records[0]);
+        assert_eq!(named(&records[0], CALLABLE_ADDED), ["21"], "{name}: {}", records[0]);
+    }
+    for (name, mut route) in routes().into_iter().filter(|(_, route)| route.fixed_free()) {
+        // A record that says "every listed tool ... except" would let a newly listed tool read as
+        // callable, so a longer list sends the full record.
+        let base = route.request("context-1", 1, &first(20, &[]));
+        assert!(callable_records(&base, 0).last().unwrap().contains("every tool listed"), "{name}");
+        let before = base.state.entries.len();
+        let longer = route.request("context-1", 2, &first(18, &[20]));
+        let records = callable_records(&longer, before);
+        assert_eq!(records.len(), 1, "{name}: {records:?}");
+        assert!(!is_change(&records[0]), "{name}: the full list: {}", records[0]);
+    }
+}
+
+#[test]
+fn every_reset_brings_back_the_full_list() {
+    // A new epoch (another request context).
+    let mut route = Route::new("openai_responses", None, None);
+    route.request("context-1", 1, &offered(&[]));
+    let frame = route.request("context-2", 1, &offered(&[7]));
+    let records = callable_records(&frame, 0);
+    assert_eq!(records.len(), 1);
+    assert!(!is_change(&records[0]), "a new epoch sends the full list: {}", records[0]);
+
+    // A new generation (compaction or a rebase restarts the journal).
+    let mut route = Route::new("openai_responses", None, None);
+    route.request("context-1", 1, &offered(&[]));
+    route.ledger.request_rebase();
+    let frame = route.request("context-1", 2, &offered(&[7]));
+    let records = callable_records(&frame, 0);
+    assert!(
+        !records.is_empty() && !is_change(&records[0]),
+        "a new generation sends the full list: {records:?}"
+    );
+
+    // A fresh Claude Code process whose rebuilt request no longer holds the base list: the
+    // kept process's records are lost, so a new generation starts with the full list.
+    let mut route = Route::new("claude_code", Some(catalog()), Some(Deferral::Provider));
+    route.request("context-1", 1, &catalog());
+    route.request("context-1", 1, &ten(&[]));
+    let kept = route.request("context-1", 2, &ten(&[7]));
+    let before = kept.state.entries.len();
+    assert!(is_change(callable_records(&kept, 0).last().unwrap()), "the kept process gets the change");
+    route.ledger.state.as_mut().unwrap().native.clear();
+    let fresh = route.request("context-1", 3, &ten(&[9]));
+    let records = callable_records(&fresh, 0);
+    assert!(fresh.state.entries.len() <= before, "a new generation");
+    assert!(
+        !records.is_empty() && !is_change(&records[0]),
+        "a fresh process gets the full list: {records:?}"
+    );
+
+    // A journal reload keeps the base it saved: the change still applies to a list the
+    // reloaded request holds.
+    let saved: Arc<Mutex<Vec<Json>>> = Arc::default();
+    let mut route = Route::with_saved("openai_responses", None, None, Arc::clone(&saved));
+    route.request("context-1", 1, &half(&[]));
+    let mut reloaded = Route::with_saved("openai_responses", None, None, saved);
+    let frame = reloaded.request("context-1", 2, &half(&[7]));
+    let records = callable_records(&frame, 0);
+    assert_eq!(records.len(), 2, "the reloaded request holds the full list and the change: {records:?}");
+    assert!(!is_change(&records[0]) && is_change(&records[1]), "{records:?}");
+
+    // A journal saved before #968 has no view on its entries: the full list again.
+    let mut route = Route::new("openai_responses", None, None);
+    let first = route.request("context-1", 1, &half(&[]));
+    let mut state = first.state.clone();
+    for entry in &mut state.entries {
+        entry.shift_remove("v");
+        entry.shift_remove("d");
+    }
+    route.ledger.state = Some(state);
+    let before = first.state.entries.len();
+    let saved: Vec<Json> = Vec::new();
+    let records_fn = move || saved.clone();
+    let frame = route
+        .ledger
+        .plan(&canonical(2), "context-1", &records_fn, Some(&half(&[7])), false, false)
+        .expect("a frame");
+    let records = callable_records(&frame, before);
+    assert_eq!(records.len(), 1);
+    assert!(!is_change(&records[0]), "an old journal sends the full list: {}", records[0]);
 }

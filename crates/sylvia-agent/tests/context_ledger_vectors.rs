@@ -272,6 +272,7 @@ fn run(
 
 #[test]
 fn traced_ledger_calls_match_python() {
+    common::use_041_request_shape();
     let text_vectors = include_str!("vectors/context_ledger_vectors.json");
     let top: Json = serde_json::from_str(text_vectors).expect("vectors");
     let record_id = text(&top["record_id"]).to_owned();

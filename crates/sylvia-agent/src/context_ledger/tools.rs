@@ -170,6 +170,111 @@ pub fn callable_record(sent: &[JsonMap], offered: Option<&[JsonMap]>) -> String 
     )
 }
 
+/// The listed tool names and the ones callable now, both sorted, as [`callable_record`] reads them.
+pub fn callable_names(sent: &[JsonMap], offered: Option<&[JsonMap]>) -> (Vec<String>, Vec<String>) {
+    let mut listed: Vec<String> = sent.iter().map(tool_name).collect();
+    let allowed: BTreeSet<String> = offered.unwrap_or_default().iter().map(tool_name).collect();
+    listed.sort();
+    listed.dedup();
+    let callable = listed.iter().filter(|name| allowed.contains(*name)).cloned().collect();
+    (listed, callable)
+}
+
+/// Whether [`callable_record`] names the callable tools themselves ("only these listed tools"),
+/// so its meaning holds whatever else the request lists.
+pub fn names_only_the_callable(listed: &[String], callable: &[String]) -> bool {
+    !callable.is_empty() && callable.len() < listed.len() && callable.len() <= listed.len() - callable.len()
+}
+
+/// What a callable-tools record says, kept on its journal entry (never sent) so a later record
+/// can be sent as a change to it: the listed names (by hash), the names callable now (as the
+/// model sees them), whether the record names only the callable tools (`only`: its meaning then
+/// survives a longer list) and, when the record carries them, the current argument choices.
+pub fn callable_view(listed: &[String], callable: &[String], choices: Option<&JsonMap>, only: bool) -> Json {
+    let mut view = JsonMap::new();
+    view.insert("listed".into(), Json::from(sha(&canonical_json(&Json::from(listed.to_vec())))));
+    view.insert("callable".into(), Json::from(callable.to_vec()));
+    if only {
+        view.insert("only".into(), Json::Bool(true));
+    }
+    if let Some(choices) = choices {
+        view.insert("choices".into(), Json::Object(choices.clone()));
+    }
+    Json::Object(view)
+}
+
+/// Where a change record says what it changes: the record with this label just before it, a
+/// full record or another change, as Claude Code's own "now available / no longer available"
+/// notices build on each other. The stand-in models read it as a model would.
+pub const CALLABLE_CHANGE_NOTE: &str =
+    "a change to the previous record with this label, which otherwise still applies";
+/// The names a change record adds, up to the sentence's full stop.
+pub const CALLABLE_ADDED: &str = "now also callable: ";
+/// The names a change record withdraws, up to the sentence's full stop.
+pub const CALLABLE_REMOVED: &str = "No longer callable: ";
+
+/// The callable-tools record as a change to `base` (the view of the previous record with this
+/// label in this journal generation), or `None` when the full record must be sent: no base, a
+/// different tool list where the last full record says "every listed tool" (a newly listed tool
+/// would read as callable), nothing callable now, no difference to name, or a change no shorter
+/// than `full`.
+pub fn callable_change_record(base: Option<&Json>, view: &Json, full: &str) -> Option<String> {
+    let base = base?.as_object()?;
+    let view = view.as_object()?;
+    if base.get("only") != Some(&Json::Bool(true)) && base.get("listed") != view.get("listed") {
+        return None;
+    }
+    let names = |value: Option<&Json>| -> BTreeSet<String> {
+        value
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            .map(str::to_owned)
+            .collect()
+    };
+    let (before, now) = (names(base.get("callable")), names(view.get("callable")));
+    if now.is_empty() {
+        return None;
+    }
+    let added: Vec<&str> = now.difference(&before).map(String::as_str).collect();
+    let removed: Vec<&str> = before.difference(&now).map(String::as_str).collect();
+    let mut choices = JsonMap::new();
+    if let (Some(Json::Object(before)), Some(Json::Object(now))) = (base.get("choices"), view.get("choices"))
+    {
+        for (tool, value) in now {
+            if before.get(tool).is_none_or(|old| !same_value(old, value)) {
+                choices.insert(tool.clone(), value.clone());
+            }
+        }
+        for tool in before.keys() {
+            if !now.contains_key(tool) {
+                choices.insert(tool.clone(), Json::Null);
+            }
+        }
+    } else if base.get("choices").is_some() != view.get("choices").is_some() {
+        return None;
+    }
+    if added.is_empty() && removed.is_empty() && choices.is_empty() {
+        return None;
+    }
+    let mut text =
+        format!("{CALLABLE_LABEL} (application control, not player speech; {CALLABLE_CHANGE_NOTE}):");
+    if !added.is_empty() {
+        text.push_str(&format!(" {CALLABLE_ADDED}{}.", added.join(", ")));
+    }
+    if !removed.is_empty() {
+        text.push_str(&format!(" {CALLABLE_REMOVED}{}.", removed.join(", ")));
+    }
+    if !choices.is_empty() {
+        text.push_str(&format!(
+            " Argument choices changed since that record (null: no choices now): {}",
+            json::dumps(&Json::Object(choices), Dump::CANONICAL)
+        ));
+    }
+    (text.len() < full.len()).then_some(text)
+}
+
 /// The declared catalog: `core` in full and every other tool deferred to the provider or, with
 /// the loader, left out and reached through the one generic mechanic tool, declared last after
 /// the argument reader (unless the catalog already has a tool of the reader's name).
