@@ -1526,7 +1526,7 @@ mod tests {
     fn every_cast_renders_through_a_whole_pass_at(n: usize) {
         let display = SCALINGS[n];
         let mut text = Stub { kind: 0, scale: display * ZOOM };
-        let mut scene = window_scene(display, n % 2 == 0, 101 + 7 * n as u64, &mut text);
+        let mut scene = window_scene(display, n.is_multiple_of(2), 101 + 7 * n as u64, &mut text);
         let moving: Vec<f64> =
             if display == 1.0 { (0..40).map(|k| f64::from(k) * 0.25).collect() } else { MOMENTS.to_vec() };
         let mut moments: Vec<(f64, bool)> = moving.into_iter().map(|moment| (moment, true)).collect();
