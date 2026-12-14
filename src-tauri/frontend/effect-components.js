@@ -77,7 +77,8 @@
       const duration = finite(layer.duration_ms, 10, 4000);
       const volume = finite(layer.volume, 0, 1);
       const attack = layer.attack_ms === undefined ? 0 : finite(layer.attack_ms, 0, 4000);
-      if (frequency === null || end === null || duration === null || volume === null || attack === null) return undefined;
+      if (frequency === null || end === null || duration === null || volume === null || attack === null)
+        return undefined;
       if (layer.filter !== undefined && !FILTERS.has(layer.filter)) return undefined;
       layers.push({
         waveform: layer.waveform,
@@ -109,6 +110,7 @@
     const soundMs = finite(value.sound_ms ?? 0, 0, 8000);
     if (start === null || travel === null || duration === null || soundMs === null) return null;
     if (!Array.isArray(value.points) || value.points.length > 66) return null;
+    /** @type {(number[] | null)[]} */
     const points = value.points.map(point);
     if (points.some((item) => !item)) return null;
     const palette = value.palette || {};
@@ -467,7 +469,13 @@
       }
     }
     drawing.core.push(
-      contactMarker(cue, at, item.palette.core, Math.max(1, width * 0.7) * (1 + (age / item.duration_ms) * 0.4), opacity),
+      contactMarker(
+        cue,
+        at,
+        item.palette.core,
+        Math.max(1, width * 0.7) * (1 + (age / item.duration_ms) * 0.4),
+        opacity,
+      ),
     );
     return drawing;
   }
@@ -617,9 +625,10 @@
         const angle = from + ((to - from) * index) / count;
         return [center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius, center[2]];
       });
-    let center = null;
+    /** @type {number[] | null} */
+    let center;
     /** @type {number[][][]} */
-    let shapes = [];
+    let shapes;
     let radial = false;
     if (area.kind === 'sphere' || area.kind === 'cylinder') {
       center = point(area.center);
@@ -696,7 +705,9 @@
     if (!center || !origin) return null;
     const polygons = shapes.map(placed);
     if (polygons.some((item) => !item)) return null;
-    const bands = Array.isArray(area.bands) ? area.bands.filter((/** @type {unknown} */ band) => typeof band === 'number') : [];
+    const bands = Array.isArray(area.bands)
+      ? area.bands.filter((/** @type {unknown} */ band) => typeof band === 'number')
+      : [];
     return { polygons: /** @type {Screen[][]} */ (polygons), origin, center, bands, radial };
   }
 
@@ -744,7 +755,9 @@
     if (view.still) {
       const opacity = 1 - elapsed / duration;
       shape.polygons.forEach((polygonPoints) =>
-        drawing.core.push(polygon(polygonPoints, item.palette.glow, item.palette.edge, 1.5, opacity, ' fill-opacity="0.15"')),
+        drawing.core.push(
+          polygon(polygonPoints, item.palette.glow, item.palette.edge, 1.5, opacity, ' fill-opacity="0.15"'),
+        ),
       );
       return drawing;
     }
@@ -780,7 +793,9 @@
       for (let puff = 0; puff < 8; puff += 1) {
         const target = outline[Math.floor(seed() * outline.length)];
         const at = lerp(shape.origin, target, seed() * 0.7);
-        drawing.extra.push(disc(at, distance(shape.origin, target) * 0.3 * grow, view.glow(item.palette.glow), 0.7 * opacity));
+        drawing.extra.push(
+          disc(at, distance(shape.origin, target) * 0.3 * grow, view.glow(item.palette.glow), 0.7 * opacity),
+        );
       }
     } else if (item.style === 'breach') {
       drawing.core.push(polygon(outline, 'none', tint, 3, opacity));
@@ -793,7 +808,16 @@
       const scale = pixelsPerUnit(view, shape.center);
       shape.bands.forEach((band) => {
         const k = Math.min(1, (band * scale) / (radius || 1));
-        drawing.extra.push(polygon(scaled(outline, shape.origin, k * grow), 'none', item.palette.edge, 1, 0.6 * opacity, ' stroke-dasharray="4 3"'));
+        drawing.extra.push(
+          polygon(
+            scaled(outline, shape.origin, k * grow),
+            'none',
+            item.palette.edge,
+            1,
+            0.6 * opacity,
+            ' stroke-dasharray="4 3"',
+          ),
+        );
       });
     }
     return drawing;
@@ -809,7 +833,10 @@
     const at = view.project(item.points[0]);
     if (!at) return drawing;
     const duration = item.duration_ms || 1;
-    const radius = Math.min(120, (item.size || DEFAULT_SIZE.impact) * pixelsPerUnit(view, item.points[0]) * outcomeScale(item));
+    const radius = Math.min(
+      120,
+      (item.size || DEFAULT_SIZE.impact) * pixelsPerUnit(view, item.points[0]) * outcomeScale(item),
+    );
     const tint = item.color || item.palette.core;
     const q = clamp01(elapsed / duration);
     const opacity = 1 - q;
@@ -877,7 +904,8 @@
     const dashed = item.style === 'condition_off' ? ' stroke-dasharray="4 3"' : '';
     const grow = item.style === 'condition_off' ? 1 - 0.3 * pulse : 1 + 0.35 * pulse;
     drawing.core.push(ring(at, radius * grow, tint, 2.5, opacity, dashed));
-    if (!view.still) drawing.extra.push(ring(at, radius * (1 + 0.8 * pulse), item.palette.glow, 1.5, 0.5 * opacity * (1 - pulse)));
+    if (!view.still)
+      drawing.extra.push(ring(at, radius * (1 + 0.8 * pulse), item.palette.glow, 1.5, 0.5 * opacity * (1 - pulse)));
     if (!view.still && (item.style === 'buff' || item.style === 'debuff')) {
       const sign = item.style === 'buff' ? -1 : 1;
       for (let chevron = 0; chevron < 2; chevron += 1) {
@@ -941,7 +969,9 @@
     const phase = item.component === 'appear' ? q : 1 - q;
     const opacity = item.component === 'appear' ? Math.min(1, 2 * (1 - q) + 0.2) * Math.min(1, q * 3) : 1 - q;
     if (view.still) {
-      drawing.core.push(ring(at, radius * 0.8, tint, 2, 1 - q, item.component === 'vanish' ? ' stroke-dasharray="4 3"' : ''));
+      drawing.core.push(
+        ring(at, radius * 0.8, tint, 2, 1 - q, item.component === 'vanish' ? ' stroke-dasharray="4 3"' : ''),
+      );
       return drawing;
     }
     const seed = view.seed();
@@ -952,7 +982,12 @@
         const angle = seed() * Math.PI * 2;
         const reach = radius * (0.3 + 0.7 * seed());
         drawing.extra.push(
-          disc([at[0] + Math.cos(angle) * reach, at[1] + Math.sin(angle) * reach - 14 * q], 1.6, item.palette.core, opacity),
+          disc(
+            [at[0] + Math.cos(angle) * reach, at[1] + Math.sin(angle) * reach - 14 * q],
+            1.6,
+            item.palette.core,
+            opacity,
+          ),
         );
       }
     } else if (item.style === 'teleport') {

@@ -239,7 +239,7 @@ test('fails malformed packets, instances, colors, and projections closed', () =>
   h.player.enter('a:g1', 0);
   h.player.ingest('a:g1', 1, [record('bad', 1, [shot(0, { origin: [NaN, 0, 0] })])]);
   assert.equal(h.player.snapshot().active.length, 0);
-  h.player.ingest('a:g1', 2, [record('bad-color', 2, [shot(0, { style: { ...shot().style, color: 'red' } })])]);
+  h.player.ingest('a:g1', 2, [record('bad-color', 2, [shot(0, { miss: true, style: { ...shot().style, color: 'red' } })])]);
   assert.equal(h.player.snapshot().active.length, 0);
   assert.equal(h.player.receive({ scope: 'a:g1', revision: 2, active: 'wrong' }), false);
   h.player.ingest('a:g1', 3, [record('ok', 3, [shot()])]);

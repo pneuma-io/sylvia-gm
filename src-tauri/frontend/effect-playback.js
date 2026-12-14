@@ -126,7 +126,11 @@
         filter.type = layer.filter;
       }
       if (layer.waveform === 'noise') {
-        const buffer = context.createBuffer(1, Math.ceil((context.sampleRate * layer.duration_ms) / 1000), context.sampleRate);
+        const buffer = context.createBuffer(
+          1,
+          Math.ceil((context.sampleRate * layer.duration_ms) / 1000),
+          context.sampleRate,
+        );
         const data = buffer.getChannelData(0);
         for (let index = 0; index < data.length; index += 1) data[index] = Math.random() * 2 - 1;
         source = context.createBufferSource();
