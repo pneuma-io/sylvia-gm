@@ -59,7 +59,8 @@ fn party_matches_python() {
     let archives = selection_owner::archives(&bundled, &root, vectors["riichi"].as_str().unwrap());
     let work = fresh_work("party-vectors");
     let storage = work.join("storage");
-    let (sibling, saved) = selection_owner::storage(&bundled, &root, &storage, &archives["cart"]);
+    let (sibling, saved) =
+        selection_owner::storage(&bundled, &root.join(SHIPPED_0_4_1), &storage, &archives["cart"]);
     assert_eq!(sibling, vectors["sibling"]);
     assert_eq!(json!(saved), vectors["saved"]);
     let names: Vec<String> = ["cart", "debt", "retained", "current", "riichi"].map(str::to_owned).to_vec();
