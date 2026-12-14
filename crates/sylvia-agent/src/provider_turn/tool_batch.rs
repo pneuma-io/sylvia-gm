@@ -427,14 +427,10 @@ async fn run_campaign_file_tool(
     if let Some(raw) = state.locals.buffered_raw_response_blocks.clone() {
         let owner = adapter.turn_owner()?;
         let campaign_id = state.locals.campaign_id.clone();
-        let snapshot = owner.snapshot(&campaign_id).await?;
-        let roles = persisted_selected_party_roles(owner, &campaign_id, &snapshot.state.participants).await?;
-        let (settled, blocks) = project_response_blocks(
-            &raw,
-            &snapshot.state.participants,
-            &snapshot.continuity,
-            roles.as_ref(),
-        )?;
+        let head = owner.campaign_head(&campaign_id).await?;
+        let roles = persisted_selected_party_roles(owner, &campaign_id, &head.state.participants).await?;
+        let (settled, blocks) =
+            project_response_blocks(&raw, &head.state.participants, &head.continuity, roles.as_ref())?;
         state.locals.settled_narration = Some(settled.clone());
         state.locals.buffered_response_blocks = Some(blocks);
         state.locals.buffered_narration = Some(settled);
@@ -482,30 +478,22 @@ async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnS
     };
     let owner = adapter.turn_owner()?;
     let campaign_id = state.locals.campaign_id.clone();
-    let snapshot = owner.snapshot(&campaign_id).await?;
+    let head = owner.campaign_head(&campaign_id).await?;
     // Nothing is recorded here, so a speaker is one the campaign knows now.
-    let unknown = unsupported_response_speaker_ids(
-        &raw,
-        &snapshot.state.participants,
-        &snapshot.continuity,
-        &JsonMap::new(),
-    );
+    let unknown =
+        unsupported_response_speaker_ids(&raw, &head.state.participants, &head.continuity, &JsonMap::new());
     if !unknown.is_empty() {
         return refuse(state, "narrate_speaker_unknown", vec![("speaker_ids", json!(unknown))]);
     }
-    let roles = persisted_selected_party_roles(owner, &campaign_id, &snapshot.state.participants).await?;
-    let blocks = match project_response_blocks(
-        &raw,
-        &snapshot.state.participants,
-        &snapshot.continuity,
-        roles.as_ref(),
-    ) {
-        Ok((_, blocks)) => blocks,
-        Err(error) if error.code == "command_rejected" || error.error_type == Some("ValueError") => {
-            return refuse(state, "narrate_blocks_invalid", vec![("reason", json!(error.message))]);
-        }
-        Err(error) => return Err(error),
-    };
+    let roles = persisted_selected_party_roles(owner, &campaign_id, &head.state.participants).await?;
+    let blocks =
+        match project_response_blocks(&raw, &head.state.participants, &head.continuity, roles.as_ref()) {
+            Ok((_, blocks)) => blocks,
+            Err(error) if error.code == "command_rejected" || error.error_type == Some("ValueError") => {
+                return refuse(state, "narrate_blocks_invalid", vec![("reason", json!(error.message))]);
+            }
+            Err(error) => return Err(error),
+        };
     let key = if state.locals.presented.is_none() {
         "narrate_not_shown_here"
     } else if state.locals.ordered.len() > 1 {
@@ -671,11 +659,11 @@ pub async fn execute_tool_batch(
             }
         }
         let campaign_id = state.locals.campaign_id.clone();
-        let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
+        let head = adapter.turn_owner()?.campaign_head(&campaign_id).await?;
         let derivations = tool.parameter_derivations.clone().unwrap_or_default();
         let derived =
-            derive_mechanics_parameters(&state.locals.parameters, &derivations, &snapshot.state.participants);
-        state.locals.snapshot = Some(snapshot);
+            derive_mechanics_parameters(&state.locals.parameters, &derivations, &head.state.participants);
+        state.locals.head = Some(head);
         match derived {
             Ok(derived) => state.locals.parameters = derived,
             Err(DerivationError::Rejected { code, message, field_paths }) => {
@@ -695,7 +683,7 @@ pub async fn execute_tool_batch(
         let normalized = normalize_state_references(
             &state.locals.parameters,
             &tool.input_schema,
-            &chosen(&state.locals.snapshot, "snapshot")?.state.state,
+            &chosen(&state.locals.head, "head")?.state.state,
         )?;
         state.locals.parameters = normalized;
         let call_id = state.locals.assembly.call_id.clone();
@@ -748,21 +736,21 @@ pub async fn submit_mechanics_call(
     let idempotency_key = format!("provider-{}", adapter.uuid_hex());
     let tool = chosen(&state.locals.catalog_tool, "tool")?.clone();
     let parameters = state.locals.parameters.clone();
-    let snapshot = chosen(&state.locals.snapshot, "snapshot")?;
+    let head = chosen(&state.locals.head, "head")?;
     let command = ActionCommand {
         campaign_id: state.locals.campaign_id.clone(),
         action_id: action_id.clone(),
         idempotency_key,
         owner_id: adapter.owner_id().to_owned(),
         writer: input.session.role(),
-        expected_revision: snapshot.state.revision,
+        expected_revision: head.state.revision,
         turn_id: turn_id.to_owned(),
         package_id: tool.package_id.clone(),
         tool_name: tool.name.clone(),
         parameters: parameters.clone(),
         initiating_session_id: Some(input.session.session_id().to_owned()),
     };
-    let pre_entities = current_referenced_entities(&parameters, &snapshot.state.state);
+    let pre_entities = current_referenced_entities(&parameters, &head.state.state);
     let call_id = state.locals.assembly.call_id.clone();
     state.locals.mechanics_action_ids.insert(call_id.clone(), action_id.clone());
     state.locals.mechanics_parameters.insert(call_id.clone(), parameters);

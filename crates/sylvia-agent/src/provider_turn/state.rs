@@ -6,7 +6,9 @@ use crate::stateless_mcp::ModelMechanicsTool;
 use indexmap::{IndexMap, IndexSet};
 use sylvia_app::actor_decisions::ActorDecisionRequest;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
-use sylvia_domain::authority::{CampaignSnapshot, ModelDecisionBoundary, ModelToolBehavior, Participant};
+use sylvia_domain::authority::{
+    CampaignHead, CampaignSnapshot, ModelDecisionBoundary, ModelToolBehavior, Participant,
+};
 use sylvia_domain::session::SessionMessage;
 
 /// Independent obligations kept at their exchange or round boundary.
@@ -112,6 +114,9 @@ pub struct TurnLocals {
     pub presented: Option<PresentedPoint>,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,
+    /// The campaign's head as a mechanic call is prepared: its parameters are derived and its
+    /// expected revision taken from it.
+    pub head: Option<CampaignHead>,
     pub inference_id: String,
     pub inference_messages: Vec<Tagged>,
     pub local_tool_failures: IndexSet<String>,

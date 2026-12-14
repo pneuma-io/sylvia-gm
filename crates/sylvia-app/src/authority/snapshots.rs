@@ -7,7 +7,8 @@
 
 use std::collections::BTreeSet;
 use sylvia_domain::authority::{
-    CampaignDisplaySnapshot, CampaignSnapshot, ModelDecisionBoundary, ModelDecisionOwner, PackageLock,
+    CampaignDisplaySnapshot, CampaignHead, CampaignSnapshot, ModelDecisionBoundary, ModelDecisionOwner,
+    PackageLock,
 };
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
@@ -16,6 +17,13 @@ pub async fn snapshot(store: &StoreHandle, campaign_id: &str) -> StoreResult<Cam
     let _operation = store.operation()?;
     let campaign_id = campaign_id.to_owned();
     store.call(move |store| store.snapshot(&campaign_id)).await
+}
+
+/// The snapshot's head without its history (`AuthorityStore::campaign_head`).
+pub async fn campaign_head(store: &StoreHandle, campaign_id: &str) -> StoreResult<CampaignHead> {
+    let _operation = store.operation()?;
+    let campaign_id = campaign_id.to_owned();
+    store.call(move |store| store.campaign_head(&campaign_id)).await
 }
 
 /// `package_id.key` of every state schema an exact locked package declares with `visibility:

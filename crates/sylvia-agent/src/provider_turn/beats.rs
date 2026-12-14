@@ -34,24 +34,27 @@ use crate::session_loop::{ProviderEvent, SessionProviderInput};
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::Json;
-use sylvia_domain::authority::{response_blocks_text, CampaignSnapshot, CanonicalEvent, CanonicalEventType};
+use sylvia_domain::authority::{
+    response_blocks_text, CampaignSnapshot, CampaignState, CanonicalEvent, CanonicalEventType,
+};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 
-/// The point a snapshot is at: its latest canonical sequence and the combat's active actor.
-fn point_of(snapshot: &CampaignSnapshot) -> PresentedPoint {
-    let combat = current_combat_state(&snapshot.state.state);
+/// The point a campaign is at: its latest canonical sequence and the combat's active actor.
+fn point_of(state: &CampaignState, sequence: i64) -> PresentedPoint {
+    let combat = current_combat_state(&state.state);
     let actor = combat
         .get("active_actor")
         .or_else(|| combat.get("current_actor"))
         .and_then(Json::as_str)
         .filter(|actor| !actor.is_empty())
         .map(str::to_owned);
-    PresentedPoint { sequence: snapshot.events.last().map_or(0, |event| event.sequence), actor }
+    PresentedPoint { sequence, actor }
 }
 
 async fn current(adapter: &ProviderSessionAdapter, state: &ProviderTurnState) -> TurnResult<PresentedPoint> {
     let campaign_id = state.locals.campaign_id.clone();
-    Ok(point_of(&adapter.turn_owner()?.snapshot(&campaign_id).await?))
+    let head = adapter.turn_owner()?.campaign_head(&campaign_id).await?;
+    Ok(point_of(&head.state, head.last_event_sequence))
 }
 
 /// Start the response: a response after one that stopped before its Campaign File disposition is
@@ -85,7 +88,8 @@ pub async fn begin(
     // The owner starts holding the response back here: its first presentation shows nothing new.
     events.emit(ProviderEvent::Present).await?;
     // A fight already under way has had its lead-in, so its active actor is kept.
-    state.locals.presented = Some(point_of(&snapshot));
+    state.locals.presented =
+        Some(point_of(&snapshot.state, snapshot.events.last().map_or(0, |event| event.sequence)));
     Ok(())
 }
 

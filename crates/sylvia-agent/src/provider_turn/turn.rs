@@ -271,7 +271,7 @@ pub async fn prepare_turn_recovery(
             .iter()
             .any(|message| matches!(message.kind(), SessionMessageKind::User | SessionMessageKind::Talk));
     state.locals.opening_request = opening_request;
-    state.locals.participants = owner.snapshot(&campaign_id).await?.state.participants;
+    state.locals.participants = owner.campaign_head(&campaign_id).await?.state.participants;
     let footing = if opening_request {
         adapter.opening_footing_payload(input).await?.as_object().cloned()
     } else {

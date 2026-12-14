@@ -11,7 +11,7 @@ use sylvia_agent::stateless_mcp::ModelMechanicsTool;
 use sylvia_app::authority::{content_reads, guided, player_reads, snapshots};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
-    CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignIndexEntry, CampaignSnapshot,
+    CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignHead, CampaignIndexEntry, CampaignSnapshot,
     CanonicalReplay, ModelDecisionBoundary,
 };
 use sylvia_domain::session::SessionContext;
@@ -203,6 +203,10 @@ impl OpeningReads for OwnerReads {
 
     fn snapshot<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<CampaignSnapshot>> {
         Box::pin(async move { snapshots::snapshot(&self.store, campaign_id).await.map_err(coded) })
+    }
+
+    fn campaign_head<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<CampaignHead>> {
+        Box::pin(async move { snapshots::campaign_head(&self.store, campaign_id).await.map_err(coded) })
     }
 
     fn campaign_construction_basis<'a>(

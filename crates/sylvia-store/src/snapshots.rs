@@ -1,7 +1,8 @@
 //! Campaign snapshots, complete and for display. Both read one campaign's current authority in one transaction: the campaign, its lock, state,
 //! participants and turns, its continuity at schema 12, and its history. A complete snapshot has
 //! every action, event, mutation and consequence; a display snapshot has only the actions and
-//! events a [`DisplayQuery`] asks for, and never mutations or consequences.
+//! events a [`DisplayQuery`] asks for, and never mutations or consequences. A campaign head is the
+//! same read without any history, plus the last event's sequence.
 
 use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
@@ -13,9 +14,9 @@ use rusqlite::Connection;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    ActionRecord, ActionStatus, CampaignContinuityView, CampaignDisplaySnapshot, CampaignSnapshot,
-    CampaignState, CanonicalEvent, CanonicalEventType, ConsequenceRecord, EventVisibility, MutationRecord,
-    Participant, ParticipantFields, TurnStatus, WriterRole,
+    ActionRecord, ActionStatus, CampaignContinuityView, CampaignDisplaySnapshot, CampaignHead,
+    CampaignSnapshot, CampaignState, CanonicalEvent, CanonicalEventType, ConsequenceRecord, EventVisibility,
+    MutationRecord, Participant, ParticipantFields, TurnStatus, WriterRole,
 };
 
 /// What a display snapshot reads of the history (`display_snapshot`'s keyword arguments).
@@ -167,6 +168,26 @@ impl AuthorityStore {
         })
     }
 
+    /// A complete snapshot's head without its history, plus the last event's sequence, in one
+    /// transaction: the same reads as [`AuthorityStore::snapshot`] for those fields.
+    pub fn campaign_head(&self, campaign_id: &str) -> StoreResult<CampaignHead> {
+        let connection = self.connect()?;
+        connection.execute_batch("BEGIN")?;
+        let head = read_head_on(&connection, campaign_id, true)?;
+        let last_event_sequence: i64 = connection.query_row(
+            "SELECT COALESCE(MAX(sequence), 0) FROM canonical_events WHERE campaign_id = ?",
+            [campaign_id],
+            |row| row.get(0),
+        )?;
+        connection.execute_batch("COMMIT")?;
+        Ok(CampaignHead {
+            state: head.state,
+            turns: head.turns,
+            continuity: head.continuity,
+            last_event_sequence,
+        })
+    }
+
     /// One snapshot read, in one transaction.
     fn read_snapshot(&self, campaign_id: &str, display: Option<&DisplayQuery>) -> StoreResult<Read> {
         let connection = self.connect()?;
@@ -177,11 +198,16 @@ impl AuthorityStore {
     }
 }
 
-fn read_snapshot_on(
-    connection: &Connection,
-    campaign_id: &str,
-    display: Option<&DisplayQuery>,
-) -> StoreResult<Read> {
+/// What every snapshot reads besides its history.
+struct Head {
+    state: CampaignState,
+    turns: Vec<(String, TurnStatus)>,
+    continuity: CampaignContinuityView,
+}
+
+/// The campaign, its participants, turns, lock and state, and its continuity (at schema 12, when
+/// asked for).
+fn read_head_on(connection: &Connection, campaign_id: &str, include_continuity: bool) -> StoreResult<Head> {
     let campaign =
         each(connection, "SELECT * FROM campaigns WHERE campaign_id = ?", &[&campaign_id], |row| {
             crate::guided::campaign_record(row)
@@ -199,7 +225,49 @@ fn read_snapshot_on(
         &[&campaign_id],
         |row| participant(row, has_f5),
     )?;
+    // `MappingProxyType({...})`: a repeated turn identity keeps its first position, last value.
+    let mut turns: Vec<(String, TurnStatus)> = Vec::new();
+    for row in rows(
+        connection,
+        "SELECT turn_id, status FROM turns WHERE campaign_id = ? ORDER BY turn_id",
+        &[&campaign_id],
+    )? {
+        let turn_id = stored_text(&row[0])?;
+        let status = parse(&stored_text(&row[1])?, TurnStatus::parse, "TurnStatus")?;
+        match turns.iter_mut().find(|(known, _)| *known == turn_id) {
+            Some(entry) => entry.1 = status,
+            None => turns.push((turn_id, status)),
+        }
+    }
+    let package_lock = crate::stored::read_lock(connection, campaign_id)?;
+    let state = read_state(connection, campaign_id)?;
+    let continuity = if include_continuity && has_f5 {
+        crate::continuity::read_view(connection, campaign_id)?
+    } else {
+        CampaignContinuityView::default()
+    };
+    Ok(Head {
+        state: CampaignState {
+            campaign_id: campaign.campaign_id,
+            display_name: campaign.display_name,
+            lifecycle: campaign.lifecycle,
+            writer: campaign.writer,
+            revision: campaign.revision,
+            package_lock,
+            state,
+            participants,
+        },
+        turns,
+        continuity,
+    })
+}
 
+fn read_snapshot_on(
+    connection: &Connection,
+    campaign_id: &str,
+    display: Option<&DisplayQuery>,
+) -> StoreResult<Read> {
+    let head = read_head_on(connection, campaign_id, display.is_none_or(|query| query.include_continuity))?;
     let mut actions = Vec::new();
     let mut events = Vec::new();
     match display {
@@ -277,43 +345,13 @@ fn read_snapshot_on(
         )?;
         (mutations, consequences)
     };
-    // `MappingProxyType({...})`: a repeated turn identity keeps its first position, last value.
-    let mut turns: Vec<(String, TurnStatus)> = Vec::new();
-    for row in rows(
-        connection,
-        "SELECT turn_id, status FROM turns WHERE campaign_id = ? ORDER BY turn_id",
-        &[&campaign_id],
-    )? {
-        let turn_id = stored_text(&row[0])?;
-        let status = parse(&stored_text(&row[1])?, TurnStatus::parse, "TurnStatus")?;
-        match turns.iter_mut().find(|(known, _)| *known == turn_id) {
-            Some(entry) => entry.1 = status,
-            None => turns.push((turn_id, status)),
-        }
-    }
-    let package_lock = crate::stored::read_lock(connection, campaign_id)?;
-    let state = read_state(connection, campaign_id)?;
-    let continuity = match display {
-        Some(query) if !(query.include_continuity && has_f5) => CampaignContinuityView::default(),
-        _ if has_f5 => crate::continuity::read_view(connection, campaign_id)?,
-        _ => CampaignContinuityView::default(),
-    };
     Ok(Read {
-        state: CampaignState {
-            campaign_id: campaign.campaign_id,
-            display_name: campaign.display_name,
-            lifecycle: campaign.lifecycle,
-            writer: campaign.writer,
-            revision: campaign.revision,
-            package_lock,
-            state,
-            participants,
-        },
+        state: head.state,
         actions,
         events,
         mutations,
         consequences,
-        turns,
-        continuity,
+        turns: head.turns,
+        continuity: head.continuity,
     })
 }

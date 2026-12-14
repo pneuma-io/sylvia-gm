@@ -449,7 +449,7 @@ pub(crate) async fn server_list_tools_fixed(
     let asked = exposure_spell_ids(catalog.iter().map(|tool| &tool.input_schema));
     // Exposure reads the whole saved state, engine-private records included; it only decides
     // which tools to list.
-    let current = owner.snapshot(campaign_id).await?.state;
+    let current = owner.campaign_head(campaign_id).await?.state;
     // A No Ruleset campaign commits no mechanics, so its response is shown whole, after its check.
     let has_ruleset = !current.package_lock.entries().is_empty();
     let state = current.state;
@@ -584,13 +584,13 @@ pub async fn list_tools_with_discovery(
     session_id: Option<&str>,
     fixed: bool,
 ) -> CodedResult<Vec<ModelMechanicsTool>> {
-    let basis = owner.snapshot(campaign_id).await?;
+    let basis = owner.campaign_head(campaign_id).await?;
     let mut tools =
         server_list_tools_fixed(owner, campaign_id, session_id, fixed).await.map_err(listing_refusal)?;
     for tool in &mut tools {
         tool.input_schema = wire_input_schema(std::mem::take(&mut tool.input_schema))?;
     }
-    let current = owner.snapshot(campaign_id).await?;
+    let current = owner.campaign_head(campaign_id).await?;
     let mut open_turn_ids: Vec<&str> = current
         .turns
         .iter()

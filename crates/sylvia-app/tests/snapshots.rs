@@ -3,7 +3,8 @@
 //! must be 0.4.1's value field for field, in 0.4.1's order, or 0.4.1's refusal. The two Riichi
 //! campaigns of the participant profile declare engine-private state and a decision scope, so their
 //! `model_context_snapshot` hides that state and projects the boundary through `decision_scope`,
-//! as 0.4.1 does.
+//! as 0.4.1 does. Each `snapshot` read is also read as a `campaign_head`, which must equal the
+//! snapshot's head field for field (or refuse the same way).
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -12,8 +13,8 @@ use std::path::Path;
 use sylvia_app::authority::snapshots;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    ActionRecord, CampaignContinuityView, CampaignState, CanonicalEvent, ConsequenceRecord, MutationRecord,
-    PackageLock, Participant, TurnStatus,
+    ActionRecord, CampaignContinuityView, CampaignHead, CampaignState, CanonicalEvent, ConsequenceRecord,
+    MutationRecord, PackageLock, Participant, TurnStatus,
 };
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
@@ -264,6 +265,7 @@ async fn snapshots_match_python() {
     let runs = record["runs"].as_array().unwrap();
     assert_eq!(runs.len(), 261);
     let mut failures = Vec::new();
+    let (mut heads_compared, mut heads_with_history, mut heads_differ) = (0, 0, Vec::new());
     let mut current: Option<(String, StoreHandle, sylvia_store::StoreThread)> = None;
     for (index, run) in runs.iter().enumerate() {
         let name = run["base"].as_str().unwrap();
@@ -294,20 +296,37 @@ async fn snapshots_match_python() {
         let handle = &current.as_ref().unwrap().1;
         let campaign_id = run["campaign_id"].as_str().unwrap().to_owned();
         let got = match run["read"].as_str().unwrap() {
-            "snapshot" => outcome(snapshots::snapshot(handle, &campaign_id).await.map(|snapshot| {
-                snapshot_json(
-                    "CampaignSnapshot",
-                    &snapshot.state,
-                    vec![
-                        ("actions", snapshot.actions.iter().map(action).collect()),
-                        ("events", snapshot.events.iter().map(event).collect()),
-                        ("mutations", snapshot.mutations.iter().map(mutation).collect()),
-                        ("consequences", snapshot.consequences.iter().map(consequence).collect()),
-                        ("turns", turns(&snapshot.turns)),
-                        ("continuity", continuity(&snapshot.continuity)),
-                    ],
-                )
-            })),
+            "snapshot" => {
+                let full = snapshots::snapshot(handle, &campaign_id).await;
+                let head = snapshots::campaign_head(handle, &campaign_id).await;
+                heads_compared += 1;
+                let same = match (&full, head) {
+                    (Ok(full), Ok(head)) => {
+                        heads_with_history +=
+                            usize::from(!full.events.is_empty() && !full.mutations.is_empty());
+                        CampaignHead::from(full.clone()) == head
+                    }
+                    (Err(full), Err(head)) => full.to_string() == head.to_string(),
+                    _ => false,
+                };
+                if !same {
+                    heads_differ.push(format!("#{index} {name} {campaign_id}"));
+                }
+                outcome(full.map(|snapshot| {
+                    snapshot_json(
+                        "CampaignSnapshot",
+                        &snapshot.state,
+                        vec![
+                            ("actions", snapshot.actions.iter().map(action).collect()),
+                            ("events", snapshot.events.iter().map(event).collect()),
+                            ("mutations", snapshot.mutations.iter().map(mutation).collect()),
+                            ("consequences", snapshot.consequences.iter().map(consequence).collect()),
+                            ("turns", turns(&snapshot.turns)),
+                            ("continuity", continuity(&snapshot.continuity)),
+                        ],
+                    )
+                }))
+            }
             "model_context_snapshot" => outcome(
                 snapshots::model_context_snapshot(handle, &campaign_id).await.map(|(snapshot, boundary)| {
                     json!([display_json(&snapshot), boundary.as_ref().map_or(Json::Null, boundary_json)])
@@ -343,6 +362,13 @@ async fn snapshots_match_python() {
         failures.len(),
         runs.len(),
         failures.join("\n")
+    );
+    assert!(heads_with_history > 0, "no snapshot read had events and mutations to leave out");
+    assert!(
+        heads_differ.is_empty(),
+        "{} of {heads_compared} campaign heads differ from their snapshot's head:\n{}",
+        heads_differ.len(),
+        heads_differ.join("\n")
     );
 }
 

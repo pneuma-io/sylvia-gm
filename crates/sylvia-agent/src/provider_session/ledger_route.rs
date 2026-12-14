@@ -280,7 +280,7 @@ impl ProviderSessionAdapter {
             &*self.ledger_id_source(),
         )
         .await?;
-        if !owner.snapshot(campaign_id).await?.state.package_lock.entries().is_empty() {
+        if !owner.campaign_head(campaign_id).await?.state.package_lock.entries().is_empty() {
             catalog.extend(action_sequence_model_tools());
         }
         let (tools, names) = session_catalog(&catalog)?;

@@ -278,8 +278,8 @@ impl CampaignSessionLoop {
                     .with_error_type("IdempotencyConflict");
             return Err(failure(error));
         }
-        let snapshot = owner.snapshot(&campaign_id).await.map_err(failure)?;
-        let initial_high_water = snapshot.events.last().map_or(0, |event| event.sequence);
+        let initial_high_water =
+            owner.campaign_head(&campaign_id).await.map_err(failure)?.last_event_sequence;
         let application_event = matches!(
             request.input_kind,
             SessionInputKind::CampaignStart | SessionInputKind::PlayerActionResponse

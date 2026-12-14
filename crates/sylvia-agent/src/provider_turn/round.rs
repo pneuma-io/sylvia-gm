@@ -77,7 +77,7 @@ pub async fn prepare_round_catalog(
         let queue_tools = action_sequence_model_tools();
         if !queue_tools.is_empty() {
             let campaign_id = state.locals.campaign_id.clone();
-            if !owner.snapshot(&campaign_id).await?.state.package_lock.entries().is_empty() {
+            if !owner.campaign_head(&campaign_id).await?.state.package_lock.entries().is_empty() {
                 let mut added = Vec::new();
                 for tool in queue_tools {
                     if !state.progress.sequence_execution_stopped || tool.category == "reference" {
@@ -111,7 +111,7 @@ pub async fn prepare_round_catalog(
         && state.locals.current_catalog.iter().any(|tool| tool.name == "end_combat_encounter")
     {
         let campaign_id = state.locals.campaign_id.clone();
-        let combat = current_combat_state(&owner.snapshot(&campaign_id).await?.state.state);
+        let combat = current_combat_state(&owner.campaign_head(&campaign_id).await?.state.state);
         // A new instruction can end the fight at the just-resolved NPC action. Read it before
         // finishing that turn or advancing to a Death Save.
         state.obligations.engine_transition_review_pending = combat.get("turn_active")
