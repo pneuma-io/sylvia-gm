@@ -693,6 +693,9 @@ in, one lane at a time.
    WAV are played in a real Linux AppImage build and in the Windows build. A file that can't be
    decoded plays as silence, so nothing else would show a missing decoder. A format that fails in
    either build is fixed in the bundle or dropped from admission before any package ships it.
+   The Linux bundle carries only the GStreamer plugins in `MEDIA_PLUGINS` (`xtask/src/build.rs`),
+   and none of them reads WAV or MP3: PR 4 adds `wavparse`, `audioparsers` and `mpg123`, and the
+   release's third-party notices cover their libraries as they cover the bundled GStreamer ones.
    Once `serde_path_to_error` is on main, the file check uses it, so an unknown style, component
    or variant names its field and not only its step.
 5. **The four spells:** SRD Lite's first bump with the `play_effect` steps and four recipes; real
