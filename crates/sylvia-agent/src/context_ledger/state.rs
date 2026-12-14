@@ -158,6 +158,41 @@ pub fn slim_transition_result(payload: &JsonMap, entities: &JsonMap, namespaces:
     slimmed
 }
 
+/// An automatic engine transition's `result.context` with each repeated reference copy left out,
+/// in place: where two keys are copies of the entity their `_<key>_id` names, both name the same
+/// entity and the copies are exactly the same value, only the first key (in sorted order) keeps
+/// its copy. Both `_<key>_id` names stay, so the record still says which entity each reference
+/// is. A Ruleset can resolve two parameters to one entity (SRD Lite's `lasting_state` and
+/// `time_stop_state` both name its `state` namespace).
+pub fn slim_repeated_copies(context: &mut Json) {
+    let Some(fields) = context.as_object_mut() else {
+        return;
+    };
+    let mut references: Vec<(String, String)> = fields
+        .keys()
+        .filter(|key| !key.starts_with('_'))
+        .filter_map(|key| match fields.get(&format!("_{key}_id")) {
+            Some(Json::String(entity)) => Some((key.clone(), entity.clone())),
+            _ => None,
+        })
+        .collect();
+    references.sort_unstable();
+    let mut repeated: Vec<&str> = Vec::new();
+    for (index, (key, entity)) in references.iter().enumerate() {
+        let kept_earlier = references[..index].iter().any(|(earlier, earlier_entity)| {
+            earlier_entity == entity
+                && !repeated.contains(&earlier.as_str())
+                && same_value(&fields[earlier.as_str()], &fields[key.as_str()])
+        });
+        if kept_earlier {
+            repeated.push(key);
+        }
+    }
+    for key in repeated {
+        fields.shift_remove(key);
+    }
+}
+
 /// A mechanic result's content (a JSON object) as the journal keeps it: each entity of its
 /// `current_entities` that the same request's campaign state carries with exactly that value is
 /// left out, as for narration facts. `None` when the content isn't such an object or none of its

@@ -9,8 +9,8 @@
 use super::journal::{chain, journal_int, load_journal, native_gap, saved_tip, JournalState};
 use super::state::{
     apply_state_update, comparable_facts, narration_facts_given, parse_state, request_values,
-    slim_decision_record, slim_narration_facts, slim_result_content, slim_transition_result,
-    split_narration_facts, state_update, update_record_content,
+    slim_decision_record, slim_narration_facts, slim_repeated_copies, slim_result_content,
+    slim_transition_result, split_narration_facts, state_update, update_record_content,
 };
 use super::tools::{
     addition_block, callable_change_record, callable_names, callable_record, canonical_tool,
@@ -1072,7 +1072,15 @@ impl Planner<'_> {
                     Err(error) => return Err(DomainError::uncaught("ValueError", error.message)),
                 };
                 if let Some(payload) = payload {
-                    let slimmed = slim_transition_result(&payload, self.entities, self.namespaces);
+                    let mut slimmed = slim_transition_result(&payload, self.entities, self.namespaces);
+                    // Two references to one entity carry its copy once (D52).
+                    if super::sends_once() {
+                        if let Some(context) =
+                            slimmed.get_mut("result").and_then(|result| result.get_mut("context"))
+                        {
+                            slim_repeated_copies(context);
+                        }
+                    }
                     wire_content = format!("{head}\n{}", canonical_json(&Json::Object(slimmed)));
                 }
             }
