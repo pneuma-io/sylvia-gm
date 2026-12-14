@@ -62,7 +62,7 @@ fn catalogue_json() -> Json {
                 {"kind": "setting_file", "path": "content/monsters/rifthound.md"}])),
             entry("severed-inherited-goblin", "Goblin", severed.clone(), json!([
                 {"kind": "srd_form", "id": "goblin"}])),
-            entry("severed-inherited-giant-rat", "Giant Rat", severed.clone(), json!([
+            entry("severed-inherited-giant_rat", "Giant Rat", severed.clone(), json!([
                 {"kind": "srd_form", "id": "giant_rat"}])),
             // Two Setting creatures with one name: a name alone matches neither.
             entry("severed-monster-ash-wolf-a", "Ash Wolf", severed.clone(), json!([
@@ -174,7 +174,7 @@ fn creatures_and_npcs_match_by_id_before_name() {
     let answer = resolve(&catalogue(), &cast);
     assert_eq!(art_of(&answer, "riftwolf"), Some("severed-monster-rifthound"));
     assert_eq!(art_of(&answer, "gm-made-1"), Some("severed-inherited-goblin"));
-    assert_eq!(art_of(&answer, "giant_rat_2"), Some("severed-inherited-giant-rat"));
+    assert_eq!(art_of(&answer, "giant_rat_2"), Some("severed-inherited-giant_rat"));
     assert_eq!(art_of(&answer, "goblin-3"), Some("severed-inherited-goblin"));
     assert_eq!(art_of(&answer, "rifthound"), Some("severed-monster-rifthound"));
     assert_eq!(art_of(&answer, "severed-npc-iro"), Some("severed-npc-iro"));
@@ -330,4 +330,13 @@ fn an_image_is_read_by_art_id_and_anything_wrong_shows_initials() {
     assert_eq!(portrait_image(&bundled_with(&empty), "srd-starter-cleric"), None);
     let _ = std::fs::remove_dir_all(&folder);
     let _ = std::fs::remove_dir_all(&empty);
+}
+
+/// The shipped catalogue, where the checkout has one: every entry is read, none is dropped.
+#[test]
+fn the_shipped_catalogue_is_read_whole() {
+    let folder = repository_root().join("app-data").join("portraits");
+    let Ok(text) = std::fs::read_to_string(folder.join("catalogue.json")) else { return };
+    let entries = serde_json::from_str::<Json>(&text).unwrap()["portraits"].as_array().unwrap().len();
+    assert_eq!(PortraitCatalogue::read(&folder).len(), entries);
 }

@@ -164,14 +164,17 @@ fn parse_portrait(entry: &Json) -> Option<Portrait> {
     })
 }
 
-/// Lowercase letters, digits and single hyphens: safe as a file name.
+/// Lowercase letters and digits joined by single hyphens or underscores (an SRD form id's): safe as
+/// a file name.
 fn plain_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 128
-        && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        && !id.starts_with('-')
-        && !id.ends_with('-')
-        && !id.contains("--")
+    let separator = |b: u8| b == b'-' || b == b'_';
+    let bytes = id.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 128
+        && bytes.iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || separator(*b))
+        && !separator(bytes[0])
+        && !separator(bytes[bytes.len() - 1])
+        && !bytes.windows(2).any(|pair| separator(pair[0]) && separator(pair[1]))
 }
 
 /// One character in a campaign's cast, as the page knows them.
@@ -642,7 +645,8 @@ mod tests {
     #[test]
     fn only_plain_art_ids_name_files() {
         assert!(plain_id("severed-monster-rifthound"));
-        for bad in ["", "../x", "a/b", "A", "a--b", "-a", "a-", "a.webp"] {
+        assert!(plain_id("severed-inherited-guard_captain"));
+        for bad in ["", "../x", "a/b", "A", "a--b", "a_-b", "-a", "a-", "_a", "a_", "a.webp", "a b"] {
             assert!(!plain_id(bad), "{bad}");
         }
     }
