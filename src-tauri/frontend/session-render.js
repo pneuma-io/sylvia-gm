@@ -939,18 +939,35 @@
   function readDMProjection(campaignId, context, loadId = null) {
     if (!state.bridge.player_projection_page)
       return state.bridge.player_projection ? state.bridge.player_projection(campaignId, loadId) : [];
+    return state.bridge.player_projection_page(campaignId, projectionAfter(context), loadId);
+  }
+  /** @param {JsonRecord | null} context */
+  function projectionAfter(context) {
     const sequences = (context?.messages || [])
       .map((/** @type {JsonRecord} */ m) => m.canonical_sequence)
       .filter(Number.isInteger);
-    const after = sequences.length ? Math.min(...sequences) - 1 : null;
-    return state.bridge.player_projection_page(campaignId, after, loadId);
+    return sequences.length ? Math.min(...sequences) - 1 : null;
   }
   /**
+   * The projection page the last DM read returned, for a poll that only needs the history again.
+   * @type {{ campaignId: string, sessionId: string, after: number | null, value: JsonRecord[] } | null}
+   */
+  let readProjection = null;
+  /** The number of the newest projection read started: only its page is kept. */
+  let projectionReadsStarted = 0;
+  /**
+   * Returns true once it has shown what it read, false when a read failed.
    * @param {string} campaignId
    * @param {string} [sessionId]
-   * @param {{ opening?: JsonRecord | null }} [options]
+   * @param {{ opening?: JsonRecord | null, reuseProjection?: boolean }} [options]
+   *   reuseProjection: the campaign's projection has not changed since the last read, so its page
+   *   is shown again unless the history now starts it elsewhere.
    */
-  async function renderDMSession(campaignId, sessionId = state.activeSessionId, { opening = null } = {}) {
+  async function renderDMSession(
+    campaignId,
+    sessionId = state.activeSessionId,
+    { opening = null, reuseProjection = false } = {},
+  ) {
     if (!state.bridge || !state.bridge.session_context || !sessionId || state.activeSessionId !== sessionId) return;
     const activity = ensureSessionActivity({ sessionId, sessionRole: 'dm', campaignId });
     /** @type {(promise: any) => Promise<{ value?: any, error?: any }>} */
@@ -960,12 +977,37 @@
         (error) => ({ error }),
       );
     const contextRequest = settle(readDisplayHistory(sessionId));
+    // The read's own promise, so the render waits only for the read itself; the page it returns
+    // is kept for a poll that only needs the history again.
+    /** @param {JsonRecord | null} context */
+    const readProjectionFor = (context) => {
+      const after = projectionAfter(context);
+      const kept = readProjection;
+      if (
+        reuseProjection &&
+        state.bridge.player_projection_page &&
+        kept?.campaignId === campaignId &&
+        kept.sessionId === sessionId &&
+        kept.after === after
+      )
+        return kept.value;
+      const value = readDMProjection(campaignId, context, opening?.id);
+      // A read that started before a newer one never replaces the newer one's page, whichever
+      // resolves last: the poll has already recorded the counters the newer read answered.
+      const started = ++projectionReadsStarted;
+      if (state.bridge.player_projection_page)
+        Promise.resolve(value).then(
+          (items) => {
+            if (started === projectionReadsStarted) readProjection = { campaignId, sessionId, after, value: items };
+          },
+          () => {},
+        );
+      return value;
+    };
     const projectionRequest = settle(
       state.bridge.player_projection_page
         ? contextRequest.then((loaded) =>
-            state.activeSessionId === sessionId && !loaded.error
-              ? readDMProjection(campaignId, loaded.value, opening?.id)
-              : [],
+            state.activeSessionId === sessionId && !loaded.error ? readProjectionFor(loaded.value) : [],
           )
         : readDMProjection(campaignId, null, opening?.id),
     );
@@ -982,14 +1024,83 @@
     const currentContext = () =>
       state.displayHistory?.sessionId === sessionId ? state.displayHistory.context : loadedContext.value;
     if (state.bridge.player_projection_page && currentContext() !== loadedContext.value) {
-      loadedProjection = await settle(readDMProjection(campaignId, currentContext(), opening?.id));
+      loadedProjection = await settle(readProjectionFor(currentContext()));
       if (!stillSelected()) return;
     }
     const failed = Boolean(loadedContext.error || loadedProjection.error);
+    if (failed) readProjection = null;
     updateCampaignOpening(opening, 'history', failed ? 'error' : 'ready');
     if (opening && !failed)
       opening.refreshHistory = () => renderDMHistory(activity, currentContext(), loadedProjection.value || []);
     renderDMHistory(activity, currentContext(), loadedProjection.value || [], failed ? 'error' : null);
+    return !failed;
+  }
+  // ---- While a GM response runs: read again only what can have changed ----
+  // Each poll first asks the owner whether anything the reads show can have changed: its change
+  // counters (saved session messages only the history shows; campaign changes; mechanics a held
+  // presentation point keeps from the player) and the response's live parts. Saved changes read
+  // again only what they reach; with none, the page shows the live parts on what it already has.
+  /**
+   * The counters the last poll's reads followed, and for which campaign and session.
+   * @type {{ key: string, changes: JsonRecord } | null}
+   */
+  let polledChanges = null;
+  /**
+   * The poll's render of the selected DM chat: the owner's display check, then only the reads it
+   * calls for. An owner without the check, or a failed check, reads everything.
+   * @param {string} campaignId
+   * @param {string} [sessionId]
+   */
+  async function renderChangedPlayerProjection(campaignId, sessionId = state.activeSessionId) {
+    if (!sessionId || state.activeSessionId !== sessionId) return;
+    if (state.activeSessionRole !== 'dm' || !state.bridge?.display_changes || !state.bridge.player_projection_page)
+      return renderPlayerProjection(campaignId, sessionId);
+    /** @type {JsonRecord} */
+    let changes;
+    try {
+      changes = await state.bridge.display_changes(campaignId, sessionId);
+    } catch {
+      polledChanges = null;
+      return renderPlayerProjection(campaignId, sessionId);
+    }
+    if (state.activeSessionId !== sessionId || state.activeCampaignId !== campaignId) return;
+    const key = JSON.stringify([campaignId, sessionId]);
+    const last =
+      polledChanges?.key === key && polledChanges.changes.epoch === changes.epoch ? polledChanges.changes : null;
+    const moved = (/** @type {string} */ name) => !last || last[name] !== changes[name];
+    const live = changes.live || {};
+    // Mechanics behind a held point stay hidden from every read but the history.
+    const campaignMoved = moved('campaign') || (moved('gated') && !changes.held);
+    const historyMoved =
+      campaignMoved ||
+      moved('messages') ||
+      moved('gated') ||
+      JSON.stringify(last?.live?.run) !== JSON.stringify(live.run);
+    const history = state.displayHistory?.sessionId === sessionId ? state.displayHistory : null;
+    const activity = ensureSessionActivity({ sessionId, sessionRole: 'dm', campaignId });
+    let shown;
+    if (
+      !historyMoved &&
+      history?.context &&
+      readProjection?.campaignId === campaignId &&
+      readProjection.sessionId === sessionId
+    ) {
+      history.context = {
+        ...history.context,
+        activity_progress: live.activity_progress ?? null,
+        context_status_hint: live.context_status_hint ?? null,
+        provisional: live.provisional || [],
+      };
+      renderDMHistory(activity, history.context, readProjection.value);
+      shown = true;
+    } else {
+      // A history read already under way may have begun before these counters: read again.
+      if (history) history.generation++;
+      shown = (await renderDMSession(campaignId, sessionId, { reuseProjection: !campaignMoved })) === true;
+      if (shown && campaignMoved && state.activeSessionId === sessionId && state.activeCampaignId === campaignId)
+        shown = (await renderRulesetPanels(campaignId)) !== false;
+    }
+    polledChanges = shown ? { key, changes } : null;
   }
   // Narration requests for already-committed queue actions that the owner refused or left
   // unconfirmed, keyed by session and action. Display only: nothing here is ever resent.
@@ -1720,6 +1831,7 @@
     narrationNoticeKey,
     narrationNotices,
     renderBuilderSession,
+    renderChangedPlayerProjection,
     renderPlayerProjection,
     wireThinkingInspection,
     withActMarkers,

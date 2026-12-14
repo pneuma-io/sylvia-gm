@@ -71,6 +71,7 @@
     campaign_panels: ['campaignId', 'afterRevision?', 'loadId?'],
     campaign_portraits: ['campaignId', 'loadId?'],
     portrait_image: ['artId'],
+    display_changes: ['campaignId', 'sessionId'],
     action_sequence: ['sessionId', 'sequenceId?'],
     compose_action_sequence: ['command'],
     execute_action_sequence: ['command'],
@@ -925,6 +926,12 @@
        * @param {string} artId
        */
       portrait_image: (artId) => invoke('portrait_image', { artId }),
+      /**
+       * Whether the player's page needs to read again (the owner's `display_changes`).
+       * @param {string} campaignId
+       * @param {string} sessionId
+       */
+      display_changes: (campaignId, sessionId) => invoke('display_changes', { campaignId, sessionId }),
       /**
        * @param {string} loadId
        */

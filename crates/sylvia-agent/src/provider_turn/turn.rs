@@ -792,8 +792,9 @@ async fn provider_events(
         reconcile_tool_batch(adapter, state, input, turn_id, events).await?;
         if tool_round_needs_correction(state) {
             // The refused reply's words stay a draft; what its other calls committed waits for the
-            // next words, or shows at a turn boundary.
-            beats::at_turn_boundary(adapter, state, events).await?;
+            // next words, or shows at a turn boundary. If only its `narrate` words were refused,
+            // the rest is shown without them.
+            beats::after_refused_words(adapter, state, events).await?;
             input.control.progress.expect_correction();
             if state.locals.round_has_non_narrative_call {
                 state.locals.buffered_narration = None;

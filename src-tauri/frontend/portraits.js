@@ -5,7 +5,9 @@
    Where a character has one of the bundled portraits, its token shows it instead of the initials:
    the Party panel's tokens and medals, the inspected character's plate, and the map's tokens.
    Markup that can show one carries data-portrait-actor="<actor id>"; the initials stay in it as
-   the fallback and come back whenever there is no image.
+   the fallback and come back whenever there is no image. Speech boxes carry an empty
+   .speaker-portrait slot with the speaker's id (when known) and shown name; it is filled by id
+   first, then by name, and stays empty without art.
 
    The owner's campaign_portraits answers who in the campaign has art (art ids and frames, never
    images) and is asked again only when the cast changes. Each image is asked for once by its art id
@@ -114,6 +116,26 @@
     return typeof art === 'string' ? art : null;
   }
 
+  /** The label a speech box shows when it does not name its speaker. */
+  const UNKNOWN_SPEAKER = 'Unknown speaker';
+
+  /** The art id for a speaker: by id first, then by the label the speech box shows. A box that names
+   *  no one ("Unknown speaker", or no label) shows no portrait, whatever id it carries. */
+  function artForSpeaker(/** @type {string} */ speakerId, /** @type {string} */ label) {
+    const name = (label || '').trim();
+    if (!name || name === UNKNOWN_SPEAKER) return null;
+    const byId = speakerId ? artFor(speakerId) : null;
+    if (byId) return byId;
+    const art = known.speakers[name];
+    return typeof art === 'string' ? art : null;
+  }
+
+  /** The art a slot should show: an actor token's, or a speech box's speaker's. */
+  function slotArt(/** @type {HTMLElement} */ slot) {
+    if (slot.dataset.portraitActor !== undefined) return artFor(slot.dataset.portraitActor);
+    return artForSpeaker(slot.dataset.speakerId || '', slot.dataset.speakerName || '');
+  }
+
   /** Ask for an image once; show it wherever it is wanted when it comes. */
   async function load(/** @type {string} */ art) {
     if (images.has(art) || loading.has(art)) return;
@@ -158,7 +180,7 @@
   }
 
   function fillSlot(/** @type {HTMLElement} */ slot) {
-    const art = artFor(slot.dataset.portraitActor || '');
+    const art = slotArt(slot);
     if (!art) return clear(slot);
     const image = images.get(art);
     if (image === undefined) {
@@ -199,10 +221,12 @@
     }
   }
 
+  const SLOTS = '[data-portrait-actor], .npc-dialogue > .speaker-portrait';
+
   /** Fill every portrait slot in `root`. */
   function fill(/** @type {ParentNode} */ root) {
-    if (root instanceof HTMLElement && root.matches('[data-portrait-actor]')) fillSlot(root);
-    root.querySelectorAll('[data-portrait-actor]').forEach((slot) => fillSlot(/** @type {HTMLElement} */ (slot)));
+    if (root instanceof HTMLElement && root.matches(SLOTS)) fillSlot(root);
+    root.querySelectorAll(SLOTS).forEach((slot) => fillSlot(/** @type {HTMLElement} */ (slot)));
   }
 
   // Panels, maps and detached windows redraw on their own; fill whatever they add.
@@ -217,5 +241,5 @@
     observer.observe(document.documentElement, { childList: true, subtree: true });
   }
 
-  window.SylviaPortraits = Object.freeze({ configure, update, fill, artFor, castIds });
+  window.SylviaPortraits = Object.freeze({ configure, update, fill, artFor, artForSpeaker, castIds });
 })();

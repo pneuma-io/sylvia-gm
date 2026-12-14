@@ -267,3 +267,120 @@ test('without art every place keeps its initials, without an error', { timeout: 
     }
   }),
 );
+
+// A speech box as the play view draws it: renderResponseBlocks puts an empty .speaker-portrait slot
+// first, naming the label the box shows and, for a known speaker, the speaker's id.
+const speech = (id, label) => ({
+  kind: 'npc_dialogue',
+  speaker_label: label,
+  text: 'Words.',
+  ...(id ? { speaker_id: id } : {}),
+});
+
+test(
+  'speech boxes show the speaker portrait by id, then by name, and stay empty without art',
+  { timeout: TEST_TIMEOUT_MS },
+  () =>
+    withBrowser(async (browser) => {
+      const { page, errors } = await open(browser);
+      await show(page, srd, ART, IMAGES);
+      await settled(page);
+      await page.evaluate(
+        (blocks) => {
+          const story = document.createElement('div');
+          story.id = 'portraits-speech';
+          story.innerHTML = window.SylviaPlayLoop.renderResponseBlocks(blocks, '');
+          document.body.append(story);
+        },
+        [
+          speech('hero', 'Someone else'),
+          speech('', 'Lite caster'),
+          speech('guard', 'Guard'),
+          speech('', 'A stranger'),
+          // Part of a known name, or more than it, is someone else.
+          speech('', 'Lite'),
+          speech('', 'Lite caster the Wise'),
+          speech('', 'lite caster'),
+          // A box with no label reads "Unknown speaker" and never carries an id.
+          speech('', ''),
+          // Even if one did, a box that names no one shows no portrait.
+          speech('hero', 'Unknown speaker'),
+          speech('hero', ''),
+        ],
+      );
+      await page.waitForFunction(
+        () => document.querySelectorAll('#portraits-speech .speaker-portrait img').length === 2,
+        null,
+        { timeout: 10000 },
+      );
+      await settled(page);
+      const boxes = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('#portraits-speech .speaker-portrait'), (slot) => {
+          const img = slot.querySelector(':scope > .actor-portrait > img.actor-portrait-img');
+          const own = slot.getBoundingClientRect();
+          const label = slot.parentElement.querySelector(':scope > .response-label').getBoundingClientRect();
+          const words = slot.parentElement.querySelector(':scope > .story-text').getBoundingClientRect();
+          return {
+            label: slot.dataset.speakerName,
+            drawn: Boolean(img && img.complete && img.naturalWidth > 0),
+            art: slot.querySelector(':scope > .actor-portrait')?.dataset.art || null,
+            width: Math.round(own.width),
+            height: Math.round(own.height),
+            transform: img?.style.transform || null,
+            outside: slot.parentElement.children.length,
+            text: slot.parentElement.textContent,
+            // The header row: the name's middle against the portrait's, and where the words start.
+            labelOffset: Math.round(label.top + label.height / 2 - (own.top + own.height / 2)),
+            wordsBelow: Math.round(words.top - Math.max(own.bottom, label.bottom)),
+            wordsLeft: Math.round(
+              words.left - slot.parentElement.querySelector(':scope > .response-label').getBoundingClientRect().left,
+            ),
+            boxLeft: Math.round(words.left - own.left),
+          };
+        }),
+      );
+      // The speaker id wins over its label; a label alone finds art only when it is a whole name the owner
+      // gave; a known speaker without art, an anonymous one and a partial name keep an empty slot that takes no
+      // room.
+      assert.deepEqual(
+        boxes.map(({ label, drawn, art }) => ({ label, drawn, art })),
+        [
+          { label: 'Someone else', drawn: true, art: 'srd-starter-wizard' },
+          { label: 'Lite caster', drawn: true, art: 'srd-starter-wizard' },
+          { label: 'Guard', drawn: false, art: null },
+          { label: 'A stranger', drawn: false, art: null },
+          { label: 'Lite', drawn: false, art: null },
+          { label: 'Lite caster the Wise', drawn: false, art: null },
+          { label: 'lite caster', drawn: false, art: null },
+          { label: 'Unknown speaker', drawn: false, art: null },
+          { label: 'Unknown speaker', drawn: false, art: null },
+          { label: 'Unknown speaker', drawn: false, art: null },
+        ],
+      );
+      for (const box of boxes.slice(0, 2)) {
+        assert.ok(
+          box.width >= 32 && box.width <= 40 && box.height === box.width,
+          `a round portrait: ${JSON.stringify(box)}`,
+        );
+        assert.equal(box.transform, 'scale(1.5)');
+        // The portrait and the name share a header row, the name centred against the picture; the words start
+        // below that row, flush with the portrait's left edge.
+        assert.ok(Math.abs(box.labelOffset) <= 1, `name centred on the portrait: ${JSON.stringify(box)}`);
+        assert.ok(box.wordsBelow >= 0, `words below the header row: ${JSON.stringify(box)}`);
+        assert.equal(box.boxLeft, 0, `words flush left: ${JSON.stringify(box)}`);
+      }
+      for (const box of boxes.slice(2)) {
+        assert.deepEqual([box.width, box.height], [0, 0], `${box.label}: no room taken`);
+        // Without a portrait the box keeps its layout: the name above the words, both flush left.
+        assert.ok(box.wordsBelow >= 0 && box.wordsLeft === 0, `${box.label}: layout unchanged ${JSON.stringify(box)}`);
+      }
+      // The markup around the slot is unchanged: label and words still follow it.
+      assert.ok(boxes.every((box) => box.outside === 3));
+      // A portrait adds no text: the box reads exactly as before, so nothing about it can be copied out of it.
+      for (const box of boxes) assert.equal(box.text, `${box.label}Words.`);
+      const calls = await page.evaluate(() => window.portraitCalls);
+      assert.deepEqual(calls.images, { 'srd-starter-wizard': 1 }, 'the speech boxes reuse the image already here');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }),
+);

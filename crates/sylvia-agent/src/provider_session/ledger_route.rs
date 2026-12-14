@@ -328,6 +328,7 @@ impl ProviderSessionAdapter {
                     None
                 };
                 let mut deferral = self.deferred_tool_list;
+                let mut window = model.and_then(sylvia_provider::types::ModelInfo::context_window);
                 if let (true, Some(fixed), Some(names)) = (self.loader_by_room, &fixed_tools, &core) {
                     // The owner's saved session holds the window it recorded (D33).
                     let saved = match self.turn_owner()?.session_context(&session_id).await {
@@ -336,7 +337,7 @@ impl ProviderSessionAdapter {
                     };
                     let messages: Vec<Json> =
                         originals.iter().map(|tagged| Json::Object(tagged.message.clone())).collect();
-                    let window = room_window(self.provider.as_ref(), &saved, &messages, fixed, names);
+                    window = room_window(self.provider.as_ref(), &saved, &messages, fixed, names);
                     let needs_loader = room_needs_loader(fixed, names, model, window);
                     (deferral, core) = by_room(needs_loader, deferral, core);
                 }
@@ -350,6 +351,7 @@ impl ProviderSessionAdapter {
                     self.ledger_id_source(),
                 );
                 ledger.lifts_system = lifts_system;
+                ledger.window = window;
                 if let Some(previous) = &previous {
                     // A different owner or transport is a new epoch; keep the reset visible.
                     ledger.state = lock(previous).ledger.state.clone();
@@ -699,6 +701,31 @@ mod tests {
             true,
             Some(Deferral::Native)
         )));
+    }
+
+    /// `narrate` is the application's own tool, not a Ruleset mechanic: a deferred list (Claude
+    /// Code, Sylvia's loader) declares it in full from the first request, so it is never loaded on
+    /// demand or reached through `call_mechanic`.
+    #[test]
+    fn narrate_is_declared_in_full_on_a_deferred_list() {
+        let schema = object(&[("type", json!("object")), ("properties", json!({}))]);
+        let mut mechanic = crate::stateless_mcp::ModelMechanicsTool::new(
+            "sylvia.srd-lite",
+            "1",
+            "0".repeat(64),
+            "roll_attack",
+            "combat.attack",
+            schema,
+        );
+        mechanic.parameter_derivations = Some(JsonMap::new());
+        mechanic.category = "mechanic".to_owned();
+        let narrate = crate::stateless_mcp::listing::narrate_tool();
+        let (tools, core) = session_catalog(&[mechanic, narrate]).expect("a catalog");
+        // Provider names carry the tool's alias prefix (`tool_<hash>_narrate`).
+        let names: Vec<&str> = tools.iter().filter_map(|tool| tool["function"]["name"].as_str()).collect();
+        let narrate = names.iter().find(|name| name.ends_with("_narrate")).expect("narrate is listed");
+        assert!(core.contains(*narrate), "{core:?}");
+        assert!(!core.iter().any(|name| name.contains("roll_attack")), "a mechanic stays deferred: {core:?}");
     }
 
     #[test]

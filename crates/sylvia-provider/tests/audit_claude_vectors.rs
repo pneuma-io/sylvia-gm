@@ -564,11 +564,18 @@ fn owned_process_check() -> Vec<String> {
         std::env::vars_os().collect(),
     );
     connection.start().unwrap();
+    // The child creates the file and then writes its id, so wait until it reads as one.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while !marker.exists() && std::time::Instant::now() < deadline {
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    let pid: u32 = std::fs::read_to_string(&marker).unwrap().trim().parse().unwrap();
+    let pid: u32 = loop {
+        let written = std::fs::read_to_string(&marker).ok().and_then(|text| text.trim().parse().ok());
+        match written {
+            Some(pid) => break pid,
+            None if std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(20))
+            }
+            None => panic!("the connection's process wrote no id to {} within 20 s", marker.display()),
+        }
+    };
     assert!(alive(pid), "the connection's process is visible before it is closed");
     connection.close();
     connection.close();
@@ -598,7 +605,10 @@ fn main() {
     // A process that only waits (for the owned-process check), writing its id when asked.
     if arguments.get(1).map(String::as_str) == Some("--sleep") {
         if let Some(marker) = arguments.get(2) {
-            std::fs::write(marker, std::process::id().to_string()).unwrap();
+            // Written beside it and renamed into place, so the file never holds part of the id.
+            let partial = format!("{marker}.partial");
+            std::fs::write(&partial, std::process::id().to_string()).unwrap();
+            std::fs::rename(&partial, marker).unwrap();
         }
         std::thread::sleep(std::time::Duration::from_secs(60));
         return;

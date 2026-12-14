@@ -30,8 +30,8 @@ use futures_util::StreamExt;
 use process::{
     continuation, documented_context_window, find_runtime, kept_processes, native_environment,
     process_setting, step_version, ClaudeConnection, ContinuationError, ContinuationMismatch, Delivery,
-    KeptProcess, KeptState, RuntimeEvent, DOCUMENTED_CONTEXT_WINDOW_AT, KEPT_SESSION, PERSISTENT,
-    PROCESS_SWITCH, VERSION_CHECK_LIMIT,
+    KeptProcess, KeptProcesses, KeptState, RuntimeEvent, DOCUMENTED_CONTEXT_WINDOW_AT, KEPT_SESSION,
+    PERSISTENT, PROCESS_SWITCH, VERSION_CHECK_LIMIT,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -43,8 +43,8 @@ use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use transcript::{
     collect, collect_answer, delete_session, object, prepare_request, random_uuid4, remove_debug_logs,
-    remove_step_folder, session_files, sweep, take_native_route, tool_search, wait_for_flush,
-    NativeCollection, NativeRoute, RecordIds, PREFIX, TOOL_SEARCH, TRANSIENT_SESSION, WEB_SEARCH,
+    remove_step_folder, session_files, sweep, take_native_route, wait_for_flush, NativeCollection,
+    NativeRoute, RecordIds, PREFIX, TRANSIENT_SESSION, WEB_SEARCH,
 };
 
 /// The context ledger's continue record text, which a kept process may skip.
@@ -101,8 +101,6 @@ struct Step {
     not_kept: Option<&'static str>,
     model_usage_before: JsonMap,
     model_usage_after: Option<JsonMap>,
-    searches: Vec<JsonMap>,
-    final_message_id: Option<String>,
 }
 
 impl Step {
@@ -125,8 +123,6 @@ impl Step {
             not_kept: None,
             model_usage_before,
             model_usage_after: None,
-            searches: Vec::new(),
-            final_message_id: None,
         }
     }
 }
@@ -579,6 +575,11 @@ impl ClaudeProvider {
                 &planned.tools_key,
                 &planned.history,
             );
+            if kept.is_none() {
+                // A fresh process always says why it is fresh.
+                let reason = KeptProcesses::fresh_reason(&planned.home, &stale);
+                planned.reuse.insert("fresh_reason".into(), text(reason));
+            }
             Self::close_kept(stale).await;
             if let Some(kept) = kept {
                 let delivery = {
@@ -655,7 +656,6 @@ impl ClaudeProvider {
         let answered = matches!(delivery, Delivery::Answer(_));
         plan.reuse.insert("continued".into(), Json::Bool(true));
         plan.reuse.insert("answered_in_place".into(), Json::Bool(answered));
-        let searching = tool_search(&step.tools);
         let outcome: ProviderResult<()> = async {
             let prompt = match delivery {
                 Delivery::Prompt(content) => {
@@ -663,13 +663,13 @@ impl ClaudeProvider {
                         ("type", text("user")),
                         ("message", Json::Object(object(vec![("role", text("user")), ("content", Json::Array(content))]))),
                     ]);
-                    self.audit_continued(Json::Object(prompt.clone()), searching).await;
+                    self.audit_continued(Json::Object(prompt.clone())).await;
                     connection.write(&Json::Object(prompt.clone()))?;
                     Some(prompt)
                 }
                 Delivery::Answer(payload) => {
                     let pending = Json::Object(state.pending.clone().unwrap_or_default());
-                    self.audit_continued(Json::Object(object(vec![("tool_result", Json::Object(payload.clone()))])), searching)
+                    self.audit_continued(Json::Object(object(vec![("tool_result", Json::Object(payload.clone()))])))
                         .await;
                     self.note_result_over_limit(&pending, payload.get("content"), payload.get("isError")).await;
                     let request_id = pending.get("request_id").cloned().ok_or_else(|| local("'request_id'"))?;
@@ -736,7 +736,7 @@ impl ClaudeProvider {
         }
     }
 
-    async fn audit_continued(&self, given: Json, searching: bool) {
+    async fn audit_continued(&self, given: Json) {
         self.audit(object(vec![
             ("method", text("claude/native_step")),
             ("continued", Json::Bool(true)),
@@ -745,10 +745,7 @@ impl ClaudeProvider {
                 "controls",
                 Json::Object(object(vec![
                     ("safe_mode", Json::Bool(true)),
-                    (
-                        "builtin_tools",
-                        Json::Array(if searching { vec![text(TOOL_SEARCH)] } else { Vec::new() }),
-                    ),
+                    ("builtin_tools", Json::Array(Vec::new())),
                     ("persist_session", text(KEPT_SESSION)),
                     ("output_allowance", text("runtime_managed")),
                     ("tool_choice", text("runtime_managed")),
@@ -790,7 +787,7 @@ impl ClaudeProvider {
         make_dir(&workspace)?;
         let steps = self.home.join("steps");
         make_dir(&steps)?;
-        let mut environment = native_environment(&self.home);
+        let environment = native_environment(&self.home);
         let variable = |environment: &[(OsString, OsString)], name: &str| {
             environment
                 .iter()
@@ -832,7 +829,7 @@ impl ClaudeProvider {
                 &mut files,
                 &executable,
                 &workspace,
-                &mut environment,
+                &environment,
                 running,
             )
             .await;
@@ -872,7 +869,7 @@ impl ClaudeProvider {
         files: &mut StepFiles,
         executable: &Path,
         workspace: &Path,
-        environment: &mut Vec<(OsString, OsString)>,
+        environment: &[(OsString, OsString)],
         mut running: BTreeSet<String>,
     ) -> ProviderResult<()> {
         let config = files.config.clone();
@@ -883,16 +880,7 @@ impl ClaudeProvider {
         sweep(&config, &self.home.join("steps"), &running, &self.home, None);
         std::fs::create_dir(&step_folder).map_err(|error| local(error.to_string()))?;
         let prepared = self.prepare(messages, tools, route)?;
-        let searching = tool_search(&prepared.native_tools);
         let builtins = transcript::builtin_tools(&prepared.native_tools);
-        if searching {
-            // Claude Code's own tool search loads deferred tools.
-            let value = OsString::from("true");
-            match environment.iter_mut().find(|(key, _)| key == "ENABLE_TOOL_SEARCH") {
-                Some((_, existing)) => *existing = value,
-                None => environment.push(("ENABLE_TOOL_SEARCH".into(), value)),
-            }
-        }
         let system_path = step_folder.join("system.txt");
         let history_path = step_folder.join("history.jsonl");
         std::fs::write(&system_path, prepared.system.as_bytes()).map_err(|error| local(error.to_string()))?;
@@ -970,7 +958,7 @@ impl ClaudeProvider {
             executable,
             workspace,
             arguments.into_iter().map(OsString::from).collect(),
-            environment.clone(),
+            environment.to_vec(),
         );
         files.connection = Some(connection.clone());
         *self.active.lock().expect("active connection") = Some(connection.clone());
@@ -1148,13 +1136,9 @@ impl ClaudeProvider {
         let mut input_usage = JsonMap::new();
         let mut streamed_text = false;
         let mut resolved_model: Option<Json> = None;
-        // With deferred tools a step may hold several model requests, each ToolSearch call
-        // answered by Claude Code itself before the model calls a Sylvia tool or narrates.
-        let searching = tool_search(&step.tools);
-        // In Builder research Claude Code answers its own WebSearch calls inside the step.
+        // In Builder research a step may hold several model requests, Claude Code answering its
+        // own WebSearch calls inside the step.
         let web = transcript::web_search(&step.tools);
-        let mut searched_here = false;
-        let mut said_here = false;
         loop {
             let event = match deferred_call.take() {
                 Some(call) if native_state.completed => call,
@@ -1238,7 +1222,7 @@ impl ClaudeProvider {
                         // Reaching the actual MCP call means native permissions admitted it. No
                         // result is sent to Claude and no game action runs in this child: a kept
                         // process waits on the call until the next request answers it.
-                        let flushed = await_flush(session, prompt, step.searches.len()).await;
+                        let flushed = await_flush(session, prompt).await;
                         // Claude Code can report one call twice (its stream and an assistant
                         // event), so the calls of the reply are counted by id.
                         let ids: BTreeSet<String> = step
@@ -1256,11 +1240,6 @@ impl ClaudeProvider {
                             // journal, so its process is not kept.
                             step.keepable = false;
                             step.not_kept = Some("web_research");
-                        } else if keep && searched_here {
-                            // A ToolSearch call beside this one stays in the process's own
-                            // message, which the journal does not keep (it holds the call).
-                            step.keepable = false;
-                            step.not_kept = Some("search_beside_call");
                         }
                         if keep && step.keepable {
                             step.call_event = Some(event.clone());
@@ -1269,9 +1248,8 @@ impl ClaudeProvider {
                         } else {
                             Self::close_owned(connection).await;
                         }
-                        self.collect(session, prompt, flushed, !keep, step).await;
-                        self.collect_answer(session, answered_call, step).await;
-                        self.audit_searches(step).await;
+                        self.collect(session, prompt, flushed, !keep).await;
+                        self.collect_answer(session, answered_call).await;
                         step.response.tool_calls = vec![call.clone()];
                         step.response.finish_reason = PyValue::from_json(text("tool_calls"));
                         if let Some(content) = &native_content {
@@ -1341,9 +1319,6 @@ impl ClaudeProvider {
                     let exposed = event.get("tools");
                     let mut expected: BTreeSet<String> =
                         step.allowed.iter().map(|name| format!("{PREFIX}{name}")).collect();
-                    if searching {
-                        expected.insert(TOOL_SEARCH.into());
-                    }
                     if web {
                         expected.insert(WEB_SEARCH.into());
                     }
@@ -1381,19 +1356,11 @@ impl ClaudeProvider {
                     let subtype = get(&native, "type")?.cloned();
                     let subtype = subtype.as_ref().and_then(Json::as_str).map(str::to_owned);
                     has_native_stream = true;
-                    if (searching || web) && subtype.as_deref() == Some("message_start") {
+                    if web && subtype.as_deref() == Some("message_start") {
                         // Each model request of the step is its own native message; only the
                         // last one is the step's reply.
                         native_state = NativeContent::default();
                         native_content = None;
-                        searched_here = false;
-                        said_here = false;
-                        let message = native.get("message").filter(|message| is_set(Some(message)));
-                        let message_id = match message {
-                            None => None,
-                            Some(message) => get(message, "id")?.cloned(),
-                        };
-                        step.final_message_id = message_id.and_then(|id| id.as_str().map(str::to_owned));
                     }
                     if let Some(completed) = native_state.accept(&as_dict(&native)?)? {
                         native_content = Some(completed);
@@ -1435,7 +1402,6 @@ impl ClaudeProvider {
                                     };
                                     step.text_parts.push(piece.clone());
                                     streamed_text = true;
-                                    said_here = true;
                                     Self::emit(co, yielded, ProviderStreamChunk::content(piece)).await;
                                 }
                                 Some("thinking_delta") => {
@@ -1490,21 +1456,7 @@ impl ClaudeProvider {
                                         block.insert("input".into(), input);
                                     }
                                 }
-                                if searching && is_text(block.get("name"), TOOL_SEARCH) {
-                                    // Claude Code answers it itself; it is no Sylvia call. Text
-                                    // the model wrote before it was streamed as it came.
-                                    if !searched_here {
-                                        let mut round = object(vec![
-                                            ("loaded", Json::Array(Vec::new())),
-                                            ("usage", Json::Object(JsonMap::new())),
-                                        ]);
-                                        if said_here {
-                                            round.insert("said".into(), Json::Bool(true));
-                                        }
-                                        step.searches.push(round);
-                                    }
-                                    searched_here = true;
-                                } else if web && is_text(block.get("name"), WEB_SEARCH) {
+                                if web && is_text(block.get("name"), WEB_SEARCH) {
                                     // Claude Code's own web search: answered inside the
                                     // step, never a Sylvia call.
                                 } else {
@@ -1516,45 +1468,8 @@ impl ClaudeProvider {
                             let more = get_or_empty(&native, "usage")?;
                             input_usage.extend(as_dict(&more)?);
                             usage(&mut step.response, &Json::Object(input_usage.clone()));
-                            if searched_here {
-                                if let Some(round) = step.searches.last_mut() {
-                                    let counts = input_usage
-                                        .iter()
-                                        .filter(|(_, value)| matches!(value, Json::Number(number) if !number.is_f64()))
-                                        .map(|(key, value)| (key.clone(), value.clone()))
-                                        .collect();
-                                    round.insert("usage".into(), Json::Object(counts));
-                                }
-                            }
                         }
                         _ => {}
-                    }
-                }
-                Some("user") if searching && !parent && !step.searches.is_empty() => {
-                    // Claude Code's answer to a ToolSearch call: the tools it loaded.
-                    let message = event
-                        .get("message")
-                        .filter(|message| is_set(Some(message)))
-                        .cloned()
-                        .unwrap_or_else(|| Json::Object(JsonMap::new()));
-                    let content = get(&message, "content")?.cloned();
-                    if let Some(Json::Array(content)) = content {
-                        for block in &content {
-                            let found = block.as_object().and_then(|block| block.get("content"));
-                            if let Some(Json::Array(found)) = found {
-                                for entry in found {
-                                    if entry.is_object() && is_text(entry.get("type"), "tool_reference") {
-                                        let name = text_of(entry.get("tool_name").unwrap_or(&text("")));
-                                        let loaded = name.strip_prefix(PREFIX).unwrap_or(&name).to_owned();
-                                        if let Some(Json::Array(list)) =
-                                            step.searches.last_mut().and_then(|round| round.get_mut("loaded"))
-                                        {
-                                            list.push(Json::String(loaded));
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
                 Some("assistant") if !parent => {
@@ -1564,9 +1479,6 @@ impl ClaudeProvider {
                         .map_err(|_| Fault::Malformed("TypeError"))?
                         .to_vec()
                     {
-                        if searching && is_text(get(&block, "name")?, TOOL_SEARCH) {
-                            continue;
-                        }
                         if web && is_text(get(&block, "name")?, WEB_SEARCH) {
                             continue;
                         }
@@ -1633,13 +1545,12 @@ impl ClaudeProvider {
             }
         }
         if step.response.tool_calls.is_empty() {
-            let flushed = await_flush(session, prompt, step.searches.len()).await;
+            let flushed = await_flush(session, prompt).await;
             if !keep {
                 Self::close_owned(connection).await;
             }
-            self.collect(session, prompt, flushed, !keep, step).await;
-            self.collect_answer(session, answered_call, step).await;
-            self.audit_searches(step).await;
+            self.collect(session, prompt, flushed, !keep).await;
+            self.collect_answer(session, answered_call).await;
         }
         let spoken = step.text_parts.concat();
         step.response.content = (!spoken.is_empty()).then_some(spoken);
@@ -1664,36 +1575,16 @@ impl ClaudeProvider {
         Ok(())
     }
 
-    /// A step's ToolSearch rounds, tools loaded and each round's usage.
-    async fn audit_searches(&self, step: &Step) {
-        if step.searches.is_empty() {
-            return;
-        }
-        let rounds = step.searches.iter().cloned().map(Json::Object).collect();
-        self.audit(object(vec![
-            ("direction", text("receive")),
-            ("method", text("claude/tool_search")),
-            ("params", Json::Object(object(vec![("rounds", Json::Array(rounds))]))),
-        ]))
-        .await;
-    }
-
     /// Save the tool-result message a kept process stored for the call it
     /// was answered on. Never fatal.
-    async fn collect_answer(&self, session: &Session<'_>, call_id: Option<&str>, step: &Step) {
+    async fn collect_answer(&self, session: &Session<'_>, call_id: Option<&str>) {
         let Some(route) = session.route else { return };
         let Some(on_collected) = route.on_collected.clone() else { return };
         let Some(call_id) = call_id.filter(|id| !id.is_empty()) else { return };
         let (config, session_id, call_id) =
             (session.config.to_owned(), session.session_id.to_owned(), call_id.to_owned());
-        // The ToolSearch rounds after the answer are replayed with it.
-        let beside = step.not_kept == Some("search_beside_call");
-        let requests = transcript::answer_requests(step.searches.len(), beside);
-        let final_id = requests.and(step.final_message_id.clone());
-        let result = tokio::task::spawn_blocking(move || {
-            collect_answer(&config, &session_id, &call_id, 2.0, final_id.as_deref(), requests)
-        })
-        .await;
+        let result =
+            tokio::task::spawn_blocking(move || collect_answer(&config, &session_id, &call_id, 2.0)).await;
         let Ok(result) = result else { return };
         if result.status != "collected" {
             crate::log::warning(&format!(
@@ -1707,22 +1598,14 @@ impl ClaudeProvider {
 
     /// Copy the CLI's context records for the ledger, then delete its session file.
     /// Never fatal.
-    async fn collect(
-        &self,
-        session: &Session<'_>,
-        prompt: Option<&JsonMap>,
-        flushed: bool,
-        delete: bool,
-        step: &Step,
-    ) {
+    async fn collect(&self, session: &Session<'_>, prompt: Option<&JsonMap>, flushed: bool, delete: bool) {
         let (Some(route), Some(prompt)) = (session.route, prompt) else { return };
         let files: Vec<PathBuf> = session_files(session.config, session.session_id)
             .into_iter()
             .filter(|path| path.extension().is_some_and(|ext| ext == "jsonl"))
             .collect();
         let content = &prompt["message"]["content"];
-        let final_id = if step.searches.is_empty() { None } else { step.final_message_id.as_deref() };
-        let mut result = collect(files.first().map(PathBuf::as_path), content, final_id);
+        let mut result = collect(files.first().map(PathBuf::as_path), content);
         if !flushed && result.status == "collected" {
             // The CLI may still have had records queued: what was read may be incomplete.
             result = NativeCollection::unknown("flush_incomplete");
@@ -1938,12 +1821,11 @@ async fn next_event(connection: &ClaudeConnection, timeout: Duration) -> Result<
 }
 
 /// Let the CLI finish writing this step's records before its process closes.
-async fn await_flush(session: &Session<'_>, prompt: Option<&JsonMap>, searches: usize) -> bool {
+async fn await_flush(session: &Session<'_>, prompt: Option<&JsonMap>) -> bool {
     let (Some(_), Some(prompt)) = (session.route, prompt) else { return true };
     let (config, session_id, content) =
         (session.config.to_owned(), session.session_id.to_owned(), prompt["message"]["content"].clone());
-    let requests = (searches > 0).then_some(searches + 1);
-    tokio::task::spawn_blocking(move || wait_for_flush(&config, &session_id, &content, 2.0, requests))
+    tokio::task::spawn_blocking(move || wait_for_flush(&config, &session_id, &content, 2.0))
         .await
         .unwrap_or(false)
 }

@@ -81,7 +81,7 @@ impl AuthorityStore {
         sha256: &str,
         tool_name: &str,
     ) -> StoreResult<Option<ToolDeclaration>> {
-        crate::catalog_reads::declared_tool(&self.connect()?, (package_id, version, sha256, tool_name))
+        crate::catalog_reads::declared_tool(&*self.connect()?, (package_id, version, sha256, tool_name))
     }
 
     /// Whether every captured state mutation's namespace is the acting package's to write, and

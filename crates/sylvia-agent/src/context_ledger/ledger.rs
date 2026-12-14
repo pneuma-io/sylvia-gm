@@ -32,7 +32,7 @@ use crate::fixed_tool_projection::{argument_choices, argument_choices_record};
 use crate::json_map::object;
 use crate::tool_loader::{
     callable_names as loader_callable_names, callable_record as loader_callable_record,
-    choices_record as loader_choices_record, defined_in_result,
+    choices_record as loader_choices_record, compact_definition, defined_in_result, definition_in_result,
     definitions_record as loader_definitions_record, project_conversation, tool_name, MechanicNames,
     CHOICES_LABEL, DEFINITIONS_LABEL,
 };
@@ -95,7 +95,24 @@ pub struct ContextLedger {
     pub pending_reset: Option<(String, String)>,
     /// The epoch whose next request strips every replayed thinking block.
     pub pending_strip: Option<String>,
+    /// The model's context window in tokens, if known: what a loader request may carry of the
+    /// definitions a compaction took out ([`CARRY_EACH_PART`], [`CARRY_ALL_PART`]).
+    pub window: Option<i64>,
     ids: Ids,
+}
+
+/// Loader: after a request lost reads (a compaction summarized them), the newest still offered
+/// come back in full, each at most this part of the window, together at most [`CARRY_ALL_PART`].
+/// Claude Code puts back invoked skills after its compaction the same way, newest first: up to
+/// 5,000 tokens each and 25,000 in all, on a 200,000-token window.
+pub const CARRY_EACH_PART: i64 = 40;
+/// See [`CARRY_EACH_PART`].
+pub const CARRY_ALL_PART: i64 = 8;
+
+/// A text's tokens by the offline estimate the room rule uses (three bytes a token), so every
+/// process and reopen carries alike.
+fn offline_tokens(text: &str) -> i64 {
+    i64::try_from(text.len().div_ceil(3)).unwrap_or(i64::MAX)
 }
 
 impl std::fmt::Debug for ContextLedger {
@@ -177,8 +194,61 @@ impl ContextLedger {
             prefix_sha256: None,
             pending_reset: None,
             pending_strip: None,
+            window: None,
             ids,
         }
+    }
+
+    /// Loader: the definitions to carry into a new journal, newest read first, as `(name,
+    /// definition)`. A mechanic counts when this session's saved journal shows it read, it is
+    /// `offered` (name, short name, today's definition) and `unread` says the request lacks
+    /// holds a read of it. Each takes the definition its read gave, or today's if the mechanic
+    /// changed since; one over its part of the window stays listed, and carrying stops at the
+    /// whole part.
+    fn carried_reads(
+        &self,
+        records: &[Json],
+        offered: &[(String, String, String)],
+        unread: impl Fn(&str) -> DomainResult<bool>,
+    ) -> DomainResult<Vec<(String, String)>> {
+        let window =
+            self.window.unwrap_or_else(|| crate::working_context::unknown_window(self.transport.as_deref()));
+        let (each, all) = (window / CARRY_EACH_PART, window / CARRY_ALL_PART);
+        let mut reads: Vec<(String, String)> = Vec::new();
+        for record in records.iter().filter(|record| super::tools::saved(record, JOURNAL_KIND)) {
+            let entries = record.get("entries").and_then(Json::as_array).into_iter().flatten();
+            for entry in entries.filter(|entry| entry.get("c").and_then(Json::as_str) == Some("conversation"))
+            {
+                let Some(message) = entry.get("m") else { continue };
+                let read = definition_in_result(message)
+                    .map_err(|error| DomainError::uncaught("ValueError", error.message))?;
+                if let Some(read) = read {
+                    reads.retain(|(short, _)| *short != read.0);
+                    reads.push(read);
+                }
+            }
+        }
+        let mut carried = Vec::new();
+        let mut used = 0_i64;
+        for (short, text) in reads.into_iter().rev() {
+            let Some((name, _, current)) = offered.iter().find(|(_, offered, _)| *offered == short) else {
+                continue;
+            };
+            if self.declared_names.contains(name) || !unread(name)? {
+                continue;
+            }
+            let text = if text.starts_with(current.as_str()) { text } else { current.clone() };
+            let cost = offline_tokens(&text);
+            if cost > each {
+                continue;
+            }
+            if used + cost > all {
+                break;
+            }
+            used += cost;
+            carried.push((name.clone(), text));
+        }
+        Ok(carried)
     }
 
     fn sent_so_far(&mut self, history_records: HistoryRecords<'_>) -> Vec<JsonMap> {
@@ -607,7 +677,25 @@ impl ContextLedger {
                             .unwrap_or_else(|| tool.clone())
                     })
                     .collect();
-                let (content, in_full) = loader_definitions_record(&defined, names)?;
+                // A new journal whose request lacks earlier reads (a compaction) carries the
+                // newest of them back in full.
+                let carried = if fresh_layout {
+                    let mut entries = state.entries.clone();
+                    entries.extend(planner.appended.iter().cloned());
+                    let offered = defined
+                        .iter()
+                        .map(|tool| {
+                            let short = names.short(&tool_name(tool));
+                            let current = compact_definition(tool, Some(&short))?;
+                            Ok((tool_name(tool), short, current))
+                        })
+                        .collect::<DomainResult<Vec<_>>>()?;
+                    let unread = |name: &str| planner.ledger.unread(name, &entries);
+                    planner.ledger.carried_reads(&history_records(), &offered, unread)?
+                } else {
+                    Vec::new()
+                };
+                let (content, in_full) = loader_definitions_record(&defined, names, &carried)?;
                 let message = planner.ledger.host_message(&object(vec![("role", json!("user"))]), &content);
                 planner.appended.push(object(vec![
                     ("m", Json::Object(message)),
@@ -725,13 +813,12 @@ impl ContextLedger {
             && native_gap(&state, base_count + appended.len())
         {
             // Claude Code's own context records for an earlier request are lost: start a new
-            // generation, offering every tool sent so far.
-            let retried = sent_tools.clone();
+            // generation offering this request's tools, as any other reset does.
             return self.plan_with(
                 canonical,
                 request_context_id,
                 history_records,
-                retried.as_deref(),
+                tools,
                 check_saved_tip,
                 thinking_enforced,
                 true,
