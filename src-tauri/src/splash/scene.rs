@@ -245,7 +245,7 @@ const CASTS: [Cast; 34] = [
     cast!("chibi-investigators", Chibi, Floorboards, D10Tens, Card),
     cast!("chibi-pirates", Chibi, Planks, Coin, D6),
     cast!("chibi-western", Chibi, Dust, Card, Coin),
-    cast!("chibi-cyberpunk", Chibi, Neon, D10Tens, D6),
+    cast!("chibi-neon", Chibi, Neon, D10Tens, D6),
     cast!("chibi-heist", Chibi, Vault, D6, Card),
     cast!("painted-fantasy", Painted, Flagstones, D20, D8),
     cast!("painted-crypt", Painted, Vault, D12, D20),

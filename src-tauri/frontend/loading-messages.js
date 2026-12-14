@@ -67,7 +67,7 @@ window.SylviaStartCasts = Object.freeze([
   'chibi-investigators',
   'chibi-pirates',
   'chibi-western',
-  'chibi-cyberpunk',
+  'chibi-neon',
   'chibi-heist',
   'painted-fantasy',
   'painted-crypt',
