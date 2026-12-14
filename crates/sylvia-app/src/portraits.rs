@@ -152,7 +152,16 @@ fn parse_portrait(entry: &Json) -> Option<Portrait> {
             _ => continue,
         });
     }
-    Some(Portrait { id, name, file, sha256, frame: kept, setting_id: text("campaign_setting_id"), plan_id: text("plan_id"), subjects })
+    Some(Portrait {
+        id,
+        name,
+        file,
+        sha256,
+        frame: kept,
+        setting_id: text("campaign_setting_id"),
+        plan_id: text("plan_id"),
+        subjects,
+    })
 }
 
 /// Lowercase letters, digits and single hyphens: safe as a file name.
@@ -255,7 +264,10 @@ fn match_member(catalogue: &PortraitCatalogue, in_scope: &[usize], member: &Cast
             .iter()
             .copied()
             .filter(|index| {
-                portraits[*index].subjects.iter().any(|s| matches!(s, Subject::CharacterFile(id) if id == file_id))
+                portraits[*index]
+                    .subjects
+                    .iter()
+                    .any(|s| matches!(s, Subject::CharacterFile(id) if id == file_id))
             })
             .collect();
         if let Some(found) = unique(found) {
@@ -332,17 +344,28 @@ fn match_member(catalogue: &PortraitCatalogue, in_scope: &[usize], member: &Cast
     }
     let tiers: [fn(&Portrait, &str) -> bool; 4] = [
         |portrait, wanted| {
-            portrait.subjects.iter().any(|s| matches!(s, Subject::PlanSubject(name) if name_key(name) == wanted))
+            portrait
+                .subjects
+                .iter()
+                .any(|s| matches!(s, Subject::PlanSubject(name) if name_key(name) == wanted))
         },
         |portrait, wanted| {
-            portrait.subjects.iter().any(|s| matches!(s, Subject::SettingFile { path, .. } if path.starts_with("npcs/")))
+            portrait
+                .subjects
+                .iter()
+                .any(|s| matches!(s, Subject::SettingFile { path, .. } if path.starts_with("npcs/")))
                 && named(portrait, wanted)
         },
         |portrait, wanted| {
-            portrait.subjects.iter().any(|s| matches!(s, Subject::SettingFile { path, .. } if !path.starts_with("npcs/")))
+            portrait
+                .subjects
+                .iter()
+                .any(|s| matches!(s, Subject::SettingFile { path, .. } if !path.starts_with("npcs/")))
                 && named(portrait, wanted)
         },
-        |portrait, wanted| portrait.subjects.iter().any(|s| matches!(s, Subject::SrdForm(_))) && named(portrait, wanted),
+        |portrait, wanted| {
+            portrait.subjects.iter().any(|s| matches!(s, Subject::SrdForm(_))) && named(portrait, wanted)
+        },
     ];
     for tier in tiers {
         let found: BTreeSet<usize> =
@@ -421,7 +444,8 @@ pub async fn campaign_cast(store: &StoreHandle, campaign_id: &str) -> StoreResul
 pub fn portraits_for(bundled: &BundledPackages, campaign_id: &str, mut cast: Cast) -> JsonMap {
     if let Some(plan_id) = cast.plan_id.clone() {
         let sources = plan_sources(bundled, &plan_id);
-        for member in cast.members.iter_mut().filter(|member| !member.id_only && member.source_path.is_none()) {
+        for member in cast.members.iter_mut().filter(|member| !member.id_only && member.source_path.is_none())
+        {
             member.source_path = sources.get(&member.id).cloned();
         }
     }
@@ -458,7 +482,8 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
             }
         }
     }
-    let private = crate::authority::snapshots::engine_private_keys(store, &state.package_lock).unwrap_or_default();
+    let private =
+        crate::authority::snapshots::engine_private_keys(store, &state.package_lock).unwrap_or_default();
     let mut seen = BTreeSet::new();
     for participant in &state.participants {
         let id = participant.participant_id().to_owned();
@@ -542,7 +567,9 @@ fn read_plan_sources(plans_root: &Path, plan_id: &str) -> BTreeMap<String, Strin
     if !plain_id(plan_id) {
         return sources;
     }
-    let Ok(text) = std::fs::read_to_string(plans_root.join(plan_id).join("plan.json")) else { return sources };
+    let Ok(text) = std::fs::read_to_string(plans_root.join(plan_id).join("plan.json")) else {
+        return sources;
+    };
     let Ok(plan) = serde_json::from_str::<Json>(&text) else { return sources };
     if plan.get("id").and_then(Json::as_str) != Some(plan_id) {
         return sources;
@@ -588,7 +615,10 @@ struct PortraitCache {
 impl BundledPackages {
     /// The shipped portrait catalogue, read on first use.
     pub fn portrait_catalogue(&self) -> &PortraitCatalogue {
-        self.portrait_cache.get::<PortraitCache>().catalogue.get_or_init(|| PortraitCatalogue::read(&self.sources.portraits_root))
+        self.portrait_cache
+            .get::<PortraitCache>()
+            .catalogue
+            .get_or_init(|| PortraitCatalogue::read(&self.sources.portraits_root))
     }
 }
 

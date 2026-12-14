@@ -16,13 +16,17 @@ fn joined(error: tokio::task::JoinError) -> CodedError {
 params! { pub(crate) struct CampaignPortraits { campaign_id: String } }
 
 /// `{campaign_id, actors: {id: art id}, speakers: {name: art id}, art: {art id: {frame}}}`.
-pub(crate) async fn handle_campaign_portraits(ctx: &DispatchContext, p: CampaignPortraits) -> CodedResult<Json> {
+pub(crate) async fn handle_campaign_portraits(
+    ctx: &DispatchContext,
+    p: CampaignPortraits,
+) -> CodedResult<Json> {
     let cast = sylvia_app::portraits::campaign_cast(&ctx.store, &p.campaign_id).await.map_err(store_error)?;
     let bundled = Arc::clone(&ctx.bundled);
-    let answer =
-        tokio::task::spawn_blocking(move || sylvia_app::portraits::portraits_for(&bundled, &p.campaign_id, cast))
-            .await
-            .map_err(joined)?;
+    let answer = tokio::task::spawn_blocking(move || {
+        sylvia_app::portraits::portraits_for(&bundled, &p.campaign_id, cast)
+    })
+    .await
+    .map_err(joined)?;
     Ok(Json::Object(answer))
 }
 

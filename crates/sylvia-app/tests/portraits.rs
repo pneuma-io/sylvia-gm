@@ -122,12 +122,20 @@ fn party_members_match_by_their_character_file_only() {
             party("participant-a", "Oren Reed", Some("ready-cleric-1")),
             party("participant-b", "Tavin Bell", Some("tavin-bell")),
             party("participant-c", "Anyone", Some(&starter_file_id("bundled-srd-starter", "cleric"))),
-            party("participant-d", "Anyone", Some(&starter_file_id("bundled-srd-starter-companion", "cleric"))),
+            party(
+                "participant-d",
+                "Anyone",
+                Some(&starter_file_id("bundled-srd-starter-companion", "cleric")),
+            ),
             // A player's own character that shares a starter's or an NPC's name keeps initials.
             party("participant-e", "Oren Reed", Some("participant-0000-1111")),
             party("participant-f", "Rift Seeker Iro", None),
             // A starter id with another suffix shape is not a starter's.
-            party("participant-g", "Anyone", Some(&format!("{}x", starter_file_id("bundled-srd-starter", "cleric")))),
+            party(
+                "participant-g",
+                "Anyone",
+                Some(&format!("{}x", starter_file_id("bundled-srd-starter", "cleric"))),
+            ),
         ],
     );
     let answer = resolve(&catalogue(), &cast);
@@ -203,7 +211,10 @@ fn a_name_matches_only_once_and_exactly_in_scope() {
     }
 
     // Another Plan's characters are out of scope: Marrow is then the Setting's NPC.
-    let other = severed_cast(Some("hold-the-rope"), vec![body("eda", Some("Eda Venn")), body("marrow", Some("Marrow"))]);
+    let other = severed_cast(
+        Some("hold-the-rope"),
+        vec![body("eda", Some("Eda Venn")), body("marrow", Some("Marrow"))],
+    );
     let answer = resolve(&catalogue(), &other);
     assert_eq!(art_of(&answer, "eda"), None);
     assert_eq!(art_of(&answer, "marrow"), Some("severed-npc-marrow"));
@@ -213,7 +224,9 @@ fn a_name_matches_only_once_and_exactly_in_scope() {
 fn another_setting_or_none_gets_no_setting_art() {
     // Trigger Discipline, a player-made Setting and a No Ruleset campaign hold none of the
     // Severed Lands' art, whatever their characters are called or numbered.
-    for setting_ids in [vec!["pneuma-io.trigger-discipline".to_owned()], vec!["player.my-setting".to_owned()], vec![]] {
+    for setting_ids in
+        [vec!["pneuma-io.trigger-discipline".to_owned()], vec!["player.my-setting".to_owned()], vec![]]
+    {
         let cast = Cast {
             setting_ids: setting_ids.into_iter().collect(),
             plan_id: Some("a-debt-in-iron".into()),
@@ -294,7 +307,10 @@ fn an_image_is_read_by_art_id_and_anything_wrong_shows_initials() {
 
     let image = portrait_image(&bundled, "srd-starter-cleric").expect("the placeholder image");
     let encoded = image.strip_prefix("data:image/webp;base64,").expect("a WebP data URL");
-    assert_eq!(sylvia_base::b64::b64decode_validate(encoded).unwrap(), placeholder_webp("srd-starter-cleric"));
+    assert_eq!(
+        sylvia_base::b64::b64decode_validate(encoded).unwrap(),
+        placeholder_webp("srd-starter-cleric")
+    );
     for initials in [
         "severed-party-tavin-bell",
         "severed-npc-iro",

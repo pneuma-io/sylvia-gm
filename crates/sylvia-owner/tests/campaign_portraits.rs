@@ -6,7 +6,9 @@
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use sylvia_app::authority::guided::{advance_guided_campaign_draft, create_guided_campaign_draft, AdvanceAnswer};
+use sylvia_app::authority::guided::{
+    advance_guided_campaign_draft, create_guided_campaign_draft, AdvanceAnswer,
+};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::ready_campaigns::{ready_campaign_catalog, start_ready_campaign, ReadyStart};
 use sylvia_base::hash::sha256_hex;
@@ -59,7 +61,8 @@ fn placeholder_portraits(folder: &Path) {
         ("srd-starter-bard", vec!["ready-bard-1"]),
         ("severed-party-tavin-bell", vec!["tavin-bell"]),
     ] {
-        let subjects: Vec<Json> = files.iter().map(|file| json!({"kind": "character_file", "id": file})).collect();
+        let subjects: Vec<Json> =
+            files.iter().map(|file| json!({"kind": "character_file", "id": file})).collect();
         add(id, json!({}), Json::Array(subjects));
     }
     add(
@@ -159,7 +162,8 @@ async fn ready_campaigns_and_a_new_rift_show_their_portraits_by_id() {
     }));
     let installing = Arc::clone(&bundled);
     store.call(move |store| preinstall_bundled(store, &installing)).await.unwrap();
-    let context = DispatchContext::new("owner-portraits".into(), folder.clone(), store.clone(), Arc::clone(&bundled));
+    let context =
+        DispatchContext::new("owner-portraits".into(), folder.clone(), store.clone(), Arc::clone(&bundled));
 
     // Every ready-made campaign: each party member has a portrait.
     let catalog = ready_campaign_catalog(&bundled).unwrap();
@@ -184,7 +188,10 @@ async fn ready_campaigns_and_a_new_rift_show_their_portraits_by_id() {
         assert!(!party.is_empty(), "{template} has a party");
         for participant in &party {
             let art = answer["actors"][participant].as_str();
-            assert!(art.is_some_and(|art| answer["art"][art]["frame"].is_object()), "{template}: {participant} in {answer}");
+            assert!(
+                art.is_some_and(|art| answer["art"][art]["frame"].is_object()),
+                "{template}: {participant} in {answer}"
+            );
         }
         assert!(!answer["speakers"].as_object().unwrap().is_empty(), "{template}: {answer}");
         let text = answer.to_string();
@@ -196,7 +203,10 @@ async fn ready_campaigns_and_a_new_rift_show_their_portraits_by_id() {
     let rift = start_guided_rift(&context).await;
     let answer = call(&context, "campaign_portraits", json!({"campaign_id": rift})).await;
     for participant in participant_ids(&store, &rift).await {
-        assert!(answer["actors"].get(&participant).is_none(), "the Open Adventurer has no portrait: {answer}");
+        assert!(
+            answer["actors"].get(&participant).is_none(),
+            "the Open Adventurer has no portrait: {answer}"
+        );
     }
     assert_eq!(answer["actors"]["rift-opening-riftwolf"], json!("severed-monster-rifthound"), "{answer}");
 
@@ -204,7 +214,10 @@ async fn ready_campaigns_and_a_new_rift_show_their_portraits_by_id() {
     let image = call(&context, "portrait_image", json!({"art_id": "srd-starter-cleric"})).await;
     assert_eq!(image["art_id"], json!("srd-starter-cleric"));
     let encoded = image["image"].as_str().unwrap().strip_prefix("data:image/webp;base64,").unwrap();
-    assert_eq!(sylvia_base::b64::b64decode_validate(encoded).unwrap(), placeholder_webp("srd-starter-cleric"));
+    assert_eq!(
+        sylvia_base::b64::b64decode_validate(encoded).unwrap(),
+        placeholder_webp("srd-starter-cleric")
+    );
     std::fs::remove_file(portraits.join("srd-starter-bard.webp")).unwrap();
     for missing in ["srd-starter-bard", "nobody", "../catalogue"] {
         let image = call(&context, "portrait_image", json!({"art_id": missing})).await;

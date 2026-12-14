@@ -26,7 +26,8 @@ pub async fn campaign_portraits(
     campaign_id: String,
     load_id: Option<String>,
 ) -> Result<Value, String> {
-    owner_call_async(window, "campaign_portraits", json!({"campaign_id": campaign_id, "load_id": load_id})).await
+    owner_call_async(window, "campaign_portraits", json!({"campaign_id": campaign_id, "load_id": load_id}))
+        .await
 }
 
 /// One portrait image by its art id, as a `data:` URL, or `null`.

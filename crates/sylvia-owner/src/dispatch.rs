@@ -1,7 +1,9 @@
 //! Command dispatch: each method's handler.
 
 use crate::commands::params::parse;
-use crate::commands::{actions, builder, campaigns, character_chat, packages, portraits, providers, sessions};
+use crate::commands::{
+    actions, builder, campaigns, character_chat, packages, portraits, providers, sessions,
+};
 pub use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use crate::method::Method;
 use sylvia_base::{CodedResult, Json, JsonMap};
