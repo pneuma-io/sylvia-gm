@@ -267,3 +267,82 @@ test('without art every place keeps its initials, without an error', { timeout: 
     }
   }),
 );
+
+// GM Turn Flow's speech box markup (#956): an empty .speaker-portrait slot with the shown label and, for a known
+// entity, its id. Placeholder markup until the speech-box PR renders it through renderResponseBlocks.
+const speech = (id, label) =>
+  `<section class="response-block npc-dialogue" aria-label="NPC dialogue">` +
+  `<span class="speaker-portrait" data-speaker-label="${label}"${id ? ` data-speaker-id="${id}"` : ''} aria-hidden="true"></span>` +
+  `<div class="response-label">${label}</div><div class="story-text">Words.</div></section>`;
+
+test(
+  'speech boxes show the speaker portrait by id, then by label, and stay empty without art',
+  { timeout: TEST_TIMEOUT_MS },
+  () =>
+    withBrowser(async (browser) => {
+      const { page, errors } = await open(browser);
+      await show(page, srd, ART, IMAGES);
+      await settled(page);
+      await page.evaluate(
+        (html) => {
+          const story = document.createElement('div');
+          story.id = 'portraits-speech';
+          story.innerHTML = html;
+          document.body.append(story);
+        },
+        [
+          speech('hero', 'Someone else'),
+          speech('', 'Lite caster'),
+          speech('guard', 'Guard'),
+          speech('', 'A stranger'),
+        ].join(''),
+      );
+      await page.waitForFunction(
+        () => document.querySelectorAll('#portraits-speech .speaker-portrait img').length === 2,
+        null,
+        { timeout: 10000 },
+      );
+      await settled(page);
+      const boxes = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('#portraits-speech .speaker-portrait'), (slot) => {
+          const img = slot.querySelector(':scope > .actor-portrait > img.actor-portrait-img');
+          const own = slot.getBoundingClientRect();
+          return {
+            label: slot.dataset.speakerLabel,
+            drawn: Boolean(img && img.complete && img.naturalWidth > 0),
+            art: slot.querySelector(':scope > .actor-portrait')?.dataset.art || null,
+            width: Math.round(own.width),
+            height: Math.round(own.height),
+            transform: img?.style.transform || null,
+            outside: slot.parentElement.children.length,
+          };
+        }),
+      );
+      // The speaker id wins over its label; a label alone finds art; a known speaker without art and an anonymous
+      // one keep an empty slot that takes no room.
+      assert.deepEqual(
+        boxes.map(({ label, drawn, art }) => ({ label, drawn, art })),
+        [
+          { label: 'Someone else', drawn: true, art: 'srd-starter-wizard' },
+          { label: 'Lite caster', drawn: true, art: 'srd-starter-wizard' },
+          { label: 'Guard', drawn: false, art: null },
+          { label: 'A stranger', drawn: false, art: null },
+        ],
+      );
+      for (const box of boxes.slice(0, 2)) {
+        assert.ok(
+          box.width >= 32 && box.width <= 40 && box.height === box.width,
+          `a round portrait: ${JSON.stringify(box)}`,
+        );
+        assert.equal(box.transform, 'scale(1.5)');
+      }
+      for (const box of boxes.slice(2))
+        assert.deepEqual([box.width, box.height], [0, 0], `${box.label}: no room taken`);
+      // The markup around the slot is unchanged: label and words still follow it.
+      assert.ok(boxes.every((box) => box.outside === 3));
+      const calls = await page.evaluate(() => window.portraitCalls);
+      assert.deepEqual(calls.images, { 'srd-starter-wizard': 1 }, 'the speech boxes reuse the image already here');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }),
+);
