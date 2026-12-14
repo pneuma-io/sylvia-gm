@@ -175,14 +175,18 @@ impl ToolSpec {
     }
 
     /// The tool's arguments are checked against its schema first, and refused with its own `code`
-    /// in Claude Code's words (`docs/architecture/tool-arguments.md`). A tool opts in once its
+    /// in Claude Code's words (`docs/architecture/tool-arguments.md`). The handler gets the
+    /// arguments as checked, without an optional argument given as `null`. A tool opts in once its
     /// schema says what it really takes.
     pub fn refusing_arguments_as(mut self, code: &'static str) -> Self {
         let Some(schema) = self.parameters_schema.clone() else { return self };
         let (name, handler) = (self.name.clone(), Arc::clone(&self.handler));
-        self.handler = Arc::new(move |params: &JsonMap| match tool_args::check_schema(params, &schema) {
-            Ok(()) => handler(params),
-            Err(refused) => Ok(refused.reply(&name, code).into()),
+        self.handler = Arc::new(move |params: &JsonMap| {
+            let mut given = params.clone();
+            match tool_args::check_schema(&mut given, &schema) {
+                Ok(()) => handler(&given),
+                Err(refused) => Ok(refused.reply(&name, code).into()),
+            }
         });
         self
     }

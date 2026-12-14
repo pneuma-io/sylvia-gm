@@ -55,17 +55,11 @@ mod tests {
                 sylvia_app::builder_tools::campaign_plan_tool_definition(),
             ]);
         for definition in specs().values().chain(shared) {
-            let schema = definition["function"]["parameters"].as_object().expect("parameters");
-            let properties = schema.get("properties").and_then(Json::as_object).cloned().unwrap_or_default();
-            for value in [Json::Null, Json::from("a"), serde_json::json!([null])] {
-                let arguments: JsonMap =
-                    properties.keys().map(|name| (name.clone(), value.clone())).collect();
-                assert!(
-                    crate::tool_args::readable(&arguments, &definition["function"]["parameters"]),
-                    "the checker can't read {}'s schema",
-                    definition["function"]["name"]
-                );
-            }
+            assert!(
+                crate::tool_args::readable(&definition["function"]["parameters"]),
+                "the checker can't read {}'s schema",
+                definition["function"]["name"]
+            );
         }
     }
 

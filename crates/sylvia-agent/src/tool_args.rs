@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::error::MechanicsValidationIssue;
-use sylvia_domain::schema_admission::validate_parameters;
+use sylvia_domain::schema_admission::{validate_json_schema, validate_parameters};
 
 /// Arguments a tool refused: one line per wrong field.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,12 +36,13 @@ impl Refused {
 }
 
 /// The arguments against the schema the model was shown, every issue at once. An optional
-/// argument given as `null` counts as left out: models send it for an argument they don't use,
-/// and a struct reads it as `None`. Words the checker doesn't read are left to the tool:
-/// `default`, `pattern` and an `anyOf` other than the nullable form. So is a schema the checker
-/// can't read at all (a Ruleset's participant schema can carry anything); a test reads each fixed
-/// one.
-pub(crate) fn check_schema(arguments: &JsonMap, schema: &Json) -> Result<(), Refused> {
+/// argument given as `null` counts as left out: it is removed from `arguments`, so the tool
+/// never sees it; models send it for an argument they don't use. Words the checker doesn't read are left
+/// to the tool: `default`, `pattern` and an `anyOf` other than the nullable form. So is a schema
+/// the checker can't read, decided when the whole schema is read rather than when an argument
+/// reaches the unreadable part (a Ruleset's participant schema can carry anything); a test reads
+/// each fixed one.
+pub(crate) fn check_schema(arguments: &mut JsonMap, schema: &Json) -> Result<(), Refused> {
     let checked = checked(schema);
     let Some(checked) = checked.as_object() else { return Ok(()) };
     let optional = |name: &str| {
@@ -50,11 +51,11 @@ pub(crate) fn check_schema(arguments: &JsonMap, schema: &Json) -> Result<(), Ref
         let required = checked.get("required").and_then(Json::as_array);
         declared && !required.is_some_and(|names| names.iter().any(|item| item == name))
     };
-    let given = arguments.iter().filter(|(name, value)| !(value.is_null() && optional(name)));
-    let Err(error) = validate_parameters(&given.map(|(n, v)| (n.clone(), v.clone())).collect(), checked)
-    else {
+    arguments.retain(|name, value| !(value.is_null() && optional(name)));
+    if validate_json_schema(checked, "parameters").is_err() {
         return Ok(());
-    };
+    }
+    let Err(error) = validate_parameters(arguments, checked) else { return Ok(()) };
     match error.mechanics() {
         Some(details) => Err(Refused { lines: details.validation_issues.iter().map(issue_line).collect() }),
         None => Ok(()),
@@ -80,8 +81,10 @@ fn checked(schema: &Json) -> Json {
                 .and_then(|branches| nullable_form(branches))
                 .filter(|_| !words.contains_key("type"))
                 .map(|type_| ("type".to_owned(), type_)),
-            "properties" | "allOf" => Some((key.clone(), each(value, checked))),
-            "items" | "if" | "then" | "contains" => Some((key.clone(), checked(value))),
+            "properties" | "allOf" | "oneOf" | "prefixItems" => Some((key.clone(), each(value, checked))),
+            "items" | "if" | "then" | "else" | "not" | "contains" | "additionalProperties" => {
+                Some((key.clone(), checked(value)))
+            }
             _ => Some((key.clone(), value.clone())),
         })
         .collect()
@@ -154,7 +157,10 @@ fn issue_line(issue: &MechanicsValidationIssue) -> String {
 }
 
 /// The arguments as `T`. A refused field is named in the schema check's words, or with the rule
-/// `T` adds ("must not be blank"); serde's own text never reaches the model.
+/// `T` adds ("must not be blank"); serde's own text never reaches the model. This reads serde's
+/// wording of a missing, unknown or wrongly typed field, so if serde rewords one, the unit test
+/// `a_refused_field_is_named_and_serde_text_never_reaches_the_model` fails first; until then a
+/// field is still named, as "is invalid".
 pub(crate) fn parse<T: DeserializeOwned>(arguments: &JsonMap) -> Result<T, Refused> {
     serde_path_to_error::deserialize(arguments).map_err(|error| {
         let path = error.path().to_string();
@@ -269,9 +275,8 @@ pub(crate) fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
 
 /// Whether the checker reads `schema` for these arguments; for the test over fixed schemas.
 #[cfg(test)]
-pub(crate) fn readable(arguments: &JsonMap, schema: &Json) -> bool {
-    validate_parameters(arguments, checked(schema).as_object().expect("an object schema"))
-        .map_or_else(|error| error.mechanics().is_some(), |()| true)
+pub(crate) fn readable(schema: &Json) -> bool {
+    validate_json_schema(checked(schema).as_object().expect("an object schema"), "parameters").is_ok()
 }
 
 /// For each typed tool's test: `T` and the tool's schema agree on arguments generated from the
@@ -304,7 +309,7 @@ pub(crate) fn assert_agrees<T: DeserializeOwned>(definition: &Json) {
         .map(|name| {
             let first = values.iter().find(|value| {
                 let one: JsonMap = [((*name).to_owned(), (*value).clone())].into_iter().collect();
-                check_schema(&one, parameters).map_or_else(
+                check_schema(&mut one.clone(), parameters).map_or_else(
                     |refused| !refused.lines.iter().any(|line| line.contains(&format!("`{name}`"))),
                     |()| true,
                 )
@@ -327,13 +332,19 @@ pub(crate) fn assert_agrees<T: DeserializeOwned>(definition: &Json) {
     extra.insert("unexpected".into(), Json::from(1));
     cases.push(extra);
     for case in cases {
-        match (check_schema(&case, parameters), parse::<T>(&case)) {
-            (Err(_), Ok(_)) => panic!("the struct takes {case:?}, which the schema refuses"),
-            (Ok(()), Err(refused)) => assert!(
-                refused.lines.iter().all(|line| !line.ends_with("is invalid")),
-                "the struct refuses {case:?}, which the schema passes, without a rule: {refused:?}"
-            ),
-            _ => {}
+        let mut given = case.clone();
+        match check_schema(&mut given, parameters) {
+            Err(_) => {
+                assert!(parse::<T>(&case).is_err(), "the struct takes {case:?}, which the schema refuses")
+            }
+            Ok(()) => {
+                if let Err(refused) = parse::<T>(&given) {
+                    assert!(
+                        refused.lines.iter().all(|line| !line.ends_with("is invalid")),
+                        "the struct refuses {case:?}, which the schema passes, without a rule: {refused:?}"
+                    );
+                }
+            }
         }
     }
 }
@@ -377,6 +388,29 @@ mod tests {
         }
     }
 
+    /// Whether the checker can read a schema is decided from the whole schema, nested parts
+    /// included, not from the arguments that happen to arrive; words it leaves to the tool are
+    /// dropped at any depth.
+    #[test]
+    fn a_schema_is_read_whole_before_any_argument_is_checked() {
+        let unreadable = json!({"type": "object", "properties": {
+            "a": {"type": "string"},
+            "b": {"type": "object", "properties": {"c": {"type": "string", "oneOf": [{"type": "string"}]}}},
+        }});
+        assert!(!readable(&unreadable));
+        for arguments in [json!({"a": 5}), json!({"a": 5, "b": {"c": 1}})] {
+            let mut arguments = arguments.as_object().unwrap().clone();
+            assert!(check_schema(&mut arguments, &unreadable).is_ok(), "{arguments:?}");
+        }
+        let nested = json!({"type": "object", "properties": {"b": {"type": "object",
+            "additionalProperties": {"type": "string", "pattern": "^x$", "default": "x"}}}});
+        assert!(readable(&nested));
+        let mut arguments = json!({"b": {"c": 1}}).as_object().unwrap().clone();
+        let refused = check_schema(&mut arguments, &nested).unwrap_err();
+        assert_eq!(refused.lines.len(), 1, "{refused:?}");
+    }
+
+    /// The first test to fail if serde rewords the messages [`parse`] reads.
     #[test]
     fn a_refused_field_is_named_and_serde_text_never_reaches_the_model() {
         let line = |value: serde_json::Value| example(value).unwrap_err().lines.join("\n");
@@ -410,7 +444,7 @@ mod tests {
             },
         });
         let arguments = json!({"action": "write", "limit": "5", "extra": 1, "pages": ["", "b"]});
-        let refused = check_schema(arguments.as_object().unwrap(), &schema).unwrap_err();
+        let refused = check_schema(&mut arguments.as_object().unwrap().clone(), &schema).unwrap_err();
         assert_eq!(
             refused.message("inspect"),
             "inspect failed due to the following issues:\n\
