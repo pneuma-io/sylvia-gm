@@ -19,6 +19,7 @@ pub enum ProviderEventKind {
     Action,
     Evidence,
     ProseComplete,
+    Present,
 }
 
 impl ProviderEventKind {
@@ -32,6 +33,7 @@ impl ProviderEventKind {
             Self::Action => "action",
             Self::Evidence => "evidence",
             Self::ProseComplete => "prose_complete",
+            Self::Present => "present",
         }
     }
 }
@@ -145,6 +147,8 @@ pub enum ProviderEvent {
         payload: JsonMap,
     },
     ProseComplete,
+    /// Show the player the response so far: its committed results and its released words (#956).
+    Present,
 }
 
 impl ProviderEvent {
@@ -171,6 +175,7 @@ impl ProviderEvent {
             Self::Action { .. } => ProviderEventKind::Action,
             Self::Evidence { .. } => ProviderEventKind::Evidence,
             Self::ProseComplete => ProviderEventKind::ProseComplete,
+            Self::Present => ProviderEventKind::Present,
         }
     }
 

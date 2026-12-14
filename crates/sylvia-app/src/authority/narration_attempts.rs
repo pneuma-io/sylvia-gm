@@ -10,7 +10,7 @@
 //! state cannot deadlock.
 
 use super::actions::ActionError;
-use super::narration::{CancelHandle, NarrationAttempt, NarrationState};
+use super::narration::{CancelHandle, NarrationAttempt, NarrationState, Presentation};
 use crate::common::rejected;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -126,6 +126,9 @@ pub(crate) async fn start_attempt(
             return Err(rejected("Stored action result belongs to another TURN"));
         }
     }
+    let start_revision = snapshot.state.revision;
+    let start_sequence = snapshot.events.last().map_or(0, |event| event.sequence);
+    let presented = capture(store, &start.campaign_id, start_sequence, start_revision).await;
     let key = key(&start.campaign_id, &start.attempt_id);
     let _region = narration.region().await;
     narration.with(|inner| {
@@ -161,6 +164,7 @@ pub(crate) async fn start_attempt(
         attempt.ordinal = ordinal;
         attempt.interruption_id = failure_interruption_id;
         attempt.retry_basis_id = start.interruption_id.clone();
+        attempt.presented = Some(presented);
         attempt.work = work;
         // A replaced key keeps its place.
         match previous {
@@ -169,6 +173,55 @@ pub(crate) async fn start_attempt(
         }
         Ok(())
     })
+}
+
+/// The presentation point at `sequence`: the campaign's revision and panels now, the panels with
+/// the shot effects since `start_revision`. A failed capture leaves the player reading the panels
+/// as they are rather than failing the response.
+async fn capture(store: &StoreHandle, campaign_id: &str, sequence: i64, start_revision: i64) -> Presentation {
+    let after = Json::from(start_revision);
+    let panels = super::campaign_panels::project_panels(store, campaign_id, Some(&after)).await.ok();
+    let revision = panels
+        .as_ref()
+        .and_then(|panels| panels.get("revision"))
+        .and_then(Json::as_i64)
+        .unwrap_or(start_revision);
+    Presentation { sequence, revision, start_revision, panels }
+}
+
+/// Show the player the live attempt's response so far (#956): commit its buffered TALK as a
+/// segment, as [`flush_narration`] does, then move its presentation point to the campaign's latest
+/// canonical event and capture the panels there. Returns the canonical events the move presents,
+/// in sequence order and projected as `canonical_replay` projects them, for the session's
+/// references.
+pub async fn present_narration(
+    store: &StoreHandle,
+    campaign_id: &str,
+    attempt_id: &str,
+) -> Result<Vec<CanonicalEvent>, ActionError> {
+    let _operation = store.operation()?;
+    let narration = store.narration();
+    let key = key(campaign_id, attempt_id);
+    let _region = narration.region().await;
+    let (buffered, previous) = live_attempt(narration, &key, |attempt| {
+        if attempt.disconnect_deadline.is_some() {
+            return Err(rejected("Disconnected narration cannot present"));
+        }
+        Ok((!attempt.buffer.is_empty(), attempt.presented.clone()))
+    })?;
+    if buffered {
+        flush_buffer(store, &key).await?;
+    }
+    let id = campaign_id.to_owned();
+    let snapshot = store
+        .call(move |store| super::player_reads::project_private_tool_inputs(store, store.snapshot(&id)?))
+        .await?;
+    let shown = previous.as_ref().map_or(0, |point| point.sequence);
+    let start_revision = previous.as_ref().map_or(snapshot.state.revision, |point| point.start_revision);
+    let sequence = snapshot.events.last().map_or(shown, |event| event.sequence);
+    let point = capture(store, campaign_id, sequence, start_revision).await;
+    attempt(narration, &key, |attempt| attempt.presented = Some(point))?;
+    Ok(snapshot.events.into_iter().filter(|event| event.sequence > shown).collect())
 }
 
 /// Commit the attempt's prose as its next segment.
@@ -475,11 +528,15 @@ pub async fn reconnect_narration(
             return Err(rejected("Narration reconnect deadline elapsed"));
         }
     }
+    // A resumed client is shown what it was shown before, and the live response's beats as they
+    // are presented (#956).
+    let presented = narration.presentation(campaign_id).map(|point| point.sequence);
     Ok(super::player_reads::canonical_replay_in_operation(
         store,
         narration,
         campaign_id,
         acknowledged_sequence,
+        presented,
     )
     .await?)
 }

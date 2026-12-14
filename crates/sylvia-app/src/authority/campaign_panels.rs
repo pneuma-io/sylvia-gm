@@ -237,12 +237,38 @@ fn project_control(
     Ok(owned_payload(&Json::Object(projected))?)
 }
 
+/// The campaign's panels as they are now: what the GM, the engine and the action sequences read.
 pub async fn campaign_panels(
     store: &StoreHandle,
     campaign_id: &str,
     after_revision: Option<&Json>,
 ) -> Result<JsonMap, ActionError> {
     let _operation = store.operation()?;
+    project_panels(store, campaign_id, after_revision).await
+}
+
+/// The panels the player is shown. While the GM's response is live they are those of the point the
+/// player has reached, captured when the point moved (#956), so nothing the response has not yet
+/// narrated shows; otherwise they are the campaign's panels now.
+pub async fn presented_campaign_panels(
+    store: &StoreHandle,
+    campaign_id: &str,
+    after_revision: Option<&Json>,
+) -> Result<JsonMap, ActionError> {
+    let _operation = store.operation()?;
+    if let Some(panels) = store.narration().presentation(campaign_id).and_then(|point| point.panels) {
+        return Ok(panels);
+    }
+    project_panels(store, campaign_id, after_revision).await
+}
+
+/// The panels now, with the shot effects after `after_revision`, for a caller that holds the
+/// owner's operation guard.
+pub(super) async fn project_panels(
+    store: &StoreHandle,
+    campaign_id: &str,
+    after_revision: Option<&Json>,
+) -> Result<JsonMap, ActionError> {
     let live = Live { busy: store.lanes().work.count(campaign_id) != 0 };
     let transitioning = store.lanes().work.ensure_not_transitioning(campaign_id).err();
     let (campaign, after) = (campaign_id.to_owned(), after_revision.cloned());

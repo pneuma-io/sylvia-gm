@@ -20,6 +20,18 @@ use sylvia_domain::authority::{PlayerProjection, PlayerProjectionKind, ProseChan
 /// An attempt's `cancel` handle: called once, when the attempt is interrupted or expires.
 pub type CancelHandle = Box<dyn FnMut() + Send>;
 
+/// What the player has been shown of a live attempt (its presentation point, #956): the canonical
+/// sequence and campaign revision shown, and the campaign's panels captured at that revision with
+/// the shot effects since the attempt began (`start_revision`). `panels` is `None` when the
+/// capture failed, and the player then reads the panels as they are.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Presentation {
+    pub sequence: i64,
+    pub revision: i64,
+    pub start_revision: i64,
+    pub panels: Option<JsonMap>,
+}
+
 /// One live or terminal narration attempt.
 pub struct NarrationAttempt {
     pub campaign_id: String,
@@ -37,6 +49,9 @@ pub struct NarrationAttempt {
     pub cancelled: bool,
     pub interruption_id: Option<String>,
     pub retry_basis_id: Option<String>,
+    /// The point the player's screen has reached, while the attempt is live; the attempt's start
+    /// until its first beat is presented.
+    pub presented: Option<Presentation>,
     /// The campaign work the attempt holds until it ends (its guard finishes the work when it
     /// drops).
     pub work: Option<CampaignWorkGuard>,
@@ -66,6 +81,7 @@ impl NarrationAttempt {
             cancelled: false,
             interruption_id: None,
             retry_basis_id: None,
+            presented: None,
             work: None,
         }
     }
@@ -87,6 +103,7 @@ impl std::fmt::Debug for NarrationAttempt {
             .field("cancelled", &self.cancelled)
             .field("interruption_id", &self.interruption_id)
             .field("retry_basis_id", &self.retry_basis_id)
+            .field("presented", &self.presented.as_ref().map(|point| (point.sequence, point.revision)))
             .field("work_registered", &self.work.is_some())
             .finish_non_exhaustive()
     }
@@ -149,6 +166,18 @@ impl NarrationState {
     pub fn with<R>(&self, f: impl FnOnce(&mut NarrationInner) -> R) -> R {
         let mut inner = self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         f(&mut inner)
+    }
+
+    /// The presentation point of the campaign's live attempt, if one holds what the player sees.
+    pub fn presentation(&self, campaign_id: &str) -> Option<Presentation> {
+        self.with(|inner| {
+            inner
+                .attempts
+                .iter()
+                .map(|(_, attempt)| attempt)
+                .find(|attempt| attempt.campaign_id == campaign_id && !attempt.terminal)
+                .and_then(|attempt| attempt.presented.clone())
+        })
     }
 
     /// The campaign's pending tools, then the prose of its live attempts that have a channel and a

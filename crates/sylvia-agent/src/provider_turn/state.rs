@@ -64,6 +64,14 @@ pub struct ToolCallAssembly {
     pub arguments: String,
 }
 
+/// What the player has been shown of the response (#956): the latest canonical sequence and the
+/// combat's active actor at that point.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PresentedPoint {
+    pub sequence: i64,
+    pub actor: Option<String>,
+}
+
 /// The turn's shared locals. Its three groups are always assigned.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TurnLocals {
@@ -96,6 +104,8 @@ pub struct TurnLocals {
     pub discovery_id: String,
     pub empty_collection_paths: Vec<String>,
     pub entity_display_names: IndexMap<String, String>,
+    /// The point the player has been shown, when the response is shown in beats.
+    pub presented: Option<PresentedPoint>,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,
     pub inference_id: String,

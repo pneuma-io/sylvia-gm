@@ -28,6 +28,8 @@ struct Live {
     controls_idle: bool,
     provisional: Vec<PlayerProjection>,
     active_retry_ids: BTreeSet<String>,
+    /// The canonical sequence a live GM response has shown the player (#956); later events wait.
+    presented: Option<i64>,
 }
 
 fn live(store: &StoreHandle, campaign_id: &str) -> Live {
@@ -43,6 +45,14 @@ fn live(store: &StoreHandle, campaign_id: &str) -> Live {
                 .map(|(_, attempt)| attempt.attempt_id.clone())
                 .collect()
         }),
+        presented: narration.presentation(campaign_id).map(|point| point.sequence),
+    }
+}
+
+/// The events the player has been shown: all of them, or those up to a live response's point.
+fn shown(events: &mut Vec<CanonicalEvent>, presented: Option<i64>) {
+    if let Some(point) = presented {
+        events.retain(|event| event.sequence <= point);
     }
 }
 
@@ -57,12 +67,13 @@ pub async fn player_projection(
     store
         .call(move |store| {
             let snapshot = super::player_reads::project_private_tool_inputs(store, store.snapshot(&id)?)?;
-            let (state, actions, events, continuity) = (
+            let (state, actions, mut events, continuity) = (
                 snapshot.state.clone(),
                 snapshot.actions.clone(),
                 snapshot.events.clone(),
                 snapshot.continuity.clone(),
             );
+            shown(&mut events, live.presented);
             let projected = project(store, &work, &state, &actions, &events, Some(snapshot), live);
             Ok(projected.map(|mut items| {
                 items.iter_mut().for_each(|item| label_current_speakers(item, &continuity));
@@ -98,6 +109,7 @@ pub async fn player_projection_page(
                 ..Default::default()
             };
             let mut display = store.display_snapshot(&id, &query)?;
+            shown(&mut display.events, live.presented);
             super::player_reads::project_private_records(
                 store,
                 &display.state.package_lock.clone(),

@@ -271,7 +271,10 @@ impl RetryEvents<'_> {
                     .map_err(failure)?;
                 Ok(())
             }
-            ProviderEvent::ProseComplete => Err(failure(type_error("Unknown provider event"))),
+            // A Retry is released whole, so it is never sent a beat.
+            ProviderEvent::ProseComplete | ProviderEvent::Present => {
+                Err(failure(type_error("Unknown provider event")))
+            }
         }
     }
 

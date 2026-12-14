@@ -76,6 +76,9 @@ struct Progress {
     revision: i64,
     /// The phase a retry wait interrupted, restored when the request goes on.
     before_retry: Option<String>,
+    /// Whose turn the GM is playing, while a creature's or companion's decision runs (#956): its
+    /// name as the player has been shown it, or empty when the player can't see it yet.
+    actor: Option<String>,
 }
 
 /// `AttemptProgress`: observed transitions; polling never changes the last-activity clock.
@@ -105,6 +108,7 @@ impl AttemptProgress {
                 correction: false,
                 revision: 0,
                 before_retry: None,
+                actor: None,
             }),
         }
     }
@@ -208,6 +212,17 @@ impl AttemptProgress {
         Ok(snapshot(&state, ended))
     }
 
+    /// Name the actor whose turn is being played, or clear it.
+    pub fn set_actor(&self, actor: Option<&str>) {
+        let mut state = self.lock();
+        if state.ended.is_some() || state.actor.as_deref() == actor {
+            return;
+        }
+        state.actor = actor.map(str::to_owned);
+        state.last = (self.clock)();
+        state.revision += 1;
+    }
+
     pub fn snapshot(&self) -> JsonMap {
         let state = self.lock();
         let now = state.ended.unwrap_or_else(|| (self.clock)());
@@ -229,5 +244,8 @@ fn snapshot(state: &Progress, now: f64) -> JsonMap {
     map.insert("elapsed_ms".into(), Json::from(milliseconds(now - state.started)));
     map.insert("quiet_ms".into(), Json::from(milliseconds(now - state.last)));
     map.insert("revision".into(), Json::from(state.revision));
+    if let Some(actor) = &state.actor {
+        map.insert("actor".into(), Json::from(actor.as_str()));
+    }
     map
 }

@@ -221,11 +221,12 @@ pub(crate) async fn handle_execute_player_action(
 
 params! { pub(crate) struct CampaignPanels { campaign_id: String, after_revision: Option<i64> } }
 
-/// The campaign's package panels. A malformed `after_revision` is refused here, before the
+/// The campaign's package panels, as the player is shown them (during a live GM response, as of
+/// the point the response has reached). A malformed `after_revision` is refused here, before the
 /// owner's own revision check.
 pub(crate) async fn handle_campaign_panels(ctx: &DispatchContext, p: CampaignPanels) -> CodedResult<Json> {
     let after_revision = p.after_revision.map(Json::from);
-    sylvia_app::authority::campaign_panels::campaign_panels(
+    sylvia_app::authority::campaign_panels::presented_campaign_panels(
         &ctx.store,
         &p.campaign_id,
         after_revision.as_ref(),
