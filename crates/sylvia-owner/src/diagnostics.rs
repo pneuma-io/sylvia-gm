@@ -67,6 +67,8 @@ const ERROR_CODES: &[&str] = &[
     "internal_error",
     "provider_error",
     "provider_private_deliberation",
+    // A tool result longer than Claude Code gives the GM as text.
+    "provider_result_over_limit",
     "context_compaction_failed",
     "stale_character",
     "display_load_cancelled",
