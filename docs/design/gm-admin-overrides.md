@@ -32,29 +32,27 @@ Sections 1 and 2 are the product parts for Daniel. Sections 3 to 13 are for the 
 - **Free to store.** Sylvia already saves the value before and after every change it makes,
   so a turn's save point costs nothing extra.
 
-## 2. Decisions for Daniel
+## 2. Decisions
 
-Each has my recommendation. Work that doesn't depend on the answer carries on meanwhile.
+Daniel decided all six on 14 Dec 2026 ("ye sure all good"), each as the design recommended:
 
-1. **Does the player confirm each override before it applies?** Recommended: no. Every override
-   applies at once, and every override card has an Undo button, whether the player asked for it
-   or the GM made a correction. This is #670's default, with Undo on both kinds so there is one
-   rule. The alternative is that the GM's corrections wait on a Confirm button.
-2. **Does a campaign get a "modified" marker?** Recommended: yes. Once a player-requested
-   override has applied, the campaign shows a quiet "Modified" tag on Home and in its header.
-   Corrections don't set it, and it stays after an Undo.
-3. **How far back can turns be reversed?** Recommended: to any turn since the campaign began, or
-   since its latest rules update or added adventure, whichever is later. Reversing past those
-   would mean undoing a package change, which is a different job.
-4. **Does reversing also take back the Campaign File notes written in those turns** (memories,
-   the current scene, Plan Progress)? Recommended: yes, so the GM's notes agree with the
-   restored game.
-5. **Should the player get a "reverse to here" button on each turn, without asking the GM?**
-   Recommended: not in 0.5. The player asks in OOC, the GM decides, and there is one path.
-6. **Can an override change a character's Character File baseline** (level, class, ability
-   scores in the file itself)? Recommended: not in 0.5. It can change the live values the GM
-   sees (HP, conditions, inventory, ability scores in play) and Campaign State records. The
-   Ruleset's own level-up and bookkeeping tools own the baseline.
+1. **No confirmation step.** Every override applies at once, and every override card has an
+   **Undo** button, whether the player asked for it or the GM made a correction: one rule for
+   both kinds.
+2. **A "Modified" tag.** Once a player-requested override has applied, the campaign shows a quiet
+   "Modified" tag on Home and in its header. Corrections don't set it, and it stays after an Undo.
+3. **Reversal reaches back to the latest rules update or adventure.** Turns can be reversed to
+   any turn since the campaign began, or since its latest rules update or added adventure,
+   whichever is later. Reversing past those would mean undoing a package change, which is a
+   different job.
+4. **A reversal takes back Campaign File notes** written in those turns (memories, the current
+   scene, Plan Progress), so the GM's notes agree with the restored game.
+5. **No player-side "reverse to here" button** in 0.5. The player asks in OOC, the GM decides,
+   and there is one path.
+6. **No Character File baseline edits** in 0.5 (level, class, ability scores in the file itself).
+   An override can change the live values the GM sees (HP, conditions, inventory, ability scores
+   in play) and Campaign State records. The Ruleset's own level-up and bookkeeping tools own the
+   baseline.
 
 ## 3. The tool
 
@@ -431,7 +429,7 @@ Small, from current main, each "Part of #670" except the last:
 3. **Save points and reversal.** `ReverseTurns`, the store's restore from before values, every
    row of the table in section 7 with its session or test, the reversed strip and tags, and Undo.
 4. **Exports, history and the marker.** The import check for labelled entries, the "Modified"
-   tag (if decision 2 is yes), and the product-contract wording, which goes to the coordinator,
+   tag (decision 2), and the product-contract wording, which goes to the coordinator,
    who keeps `docs/product/alpha-launch-contract.md`. Then the live check: a real model, a player
    asking in OOC for a cheat, and the GM using the tool with the right label and reason. "Closes
    #670".
@@ -446,7 +444,7 @@ The contract gains a short paragraph under "Player messages and reply presentati
   checked so the save still loads;
 - turns can be reversed back to the latest rules update or added adventure, and reversed turns
   stay in the transcript, marked;
-- the decisions in section 2 as Daniel settles them.
+- the decisions in section 2, as Daniel decided them on 14 Dec 2026.
 
 It also amends one existing sentence. "Stop is not undo" stays true: Stop still doesn't reverse
 anything, and reversal is a separate, labelled GM action.

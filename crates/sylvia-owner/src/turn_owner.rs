@@ -331,6 +331,28 @@ impl TurnOwner for OwnerReads {
         })
     }
 
+    fn offers_admin_override(&self) -> bool {
+        true
+    }
+
+    fn admin_override<'a>(
+        &'a self,
+        session_id: &'a str,
+        call_id: &'a str,
+        arguments: sylvia_domain::admin_override::AdminOverride,
+    ) -> BoxFuture<'a, Result<sylvia_domain::admin_override::AdminOverrideEntry, AuthorityFailure>> {
+        Box::pin(async move {
+            let request = sylvia_app::authority::admin_override::AdminOverrideRequest {
+                session_id: session_id.to_owned(),
+                call_id: call_id.to_owned(),
+                arguments,
+            };
+            sylvia_app::authority::admin_override::admin_override(self.store(), self.owner_id(), &request)
+                .await
+                .map_err(authority_failure)
+        })
+    }
+
     fn search_campaign_knowledge<'a>(
         &'a self,
         campaign_id: &'a str,

@@ -33,6 +33,8 @@ pub const REFERENCE_TOOL_NAME: &str = "read_campaign_reference";
 pub const CAMPAIGN_FILE_UPDATE_TOOL_NAME: &str = "update_campaign_file";
 /// The application's own tools' package.
 pub const REFERENCE_PACKAGE_ID: &str = "sylvia.application";
+/// The GM admin override's tool category, kept on every GM round's list.
+pub const ADMIN_OVERRIDE_CATEGORY: &str = "admin_override";
 
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
@@ -371,6 +373,18 @@ fn application_tool(
     tool
 }
 
+/// The GM admin override, on every GM session's list.
+fn admin_override_tool() -> ModelMechanicsTool {
+    let texts = exported(&["admin_override"]);
+    application_tool(
+        texts["name"].as_str().expect("an exported name"),
+        texts["description"].as_str().expect("an exported description"),
+        exported_map(&["admin_override", "input_schema"]),
+        "admin.override",
+        ADMIN_OVERRIDE_CATEGORY,
+    )
+}
+
 /// A reference tool's exported description and schema, with the request's sources filled in.
 fn reference_tool(key: &str, sources: &[&str], capability: &str) -> ModelMechanicsTool {
     let texts = exported(&[key]);
@@ -508,6 +522,9 @@ pub(crate) async fn server_list_tools_fixed(
                 "narrative_state.update_campaign_file",
                 "narrative_state",
             ));
+        }
+        if owner.offers_admin_override() {
+            projected.push(admin_override_tool());
         }
     }
     if fixed {

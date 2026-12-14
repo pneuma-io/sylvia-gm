@@ -61,7 +61,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-12-11T05:48:08.916120+00:00",
+      "configured_context_observed_at": "2026-12-13T18:05:22.963874+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -2887,7 +2887,7 @@
         "tool_name": "publish_participant_artifact",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
-        "provider_response_id": "provider-response-893a381a94c94589af67aaa354e469ab",
+        "provider_response_id": "provider-response-6f12d07bd1bd4a018ed7d417aa28dc1a",
         "result": {
          "success": true,
          "status": "published",
@@ -2931,7 +2931,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-8f5569b8c12b4d0a8fe29216d4f87843"
+        "provider_response_id": "provider-response-496189dda77c4d7c80c2f7cc83354736"
        },
        "canonical_sequence": null
       }
@@ -20293,11 +20293,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 9121,
+         "elapsed_ms": 8432,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 40,
+         "quiet_ms": 39,
          "revision": 34
         },
         "attempt_id": "journey-combat",
@@ -23481,7 +23481,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:45595"
+     "127.0.0.1:42359"
     ],
     [
      "authorization",
@@ -26164,7 +26164,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:45595"
+     "127.0.0.1:42359"
     ],
     [
      "authorization",
@@ -28866,7 +28866,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:45595"
+     "127.0.0.1:42359"
     ],
     [
      "authorization",
@@ -28886,7 +28886,7 @@
     ],
     [
      "content-length",
-     "114353"
+     "115916"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -29446,6 +29446,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -29716,7 +29790,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:45595"
+     "127.0.0.1:42359"
     ],
     [
      "authorization",
@@ -29736,7 +29810,7 @@
     ],
     [
      "content-length",
-     "125221"
+     "126784"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -30316,6 +30390,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -30586,7 +30734,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:45595"
+     "127.0.0.1:42359"
     ],
     [
      "authorization",
@@ -30606,7 +30754,7 @@
     ],
     [
      "content-length",
-     "130134"
+     "131697"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -31214,6 +31362,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -31484,7 +31706,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:45595"
+     "127.0.0.1:42359"
     ],
     [
      "authorization",
@@ -31504,7 +31726,7 @@
     ],
     [
      "content-length",
-     "137299"
+     "138862"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -32132,6 +32354,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -32402,7 +32698,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:45595"
+     "127.0.0.1:42359"
     ],
     [
      "authorization",
@@ -32422,7 +32718,7 @@
     ],
     [
      "content-length",
-     "170692"
+     "172255"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -33094,6 +33390,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -33364,7 +33734,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:45595"
+     "127.0.0.1:42359"
     ],
     [
      "authorization",
@@ -33384,7 +33754,7 @@
     ],
     [
      "content-length",
-     "184909"
+     "186472"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -34096,6 +34466,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -34366,7 +34810,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:45595"
+     "127.0.0.1:42359"
     ],
     [
      "authorization",
@@ -34386,7 +34830,7 @@
     ],
     [
      "content-length",
-     "186386"
+     "187949"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -35118,6 +35562,80 @@
      {
       "type": "function",
       "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "tool_6fe3f460c448_read_action_sequence_controls",
        "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
        "parameters": {
@@ -35388,7 +35906,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:45595"
+     "127.0.0.1:42359"
     ],
     [
      "authorization",
@@ -35408,7 +35926,7 @@
     ],
     [
      "content-length",
-     "195587"
+     "197150"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -36164,6 +36682,80 @@
         "required": [
          "state_change",
          "state_change_summary"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "tool_43051f1b68e4_gm_admin_override",
+       "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "reason_kind": {
+          "type": "string",
+          "enum": [
+           "player_request",
+           "correction"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "description": "Why, in one sentence the player reads."
+         },
+         "change": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "set",
+             "reverse_turns"
+            ]
+           },
+           "values": {
+            "type": "array",
+            "description": "For set: every value to change, checked together.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "value_json": {
+               "type": "string",
+               "description": "The new value as JSON: 9999, true, \"rope\"."
+              }
+             },
+             "required": [
+              "path",
+              "value_json"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "turns": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For reverse_turns: how many player turns to undo."
+           }
+          },
+          "required": [
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "reason_kind",
+         "reason",
+         "change"
         ],
         "additionalProperties": false
        }
@@ -40117,7 +40709,7 @@
         "previous_head": "11c0550474d30af742850846a9851c2505743fc8ae65b4be5e24b856314f3709",
         "reset": "journal_started",
         "thinking_floor": 0,
-        "tool_count": 10,
+        "tool_count": 11,
         "tools_added": [
          {
           "function": {
@@ -40623,6 +41215,80 @@
          },
          {
           "function": {
+           "description": "Out-of-rules change, shown to the player on a labelled GM admin override card with your reason. Use it only when the player asks out of character to bend the rules (a cheat, a wish, a do-over) or to correct a mistake no other tool can fix. Never use it in ordinary play: damage, healing, loot and advancement go through their own tools. Paths follow the state you are sent: [\"campaign_state\", \"ruleset_owned_values\", \"<namespace.key>\", ...] or [\"campaign_record\", \"<record id>\", \"attributes\", ...]. A value keeps its type; Sylvia checks it against the rules and refuses an invalid change whole.",
+           "name": "tool_43051f1b68e4_gm_admin_override",
+           "parameters": {
+            "additionalProperties": false,
+            "properties": {
+             "change": {
+              "additionalProperties": false,
+              "properties": {
+               "kind": {
+                "enum": [
+                 "set",
+                 "reverse_turns"
+                ],
+                "type": "string"
+               },
+               "turns": {
+                "description": "For reverse_turns: how many player turns to undo.",
+                "minimum": 1,
+                "type": "integer"
+               },
+               "values": {
+                "description": "For set: every value to change, checked together.",
+                "items": {
+                 "additionalProperties": false,
+                 "properties": {
+                  "path": {
+                   "items": {
+                    "type": "string"
+                   },
+                   "type": "array"
+                  },
+                  "value_json": {
+                   "description": "The new value as JSON: 9999, true, \"rope\".",
+                   "type": "string"
+                  }
+                 },
+                 "required": [
+                  "path",
+                  "value_json"
+                 ],
+                 "type": "object"
+                },
+                "type": "array"
+               }
+              },
+              "required": [
+               "kind"
+              ],
+              "type": "object"
+             },
+             "reason": {
+              "description": "Why, in one sentence the player reads.",
+              "type": "string"
+             },
+             "reason_kind": {
+              "enum": [
+               "player_request",
+               "correction"
+              ],
+              "type": "string"
+             }
+            },
+            "required": [
+             "reason_kind",
+             "reason",
+             "change"
+            ],
+            "type": "object"
+           }
+          },
+          "type": "function"
+         },
+         {
+          "function": {
            "description": "READ-ONLY: discover the campaign's actual declared panel sources, bindings, selection data and current player-control scope. Each selection_contract lists the exact required selection keys and current map_revision or graph_revision context values. Copy context values exactly and fill other keys from player intent. A displayed actor is never a control grant. Manual busy flags remain truthful while this GM operation owns work; the shared queue service separately validates the owning operation and each actor.",
            "name": "tool_6fe3f460c448_read_action_sequence_controls",
            "parameters": {
@@ -40885,8 +41551,8 @@
           "type": "function"
          }
         ],
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 0,
         "version": 1
        }
@@ -41029,9 +41695,9 @@
         "previous_head": "7d5138fcd1705fdbf7035b8a464eec6c034ecf366749ae972fab8c0ae2df5180",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 0,
         "version": 1
        }
@@ -41306,9 +41972,9 @@
         "previous_head": "8c6516088ebc46107e806f03c629dd8e0f9a6d4ff90fe6c62453a7048e9cd208",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 1533,
         "version": 1
        }
@@ -41451,9 +42117,9 @@
         "previous_head": "fc6ccb48329833f8186b35f5ba05dda90f899de082234604541cca867acd46b0",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 1533,
         "version": 1
        }
@@ -42052,9 +42718,9 @@
         "previous_head": "8e6bead5d77b6f61693d7550b2c011541f89c7d33094f7a882c3ca137aacb115",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 0,
         "version": 1
        }
@@ -42417,9 +43083,9 @@
         "previous_head": "1534b91508f6f42a1e43988c1e72dad08633b02d3d34fb93bae66f63f139aeca",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 1085,
         "version": 1
        }
@@ -42562,9 +43228,9 @@
         "previous_head": "abdf2e023ad7e7d57f71b958aa247dc6a117ea5d51f61202d08a60a05fc2fd27",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 1085,
         "version": 1
        }
@@ -42796,9 +43462,9 @@
         "previous_head": "c8d744fe67d5f1d7bc12f38b0f829395498b300bb92c8310b3785a4eee7db08e",
         "reset": null,
         "thinking_floor": 0,
-        "tool_count": 10,
-        "tools_sha256": "d6ca69ccfb7d91d95ca5b36771c964728fb12f5e63f29d0aed1f5fddb9bb6da7",
-        "toolset_sha256": "279a265efb4953da60f08494296dee980d48d6c26d035a8216b474650be973ee",
+        "tool_count": 11,
+        "tools_sha256": "6eeefe0e4acfd377630952490550724b6b9087280d91c9d3d6f63e4dbd08e92d",
+        "toolset_sha256": "c3edde4d7c980a66db132e3f36f813bebfd0e0d3c46825c3d4ad92082bbf2fbe",
         "update_bytes": 4804,
         "version": 1
        }
@@ -42886,11 +43552,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 9121,
+         "elapsed_ms": 8432,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 40,
+         "quiet_ms": 39,
          "revision": 34
         },
         "attempt_id": "journey-combat",
@@ -57395,7 +58061,7 @@
         },
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-893a381a94c94589af67aaa354e469ab",
+        "provider_response_id": "provider-response-6f12d07bd1bd4a018ed7d417aa28dc1a",
         "result": {
          "campaign_ready": true,
          "campaign_setting": {
@@ -57438,7 +58104,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-8f5569b8c12b4d0a8fe29216d4f87843",
+        "provider_response_id": "provider-response-496189dda77c4d7c80c2f7cc83354736",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -57453,11 +58119,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 257,
+         "elapsed_ms": 339,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 33,
+         "quiet_ms": 43,
          "revision": 63
         },
         "attempt_id": "sparring-build",
@@ -57907,7 +58573,7 @@
   {
    "path": "config.yaml",
    "bytes": 1350,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-11T05:48:08.916120+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-13T18:05:22.963874+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -57927,10 +58593,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "e6651a7b937042c99359424b49947a06",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968086.9724717,
-     "last_seen": 1796968086.9724717,
+     "id": "88e8a21a0dcb43d0b95de8da176592c1",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185120.0992463,
+     "last_seen": 1797185120.0992463,
      "count": 1
     },
     {
@@ -57947,11 +58613,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 246.8,
-     "id": "d359736630454b9daa90cf6aa3301bdc",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968086.9726324,
-     "last_seen": 1796968086.9726324,
+     "duration_ms": 173.5,
+     "id": "9a9b328202bb4d4387b4fe9d278aca8c",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185120.0995178,
+     "last_seen": 1797185120.0995178,
      "count": 1
     },
     {
@@ -57968,11 +58634,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 35.5,
-     "id": "681cc0b34b8440acb0f0e7291e9ca1b7",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968087.0083153,
-     "last_seen": 1796968087.0083153,
+     "duration_ms": 53.8,
+     "id": "715fd0be6da043f68fffee3ba777b7fd",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185120.1534266,
+     "last_seen": 1797185120.1534266,
      "count": 1
     },
     {
@@ -57989,11 +58655,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1795.9,
-     "id": "33a2bf85832a449fb6c468f5b698c42f",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968088.8042755,
-     "last_seen": 1796968088.8042755,
+     "duration_ms": 2598.1,
+     "id": "24ac21263fc9497bbf7bbf81651213cf",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185122.751586,
+     "last_seen": 1797185122.751586,
      "count": 1
     },
     {
@@ -58010,11 +58676,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.7,
-     "id": "2eb4670b3fd44afb821dc4eca1a9bd4a",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968088.8044047,
-     "last_seen": 1796968088.8044047,
+     "duration_ms": 1.4,
+     "id": "ccaddaca42ba4b47b4a1622e495aa6bc",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185122.7518272,
+     "last_seen": 1797185122.7518272,
      "count": 1
     },
     {
@@ -58031,11 +58697,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 108.9,
-     "id": "245579409dc4437abf86496e3a05d07b",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968088.913269,
-     "last_seen": 1796968088.913269,
+     "duration_ms": 207.3,
+     "id": "c634fc9e05444884800944c544026b58",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185122.9591286,
+     "last_seen": 1797185122.9591286,
      "count": 1
     },
     {
@@ -58052,11 +58718,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.9,
-     "id": "7edef922d1f043adad70d2cdcdb37077",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968088.9142387,
-     "last_seen": 1796968088.9142387,
+     "duration_ms": 1.4,
+     "id": "c581b75cb9cb4cbe8ac728925136cc23",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185122.960572,
+     "last_seen": 1797185122.960572,
      "count": 1
     },
     {
@@ -58073,11 +58739,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.9,
-     "id": "4bcd069aa5f44d468beca16320bbcea8",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968088.9152775,
-     "last_seen": 1796968088.9152775,
+     "duration_ms": 1.6,
+     "id": "7c55c8ff9fc94eca9328cd9ddca60e0c",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185122.9629314,
+     "last_seen": 1797185122.9629314,
      "count": 1
     },
     {
@@ -58094,11 +58760,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2190.9,
-     "id": "d897477ccb294d979769a028c150ab9e",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968088.915322,
-     "last_seen": 1796968088.915322,
+     "duration_ms": 3039.1,
+     "id": "e7c39f58a4194ad08a1e669816da1d4c",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185122.9630523,
+     "last_seen": 1797185122.9630523,
      "count": 1
     },
     {
@@ -58115,11 +58781,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 6.2,
-     "id": "d2b0eb1f1a894600866f93fdb0386c59",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968088.9218993,
-     "last_seen": 1796968088.9218993,
+     "duration_ms": 9.5,
+     "id": "6798a91a74d94914a9c16ebb92f46669",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185122.9730124,
+     "last_seen": 1797185122.9730124,
      "count": 1
     },
     {
@@ -58136,11 +58802,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.2,
-     "id": "32526313142548149898d1dbc7ce0597",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968088.9223611,
-     "last_seen": 1796968088.9223611,
+     "duration_ms": 0.5,
+     "id": "ee3e53038f424ddca28254abcadaa789",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185122.973871,
+     "last_seen": 1797185122.973871,
      "count": 1
     },
     {
@@ -58157,11 +58823,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 238.6,
-     "id": "f37484e9ec3a482aad30698fa4a21edb",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968089.1612067,
-     "last_seen": 1796968089.1612067,
+     "duration_ms": 357.6,
+     "id": "76cafbd8db054052b63bee3281af0d88",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185123.3319376,
+     "last_seen": 1797185123.3319376,
      "count": 1
     },
     {
@@ -58178,11 +58844,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 8179.9,
-     "id": "78e23b594e624057bf75a9763446a64f",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968089.192203,
-     "last_seen": 1796968103.7466755,
+     "duration_ms": 11452.7,
+     "id": "76fab5914c614bb5a015b35f841a3232",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185123.419789,
+     "last_seen": 1797185146.591521,
      "count": 7
     },
     {
@@ -58199,11 +58865,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2279.3,
-     "id": "8adac45907f74a7e8d28c1c2e1e670c3",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968099.7211406,
-     "last_seen": 1796968103.5668817,
+     "duration_ms": 2467.3,
+     "id": "89eac3cd76834ea4abf81a6ed5477bef",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185137.4436305,
+     "last_seen": 1797185146.3344061,
      "count": 2
     },
     {
@@ -58220,11 +58886,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3238.6,
-     "id": "33385f5963b1460c8f90179fa1621ba8",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968102.9623206,
-     "last_seen": 1796968102.9623206,
+     "duration_ms": 7954.8,
+     "id": "85f442806ea94eff91f4471288167c29",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185145.4004896,
+     "last_seen": 1797185145.4004896,
      "count": 1
     },
     {
@@ -58241,11 +58907,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 9294.5,
-     "id": "6bc7f38a8e454742b0c298608b767095",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968103.4410589,
-     "last_seen": 1796968114.9346066,
+     "duration_ms": 8598.2,
+     "id": "dfcbf5abe3d9401385fcb73f2af208b7",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185146.1230748,
+     "last_seen": 1797185157.9771404,
      "count": 2
     },
     {
@@ -58262,11 +58928,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1047.8,
-     "id": "cc2fd7bcdb0247729ced08b8c70cf984",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968104.795097,
-     "last_seen": 1796968104.795097,
+     "duration_ms": 1326.1,
+     "id": "30ed18c2668a40a1ab64b70566ec00ed",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185147.918165,
+     "last_seen": 1797185147.918165,
      "count": 1
     },
     {
@@ -58283,11 +58949,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 826.0,
-     "id": "dc1ca5938b724a9fbbb4ccb916eaaddc",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968105.6218514,
-     "last_seen": 1796968105.6218514,
+     "duration_ms": 1434.5,
+     "id": "4156038597c047feb6fc56e5dd2a73cf",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185149.353857,
+     "last_seen": 1797185149.353857,
      "count": 1
     },
     {
@@ -58304,11 +58970,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 34.2,
-     "id": "501f23d7f7c6454daf3c808fe731ccea",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968105.6389256,
-     "last_seen": 1796968114.9723225,
+     "duration_ms": 31.0,
+     "id": "2484011a6bb841f7a0fef07dfed461a0",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185149.3779688,
+     "last_seen": 1797185158.0109813,
      "count": 2
     },
     {
@@ -58325,11 +58991,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 5.3,
-     "id": "46017ae6d1254cffb61b797f8e9d4234",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968105.6452286,
-     "last_seen": 1796968113.6407084,
+     "duration_ms": 3.8,
+     "id": "3715ae8b282a4428bf4adaea6114ee57",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185149.3826964,
+     "last_seen": 1797185157.380171,
      "count": 5
     },
     {
@@ -58346,11 +59012,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 92.0,
-     "id": "6684a5df71af4e99aeae6fde992589e9",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968115.0696318,
-     "last_seen": 1796968115.0696318,
+     "duration_ms": 89.7,
+     "id": "6e185a4c8b3c4dcbb3cc735354d941b4",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185158.1061957,
+     "last_seen": 1797185158.1061957,
      "count": 1
     },
     {
@@ -58367,11 +59033,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 28.9,
-     "id": "6e452f06d52346cc997165f098c6cc80",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968115.1007311,
-     "last_seen": 1796968115.1007311,
+     "duration_ms": 22.1,
+     "id": "2e127da078f944859850ef6450bf5a17",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185158.1302629,
+     "last_seen": 1797185158.1302629,
      "count": 1
     },
     {
@@ -58388,11 +59054,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 22.7,
-     "id": "9b019e5797ba4c74bfcd38a39368af01",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968115.1265388,
-     "last_seen": 1796968115.1265388,
+     "duration_ms": 30.7,
+     "id": "5abd3da36c864e18bcb4162eb715f468",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185158.1626816,
+     "last_seen": 1797185158.1626816,
      "count": 1
     },
     {
@@ -58410,10 +59076,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "c8462345ae6742d1b34cd36d954596e6",
-     "session": "c04772b8ff034e56908d50c2f54919fa",
-     "first_seen": 1796968115.142894,
-     "last_seen": 1796968115.142894,
+     "id": "ecc3b3464d2d42c286711ff8a05fe31a",
+     "session": "31021c1ab6ad49a3b28bca0a1df9b77c",
+     "first_seen": 1797185158.1782055,
+     "last_seen": 1797185158.1782055,
      "count": 1
     }
    ]
