@@ -127,6 +127,7 @@ fn check(case: &J, recorded: &J, environment: &Environment) {
 
 #[test]
 fn opening_messages_match_python() {
+    common::use_041_gm_texts();
     let vectors = vectors();
     for case in vectors["cases"].as_array().unwrap() {
         check(case, &case["ledger"], &Environment::default());
