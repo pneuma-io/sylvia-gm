@@ -645,7 +645,8 @@ async fn large_answers(case: &Value, now: &str) {
 /// where the recorded cases leave `fresh_reason` null. In these cases that is each first step.
 fn says_why_fresh(audits: &mut Value) {
     for audit in audits.as_array_mut().unwrap() {
-        let request = &mut audit["request"];
+        // `get_mut`: indexing a record without a request would add `"request": null` to it.
+        let Some(request) = audit.get_mut("request") else { continue };
         if request["method"] == "claude/process_reuse"
             && request["params"]["continued"] == false
             && request["params"]["fresh_reason"].is_null()
