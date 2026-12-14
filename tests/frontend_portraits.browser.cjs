@@ -319,6 +319,7 @@ test(
             height: Math.round(own.height),
             transform: img?.style.transform || null,
             outside: slot.parentElement.children.length,
+            text: slot.parentElement.textContent,
           };
         }),
       );
@@ -348,6 +349,8 @@ test(
         assert.deepEqual([box.width, box.height], [0, 0], `${box.label}: no room taken`);
       // The markup around the slot is unchanged: label and words still follow it.
       assert.ok(boxes.every((box) => box.outside === 3));
+      // A portrait adds no text: the box reads exactly as before, so nothing about it can be copied out of it.
+      for (const box of boxes) assert.equal(box.text, `${box.label}Words.`);
       const calls = await page.evaluate(() => window.portraitCalls);
       assert.deepEqual(calls.images, { 'srd-starter-wizard': 1 }, 'the speech boxes reuse the image already here');
       assert.deepEqual(errors, []);
