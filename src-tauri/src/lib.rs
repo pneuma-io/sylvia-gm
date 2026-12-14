@@ -242,9 +242,10 @@ pub fn run() {
                         return Ok(());
                     }
                 };
-            // The owner starts off the main thread, so the "Starting Sylvia…" window shows and the
-            // event loop keeps running until the main window opens.
-            splash::show(&handle);
+            // The owner starts off the main thread, so the starting window shows and the event
+            // loop keeps running until the main window opens. With no database yet this is the
+            // first start on this computer, which takes longest; the window says so.
+            splash::show(&handle, !database.is_file());
             let portable = portable.is_some();
             std::thread::Builder::new()
                 .name("sylvia-gm-owner-start".into())

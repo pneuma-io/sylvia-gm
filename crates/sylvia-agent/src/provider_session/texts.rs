@@ -24,7 +24,7 @@ fn texts() -> &'static JsonMap {
 /// Comparison tests only (`docs/rust-port/differences.md` D51): run the GM on `frozen`, another
 /// release's `gm_texts.json`, in place of the shipped texts. It must come before the first text
 /// is read, and every test of a binary that calls it must give the same texts.
-#[cfg(feature = "frozen-gm-texts")]
+#[cfg(feature = "replay-041")]
 pub fn use_frozen_gm_texts(frozen: &'static str) {
     let installed = SOURCE.get_or_init(|| frozen);
     assert!(*installed == frozen, "the GM's texts were read before the frozen ones were installed");
