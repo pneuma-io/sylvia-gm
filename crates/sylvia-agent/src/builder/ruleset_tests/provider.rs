@@ -8,7 +8,7 @@
 
 use futures_util::stream;
 use indexmap::IndexMap;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -19,6 +19,7 @@ use sylvia_provider::{
 };
 
 use super::runner::ScenarioError;
+use crate::context_ledger::tools::{CALLABLE_ADDED, CALLABLE_CHANGE_NOTE, CALLABLE_REMOVED};
 use crate::provider_session::tools::tool_alias;
 use crate::refusals::missing_key;
 use crate::session_loop::{
@@ -52,6 +53,34 @@ pub struct RulesetTestProvider {
     /// A `stopped` step's signal (Sylvia's own scenarios): where the script ends, the provider
     /// says so here and keeps the turn waiting, as a model still working when the player stops.
     stop_at_end: Option<Arc<tokio::sync::Notify>>,
+}
+
+/// The names `record` lists after `opening`, up to the sentence's full stop; none without it.
+fn named_after(record: &str, opening: &str) -> BTreeSet<String> {
+    let Some(start) = record.find(opening).map(|start| start + opening.len()) else {
+        return BTreeSet::new();
+    };
+    let list = &record[start..];
+    list[..list.find('.').unwrap_or(list.len())].split(", ").map(str::to_owned).collect()
+}
+
+/// What the change records after the latest full callable-tools record say, by name (`true`:
+/// callable, `false`: not), each on top of the one before. `newest_first` holds the records with
+/// the label, newest first.
+fn changes_said(newest_first: &[String]) -> BTreeMap<String, bool> {
+    let changes: Vec<&String> =
+        newest_first.iter().take_while(|record| record.contains(CALLABLE_CHANGE_NOTE)).collect();
+    let mut said = BTreeMap::new();
+    // Oldest change first, so a later one wins.
+    for change in changes.into_iter().rev() {
+        for name in named_after(change, CALLABLE_ADDED) {
+            said.insert(name, true);
+        }
+        for name in named_after(change, CALLABLE_REMOVED) {
+            said.insert(name, false);
+        }
+    }
+    said
 }
 
 /// The plain exception a scripted reply raises out of the stream (`ScenarioScriptError`, or
@@ -161,16 +190,21 @@ impl RulesetTestProvider {
             exposed.insert(name, alias);
         }
         // With one tool list the latest callable-tools record says which listed tools can be
-        // called at this step; read it as a model would.
-        let record = request
+        // called at this step; read it as a model would. Each change record applies on top of
+        // the record before it, back to the latest full record.
+        let records: Vec<String> = request
             .messages
             .iter()
             .rev()
             .map(|message| message.get("content").map(python_text).unwrap_or_default())
-            .find(|content| content.contains(CALLABLE_LABEL))
-            .unwrap_or_default();
+            .filter(|content| content.contains(CALLABLE_LABEL))
+            .collect();
+        let said = changes_said(&records);
+        let record =
+            records.iter().find(|record| !record.contains(CALLABLE_CHANGE_NOTE)).cloned().unwrap_or_default();
+        let changed = |alias: &str, otherwise: bool| said.get(alias).copied().unwrap_or(otherwise);
         if record.contains("no tool can be called") {
-            exposed.clear();
+            exposed.retain(|alias, _| changed(alias, false));
         } else if record.contains(". A call to") {
             // `record.rsplit(": ", 1)[1]`: an `IndexError` without one.
             let Some((_, tail)) = record.rsplit_once(": ") else {
@@ -179,7 +213,9 @@ impl RulesetTestProvider {
             let listed = tail.split_once(". A call to").map_or(tail, |(listed, _)| listed);
             let named: BTreeSet<&str> = listed.split(", ").collect();
             let keep = record.contains("only these listed tools");
-            exposed.retain(|alias, _| named.contains(alias.as_str()) == keep);
+            exposed.retain(|alias, _| changed(alias, named.contains(alias.as_str()) == keep));
+        } else {
+            exposed.retain(|alias, _| changed(alias, true));
         }
         let names: BTreeSet<String> = exposed.values().flatten().cloned().collect();
         let owner = (self.decision_owner)().await.map_err(|error| {
@@ -371,4 +407,28 @@ impl SessionEvents for Observing<'_> {
 }
 
 #[cfg(test)]
-mod tests {}
+mod tests {
+    use super::*;
+
+    fn change(body: &str) -> String {
+        format!("{CALLABLE_LABEL} (application control, not player speech; {CALLABLE_CHANGE_NOTE}): {body}")
+    }
+
+    #[test]
+    fn each_change_builds_on_the_record_before_it() {
+        let full = format!("{CALLABLE_LABEL} (application control): at this step only these listed tools can be called: hide. A call to any other tool is refused.");
+        let add = change(&format!("{CALLABLE_ADDED}attack."));
+        let withdraw = change(&format!("{CALLABLE_REMOVED}attack."));
+        let other = change(&format!("{CALLABLE_REMOVED}hide."));
+        // Newest first, as the provider reads them.
+        let said = |records: &[&String]| {
+            changes_said(&records.iter().map(|record| (*record).clone()).collect::<Vec<_>>())
+        };
+        assert_eq!(said(&[&add, &full]).get("attack"), Some(&true));
+        assert_eq!(said(&[&withdraw, &add, &full]).get("attack"), Some(&false), "added, then withdrawn");
+        let kept = said(&[&other, &add, &full]);
+        assert_eq!((kept.get("attack"), kept.get("hide")), (Some(&true), Some(&false)));
+        // A full record ends the chain: changes before it stop applying.
+        assert!(said(&[&full, &add]).is_empty());
+    }
+}

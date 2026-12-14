@@ -496,6 +496,25 @@ pub fn callable_record(
     text + " Any other call is refused."
 }
 
+/// The listed tool names and the names callable now as [`callable_record`] gives them (each
+/// mechanic by the short name the model uses, each listed tool by its name), both sorted.
+pub fn callable_names(
+    declared: &[String],
+    offered: Option<&[String]>,
+    names: &MechanicNames,
+    reading: bool,
+) -> (Vec<String>, Vec<String>) {
+    let mut listed: BTreeSet<String> = declared.iter().cloned().collect();
+    listed.remove(MECHANIC_TOOL_NAME);
+    let mut allowed: BTreeSet<String> = offered.unwrap_or_default().iter().cloned().collect();
+    if reading && listed.contains(READER_NAME) {
+        allowed.insert(READER_NAME.to_owned());
+    }
+    let mut callable: BTreeSet<String> = allowed.difference(&listed).map(|name| names.short(name)).collect();
+    callable.extend(listed.intersection(&allowed).cloned());
+    (listed.into_iter().collect(), callable.into_iter().collect())
+}
+
 /// A tool as `{"type": "function", "function": {**function, "name": short}}`.
 fn renamed(tool: &JsonMap, names: &MechanicNames) -> Json {
     let mut function = function_of(tool).clone();
