@@ -10,6 +10,7 @@ use crate::schema::{
     PRE_EFFORT_SCHEMA_VERSION, PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION, PRE_REASONING_SCHEMA_VERSION,
     PURGE_EXTENSION_NAME, SCHEMA_VERSION, SESSION_SCHEMA_VERSION, STATE_OWNERSHIP_SCHEMA_VERSION,
 };
+use crate::schema::{CAMPAIGN_IDENTITY_EXTENSION_NAME, LIFECYCLE_EXTENSION_NAME, RECOVERY_EXTENSION_NAME};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::BTreeSet;
@@ -137,6 +138,38 @@ impl Flavor {
             Flavor::Backup => "Backup schema extension identity is invalid",
         }
     }
+}
+
+/// Whether the saved data at `database` was last written by a newer Sylvia GM: its schema version
+/// is past the newest this build knows, or it records a schema extension this build has never
+/// heard of. Read only, and `false` for a file that can't be read as saved data at all. The store
+/// refuses such data either way (`check_identity`); this only lets a start-up say why.
+pub fn saved_data_is_newer(database: &std::path::Path) -> bool {
+    let known = [
+        CAMPAIGN_IDENTITY_EXTENSION_NAME,
+        LIFECYCLE_EXTENSION_NAME,
+        RECOVERY_EXTENSION_NAME,
+        PURGE_EXTENSION_NAME,
+    ];
+    let read = || -> rusqlite::Result<bool> {
+        let connection = Connection::open_with_flags(
+            database,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        if version > CAMPAIGN_SCHEMA_VERSION {
+            return Ok(true);
+        }
+        let mut statement = connection.prepare("SELECT extension_name FROM authority_schema_extensions")?;
+        let names = statement.query_map([], |row| row.get::<_, String>(0))?;
+        for name in names {
+            if !known.contains(&name?.as_str()) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    database.is_file() && read().unwrap_or(false)
 }
 
 /// Verify the exact identity of `version` (read from the database when `None`) and return it.

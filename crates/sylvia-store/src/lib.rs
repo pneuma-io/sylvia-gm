@@ -91,6 +91,7 @@ pub use handle::{StoreHandle, StoreThread};
 pub use lanes::{LaneGuard, LaneHold, LaneRegistry, OwnerLanes};
 pub use owner_sessions::SessionWork;
 pub use stored_construction::OperationResult;
+pub use verify::saved_data_is_newer;
 
 /// The version of the SQLite library this crate is built with.
 pub fn sqlite_version() -> &'static str {
