@@ -68,18 +68,16 @@ fight before the words that start it: until the map is shown, the line says "The
 what happens next…". The line sits at the end of the story, after the last beat, so it reads as the
 GM pausing between beats rather than a hang.
 
-## 4. Decided, and one question for Daniel
+## 4. Decided
 
 - **The map appears right after the lead-in words.** Decided (it is what Daniel asked for).
 - **One Campaign File save at the close**, and beats shown before it count as established story
   that the next response records (section 7). Decided by the coordinator.
-- **Question for Daniel: speech boxes in the middle of a response.** Words the GM writes with a
-  tool call are plain narration. An NPC who speaks mid-fight ("Surrender!") appears in quotes
-  inside the narration; the speaker-labelled speech boxes and the out-of-character box stay for
-  the close, where the Campaign File call carries them as today. Giving every beat speech boxes
-  would need a new narration tool and an extra model request per beat. Building on plain narration
-  meanwhile; one function turns a beat's words into blocks, so boxes can be added there later
-  without changing the beat rules.
+- **Speech boxes appear live, with the beat that says them.** Daniel asked for it. Words the GM
+  writes beside a tool call stay plain narration; a beat with speech uses a narration tool whose
+  blocks are shown under rule 1. That is the next pull request, after this one; until it lands, an
+  NPC who speaks mid-fight appears in quotes inside the narration, and the speech boxes come with
+  the close as today.
 
 ## 5. Holding the presentation, not the commit
 
@@ -294,7 +292,7 @@ implementation PR.
 **Not in this change:**
 - word-by-word streaming inside a beat (each beat appears whole when its reply's calls have run; the
   checks above run on whole replies);
-- speech boxes in mid-response beats (section 4);
+- speech boxes in mid-response beats (the next pull request, section 4);
 - a Campaign File disposition per beat (section 7);
 - any change to how mechanics commit, to saved campaigns, or to the isolated companion's context.
 
