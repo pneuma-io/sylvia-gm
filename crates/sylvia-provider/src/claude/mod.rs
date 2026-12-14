@@ -50,6 +50,10 @@ use transcript::{
 /// The context ledger's continue record text, which a kept process may skip.
 pub const CONTINUE_RECORD_TEXT: &str = "SYLVIA_GM_CONTINUE (application invocation, not player speech): Continue the response to the saved Sylvia conversation, using the committed tool results above.";
 
+/// The runtime log's code for a tool result Claude Code would save to a file instead of giving
+/// it to the GM (#970).
+pub const RESULT_OVER_LIMIT: &str = "provider_result_over_limit";
+
 /// Session ids of steps running in this process, by runtime home (kept out of the sweep).
 fn active_steps() -> &'static Mutex<BTreeMap<PathBuf, BTreeSet<String>>> {
     static ACTIVE: OnceLock<Mutex<BTreeMap<PathBuf, BTreeSet<String>>>> = OnceLock::new();
@@ -522,6 +526,35 @@ impl ClaudeProvider {
         .await;
     }
 
+    /// A waiting call's answer longer than Claude Code takes as text even at the declared
+    /// maximum: Claude Code saves it to a file the GM cannot read. It is still sent, and never
+    /// silently: the Audit gets the call and the size, the runtime log a `provider_warning`
+    /// (#970).
+    async fn note_result_over_limit(&self, pending: &Json, payload: &JsonMap) {
+        let Some(characters) = transcript::result_characters(payload) else { return };
+        if characters <= transcript::MAX_RESULT_SIZE_CHARS {
+            return;
+        }
+        let params = pending
+            .get("request")
+            .and_then(|request| request.get("message"))
+            .and_then(|message| message.get("params"));
+        let tool = params.and_then(|params| params.get("name")).cloned().unwrap_or(Json::Null);
+        self.audit(object(vec![
+            ("method", text("claude/result_over_limit")),
+            (
+                "params",
+                Json::Object(object(vec![
+                    ("tool", tool),
+                    ("characters", Json::from(characters)),
+                    ("limit", Json::from(transcript::MAX_RESULT_SIZE_CHARS)),
+                ])),
+            ),
+        ]))
+        .await;
+        crate::log::warning_code(RESULT_OVER_LIMIT);
+    }
+
     async fn audit_failure(&self, plan: &mut KeepPlan, error: &ProviderError) {
         plan.reuse.insert("kept".into(), Json::Bool(false));
         plan.reuse.insert("failure".into(), text(failure_code(Some(error), false)));
@@ -644,6 +677,7 @@ impl ClaudeProvider {
                     let pending = Json::Object(state.pending.clone().unwrap_or_default());
                     self.audit_continued(Json::Object(object(vec![("tool_result", Json::Object(payload.clone()))])), searching)
                         .await;
+                    self.note_result_over_limit(&pending, &payload).await;
                     let request_id = pending.get("request_id").cloned().ok_or_else(|| local("'request_id'"))?;
                     let message_id = pending
                         .get("request")
@@ -1289,7 +1323,9 @@ impl ClaudeProvider {
                             "capabilities": {"tools": {}},
                             "serverInfo": {"name": "sylvia", "version": "1"},
                         }),
-                        Some("tools/list") => serde_json::json!({"tools": step.tools}),
+                        Some("tools/list") => {
+                            serde_json::json!({"tools": transcript::listed_tools(&step.tools)})
+                        }
                         Some("notifications/initialized" | "ping") => Json::Object(JsonMap::new()),
                         _ => {
                             hashable(&method)?;

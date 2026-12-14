@@ -451,6 +451,11 @@ async fn serve(
     let Launched { context, response_hex, store_thread, installation, startup, opened } = launched;
     let diagnostics = Arc::new(LocalDiagnostics::new(&context.storage_root));
     diagnostics.record_startup_step("startup_open_store", opened);
+    // A provider's coded warnings (a tool result Claude Code would not show the GM, #970).
+    let warned = Arc::clone(&diagnostics);
+    sylvia_provider::log::set_warning_sink(Arc::new(move |code: &str| {
+        warned.record("provider_warning", Fields { error_code: Some(code), ..Fields::default() });
+    }));
     let owner = Arc::new(Owner {
         diagnostics,
         context,
