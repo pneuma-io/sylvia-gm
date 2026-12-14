@@ -163,7 +163,7 @@ struct Collector {
 /// (`actor_state.hp`), or else a combat field.
 const FIELD_WRITES: [&str; 3] = ["set", "increment", "decrement"];
 
-/// Why a dot-less write is a mistake (#972).
+/// Why a dot-less write is a mistake.
 const DOT_LESS_WRITE: &str =
     "this write's field has no '.' and doesn't start with '_', so it changes nothing \
      the rules can read: name a variable with a leading '_' (`_spell`), write an entity's field \
@@ -336,7 +336,7 @@ pub fn runtime_authoring_shape_errors(raw: &Data) -> EngineResult<Vec<(String, S
 
 /// `(path, message)` for every `set`, `increment` or `decrement` whose field has no `.` and isn't
 /// a `_` variable. Such a write lands in the combat state under an empty key, where nothing reads
-/// it (#972). Package admission doesn't refuse it, so installed packages keep playing; the
+/// it. Package admission doesn't refuse it, so installed packages keep playing; the
 /// Builder's draft check and `cargo xtask srd-lite check` do.
 pub fn runtime_dot_less_writes(raw: &Data) -> EngineResult<Vec<(String, String)>> {
     Ok(collect(raw)?.dot_less)

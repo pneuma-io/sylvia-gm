@@ -631,7 +631,7 @@ fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outc
     Ok(runtime)
 }
 
-/// A package runtime's dot-less writes (`runtime_dot_less_writes`, #972) as Ruleset diagnostics.
+/// A package runtime's dot-less writes (`runtime_dot_less_writes`) as Ruleset diagnostics.
 /// Admission doesn't refuse them, so a runtime that doesn't read has none here: its admission
 /// reports why.
 pub fn runtime_dot_less_write_diagnostics(package_id: &str, runtime_bytes: &[u8]) -> Vec<RulesetDiagnostic> {

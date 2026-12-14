@@ -410,9 +410,9 @@ pub(crate) fn check(root: &Path) -> Result<()> {
 }
 
 /// SRD Lite's runtime has no `set`, `increment` or `decrement` whose field has no `.` and isn't a
-/// `_` variable: such a write lands in the combat state under an empty key and changes nothing
-/// (#972). The finding is the one the Builder's draft check corrects
-/// (`validate_admitted_package_authoring`); package admission doesn't refuse it.
+/// `_` variable: such a write lands in the combat state under an empty key and changes nothing.
+/// The finding is the one the Builder's draft check corrects (`validate_admitted_package_authoring`);
+/// package admission doesn't refuse it.
 fn no_dot_less_writes(root: &Path) -> Result<()> {
     let found = dot_less_writes(&read(&root.join(RUNTIME))?);
     if !found.is_empty() {
@@ -541,7 +541,7 @@ mod tests {
         assert_eq!(crate::util::read_text(&root.join(super::inventory::INVENTORY)).unwrap(), text);
     }
 
-    /// The shipped runtime has no dot-less write, and the check finds one where there is (#972).
+    /// The shipped runtime has no dot-less write, and the check finds one where there is.
     #[test]
     fn dot_less_writes_are_found_and_the_shipped_runtime_has_none() {
         let root = crate::util::root();

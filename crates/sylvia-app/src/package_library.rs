@@ -168,7 +168,7 @@ pub fn validate_admitted_package_runtimes(admitted: &AdmittedPackageArchive) -> 
 /// The authoring corrections admission doesn't enforce, so packages already installed keep
 /// playing: the Builder's draft check and publication, and `cargo xtask srd-lite check`, run this
 /// after [`validate_admitted_package_runtimes`]. It refuses a runtime with a dot-less write
-/// (`runtime_dot_less_write_diagnostics`, #972).
+/// (`runtime_dot_less_write_diagnostics`).
 pub fn validate_admitted_package_authoring(admitted: &AdmittedPackageArchive) -> DomainResult<()> {
     let mut diagnostics = Vec::new();
     for (index, manifest) in admitted.manifests.iter().enumerate() {

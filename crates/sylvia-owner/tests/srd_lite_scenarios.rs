@@ -2454,8 +2454,7 @@ fn ice_knife_with_no_slot_of_its_level_left_is_refused() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The saved fight state has no empty key: a write whose field had no `.` used to land there
-/// (#972).
+/// The saved fight state has no empty key, where a write whose field has no `.` lands.
 fn no_empty_combat_key(directory: &Path) {
     passes_startup_check(directory);
     let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
@@ -2467,7 +2466,7 @@ fn no_empty_combat_key(directory: &Path) {
 }
 
 /// The fighter's greatsword hit drops the wolf, and the hit saves nothing under an empty key in
-/// the fight state (0.4.1 saved the weapon's row there at every character weapon hit, #972).
+/// the fight state.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_weapon_hit_saves_nothing_under_an_empty_key() {
@@ -2545,8 +2544,7 @@ fn mage_armor_call(tool_name: &str, spell: &str) -> J {
 
 /// Mage Armor named by its alias (`mage_armour`) casts out of a fight and, in one, begins and
 /// completes as an action, and leaves no empty key in the fight state, which is still running
-/// when it is read. #972 removed these casting tools' second, never-reached alias step (its write
-/// had no `.`); this keeps the alias working without it.
+/// when it is read.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_spell_named_by_its_alias_is_cast() {
@@ -2590,8 +2588,8 @@ fn a_spell_named_by_its_alias_is_cast() {
 }
 
 /// The follow-up spell tools take a spell's alias like its id. Named `mage_armour`, each passes
-/// the catalogue check (0.4.1 refused the alias there as excluded) and answers with its own
-/// reason: Mage Armor isn't a spell any of them dismisses (#972).
+/// the catalogue check and answers with its own reason: Mage Armor isn't a spell any of them
+/// dismisses.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn follow_up_spell_tools_take_a_spells_alias() {

@@ -75,7 +75,7 @@ fn check_ruleset_draft_matches_python() {
 }
 
 /// A draft whose effect writes a field with no `.` that isn't a `_` variable gets the
-/// correction (#972): such a write lands in the fight state under an empty key and changes
+/// correction: such a write lands in the fight state under an empty key and changes
 /// nothing. The recorded valid draft, with one such write added.
 #[test]
 fn check_ruleset_draft_corrects_a_dot_less_write() {
